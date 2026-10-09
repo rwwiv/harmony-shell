@@ -104,7 +104,7 @@ TestCase {
         compare(view.border.width, 1);
         compare(view.border.color, dmenuStyle.edge);
         const track = findChild(view, "osdTrack");
-        fuzzyCompare(track.width, 236.2 * data.scale, 0.000001);
+        fuzzyCompare(track.width, 232.35 * data.scale, 0.000001);
         fuzzyCompare(track.height, 4.4 * data.scale, 0.000001);
         const fill = findChild(view, "osdFill");
         fuzzyCompare(fill.width, track.width * 0.65, 0.000001);
@@ -490,9 +490,9 @@ TestCase {
         fuzzyCompare(view.y + view.height / 2, presentation.height / 2, 0.000001);
         const scale = data.scale;
         const track = findChild(view, "osdTrack");
-        fuzzyCompare(track.width, 236.2 * scale, 0.000001);
+        fuzzyCompare(track.width, 232.35 * scale, 0.000001);
         fuzzyCompare(track.height, 4.4 * scale, 0.000001);
-        fuzzyCompare(view.width - track.x - track.width, 13.2 * scale, 0.000001);
+        fuzzyCompare(view.width - track.x - track.width, 17.05 * scale, 0.000001);
         for (const name of ["osdAudioIcon", "osdStatusIcon"]) {
             const icon = findChild(view, name);
             fuzzyCompare(icon.width * icon.scale, 24.2 * scale, 0.000001);

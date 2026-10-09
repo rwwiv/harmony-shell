@@ -87,8 +87,8 @@ TestCase {
         compare(view.height, Style.osdHeight);
         const track = findChild(view, "osdTrack");
         verify(track.visible);
-        fuzzyCompare(track.width, 236.2, 0.000001);
-        fuzzyCompare(view.width - track.x - track.width, 13.2, 0.000001);
+        fuzzyCompare(track.width, 232.35, 0.000001);
+        fuzzyCompare(view.width - track.x - track.width, 17.05, 0.000001);
         fuzzyCompare(track.height, 4.4, 0.000001);
         fuzzyCompare(track.y + track.height / 2, view.height / 2, 0.000001);
         fuzzyCompare(findChild(view, "osdFill").width, track.width * data.level, 0.000001);
@@ -175,7 +175,7 @@ TestCase {
         const message = findChild(view, "osdMessage");
         verify(message.visible);
         compare(message.text, "Touchpad disabled");
-        fuzzyCompare(message.width, 236.2, 0.000001);
+        fuzzyCompare(message.width, 232.35, 0.000001);
         // Qt exports QQmlApplication metadata, without QGuiApplication's font.
         // qmllint disable missing-property
         compare(message.font.family, Qt.application.font.family);
@@ -192,7 +192,7 @@ TestCase {
         verify(!message.visible);
         compare(message.text, "");
         compare(view.width, Style.osdWidth);
-        fuzzyCompare(findChild(view, "osdTrack").width, 236.2, 0.000001);
+        fuzzyCompare(findChild(view, "osdTrack").width, 232.35, 0.000001);
     }
     function init() {
         state.dismiss();

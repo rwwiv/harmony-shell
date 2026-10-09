@@ -256,7 +256,7 @@ DPR retains fractional scaling; screen DPR can differ on Wayland. Unknown,
 non-finite or non-positive inputs use the baseline boost of 1. Missing screens
 remain unmapped. Service-free previews default to the baseline unless supplied a scale.
 
-Baseline icons are 24.2px, padding/gaps 13.2px and the track 236.2×4.4px.
+Baseline icons are 24.2px, padding/gaps 13.2px and the track 232.35×4.4px.
 The combined multiplier scales these together with message text; text pixel sizes
 round to integers without a post-render transform.
 The historical `osdScale = 1.1` height/content shaping stays independent. Native

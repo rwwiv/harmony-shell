@@ -394,7 +394,7 @@ preference, not a Qt DPR correction. Lower display scales enlarge the strip by
 at most 25%; 2× and higher retain the baseline. Set the maximum to 1 for fixed
 logical sizing. Unknown/invalid DPR uses boost 1; missing screens remain unmapped.
 The combined multiplier uniformly scales the 300×44 strip, 24.2px icons,
-236.2×4.4px track, 13.2px padding/gaps and system-font primary message text.
+232.35×4.4px track, 13.2px padding/gaps and system-font primary message text.
 Screenless views default to baseline sizing. No monitor names or dimensions enter sizing.
 Text pixel sizes round to integers without a post-render transform. Native
 dimensions and the presentation clip round up together, with fractional paint centered
