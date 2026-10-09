@@ -29,11 +29,10 @@ Choose network is a local quiet command. Network settings is terminal navigation
 Do not repeat Connected beneath the active SSID. Failed relevant observations
 show Unknown, not stale SSID/metrics or Last observed details; retain logs and
 freshness gates. Unknown is distinct from confirmed Off or Disconnected.
-The approved desktop-study Controls layout uses two labelled modes, Capture/Record,
-and independently named brightness rows. `HARMONY_DESKTOP_STUDY=1` selects this
-layout and dedicated Bluetooth/Tailscale bar entries; the off state retains the
-legacy Controls composition. Never route a named slider through focused-monitor
-selection or substitute another display after a mapping/read failure.
+The approved desktop-study Controls layout uses two labelled modes and
+Capture/Record. `HARMONY_DESKTOP_STUDY=1` selects this layout and dedicated
+Bluetooth/Tailscale bar entries; the off state retains the legacy Controls
+composition.
 Controls retains its two-column modes and tray. Each legacy connectivity split shares
 one observed-state fill/contrast and animation clock; its halves retain independent
 feedback and actions. Details stays usable while the main action is unavailable.

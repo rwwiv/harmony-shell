@@ -34,9 +34,9 @@ configuration with Zenbones defaults and optional accent emphasis.
 ### Desktop-study build
 
 The approved Controls arrangement is staged behind `HARMONY_DESKTOP_STUDY=1`.
-It exposes DND and Keep awake, Capture/Record selection, named display brightness
-rows, and the existing tray. Bluetooth and Tailscale use their own exclusive bar
-popovers. Without the flag, the previous Controls arrangement remains available.
+It exposes DND and Keep awake, Capture/Record selection and the existing tray.
+Bluetooth and Tailscale use their own exclusive bar popovers. Without the flag,
+the previous Controls arrangement remains available.
 Night light and dark appearance are not added by this build.
 
 To enable it in the existing user service, run these yourself:
@@ -56,15 +56,12 @@ systemctl --user restart harmony-panel.service
 ```
 
 Remove the explicit override too if one was added. This flag changes Controls/bar
-placement and enables the brightness observer; it does not undo the independently
-approved Audio, Battery, Bluetooth, Session or palette changes.
+placement; it does not undo the independently approved Audio, Battery, Bluetooth,
+Session or palette changes.
 
-Brightness requires a proven DRM connector association, fresh readback and identity
-revalidation before writing. Missing/ambiguous mappings remain unsupported; failed
-reads remain unknown, without focused-display or backlight fallback. Hardware,
-permissions and hotplug behavior still need user verification. Recording has Stop
-only while confirmed active. Elapsed video time remains unavailable until reliable
-recorder metadata exists; process age is not used as a substitute.
+Recording has Stop only while confirmed active. Elapsed video time remains
+unavailable until reliable recorder metadata exists; process age is not used as
+a substitute.
 
 The watched `appearance.popup` settings contract below is the theme-engine input;
 no theme-switch hook or additional daemon is installed. Preserve other settings

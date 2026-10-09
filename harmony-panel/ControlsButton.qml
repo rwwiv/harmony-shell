@@ -15,7 +15,6 @@ ModuleButton {
     property string idleError: ""
     property bool connectivityEnabled: true
     property bool desktopStudyEnabled: false
-    property var brightnessController: null
     property var recordingController: null
     property var captureController: null
     property var trayItems: []
@@ -61,7 +60,6 @@ ModuleButton {
             idleBusy: root.idleBusy
             dndError: root.dndError
             idleError: root.idleError
-            brightnessController: root.brightnessController
             recordingController: root.recordingController
             captureController: root.captureController
             animationsEnabled: root.animationsEnabled

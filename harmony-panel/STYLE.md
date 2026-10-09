@@ -29,7 +29,6 @@ desktop paint with independent hit targets, and compact info-and-controls header
 replace oversized titles. Existing fallback navigation lives in a top-right `⋮`,
 not body footers; useful actions and disclosures remain beside their subjects.
 Battery omits its low-value Details disclosure, retaining useful charge/state/ETA.
-Brightness labels show connector IDs beside the track/readout on one line;
 Bluetooth uses a 16px header/summary gap and a divider below the device summary,
 while retaining 44px switch targets. Shared header artwork uses a 26px envelope,
 larger than bar icons without changing their geometry.
@@ -42,10 +41,9 @@ direction. This section supersedes historical layout descriptions below for
 Controls, Bluetooth, Audio, Battery and Session. Their domain safeguards and
 capabilities remain independent of the visual changes.
 
-- Controls has two labelled temporary modes, Capture/Record commands, named
-  per-display brightness utilities, and the existing tray. Bluetooth and Tailscale
-  move to exclusive bar popovers. The new Controls arrangement and brightness
-  integration are opt-in through `HARMONY_DESKTOP_STUDY=1`; off retains legacy Controls.
+- Controls has two labelled temporary modes, Capture/Record commands and the
+  existing tray. Bluetooth and Tailscale move to exclusive bar popovers. The new
+  Controls arrangement is opt-in through `HARMONY_DESKTOP_STUDY=1`; off retains legacy Controls.
 - Compact detail commands use pill paint inside independent 32px targets. Larger
   modes/commands use gentler 6px corners. These are roles, not a global radius change.
 - Bluetooth attaches optional known battery information to identity, keeps normal
@@ -78,10 +76,8 @@ LAN access, DNS, subnet routes and account selection belong under More options.
 Connected status sits beside the title with a centered dot; addresses are selectable
 and individually labelled, without an extra Copy button.
 
-Enumerated brightness does not imply hardware support: require exact target mapping,
-fresh readback and revalidation before mutation. Unknown and Unsupported remain
-explicit; never use a focused-display fallback. Recording presents Stop only while
-confirmed active. An unavailable timer stays unavailable, not recorder process age.
+Recording presents Stop only while confirmed active. An unavailable timer stays
+unavailable, not recorder process age.
 
 Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`
 and `20261007-build-harmony-task-controls-with-explicit-display-ownership.md`.

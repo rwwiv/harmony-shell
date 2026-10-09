@@ -297,7 +297,6 @@ Scope {
                 objectName: "panelControls"
                 connectivityEnabled: Quickshell.env("HARMONY_CONNECTIVITY_CONTROLS") !== "0"
                 desktopStudyEnabled: root.desktopStudyEnabled
-                brightnessController: root.services.brightnessState || null
                 recordingController: root.services.recordingState || null
                 captureController: root.services.captureState || null
                 onCaptureRequested: mode => root.captureRequested(mode, root.screen)

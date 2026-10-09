@@ -39,7 +39,6 @@ Scope {
         property var idleState: ({enabled: false, actionBusy: false, errorText: ""})
         property var vpnState: ({snapshot: null, errorText: "", available: false, canToggle: false, actionBusy: false})
         property var bluetoothState: ({snapshot: null})
-        property var brightnessState: null
         property var captureState: null
         property var recordingState: null
         property var networkState: ({snapshot: {available: true, connected: true, kind: "ethernet", signal: 100}})

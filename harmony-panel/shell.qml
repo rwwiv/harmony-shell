@@ -28,7 +28,6 @@ Scope {
     readonly property alias dndState: dndState
     readonly property alias idleState: idleState
     readonly property alias recordingState: recordingState
-    readonly property alias brightnessState: brightnessState
     readonly property alias captureState: captureState
     readonly property bool primaryPanel: Quickshell.env("HARMONY_PANEL_PRIMARY") === "1"
     readonly property alias clock: clock
@@ -167,11 +166,6 @@ Scope {
     // qmllint enable uncreatable-type
     RecordingState {
         id: recordingState
-    }
-    BrightnessState {
-        id: brightnessState
-        monitors: root.monitors
-        observing: Quickshell.env("HARMONY_DESKTOP_STUDY") === "1"
     }
     CommandRunner {
         id: bluetoothActions

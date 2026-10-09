@@ -59,42 +59,6 @@ Rectangle {
                 captureController: QtObject {
                     property bool busy: example.busy
                 }
-                brightnessController: QtObject {
-                    property bool mutationBusy: false
-                    property var rows: [
-                        {
-                            id: "DP-1",
-                            name: "DP-1 · Dell UltraSharp U2723QE",
-                            supported: true,
-                            available: true,
-                            value: 66,
-                            busy: false,
-                            error: ""
-                        },
-                        {
-                            id: "DP-2",
-                            name: "DP-2 · Dell UltraSharp U2723QE",
-                            supported: true,
-                            available: example.recordingActive !== null,
-                            value: 42,
-                            busy: false,
-                            error: ""
-                        },
-                        {
-                            id: "HDMI-A-1",
-                            name: "HDMI-A-1 · Studio projector",
-                            supported: false,
-                            available: false,
-                            value: null,
-                            busy: false,
-                            error: ""
-                        }
-                    ]
-                    function refresh() {
-                    }
-                    function setBrightness(id, percent) {
-                    }
-                }
                 // Local artwork only; these records have no activation or menu handles.
                 trayItems: [
                     {
