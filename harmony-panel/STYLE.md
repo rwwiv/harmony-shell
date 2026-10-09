@@ -2,18 +2,20 @@
 
 ## Current design authority
 
-[Harmony design language](DESIGN_LANGUAGE.md) is the canonical approved guide for
-hierarchy, geometry, control roles, palette, interaction and panel compositions.
-Read it before future presentation work. The [shared API guide](../components/STYLE.md)
-documents components, not a universal menu scaffold. Networking study revisions
-remain proposals until approved.
+The [Harmony design language](DESIGN_LANGUAGE.md) is the one guide for
+hierarchy, geometry, control roles, palette, interaction, motion and panel
+compositions; read it first. This file records implementation contracts: the
+Motion, Feedback and fallbacks, and Stable bar envelopes sections describe the
+code as it is and change in the same commit as the code they describe. Where one
+still describes behavior a guide rule replaces, that rule's native-status tag
+names the commit that changes it. The [shared API guide](../components/STYLE.md)
+documents components, not a universal menu scaffold.
 
 The layout and artwork record below preserves prior work rather than silently
 discarding it. Superseded headers, Battery Details, Tailscale client pills/Copy,
 settings footers, accent-off defaults and Session layouts are not current guidance.
-The separate Motion, Feedback and fallbacks, and Stable bar envelopes sections
-retain their specialized contracts; historical layout passages inside them are
-explicitly marked and must not override the canonical guide.
+Historical layout passages inside the contract sections are explicitly marked
+and never override the guide.
 
 ## Historical desktop/layout record (superseded)
 

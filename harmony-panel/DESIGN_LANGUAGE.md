@@ -10,8 +10,11 @@ history; [shared controls](../components/STYLE.md) documents reusable APIs;
 [README.md](README.md) describes behaviour, configuration and verification.
 Those three describe the code as it is and change in the same commit as the code
 they describe, so where one still describes behaviour a rule replaces, the rule's
-status tag says so. Superseded measurements, screenshots, study sheets and the
-review's mock page are not specifications.
+status tag says so. [AGENTS.md](AGENTS.md) points agents here and keeps only
+their workflow: offline fixtures, the focused gates and no real actions.
+[DESIGN.md](../DESIGN.md) keeps the launcher's rules; its panel passages are
+history this guide supersedes. Superseded measurements, screenshots, study
+sheets and the review's mock page are not specifications.
 
 Each rule is written in one form: when a condition holds, do one thing; the
 component owns one part and the caller another; one real example and one real
@@ -1857,14 +1860,16 @@ footer. Join is `pending: C4.16d`; the keyboard twin is `pending: C4.18a`.
 
 **Network's overview** `pending: C4.17a`. Details first: Wi-Fi first, with its
 switch on the heading at group scope, then Ethernet below a divider, so docking
-moves nothing above it. The current network's row is [SSID] … [Disconnect],
-Bluetooth's connected-row form, with selectable details below (IPv4, Signal,
-Frequency, Tx and Rx rates) and no Interface row or repeated Connected line.
-Choose network opens the picker. Every fact reads Unknown only while its own
-source is not current. Network settings is ⋮'s handoff; its failure shows on the
-next opening. The opt-in portal probe adds "Wi-Fi · Sign-in required" with
-"Open sign-in page", and posts one notification per association
-(`pending: C4.17c, C4.17d, C4.17e`).
+moves nothing above it. Ethernet is read-only: one group per connected wired
+link, with IPv4 and Link speed. The current network's row is [SSID] …
+[Disconnect], Bluetooth's connected-row form, with selectable details below
+(IPv4, Signal, Frequency, Tx and Rx rates) and no Interface row or repeated
+Connected line. Choose network opens the picker; opening the overview never
+scans, and only the first Wi-Fi adapter is used. Every fact reads Unknown only
+while its own source is not current. Network settings is ⋮'s handoff; its
+failure shows on the next opening. The opt-in portal probe adds
+"Wi-Fi · Sign-in required" with "Open sign-in page", and posts one notification
+per association (`pending: C4.17c, C4.17d, C4.17e`).
 
 **Network's picker** `pending: C4.17b`. A sub-view, [Back] Choose network …
 [⋮], scanning on entry, with Refresh on the list heading above one capped scroll

@@ -1,9 +1,14 @@
 # Quiet utility
 
 Desktop design language for Harmony's Quickshell surfaces. The launcher is the
-first application of this guide; panel popovers now follow its surface treatments.
-The [shared controls guide](components/STYLE.md) remains authoritative for their
-typography, composition and APIs. Waybar remains unchanged.
+first application of this guide, and its launcher sections remain the launcher's
+rules. For the panel's popups, Session, the bar's additions and the OSD family,
+the [Harmony design language](harmony-panel/DESIGN_LANGUAGE.md) is the
+authority, and the [shared controls guide](components/STYLE.md) documents their
+components' APIs, not their composition. The panel passages below (Panel
+popovers, Session actions, Command labels and Wireless lists) are superseded by
+that guide and kept as history; where any line here describes a panel surface
+differently, the guide decides. Waybar remains unchanged.
 
 ## Foundation
 
@@ -86,6 +91,9 @@ This is an appearance preference, not a change to hover or keyboard semantics.
 
 ### Panel popovers
 
+Superseded by the [Harmony design language](harmony-panel/DESIGN_LANGUAGE.md);
+kept as history.
+
 The shared-role descriptions in `components/STYLE.md` and each panel's current
 composition supersede the legacy styling below, including its square corners,
 technical fonts, and outlined keyboard focus. Launcher typography remains distinct.
@@ -118,6 +126,10 @@ adding startup I/O for styling. The panel's native hosts stay fixed through
 content changes, and their existing no-animation compositor rule remains enabled.
 
 ### Session actions: approved composition
+
+Superseded by the Session example in the
+[Harmony design language](harmony-panel/DESIGN_LANGUAGE.md#worked-examples); kept
+as history. Its Lock and Log out group no longer matches the code.
 
 The Session popup establishes a pattern for a short set of related commands,
 not a replacement for every list, disclosure, or toggle in the desktop.
@@ -154,11 +166,18 @@ adjustments alone did not resolve problems caused by spacing or composition.
 
 ### Command labels
 
+Superseded by rule 9 of the
+[Harmony design language](harmony-panel/DESIGN_LANGUAGE.md); kept as history.
+
 Command and navigation labels have no trailing ellipses, even when they open a
 picker, confirmation, or external tool. Use Pair device, Network settings, Bluetooth settings, Choose network,
 and Custom. The `⋮` overflow icon remains distinct from this label rule.
 
 ### Wireless lists
+
+Superseded by the Bluetooth and Network examples in the
+[Harmony design language](harmony-panel/DESIGN_LANGUAGE.md#worked-examples);
+kept as history.
 
 Keep actions attached to their entries. Bluetooth's connected/saved rows expose
 quiet inline Connect/Disconnect; `⋮` holds secondary actions and unpaired discovery

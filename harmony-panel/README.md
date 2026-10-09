@@ -435,8 +435,8 @@ quickshell ipc --path ~/.config/quickshell/harmony-panel call -- session toggle
 ```
 
 Opening performs no capability probe or subprocess launch. Session actions are
-presented immediately with a stable subtitle; executable and suspend checks
-happen only after selection. The old menu-only `suspend-off` flag is not a
+presented immediately; executable and suspend checks happen only after
+selection. The old menu-only `suspend-off` flag is not a
 platform capability. Up/Down and Tab/Shift+Tab cycle enabled actions; Home/End
 select the first/last action. Space
 or Enter activates controls. Log out, Restart, and Shut down require a second explicit
@@ -453,14 +453,18 @@ popover mapping policy. Closing releases both immediately. Offline tests cover
 this lifecycle; compositor focus acquisition still needs desktop verification.
 
 The five labels are Lock, Log out, Sleep, Restart, and Shut down, without ellipses.
-Lock and Log out form one spatial group; Sleep, Restart, and Shut down form
-another. Each action is a separate opaque, borderless filled 36px button,
-with 8px gaps within groups and 33px between groups (16px on either side of the divider). A faint 1px divider using the popup
+Lock and Sleep share the first row; Log out, Restart, and Shut down share the
+second. Each action is a separate opaque, borderless filled button with 6px
+corners (square when `appearance.roundedCorners` is off) and a 16px glyph:
+first-row buttons are at least 56px high with the glyph before the label, and
+second-row buttons at least 60px with the glyph above it. Buttons in a row share
+its width with 8px gaps, and the rows are 33px apart (16px on either side of the divider). A faint 1px divider using the popup
 edge color is centered in that gap, inset 12px from each button edge; confirmation
-hides it. Hover and keyboard focus remain button-local. The header uses the shared
-18px bold title and 24px action spacing, retaining its existing artwork and optical
-alignment. Commands keep regular 15px leading-aligned labels. Confirmation questions
-use the same wrapping title, with Cancel initially focused. Sleep dispatches the existing suspend action.
+hides it. Hover and keyboard focus remain button-local. There is no header at
+rest: the first row starts at the top of the content. Labels are regular 15px,
+centered with their glyph. A confirmation replaces both rows with its question in the shared
+18px bold wrapping title, 8px above two equal buttons at least 44px high, Cancel
+and the action's own label, with Cancel initially focused. Sleep dispatches the existing suspend action.
 
 Session labels, argv, and confirmation prompts come from `ActionCatalogue.js`.
 One root controller serializes launches across all openings. The supervisor
@@ -475,7 +479,7 @@ until successful helper completion; failures stay visible and are logged.
 Successful helper exit does not prove that its detached power operation or lock
 succeeded, and already-dispatched actions cannot be rolled back by the menu.
 
-The centered 280px card inherits the live surface RGB, edge and shadow from bar
+The centered 360px card, with 20px margins, inherits the live surface RGB, edge and shadow from bar
 popovers (`appearance.popup`). Its surface and button fills stay opaque independently
 of popover and shared button opacity. Its one-pixel outer edge defaults to
 10% alpha; text remains opaque.

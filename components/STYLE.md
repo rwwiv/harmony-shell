@@ -45,7 +45,10 @@ Keep command and navigation labels short and literal, without trailing ellipses
 (`…` or `...`): Pair device, Network settings, Bluetooth settings, Choose network, Custom. Opening a picker,
 confirmation, or external tool does not change this rule. Preserve confirmation
 and ownership safeguards independently of wording. The `⋮` overflow icon is not
-a label suffix; progress text and input placeholders retain their own wording.
+a label suffix, and input placeholders retain their own wording. Progressive
+verbs (Scanning…, Pairing…) and the waiting mark are state, not labels, so this
+rule does not apply to them ([design language](../harmony-panel/DESIGN_LANGUAGE.md)
+rule 7 and M11).
 
 ## API
 
