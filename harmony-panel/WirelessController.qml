@@ -1,0 +1,175 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: root
+    property string kind: "bluetooth"
+    property bool active: true
+    property var snapshot: ({
+            adapters: [],
+            entries: []
+        })
+    property bool ready: false
+    property bool busy: false
+    property bool discovering: false
+    property string errorText: ""
+    property var prompt: null
+    property int requestId: 0
+    property int leaseId: 0
+    property string lease: ""
+    property bool failed: false
+    property bool pending: false
+
+    function acquire() {
+        if (lease)
+            release(lease);
+        lease = kind + ":" + (++leaseId);
+        return lease;
+    }
+    function release(owner) {
+        if (!owner || owner !== lease)
+            return;
+        cancel(owner);
+        prompt = null;
+        lease = "";
+    }
+    function send(value) {
+        if (process.running && !failed)
+            process.write(JSON.stringify(value) + "\n");
+    }
+    function request(action, target, value, owner) {
+        if (!ready || busy || pending || (owner !== lease && owner !== "tile"))
+            return;
+        pending = true;
+        busy = true;
+        errorText = "";
+        send({
+            action: action,
+            target: target,
+            value: value,
+            lease: owner,
+            requestId: ++requestId
+        });
+        deadline.restart();
+    }
+    function cancel(owner) {
+        if (owner !== lease)
+            return;
+        send({
+            action: "cancel",
+            lease: owner
+        });
+        prompt = null;
+    }
+    function respond(owner, id, value) {
+        if (!prompt || owner !== lease || prompt.lease !== owner || prompt.id !== id)
+            return;
+        send({
+            action: "respond",
+            lease: owner,
+            promptId: id,
+            requestId: prompt.requestId,
+            value: value
+        });
+        // Drop display state immediately; credential input belongs only to its field.
+        prompt = null;
+    }
+    function invalidate() {
+        failed = true;
+        ready = false;
+        prompt = null;
+        errorText = "Wireless controller interrupted; state not confirmed.";
+        if (process.running) {
+            process.signal(15);
+            killDeadline.restart();
+        }
+    }
+    Process {
+        id: process
+        command: ["python3", "-B", Quickshell.shellPath("wireless_control.py"), root.kind]
+        stdinEnabled: true
+        running: root.active
+        onStarted: {
+            root.failed = false;
+            healthDeadline.restart();
+        }
+        onRunningChanged: {
+            if (!running) {
+                root.ready = false;
+                root.busy = false;
+                root.pending = false;
+                root.prompt = null;
+                root.discovering = false;
+                deadline.stop();
+                healthDeadline.stop();
+                killDeadline.stop();
+                root.errorText = "Wireless controller unavailable; use external controls.";
+                if (root.active)
+                    retry.restart();
+            }
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                if (root.failed)
+                    return;
+                try {
+                    const value = JSON.parse(line);
+                    if (!value.snapshot || !Array.isArray(value.snapshot.adapters) || !Array.isArray(value.snapshot.entries) || typeof value.ready !== "boolean" || typeof value.busy !== "boolean" || typeof value.error !== "string" || !Number.isInteger(value.requestId))
+                        throw new Error("Invalid protocol");
+                    healthDeadline.restart();
+                    root.snapshot = value.snapshot;
+                    root.ready = value.ready;
+                    root.errorText = value.error;
+                    root.discovering = value.discovering === true;
+                    if (value.requestId === root.requestId) {
+                        root.pending = false;
+                        root.busy = value.busy;
+                        if (!value.busy)
+                            deadline.stop();
+                    }
+                    root.prompt = value.prompt && value.prompt.lease === root.lease && root.lease ? value.prompt : null;
+                    if (value.prompt && !root.prompt)
+                        root.send({
+                            action: "cancel",
+                            lease: value.prompt.lease
+                        });
+                } catch (error) {
+                    root.invalidate();
+                    console.warn("harmony-panel: invalid wireless controller response");
+                }
+            }
+        }
+        stderr: SplitParser {
+            // Never forward helper output: even an unexpected library diagnostic
+            // must not cross the credential boundary into Quickshell logs.
+            onRead: line => console.warn("harmony-panel: wireless backend error", root.kind)
+        }
+    }
+    Timer {
+        id: healthDeadline
+        interval: 115000
+        onTriggered: root.invalidate()
+    }
+    Timer {
+        id: deadline
+        interval: 115000
+        onTriggered: root.invalidate()
+    }
+    Timer {
+        id: killDeadline
+        interval: 11000
+        onTriggered: {
+            if (process.running)
+                process.signal(9);
+        }
+    }
+    Timer {
+        id: retry
+        interval: 5000
+        onTriggered: {
+            if (root.active)
+                process.running = true;
+        }
+    }
+}

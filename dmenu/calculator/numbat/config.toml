@@ -1,0 +1,6 @@
+[exchange-rates]
+fetching-policy = 'never'
+
+[formatting]
+significant-digits = 12
+digit-separator = ''

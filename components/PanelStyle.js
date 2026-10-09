@@ -1,0 +1,172 @@
+.pragma library
+
+// Bar optical spacing is independent of popup spacing.
+var barIconGap = 22;
+// Right-hand system row trial: stable icon centers, independent of current ink.
+var barIconCenterPitch = 38;
+// Dense Harmony outlines balance adjacent 14px silhouettes; header sizing is separate.
+var barHarmonyInkHeight = 14;
+var barBatteryLabelGap = 6;
+var barCornerGap = 8;
+// Shared inset for both bar groups; the native host stays edge-to-edge.
+var panelEdgeInset = 12;
+// Historical OSD height/content shaping; keep independent of uniform sizing.
+var osdScale = 1.1;
+// Manual uniform sizing, multiplied by the OSD host's bounded display-scale boost.
+var osdSizeScale = 1.0;
+var osdReferenceScale = 2.0;
+// Set to 1.0 for fixed logical sizing at every display scale.
+var osdMaxSizeBoost = 1.25;
+// Reference geometry before the uniform size adjustment.
+var osdWidth = 300;
+var osdHeight = 40 * osdScale;
+var osdMutedWidth = 70;
+var osdMutedHeight = osdHeight * 1.18;
+var osdMutedIconScale = 1.3;
+var osdMorphDuration = 240;
+// Both Custom microphone states sit slightly below the 22px OSD canvas center.
+var osdMicrophoneOpticalLift = 0.4;
+// Transparent native-host clearance, matching dmenu's 24px outer padding.
+var osdSurfacePadding = 24;
+// Base radius, gated by the consumer's live PopupStyle.roundedCorners setting.
+var osdCornerRadius = 8;
+// OSD shares the launcher's fine edge, independently of popup edge opacity.
+var osdBorderWidth = 1;
+var launcherEdgeOpacity = 0.10;
+// Match dmenu/PickerStyle.qml independently of the live popover opacity.
+var osdSurfaceOpacity = 0.75;
+// Remove the default base lift of 1.18, including live palette overrides.
+var osdSurfaceDarkening = 1.18;
+// Centered Session card keeps its own alpha while sharing live popup RGB.
+var sessionSurfaceOpacity = 1;
+// Workspace selection: "fade", "slide", or "none". Unknown values disable motion.
+var workspaceAnimation = "fade";
+var workspaceAnimationDuration = 80;
+// Decorative motion only. Action deadlines and scroll momentum are independent.
+var popupMotionDuration = 100;
+var contentMotionDuration = 120;
+var popupMotionOffset = 4;
+var disclosureMotionDuration = 180;
+var stateMotionDuration = 120;
+var hoverMotionDuration = 80;
+var pressMotionDuration = 40;
+var fontFamily = "Dank Mono";
+var headingSize = 16;
+var primarySize = 15;
+var secondarySize = 13;
+var popupWidth = 360;
+var contentWidth = 328;
+var outerInset = 16;
+var innerInset = 12;
+var spacing = 12;
+var compactSpacing = 8;
+var smallSpacing = 4;
+var controlHeight = 40;
+// Reviewed popup roles. Legacy rows and bar/OSD geometry stay independent.
+var popupCommandHeight = 40;
+var popupCommandInset = 12;
+var popupCommandVerticalInset = 6;
+// Approved compact details and purpose-specific study roles, not global radii.
+var popupDetailTargetHeight = 32;
+var popupDetailPaintHeight = 28;
+var popupDetailRadius = 14;
+var popupDetailInset = 10;
+var popupDetailTextSize = 14;
+var popupModeHeight = 44;
+var popupPrimaryRadius = 6;
+var popupDisclosureSpacing = 12;
+var popupFooterSpacing = 16;
+var popupDeviceHeight = 44;
+var popupCompactHeaderIconSize = 26;
+var popupCompactHeaderIconSlot = 26;
+var popupCompactHeaderIconHeight = 32;
+var popupCompactHeaderTextSize = 18;
+var popupTrailingActionWidth = 32;
+var popupMenuIdentityLaneWidth = 24;
+var popupFeedbackClearance = 2;
+var popupCompactHeaderBodySpacing = 6;
+var popupInventoryHeaderBodySpacing = 16;
+var sessionOuterInset = 20;
+var sessionCommandHeight = 56;
+var sessionPrimaryCommandHeight = 60;
+// Quiet feedback uses frame margins without moving visible content.
+var popupQuietFeedbackOutset = 12;
+// Legacy inset remains available to independent consumers.
+var popupQuietPaintInsetX = 6;
+var popupQuietPaintInsetY = 4;
+var popupQuietFocusOpacity = 0.03;
+// Crisp state layers by default; background-only blur remains an experimental opt-in.
+var popupQuietBlurEnabled = false;
+var popupQuietBlurStrength = 1;
+var popupQuietBlurMax = 2;
+var popupSectionInset = 12;
+var popupSectionSpacing = 12;
+var popupGroupSpacing = 16;
+var popupActionSpacing = 20;
+var popupTaskSpacing = 24;
+var popupTabMinWidth = 96;
+var popupTabIndicatorHeight = 2;
+var popupSectionTint = 0.06;
+var popupCornerScale = 1;
+var popupOuterRadius = 8;
+var popupInnerRadius = 4;
+var popupTitleSize = 18;
+var popupTitleIconSize = 50;
+var popupTitleIconWidth = 48;
+var popupTitleIconHeight = 44;
+var popupTitleIconGap = 12;
+// Native 1× normal hold-plug/title reference. Independent of canvas spacing.
+var popupHeaderOpticalGap = 13;
+var popupTitleSubtitleGap = 2;
+var popupSwitchTarget = 44;
+var popupThumbWidth = 18;
+var popupThumbHeight = 14;
+var popupTrackOffTint = 0.12;
+var popupTrackOnTint = 0.30;
+var popupSliderTrackHeight = 4;
+var appLabelHeight = 32;
+var appRowHeight = 72;
+var utilitySize = 14;
+var borderWidth = 0;
+var radius = 0;
+var foreground = "#e0e0e0";
+var recordingIndicator = "#a55555";
+var recordingIndicatorHover = "#d87575";
+var secondary = "#aaaaaa";
+var disabledText = "#888888";
+var surface = "#1c1917";
+// Current Zenbones Walker palette, without introducing a theme reader/service.
+// Keep surface opaque: inverse toggles and selected calendar labels use it as ink.
+var muted = Qt.color("#888f94");
+var outline = Qt.color("#b4bdc3");
+var popupBase = Qt.lighter(Qt.color(surface), 1.18);
+var popupSurfaceOpacity = 0.96;
+var popupSurface = Qt.rgba(popupBase.r, popupBase.g, popupBase.b, popupSurfaceOpacity);
+var popupEdge = Qt.rgba(outline.r, outline.g, outline.b, 0.10);
+var popupShadowPadding = 8;
+var popupShadow = Qt.rgba(0, 0, 0, 0.10);
+var buttonFillOpacity = 1;
+var buttonEdge = Qt.rgba(1, 1, 1, 0.08);
+var buttonBase = Qt.color("#34312d");
+var listFill = Qt.rgba(buttonBase.r, buttonBase.g, buttonBase.b, 0.60);
+var buttonHoverBase = Qt.color("#403c37");
+var buttonPressedBase = Qt.color("#292725");
+var buttonFocusBase = Qt.color("#48423b");
+var buttonDisabledBase = Qt.color("#292725");
+function buttonColor(enabled, down, visualFocus, hovered, opacity) {
+    var fill = !enabled ? buttonDisabledBase : down ? buttonPressedBase : visualFocus ? buttonFocusBase : hovered ? buttonHoverBase : buttonBase;
+    return Qt.rgba(fill.r, fill.g, fill.b, opacity);
+}
+var buttonFill = buttonColor(true, false, false, false, buttonFillOpacity);
+var buttonHover = buttonColor(true, false, false, true, buttonFillOpacity);
+var buttonPressed = buttonColor(true, true, false, false, buttonFillOpacity);
+var buttonFocus = buttonColor(true, false, true, false, buttonFillOpacity);
+var sliderFocus = "#e4c49e";
+var disabledFill = buttonColor(false, false, false, false, buttonFillOpacity);
+var scrollBarWidth = 8;
+// Item-only choice menus share a bounded three-row viewport.
+var popupChoiceRowHeight = 36;
+var popupChoiceVisibleRows = 3;
+var popupChoiceHoverOpacity = 0.12;
+var popupChoiceSelectedOpacity = 0.30;
+var popupChoiceFocusOpacity = 0.24;

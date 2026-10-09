@@ -1,0 +1,47 @@
+import "PanelStyle.js" as Style
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+
+Controls.Control {
+    id: root
+
+    property string label: ""
+    property string value: ""
+    property bool monospace: false
+    property real labelColumnWidth: Math.min(92, availableWidth * 0.35)
+    property bool stacked: availableWidth < 240
+
+    padding: 0
+    horizontalPadding: Style.innerInset
+    implicitHeight: Math.max(20, stacked ? labelText.implicitHeight + Style.smallSpacing + valueText.implicitHeight : Math.max(labelText.implicitHeight, valueText.implicitHeight)) + topPadding + bottomPadding
+
+    contentItem: Item {
+        SelectableLabel {
+            id: labelText
+
+            objectName: "propertyLabel"
+            width: root.stacked ? parent.width : root.labelColumnWidth
+            text: root.label
+            textFormat: Text.PlainText
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.secondary
+            wrapMode: Text.Wrap
+        }
+
+        SelectableLabel {
+            id: valueText
+
+            objectName: "propertyValue"
+            x: root.stacked ? 0 : root.labelColumnWidth + Style.compactSpacing
+            y: root.stacked ? labelText.implicitHeight + Style.smallSpacing : 0
+            width: Math.max(0, parent.width - x)
+            text: root.value.length ? root.value : "—"
+            textFormat: Text.PlainText
+            font.family: root.monospace ? Style.fontFamily : root.font.family
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.foreground
+            horizontalAlignment: Text.AlignRight
+            wrapMode: Text.Wrap
+        }
+    }
+}

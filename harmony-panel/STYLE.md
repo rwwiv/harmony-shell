@@ -1,0 +1,708 @@
+# Panel style
+
+## Current design authority
+
+[Harmony design language](DESIGN_LANGUAGE.md) is the canonical approved guide for
+hierarchy, geometry, control roles, palette, interaction and panel compositions.
+Read it before future presentation work. The [shared API guide](../components/STYLE.md)
+documents components, not a universal menu scaffold. Networking study revisions
+remain proposals until approved.
+
+The layout and artwork record below preserves prior work rather than silently
+discarding it. Superseded headers, Battery Details, Tailscale client pills/Copy,
+settings footers, accent-off defaults and Session layouts are not current guidance.
+The separate Motion, Feedback and fallbacks, and Stable bar envelopes sections
+retain their specialized contracts; historical layout passages inside them are
+explicitly marked and must not override the canonical guide.
+
+## Historical desktop/layout record (superseded)
+
+Everything in this section, through Motion, is historical context, not an
+alternative current specification. Accepted rules are consolidated in the
+canonical guide; older conflicting measurements remain here only as provenance.
+
+### Desktop build record, October 7
+
+Latest first-build feedback supersedes the older presentation defaults below:
+accent emphasis defaults on (still configurable), sliders and switches use rounded
+desktop paint with independent hit targets, and compact info-and-controls headers
+replace oversized titles. Existing fallback navigation lives in a top-right `⋮`,
+not body footers; useful actions and disclosures remain beside their subjects.
+Battery omits its low-value Details disclosure, retaining useful charge/state/ETA.
+Brightness labels show connector IDs beside the track/readout on one line;
+Bluetooth uses a 16px header/summary gap and a divider below the device summary,
+while retaining 44px switch targets. Shared header artwork uses a 26px envelope,
+larger than bar icons without changing their geometry.
+Routine reads do not dim or flicker
+confirmed values. Failed reads still become Unknown and writes retain freshness gates.
+See `20261007-enable-harmony-accent-and-secondary-overflow.md` in the central vault.
+
+The `20261007-105916-enumeration-and-disclosure` study is the current build
+direction. This section supersedes historical layout descriptions below for
+Controls, Bluetooth, Audio, Battery and Session. Their domain safeguards and
+capabilities remain independent of the visual changes.
+
+- Controls has two labelled temporary modes, Capture/Record commands, named
+  per-display brightness utilities, and the existing tray. Bluetooth and Tailscale
+  move to exclusive bar popovers. The new Controls arrangement and brightness
+  integration are opt-in through `HARMONY_DESKTOP_STUDY=1`; off retains legacy Controls.
+- Compact detail commands use pill paint inside independent 32px targets. Larger
+  modes/commands use gentler 6px corners. These are roles, not a global radius change.
+- Bluetooth attaches optional known battery information to identity, keeps normal
+  rows single-line, and retains exceptional local states. Pair belongs with inventory,
+  Saved owns its disclosure, and Bluetooth settings is the terminal handoff.
+- Audio keeps mute unboxed and separates Applications content from its trigger and
+  Mixer. Battery puts available remaining-time information with charge/state;
+  additional properties retain a purposeful Details disclosure.
+- Session is headerless in its normal view: Lock/Sleep above Log out/Restart/Shut
+  down. Filled commands, balanced insets and tighter confirmation spacing retain
+  Cancel's initial focus and explicit activation safeguards. Its surface stays opaque.
+
+Use Zenbones palette defaults and validated semantic settings. Accent emphasis is
+optional and enabled by default; disabling it leaves active modes distinguishable with neutral
+inverse state. The settings contract permits theme-engine generation without a
+second theme parser. Independent launcher/OSD materials and semantic dots are not
+redefined by this layout pass.
+
+Approved interaction refinement: brighter primary/secondary text and stronger
+resting control fills; muted configured-accent hover and observed selected rows,
+with a right-side checkmark. Accent-off uses neutral state roles. Overflow hover
+uses a circular fill without an additional cursor change. Focus remains distinct
+and never changes selection or dispatches an action.
+
+Tailscale routing separates chosen node from active routing: two-line Exit node/name
+with caret and a right-side switch centered across that group. Routing Off retains
+the account-scoped choice in the root controller's memory, not a durable store.
+Confirmed client Off hides the routing group; connected-but-routing-Off keeps it.
+LAN access, DNS, subnet routes and account selection belong under More options.
+Connected status sits beside the title with a centered dot; addresses are selectable
+and individually labelled, without an extra Copy button.
+
+Enumerated brightness does not imply hardware support: require exact target mapping,
+fresh readback and revalidation before mutation. Unknown and Unsupported remain
+explicit; never use a focused-display fallback. Recording presents Stop only while
+confirmed active. An unavailable timer stays unavailable, not recorder process age.
+
+Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`
+and `20261007-build-harmony-task-controls-with-explicit-display-ownership.md`.
+
+See the canonical [shared control API and style guide](../components/STYLE.md).
+Menus import `components` and `components/PanelStyle.js` through the consumer-local
+`components -> ../components` symlink. Preserve the link and canonical sibling
+directory; Quickshell rejects imports escaping its virtual configuration root.
+
+Shared popup primitives provide palette, spacing, and host behavior. Network's
+current task-based composition is independent of historical reference layouts.
+Its frame has a 16px inset. Shared commands have real 12px horizontal/6px vertical
+insets and at least 40px hit targets; switch targets and credential fields retain
+44px. All normal text uses the system font. Audio, Battery, and Controls now use
+reviewed presentation roles, as do Bluetooth and Tailscale. Generic details retain
+their existing composition.
+
+### Earlier layout-family record
+
+Use related detailed, compact-status, and purpose-specific compositions, not one
+Audio scaffold. The approved `~/Pictures/harmony-layout-study/` sheets are a
+historical proposal with these accepted corrections: tighter footer padding while
+retaining 40px click targets, no redundant Connected line below Wi-Fi SSID, and
+Unknown instead of Last observed details after failed Network observations.
+Shared `PopupNavigation` provides quiet terminal navigation with an inset divider,
+leading label and trailing chevron. Local commands/disclosures stay with their
+subject. Geometry belongs in `PanelStyle.js`; do not infer exact new spacing from
+the sheets. Battery and Controls retain their approved layouts. DND and Keep awake
+use compact title/corner alignment; the idle title is Keep awake. Session, Calendar,
+Reminder and Tray preserve their semantics without invented navigation.
+
+Decisions: `~/Developer/memory/decisions/20261006-use-related-harmony-popover-layout-families.md`
+and `20261006-show-unknown-for-failed-harmony-network-observations.md`.
+
+Command and navigation labels never use trailing ellipses, including commands
+that open a picker, confirmation, or external tool. Use Pair device,
+Choose network, Network settings, Bluetooth settings, and Custom. See the shared [label rule](../components/STYLE.md#labels).
+
+Battery stays flat: percentage/state header, leading-aligned power-mode selector,
+then a compact, right-aligned Details disclosure. Group gaps are 20px, with 12px
+between Details and its unboxed, selectable properties. Power, ETA, capacity,
+and unrecognized paragraphs stay behind the initially collapsed disclosure.
+The header does not duplicate the selector's power-mode icon. Profile availability,
+requests, optimistic native state, and the existing dropdown workflow are unchanged.
+
+Controls retains two columns of 48px tiles and its tray. Bluetooth/VPN details
+segments are 40px wide and share the main segment's observed-state base, foreground,
+and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback
+and dispatch; details remains available when the main action is busy or unavailable.
+Joined edges stay square inside the optional 4px outer tile corners. The 18px title retains
+40px uniformly fitted 和 vector artwork. `appearance.heavy` selects Dela Gothic
+One with the approved solid-cutout native family, or Mochiy Pop One with the
+existing icon profile, for bar, headers, Controls and audio OSD. Both bar outlines have 14px
+ink height (`PanelStyle.barHarmonyInkHeight`) centered in the retained 23×18px
+envelope, preserving 38px production button pitch. Comparing actual production
+rows at 18/16/14px favored 14px beside the neighboring silhouettes; Dela remains
+heavier by design. Only inner paint shrinks, never layout or hit geometry.
+The header stays in its 40px square; Dela fits by width. Original brush artwork is
+retained as inactive legacy artwork. Other ControlsIcon designs keep their metrics.
+
+Bluetooth uses a reviewed title with the observed-state power switch and plain
+device content only when not confirmed Off. Off keeps the header, power switch,
+and Bluetooth settings, without device rows or Pair. It cancels owned work and
+clears prompts; On restores the overview without scanning. Unknown keeps
+uncertainty explicit rather than pretending the radio is Off.
+The On overview uses plain
+connected/saved device rows. Names and status remain readable while actions are
+unavailable. Rows show name/status, quiet inline Connect/Disconnect, and `⋮` for
+secondary actions. Connected devices appear first; disconnected saved
+devices share one Saved devices heading and single-line rows with 4px between them.
+Do not repeat Saved under each name. Battery, blocked, pending, and unknown
+status remains visible when relevant. Unsaved discovery entries retain inline
+Pair. Pair device attaches to the devices heading; Refresh/Stop searching stays
+local to discovery. Bluetooth settings uses shared quiet terminal navigation.
+This supersedes the right-aligned Pair/Advanced footer stack.
+Pair device opens discovery rather than scanning on overview open;
+pairing prompts and confirmations remain attached to their device. Secondary device
+actions retain confirmed Forget/Trust. Bluetooth settings stays accessible in either view and
+releases owned work before the existing external Bluetooth handoff.
+
+Tailscale groups its header and selectable tailnet/addresses together. Connect/Disconnect
+is a quiet compact header action; Copy stays beside addresses. An inset divider
+separates this group from routing. Exit node and Account use aligned field labels
+outside their value selectors, rather than command-like text prefixes. Local network access is a
+labeled switch shown only with an exit node. Leading-aligned compact More options reveals DNS and
+subnet-route switches plus the saved-account selector. Selector lists use the existing
+floating host, not nested expanding sections; checked state follows backend readback.
+Opening selectors and copying remain available during unrelated operations. Setup
+and authentication remain external, and the separate vpn-picker is untouched.
+
+Harmony owns desktop services, menu state, Custom artwork and bar metrics.
+Disclosure state resets when a menu opens; selection checkmarks follow service
+state. Native power-profile selection is optimistic in Quickshell 0.3.1, not
+independently confirmed. Bluetooth header status uses secondary text, and muted bar audio
+uses dark artwork on a light background. Bar metrics remain independent of
+popup tokens.
+
+Bluetooth off/blocked and VPN off use slashes, not dimming. Unknown VPN status
+remains distinct from off. Battery percentage aligns by visible glyph ink.
+Ordinary bar silhouettes target 14px visible height (±1px at the tested scale),
+with ink centered within 0.75px of their native artwork roots. Preserve the
+approved Custom battery at its original 12px height; center it without stretching.
+The Custom battery's upright terminal plug badge appears only when data is available and the
+separate kernel snapshot confirms hold: an online, non-discharging external supply
+and all present system batteries explicitly `Not charging`. Native external-power
+state must agree, with `PendingCharge` or `FullyCharged` (UPower promotes hold near
+full). This state mapping applies in both icon profiles and headers. Generic AC connection or
+native full alone is not a hold signal. Custom keeps its normal outline and actual
+level fill, replacing the terminal with a purpose-drawn 5×9px plug at x20–25, y4.5–13.5: solid body,
+two upright prongs and a short downward cable. The reference Waybar profile keeps
+its established hold glyph; other states keep its level glyphs. `PlugIcon.qml`
+is retained as unused legacy artwork, with no production or fixture references.
+Kernel full, discharging, charging, unknown, and failed reads
+never imply hold. Native charging/discharging/unknown veto a stale kernel hold.
+Charging retains the level fill and overlays the terminal with a compact angular
+7.5×8.5px bolt at x18.5–26, y4.75–13.25. Only its left shoulder overlaps the
+original rounded 18×12px body (x2–20, y3–15), by 1.5px.
+Artwork follows the user-approved screenshot in [Android Police, May 5, 2025](https://www.androidpolice.com/android-new-battery-icon-up-close-look/),
+an Android 16 Material 3 Expressive preview, not a verified Android 17 or AOSP path.
+A shared 0.6px inverted alpha-mask halo removes underlying ink around either badge;
+charging bolt and hold plug are mutually exclusive, and both stay neutral.
+The original outline geometry stays intact outside that halo.
+All states reserve the same 26px canvas. Percentage stays beside the icon.
+The 26×18px slot, 38px center pitch, 6px canvas-to-label spacing, and 8px
+percentage-to-dot ink gap stay fixed. Hold's terminal badge ends at x25, leaving
+the measured 8px badge-to-`100%` ink gap. Its restored battery body starts at x2,
+so speaker-to-battery ink gaps are 18/24/27px at full/low/zero volume.
+Unknown state preserves
+the battery outline with a curve-rendered vector question mark; it never switches to a glyph.
+Wi-Fi retains its outer bands, with a pointed lowest wave and no detached dot.
+Draw Bluetooth and VPN at their intended size rather than shrinking thin strokes
+with fractional transforms. Custom eye has a transparent iris around a solid pupil.
+DND uses the same crescent silhouette in both known states, with no slash.
+VPN uses an outlined shield with an open interior and no connected checkmark.
+VPN off and the optional slashed eye subtract a supersampled alpha halo for
+1px clearance around a 1.5px slash, so all backgrounds show through.
+Idle inhibition and DND retain their active inverse tiles.
+The default inactive eye is a closed lid; `inactiveStyle: "slashed"` restores
+the crossed-out eye artwork. Status shapes, known/unknown readings, inverse
+backgrounds and foreground colors stay within fixed slots. Known On/Off and mute
+states blend their inverse fill and foreground together; selected checkmarks fade.
+Logical state, text, error indicators, and icon silhouettes update immediately.
+Headers share the artwork at their existing size.
+Header artwork exposes a separate `headerOpticalBounds` family union. Shared
+`PopupHeader` aligns its right edge using the measured 13px normal hold-plug
+reference, retaining title anchors (60px for reviewed titles, 52px for Session),
+artwork scale and header height. Both profiles use fixed unions across service
+states: low-volume waves, disconnected runes and unknown marks leave more space.
+Battery's charging bolt determines its union, so its narrower normal hold plug
+now has extra clearance. These are paint-only header metrics, not bar/OSD offsets.
+Audio's microphone title and subtitle start 5px earlier (55px), with the logical
+slot-to-text spacing and optical gap both reduced by 5px. This preserves the
+family-aligned artwork's left position while giving normal microphone ink
+13–14px clearance and muted ink 8–9px. Both states keep the same artwork origin;
+speaker alignment is independent. Lightweight Custom input-header paint lifts
+0.5 native artwork units (1.25px at its 40px fit) in both mute states. Its fixed
+union center moves from 23.406px to 22.156px in the 44px header. This local optical
+adjustment leaves the title/subtitle anchors and horizontal ink gaps intact;
+heavy and reference-profile artwork retain their placement.
+The bounds include both mute states and all connectivity states; text-only headers
+retain their existing families. See the central decision
+`20261006-align-header-icons-by-fixed-family-bounds.md`.
+Workspace selection retains its configurable default 80ms fade and disclosure
+interiors their 180ms InOutCubic height/opacity expansion. The unused legacy `TrayButton`
+retains its 200ms reveal; production tray icons live in the Controls grid.
+Bluetooth off/blocked uses a 1.5px 45° slash with about 1px of
+transparent clearance cut into the rune on each side, never a background-colored mask.
+Muted audio uses a centered square backdrop sized to
+`Math.min(button.width, button.height)`, normally 28×28px. It stays inside the
+click area without clipping or overlapping adjacent backgrounds.
+Lightweight Custom microphone paint moves up 0.5px in the bar, centering normal and
+muted ink at y=19 in the 38px surface alongside every speaker wave state.
+Its canvas, inverse tile, hit area, and center pitch stay fixed. Header placement
+uses the independent local correction above; shared microphone artwork is unchanged.
+Heavy microphone artwork is already centered and does not take that correction.
+OSD applies its own 0.4px Custom microphone lift before content scaling, shared by
+normal and muted states; synthetic native-size ink bounds showed both 0.5px low.
+Heavy charging/hold retains the approved open terminal cutout, original badges
+and continuous level fill. The lower 2px rail ends at x20 instead of the study's
+x18. Hold's upper rail ends at x19 for 1px clearance before the plug prong;
+charging's upper rail stays at x20. All states reserve 26×18px. No background-colored
+knockout or corner setting changes the artwork.
+The heavy family uses filled curve-rendered paths with transparent counters,
+continuous battery level and the same observation gates. Unknown/error punctuation
+also becomes vector artwork. The root-owned settings binding targets Harmony's
+service-free `assets/icons/IconStyle.qml`, independent of shared corner/palette
+settings. Dots, text, application tray icons and ancillary artwork remain unchanged.
+Unknown `?` glyphs in the lightweight family are centered without normalizing their height. Rendering tests
+check ink bounds, centers and clipping; perceived weight still needs desktop review.
+
+## Motion
+
+Use 100ms entrance and exit fades for native popovers, with 4px of vertical
+paint-only travel from/toward the bar. Children inherit the parent's direction.
+Keep input geometry stationary; no scaling or bouncing. Use short color fades for
+button pointer feedback. Opening and closing should feel responsive, not staged. Reverse interrupted transitions from
+their current value. Choice dropdowns reveal down from the source button edge,
+or up when bottom-constrained, over 100ms without scaling text. Their width matches
+the source button, clamped to available host clearance. Other dropdowns retain
+their entrance fade. Dropdowns close immediately to restore focus
+and cancel interaction without delay.
+
+Switching modules in an already-mapped host replays its incoming entrance without
+remapping or waiting for another keyboard handshake. Network/Bluetooth task keys
+drive shared `ContentEntrance` paint through `PanelPopupFrame`, suppressed during
+the native entrance. Inline authentication/confirmation, Session confirmation,
+Reminder confirmation/custom input, and Calendar month/agenda navigation reuse
+the separate 120ms content token (OutCubic). Replacements take effect immediately and restart incoming
+paint; no outgoing content or secrets are retained. Ordinary observation updates
+do not replay task motion. Disclosures retain their separate 180ms InOutCubic reversible
+height/opacity behavior.
+
+Tray submenu navigation replaces entries immediately, then fades incoming rows
+over 100ms with 4px horizontal travel (right on entry, left on Back). Empty remote
+submenus wait for rows before starting. Only clipped list content translates;
+the viewport, header, scrollbar and input mask stay stationary. No outgoing
+delegates or remote entries are retained for motion. New navigation replaces an
+in-flight transition; source changes, dismissal and animation opt-out settle it.
+
+Focus, disabled state, status readings, errors, and text changes remain immediate.
+Known inverse On/Off and mute styling transitions quickly without delaying the
+action or its readback. Existing workspace, tray, and disclosure motion stays
+independent. Native dismissal releases keyboard focus, input masks, and menu
+ownership before its visual fade finishes. Components expose an animation opt-out.
+
+`PanelStyle.js` owns the numeric motion tokens: native/dropdown/submenu 100ms,
+travel 4px, incoming content 120ms, disclosure 180ms, state 120ms, hover/release 80ms, press 40ms.
+These use OutCubic, except disclosures use InOutCubic and the existing configurable workspace color fade keeps
+Linear easing (workspace sliding uses OutCubic). Shell and surface
+`animationsEnabled` properties propagate through loaded menus and controls;
+disabling motion settles in-flight values synchronously without dispatching actions.
+Pointer amounts animate independently of palette colors, so live palette edits
+apply immediately, including during a transition. No motion settings schema is added.
+
+Independent Session, Reminder, and Capture surfaces fade in for 100ms after the
+first mapped frame. Their centered/bottom-edge geometry stays stationary; unlike
+bar-anchored popovers, they add no translation or shader capture. They unmap
+immediately on dismissal or action handoff, retaining existing input ownership.
+Capture's 120ms handoff and mapped-surface check are action-safety timing, not
+animation. A pending entrance cannot revive a closed surface.
+
+Calendar selection, known inverse state, and existing selection marks use 120ms
+visual feedback. Partial tray checks stay immediate. Slider pointer colors animate,
+but slider values, thumb positions, readouts, text, and status artwork do not.
+Functional scroll momentum and scrollbar visibility remain independent.
+
+## Feedback and fallbacks
+
+Native OSD is a passive pill with a corner radius of half its height, based on 300×44 logical pixels at 2× display scale,
+using `PopupStyle.osdSurface` with live popup RGB darkened by `1.18`
+(default `#1c1917`, no base lift) and independent 75% alpha matching
+`dmenu/PickerStyle.qml`, with the launcher's 1px, 10%-opacity edge and no shadow,
+or title. Use an icon and a continuous level
+track without a numeric reading. Custom messages replace the track with text,
+never invent a level.
+OSD remains pill-shaped independently of `appearance.roundedCorners`.
+Confirmed audio mute collapses the strip to a 70×51.92px reference pill, with
+1.3× artwork. Same-kind mute changes while visible morph reversibly over 240ms
+with InOutCubic easing; the track contracts and fades while artwork moves to center.
+Zero volume alone retains the strip. Fresh muted shows start immediately from the
+current snapshot's retained level, as do muted kind changes while visible.
+Both empty and fade the track
+while contracting to the pill and enlarging the centered artwork. This is visual
+interpolation only: the snapshot and mute artwork remain muted throughout.
+Repeated muted readings while visible do not replay the morph. Missing levels
+and the shell animation opt-out take the final shape immediately. Fresh unmuted
+shows expand immediately from the pill only when the last displayed presentation
+target was muted and of the same audio kind. Otherwise they use the ordinary strip;
+visible same-kind unmute reverses the current morph. The persistent per-screen
+view retains only the last displayed kind and mute target across hides. Hidden
+snapshot updates do not overwrite that visual memory; kind changes cannot inherit
+it. This is not device-state history, has no freshness timeout, and never changes
+the current confirmed snapshot or artwork. Expansion restores the current level
+proportionally with the morph, without a hold. Both directions use the same 240ms
+InOutCubic curve, with gentle early motion rather than a pause. Animation opt-out
+settles the final shape immediately.
+The transparent native host reserves the largest width and height plus 24px on
+every side, throughout the morph; only painted geometry changes. Both shapes
+retain the same screen-relative center.
+`osdBorderWidth = 1` enables its outline; `PopupStyle.osdEdge` retains live popup
+edge RGB with independent `launcherEdgeOpacity = 0.10`. Surface opacity, artwork, and level-track geometry
+remain unchanged. OSD's pill radius stays independent of `popupCornerScale`.
+Match the actual `qs-dmenu` compositor fade: no translation, staged controls or
+QML opacity animation. Hyprland's inherited `fadeLayersIn`/`fadeLayersOut` use
+speed 1.79/1.39 (179/139ms), `almostLinear` (0.5, 0.5, 0.75, 1).
+The QML morph starts on logical presentation, concurrently with the independent
+native entrance fade. InOutCubic avoids front-loading motion while visibility is
+low; it does not wait for a mapped frame or compositor fade-completion signal.
+Content stays fully painted; logical close unmaps immediately so the compositor
+can fade its retained image. Its global animation opt-out applies. The shell's
+local opt-out selects `harmony-osd-static` with `no_anim = true`; changing that
+flag recreates the passive host because namespace is immutable after connection.
+The bar stays on Bottom with a fixed 38px native surface, input region, and
+primary reservation. One independent Overlay hosts all feedback per screen.
+Feedback is horizontally centered, with its center at 80% of the screen's logical
+height in every bar/fullscreen mode. `OsdPlacement.js` owns the `centerY = 0.8`
+token; placement clamps to an 8px edge inset, reduced when the screen is too small.
+Never reveal a bar
+for feedback. OSD hosts have no input, keyboard focus, grab or reservation and
+unmap on logical close. One selected screen owns the live view; the compositor
+owns any outgoing image, not a second QML view. Ordinary application-background
+blur uses `ignore_alpha = 0`, without the superseded OSD-only xray trial.
+Feedback never promotes the bar.
+Audio displays require ticketed external readback because native setters are
+optimistic; passive changes and unconfirmed reads stay quiet.
+
+`components/PanelStyle.js` owns manual `osdSizeScale = 1.0`, reference display
+scale `osdReferenceScale = 2.0` and `osdMaxSizeBoost = 1.25`. Each native host
+multiplies manual sizing by `clamp(sqrt(referenceScale / devicePixelRatio), 1, maxSizeBoost)`
+using its reactive `QsWindow.devicePixelRatio`. This is an intentional size
+preference, not a Qt DPR correction. Lower display scales enlarge the strip by
+at most 25%; 2× and higher retain the baseline. Set the maximum to 1 for fixed
+logical sizing. Unknown/invalid DPR uses boost 1; missing screens remain unmapped.
+The combined multiplier uniformly scales the 300×44 strip, 24.2px icons,
+236.2×4.4px track, 13.2px padding/gaps and system-font primary message text.
+Screenless views default to baseline sizing. No monitor names or dimensions enter sizing.
+Text pixel sizes round to integers without a post-render transform. Native
+dimensions and the presentation clip round up together, with fractional paint centered
+inside that viewport. Historical `osdScale = 1.1`
+height/content shaping remains independent, as do the fixed 38px bar host,
+reservation and input region.
+
+Busy state gates operations, not the whole interface. Navigation, Back, Details,
+copying existing data, and local draft edits remain available during unrelated
+work. Keep serialization and fresh-state guards on mutations. Entering a discovery
+list must not depend on being able to start another scan; gate Refresh separately.
+
+Returning from a submenu or collapsing content must preserve input modality.
+Mouse navigation restores focus without keyboard-focus highlighting; Escape and
+keyboard navigation retain a visible focus target. Never manufacture a Tab focus
+reason for a pointer-driven return. Hover styling remains tied to pointer position.
+
+### Historical Network/Audio presentation record (superseded)
+
+This older composition and paint description is retained for provenance only.
+Use `DESIGN_LANGUAGE.md` for current headers, overflow, selection and corner roles.
+
+Network opens a details-first overview with plain groups on one surface. Ethernet
+attaches its Primary badge to the heading and exposes selectable IPv4
+and negotiated link speed. Wi-Fi pairs its heading with targeted power, then shows
+SSID in regular weight below semibold section headings, all at the existing primary text size, without a redundant Connected
+line, above selectable IPv4, signal, frequency, and separate Tx/Rx link rates.
+Both sections omit the Interface property; adapter identity remains in the picker
+caption and targeting. Property labels stay secondary and values foreground at the
+shared secondary text size. No nested cards or diagnostic disclosure.
+Primary labels describe physical defaults, including family-specific labels when
+IPv4 and IPv6 differ. They never claim verified Internet connectivity.
+The first Wi-Fi inventory entry supplies details, power, and picker scope. Its
+identity survives telemetry reorder while present; removal cancels owned work and
+falls back to the first remaining adapter without scanning. Multi-adapter UI is
+deferred, with no selector or global radio abstraction. Opening the overview and
+observation updates never scan. Choose network replaces the overview and starts
+discovery; Back cancels owned work and returns to details. Refresh only rescans in
+the picker. Current and available entries appear once, transparent at rest with
+local hover/focus, inline progress, errors, and credentials. Choose network is a
+local quiet command with a 40px minimum target; Network settings is quiet terminal navigation.
+Passwords attach beneath their initiating entry using request, lease, adapter, and
+target identity. Reordering does not move credentials to another network; target
+replacement cancels the prompt. Network settings clears secrets and releases owned work
+before opening Impala. Saved-profile management, Forget, manual/hidden enrollment,
+and a future Harmony settings tool stay outside this popover.
+Power uses a standalone 32×18px switch in a 44px hit target, without visible
+On/Off text or a resting button box. Both states keep the same light thumb; its
+position and a stronger neutral track fill distinguish on from off. The heading
+supplies visible scope and accessibility retains the full
+adapter name and state. Unknown replaces the switch with `?`, never an off thumb.
+Only keyboard focus fills the surrounding hit target.
+Available networks join on explicit activation, including provisioned enterprise
+profiles. New enterprise enrollment stays external. Keyboard focus uses neutral fill.
+Command text and icons center together horizontally and vertically, including
+wrapped labels. Device selectors retain leading text and trailing chevrons.
+Network rows with secondary text keep leading alignment; their combined text
+block centers vertically. Back retains leading alignment as a navigation cue.
+Missing values say Unknown or No IPv4, never imply loss of Internet connectivity.
+Off/disconnected targets suppress old connection details. Failed relevant reads
+show Unknown, suppressing stale SSID and metrics rather than presenting current or
+Last observed details. Unknown is not Off or Disconnected; successful readback
+restores details without scanning or implying a new connection.
+Harmony's root binds `appearance.roundedCorners` from the settings snapshot to
+service-free `PopupStyle.roundedCorners`. Its live `cornerScale` gates the existing
+`Style.popupCornerScale` (8px frame, 4px inner corners). The boolean defaults to
+true; the local settings file selects true. OSD and launcher rounding are independent.
+Switch/slider tracks, thumbs, and focus geometry use the independent square
+`PopupStyle.continuousCornerScale` role, unaffected by container rounding.
+Quiet hover/press brightens text and icons without a background; keyboard
+focus adds a faint 3% foreground fill and bright text. Filled controls retain
+their stronger focus treatment. Experimental blur is opt-in and
+independent of radius. Icon contours and semantic
+status/event dots are artwork, not corner-style targets. Existing square surfaces
+stay square in either mode. Tray menus share only the
+8px outer frame, including the Controls dropdown, which follows Controls' corner scale.
+Controls tray icon tiles use the same 4px inner corners and live corner scale as
+the other Controls tiles; 0 restores square corners. Application menu rows keep
+their existing geometry. Bar geometry and OSD sizing do not
+consume these role tokens. Commands use `popupCommandHeight = 40` and
+`popupCommandVerticalInset = 6`. Network uses `popupTaskSpacing = 24` around
+Ethernet, Wi-Fi, and navigation/footer groups, with
+12px between related controls. Audio retains `popupActionSpacing = 20` between
+device controls and task buttons.
+Network's header scales its existing artwork 2.5× in a 48×44px slot, with the
+fixed family union aligned optically beside the two-line title. Bar artwork stays
+unchanged. The narrower task scope draws on GNOME's
+[quick connection picker](https://help.gnome.org/gnome-help/quick-settings.html)
+and the Windows Wi-Fi quick-setting flow. KDE deliberately exposes richer connection
+inspection; minimal scope is Harmony's choice, not a universal desktop rule.
+Spacing and measurements remain Harmony-specific. Network settings uses Impala rather than
+adding a native settings surface in this pass.
+Audio uses one flat surface: header, current-device selector, mute/volume controls,
+then a local quiet Applications disclosure above unboxed stream controls and quiet
+terminal Mixer navigation. It has no repeated input/output subheading or inner
+card. Its existing body is preserved; Mixer remains directly accessible.
+Rounded sliders use the same 18×14px light pill thumb
+and live neutral track colors as switches, with a 4px track and filled neutral
+keyboard focus. Muting does not invert or dim the thumb. Disabled controls dim.
+The selector remains an item-only dropdown; persistent neutral inverse selection
+follows readback, independently of hover and keyboard navigation, without checkmarks.
+System fonts also cover volume percentages. This composition applies the same
+related-content grouping principles, not a literal GNOME/KDE layout. Shared
+components encode roles, not a requirement to add a card to every panel.
+Battery Details, Calendar, and Session retain their existing compositions.
+See the shared guide for reusable APIs and remaining legacy surfaces.
+
+### Current feedback policy
+
+The UI presents useful state, not a backend health report. This policy takes
+precedence over older descriptions of generic error banners.
+
+- Routine refreshes are quiet: no loading prose, dimming, or layout shifts.
+  Retain last-known presentation where safe, without treating it as fresh state
+  or allowing actions that require fresh data. Network observation failures are an
+  explicit exception: show Unknown and suppress affected retained details.
+- Hide unavailable optional features, such as an empty power-profile selector.
+  Use a neutral placeholder for missing details. An existing unknown-state icon
+  or placeholder does not need a second explanatory error banner.
+- Failed explicit actions may need concise feedback beside the initiating
+  control. Say what could not be done, or what the user can do next. Keep raw
+  stderr, exit statuses, paths, and instructions to inspect logs out of the UI.
+- Do not duplicate child-popover feedback in Control Center. Keep authentication,
+  validation, and recovery prompts local to the affected action.
+- Do not conceal meaningful uncertainty: unknown recording, lock, connectivity,
+  or inhibition state must not look like confirmed success. Long-running explicit
+  actions may show progress when it explains why interaction is blocked.
+- Log failures with diagnostic context even when the UI uses a quiet fallback.
+
+Decision: `~/Developer/memory/decisions/20260930-harmony-quiet-ui-fallbacks.md`.
+
+Native power profiles are an accepted API-limited exception: Quickshell 0.3.1 has
+no availability or write-result property. Do not add fake freshness/error states
+or another observer to simulate guarantees it does not expose. See the native
+power-profile decision and limitations in `README.md`.
+
+## Historical Session composition (superseded)
+
+The following dimensions, title treatment and grouping describe the earlier
+Session build. Current Session is headerless in its normal view, uses equal 20px
+frame margins, and groups Lock/Sleep above Log out/Restart/Shut down. See the
+canonical guide; retain opaque material and confirmation safeguards.
+
+Session uses an opaque surface with shared palette RGB. Popover
+opacity changes do not affect it; content, edges, and shadows retain their shared
+treatment. OSD independently retains dmenu's 75% opacity.
+
+Session commands use full-content-width opaque, borderless filled buttons,
+distinct hover and neutral keyboard-focus fills, and darker pressed fill. Keyboard
+focus adds no outline. Button fills stay opaque independently of shared button opacity. Rows retain
+36px minimum hit targets with 8px gaps, grouped as Lock/Log out and
+Sleep/Restart/Shut down with a quiet inset divider. Unavailable
+commands remain visible and disabled. Confirmation Cancel and Confirm use the
+same filled button styling. The 18px bold title uses the shared title token while
+retaining Session's 52px text anchor, 40px artwork fit and 13px optical gap.
+Commands retain regular 15px leading-aligned text and live 4px corners. The 280px
+frame keeps its 248px content column and the shared live popup surface palette.
+Header-to-action spacing retains the original `2 * spacing` (24px); the group divider has
+`2 * compactSpacing` (16px) above and below, for 33px between groups.
+During Session confirmation, the question replaces the title and subtitle as a
+word-wrapped 18px bold heading beside the existing icon. Keep 24px below the header
+content before Cancel, followed by Confirm with the usual 8px gap. There is no
+separate prompt paragraph; Cancel retains initial focus.
+
+## Stable bar envelopes
+
+Status circles use 5px diameter and 2px aligned edge gaps in a 12×12px paint grid
+with 1px padding inside the original fixed 14×14px canvas, retaining its center.
+One is centered; two form a vertical pair; three form an upward triangle
+with recording above DND and Keep awake. The geometry helper supports four in a
+2×2 square, without adding a fourth service. Circles remain round and opaque in
+both corner and icon-weight modes. Each uses the same shadow-only copy as bar
+icons and clock, behind its unlayered opaque fill. Antialiased edges still blend
+with their background. The canvas occupies existing right padding, nominally 7px
+from the default screen edge, preserving the original center at screen width minus
+14px. The single-dot fill ends 11.5px from that edge; the three-dot fill ends 8px away.
+The historical 4px stripe reservation still determines module and workspace
+positions. Historical dot clearance measurements below describe that older stripe;
+the current three-dot cluster has 4px from `100%` ink and 8px to the screen edge.
+Collision handling can shift the canvas right: hiding the battery or placing
+Controls or microphone last puts its center 12px from the edge in the fixture.
+The battery-error fixture retains the 14px center inset. The 2px minimum canvas
+margin permits a 9px center inset if trailing content requires it.
+The recording target still begins 2px after actual percentage ink and spans 38px
+vertically through the right edge. Passive circles have no separate input handlers.
+
+Current trial places the 和 Controls button first in the right-aligned system
+icon group, before network, with **38px fixed center-to-center pitch** from
+`PanelStyle.barIconCenterPitch` (the previous 22px gap plus typical 16px ink).
+`PanelInstance` opts only its right-hand modules into `BarIconSlot.centerPitch`.
+Ordinary buttons are 38px wide. Centers use the fixed maximum-state optical
+silhouette, not current-state ink. Battery uses the center of its 26px artwork
+canvas explicitly, with percentage attached after it; its 78px group is not centered
+as a whole. The longest `100%` label remains reserved. If battery is reordered
+before another module, its attached text adds 40px to that next center interval.
+The speaker body and mute backgrounds never move with volume; mute tiles stay 28px.
+The clock remains independently screen-centered and hides on collisions;
+Controls stays available. Controls owns
+the application tray: a seven-column grid at normal content width, 40px-high targets,
+20px images, 8px gaps, and no hover tooltips. A quiet 1px divider, inset 12px,
+has 12px of space above and below. Empty grids and their dividers take no space. Application
+menus use the existing item-only dropdown and native mask hooks, preserving the
+Control Center surface. Workspace geometry is independent.
+
+### Center-pitch trial measurements and rollback
+
+Historical standalone-plug measurements before the terminal-badge revision,
+Custom/Ethernet/hold/100%, DPR 1:
+
+| Measurement | Previous optical 22px | Center-pitch trial |
+| --- | ---: | ---: |
+| Controls → network anchor pitch | 38.5 | 38 |
+| Network → microphone anchor pitch | 37.5 | 38 |
+| Microphone → speaker anchor pitch | 38 | 38 |
+| Speaker → battery artwork anchor pitch | 42 | 38 |
+| Speaker → plug ink gap, full / low / zero | 23 / 29 / 32 | 19 / 25 / 28 |
+| Plug → `100%` ink gap | 10 | 10 |
+| `100%` → status dot ink gap | 8 | 8 |
+| Status dot → screen edge | 12 | 12 |
+
+At 800px width, stable centers are 576, 614, 652, 690, 728px. Actual full-state
+raster ink centers are 576.5, 614.5, 652, 690, 728px. Low/zero speaker ink centers
+shift as waves disappear; its stable anchor does not. The row shrinks 4px
+(234 → 230px). Perceived balance still requires desktop review.
+
+Rollback: set `PanelInstance`'s `systemButtons.centerPitch` to `0`. The existing
+`BarIconSlot` optical-padding path and `PanelStyle.barIconGap = 22` are retained;
+the production fixture verifies 45/39/36/40/81px widths and 22px optical
+gaps. Controls now reserves 23px for either outline, so its rollback width is 45px
+instead of the former glyph's 38px. No percentage-gap reversal is needed. Other slot consumers
+default to this original mode. The older 26px history below is archival.
+
+### Previous optical-edge layout (rollback reference)
+
+At the previous 22px gap, offscreen production-row raster measurements give
+speaker-to-hold-plug gaps of 23px at full volume, 29px at 20%, and 32px at zero.
+The fixed speaker optical reservation spans x3–21; the third wave reaches x20.625
+(x20 with a 1.25px stroke). Its remaining 0.375px is raster allowance, not a spare
+wave slot. The plug starts at x3 inside the battery envelope starting at x2.
+Most extra low-volume whitespace is the absent second/third waves, not excess
+padding. Keep this maximum-state reservation: tightening to current ink would move
+the row as volume changes. Reducing these gaps materially requires a separate
+artwork or spacing choice.
+
+`ModuleButton` and service-free `AudioButtonView` use shared `BarIconSlot`.
+Each content view declares read-only `layoutBounds` in native coordinates and may
+declare smaller, fixed `opticalBounds` for its largest known-state silhouette.
+The slot preserves the entire canvas reservation and compensates unused side
+bearings in its padding, leaving 13px outside each optical bound. Both rectangles
+are exposed in module coordinates. The root Row has zero spacing,
+28px-high hit areas, and a 36px-high bar. No caller adjusts individual neighbors.
+
+Envelopes retain the existing largest-state reservations, so state changes never
+change module widths. Network reserves 18×16px
+(Wi-Fi bands plus native glyphs); Bluetooth and VPN reserve 16×16px (native
+glyphs plus vector/slash extents). These are bounded native glyph allowances,
+not dynamically measured current-state ink or a uniform arbitrary cell.
+Audio reserves a 16×16px microphone canvas (including its largest muted state)
+and a 22×22px output canvas (including maximum waves).
+The inverse background is separate from these icon bounds and may extend into
+button padding. Audio button widths are 40px and 44px; the 28px inverse square
+does not size either module. Battery reserves the Custom artwork's
+left edge through the maximum `100%` text extent, including a fixed 4px internal
+gap instead of a font-dependent space; label width and group width never follow
+the current percentage.
+
+The invariant is exactly **26px between fixed optical bounds**, set by shared
+`PanelStyle.barIconGap`. This target retains the comfortable end of the previous
+22–26px typical raster gaps, enlarging smaller gaps rather than compacting the row.
+Optical widths are 15px tray, 16px controls, 17px network, 14px microphone,
+18px speaker, and 14px Bluetooth/VPN. These are fixed across both profiles and
+all states, including maximum waves and microphone mute. They do not replace
+the larger canvas reservations above. Components without optical bounds use
+their full envelope; third-party tray images keep their 12px canvas.
+
+Narrower Ethernet, unmuted microphone, low-volume speaker and native/unknown
+glyphs leave more whitespace. Equal current-state ink gaps would require moving
+artwork or neighbors on state changes. Inverse backgrounds remain separate.
+The right corner retains its 12px minimum screen inset and reserves at least
+8px from trailing ink, including a possible 28px inverse tile if the battery is
+hidden or modules are reordered. This clearance remains when all dots are hidden.
+
+### Offline production-row measurements
+
+`python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v` extracts the
+production Row, loader positioning and corner indicator into an offscreen host,
+with synthetic services. No native panel backend or live service is used.
+Custom profile, Ethernet, unmuted audio at full volume, confirmed hold and `100%`.
+Qt 6.11.2, OpenGL RHI, DPR 1, Dank Mono, pixels with any RGB channel >32 on black:
+
+| Gap (pixels) | Before | After |
+| --- | ---: | ---: |
+| Collapsed tray → controls | 22 | 26 |
+| Controls → Ethernet | 23 | 28 |
+| Ethernet → unmuted microphone | 25 | 29 |
+| Microphone → full-volume speaker | 26 | 28 |
+| Speaker → hold plug | 22 | 27 |
+| Plug → `100%` | 11 | 8 |
+| `100%` → status dot | 3 | 8 |
+| Status dot → screen edge | 12 | 12 |
+
+Module widths: 36/38/38/36/42/81 → 41/42/43/40/44/83px. The row grows 22px;
+its right edge moves left 3px for corner clearance. Maximum canvas reservations
+remain 16/18/18/16/22px; only the battery group shrinks internally by 4px after
+rounding. Tests cover both profiles, volume/mute/connectivity/unknown states,
+hidden/reordered modules, tray expansion, and trailing inverse tiles. Screenshots
+are temporary test artifacts; compositor appearance still needs desktop review.
+With the body fixed, speaker-to-plug whitespace increases to 33px at 20% volume
+and 36px at zero; removing unused waves does not move either module.

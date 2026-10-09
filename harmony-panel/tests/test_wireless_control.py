@@ -1,0 +1,1263 @@
+"""Fake D-Bus only: no system bus connection or wireless actions."""
+
+import contextlib
+import copy
+import importlib.util
+import io
+import json
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from gi.repository import GLib
+
+SPEC = importlib.util.spec_from_file_location(
+    "wireless", Path(__file__).resolve().parents[1] / "wireless_control.py"
+)
+wireless = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(wireless)
+
+
+class Result:
+    def __init__(self, value):
+        self.value = value
+
+    def unpack(self):
+        return copy.deepcopy(self.value)
+
+
+class Invocation:
+    def __init__(self):
+        self.value = None
+        self.error = None
+        self.done = threading.Event()
+
+    def return_value(self, value):
+        self.value = value.unpack()
+        self.done.set()
+
+    def return_dbus_error(self, name, message):
+        self.error = name
+        self.done.set()
+
+
+class FakeBus:
+    def close_sync(self, cancellable):
+        self.closed = True
+
+    def register_object(self, *args):
+        return 1
+
+    def unregister_object(self, registration):
+        return True
+
+    def __init__(self, objects):
+        self.owner = ":1.8"
+        self.uid = 0
+        self.objects = objects
+        self.calls = []
+        self.fail_read = False
+        self.hook = None
+        self.closed = False
+
+    def call_sync(
+        self,
+        destination,
+        path,
+        interface,
+        method,
+        parameters,
+        reply_type,
+        flags,
+        timeout,
+        cancellable,
+    ):
+        args = parameters.unpack()
+        self.calls.append((destination, path, interface, method, args, timeout))
+        if timeout <= 0:
+            raise AssertionError("Unbounded call")
+        if method == "GetNameOwner":
+            return Result((self.owner,))
+        if method == "GetConnectionUnixUser":
+            return Result((self.uid,))
+        if method == "GetManagedObjects":
+            if self.fail_read:
+                raise TimeoutError("private daemon payload must not escape")
+            return Result((self.objects,))
+        if method == "GetOrderedNetworks":
+            return Result(
+                (
+                    [
+                        (p, -4500)
+                        for p, v in self.objects.items()
+                        if v.get(wireless.NETWORK, {}).get("Device") == path
+                    ],
+                )
+            )
+        if method == "GetAll":
+            return Result((self.objects[path][args[0]],))
+        if self.hook:
+            self.hook(path, interface, method, args)
+        if method == "Set":
+            self.objects[path][args[0]][args[1]] = args[2]
+        if method == "Pair":
+            self.objects[path][wireless.DEVICE]["Paired"] = True
+        if method == "Connect":
+            self.objects[path][interface]["Connected"] = True
+        if method == "Disconnect" and interface == wireless.DEVICE:
+            self.objects[path][interface]["Connected"] = False
+        return Result(())
+
+
+class WirelessTests(unittest.TestCase):
+    def test_saved_wifi_without_scan_result_is_visible_but_not_connectable(self):
+        objects = {
+            "/station": {wireless.IWD + ".Device": {"Name": "wlan0", "Powered": True}},
+            "/known": {wireless.KNOWN: {"Name": "Remembered", "Type": "psk"}},
+        }
+        snapshot = wireless.inventory("wifi", objects, {})
+        self.assertEqual(len(snapshot["entries"]), 1)
+        entry = snapshot["entries"][0]
+        self.assertEqual(entry["name"], "Remembered")
+        self.assertTrue(entry["saved"])
+        self.assertFalse(entry["available"])
+        self.assertEqual(entry["known"], "/known")
+        bus = FakeBus(objects)
+        controller = wireless.Controller("wifi", bus, lambda value: None)
+        controller.refresh()
+        operation = {
+            "action": "connect",
+            "target": "/known",
+            "value": None,
+            "lease": "screen:1",
+            "cancelled": False,
+        }
+        with self.assertRaisesRegex(ValueError, "out of range"):
+            controller.run_action(operation)
+        self.assertFalse(any(call[3] == "Connect" for call in bus.calls))
+        operation["action"] = "forget"
+
+        def forget(path, interface, method, args):
+            if method == "Forget":
+                del objects[path]
+
+        bus.hook = forget
+        controller.run_action(operation)
+        self.assertTrue(
+            any(call[1:4] == ("/known", wireless.KNOWN, "Forget") for call in bus.calls)
+        )
+
+    def setUp(self):
+        self.adapter = "/org/bluez/hci0"
+        self.device = self.adapter + "/dev_fake"
+        self.bus = FakeBus(
+            {
+                self.adapter: {wireless.ADAPTER: {"Powered": True, "Alias": "Adapter"}},
+                self.device: {
+                    wireless.DEVICE: {
+                        "Adapter": self.adapter,
+                        "Alias": "Keyboard",
+                        "Paired": False,
+                        "Connected": False,
+                    }
+                },
+            }
+        )
+        self.events = []
+        self.controller = wireless.Controller(
+            "bluetooth",
+            self.bus,
+            lambda value: self.events.append(copy.deepcopy(value)),
+        )
+        self.controller.refresh()
+        self.controller.agent_path = wireless.AGENT_PATH
+
+    def operation(self, action="pair", target=None):
+        self.controller.submit(
+            {
+                "action": action,
+                "target": target or self.device,
+                "requestId": 1,
+                "lease": "screen:1",
+                "value": True,
+            }
+        )
+        return self.controller.active
+
+    def agent(self, method="RequestConfirmation", sender=":1.8", target=None):
+        if self.controller.active:
+            self.controller.active["dispatched"] = True
+        args = (
+            (target or self.device, 123456)
+            if method == "RequestConfirmation"
+            else (target or self.device,)
+        )
+        invocation = Invocation()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.agent_call(
+                None,
+                sender,
+                self.controller.agent_path,
+                "",
+                method,
+                GLib.Variant("(ou)" if len(args) == 2 else "(o)", args),
+                invocation,
+            )
+        return invocation
+
+    def test_agent_rejects_wrong_sender_uid_target_and_idle(self):
+        self.controller.registered = True
+        self.assertIsNotNone(self.agent().error)
+        self.operation()
+        self.assertIsNotNone(self.agent(sender=":1.99").error)
+        self.assertIsNotNone(self.agent(target="/other").error)
+        self.bus.uid = 1000
+        self.assertIsNotNone(self.agent().error)
+        self.assertIsNone(self.controller.prompt)
+
+    def test_response_requires_current_lease_operation_and_prompt_id(self):
+        self.operation()
+        self.controller.registered = True
+        invocation = self.agent()
+        prompt = self.controller.prompt
+        response = {
+            "action": "respond",
+            "lease": "screen:1",
+            "requestId": 1,
+            "promptId": prompt["id"],
+            "value": True,
+        }
+        for field, value in (
+            ("lease", "screen:2"),
+            ("requestId", 0),
+            ("promptId", "stale"),
+        ):
+            self.controller.response(response | {field: value})
+            self.assertFalse(invocation.done.is_set())
+        self.controller.response(response)
+        self.assertEqual(invocation.value, ())
+        self.assertIsNone(self.controller.prompt)
+        self.controller.response(response)
+
+    def test_daemon_owner_change_rejects_pending_reply(self):
+        self.operation()
+        self.controller.registered = True
+        invocation = self.agent()
+        prompt = self.controller.prompt
+        self.bus.owner = ":1.9"
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.response(
+                {
+                    "lease": "screen:1",
+                    "requestId": 1,
+                    "promptId": prompt["id"],
+                    "value": True,
+                }
+            )
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(self.controller.prompt)
+
+    def test_cancel_wrong_lease_does_nothing_owner_cancel_rejects_prompt(self):
+        self.operation()
+        self.controller.registered = True
+        invocation = self.agent()
+        self.controller.cancel("screen:2")
+        self.assertFalse(invocation.done.is_set())
+        self.controller.cancel("screen:1")
+        self.assertIsNotNone(invocation.error)
+        self.assertTrue(self.controller.cancellable.is_cancelled())
+
+    def test_owner_signal_invalidates_pending_agent_immediately(self):
+        self.operation()
+        self.controller.registered = True
+        invocation = self.agent()
+        self.controller.owner_changed(
+            None,
+            wireless.DBUS,
+            "",
+            "",
+            "",
+            GLib.Variant("(sss)", (wireless.BLUEZ, ":1.8", "")),
+        )
+        self.assertFalse(self.controller.ready)
+        self.assertIsNotNone(invocation.error)
+        self.assertTrue(self.controller.active["ownerLost"])
+
+    def test_read_failure_retains_confirmed_snapshot(self):
+        previous = copy.deepcopy(self.controller.snapshot)
+        self.bus.fail_read = True
+        with self.assertRaises(TimeoutError):
+            self.controller.refresh()
+        self.assertEqual(previous, self.controller.snapshot)
+
+    def test_write_success_readback_failure_does_not_claim_connected(self):
+        self.bus.objects[self.device][wireless.DEVICE]["Paired"] = True
+        self.controller.refresh()
+
+        def lose_readback(path, interface, method, args):
+            if method == "Connect":
+                self.bus.fail_read = True
+
+        self.bus.hook = lose_readback
+        with self.assertRaises(TimeoutError):
+            self.controller.run_action(self.operation("connect"))
+        self.assertFalse(self.controller.snapshot["entries"][0]["connected"])
+        self.assertTrue(self.bus.objects[self.device][wireless.DEVICE]["Connected"])
+
+    def test_error_logs_exclude_arbitrary_exception_text(self):
+        output = io.StringIO()
+        with contextlib.redirect_stderr(output):
+            self.controller.failure("action", RuntimeError("synthetic-password"))
+        self.assertNotIn("synthetic-password", output.getvalue())
+        self.assertEqual("RuntimeError", json.loads(output.getvalue())["error"])
+
+    def test_normal_reads_do_not_register_agent_or_scan(self):
+        self.controller.refresh()
+        self.assertFalse(
+            any(
+                call[3] in {"RegisterAgent", "StartDiscovery", "Scan"}
+                for call in self.bus.calls
+            )
+        )
+
+    def test_serial_writes_and_stale_request_rejection(self):
+        first = self.operation("connect")
+        self.controller.submit(
+            {
+                "action": "power",
+                "target": self.adapter,
+                "value": False,
+                "requestId": 2,
+                "lease": "screen:1",
+            }
+        )
+        self.assertIs(first, self.controller.active)
+        self.assertEqual(1, self.controller.tasks.qsize())
+
+    def test_readiness_race_acknowledges_without_dispatch_or_stuck_busy(self):
+        self.controller.ready = False
+        self.operation("connect")
+        self.assertIsNone(self.controller.active)
+        self.assertEqual(1, self.events[-1]["requestId"])
+        self.assertFalse(self.events[-1]["busy"])
+        self.assertFalse(self.controller.tasks.qsize())
+
+    def test_pair_uses_same_connection_agent_and_confirms_readback(self):
+        op = self.operation()
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        methods = [call[3] for call in self.bus.calls]
+        self.assertLess(methods.index("RegisterAgent"), methods.index("Pair"))
+        self.assertIn("UnregisterAgent", methods)
+        self.assertNotIn("RequestDefaultAgent", methods)
+        self.assertTrue(self.controller.snapshot["entries"][0]["saved"])
+        self.assertTrue(
+            all(
+                call[0] == ":1.8"
+                for call in self.bus.calls
+                if call[3] in ("Pair", "RegisterAgent")
+            )
+        )
+
+    def test_discovery_stop_only_owned_reference(self):
+        op = self.operation("scan", self.adapter)
+        self.controller.run_action(op)
+        self.controller.cancel("other")
+        self.assertGreater(self.controller.discovery_until, time.monotonic())
+        self.controller.cancel("screen:1")
+        self.assertEqual(0, self.controller.discovery_until)
+        self.controller.stop_discovery()
+        self.controller.stop_discovery()
+        self.assertEqual(1, sum(call[3] == "StopDiscovery" for call in self.bus.calls))
+        self.assertFalse(any(call[3] == "Set" for call in self.bus.calls))
+
+    def test_unsolicited_authorization_rejected(self):
+        self.operation()
+        self.controller.registered = True
+        self.assertIsNotNone(self.agent("RequestAuthorization").error)
+
+    def test_expected_agent_release_during_cleanup_is_not_warning(self):
+        self.controller.unregistering = True
+        invocation, output = Invocation(), io.StringIO()
+        with contextlib.redirect_stderr(output):
+            self.controller.agent_call(
+                None,
+                self.bus.owner,
+                self.controller.agent_path,
+                "",
+                "Release",
+                GLib.Variant("()", ()),
+                invocation,
+            )
+        self.assertEqual((), invocation.value)
+        self.assertEqual("", self.controller.error)
+        self.assertEqual("", output.getvalue())
+
+    def test_cancel_completed_pair_never_disconnects(self):
+        op = self.operation()
+        self.bus.objects[self.device][wireless.DEVICE]["Paired"] = True
+        self.controller.cancel_remote(op)
+        self.assertFalse(
+            any(call[3] in ("Disconnect", "CancelPairing") for call in self.bus.calls)
+        )
+
+    def test_cancel_before_dispatch_does_not_cancel_another_clients_pair(self):
+        op = self.operation()
+        self.controller.cancel("screen:1")
+        self.controller.run_action(op)
+        self.controller.cancel_remote(op)
+        self.assertFalse(self.bus.closed)
+        self.assertFalse(
+            any(
+                call[3] in ("Pair", "CancelPairing", "Disconnect")
+                for call in self.bus.calls
+            )
+        )
+
+    def test_cancel_dispatched_pair_retires_only_calling_connection(self):
+        op = self.operation()
+        op["dispatched"] = True
+        self.controller.cancel_remote(op)
+        self.assertTrue(self.bus.closed)
+        self.assertTrue(self.controller.retired)
+        self.assertFalse(
+            any(call[3] in ("CancelPairing", "Disconnect") for call in self.bus.calls)
+        )
+
+    def test_ambiguous_registration_is_unregistered_before_next_operation(self):
+        def fail_registration(path, interface, method, args):
+            if method == "RegisterAgent":
+                raise TimeoutError("Registration reply lost")
+
+        self.bus.hook = fail_registration
+        with self.assertRaises(TimeoutError):
+            self.controller.run_action(self.operation())
+        self.assertTrue(self.controller.registered)
+        self.controller.unregister_agent()
+        self.assertIn("UnregisterAgent", [call[3] for call in self.bus.calls])
+        self.assertFalse(self.controller.registered)
+        self.assertEqual("", self.controller.agent_path)
+
+    def test_failed_unregister_retires_connection(self):
+        self.controller.register_agent()
+
+        def fail_unregister(path, interface, method, args):
+            if method == "UnregisterAgent":
+                raise TimeoutError("Unregister reply lost")
+
+        self.bus.hook = fail_unregister
+        with self.assertRaises(TimeoutError):
+            self.controller.unregister_agent()
+        self.assertTrue(self.bus.closed)
+        self.assertTrue(self.controller.stop.is_set())
+
+    def test_old_agent_registration_path_is_rejected(self):
+        self.operation()["dispatched"] = True
+        self.controller.register_agent()
+        invocation = Invocation()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.agent_call(
+                None,
+                self.bus.owner,
+                wireless.AGENT_PATH + "/old",
+                "",
+                "RequestConfirmation",
+                GLib.Variant("(ou)", (self.device, 123456)),
+                invocation,
+            )
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(self.controller.prompt)
+
+    def test_agent_prompt_completes_while_pair_worker_waits(self):
+        op = self.operation()
+        prompt_ready = threading.Event()
+        failures = []
+
+        def pair_prompt(path, interface, method, args):
+            if method != "Pair":
+                return
+            invocation = self.agent()
+            prompt_ready.set()
+            if not invocation.done.wait(2):
+                raise TimeoutError("Agent response")
+            if invocation.error:
+                raise RuntimeError("Pair rejected")
+
+        self.bus.hook = pair_prompt
+
+        def run():
+            try:
+                self.controller.run_action(op)
+            except Exception as error:  # noqa: BLE001 - assert worker failures on the test thread
+                failures.append(error)
+            finally:
+                self.controller.unregister_agent()
+
+        worker = threading.Thread(target=run)
+        worker.start()
+        try:
+            self.assertTrue(prompt_ready.wait(2))
+            prompt = self.controller.prompt
+            self.controller.response(
+                {
+                    "lease": "screen:1",
+                    "requestId": 1,
+                    "promptId": prompt["id"],
+                    "value": True,
+                }
+            )
+        finally:
+            worker.join(3)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual([], failures)
+        self.assertTrue(self.controller.snapshot["entries"][0]["saved"])
+        self.assertIsNone(self.controller.prompt)
+
+    def test_passkey_validation_and_no_credentials_in_emitted_events(self):
+        self.operation()
+        self.controller.registered = True
+        invocation = self.agent("RequestPinCode")
+        prompt = self.controller.prompt
+        credential = "synthetic-pin"
+        self.controller.response(
+            {
+                "lease": "screen:1",
+                "requestId": 1,
+                "promptId": prompt["id"],
+                "value": credential,
+            }
+        )
+        self.assertEqual((credential,), invocation.value)
+        self.assertNotIn(credential, json.dumps(self.events))
+
+
+class WifiTests(unittest.TestCase):
+    def setUp(self):
+        self.station, self.network = "/station", "/station/network"
+        self.bus = FakeBus(
+            {
+                self.station: {
+                    wireless.IWD + ".Device": {"Name": "wlan0", "Powered": True},
+                    wireless.STATION: {"State": "disconnected"},
+                },
+                self.network: {
+                    wireless.NETWORK: {
+                        "Name": "Test network",
+                        "Type": "psk",
+                        "Device": self.station,
+                    }
+                },
+            }
+        )
+        self.events = []
+        self.controller = wireless.Controller(
+            "wifi", self.bus, lambda value: self.events.append(copy.deepcopy(value))
+        )
+        self.controller.refresh()
+
+    def manual_operation(self, ssid="Test network", security="psk"):
+        self.controller.submit(
+            {
+                "action": "connect-hidden",
+                "target": self.station,
+                "value": {"ssid": ssid, "security": security},
+                "lease": "screen:manual",
+                "requestId": 1,
+            }
+        )
+        return self.controller.active
+
+    def manual_prompt(self, target=None, path=None):
+        invocation = Invocation()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.agent_call(
+                None,
+                self.bus.owner,
+                self.controller.agent_path if path is None else path,
+                "",
+                "RequestPassphrase",
+                GLib.Variant("(o)", (target or self.network,)),
+                invocation,
+            )
+        return invocation
+
+    def manual_response(self, prompt, **changes):
+        return {
+            "lease": "screen:manual",
+            "requestId": 1,
+            "promptId": prompt["id"],
+            "value": "synthetic-password",
+            **changes,
+        }
+
+    def auto_operation(self):
+        op = self.manual_operation(security="auto")
+        op["value"]["allowUnsecured"] = True
+        return op
+
+    def hide_fixture_network(self):
+        self.bus.objects.pop(self.network)
+        self.controller.refresh()
+
+    def reveal_fixture_network(self, security="psk", device=None, name="Test network"):
+        self.bus.objects[self.network] = {
+            wireless.NETWORK: {
+                "Name": name,
+                "Type": security,
+                "Device": device or self.station,
+            }
+        }
+
+    def test_auto_requires_literal_consent_and_rejects_extra_fields_before_writes(self):
+        for consent in (None, False, 1, "true", [], {}):
+            value = {
+                "ssid": "Test network",
+                "security": "auto",
+                "allowUnsecured": consent,
+            }
+            with self.subTest(consent=consent), self.assertRaises(ValueError):
+                self.controller.run_action(
+                    {
+                        "action": "connect-hidden",
+                        "target": self.station,
+                        "value": value,
+                        "lease": "screen",
+                    }
+                )
+        for value in (
+            {"ssid": "Test network", "security": "auto"},
+            {
+                "ssid": "Test network",
+                "security": "auto",
+                "allowUnsecured": True,
+                "password": "synthetic",
+            },
+            {"ssid": "Test network", "security": "psk", "allowUnsecured": True},
+        ):
+            with self.assertRaises(ValueError):
+                wireless.manual_network(value)
+        self.assertFalse(
+            any(
+                call[3] in ("RegisterAgent", "Connect", "ConnectHiddenNetwork")
+                for call in self.bus.calls
+            )
+        )
+
+    def test_auto_unseen_personal_uses_station_api_and_fresh_pinned_agent_identity(
+        self,
+    ):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+
+        def hidden(path, interface, method, args):
+            if method != "ConnectHiddenNetwork":
+                return
+            self.assertEqual(
+                (path, interface, args),
+                (self.station, wireless.STATION, ("Test network",)),
+            )
+            self.assertNotIn(self.network, self.controller.objects)
+            self.reveal_fixture_network()
+            invocation = self.manual_prompt()
+            self.assertIsNone(invocation.error)
+            self.assertEqual(op["networkTarget"], self.network)
+            self.controller.response(self.manual_response(self.controller.prompt))
+            self.assertEqual(invocation.value, ("synthetic-password",))
+            self.bus.objects[self.station][wireless.STATION].update(
+                State="connected", ConnectedNetwork=self.network
+            )
+
+        self.bus.hook = hidden
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertTrue(self.controller.confirmed(op))
+        writes = [
+            call
+            for call in self.bus.calls
+            if call[3] in ("Connect", "ConnectHiddenNetwork", "Scan")
+        ]
+        self.assertEqual(len(writes), 1)
+        self.assertEqual(writes[0][0], ":1.8")
+        self.assertEqual(writes[0][5], wireless.OP_MS)
+        self.assertTrue(
+            all(call[0] == ":1.8" for call in self.bus.calls if call[3] == "GetAll")
+        )
+        self.assertNotIn("synthetic-password", json.dumps(self.events))
+        self.assertIsNone(self.controller.prompt)
+
+    def test_auto_open_connects_without_prompt_but_only_completed_station_confirms(
+        self,
+    ):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+
+        def hidden(path, interface, method, args):
+            if method == "ConnectHiddenNetwork":
+                self.reveal_fixture_network("open")
+                station = self.bus.objects[self.station][wireless.STATION]
+                station.update(State="connecting", ConnectedNetwork=self.network)
+                self.controller.refresh()
+                self.assertFalse(self.controller.confirmed(op))
+                station["State"] = "connected"
+
+        self.bus.hook = hidden
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertTrue(self.controller.confirmed(op))
+        self.assertFalse(any(event["prompt"] for event in self.events))
+        self.assertEqual(
+            sum(call[3] == "ConnectHiddenNetwork" for call in self.bus.calls), 1
+        )
+
+    def test_auto_agent_rejects_wrong_ssid_adapter_security_and_enterprise_method(self):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        for changes in (
+            {"name": "other"},
+            {"device": "/peer"},
+            {"security": "open"},
+            {"security": "8021x"},
+        ):
+            self.reveal_fixture_network(**changes)
+            self.assertIsNotNone(self.manual_prompt().error)
+            self.assertNotIn("networkTarget", op)
+        self.reveal_fixture_network()
+        invocation = Invocation()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.agent_call(
+                None,
+                self.bus.owner,
+                self.controller.agent_path,
+                "",
+                "RequestPrivateKeyPassphrase",
+                GLib.Variant("(o)", (self.network,)),
+                invocation,
+            )
+        self.assertIsNotNone(invocation.error)
+        self.assertNotIn("networkTarget", op)
+        self.controller.unregister_agent()
+
+    def test_auto_bound_prompt_rejects_owner_change_and_radio_off_before_response(self):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        self.reveal_fixture_network()
+        for change in ("owner", "power", "deadline"):
+            invocation = self.manual_prompt()
+            prompt = self.controller.prompt
+            if change == "owner":
+                self.bus.owner = ":1.99"
+            elif change == "power":
+                self.bus.objects[self.station][wireless.IWD + ".Device"]["Powered"] = (
+                    False
+                )
+            else:
+                op["authDeadline"] = 0
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.controller.response(self.manual_response(prompt))
+            self.assertIsNotNone(invocation.error)
+            self.assertIsNone(invocation.value)
+            self.bus.owner = ":1.8"
+            self.bus.objects[self.station][wireless.IWD + ".Device"]["Powered"] = True
+        self.controller.unregister_agent()
+
+    def test_auto_late_prompt_after_lease_cancel_is_rejected(self):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        self.reveal_fixture_network()
+        self.controller.cancel("screen:manual")
+        self.assertIsNotNone(self.manual_prompt().error)
+        self.assertIsNone(self.controller.prompt)
+        self.assertNotIn("networkTarget", op)
+        self.controller.unregister_agent()
+
+    def test_auto_known_undiscovered_and_ambiguous_observed_fail_before_dispatch(self):
+        self.hide_fixture_network()
+        self.bus.objects["/known"] = {
+            wireless.KNOWN: {"Name": "Test network", "Type": "psk", "Hidden": True}
+        }
+        op = self.auto_operation()
+        with self.assertRaisesRegex(ValueError, "Known hidden network undiscovered"):
+            self.controller.run_action(op)
+        self.assertEqual(
+            self.controller.error, wireless.ERROR_MESSAGES["AlreadyProvisioned"]
+        )
+        self.bus.objects.pop("/known")
+        self.reveal_fixture_network()
+        self.bus.objects["/open"] = {
+            wireless.NETWORK: {
+                "Name": "Test network",
+                "Type": "open",
+                "Device": self.station,
+            }
+        }
+        with self.assertRaises(ValueError):
+            self.controller.run_action(op)
+        self.assertEqual(
+            self.controller.error, wireless.ERROR_MESSAGES["ServiceSetOverlap"]
+        )
+        self.assertFalse(
+            any(
+                call[3] in ("Connect", "ConnectHiddenNetwork", "RegisterAgent")
+                for call in self.bus.calls
+            )
+        )
+
+    def test_auto_discovered_saved_personal_connects_exact_network_without_enrollment(
+        self,
+    ):
+        self.bus.objects[self.network][wireless.NETWORK]["KnownNetwork"] = "/known"
+        op = self.auto_operation()
+
+        def connect(path, interface, method, args):
+            if method == "Connect":
+                self.bus.objects[self.station][wireless.STATION].update(
+                    State="connected", ConnectedNetwork=path
+                )
+
+        self.bus.hook = connect
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertTrue(self.controller.confirmed(op))
+        self.assertEqual(sum(call[3] == "Connect" for call in self.bus.calls), 1)
+        self.assertFalse(
+            any(call[3] == "ConnectHiddenNetwork" for call in self.bus.calls)
+        )
+
+    def test_auto_method_error_has_actionable_message_without_fallback_or_duplicate_write(
+        self,
+    ):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+
+        def fail(path, interface, method, args):
+            if method == "ConnectHiddenNetwork":
+                raise RuntimeError("private daemon payload")
+
+        self.bus.hook = fail
+        with patch.object(wireless, "error_code", return_value="AlreadyProvisioned"):
+            with self.assertRaises(RuntimeError):
+                self.controller.run_action(op)
+        self.controller.cancel_remote(op)
+        self.controller.unregister_agent()
+        self.assertEqual(
+            self.controller.error, wireless.ERROR_MESSAGES["AlreadyProvisioned"]
+        )
+        self.assertEqual(
+            sum(call[3] == "ConnectHiddenNetwork" for call in self.bus.calls), 1
+        )
+        self.assertFalse(
+            any(call[3] in ("Connect", "Scan", "Disconnect") for call in self.bus.calls)
+        )
+
+    def test_auto_method_admission_without_completed_station_times_out(self):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+
+        def admitted(path, interface, method, args):
+            if method == "ConnectHiddenNetwork":
+                self.reveal_fixture_network("open")
+                self.bus.objects[self.station][wireless.STATION].update(
+                    State="connecting", ConnectedNetwork=self.network
+                )
+
+        self.bus.hook = admitted
+        clock = [100]
+
+        def advance(seconds):
+            clock[0] += 9
+
+        with (
+            patch.object(wireless.time, "monotonic", side_effect=lambda: clock[0]),
+            patch.object(self.controller.stop, "wait", side_effect=advance),
+        ):
+            with self.assertRaisesRegex(TimeoutError, "Readback not confirmed"):
+                self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertFalse(self.controller.confirmed(op))
+        self.assertEqual(
+            sum(call[3] == "ConnectHiddenNetwork" for call in self.bus.calls), 1
+        )
+
+    def test_auto_adapter_replacement_during_registration_prevents_dispatch(self):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+
+        def replace(path, interface, method, args):
+            if method == "RegisterAgent":
+                self.bus.objects[self.station][wireless.IWD + ".Device"]["Name"] = (
+                    "wlan1"
+                )
+
+        self.bus.hook = replace
+        with self.assertRaises(PermissionError):
+            self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertFalse(
+            any(call[3] == "ConnectHiddenNetwork" for call in self.bus.calls)
+        )
+
+    def test_auto_timeout_worker_disposes_pending_prompt_and_rejects_late_reply(self):
+        self.hide_fixture_network()
+        self.auto_operation()
+        invocations, prompts = [], []
+
+        def timeout(path, interface, method, args):
+            if method == "ConnectHiddenNetwork":
+                self.reveal_fixture_network()
+                invocations.append(self.manual_prompt())
+                prompts.append(dict(self.controller.prompt))
+                self.controller.stop.set()
+                raise TimeoutError("private SSID synthetic-password")
+
+        self.bus.hook = timeout
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.controller.work()
+        self.controller.response(self.manual_response(prompts[0]))
+        self.assertIsNotNone(invocations[0].error)
+        self.assertIsNone(invocations[0].value)
+        self.assertIsNone(self.controller.prompt)
+        self.assertIsNone(self.controller.invocation)
+        self.assertIsNone(self.controller.active)
+        self.assertFalse(self.controller.registered)
+        self.assertNotIn("private SSID", stderr.getvalue())
+        self.assertNotIn("synthetic-password", stderr.getvalue())
+
+    def test_auto_agent_response_completes_while_hidden_worker_waits(self):
+        self.hide_fixture_network()
+        op = self.auto_operation()
+        prompt_ready = threading.Event()
+        failures = []
+
+        def hidden(path, interface, method, args):
+            if method != "ConnectHiddenNetwork":
+                return
+            self.reveal_fixture_network()
+            invocation = self.manual_prompt()
+            prompt_ready.set()
+            if not invocation.done.wait(2) or invocation.error:
+                raise TimeoutError("Agent response failed")
+            self.bus.objects[self.station][wireless.STATION].update(
+                State="connected", ConnectedNetwork=self.network
+            )
+
+        def run():
+            try:
+                self.controller.run_action(op)
+            except Exception as error:
+                failures.append(error)
+            finally:
+                self.controller.unregister_agent()
+
+        self.bus.hook = hidden
+        worker = threading.Thread(target=run)
+        worker.start()
+        try:
+            self.assertTrue(prompt_ready.wait(2))
+            self.controller.response(self.manual_response(self.controller.prompt))
+        finally:
+            worker.join(3)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(failures, [])
+        self.assertTrue(self.controller.confirmed(op))
+
+    def test_manual_ssid_validation_preserves_spaces_and_uses_utf8_bytes(self):
+        for value in ("", "a" * 33, "é" * 17, "a\x00b", "a\nb", "\ud800", None):
+            with (
+                self.subTest(value=repr(value)),
+                self.assertRaises((ValueError, UnicodeError)),
+            ):
+                wireless.manual_network({"ssid": value, "security": "psk"})
+        for security in (None, "8021x", "wpa3", {}, True):
+            with self.subTest(security=security), self.assertRaises(ValueError):
+                wireless.manual_network({"ssid": "SSID", "security": security})
+        for value in ("  spaced  SSID ", "é" * 16, " "):
+            self.assertEqual(
+                wireless.manual_network({"ssid": value, "security": "open"}),
+                (value, "open"),
+            )
+        with self.assertRaises(ValueError):
+            wireless.manual_network(
+                {"ssid": "SSID", "security": "psk", "password": "not accepted"}
+            )
+
+    def test_manual_personal_connect_authenticates_exact_target_once_without_credential_storage(
+        self,
+    ):
+        name = "  spaced  SSID "
+        self.bus.objects[self.network][wireless.NETWORK]["Name"] = name
+        op = self.manual_operation(name)
+
+        def authenticate(path, interface, method, args):
+            if method != "Connect":
+                return
+            self.assertEqual(path, self.network)
+            invocation = self.manual_prompt()
+            prompt = self.controller.prompt
+            self.assertEqual(prompt["name"], name)
+            for stale in ({"lease": "old"}, {"requestId": 0}, {"promptId": "old"}):
+                self.controller.response(self.manual_response(prompt, **stale))
+                self.assertFalse(invocation.done.is_set())
+            self.controller.response(self.manual_response(prompt))
+            self.assertEqual(invocation.value, ("synthetic-password",))
+            self.bus.objects[self.station][wireless.STATION].update(
+                State="connected", ConnectedNetwork=self.network
+            )
+
+        self.bus.hook = authenticate
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertTrue(self.controller.confirmed(op))
+        self.assertEqual(sum(call[3] == "Connect" for call in self.bus.calls), 1)
+        self.assertFalse(
+            any(call[3] in ("ConnectHiddenNetwork", "Scan") for call in self.bus.calls)
+        )
+        self.assertTrue(
+            all(call[0] == ":1.8" for call in self.bus.calls if call[3] == "Connect")
+        )
+        self.assertIsNone(self.controller.prompt)
+        self.assertIsNone(self.controller.invocation)
+        self.assertNotIn("synthetic-password", json.dumps(self.events))
+        self.assertNotIn("synthetic-password", json.dumps(op))
+
+    def test_manual_open_connects_without_prompt(self):
+        self.bus.objects[self.network][wireless.NETWORK]["Type"] = "open"
+        op = self.manual_operation(security="open")
+
+        def connect(path, interface, method, args):
+            if method == "Connect":
+                self.assertIsNotNone(self.manual_prompt().error)
+                self.bus.objects[self.station][wireless.STATION].update(
+                    State="connected", ConnectedNetwork=path
+                )
+
+        self.bus.hook = connect
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertTrue(self.controller.confirmed(op))
+
+    def test_manual_unseen_hidden_security_mismatch_and_other_adapter_never_dispatch(
+        self,
+    ):
+        for change in ({"Name": "other"}, {"Type": "open"}, {"Device": "/other"}):
+            with self.subTest(change=change):
+                original = dict(self.bus.objects[self.network][wireless.NETWORK])
+                self.bus.objects[self.network][wireless.NETWORK].update(change)
+                op = {
+                    "action": "connect-hidden",
+                    "target": self.station,
+                    "value": {"ssid": "Test network", "security": "psk"},
+                    "lease": "screen",
+                }
+                with self.assertRaisesRegex(ValueError, "Manual network unavailable"):
+                    self.controller.run_action(op)
+                self.bus.objects[self.network][wireless.NETWORK] = original
+        self.assertFalse(
+            any(
+                call[3] in ("Connect", "ConnectHiddenNetwork", "RegisterAgent")
+                for call in self.bus.calls
+            )
+        )
+
+    def test_manual_cancel_during_registration_never_dispatches(self):
+        op = self.manual_operation()
+        self.bus.hook = lambda path, interface, method, args: (
+            self.controller.cancel("screen:manual")
+            if method == "RegisterAgent"
+            else None
+        )
+        self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertFalse(any(call[3] == "Connect" for call in self.bus.calls))
+
+    def test_manual_target_change_before_credential_response_is_rejected(self):
+        op = self.manual_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        invocation = self.manual_prompt()
+        prompt = self.controller.prompt
+        self.bus.objects[self.network][wireless.NETWORK]["Device"] = "/peer"
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.response(self.manual_response(prompt))
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(invocation.value)
+        self.assertIsNone(self.controller.prompt)
+        self.controller.unregister_agent()
+
+    def test_manual_peer_stale_registration_and_cancel_reject_prompts(self):
+        op = self.manual_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        self.assertIsNotNone(self.manual_prompt(target="/peer").error)
+        self.assertIsNotNone(
+            self.manual_prompt(path=wireless.AGENT_PATH + "/old").error
+        )
+        invocation = self.manual_prompt()
+        self.controller.cancel("other")
+        self.assertFalse(invocation.done.is_set())
+        self.controller.cancel("screen:manual")
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(self.controller.prompt)
+        self.assertIsNotNone(self.manual_prompt().error)
+        self.controller.cancel_remote(op)
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+        self.controller.unregister_agent()
+
+    def test_manual_pending_prompt_owner_change_and_disposal_reject_credentials(self):
+        op = self.manual_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        invocation = self.manual_prompt()
+        prompt = self.controller.prompt
+        self.bus.owner = ":1.99"
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.response(self.manual_response(prompt))
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(invocation.value)
+        self.assertIsNone(self.controller.prompt)
+        self.bus.owner = ":1.8"
+        self.controller.retired = True
+        self.assertIsNotNone(self.manual_prompt().error)
+        self.controller.unregister_agent()
+
+    def test_manual_timeout_worker_clears_prompt_and_logs_no_identifiers(self):
+        self.manual_operation()
+        invocations = []
+
+        def timeout(path, interface, method, args):
+            if method == "Connect":
+                invocations.append(self.manual_prompt())
+                self.controller.stop.set()
+                raise TimeoutError("Test network synthetic-password")
+
+        self.bus.hook = timeout
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.controller.work()
+        self.assertIsNotNone(invocations[0].error)
+        self.assertIsNone(self.controller.prompt)
+        self.assertIsNone(self.controller.invocation)
+        self.assertIsNone(self.controller.active)
+        self.assertFalse(self.controller.registered)
+        self.assertFalse(self.controller.ready)
+        self.assertNotIn("Test network", stderr.getvalue())
+        self.assertNotIn("synthetic-password", stderr.getvalue())
+        self.assertEqual(sum(call[3] == "Connect" for call in self.bus.calls), 1)
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+
+    def test_manual_owner_swap_during_registration_never_dispatches(self):
+        op = self.manual_operation()
+
+        def swap(path, interface, method, args):
+            if method == "RegisterAgent":
+                self.bus.owner = ":1.99"
+
+        self.bus.hook = swap
+        with self.assertRaises(PermissionError):
+            self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertFalse(any(call[3] == "Connect" for call in self.bus.calls))
+
+    def test_network_connected_property_does_not_claim_completed_connection(self):
+        self.bus.objects[self.network][wireless.NETWORK]["Connected"] = True
+        self.bus.objects[self.station][wireless.STATION].update(
+            State="connecting", ConnectedNetwork=self.network
+        )
+        self.controller.refresh()
+        self.assertFalse(self.controller.snapshot["entries"][0]["connected"])
+
+    def test_powered_off_interface_remains_actionable_without_ordered_networks(self):
+        self.bus.objects[self.station][wireless.IWD + ".Device"]["Powered"] = False
+        self.bus.objects[self.station].pop(wireless.STATION)
+        self.bus.calls.clear()
+        self.controller.refresh()
+        self.assertTrue(self.controller.ready)
+        self.assertFalse(self.controller.snapshot["adapters"][0]["powered"])
+        self.assertFalse(
+            any(call[3] == "GetOrderedNetworks" for call in self.bus.calls)
+        )
+
+    def test_cancel_never_disconnects_shared_station_even_while_connecting(self):
+        op = {"action": "connect", "target": self.network, "dispatched": True}
+        station = self.bus.objects[self.station][wireless.STATION]
+        for state, network in (("connected", self.network), ("connecting", "/other")):
+            station.update(State=state, ConnectedNetwork=network)
+            self.controller.cancel_remote(op)
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+        station.update(State="connecting", ConnectedNetwork=self.network)
+        self.controller.cancel_remote(op)
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+
+    def test_personal_agent_rejects_enterprise_requests(self):
+        self.controller.active = {
+            "action": "connect",
+            "target": self.network,
+            "security": "8021x",
+            "lease": "screen",
+            "requestId": 1,
+            "dispatched": True,
+        }
+        self.controller.registered = True
+        invocation = Invocation()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.agent_call(
+                None,
+                ":1.8",
+                "",
+                "",
+                "RequestUserNameAndPassword",
+                GLib.Variant("(o)", (self.network,)),
+                invocation,
+            )
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(self.controller.prompt)
+
+    def test_password_reply_is_private_and_ephemeral(self):
+        self.controller.active = {
+            "action": "connect",
+            "target": self.network,
+            "security": "psk",
+            "lease": "screen",
+            "requestId": 1,
+            "dispatched": True,
+        }
+        self.controller.registered = True
+        invocation = Invocation()
+        self.controller.agent_call(
+            None,
+            ":1.8",
+            "",
+            "",
+            "RequestPassphrase",
+            GLib.Variant("(o)", (self.network,)),
+            invocation,
+        )
+        prompt = self.controller.prompt
+        self.controller.response(
+            {
+                "lease": "screen",
+                "requestId": 1,
+                "promptId": prompt["id"],
+                "value": "synthetic-password",
+            }
+        )
+        self.assertEqual(("synthetic-password",), invocation.value)
+        self.assertIsNone(self.controller.prompt)
+        self.assertIsNone(self.controller.invocation)
+        self.assertNotIn("synthetic-password", json.dumps(self.events))
+
+
+if __name__ == "__main__":
+    unittest.main()

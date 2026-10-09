@@ -1,0 +1,149 @@
+import QtQuick
+import ".."
+import "../components"
+
+Item {
+    id: fixture
+    width: 360
+    height: panel.implicitHeight + 32
+    property alias panel: panel
+    property alias backend: backend
+    property int handoffs: 0
+    property bool cleanHandoff: false
+    QtObject {
+        id: backend
+        property bool ready: true
+        property bool busy: false
+        property bool pending: false
+        property bool discovering: false
+        property string errorText: ""
+        property var prompt: null
+        property int requestId: 0
+        property int leaseId: 0
+        property string lease: ""
+        property var calls: []
+        property int cancels: 0
+        property int releases: 0
+        property int responses: 0
+        property var lastResponse: null
+        property var snapshot: ({
+                adapters: [
+                    {
+                        path: "/adapter/one",
+                        name: "Bluetooth adapter",
+                        powered: true,
+                        scanning: false
+                    }
+                ],
+                entries: [
+                    {
+                        path: "/device/headphones",
+                        adapter: "/adapter/one",
+                        name: "Studio headphones",
+                        connected: true,
+                        saved: true,
+                        trusted: true,
+                        blocked: false
+                    },
+                    {
+                        path: "/device/keyboard",
+                        adapter: "/adapter/one",
+                        name: "Desk keyboard",
+                        connected: false,
+                        saved: true,
+                        trusted: true,
+                        blocked: false
+                    },
+                    {
+                        path: "/device/nearby",
+                        adapter: "/adapter/one",
+                        name: "Travel keyboard",
+                        connected: false,
+                        saved: false,
+                        trusted: false,
+                        blocked: false
+                    }
+                ]
+            })
+        function acquire() {
+            lease = "bluetooth-fixture:" + (++leaseId);
+            return lease;
+        }
+        function release(owner) {
+            if (owner === lease) {
+                releases++;
+                cancel(owner);
+                lease = "";
+            }
+        }
+        function cancel(owner) {
+            if (owner !== lease)
+                return;
+            cancels++;
+            prompt = null;
+            discovering = false;
+            pending = false;
+            busy = false;
+        }
+        function request(action, target, value, owner) {
+            if (owner !== lease || busy || pending || !ready)
+                return;
+            pending = true;
+            busy = true;
+            requestId++;
+            calls = calls.concat([
+                {
+                    action: action,
+                    target: target,
+                    value: value,
+                    owner: owner
+                }
+            ]);
+        }
+        function ack() {
+            pending = false;
+            busy = false;
+        }
+        function promptFor(kind, id = "pairing-one") {
+            return {
+                id: id,
+                lease: lease,
+                requestId: requestId,
+                kind: kind,
+                display: false,
+                code: kind === "RequestConfirmation" ? "123456" : ""
+            };
+        }
+        function respond(owner, id, value) {
+            if (owner !== lease || !prompt || prompt.id !== id || prompt.requestId !== requestId)
+                return;
+            responses++;
+            lastResponse = value;
+            prompt = null;
+        }
+    }
+    PopupSurface {
+        anchors.fill: parent
+        radius: panel.popupRadius
+    }
+    BluetoothMenu {
+        id: panel
+        x: 16
+        y: 16
+        width: parent.width - 32
+        controller: backend
+        animationsEnabled: false
+        iconProfile: "ripple"
+        bluetoothState: ({
+                available: backend.ready,
+                power: panel.actions.observedPower === true ? "on" : panel.actions.observedPower === false ? "off" : "unknown",
+                connected: backend.snapshot.entries.some(e => e.connected),
+                status: "On",
+                devices: []
+            })
+        onActionRequested: {
+            fixture.handoffs++;
+            fixture.cleanHandoff = !backend.lease && !backend.prompt && !backend.discovering;
+        }
+    }
+}

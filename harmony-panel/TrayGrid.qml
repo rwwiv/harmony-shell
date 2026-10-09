@@ -1,0 +1,189 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import "components"
+import "components/PanelStyle.js" as Style
+import "Tray.js" as Tray
+
+Controls.Control {
+    id: root
+    property var items: []
+    property Component menuSourceComponent
+    property Item popupHost: null
+    property Item focusFallback: null
+    property bool animationsEnabled: true
+    property real cornerScale: PopupStyle.cornerScale
+    property var selectedItem: null
+    property string errorText: ""
+    property bool keyboardMenu: false
+    property bool restoreMenuFocus: true
+    readonly property var visibleItems: Tray.visibleItems(items)
+    readonly property Item dropdownSurface: dropdown.surface
+    readonly property alias menu: appMenu
+    readonly property bool menuOpen: dropdown.visible
+    readonly property int columns: Math.max(1, Math.floor((width + Style.compactSpacing) / (40 + Style.compactSpacing)))
+    signal menuRequested
+    implicitWidth: Style.contentWidth
+    implicitHeight: visibleItems.length ? contents.implicitHeight : 0
+    visible: visibleItems.length > 0
+    padding: 0
+
+    onVisibleItemsChanged: closeDropdown()
+    onSelectedItemChanged: {
+        if (!selectedItem && dropdown.visible)
+            closeDropdown();
+    }
+    Connections {
+        target: root.selectedItem
+        ignoreUnknownSignals: true
+        function onHasMenuChanged() {
+            root.closeDropdown();
+        }
+        function onMenuChanged() {
+            root.closeDropdown();
+        }
+    }
+    function closeDropdown() {
+        // Release borrowed remote handles before any delegate can disappear.
+        restoreMenuFocus = false;
+        appMenu.closeDropdown();
+        dropdown.close();
+        selectedItem = null;
+    }
+    function reset() {
+        closeDropdown();
+        errorText = "";
+    }
+    function handleEscape() {
+        if (!dropdown.visible)
+            return false;
+        keyboardMenu = true;
+        dropdown.close();
+        return true;
+    }
+    function openMenu(item, keyboard = false) {
+        if (!item || visibleItems.indexOf(item) < 0)
+            return;
+        closeDropdown();
+        errorText = "";
+        if (!item.hasMenu || !item.menu) {
+            errorText = Tray.title(item) + ": no application menu available";
+            console.warn("Tray menu unavailable", item.id || "");
+            return;
+        }
+        menuRequested();
+        selectedItem = item;
+        keyboardMenu = keyboard;
+        restoreMenuFocus = true;
+        dropdown.open();
+        appMenu.reset(keyboard);
+    }
+    function activate(item, keyboard = false) {
+        if (!item || visibleItems.indexOf(item) < 0)
+            return;
+        if (item.onlyMenu) {
+            openMenu(item, keyboard);
+            return;
+        }
+        closeDropdown();
+        errorText = "";
+        try {
+            item.activate();
+        } catch (error) {
+            errorText = Tray.title(item) + ": activation failed";
+            console.warn("Tray activation failed", item.id || "", String(error));
+        }
+    }
+    contentItem: Column {
+        id: contents
+        spacing: Style.compactSpacing
+        Grid {
+            width: parent.width
+            columns: root.columns
+            spacing: Style.compactSpacing
+            Repeater {
+                id: apps
+                model: root.visibleItems
+                PopupActionRow {
+                    id: app
+                    required property var modelData
+                    required property int index
+                    objectName: "trayGridApp-" + index
+                    cornerRadius: Style.popupInnerRadius * root.cornerScale
+                    width: (root.width - (root.columns - 1) * Style.compactSpacing) / root.columns
+                    height: 40
+                    padding: 0
+                    text: Tray.title(modelData)
+                    Accessible.name: text
+                    Accessible.description: Tray.status(modelData) + ". Press Menu or Shift+F10 for application menu."
+                    Accessible.onPressAction: root.activate(modelData, true)
+                    animationsEnabled: root.animationsEnabled
+                    onClicked: root.activate(modelData, visualFocus)
+                    Keys.onMenuPressed: root.openMenu(modelData, true)
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) {
+                            root.openMenu(modelData, true);
+                            event.accepted = true;
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: root.openMenu(app.modelData, false)
+                    }
+                    contentItem: Item {
+                        TrayItemIcon {
+                            anchors.centerIn: parent
+                            width: 20
+                            height: 20
+                            source: app.modelData?.icon || ""
+                        }
+                    }
+                }
+            }
+        }
+        SelectableLabel {
+            width: parent.width
+            leftPadding: Style.innerInset
+            rightPadding: Style.innerInset
+            visible: !!text
+            text: root.errorText
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Style.foreground
+            font.pixelSize: Style.secondarySize
+        }
+    }
+    FloatingDropdown {
+        id: dropdown
+        objectName: "trayGridDropdown"
+        trigger: root
+        host: root.popupHost || Controls.Overlay.overlay
+        animationsEnabled: root.animationsEnabled
+        horizontalPadding: Style.innerInset
+        background: PopupSurface {
+            radius: appMenu.popupRadius
+        }
+        onClosed: {
+            appMenu.closeDropdown();
+            const index = root.visibleItems.indexOf(root.selectedItem);
+            const target = root.restoreMenuFocus && index >= 0 ? apps.itemAt(index) : root.focusFallback || root;
+            if (target && target.visible && target.enabled)
+                target.forceActiveFocus(root.keyboardMenu ? Qt.TabFocusReason : Qt.MouseFocusReason);
+            root.selectedItem = null;
+        }
+        contentItem: TrayMenu {
+            id: appMenu
+            selectedItem: root.selectedItem
+            cornerScale: root.cornerScale
+            animationsEnabled: root.animationsEnabled
+            menuSourceComponent: root.menuSourceComponent
+            // Bound against host space, not availableHeight: the latter depends
+            // on this menu's implicitHeight and would collapse the list to zero.
+            maximumHeight: Math.max(dropdown.above, dropdown.below) - dropdown.topPadding - dropdown.bottomPadding
+            onDismissRequested: {
+                root.keyboardMenu = keyboardNavigation;
+                dropdown.close();
+            }
+        }
+    }
+}

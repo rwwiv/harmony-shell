@@ -1,0 +1,115 @@
+.pragma library
+
+function rate(value) {
+    if (!Number.isFinite(value) || value < 0) return "—";
+    const units = ["B/s", "KiB/s", "MiB/s", "GiB/s"];
+    let index = 0;
+    while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+    return value.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+}
+
+function view(snapshot) {
+    const source = snapshot || {};
+    const records = source.available === true && source.connected === true && Array.isArray(source.interfaces)
+        ? source.interfaces.filter(item => item && item.available === true && item.connected === true
+            && typeof item.interface === "string" && item.interface && ["wifi", "ethernet", "other"].includes(item.kind)) : [];
+    const primary = records.find(item => item.interface === source.primaryInterface
+        && Array.isArray(item.primaryFamilies) && item.primaryFamilies.some(family => family === 4 || family === 6));
+    const primaryInterface = primary ? primary.interface : "";
+    // Throughput and collection warnings live on the legacy summary, not on
+    // each interface. Carry them over only when they describe this primary.
+    const summary = primary && source.interface === primaryInterface ? {
+        downBytesPerSecond: source.downBytesPerSecond,
+        upBytesPerSecond: source.upBytesPerSecond,
+        message: source.message, warning: source.warning
+    } : {};
+    const data = primary ? Object.assign({}, primary, summary) : source;
+    const message = singleLine(data.message);
+    const available = data.available === true;
+    const connected = available && data.connected === true;
+    const kind = ["wifi", "ethernet", "other"].includes(data.kind) ? data.kind : "none";
+    const strength = connected && kind === "wifi" && Number.isFinite(data.signal) ? Math.max(0, Math.min(100, data.signal)) : null;
+    const title = kind === "wifi" ? "Wi-Fi" : kind === "ethernet" ? "Ethernet" : "Network";
+    const name = connected ? singleLine(data.address) || "IP unavailable" : "";
+    const wifiName = connected && kind === "wifi" ? singleLine(data.name) : "";
+    const status = !available ? "Network status unavailable" : connected ? wifiName || "Connected locally" : "Disconnected";
+    const lines = [];
+    if (available) {
+        if (singleLine(data.interface)) lines.push("Interface: " + singleLine(data.interface));
+        if (connected && kind === "wifi") {
+            if (Number.isFinite(data.frequencyMHz) && data.frequencyMHz > 0)
+                lines.push("Frequency: " + (data.frequencyMHz / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " GHz");
+        }
+        if (connected && (Number.isFinite(data.downBytesPerSecond) || Number.isFinite(data.upBytesPerSecond)))
+            lines.push("Down: " + rate(data.downBytesPerSecond) + " · Up: " + rate(data.upBytesPerSecond));
+        if (message.includes("unavailable")) lines.push(message);
+    }
+    return {available: available, connected: connected, kind: kind, signal: strength,
+        connections: records.map(item => connection(item, primaryInterface)), primaryInterface: primaryInterface,
+        title: title, name: name, status: status,
+        signalText: strength === null ? "" : Math.round(strength) + "% signal",
+        lines: lines, details: detailRows(data, available, connected, title, strength),
+        detailWarning: singleLine(data.warning) || (message.includes("unavailable") ? message : ""),
+        summary: name ? name + (wifiName ? " · " + wifiName : "") : status};
+}
+
+function positive(value) {
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function connection(item, primaryInterface) {
+    const addresses = Array.isArray(item.addresses) ? item.addresses : [];
+    return {interface: item.interface, kind: item.kind,
+        ssid: item.kind === "wifi" && typeof item.name === "string" ? item.name : "",
+        ipv4: addresses.filter(address => address && address.family === "inet" && singleLine(address.address))
+            .map(address => singleLine(address.address) + (Number.isInteger(address.prefixlen)
+                && address.prefixlen >= 0 && address.prefixlen <= 32 ? "/" + address.prefixlen : "")),
+        linkSpeedMbps: item.kind === "ethernet" ? positive(item.linkSpeedMbps) : null,
+        txBitrateMbps: item.kind === "wifi" ? positive(item.txBitrateMbps) : null,
+        rxBitrateMbps: item.kind === "wifi" ? positive(item.rxBitrateMbps) : null,
+        signal: item.kind === "wifi" && Number.isFinite(item.signal) ? Math.max(0, Math.min(100, item.signal)) : null,
+        frequencyMHz: item.kind === "wifi" ? positive(item.frequencyMHz) : null,
+        primaryFamilies: [4, 6].filter(family => Array.isArray(item.primaryFamilies) && item.primaryFamilies.includes(family)),
+        primary: item.interface === primaryInterface};
+}
+
+function detailRows(data, available, connected, title, strength) {
+    if (!available) return [];
+    const rows = [{label: "Type", value: title}];
+    if (singleLine(data.interface)) rows.push({label: "Interface", value: singleLine(data.interface), monospace: true});
+    if (!connected) return rows;
+    const addresses = Array.isArray(data.addresses) ? data.addresses : [];
+    for (const item of addresses) {
+        if (!item || !["inet", "inet6"].includes(item.family) || !singleLine(item.address)) continue;
+        const maxPrefix = item.family === "inet" ? 32 : 128;
+        const prefix = Number.isInteger(item.prefixlen) && item.prefixlen >= 0 && item.prefixlen <= maxPrefix ? "/" + item.prefixlen : "";
+        rows.push({label: item.family === "inet" ? "IPv4" : "IPv6", value: singleLine(item.address) + prefix, monospace: true});
+    }
+    if (data.kind === "wifi") {
+        // Match connection identity before display whitespace normalization.
+        rows.push({label: "SSID", value: singleLine(data.name) || "—", rawValue: typeof data.name === "string" ? data.name : ""});
+        rows.push({label: "Signal", value: strength === null ? "—" : Math.round(strength) + "%"});
+        rows.push({label: "Frequency", value: Number.isFinite(data.frequencyMHz) && data.frequencyMHz > 0
+            ? (data.frequencyMHz / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " GHz" : "—"});
+    }
+    rows.push({label: "Download", value: rate(data.downBytesPerSecond)});
+    rows.push({label: "Upload", value: rate(data.upBytesPerSecond)});
+    if (Number.isInteger(data.mtu) && data.mtu > 0) rows.push({label: "MTU", value: String(data.mtu)});
+    if (typeof data.mac === "string" && /^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(data.mac)
+            && data.mac !== "00:00:00:00:00:00" && !(parseInt(data.mac.slice(0, 2), 16) & 1))
+        rows.push({label: "MAC", value: data.mac.toLowerCase(), monospace: true});
+    return rows;
+}
+
+function singleLine(value) {
+    return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+function glyph(state) {
+    if (!state.available) return "?";
+    if (!state.connected) return "󰢿";
+    if (state.kind === "ethernet" || state.kind === "other") return "󰈀";
+    if (state.signal === null) return "󰖩";
+    const icons = ["󰢿", "󰢼", "󰢽", "󰢾"];
+    return icons[Math.min(3, Math.floor(state.signal / 25))];
+}

@@ -1,0 +1,94 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import "assets/icons" as Icons
+import "Bluetooth.js" as BluetoothView
+import "Vpn.js" as Vpn
+
+ModuleButton {
+    id: root
+    property string harmonySymbol: Icons.IconStyle.heavy ? "dela" : "mochiy"
+    property var dndEnabled: null
+    property var inhibited: null
+    property bool dndBusy: false
+    property bool idleBusy: false
+    property string dndError: ""
+    property string idleError: ""
+    property bool connectivityEnabled: true
+    property bool desktopStudyEnabled: false
+    property var brightnessController: null
+    property var recordingController: null
+    property var captureController: null
+    property var trayItems: []
+    property Component trayMenuSourceComponent
+    property var bluetoothController: null
+    property var vpnController: null
+    property string bluetoothActionError: ""
+    readonly property string connectivityStatus: connectivityEnabled ? BluetoothView.view(bluetoothController ? bluetoothController.snapshot : null).summary + " · " + Vpn.view(vpnController ? vpnController.snapshot : null).summary + (bluetoothController && bluetoothController.errorText ? " · " + bluetoothController.errorText : "") + (bluetoothActionError ? " · " + bluetoothActionError : "") + (vpnController && vpnController.errorText ? " · " + vpnController.errorText : "") : ""
+    readonly property bool modesActive: dndEnabled === true || inhibited === true
+    signal dndToggleRequested
+    signal idleToggleRequested
+    signal captureRequested(string mode)
+    function status(value) {
+        return value === null ? "unavailable" : value ? "on" : "off";
+    }
+    hint: "Controls · Do not disturb " + status(dndEnabled) + " · Keep awake " + status(inhibited) + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (connectivityStatus ? " · " + connectivityStatus : "")
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: "Controls"
+    Accessible.description: hint
+    Accessible.onPressAction: popupRequested()
+    Keys.onSpacePressed: popupRequested()
+    Keys.onReturnPressed: popupRequested()
+    Rectangle {
+        anchors.fill: parent
+        visible: root.activeFocus
+        color: "transparent"
+        border.color: root.foregroundColor
+    }
+    contentComponent: ControlsIcon {
+        harmonySymbol: root.harmonySymbol
+        color: root.foregroundColor
+    }
+    menuComponent: desktopStudyEnabled ? studyMenu : legacyMenu
+    Component {
+        id: studyMenu
+        ControlsMenu {
+            trayItems: root.trayItems
+            trayMenuSourceComponent: root.trayMenuSourceComponent
+            dndEnabled: root.dndEnabled
+            inhibited: root.inhibited
+            dndBusy: root.dndBusy
+            idleBusy: root.idleBusy
+            dndError: root.dndError
+            idleError: root.idleError
+            brightnessController: root.brightnessController
+            recordingController: root.recordingController
+            captureController: root.captureController
+            animationsEnabled: root.animationsEnabled
+            onDndToggleRequested: root.dndToggleRequested()
+            onIdleToggleRequested: root.idleToggleRequested()
+            onCaptureRequested: mode => root.captureRequested(mode)
+        }
+    }
+    Component {
+        id: legacyMenu
+        LegacyControlsMenu {
+            harmonySymbol: root.harmonySymbol
+            trayItems: root.trayItems
+            trayMenuSourceComponent: root.trayMenuSourceComponent
+            connectivityEnabled: root.connectivityEnabled
+            bluetoothController: root.bluetoothController
+            vpnController: root.vpnController
+            bluetoothActionError: root.bluetoothActionError
+            dndEnabled: root.dndEnabled
+            inhibited: root.inhibited
+            dndBusy: root.dndBusy
+            idleBusy: root.idleBusy
+            dndError: root.dndError
+            idleError: root.idleError
+            animationsEnabled: root.animationsEnabled
+            onDndToggleRequested: root.dndToggleRequested()
+            onIdleToggleRequested: root.idleToggleRequested()
+        }
+    }
+}

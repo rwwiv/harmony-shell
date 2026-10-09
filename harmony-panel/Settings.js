@@ -1,0 +1,106 @@
+.pragma library
+.import "components/PanelStyle.js" as Style
+.import "components/PopupPalette.js" as Palette
+
+function defaults() {
+    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset}), workspaces: Object.freeze({
+        animation: Style.workspaceAnimation,
+        durationMs: Style.workspaceAnimationDuration
+    }), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, popup: Palette.defaults()})});
+}
+
+function keys(value, allowed, field) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+        return field + ": expected object";
+    if (Object.keys(value).some(key => !allowed.includes(key)))
+        return field + ": unknown key (allowed: " + allowed.join(", ") + ")";
+    return "";
+}
+
+function integer(value, maximum) {
+    return typeof value === "number" && Number.isFinite(value)
+        && Math.floor(value) === value && value >= 0 && value <= maximum;
+}
+
+function parse(text) {
+    let value;
+    try {
+        value = JSON.parse(text);
+    } catch (_) {
+        // Parser exception messages can include the input. Never log them.
+        return {error: "$: invalid JSON syntax"};
+    }
+    let error = keys(value, ["panel", "workspaces", "appearance", "dictation"], "$");
+    if (error)
+        return {error: error};
+    const fallback = defaults();
+    const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const dictation = has(value, "dictation") ? value.dictation : {};
+    error = keys(dictation, ["enabled"], "$.dictation");
+    if (error)
+        return {error: error};
+    if (has(dictation, "enabled") && typeof dictation.enabled !== "boolean")
+        return {error: "$.dictation.enabled: expected boolean"};
+    const dictationEnabled = has(dictation, "enabled") ? dictation.enabled : fallback.dictation.enabled;
+    const panel = has(value, "panel") ? value.panel : {};
+    error = keys(panel, ["edgeInset"], "$.panel");
+    if (error)
+        return {error: error};
+    if (has(panel, "edgeInset") && !integer(panel.edgeInset, 256))
+        return {error: "$.panel.edgeInset: expected integer 0..256"};
+    const workspace = has(value, "workspaces") ? value.workspaces : {};
+    error = keys(workspace, ["animation", "durationMs"], "$.workspaces");
+    if (error)
+        return {error: error};
+    const own = key => Object.prototype.hasOwnProperty.call(workspace, key);
+    if (own("animation") && !["fade", "slide", "none"].includes(workspace.animation))
+        return {error: "$.workspaces.animation: expected fade, slide, or none"};
+    if (own("durationMs") && !integer(workspace.durationMs, 1000))
+        return {error: "$.workspaces.durationMs: expected integer 0..1000"};
+    const edgeInset = has(panel, "edgeInset") ? panel.edgeInset : fallback.panel.edgeInset;
+    const appearance = has(value, "appearance") ? value.appearance : {};
+    error = keys(appearance, ["roundedCorners", "heavy", "harmonySymbol", "popup"], "$.appearance");
+    if (error)
+        return {error: error};
+    if (has(appearance, "roundedCorners") && typeof appearance.roundedCorners !== "boolean")
+        return {error: "$.appearance.roundedCorners: expected boolean"};
+    const roundedCorners = has(appearance, "roundedCorners") ? appearance.roundedCorners : fallback.appearance.roundedCorners;
+    if (has(appearance, "harmonySymbol") && !["mochiy", "dela"].includes(appearance.harmonySymbol))
+        return {error: "$.appearance.harmonySymbol: expected mochiy or dela"};
+    if (has(appearance, "heavy") && typeof appearance.heavy !== "boolean")
+        return {error: "$.appearance.heavy: expected boolean"};
+    // Accept the former selector at the input boundary, never in snapshots.
+    const heavy = has(appearance, "heavy") ? appearance.heavy : appearance.harmonySymbol === "dela";
+    const popup = has(appearance, "popup") ? appearance.popup : {};
+    const popupDefaults = fallback.appearance.popup;
+    error = keys(popup, Object.keys(popupDefaults), "$.appearance.popup");
+    if (error)
+        return {error: error};
+    const palette = {};
+    for (const group of Object.keys(popupDefaults)) {
+        const field = "$.appearance.popup." + group;
+        const input = has(popup, group) ? popup[group] : {};
+        error = keys(input, Object.keys(popupDefaults[group]), field);
+        if (error)
+            return {error: error};
+        const result = {};
+        for (const key of Object.keys(popupDefaults[group])) {
+            const item = has(input, key) ? input[key] : popupDefaults[group][key];
+            if (group === "accent" && key === "enabled") {
+                if (typeof item !== "boolean")
+                    return {error: field + ".enabled: expected boolean"};
+            } else if (key === "opacity") {
+                if (typeof item !== "number" || !Number.isFinite(item) || item < 0 || item > 1)
+                    return {error: field + ".opacity: expected number 0..1"};
+            } else if (typeof item !== "string" || !/^#[0-9a-fA-F]{6}$/.test(item)) {
+                return {error: field + "." + key + ": expected #RRGGBB color"};
+            }
+            result[key] = item;
+        }
+        palette[group] = Object.freeze(result);
+    }
+    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset}), workspaces: Object.freeze({
+        animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
+        durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
+    }), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, popup: Object.freeze(palette)})})};
+}

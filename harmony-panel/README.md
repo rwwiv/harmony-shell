@@ -1,0 +1,1868 @@
+# Harmony panel
+
+Standalone Quickshell 0.3.1 configuration. Manual launches use comparison mode;
+the prepared systemd unit enables primary-panel mode when the user activates it.
+Status monitoring is read-only; controls change settings only on explicit use.
+
+Launch from a terminal:
+
+```sh
+quickshell --no-duplicate --path ~/.config/quickshell/harmony-panel
+```
+
+A full-width, 38-logical-pixel-high bar appears directly below
+Waybar on every Quickshell screen, with no outer gap or horizontal frame padding.
+This temporary comparison layout reserves no desktop space. Normal
+exclusion respects Waybar's existing reservation without hardcoding its height;
+the Bottom layer sits below application windows. Fullscreen stacking remains
+compositor-dependent; no workspace-based
+visibility policy is applied. Each screen owns its bar,
+same-screen popup and focus grab; collectors and command runners
+are shared at the shell root. Only one popup group (root plus optional connectivity
+child) is open globally: switching
+screens closes the old popup before opening the new one, and removing its screen
+clears ownership. Screen additions/removals follow `Quickshell.screens`. Hidden
+tests cover screen binding and reloads; physical hotplug and cross-monitor input
+routing still require desktop verification. Stop it with Ctrl+C in that terminal.
+The native host, half-opacity background, and input region span the screen with
+opposing horizontal anchors. Status icons stay right-aligned. The 和 Control Center
+trigger leads the right-aligned system icon group; the clock stays screen-centered and workspace
+buttons stay left-aligned. Tray icons live inside Control Center. Native and background widths stay stable through
+content changes and animation endpoints. Popup palettes support live semantic
+configuration with Zenbones defaults and optional accent emphasis.
+
+### Desktop-study build
+
+The approved Controls arrangement is staged behind `HARMONY_DESKTOP_STUDY=1`.
+It exposes DND and Keep awake, Capture/Record selection, named display brightness
+rows, and the existing tray. Bluetooth and Tailscale use their own exclusive bar
+popovers. Without the flag, the previous Controls arrangement remains available.
+Night light and dark appearance are not added by this build.
+
+To enable it in the existing user service, run these yourself:
+
+```sh
+systemctl --user set-environment HARMONY_DESKTOP_STUDY=1
+systemctl --user restart harmony-panel.service
+```
+
+The restart briefly removes/recreates the bar and closes popovers. The manager
+environment lasts for this user-manager lifetime. For a persistent setting, put
+`Environment=HARMONY_DESKTOP_STUDY=1` in a service override. To restore legacy Controls:
+
+```sh
+systemctl --user unset-environment HARMONY_DESKTOP_STUDY
+systemctl --user restart harmony-panel.service
+```
+
+Remove the explicit override too if one was added. This flag changes Controls/bar
+placement and enables the brightness observer; it does not undo the independently
+approved Audio, Battery, Bluetooth, Session or palette changes.
+
+Brightness requires a proven DRM connector association, fresh readback and identity
+revalidation before writing. Missing/ambiguous mappings remain unsupported; failed
+reads remain unknown, without focused-display or backlight fallback. Hardware,
+permissions and hotplug behavior still need user verification. Recording has Stop
+only while confirmed active. Elapsed video time remains unavailable until reliable
+recorder metadata exists; process age is not used as a substitute.
+
+The watched `appearance.popup` settings contract below is the theme-engine input;
+no theme-switch hook or additional daemon is installed. Preserve other settings
+when generating its palette. Accent emphasis defaults on and affects active modes,
+not independent semantic status dots or launcher/OSD silhouettes.
+
+### Systemd cutover
+
+`~/.config/systemd/user/harmony-panel.service` follows the existing Waybar unit's
+graphical-session lifecycle. It sets `HARMONY_PANEL_PRIMARY=1`, reserving 36px
+instead of the manual comparison mode's zero reservation. It restarts on failure
+after three seconds. No service activation is performed by editing these files.
+The existing UWSM session environment export remains in place.
+
+Run these commands yourself, in order. Stop the existing comparison instance
+before enabling the service so `--no-duplicate` cannot leave it unsupervised.
+If no comparison instance is running, skip the `quickshell kill` command.
+
+```sh
+systemd-analyze --user verify ~/.config/systemd/user/harmony-panel.service
+systemctl --user daemon-reload
+quickshell kill --path ~/.config/quickshell/harmony-panel
+systemctl --user disable --now waybar.service
+systemctl --user enable --now harmony-panel.service
+systemctl --user status harmony-panel.service --no-pager
+journalctl --user -u harmony-panel.service -b -n 50 --no-pager
+```
+
+Check one top row, 36px reserved space on every monitor, popup alignment, and
+the recording indicator with a recording you start and stop yourself.
+Rollback:
+
+```sh
+systemctl --user disable --now harmony-panel.service
+systemctl --user enable --now waybar.service
+```
+
+Existing `restart-waybar` directly launches Waybar, bypassing its disabled unit;
+avoid that helper after cutover. Waybar reload/output keybindings still target Waybar.
+For Harmony restart use `systemctl --user restart harmony-panel.service`.
+
+### Calendar events
+
+The clock calendar shows event dots and a five-day rolling agenda from
+enabled, selected Evolution Data Server calendars. Google Calendar opens in the
+browser for editing; Harmony never creates, edits or deletes calendar objects.
+Opening starts today; selecting a date starts the five-day range there. Day headings
+stick while scrolling, with the shared touchpad controller and discrete wheel steps.
+Populated agendas cap at 344px (a 360×712px popup at the default font); short hosts
+shrink the agenda first, keeping the six-week 36px-cell month grid and footer fixed.
+Extremely short hosts retain a 64px agenda and use the outer frame's scrolling.
+Entirely empty ranges retain a compact placeholder. Square day sections use a 12%
+warm-neutral fill, 16px day gaps, and 8px event gaps. Headers use 14px semibold text;
+titles use 14px system text and times use 13px monospace, including “All day.”
+Empty days occupy one 36px header. Titles align with day headings without agenda
+markers; month-grid event dots remain. Sticky headings clip both event ink and
+section fill underneath to avoid doubling the translucent background.
+Compact Open calendar and Today actions share
+the footer. The thumb appears on content movement, hover, or drag and fades afterward;
+direct touchpad-controller movement does not rely on Qt's native flicking state.
+The selected month's six-week query already covers all five agenda days, including
+month/year boundaries. Days outside a received snapshot remain unavailable.
+GOA/EDS own authentication. Runtime dependencies are `python-gobject`,
+`evolution-data-server` (including ECal introspection), and `libical` introspection
+(4.0 on this system, 3.0 on older EDS). Account setup remains in Online Accounts.
+
+One root-owned `calendar_monitor.py` process receives bounded six-week ranges over
+stdin. ECal expands recurrence, exclusions and detached exceptions; timed events
+use the local timezone, all-day dates keep their exclusive end. Reads run away
+from the UI, refresh every minute, and have a 25-second helper deadline plus a
+panel watchdog. Navigation never waits. Source changes immediately discard old
+details. Failed refreshes retain a marked-offline in-memory snapshot; unknown
+results never say “No events.” A helper exit clears details because source
+membership can no longer be watched. Nothing is persisted by Harmony; EDS may maintain
+its own cache. Logs contain only fixed failure codes, never event/account data.
+Retries back off to one minute. `HARMONY_CALENDAR_EVENTS=0` restores date-only mode.
+
+Read-only metadata verification on 2026-10-01 found two selected calendars (local
+and contacts), no Google CalDAV calendar, and one enabled Google collection
+awaiting credentials. EDS recorded the last credential request as `rejected`,
+without an underlying error. GOA reported calendar access enabled and no attention
+needed; both Secret Service collections were unlocked. The rejection's underlying
+cause (for example, revoked consent or missing permissions) remains unknown.
+Google event delivery needs account/EDS credential recovery outside Harmony.
+No sign-in or account changes were performed. Empty agendas use one text row;
+populated agendas retain their bounded scrolling viewport.
+
+Focused offline checks (synthetic events only):
+
+```sh
+python3 -B -m unittest discover -s tests -p test_calendar_monitor.py -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Calendar.qml
+/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml CalendarState.qml CalendarMenu.qml ClockButton.qml PanelInstance.qml shell.qml
+python3 -B tests/render_calendar_preview.py ~/Pictures/harmony-calendar-agenda-refined.png
+```
+
+Reload Harmony yourself with `systemctl --user restart harmony-panel.service`
+if automatic configuration reload has not picked up the change. Live Google
+sync, browser handoff, and compositor layout remain user-run checks.
+
+### Show/hide
+
+**Super+Shift+Space** (Toggle top bar) toggles Harmony on every monitor through
+one root-owned IPC target. The panel must already be running:
+
+```sh
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar toggle
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar hide
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar show
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar visible
+```
+
+The `--` keeps Quickshell 0.3.1 from interpreting the `show` method as its CLI
+subcommand. `visible` reports the shared requested visibility. Hiding closes the current
+popup, including tray context menus, and releases its focus grab before unmapping
+the bars. Unmapped bars release their layer-shell reservation; showing restores
+the primary mode's 36px reservation. Services stay
+alive; showing does not reopen a popup or request focus. Repeated show/hide calls
+are harmless. Visibility is transient and starts shown on process startup.
+If IPC cannot find an instance, inspect `systemctl --user status harmony-panel.service`
+and `quickshell ipc --path ~/.config/quickshell/harmony-panel show`; the keybind
+does not launch another instance.
+
+### Native OSD (staged, opt-in)
+
+The compatibility entry point `harmony-swayosd-client` now supports Harmony's
+native OSD. Routing remains SwayOSD until the enable file exists. No service is
+started, stopped, disabled or uninstalled by the router. Unsupported legacy
+options still go to SwayOSD; current volume, brightness, keyboard, custom-message
+and player bindings are covered, including `uni-brightness`'s DDC path.
+
+Native routing requires primary-panel mode (`HARMONY_PANEL_PRIMARY=1`, already
+set by the panel service). Manual comparison mode stays on SwayOSD because another
+bar's reservation displaces Harmony; its screen-global OSD offset is not resolved.
+After loading this panel revision in primary mode, run these yourself:
+
+```sh
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- osd ready
+# Continue only when this prints true.
+mkdir -p ~/.config/harmony-panel
+touch ~/.config/harmony-panel/native-osd
+hyprctl reload
+hyprctl configerrors
+```
+
+If the running panel has not loaded the endpoint, restart it yourself with
+`systemctl --user restart harmony-panel.service` first. The Lua reload picks up
+the `harmony-osd` blur/fade rule, matching `qs-dmenu`. For one invocation,
+`HARMONY_NATIVE_OSD=1` enables native routing and `HARMONY_NATIVE_OSD=0` forces
+legacy routing. Rollback is `rm ~/.config/harmony-panel/native-osd`; the original
+wrappers and Lua file are also saved under
+`~/.local/state/harmony-panel/osd-migration-20260930-2230/`.
+
+Bars stay permanently on Bottom with a fixed 38px native surface and input region.
+Primary bars reserve 38px; comparison bars reserve nothing and do not admit native
+feedback. Clock, workspaces, indicators and popover placement use the same height.
+
+Each screen has one normally unmapped 300×44 logical-pixel Overlay host for all feedback.
+Feedback is horizontally centered, with its center at 80% of the screen's logical
+height, independent of bar visibility and fullscreen state. The OSD uses
+ordinary application-background blur (`ignore_alpha = 0`); the OSD-only xray
+trial has been removed.
+Its empty input region,
+`WlrKeyboardFocus.None`, `focusable: false`, Ignore exclusion and zero exclusive
+zone make it passive. It never opens, copies, reveals or reserves space for a bar
+and never participates in popup coordination or focus grabs. The rounded
+surface uses `PopupStyle.osdSurface`, with the launcher's 1px edge and no shadow or title.
+Its RGB follows the live popup palette, darkened by `1.18` to remove the
+default base lift (giving `#1c1917`); `PanelStyle.osdSurfaceOpacity = 0.75`
+matches `dmenu/PickerStyle.qml` independently of `appearance.popup.surface.opacity`.
+Level feedback uses artwork and a continuous track, without a percentage;
+custom messages use the same compact surface without a fabricated level.
+OSD remains pill-shaped, independently of `appearance.roundedCorners`,
+with a radius of half its painted height.
+`osdBorderWidth = 1` draws the edge using live popup edge RGB at independent
+`launcherEdgeOpacity = 0.10`, matching the launcher's default `#b4bdc3` at 10%.
+Custom palette RGB remains local to each consumer; popup edge opacity does not
+change the OSD edge.
+Neither setting changes surface opacity, artwork, or level-track geometry.
+
+`osdSizeScale = 1.0` in `../components/PanelStyle.js` sets the manual uniform size
+multiplier. Each native host also applies `clamp(sqrt(2 / devicePixelRatio), 1, 1.25)`:
+a gentle logical-size preference for lower display scales, not a correction for
+Qt's pixel scaling. `osdReferenceScale = 2.0` sets the baseline;
+`osdMaxSizeBoost = 1.25` caps the increase at 25%. Set the latter to `1.0` for
+fixed logical sizing. No screen dimensions or monitor names enter this calculation.
+
+| Window DPR | Logical paint size | Native host size |
+| --- | --- | --- |
+| 2 | 300×44 | 300×44 |
+| 1.5 | 346.41×50.81 | 347×51 |
+| 1.333… (4/3) | 367.42×53.89 | 368×54 |
+| 1 | 375×55 | 375×55 |
+
+Both animation variants use their own reactive `QsWindow.devicePixelRatio`.
+Quickshell 0.3.1 forwards `QWindow.devicePixelRatio()`, falling back to the assigned
+screen before native creation, and notifies on creation and DPR changes. Window
+DPR retains fractional scaling; screen DPR can differ on Wayland. Unknown,
+non-finite or non-positive inputs use the baseline boost of 1. Missing screens
+remain unmapped. Service-free previews default to the baseline unless supplied a scale.
+
+Baseline icons are 24.2px, padding/gaps 13.2px and the track 236.2×4.4px.
+The combined multiplier scales these together with message text; text pixel sizes
+round to integers without a post-render transform.
+The historical `osdScale = 1.1` height/content shaping stays independent. Native
+dimensions and the presentation clip round up together; fractional paint is centered
+inside that viewport rather than using a narrower fractional clip.
+The bar host, reservation and input stay 38px.
+
+`OsdPlacement.js` owns the `centerY = 0.8` placement token. Top margin is
+`round(screen.height * centerY - hostHeight / 2)`, clamped to an 8px edge inset
+(reduced on tiny screens). Coordinates are screen-local logical pixels: a
+1536×960 screen places its 44px host at y=746, center y=768.
+The focused monitor is sampled per event, with first
+screen fallback when focus is unknown. Explicit stale monitor names are rejected.
+Monitor removal cancels pending feedback. Passive service changes never open or
+move an OSD. Physical hotplug and compositor fullscreen placement still need
+desktop verification.
+
+New events restart the 1200ms inactivity timer. Motion matches the actual
+`~/.local/bin/qs-dmenu` renderer: `dmenu/LauncherSurface.qml` keeps content opaque
+and stationary; `~/.config/hypr/looknfeel.lua` selects compositor `fade`.
+Both use inherited `fadeLayersIn` speed 1.79 (179ms) and `fadeLayersOut` speed
+1.39 (139ms), with `almostLinear` cubic Bézier (0.5, 0.5, 0.75, 1).
+There is no QML opening or exit animation, translation or control delay. Logical
+close immediately unmaps; Hyprland retains the complete outgoing image for its
+fade. Updates while open change the reading immediately. `attached` and
+`standalone` are historical state names; both now use the same detached placement.
+The OSD unmaps on expiry; bar geometry and stacking
+never change for feedback. OSD placement and application transitions are not
+compositor-atomic.
+
+`tests/test_osd_surface.py` renders the production bar contents in an offscreen
+Quickshell floating host with the OSD paint adapted into the same capture canvas,
+asserting fixed bar geometry, permanent Bottom, passive Overlay contracts,
+placement, immediate unmapping and the entire extension alpha field. It does not prove
+Wayland blur, fades or pointer routing. `tests/tst_OsdPresentation.qml` covers
+ownership, unmapping, stationary content and live palette changes. User verification
+must check fractional scaling, click-through, unchanged application geometry and
+fullscreen handoff. Activate this placement change yourself with
+`systemctl --user restart harmony-panel.service`.
+No new environment setting is required.
+
+Decision: `~/Developer/memory/decisions/20261002-harmony-detached-osd-dmenu-fade.md`.
+The compositor's global animation opt-out applies to dmenu and OSD. The shell's
+local `animationsEnabled` selects an otherwise identical `harmony-osd-static`
+host with `no_anim = true`. Changing it replaces only the passive OSD host;
+namespace cannot change after connection. Already-retained compositor exit
+images still follow its global setting. Palette values do not animate.
+Fullscreen feedback temporarily prevents direct scanout; unmapping
+restores eligibility, subject to the compositor's other constraints.
+
+Common volume and display commands use a shell fast path and one `osd admitV1`
+IPC call, without Python startup or a readiness round trip. The resident returns
+`accepted` after admission, not after confirmed hardware success. Initial audio
+targets come from the shared `AudioDeviceState`, clamp at 100%, and preserve mute.
+The resident serializes one `wpctl set-volume` per admitted nonzero delta, with
+independent input/output target accumulators. It never also invokes the native
+setter. Only superseded observations are coalesced. Queue overload is rejected
+before admission; device identity is checked again before each queued write.
+After the latest write completes, `wpctl get-volume` reads the exact node and
+displays its actual level, including hardware quantization, not the requested
+target. There is no initial delay or fixed polling wait. Each process has a
+500ms deadline and 100ms kill grace; feedback has a 700ms lease. An expired or
+superseded feedback lease does not cancel admitted writes. Failed or cancelled
+operations log ticket, node, direction, expected/observed levels and attempt count.
+No mutation is retried.
+
+Read-only inspection found the current sink advertising `volumeStep: 0.076923`.
+Quickshell 0.3.1's `PwNodeBoundAudio::setVolumes` skips smaller device writes but
+updates its local value optimistically. This is consistent with the observed
+5% action timeouts, though no live mutation reproduction was performed. Using
+wpctl as the sole write owner avoids that native suppression. Its volume setter
+normalizes channels to the requested level, unlike Quickshell's proportional
+balance setter. The old ticketed endpoint remains available for compatibility;
+its confirmation now compares predicted channel zero (what wpctl reports), not
+the native channel average. Neither route displays optimistic native state as
+confirmed feedback.
+
+Decisions: `~/Developer/memory/decisions/20261001-harmony-osd-resident-admission.md`
+and `20261001-harmony-osd-single-owner-audio-write.md`.
+
+`+0` is presentation-only. Mute helpers remain sole owners of their synchronous
+toggle and hardware LED logic, then enter the one-call read-only path without
+recursive readiness checks. Internal brightness uses one bounded hardware
+command and one feedback IPC; fallback after that write is presentation-only.
+`uni-brightness` retains focused-monitor and DDC selection/read/write/readback.
+DDC hardware can still dominate latency. Zero remains zero, and DDC at a limit
+refreshes feedback without rewriting the value. Player actions use `playerctl`
+directly, with no inferred success message.
+
+IPC has a two-second timeout and one-second kill grace. Explicit pre-dispatch
+`unavailable`/`rejected`, the exact Quickshell 0.3.1 absent-method response, or an
+unambiguous absent-instance response can enter the old compatibility router.
+Timeouts, lost replies and unknown responses never replay an action. Thus a
+still-running old panel safely uses its ticketed endpoint until this revision is
+loaded. Clients do not start or restart the panel. If automatic QML reload has
+not loaded the revision, restart the panel yourself before expecting the faster
+route. `HARMONY_OSD_FAST_PATH=0` restores the previous Python router; the native
+enable file and `HARMONY_NATIVE_OSD` override retain their existing meaning.
+Feedback failure does not fail or repeat a completed brightness or mute action.
+
+Offline verification uses fake services, private IPC runtimes and command stubs:
+
+```sh
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p 'test_osd*.py' -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Osd.qml
+env -u WAYLAND_DISPLAY python3 -B tests/benchmark_osd_transport.py
+python3 -B tests/render_osd_preview.py ~/Pictures/harmony-osd-preview.png
+python3 -B tests/render_popup_preview.py --panel osd ~/Pictures/harmony-osd-surfaces.png
+```
+
+The renderer refuses to overwrite existing images. Tests never adjust actual
+audio, brightness, media playback or input devices. Live layer placement,
+click-through, focus preservation, direct scanout restoration and physical
+hardware behavior remain user-run checks.
+
+The private transport benchmark uses real Quickshell clients, a synthetic
+resident and fake audio/readback. In 30 interleaved samples, the original router
+measured 219ms p50 / 243ms p95 versus 60ms / 67ms for one-call admission. These
+are wrapper/transport timings, not key-to-visible or hardware completion times.
+The resident's write/read subprocesses and compositor mapping/reveal add latency.
+
+### Settings menu routes
+
+`harmony-menu` → Style → Hyprland edits `~/.config/hypr/looknfeel.lua`.
+Setup opens `monitors.lua`, `bindings/bindings.lua`, and `input.lua` under the
+same directory; Keybindings and Input appear only when their Lua files exist.
+Setup → Config → Hyprland opens the importing `hyprland.lua`.
+
+Toggle → Top Bar sends the same `bar toggle` IPC call as Super+Shift+Space,
+with a two-second timeout and one-second kill grace. The method returns no
+value; client failure or timeout goes to stderr with a nonzero exit status.
+The menu never retries a toggle or starts a panel or Waybar instance.
+
+Setup → Config → Harmony panel settings edits
+`~/.config/harmony-panel/settings.json`, without restarting a service; the
+existing file watcher applies valid saves. The old `Waybar` selection label
+remains an alias for this editor route for menu extensions, but is no longer
+displayed. There was no direct `harmony-menu waybar` CLI route.
+Audio, Wifi, and Bluetooth retain their existing launcher helpers.
+
+Fake-menu/helper verification (no desktop connection or actual editor):
+
+```sh
+python3 -B -m unittest discover -s tests -p test_menu_settings.py -v
+bash -n ~/.local/bin/harmony-menu
+```
+
+### Session menu
+
+**Super+Escape** and **XF86PowerOff** retain their existing `harmony-menu system`
+bindings. That route now opens a centered native Quickshell session menu on the
+focused monitor (first screen fallback). `harmony-menu session` is an alias.
+There is no session button in the bar. The surface is independent of bar
+visibility and geometry; opening it does not show a hidden bar. Its future UI
+entry point remains undecided. The root menu's System entry uses this same route;
+other root-menu behavior is unchanged.
+
+The default route sends one `session toggle` directly from Bash, without Python
+startup or a preliminary readiness call. The resident checks readiness before
+changing visibility and acknowledges with `true`. The client has a two-second
+deadline plus a one-second kill grace; cancellation terminates and reaps it.
+Only Quickshell's unavailable-instance exit status 255 enters the existing Python
+recovery path: check `session ready`, request a nonblocking start of
+`harmony-panel.service` if needed, wait up to five seconds for readiness, then
+send one `session toggle`. Recovery IPC calls have two-second deadlines and the
+service start request has a three-second deadline. Unacknowledged replies,
+timeouts, and other client failures report to stderr without replaying a toggle,
+a Walker fallback, or another standalone shell instance. Set
+`HARMONY_SESSION_FAST_PATH=0` to use Python recovery directly. Direct `system` and
+`session` routes reject extra arguments before IPC. For an already-running panel,
+the direct commands are:
+
+```sh
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- session ready
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- session toggle
+```
+
+Opening performs no capability probe or subprocess launch. Session actions are
+presented immediately with a stable subtitle; executable and suspend checks
+happen only after selection. The old menu-only `suspend-off` flag is not a
+platform capability. Up/Down and Tab/Shift+Tab cycle enabled actions; Home/End
+select the first/last action. Space
+or Enter activates controls. Log out, Restart, and Shut down require a second explicit
+confirmation, with Cancel initially focused. Pointer-opened confirmations retain
+focus without keyboard chrome; keyboard navigation shows the shared warm focus
+fill. Escape cancels confirmation and restores the initiating action first,
+then closes the menu; outside click or repeating the shortcut dismisses it.
+Reopening clears confirmation. Opening a bar popup dismisses this surface and
+vice versa. Monitor removal dismisses a surface on that monitor.
+
+The native host maps with keyboard input disabled, then enables OnDemand input
+and its single-window focus grab after the first submitted frame, matching the
+popover mapping policy. Closing releases both immediately. Offline tests cover
+this lifecycle; compositor focus acquisition still needs desktop verification.
+
+The five labels are Lock, Log out, Sleep, Restart, and Shut down, without ellipses.
+Lock and Log out form one spatial group; Sleep, Restart, and Shut down form
+another. Each action is a separate opaque, borderless filled 36px button,
+with 8px gaps within groups and 33px between groups (16px on either side of the divider). A faint 1px divider using the popup
+edge color is centered in that gap, inset 12px from each button edge; confirmation
+hides it. Hover and keyboard focus remain button-local. The header uses the shared
+18px bold title and 24px action spacing, retaining its existing artwork and optical
+alignment. Commands keep regular 15px leading-aligned labels. Confirmation questions
+use the same wrapping title, with Cancel initially focused. Sleep dispatches the existing suspend action.
+
+Session labels, argv, and confirmation prompts come from `ActionCatalogue.js`.
+One root controller serializes launches across all openings. The supervisor
+rechecks executable availability and suspend capability before launching fixed
+argv without a shell. Existing helpers remain the launch boundaries. Launchers
+have a ten-second deadline plus one-second kill grace; successful detached
+lock windows retain their existing lifetime. An independent timeout
+also bounds an owned launcher if its supervisor is killed during reload. Rejected
+requests retain the menu and local error; no failed action is replayed. Accepted
+confirmations close immediately on admission. Direct actions retain the menu
+until successful helper completion; failures stay visible and are logged.
+Successful helper exit does not prove that its detached power operation or lock
+succeeded, and already-dispatched actions cannot be rolled back by the menu.
+
+The centered 280px card inherits the live surface RGB, edge and shadow from bar
+popovers (`appearance.popup`). Its surface and button fills stay opaque independently
+of popover and shared button opacity. Its one-pixel outer edge defaults to
+10% alpha; text remains opaque.
+The `harmony-session` Hyprland layer rule supplies blur, dim-around, and fade,
+ignoring the transparent full-screen host. Bar popover surfaces are unchanged.
+
+Verification uses offscreen Qt, private IPC runtimes, and fake helpers only.
+Live centering, multi-monitor focus, outside-click dismissal, cold service start,
+and actual session effects remain manual checks. Do not run real session actions
+as automated tests.
+
+Focused keyboard/modality and inert native-focus lifecycle checks:
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Session.qml
+(cd tests && env -u WAYLAND_DISPLAY python3 -B -m unittest test_popup_animation.PopupAnimationTests.test_session_focus_waits_for_mapping_and_releases_on_close -v)
+```
+
+### Recording indicator
+
+A red recording dot sits in the right padding of each bar. Confirmed DND
+and Keep awake add purple and green circles. Active circles retain the original
+14×14px canvas and center within the 38px bar, with a 12×12px paint grid inset 1px:
+one centered circle, two vertically aligned,
+or three in an upward triangle (recording apex, DND lower-left, Keep awake lower-right).
+Each circle is 5px, with 2px edge gaps between aligned neighbors. The layout helper
+also supports four circles in a 2×2 square; no fourth status is configured.
+The default canvas has 7px screen-edge padding, preserving its original center
+14px from the edge (11.5px from the single-dot fill, 8px from the three-dot fill),
+using existing padding without moving modules or workspaces. Collision handling
+can shift paint right: hiding Battery or placing Controls or microphone last gives
+a 12px center inset in the fixture; the battery-error fixture keeps 14px. The 2px
+minimum canvas margin permits a 9px center inset under tighter collision. Fills remain fully
+opaque, with the same separate drop shadow as bar icons and clock; antialiased
+edges still blend with the background.
+Only recording is interactive; its hit area
+extends from 2px after the visible trailing battery percentage to the screen edge,
+across the full 38px bar height, including the passive dots and their gaps.
+The clock and controls never move when
+indicators change. One root-owned observer checks `pgrep -f '^gpu-screen-recorder'` every
+second, with a two-second query deadline and a four-second outer watchdog.
+The filename marker is not evidence of liveness. Confirmed stopped state hides
+the dot even if an earlier stop action failed; that failure remains logged.
+A failed read after an active reading retains a warning indicator and
+reports unknown state through its accessible description and logs diagnostics;
+unknown state disables stop actions.
+The clock hides if adjacent groups would overlap it; the recording indicator
+keeps its corner position rather than disappearing when the bar gets crowded.
+
+Click, Space, or Enter runs only `capture-screenrecording --stop-recording`, so
+a recording that ends just before activation cannot reopen the picker. The
+existing helper also finalizes video and normalizes audio; that action gets a
+five-minute deadline rather than the normal ten-second launcher timeout.
+
+Battery yields only its trailing pointer padding while the recording target is
+visible. Its label reservation, icon position, and the row layout stay fixed.
+An action-error marker uses its own visible ink boundary plus the same 2px gap.
+If Battery is hidden or reordered, the target starts after the rightmost module's
+hitbox instead. Configured insets retain the same screen-edge endpoint. DND and
+Keep awake have no independent actions.
+Colors are opaque muted red `#F07083`, purple `#B28FE8`, and green `#95BE6A`.
+
+Bar buttons expose focus and explicit Return/Enter/Space activation, but the native
+bar still inherits `WlrLayershell.keyboardFocus: None`. Offscreen keyboard tests
+do not establish a desktop entry route. Popovers separately acquire OnDemand focus
+after mapping; no bar focus grab or keyboard-exclusive mode is added. Native bar
+focus entry and screen-reader discovery remain unverified. `ModuleButton` consumers
+set `accessibleName` to use its shared name/action contract; legacy wrappers that
+override `Accessible.name`, or expose a checkable action, retain their existing
+accessible action handlers.
+
+Render the service-free right-corner preview with
+`python3 -B tests/render_corner_preview.py ~/Pictures/harmony-corner-indicators.png`.
+
+### Resize diagnostic
+
+`ResizeProbe.qml` exercises the production `PanelPopover`, `NetworkMenu`, and
+shared frame with synthetic data. It loads no status collectors, runs no actions,
+and requests no keyboard focus or focus grab. It uses the production popover
+namespace to inherit the same compositor rules. Run it manually, with the normal
+popup closed:
+
+```sh
+bash ~/.config/quickshell/harmony-panel/resize-probe.sh threaded
+```
+
+Click Details repeatedly while recording the probe. Ctrl+C stops it; it also
+stops after 90 seconds. The Wi-Fi controls button is intentionally inert. The
+launcher prints the private trace path under
+`${XDG_STATE_HOME:-~/.local/state}/harmony-panel/resize-probe/`. Traces contain
+Wayland buffer/viewport/configure traffic and requested/actual QML geometry.
+They are local diagnostic artifacts; remove them after analysis.
+
+For a separate render-loop comparison, run the same command with `basic`.
+The `fixed` mode uses the threaded render loop but keeps the native surface at
+the screen's available height. Only the shared visible frame resizes; an
+item-based input mask follows that frame. There is no native shrink at the end.
+This was the isolated comparison that eliminated the reported squash; production
+now also keeps its native host stable, with compositor-constrained available
+height and smooth interior disclosure animation. All modes use the same shared
+disclosure component. Check both visual distortion and click-through below the
+collapsed frame during the manual test.
+Production reserves 8px transparent shadow clearance around the 360px visible
+frame (376px native width). Placement still aligns the frame to its trigger;
+the input mask excludes shadow clearance. Frames and item menus use the
+[Quiet utility](../DESIGN.md) 96% surface and fine edge, with opaque text and
+inverse active states. The popover layer retains `no_anim = true`; its blur
+threshold is 0.5 so the faint shadow does not produce a blurred halo.
+None of these modes changes the running panel's environment or configuration. A hidden
+smoke check validates imports and expand/collapse geometry without mapping a
+window, but cannot establish whether a visible resize distorts a frame:
+
+```sh
+HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/harmony-panel/ResizeProbe.qml
+```
+
+### Controls and presentation
+
+- Workspaces sit at the left, showing only existing, non-special workspaces on
+  that screen, with a 12px section inset. Each button keeps its own 8px
+  horizontal label padding. Workspace ownership follows
+  that screen's actual Hyprland monitor. IDs 1–10, 11–20, and 21–30 use Waybar's
+  一二三四五六七八九〇 labels; other IDs use 余. No empty slots are synthesized.
+  Each monitor's current workspace is inverted and bold, including on unfocused
+  monitors. Empty workspaces dim; urgent workspaces have an amber outline.
+  Click, Space, or Enter activates that workspace. Labels reserve their larger
+  normal/bold width, so selection does not move neighboring buttons.
+   Selection fades over 80ms by default. Animation and inset settings support
+   [live configuration](#live-configuration).
+
+  Slide moves one highlight under stationary labels, inverting only text covered
+  by the fill. Each screen follows its confirmed active workspace independently.
+  `WorkspaceStrip.animationMode` overrides the shared mode; `animationsEnabled: false`
+  overrides all motion. Unknown modes act as `"none"`. Mode changes settle immediately;
+   startup has no entrance animation. A zero duration disables motion immediately.
+- The centered clock shows 12-hour time with AM/PM only. One root minute clock
+  feeds every monitor; its tooltip shows the full local date. The clock hides
+  if either side group would overlap it rather than shifting off-center.
+  Click for the shared calendar popover: locale weekday order, adjacent-month
+  dates, month navigation, and Today. Selected dates use a light fill; today
+  retains an outline and small marker. Arrow keys move by day/week, Home/End
+  by week boundary, Page Up/Down by month (Ctrl for year). Tab visits navigation,
+  the selected day, and Today; Escape follows normal popup dismissal. Six week
+  rows keep month navigation stable. Reopening selects today. No event service
+  or timezone-changing action is attached.
+- The 和 **Controls** button leads the right-aligned system group:
+  **Controls → network → microphone → volume → battery**, with 22px between fixed
+  optical bounds. The clock stays screen-centered and hides on collision with either
+  side group; Controls remains available. Control Center owns connectivity, DND, idle inhibition,
+  and the application tray.
+- Controls opens **Quick settings** with **Bluetooth** and **Tailscale** split tiles first,
+  then **Do not disturb** and **Keep awake**. Each 48px tile uses proportional
+  artwork and a single-line label. Connectivity icons use 20px slots to leave
+  40px details targets; standalone toggles keep 24px slots. Confirmed enabled tiles invert,
+  including their details side, with one shared state-transition clock;
+    the header and bar share selectable font-independent 和 outlines. Unknown readings and pending DND actions disable their button;
+  errors appear below only when needed. Accessible state describes On, Off, or
+  unavailable without a redundant visible status line. Keep awake inhibits idle
+  actions that honor Wayland inhibitors, not manual suspend. Controls supports
+  whole-button pointer, keyboard, and accessible activation.
+  Connectivity chevrons have independent hover/focus targets and remain enabled
+   while the main action is unavailable or pending. They open one adjacent child
+   card while Controls stays visible and stationary. Child Escape returns focus
+   to its chevron; root dismissal closes both. Parent clicks dismiss the child
+   and activate their target normally. Both native hosts keep fixed dimensions;
+   only the content frame and input mask grow. Placement flips sides to fit,
+   then clamps; tiny screens allow overlap instead of offscreen children.
+   Bluetooth main toggles one unambiguous, ready adapter. Tailscale main connects
+   or disconnects a confirmed, configured profile. Unavailable main buttons stay
+   disabled with an accessible reason; they never fall back to opening details.
+  Pending actions disable repeats and show a fixed-size progress mark; confirmed
+   selection stays authoritative. Errors appear below the tiles; routine connection
+     transitions stay on the tiles and in details. Tailscale health warnings appear
+    below the connection status in details, separately from action errors.
+   Set `HARMONY_CONNECTIVITY_CONTROLS=0` before launch to restore separate Tailscale
+  and Bluetooth bar entries and the original two-tile Controls menu.
+- Left-click a module to toggle its compact, anchored popover.
+- Control Center shows an application-icon grid beneath its toggles, separated by
+  a 1px inset divider with 12px space on each side. Both grid and divider hide when
+  empty. Seven columns fit the normal 328px content width, with 40px-high targets,
+  20px icons and 8px gaps. Registration order and distinct registrations remain
+  intact, including passive items and 1Password. Missing images use the tray glyph;
+  accessible names fall back through title, tooltip title, ID, and a neutral name.
+  Icons have no hover tooltip. Left-click, Space, Enter, or accessible activation
+  activates the app, or opens its menu for menu-only items. Right-click, Menu, and
+  Shift+F10 open the app menu in an item-only dropdown inside the existing host.
+  Control Center stays visible; app menus neither replace it nor create a native
+  child. Long menus scroll. Escape closes the app menu first and returns focus to
+  its icon, preserving keyboard/pointer modality. Inventory changes, scrolling,
+  connectivity navigation and root dismissal close the menu and release its DBus
+  handles and input region immediately. The legacy TrayButton remains for fixtures.
+- Popovers inherit the nearest button or section's `popupAlignment` (`"left"`,
+  `"center"`, or `"right"`), passed to `PanelPopover.horizontalAlignment`.
+  The calendar centers below the centered clock; right-group popovers match the
+    clicked button's right edge, including Controls. Future left
+  sections can set `popupAlignment: "left"` to match trigger left edges.
+  Unannotated consumers default to right alignment. All use a 12px
+  gap below the panel and clamp to 8px screen margins. The native width remains
+  360px; screens narrower than 376px retain the existing 8px right-margin fallback.
+  A popover grows downward when expanded and only slides sideways
+  when needed to fit on screen. Positioning uses the module's location, not the
+  full bar edge, so the same behavior works as the bar gains more modules.
+  Top popups use normal exclusion and a 48px top margin: the unreserved 36px bar
+  plus the 12px gap. Waybar's reservation is handled by the compositor. Reserving
+  top-bar consumers subtract their explicit reserved height to avoid double-counting.
+  The default bottom placement remains
+   available for bottom-bar consumers. The transparent native host stretches
+   between vertical margins within the compositor's usable area under Normal
+   exclusion, accounting for other bars without hardcoded reservation heights.
+   Its size stays stable across content changes and menu switches. Only the
+   content-sized frame grows, downward for top placement and upward for bottom
+   placement; its input mask lets clicks through unused transparent space.
+- Right-click an audio icon to mute/unmute the current default input or output.
+- Hover for 750ms for a single-line status; hints are suppressed while a menu is open.
+  Scrolling does not change volume.
+- The panel uses **Custom** vector artwork exclusively, including after reloads
+  and cold starts. Middle-click cycling and appearance-selection IPC are removed.
+  The existing Waybar configuration is independent and unchanged.
+  Custom uses vector artwork for every known-state icon,
+  including the microphone, mute slash, chevrons, checkmarks, and Ethernet port.
+  Audio keeps a fixed speaker body, speaker-only at zero, and a slash when muted. It shows
+  one straight bar through 35%, two through 70%, and three above 70%; mute hides
+  all bars. Set `thirdWaveEnabled: false` in `SpeakerIcon.qml` to restore two bars.
+  Custom uses a 22px filled speaker silhouette with 1.25px source bars and slash.
+  Its microphone capsule is filled too; muted silhouettes have transparent
+  clearance around the slash. Custom network uses filled Wi-Fi bands with a
+  pointed lowest wave and no separate dot, plus an Ethernet silhouette with
+  transparent contact slots.
+  Custom uses a solid eye with transparent iris, a crescent moon for DND,
+   and an outlined Tailscale shield without a connected checkmark. The moon keeps
+  the same silhouette in both known states; idle inhibition and DND retain
+    their active inverse rows. Tailscale off retains a full-color slash with transparent
+  clearance. Unknown readings keep their question marks.
+   Disabled idle inhibition uses a closed eyelid. Set `inactiveStyle: "slashed"`
+   in `IdleIcon.qml` to restore the crossed-out eye in both bar and popup;
+   unrecognized values fall back to the closed eyelid.
+   Known On/Off and mute states blend foreground colors and inverse backgrounds
+   over a short transition; selection checkmarks fade. State changes take effect
+   immediately. Error indicators, unknown states, and artwork silhouettes do not
+   wait for animation. Header artwork retains its existing size.
+  Battery retains its original 12px-high bar body and proportions. Charging retains
+  the charge-level fill and overlays a bolt at the
+   terminal, with transparent clearance and a compact angular silhouette based on
+   the [approved Android 16 preview](https://www.androidpolice.com/android-new-battery-icon-up-close-look/). The
+  numeric percentage remains beside the icon. Unknown battery state keeps the
+  outline with a vector question mark.
+    Bar hit areas are 28px high. The right-hand system row trials **38px between
+    fixed icon centers**, including battery artwork rather than its whole label group.
+    Full canvas reservations stay fixed: waves, mute, connectivity and battery
+    percentage never move neighbors. Shared `PanelStyle.barIconCenterPitch` controls this
+    spacing. Audio reserves 16×16px for microphone artwork and 22×22px for output
+    artwork, both in 38px buttons.
+   Its centered inverse square uses available button space (normally 28×28px),
+   stays within the hit area, and does not contribute to layout bounds.
+    Battery includes a fixed 6px canvas-to-label gap and reserves `100%`. Smaller states can
+     have larger visible-ink gaps. The corner cluster keeps at least 4px clearance from
+    trailing artwork, even with hidden dots or a trailing muted audio button.
+    [Measured before/after gaps and rollback](STYLE.md#center-pitch-trial-measurements-and-rollback)
+    document the state-dependent raster differences.
+- `AudioIcon.qml` uses Custom artwork by default. Low-level reference glyph
+  renderers and their assets remain available to existing consumers and tests;
+  production has no selectable profile or persisted appearance preference.
+   `AudioButtonView.qml` is the service-free bar presentation used by `AudioButton`;
+   it and `ModuleButton` normalize component-owned `layoutBounds` through shared
+   `components/BarIconSlot.qml`. See [bar envelope rules](STYLE.md#stable-bar-envelopes).
+  `GlyphIcon.qml` uses native rendering and optical alignment;
+   `SpeakerIcon.qml` draws the Custom speaker.
+   Inverse states retain solid foreground colors, not
+   transparent cutouts.
+   Bar foreground icons and text inherit Waybar's black 40% shadow, offset 1px
+   downward with an approximately 2px blur. Inverse states disable it. Button
+   backgrounds, popup/header content, and third-party tray images have no added
+   shadow. Controls has no status badge. DND and Keep awake each show a separate
+    purple or green circle in the screen's right padding when confirmed on; unknown
+    states do not activate them. They cluster with the recording indicator.
+- The bar owns one shared `PanelPopover` surface. Clicking another module switches its
+  content and anchor directly; clicking the same module closes it. A shared
+   Hyprland focus grab admits bars, root, and connectivity child and dismisses the
+    group on outside clicks.
+    Root and child map without keyboard interactivity, then enable OnDemand after
+    the first submitted frame. This avoids Hyprland 0.56.2's unconditional pointer
+    focus on interactive layer mapping. Two synchronous focus-grab commits select
+    the requested popup alone, then restore the whole group and bars, preserving
+    keyboard focus while re-hit-testing the stationary pointer. Child Escape also
+    restores the parent's native keyboard focus. This depends on Quickshell 0.3.1's
+    synchronous grab commits and Hyprland's focus-grab behavior; offscreen tests
+    cover lifecycle, not compositor routing or protocol timing.
+- Popups are 360px wide with 16px headings, 15px controls, and 13px secondary text.
+  Menu content is 328px wide.
+  Menus use related detailed, compact-status, and purpose-specific families from the
+  [shared controls guide](../components/STYLE.md), not one Network or Audio scaffold.
+  The legacy row composition retains system-font labels, Dank Mono technical values,
+  one 16px frame inset, natural-height
+   header with a fixed 40px icon slot, proportional 40px artwork, primary title/value
+   and secondary status separated by 4px, 12px groups, and quiet full-width 36px minimum actions.
+   Actions have 12px internal horizontal padding; icon-free headers and properties
+   share those text edges (16px frame + 12px inner inset). Icon-bearing headers
+   start their slot at the 16px frame inset, followed by a 4px text gap; right
+   padding stays 12px.
+   Legacy compact disclosures use content-width, transparent controls with 13px text,
+   24px minimum height and 4px vertical padding. Section gaps remain 12px.
+    Their interiors reveal over 180ms (InOutCubic). Collapsed
+   controls stay instantiated but leave the keyboard/pointer interaction chain.
+   Collapse returns interior focus to its trigger and leaves outside focus alone.
+  Its property list shares right-aligned value columns, wraps long values, and stacks
+  below 240px content width. Battery leads with percentage/state and actual
+  power-profile checkmarks; collapsed Details shows read-only power, ETA, and
+   capacity. Bluetooth attaches status to each device row; Tailscale tailnet/address
+   details remain selectable property rows.
+   Details, header values, warnings, and errors support mouse selection and
+   keyboard copy. Their styled Copy/Select all context menu is an item inside the
+   existing host, including its input mask, rather than a separate native window.
+   Escape closes it first. Unrecognized battery details remain intact paragraphs. Audio
+   device selection and Applications start closed; Mixer is directly accessible.
+  Menus reset focus to the root. Quiet hover/press brightens text; keyboard focus
+  adds a faint fill, without persistent mouse-focus chrome. Application sliders retain their
+  existing row heights and reserve a scrollbar gutter only for longer lists.
+   [Shared controls](../components/STYLE.md) defines the reusable API, typography,
+    padding and button rules. Mute controls have an 8–13px button-to-track gap and
+    transparent resting backgrounds; hover, keyboard focus, accessible mute state,
+    and the muted icon remain visible.
+   Oversized content
+   scrolls within the available popup surface rather than extending off-screen.
+  Outer padding remains 16px at both scroll endpoints; scrollbar gutters keep
+  edge-aligned labels unobstructed.
+- The popover shows the current device, mute button, 0–100% volume slider, and
+  percentage. Device choices are collapsed each time it opens; click the device
+  row to open a floating dropdown in the same stable native host. The dropdown
+  does not resize the base frame, flips above its trigger when needed, and scrolls
+  within available space. Its input region joins the frame's region. Choosing a
+  device closes it; checkmarks continue to follow confirmed service readback.
+- Escape closes an open dropdown first, then the main popover. Clicking outside
+  the dropdown closes it; outside the main popup dismisses the main popup. Slider keyboard controls and
+  Tab navigation use standard Qt controls.
+- **Applications** is a local quiet disclosure above unboxed per-application streams;
+  **Mixer** is always-visible quiet terminal navigation below the body.
+  Playback streams appear under volume, recording streams under microphone.
+  Multiple streams remain independently controllable; long lists scroll.
+  The section starts collapsed. Application-to-device routing remains deferred.
+- Slider style is controlled by the single `sliderStyle` property near the top
+  of `AudioMenu.qml`: `"rounded"` is the default, sharing the switch's 18×14px light
+  thumb and neutral colors on a 4px track. The independent continuous-control
+  corner role keeps its current square shape. `"square"` retains a 12px square thumb
+  and 4px track; `"filled"` retains a 12px track without a separate thumb. All preserve the
+  same hit area, keyboard controls, range, and audio behavior.
+- `?` means the service/default device is unavailable or not ready.
+- Mixer failures and unconfirmed device switches are logged and shown in the
+  popover/tooltip. Device checkmarks follow the actual default, not a requested
+  preference. A switch still unconfirmed after two seconds reports an error.
+
+The installed `omarchy-launch-audio` wrapper ignores arguments, so the
+microphone's preserved `-v recording` invocation currently opens the same
+wiremix view as the output button.
+
+## Live configuration
+
+Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
+(normally `~/.config/harmony-panel/settings.json`):
+
+```json
+{
+  "panel": {
+    "edgeInset": 12
+  },
+  "workspaces": {
+    "animation": "fade",
+    "durationMs": 80
+  },
+  "dictation": {
+    "enabled": false
+  },
+  "appearance": {
+    "roundedCorners": true,
+    "heavy": false,
+    "popup": {
+      "text": {"foreground": "#D1D4D1", "secondary": "#A9ADA7"},
+      "accent": {"enabled": true, "color": "#B77E64", "foreground": "#1C1917"}
+    }
+  }
+}
+```
+
+`animation` accepts `fade`, `slide`, or `none`; `durationMs` is an integer
+from 0 to 1000 (0 disables motion). `panel.edgeInset` is an integer from 0 to 256
+logical pixels, shared by the left workspace and right controls/tray groups.
+The background and native host remain edge-to-edge; the clock remains screen-centered,
+and popups follow their buttons without an additional inset. Omitted fields use
+the defaults shown above, so `{}` resets all options to defaults.
+
+`appearance.heavy` is a live boolean, default `false`, current trial `true`.
+True selects Dela Gothic One and the approved solid-cutout native icon family
+across bar, headers, Controls and audio OSD. False restores Mochiy Pop One and
+the existing icon profile. Both use the same full vector outline, without runtime
+font loading. Bar ink is 14px high (`PanelStyle.barHarmonyInkHeight`) inside the
+retained fixed 23×18px canvas, matching adjacent icon silhouettes;
+the production button stays 38×28px and neighbor centers do not move. The header
+uniformly fits either outline inside its existing 40×40px box (Dela is wider, so
+its header ink is shorter). Attribution and original OFL licenses live in
+`assets/symbols/`. Invalid values reject the document and retain the previous
+valid snapshot; omitting the field restores the lightweight family.
+Legacy `harmonySymbol` input remains accepted: `"dela"` maps to heavy true,
+`"mochiy"` to false, only when `heavy` is absent. Snapshots expose only `heavy`.
+Heavy covers speaker/microphone, Ethernet/Wi-Fi, Bluetooth, Tailscale, battery
+and power profiles, DND, idle, unknown and audio-error artwork. Battery level
+remains continuous; charging/hold and connectivity follow existing observations.
+Balanced stays text-only. Heavy uses the approved closed lid for inactive idle;
+the optional slashed-eye customization returns with heavy false. Application
+tray images, corner dots, percentage/clock text and ancillary navigation/session
+icons retain their existing artwork. Corners, blur and OSD opacity stay independent.
+`assets/icons/IconStyle.qml` is service-free; only the shell binds the settings
+snapshot. `HeavyArtwork.js` contains the approved hand-authored contours.
+Heavy charging/hold keeps the original terminal cutout and badges; its lower
+rail extends 2px to match the upper rail. The 266-case `tst_HeavyFamily.qml`
+gate covers state mapping, profile override, continuous level, live rollback,
+OSD invariants and cutout pixels at 1×/2×/4× on a colored background.
+
+Synthetic installed-component comparison (both bar and header, normal/inverse):
+
+```sh
+python3 -B tests/render_popup_preview.py --panel symbols ~/Pictures/harmony-symbol-study/installed-symbols.png
+python3 -B tests/render_popup_preview.py --panel heavy ~/Pictures/harmony-heavy-states.png
+```
+
+`appearance.roundedCorners` accepts a boolean, default `true`. The current local
+settings file enables it. Edit only `appearance.roundedCorners` to switch between
+square containers and 8px outer surfaces with 4px tiles, filled commands, and
+selectors. Save to apply live, without restarting. This includes Session,
+popup frames, dropdowns, and Controls/tray tiles. Compact detail commands use
+14px pill corners when enabled. Rounded slider appearance retains 18×14px pill
+thumbs independently of container rounding; switches and other slider appearances
+keep their independent square geometry. OSD and launcher remain independent. Dimensions,
+spacing, values, and hit targets do not change. Icon/artwork contours and semantic
+status/event dots keep their shapes. Other applications and dmenu are independent.
+Quiet hover/press brightens text and icons without a background; keyboard focus
+adds a faint 3% foreground fill with crisp edges. Experimental blur
+can be enabled through `PanelStyle.js` independently of radius; OSD opacity stays
+independent at 75%.
+
+`appearance.popup` supports these optional groups. Colors must be opaque
+`#RRGGBB` strings; opacity must be a number from 0 to 1. Each omitted field
+uses its default, rather than retaining its previous override:
+
+| Group | Color fields and defaults | Opacity |
+| --- | --- | --- |
+| `surface` | `color`: existing `#1c1917` base lightened 1.18× | 0.60 |
+| `list` | `color`: `#2A2725` | 0.60 |
+| `button` | `normal`: `#34312E`, neutral `hover`: `#3D4042`, neutral `focus`: `#413D39`, `pressed`: `#1C1917`, `disabled`: `#2A2725` | 1 |
+| `text` | `foreground`: `#D1D4D1`, `secondary`: `#A9ADA7`, `disabled`: `#888F94`, `error`: `#DE6E7C` | — |
+| `accent` | `color`: `#B77E64`, `foreground`: `#1C1917`; `enabled`: boolean, default `true` | — |
+| `edge` | `color`: `#b4bdc3` | 0.10 |
+| `shadow` | `color`: `#000000` | 0.10 |
+
+The popup palette updates existing surfaces, detail lists, filled interaction colors,
+and session frames/actions in place. Filled buttons default to opaque fills with a fine
+1px edge (8% white premixed over the fill); keyboard focus retains at least 80% fill.
+Quiet compact/grouped rows use bright foreground pointer feedback and a faint
+3% foreground keyboard fill without an edge. Inverse selections, other focus cues, fonts,
+geometry, and motion retain their existing rules. Session buttons omit the edge;
+SessionActionRow's `fillOpacity: 1` takes precedence over the palette's button opacity.
+
+Shared popup text, quiet feedback, and explicit mode helpers use these live semantic
+roles. With accent disabled, active modes retain distinct neutral inverse emphasis.
+With accent enabled, opted-in active modes use the accent color and its foreground.
+Bar artwork/colors, semantic dots, and independent OSD/launcher materials are not
+theme-role targets. Existing surface opacity and Session's opaque surface remain unchanged.
+Defaults use the installed Zenbones palette, without parsing its theme file at runtime.
+
+A theme engine may generate this JSON contract and atomically replace the settings
+file (temporary sibling file, then rename), preserving unrelated options it owns.
+The existing watcher applies the validated snapshot; no second daemon, engine hook,
+or automatic integration with an unspecified theme engine is provided.
+
+One root-owned FileView watches this external data file and debounces saves for
+50ms. Valid changes update the Harmony symbol, corners, the popup palette, both panel edges and existing workspace strips on every monitor, including
+in-progress motion, without recreating the shell, services, controllers, or
+popover hosts. Keep this file outside the Quickshell configuration directory:
+QML edits use Quickshell's ordinary code reload; JavaScript dependency changes
+are not a reliable live-styling trigger. Use this JSON file for palette and corner tuning.
+
+The whole document must validate before any option changes. Unknown keys, invalid
+JSON, wrong types, and out-of-range values reject the entire update. Missing or
+invalid startup data uses defaults; later errors or deletion retain the last valid
+snapshot. Logs report the path, field, and error without dumping input. Fixing the
+file clears the error; atomic-save editors and deletion/recreation are supported.
+The panel never writes settings. There is no settings UI or preferences IPC yet.
+
+Service-free theme gates (no desktop actions or native windows):
+
+```sh
+env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input components/tests/tst_ThemeRoles.qml
+env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_ThemeSettings.qml
+python3 -B -m unittest discover -s tests -p test_theme_settings.py -v
+```
+
+## Reviewed popup components
+
+Network, Audio, and Battery share `PopupTitle` and `PopupCommand` from
+`../components`; Controls uses the reviewed title with its own two-column tiles.
+Network's observed-state switch uses shared `PopupSwitch`; its selectable details
+use `PropertyRow`. Network files are thin domain wrappers, not styling
+copies. Tune `popupCommand*`, `popupSection*`, `popupActionSpacing`, `popupTitle*`,
+`popupThumb*`, `popupTrack*`, and `popupCornerScale` in `components/PanelStyle.js`. Colors still update through
+the live `PopupStyle` palette. Other panels migrate individually; bar and OSD
+metrics remain independent.
+
+The approved `~/Pictures/harmony-layout-study/` sheets define related detailed,
+compact-status, and purpose-specific families. Accepted corrections are tighter
+footer padding with a 40px minimum click target, no redundant Connected line below
+Wi-Fi SSID, and Unknown instead of Last observed Network details after failed reads.
+The study remains a historical proposal; current policy lives here and in `STYLE.md`.
+`PopupNavigation` extends `PopupCommand` with the normal Button API (`text`,
+`clicked()`, `enabled`, `font`), `label`, `cornerScale`, `animationsEnabled`, and
+`separator: bool` defaulting to `true`. It supplies a quiet terminal handoff with a
+tight inset divider, leading label and trailing chevron. Exact geometry belongs in
+`PanelStyle.js`, not inferred measurements from the sheets. Local commands remain
+attached to their subject. DND and Keep awake use compact title/corner alignment;
+the idle title is Keep awake. Battery and Controls layouts, Session confirmation,
+Calendar, Reminder and application-owned Tray semantics remain intact, without
+invented navigation. Backend ownership, request/lease/identity checks, cancellation,
+confirmation and diagnostic logs are unchanged.
+
+Decisions: `~/Developer/memory/decisions/20261006-use-related-harmony-popover-layout-families.md`
+and `20261006-show-unknown-for-failed-harmony-network-observations.md`.
+Synthetic gates and native-scale previews precede user-run desktop verification of
+focus, scrolling, input masks, scaling and compositor appearance. Hardware effects
+and external handoffs also require user verification; visual approval proves neither.
+
+Ordinary commands are 40px minimum with 12px horizontal/6px vertical insets. Network has
+24px between connection and task groups; switches retain 44px hit targets. Audio
+keeps the device selector and volume on one flat surface without a redundant
+subheading or card. Applications is a local quiet disclosure above unboxed stream
+controls; Mixer is quiet terminal navigation, accessible without opening Applications.
+The existing device dropdown, observed selection,
+mute/volume requests, and stream-slider identity remain intact. Percentages use
+the system font. No actual audio operation is part of verification.
+
+```sh
+bash tests/check_audio_panel.sh
+python3 -B tests/render_popup_preview.py --panel audio ~/Pictures/harmony-audio-preview.png
+python3 -B tests/render_popup_preview.py --panel controls ~/Pictures/harmony-control-shapes.png
+```
+
+Previews use synthetic data and the current palette, and refuse existing output
+paths. Review output, microphone/mute, applications, and local failure feedback.
+Native focus, compositor appearance, device selection, and audio hardware remain
+user-run checks. Load changes yourself with `systemctl --user restart harmony-panel.service`.
+
+Battery uses a percentage/state header, a leading-aligned power-mode selector,
+and a compact, right-aligned Details disclosure. Expanded properties use the
+system font without an inner card. Group gaps are 20px; Details and its content
+are 12px apart. Profile requests and the existing dropdown workflow are unchanged.
+The preview uses OpenGL RHI so the charging artwork's shader mask renders.
+
+```sh
+bash tests/check_battery_panel.sh
+python3 -B tests/render_popup_preview.py --panel battery ~/Pictures/harmony-battery-preview.png
+```
+
+Controls keeps the two-column layout and tray. Connectivity details inherit the
+main segment's active/inactive fill and foreground, including pending/unavailable
+base styling, while pointer feedback and actions remain independent. The popup
+uses 8px corners, tiles 4px, and the 18px title retains the 40px 和 artwork.
+
+```sh
+bash tests/check_controls_panel.sh
+python3 -B tests/render_popup_preview.py --panel controls-menu ~/Pictures/harmony-controls-preview.png
+```
+
+The full Controls preview uses OpenGL RHI for masked VPN artwork. The existing
+`--panel controls` option remains the slider/switch shape comparison.
+
+Bluetooth uses plain connected/saved device rows with quiet inline Connect/Disconnect
+and `⋮` for secondary actions. Pair device attaches to the devices heading;
+Refresh/Stop searching stays local to discovery. Bluetooth settings is quiet
+terminal navigation, superseding the right-aligned Pair/Advanced stack. Confirmed
+Off retains only header/power/settings; Unknown is distinct. On restores rows
+without scanning. Labels have no trailing ellipses. Pair device opens discovery
+with local pairing prompts; Bluetooth settings stays visible and hands off to the
+existing external controls after ownership cleanup.
+Tailscale places its centered status dot beside the title and keeps a compact
+Connect/Disconnect action. Individually labelled IPv4/IPv6 addresses remain
+selectable, without an extra Copy button. A divider separates them from the
+two-line Exit node/name selector and independent routing toggle.
+Leading-aligned More options reveals secondary
+preferences without nested expanding lists. Both use the shared title, corner, and
+focus treatments; radio/VPN writes still follow confirmed backend state.
+
+```sh
+bash tests/check_bluetooth_panel.sh
+python3 -B tests/render_popup_preview.py --panel bluetooth ~/Pictures/harmony-bluetooth-preview.png
+bash tests/check_vpn_panel.sh
+python3 -B tests/render_popup_preview.py --panel vpn ~/Pictures/harmony-vpn-preview.png
+```
+
+These previews also use OpenGL RHI for masked status artwork. All fixtures are
+synthetic; pairing, routing, and native compositor checks remain user-run.
+
+## Battery and network
+
+Battery uses Quickshell's native UPower service. It shows percentage, charging or
+discharging state, and reported power/ETA. Unknown readings remain unknown; a
+confirmed absent battery hides the module. Discharging warnings begin at 25%,
+critical at 15%. A neutral upright terminal plug badge means confirmed charge hold: available
+battery data, native AC (`onBattery === false`), and a separate kernel snapshot
+with an online, non-discharging external supply and every present system battery
+explicitly `Not charging`. Native state must be `PendingCharge` or `FullyCharged`:
+UPower 1.91.4 promotes Linux `Not charging` near full, including the observed
+100% case. Native full alone never implies hold. The `holding` projection feeds
+both bar and header, with `Plugged (Hold)` status text;
+`plugged` still means generic external power. Native percentage, state, rate,
+capacity, and ETA remain authoritative. Custom keeps the normal battery outline
+and actual level fill during hold, with a purpose-drawn 5×9px plug and the same
+transparent 0.6px halo used for charging. Charging and hold badges are mutually
+exclusive. The reference Waybar profile keeps its established hold glyph and
+normal level glyphs for other states. The unused standalone `PlugIcon.qml` is retained.
+
+`BatteryKernelState.qml` discovers supplies without BAT0/AC assumptions and reads
+their `uevent` files asynchronously with Quickshell FileView. These contain the
+kernel `status` and `online` attributes. Device-scoped peripherals and absent
+batteries are excluded. One root-owned reader polls every five seconds, serializes
+discovery and reads, limits inventory to 64 supplies, and invalidates hold after
+a three-second cycle deadline. Discovery uses existing `find` and `timeout`
+(two seconds plus one-second kill grace), without a persistent helper or daemon.
+Changes can take one poll plus the read deadline to invalidate a previous hold.
+FileView cannot interrupt a blocked kernel read; after a deadline no further reads
+start until that read completes, and late data is discarded. Disabling clears hold;
+destruction cancels/disowns outstanding reads and terminates discovery. Errors clear hold and log deduplicated
+diagnostics, without a UI error or a fallback from full to plug. Native charging,
+discharging, and unknown readings veto an independently stale kernel hold.
+
+Waybar's Linux code (`src/modules/battery.cpp`, `getInfos`) also promotes
+`Discharging` on an online, non-discharging adapter to `Plugged`; its aggregate
+status prioritizes charging, then discharging, then not charging over full/unknown.
+Harmony deliberately requires explicit `Not charging` from every system battery,
+instead of inferring hold from discharging on AC or mixed battery states. No battery
+maintenance or power-setting operation is involved. Decision:
+`~/Developer/memory/decisions/20260930-harmony-kernel-charge-hold.md`.
+
+Filesystem fixtures exercise the actual FileView/Process reader offscreen:
+
+```sh
+python3 -B -m unittest discover -s tests -p test_battery_kernel_native.py -v
+```
+
+The Custom profile retains its continuous level fill.
+Only the interior fill carries warning/critical color, or Zenbones green while
+charging; outline, terminal bolt and percentage retain the neutral foreground.
+Render the service-free indicator preview with
+`python3 -B tests/render_status_preview.py ~/Pictures/harmony-status-indicators.png`.
+For production-row and bar/header variants at synthetic 0/50/100% hold, charging,
+full without hold, and unknown, use
+`python3 -B tests/render_battery_preview.py ~/Pictures/harmony-battery-badges.png`.
+The renderer refuses to overwrite an existing image. Focused offline verification:
+
+```sh
+for test in Battery BatteryIcon BatteryButton BatteryMenu; do
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_${test}.qml
+done
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v
+```
+
+Fixtures verify both profiles, kernel-confirmed mapping, level fill, neutral badge
+color, exact rendered badge/halo bounds, transparent clearance, fixed slot widths,
+38px pitch, 6px label spacing and 8px dot clearance. Live compositor rendering
+remains a manual check.
+Right-click shows a status notification. The popup offers available power profiles
+in a floating “Power mode” dropdown, using `Quickshell.Services.UPower.PowerProfiles`
+directly. The header shows a vector leaf for Power Saver or double chevrons for
+Performance; Balanced has no marker. The shared dropdown leaves the base frame
+stationary and joins its native input mask. Selection or Escape closes it and
+returns focus to its row. Bar artwork and spacing are unchanged. Selection follows
+the native `profile` property; external changes update reactively. Performance is
+offered only when `hasPerformanceProfile` is true. There are no profile subprocesses,
+polling timers, loading labels, or separate readback requests.
+
+Quickshell 0.3.1 updates selection optimistically and exposes neither availability
+nor write errors to QML. Balanced and Power Saver remain offered even if the daemon
+is unavailable; the default Balanced value is not confirmation of service state.
+Native failures are logged by Quickshell, and it may activate the power-profile
+daemon through D-Bus. These native semantics were explicitly accepted rather than
+adding another observer. See
+`~/Developer/memory/decisions/20260930-harmony-native-power-profiles.md`. Follow the
+[feedback and fallback policy](STYLE.md#feedback-and-fallbacks) across all surfaces.
+
+Network uses `network_monitor.py` with standalone iwd and kernel interface/route
+data, not NetworkManager. It subscribes to changes and samples counters every
+10 seconds. It does not scan, connect, or activate iwd. Physical default routes
+are ranked by metric within each address family. The header prefers IPv4, then
+IPv6, breaking equal-cost ties by interface name;
+tunnels, bridges, and veth interfaces are excluded. “Connected” means local link
+connectivity, not verified Internet access. The default Network overview shows
+plain, selectable Ethernet IPv4/negotiated speed and one Wi-Fi adapter's
+regular-weight SSID beneath semibold section headings, without a redundant Connected line, IPv4, signal, frequency, and separate
+Tx/Rx link rates. These are link rates, not throughput. Unknown values remain
+unknown; No IPv4 does not
+mean offline. Primary marks the physical
+default route, with Primary IPv4/IPv6 when families diverge. Header artwork follows
+the authoritative primary interface; no route uses a generic unknown indicator.
+Failed relevant reads show Unknown, suppressing stale SSID and affected metrics
+instead of showing them as current or Last observed. Unknown is distinct from Off
+or Disconnected. Successful readback restores details without triggering discovery.
+Confirmed off/disconnected
+Wi-Fi state hides old details, and another adapter's connection is never substituted.
+
+### Native wireless controls
+
+Network remains its own bar entry. Bluetooth opens in the existing Controls child.
+Each backend has one root-owned `WirelessController.qml` and persistent
+`wireless_control.py` process. Network uses service-free `NetworkMenu.qml`,
+`NetworkActions.qml`, `NetworkConnection.qml`,
+`NetworkPower.qml` and `NetworkAction.qml`;
+Bluetooth retains `WirelessControls.qml`.
+The installed Python/Gio bindings are used, without NetworkManager or a new
+dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to restore
+the external-picker menus and previous Bluetooth power helper. Disabled native
+controllers do not launch processes.
+
+Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
+discovery, pairing, and confirmed Trust/Remove trust/Forget actions. PIN entry,
+passkey display and matching-code confirmation stay inline. Pairing does not
+automatically trust a device or make the adapter discoverable. Discovery owns only
+this bus connection's reference, ends after 45 seconds while idle, and is released
+before pairing or when its popup closes. Other clients' discovery is not stopped.
+Connected and saved devices use plain rows with attached status, quiet inline
+Connect/Disconnect, and `⋮` for secondary actions. Unpaired discovery entries retain
+inline Pair. **Pair device** attaches to the devices heading. **Bluetooth settings**
+is shared quiet terminal navigation, stays accessible, and releases owned work
+before opening the existing Bluetooth launcher.
+
+Network opens connection details and targeted Wi-Fi power. **Choose network**, a
+local quiet command with a 40px minimum target,
+replaces the overview with a focused picker and starts discovery. **Back** cancels
+owned work, clears secrets, and restores the overview; **Refresh** rescans only
+in the picker. **Network settings** is quiet terminal navigation, available in either view, including offline.
+There are no adapter selectors, tabs, diagnostic disclosures, or Saved/Manual subpages;
+Ethernet remains read-only. Power position follows readback, never the request.
+Known in-range networks connect from the same list as new networks. Password
+controls stay under their initiating entry, bound by request/lease/target identity.
+**Network settings** releases owned work and clears secrets before the existing Impala
+handoff. Impala handles saved profiles, forgetting, manual/hidden enrollment, and
+other advanced Wi-Fi management. A Harmony settings tool is deferred; backend
+enrollment/forget safeguards remain intact. Hardware behavior remains user-run
+verification. Scope decision:
+`~/Developer/memory/decisions/20261003-use-details-first-network-overview-and-explicit-picker.md`
+supersedes the earlier compact-summary composition while retaining the Impala handoff.
+
+Network has 40px minimum commands, 12px horizontal/6px vertical label insets,
+neutral filled keyboard focus, and system-font text including addresses.
+`cornerScale` supplies 8px outer/4px inner corners; 0 restores square corners.
+Switch hit targets and credential fields remain 44px. The reviewed role defaults
+are shared through `components/PanelStyle.js`. Bluetooth retains its own composition.
+
+Opening the overview and telemetry updates never scan. Cancel releases its owned request; an
+already-dispatched iwd scan can still finish. Selecting during a scan queues one
+connection until acknowledgement, then revalidates adapter, identity, scope,
+availability, and lease. Adapter changes, Network settings, and closing clear the queue.
+WPA-Personal passwords appear only when iwd requests them. Credential drafts
+survive same-prompt inventory refreshes but clear on prompt identity changes,
+controller/lease loss, submit, cancel, and close. Only backend readback establishes
+connection state.
+Configured Enterprise networks can connect with their
+existing configuration; new Enterprise enrollment and additional Enterprise
+credential prompts remain external. Wi-Fi initially targets the first inventory
+entry, preserving that identity through telemetry refresh/reorder while present.
+Removal cancels scan/connect/prompt/queue ownership and clears secrets, then falls
+back to the first remaining adapter without scanning. Power, details, and picker
+share this one target. Multi-adapter selection and a global radio UI are deferred.
+
+Popover scrolling shares `components/TouchpadScrollController.qml` with the
+launcher: the same pixel scaling and release momentum, without doubling platform
+momentum. Mouse wheels scroll by discrete steps; closing or resetting stops momentum.
+
+Writes serialize per backend and selection follows readback. Failed reads disable
+writes requiring fresh state. Any retained backend snapshot is not permission to
+display stale Network SSID or metrics; affected presentation shows Unknown.
+D-Bus calls use unique daemon
+owners, prohibit autoactivation, and have two-second deadlines (15 seconds for
+scan/disconnect, 90 seconds for connect/pair), followed by bounded readback.
+The QML watchdog bounds a stalled controller. Radio blocks are not silently lifted.
+**Network settings** and **Bluetooth settings** retain the existing
+`launch-wifi`/`launch-bluetooth` fallbacks, which do unblock their radios and open
+Impala/bluetui only when the user explicitly selects external controls.
+
+Agents exist only for an explicit connection/pairing operation. Bluetooth never
+requests default-agent ownership. Every registration gets a fresh object path;
+requests require the current daemon's unique bus owner and root UID, an active
+dispatched operation, and its exact device/network. Responses require matching
+operation, prompt and popup-lease IDs. Switching screens or closing the owning
+popup rejects outstanding credentials. Password fields use password echo and clear
+on submit, cancel and close; input travels only over private stdin and D-Bus,
+not argv, files, environment, clipboard or logs. Display PINs/passkeys are prompt
+data, not log data.
+
+Cancellation never uses global `CancelPairing` or iwd's station-wide `Disconnect`.
+Bluetooth retires its caller connection to release its own pending pairing and
+then reconnects the helper. Wi-Fi rejects outstanding credential requests and
+stops waiting: an already-dispatched connection or shared scan may still finish.
+Its resulting state remains observable. Network does not invent a per-interface
+disconnect command; Wi-Fi power remains explicit. Ambiguous agent registration is cleaned up before another operation;
+unconfirmed unregister retires the connection rather than leaving a stale agent.
+
+Fast Network gate (changed-file QML lint and focused synthetic tests):
+
+```sh
+bash tests/check_network_panel.sh
+python3 -B tests/render_network_panel.py ~/Pictures/harmony-network-rebuild/preview.png
+```
+
+The compatibility `--sections` option renders the connected overview, focused picker,
+and inline-password comparison. Choose an unused output path.
+
+Cross-panel header ink, title gaps and equal frame insets have a separate inert gate:
+
+```sh
+env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_HeaderAlignment.qml
+```
+
+Run this before handing off Network changes. It measures actual label/background
+bounds with long labels/enlarged text, shared leading edges, and the flat composition.
+It exercises live palette updates, per-adapter power,
+keyboard activation and focus restoration, bounded host scrolling,
+scan queue cancellation, adapter/target loss, settings-handoff cleanup, and prompt
+identity/lease checks. Retained backend helpers still cover hidden-enrollment consent,
+exact SSID validation, and saved-target replacement. The native-scale preview renders
+only synthetic network data with the current popup palette, and refuses to
+overwrite an existing image. Review every
+state; native compositor interaction remains user-run verification.
+
+Fake-backend/offscreen verification and synthetic preview:
+
+```sh
+python3 -B -m unittest discover -s tests -p 'test_wireless*.py' -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Wireless.qml
+python3 -B tests/render_wireless_preview.py ~/Pictures/harmony-wireless-controls.png
+```
+
+No real scan, power, pairing, connection, trust or forget action is exercised by
+these tests. Hardware authentication, daemon policy permissions, multi-monitor
+focus and dismissal remain user-run verification. The architectural decision is
+`~/Developer/memory/decisions/20260929-harmony-native-wireless-agents.md`.
+
+## Motion
+
+Native popovers fade in and out over 100ms, with 4px of paint-only
+vertical travel from/toward the bar and no scaling. Child popovers inherit the
+parent's direction; input regions and dropdown anchors stay stationary. Logical dismissal
+releases input, keyboard focus, and menu leases immediately, before the visual
+fade ends. Shared buttons fade pointer feedback and known On/Off styling; focus,
+disabled state, and logical status changes remain immediate. Dropdowns fade in and close immediately.
+See [Motion](STYLE.md#motion) for the project policy. Native hosts and shared
+controls provide `animationsEnabled: false` for synchronous behavior.
+
+Disclosure height and opacity move together over 180ms InOutCubic, reversing from
+their current values. Incoming task content fades over a separate 120ms OutCubic
+token; replacements, focus, and actions remain immediate. Native entrances,
+dropdowns, and tray navigation retain their 100ms timing.
+
+The shell's opt-out reaches bar controls, workspaces, loaded menus, connectivity
+children, and independent Session/Capture/Reminder surfaces. Independent action
+surfaces use a stationary 100ms entrance fade and immediate unmap on close;
+Capture retains its separate 120ms safety handoff. Shared numeric motion tokens
+live in `components/PanelStyle.js`. Pointer feedback animates amounts rather than
+palette colors, so palette changes stay immediate without rebuilding services.
+
+Tray submenus replace entries immediately, then fade incoming rows over 100ms
+with 4px horizontal travel, reversed for Back. Late remote rows start the fade
+when they arrive. Rapid navigation replaces motion; closing, source loss and
+animation opt-out reset it. Only clipped list content moves, with Qt mapping
+pointer coordinates through its translation. No outgoing entries are retained.
+
+## Bluetooth and Tailscale
+
+Wi-Fi discovery keeps Connect available for listed, supported networks during a
+scan. Selecting one shows Connecting on that row and queues a single connection
+behind the scan acknowledgement. The target is revalidated before dispatch;
+closing/leaving the view, cancelling, losing ownership, or losing the controller
+discards the queued choice. Scanning remains indicated above the network list.
+
+Keep awake uses one root-owned `Quickshell.Wayland.IdleInhibitor`, attached to a
+transparent, click-through 1×1 panel surface with no keyboard focus or reserved
+space. Its lifetime is independent of bar visibility and screen delegates; the
+host follows the first available screen. `PersistentProperties` retains requested
+state across QML reloads; `idle_intent.py` restores it across process restarts.
+The one-shot helper atomically saves private intent under
+`$XDG_RUNTIME_DIR/harmony-panel/`, keyed by boot ID and
+`HYPRLAND_INSTANCE_SIGNATURE`. A new login or compositor instance starts off.
+Missing session identity and invalid startup storage surface as errors. Toggles
+apply immediately; saving is asynchronous and does not disable the button.
+Writes are serialized, with rapid clicks coalesced to the latest intent. Save
+failures are logged without rollback or visible errors. A crash before a save
+finishes can lose that change. No extra daemon or service is required.
+The first persistence-aware reload saves existing in-memory intent if no file
+exists. Exiting the shell releases its inhibitor until the next successful
+startup restores intent; an expired idle timeout can fire during that gap.
+Quickshell 0.3.1 exposes no compositor-support or inhibition-confirmation
+property: the button represents requested inhibition, not an acknowledgement.
+The compositor must support `idle-inhibit-unstable-v1` and honor the host surface.
+
+The existing root-owned idle `toggle_monitor.py` is now observation-only: no panel
+action calls StartUnit/StopUnit. Hypridle's service state does not seed or replace
+saved intent. A stopped daemon shows a warning, including if Keep awake
+is turned off; the panel never starts it automatically. If the old toggle stopped
+hypridle, first leave Keep awake enabled in the new panel, then run this yourself
+when ready to restore idle handling:
+
+```sh
+systemctl --user start hypridle.service
+```
+
+The inspected `~/.config/hypr/hypridle.conf` has 300s lock and 600s suspend
+listeners, with neither `ignore_wayland_inhibit` nor listener `ignore_inhibit`
+enabled. Hypridle's documented defaults honor Wayland inhibition for both.
+This does not block manual suspend, logind's separate policies, or listeners
+configured to ignore inhibitors. Actual idle suppression, including with the bar
+hidden, still needs a user-run idle interval. External `idle-toggle` still stops
+or starts hypridle; it does not control this native inhibitor.
+
+DND uses a root-owned persistent `toggle_monitor.py` process shared by all
+screens. Python 3 and PyGObject/Gio are required for the observers.
+JSON-lines stdin carries explicit boolean desired states; stdout carries confirmed
+state, status/action errors, busy state, and request acknowledgements. QML retains
+`refresh(true)` for existing toggle signals and exposes `setEnabled(bool)`;
+`refresh(false)` is a compatibility no-op. Queued clicks retain desired state,
+not an inversion applied to a later snapshot. There is no steady-state polling.
+
+DND subscribes to Mako's Modes property changes, including invalidations. Mako
+remains the notification server. SetModes preserves unrelated modes and confirms
+readback even after a failed write; its whole-list API cannot provide atomic
+updates against simultaneous external mode writers. Each explicit DND action
+synchronizes PipeWire default metadata `0 dnd-mode` to the confirmed Mako state
+using `pw-metadata` with a three-second timeout. WirePlumber's existing
+`dnd-mode.lua` uses this key to mute new Notification, Alert, and Event streams.
+Metadata failure stays visible without hiding the confirmed Mako state. Passive
+observation never writes metadata. External `dnd-toggle` still synchronizes its
+own writes; raw external Mako mode changes do not synchronize metadata here.
+
+All D-Bus calls have two-second deadlines and disable autoactivation. Owner loss
+and bus disconnects invalidate state, cancel in-flight calls, and never replay an
+interrupted action. Failed reads/connections recover with 1–30 second backoff;
+healthy observation is signal-driven. Process exit retries after five seconds;
+malformed stdout marks state unknown, drops queued intent, and ignores subsequent
+output from that process. The controller sends SIGTERM, escalates to SIGKILL after
+one second, and retains ownership until actual exit before scheduling recovery. Only
+explicit actions show progress. Action errors persist through observer updates
+until another action is attempted. Unknown state disables writes. Panel actions
+do not call shell toggle helpers, send their notifications, or signal Waybar.
+Existing external CLI helpers and their Waybar behavior are unchanged.
+
+Bluetooth's bar status still observes Quickshell's native BlueZ state. The main
+Controls tile targets only the sole ready adapter, through the shared native
+wireless controller when enabled. Blocked, missing, transitioning, or multiple
+adapters leave the main tile unavailable; details remain accessible. The external
+fallback retains `bluetooth_power.py` and its bounded request/readback path.
+
+Tailscale uses one root-owned serialized `vpn_monitor.py` controller (the filename
+is retained for compatibility). It polls `status --json`, `get --json`, and
+`switch --list --json` every ten seconds, with four-second deadlines on each CLI
+call. It exposes only normalized state, own addresses, saved accounts, eligible
+exit nodes, and selected preferences. Raw authentication URLs, peer inventories,
+and command stderr never enter UI or logs. Failed polling retains the last valid
+snapshot but disables writes; missing tools, permission failures, and daemon
+unavailability have explicit errors. Connected is backend state, not proof of
+Internet reachability.
+
+Explicit controls run bare `tailscale up` only for a configured stopped profile,
+`tailscale down`, or one `tailscale set` preference at a time. Exit node selection
+uses online eligible nodes; offline nodes remain visible but disabled. The caret
+chooses a node; the adjacent switch enables/disables routing. Disabling retains the
+account-scoped chosen node in root-controller memory, surviving menu close/helper
+restart but not shell restart. Choosing while routing is off changes that local
+preference without enabling routing; enabling revalidates its identity. No prior
+choice requires explicit selection. Confirmed client Off hides the routing group;
+connected-but-routing-Off keeps it available.
+Local network access reflects the saved preference and appears only with an active
+exit node, under **More options**, alongside Tailscale DNS, accepting subnet routes, and explicit
+saved-account selection. Exit nodes and accounts use floating selectors, not expanding
+lists. Switching accounts changes the device's network connection.
+Selectors stay inside the native child host and join its input region; Escape closes
+a selector before the child. Keyboard targets survive observation refresh/reordering
+by identity; a removed target cannot activate until the user navigates again.
+Selectable addresses support copying. Setup, login, and device approval
+remain outside Harmony; no browser or privilege escalation is launched.
+
+All writes refresh preferences and account identity before dispatch and confirm
+readback afterward. One pending operation disables concurrent writes. Selection
+of active routing never updates optimistically, including after a command fails.
+A remembered inactive choice is a local preference, not confirmed routing. Detected external
+account races reject stale intent/readback; CLI calls cannot make an external
+account switch atomic with a write. Authentication, SSH, advertising routes or exit
+nodes, and account creation/removal are not exposed. Standalone WireGuard support
+was removed from Harmony; the external `vpn-picker` project is untouched.
+
+Verification uses fake CLI executables on isolated PATHs and unmapped native hosts:
+
+```sh
+python3 -B -m unittest discover -s tests -p 'test_vpn_monitor.py' -v
+python3 -B -m unittest discover -s tests -p 'test_connectivity_native.py' -v
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p 'test_popup_animation.py' -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Vpn.qml
+```
+
+The input-region binding test runs offscreen; the unmapped native-host case requires
+Wayland. Popup lifecycle fixtures exercise dropdown cleanup and Escape ordering
+without mapping desktop surfaces or connecting to real services.
+
+Actual connect/disconnect, exit routing, account changes, compositor focus handoff,
+outside-click routing, and physical screen removal remain user-run checks.
+
+Launcher/focus commands have a 10-second timeout with a one-second kill grace
+period. Their detached interactive applications are not subject to this deadline.
+
+## Capture action menu
+
+`harmony-menu capture` opens a square translucent menu flush with the bottom edge
+of the focused display. Its content fades in inside a clipped transparent host.
+Opening is idempotent and never starts or stops a recording.
+The existing capture shortcut still uses this route; no new binding is installed.
+Set `HARMONY_CAPTURE_PILL=0` for the previous Walker submenu (including its legacy
+recording-toggle behavior).
+
+The dropdown offers Screenshot, Screen recording, Text extraction, and Color.
+The last chosen action is restored on every open, including across panel restarts,
+from `${XDG_STATE_HOME:-$HOME/.local/state}/harmony-panel/capture.ini`.
+Missing or invalid actions fall back to Screenshot. OK initially has keyboard focus.
+Click or Space opens the dropdown; Down
+also opens it from the focused action. Arrow keys choose candidates; Enter in
+the dropdown selects without executing. With the dropdown closed, **OK** or
+Enter submits. Escape cancels, including while the dropdown is open.
+Desktop audio and microphone toggles appear inline only for recording and reset
+off on every open. Recording uses the `--start-only` helper option,
+which refuses an active recording or another pending start without stopping it.
+Default CLI toggle/stop routes, 120 FPS default, and webcam options remain available.
+
+The menu and dropdown share one native surface; its input mask includes both.
+The surface unmaps before launching any
+helper, followed by a 120ms event-loop handoff and a visible-state check.
+The launcher then polls read-only compositor layer state within a two-second
+polling window (one-second query timeout), refusing capture if `harmony-capture` remains mapped
+or layer state cannot be read.
+Its `harmony-capture` layer rule disables compositor animations and blurs only
+the translucent menu.
+Native compositor presentation still needs live verification. Interactive
+helpers have a ten-minute deadline plus a one-second termination grace period.
+Successful recorders run in a separate session and outlive this supervisor.
+Helper failures reopen the menu with an error and are logged. Helpers retain
+their existing capture/edit/clipboard behavior and cancellation conventions.
+Start-only recording waits at most 30 seconds for output; a still-running
+recorder is reported and left intact, never killed by that startup deadline.
+
+Screenshot calls `capture-screenshot` without arguments, retaining its original
+smart slurp window/display/region selection. Recording calls
+`capture-screenrecording --start-only` with only the explicitly enabled audio
+flags. Text and color use `capture-text-extraction` and `hyprpicker -a`.
+The menu provides no geometry or extra capture confirmation. Independent helper
+geometry CLI support remains available to other callers.
+
+Warm entry uses direct bounded IPC; only a confirmed missing instance enters
+service-start/readiness recovery. Failed or timed-out IPC is not blindly replayed.
+The cold path sends one explicit `capture open` after readiness, never a toggle.
+
+```sh
+# User-run only: opens the menu; OK or Enter hands off to the original picker.
+harmony-menu capture
+# Fake helpers and offscreen controller/IPC, no capture or desktop input:
+env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_capture.py -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_capture.qml
+```
+
+Native `PanelWindow` requires Wayland, so actual monitor placement, Escape focus,
+blur/no-animation rule adoption, and overlay-free capture handoff remain
+manual desktop checks. No compositor reload or real capture is part of the tests.
+
+## Native reminders
+
+`harmony-menu reminder` and the existing `reminder-set` route open the same
+root-owned, focused-monitor reminder surface. Opening runs no helper. Duration
+presets offer 5 (default), 10, 15, 30 minutes, and 1 hour. Custom reveals
+the numeric minutes field. Arrow keys navigate the duration dropdown; Enter
+selects without creating a reminder. Escape closes the dropdown first.
+Whole positive minutes and an optional plain-text message create the existing
+`omarchy-reminder-*` transient systemd timer; the helper still delivers its
+confirmation and critical reminder notifications. Leading zeroes are decimal.
+The maximum duration comes from systemd's uint64 microsecond range, with room
+reserved for the current timestamp, rather than an application-specific limit.
+
+“Show reminders” explicitly invokes the existing notification list. Clear all
+requires confirmation with Cancel initially focused. Busy operations cannot be
+submitted twice; errors and success appear in the surface. Escape or clicking
+outside closes it without cancelling an already dispatched operation. No bar
+icon or launcher search provider is added. The shared catalogue supplies labels,
+confirmation text, and action IDs.
+
+Warm entry sends one bounded `reminder open` IPC request. Only missing-instance
+status 255 enters the existing service-start/readiness recovery. Ambiguous errors
+are never replayed. `HARMONY_REMINDER_NATIVE=0 harmony-menu reminder` selects the
+legacy Walker menu. Helper service calls have five-second deadlines; the native
+adapter bounds the whole operation to fifteen seconds. A creation timeout can
+mean systemd accepted the timer: check Show reminders before retrying.
+
+```sh
+# User-run only, opens the surface:
+harmony-menu reminder
+# Fake helpers, offscreen controls and IPC routing only:
+python3 -B -m unittest discover -s tests -p 'test_reminder*.py' -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Reminder.qml
+```
+
+Actual monitor placement, outside-click handling, compositor blur/fade, and real
+timer delivery remain manual checks. Tests create no real timer or notification.
+
+## General verification
+
+Bars map immediately according to bar IPC visibility, on Bottom like Waybar.
+Primary bars reserve 38px even under fullscreen; explicit hiding unmaps the host
+and releases its reservation. No fullscreen helper or startup probe gates mapping.
+All OSD feedback uses one independent Overlay without promoting the bar; Hyprland
+retains its exit image after immediate unmapping. OSD placement stays centered at
+80% of screen height in normal, fullscreen, unknown and hidden-bar states.
+Popovers retain their independent Overlay surfaces.
+
+Focused offline regression checks (no live compositor or mapped surfaces):
+
+```sh
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_osd_surface.py -v
+# Complete viewport captures: all four edges, RGB/alpha, Qt DPR 1/1.25/4:3/1.5/2
+# (including the monitor's reported 1.3333334 scale):
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_osd_edges.py -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_OsdPresentation.qml
+```
+
+Reloading over an existing fullscreen app and actual multi-monitor layer ordering
+remain user-run compositor checks.
+
+Tray grid and production menu-source adapter fixtures (stub QsMenuOpener, no live
+tray activation, DBus service or desktop input):
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_TrayGrid.qml
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_tray_source.py -v
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v
+```
+
+Decision: `~/Developer/memory/decisions/20260930-harmony-tray-in-controls.md`.
+Qt 6.11's `qmlformat` rejects fixture declarations named `id` (native tray and
+audio-node properties), including the legacy tray fixture and `tst_AudioMenu.qml`.
+Production QML formats normally; these fixtures are verified by `qmllint` and the
+offscreen runners.
+
+Qt 6 formatting and lint pass, with narrow documented suppressions for missing
+Quickshell metadata (`PanelWindow`, margins/anchor types, and `QProcess::ExitStatus`).
+Offscreen tests use fake state to verify controls, alignment, and shared-menu
+switching. `components/PanelPopupFrame.qml` lets them exercise the actual clipped viewport,
+scrollbar gutters and top/bottom padding without loading Quickshell or services.
+The optional layer-geometry test uses a private Quickshell instance connected to
+Wayland with both panels hidden; the headless command below skips it. Its scratch
+entrypoint imports `"." as Panel`, with production QML/JS files and the shared
+directory symlinked into its virtual root. It checks cold load and a file-triggered
+reload without loading the real shell or service state.
+
+Keep `components -> ../components` inside this configuration root and retain the
+canonical sibling directory. Production imports use `components` and
+`components/PanelStyle.js`; escaping `../components` imports fail in Quickshell.
+Native Qt Quick Test can still resolve physical relative paths; panel tests use
+`../components` through the consumer-local link.
+Actual pointer routing/dismissal, live battery/network readings, and device
+actions require desktop verification.
+
+```sh
+/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml *.qml components/*.qml tests/*.qml components/tests/*.qml
+env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_header_optical.py -v
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input ../components/tests
+env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'
+# Session entrypoint, bounded IPC and fake controller/actions, no mapped surface:
+env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_session*.py' -v
+# Direct toggle backend: fake services on private buses, no desktop actions:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_toggle_monitor.py -v
+# Hidden QML controller with a fake persistent helper, no real service access:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_dnd_native.py -v
+# Idle legacy adoption, local toggles and persistent reload, no mapped surface or real services:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_idle_native.py -v
+# With an existing Wayland connection, hidden cold-load/reload check:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_popup_anchor.py -v
+# Read-only workspace subscription, hidden cold load and reload:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_workspace_native.py -v
+# Hidden live settings: valid/invalid saves, atomic rename, deletion and stable hosts:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_settings_native.py -v
+# Live container corner roundtrip; continuous controls, geometry and blur remain fixed:
+env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_CornerSettings.qml
+# Real bar IPC against two hidden hosts, with fake popup ownership:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_bar_visibility_native.py -v
+```
+
+1. Compare both icons and hover details against Waybar.
+2. Change output volume and input/output mute externally; verify immediate updates.
+3. Right-click each icon; verify the corresponding device mute changes in Waybar.
+4. Change default input/output devices; verify details and mute actions follow them.
+5. Disconnect a default device; verify fallback to the new default or `?`, not stale controls.
+6. When convenient, restart the audio service and verify recovery. This can interrupt audio.
+7. Open both popovers separately; verify the device list starts collapsed and
+   slider/mute changes target the correct input or output.
+8. Check Escape, outside clicks, and clicking the same panel icon again.
+9. Select a device from the expanded list; verify the actual default and checkmark
+   change. The preference is a PipeWire hint, so policy can reject it.
+10. Use Mixer and inspect terminal logs for failures.
+11. Check comparison geometry: the panel uses Bottom at y=36 with height 38, while only
+    Waybar's 36px row remains reserved on every monitor.
+12. Compare battery and network details with existing tools; switch among all
+    four popovers and verify their anchors, Escape, and outside-click dismissal.
+13. Verify cold load and reload retain Custom icons; middle-click does not switch them.
+14. When convenient, test Wi-Fi controls, power-profile selection, and battery
+     notifications explicitly. These actions can change device state.
+15. Open audio Applications with an application playing or recording. Verify its slider
+    remains interactive through live volume feedback and its row disappears when
+    the stream ends. Open Mixer from the same section.
+
+PipeWire state is subscribed through trackers for default devices and application
+streams, not polled. Stream delegates retain their controls through volume feedback.
+Device readiness gates reads and mute writes. PipeWire connection failures are
+reported by Quickshell; visible unavailable state also covers startup and disconnects.
+
+## Dictation
+
+The integration defaults off. Set `dictation.enabled` to `true` in
+`~/.config/harmony-panel/settings.json` to enable the root worker live. Omitting it
+or setting it to `false` starts no dictation worker, command, audio operation, or service.
+Even when enabled, observation alone
+never records or restarts anything. A missing `voxtype` quietly hides settings and
+makes dictation IPC return false. After installing Voxtype, toggle this setting off
+and on to create a new worker; it does not discover or install executables dynamically.
+
+One root-owned `DictationState.qml` and `dictation_worker.py` serve every screen,
+independently of popup lifetime. `DictationRouting.qml` exposes `start`, `stop`,
+`toggle`, `available`, and read-only `settingsAvailable`. Action calls return admission, not proof of capture; status
+observation supplies that proof. `dictation.sh` is a bounded shell/Quickshell IPC
+client, with no per-key Python startup, service-start recovery, or action replay.
+`HARMONY_PANEL_CONFIG` can select an explicit configuration path for the client.
+
+The microphone menu retains its existing audio controls and adds a compact, flat
+Dictation disclosure: installed local Whisper or Parakeet model, language, input
+device, and output mode. Whisper offers language presets. Parakeet language is
+read-only: English for Unified English and v2, Automatic for v3 and unknown models.
+With Parakeet streaming enabled, only the known compatible
+`parakeet-unified-en-0.6b` model is offered; other installed models are excluded.
+Selections queue automatically with a 500ms debounce. Closing the
+popup does not cancel them. Configured, pending, and applied values stay distinct;
+initial file readback is never described as the running daemon's configuration.
+Custom model paths and non-preset language lists remain readable but are not offered
+as new selections. No model download, engine change, secret field, Save button, or
+manual restart control is included.
+
+The worker serializes CLI calls, polls status once per second when idle and twice
+per second while active (four times per second while awaiting a record transition),
+and refreshes capability/inventory data every 30 seconds. Record requests wake the
+worker immediately, expire after five seconds, and never replay after a crash.
+Start/stop ordering waits for observed transitions; an ambiguous start inhibits
+configuration restart. Settings wait for fresh idle dictation and idle meeting state.
+Paused meetings also block writes and restart. Unsupported meeting output fails
+closed. The worker validates the CLI's text result against its runtime meeting-state
+file, because v1.1.0's meeting CLI alone treats unreadable/empty files as idle.
+
+Writable keys follow the active engine: `whisper.model` and `whisper.language`, or
+`parakeet.model`, plus `audio.device` and `output.mode`. There is no
+`parakeet.language` setting. Requests carry their initiating engine; external config
+changes discard queued intentions and refresh capabilities without replay.
+Before each write the worker checks the full config fingerprint and
+fresh activity, then uses `config set` and per-key JSON readback. It restarts only
+the matching active user `voxtype.service`, then requires a new service PID, idle
+status, and matching config readback before marking values applied. The PID must
+match Voxtype's runtime lock. Different service config paths, unsupported service
+arguments, or mismatched `VOXTYPE_*`/config/runtime environment reject mutation.
+The standard `voxtype -q daemon` unit is supported. Custom service launchers may
+need separate contract work.
+
+Partial writes retain pending intent and show actual disk readback, without claiming
+applied settings or automatically repeating failed writes. Reselecting retries a
+failed config batch. A timed-out restart may still have a systemd job in progress:
+the worker fences record/config dispatch and only observes recovery, without another
+restart. Pending selections survive popup closure but not worker/panel restart.
+Interrupted actions are not replayed. External config changes invalidate applied
+readback on the next inventory refresh. External record/config callers remain outside
+this worker's serialization; the CLI has no cross-writer transaction/lock, so the
+fingerprint check cannot close an external write between check and mutation.
+
+Commands have three-second deadlines (ten seconds for the restart client), bounded
+stdout, discarded native stderr, and child-process-group cleanup. SIGTERM, stdin
+closure, and parent loss stop the worker. QML uses a 90-second response watchdog,
+SIGTERM/SIGKILL escalation, and five-second recovery without replay. Only allowlisted
+diagnostic codes enter panel logs. Whole schema payloads, native stderr, config
+contents, and meeting IDs are never logged.
+
+Recording feedback sits to the right of the independently centered clock. The red
+dot gains elapsed time only after an observed idle-to-recording transition; attaching
+mid-recording shows Recording without an invented timer. Transcription uses a neutral
+mark and text, without elapsed time. Lost observation after activity shows Dictation
+unknown until a confirmed state returns. The indicator hides on clock/control
+collisions. Existing microphone artwork and corner/screen-recording behavior remain
+independent.
+
+Contract inspected via `gh api` at upstream **v1.1.0**:
+[schema](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/config/schema.rs),
+[get](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/app/config_get.rs),
+[set](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/app/config_set.rs),
+[inventory](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/app/info.rs),
+[status](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/status_json.rs),
+[meeting](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/app/meeting.rs), and
+[writer](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/tui/config_editor.rs).
+Schema version 1 and a stable 1.x CLI version at least 1.1.0 are required for settings;
+all four keys must advertise the inspected types/sources and restart requirement.
+Older/unsupported configuration interfaces retain status and recording when those
+commands work. This scope supports local Whisper, not remote engines.
+
+### Prepared bindings and activation
+
+Omarchy v4 uses F9 press/release for push-to-talk and Super+Ctrl+X for toggle.
+The 2026-10-06 source-install check found neither key in 198 active Hyprland bindings.
+Super+X remains Universal cut. Recheck conflicts before adding bindings.
+These examples use the installed native Lua API (`hl.bind`, `hl.dsp.exec_cmd`,
+and `HL.BindOptions.release` in `/usr/share/hypr/stubs/hl.meta.lua`). The selected
+bindings are installed in `~/.config/hypr/bindings/bindings.lua`:
+
+```lua
+local dictation = "bash ~/.config/quickshell/harmony-panel/dictation.sh "
+-- Push-to-talk: one press and one release, no repeating or locked binding.
+local dictationHeld = false
+hl.bind("SUPER + F9", function()
+  if dictationHeld then return end
+  dictationHeld = true
+  hl.dispatch(hl.dsp.exec_cmd(dictation .. "start"))
+end,
+  { description = "Start dictation" })
+-- Release remains matched and unshadowed if Super is released first.
+hl.bind("F9", function()
+  if not dictationHeld then return end
+  dictationHeld = false
+  hl.dispatch(hl.dsp.exec_cmd(dictation .. "stop"))
+end,
+  { release = true, ignore_mods = true, transparent = true, non_consuming = true,
+    description = "Stop dictation" })
+-- Toggle can coexist with push-to-talk.
+hl.bind("CTRL + ALT + SHIFT + SUPER + F9", hl.dsp.exec_cmd(dictation .. "toggle"),
+  { description = "Toggle dictation" })
+```
+
+Before activation, verify the installed Voxtype version, local model, output
+dependencies, configuration, and user-service contract. Source installation does
+not enable or start Voxtype. Once those checks pass, the user can start the verified
+service with `systemctl --user start voxtype.service`, then merge this option into
+`~/.config/harmony-panel/settings.json`, preserving the other settings:
+
+```json
+{"dictation": {"enabled": true}}
+```
+
+The validated settings snapshot updates the worker lifetime without a panel or
+service restart. The boolean defaults to `false`; invalid saves retain the last
+valid snapshot. Initial enable only observes status and inventories, never records
+or restarts Voxtype. Config writes/restarts still require an explicit menu selection.
+To roll back, set `dictation.enabled` to `false` (or remove the option in a valid
+save). This closes the worker and drops pending intentions without replay. It does
+not stop an already-running Voxtype daemon or capture. The local user settings
+enable integration for manual testing; actual capture remains user-controlled.
+
+Run from the `harmony-panel` directory. These tests use injected adapters,
+fake executables, offscreen menus and private IPC fixtures, with no real recording,
+service restart, compositor reload, or full production-shell launch:
+
+```sh
+PATH=/usr/bin:/bin /usr/bin/python3 -B -m unittest discover -s tests -p 'test_dictation_*.py' -v
+env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Dictation.qml
+/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml DictationState.qml DictationRouting.qml DictationIndicator.qml DictationSettings.qml AudioMenu.qml AudioButton.qml PanelInstance.qml shell.qml tests/tst_Dictation.qml
+/usr/bin/bash -n dictation.sh
+/usr/bin/shellcheck dictation.sh
+PATH=/usr/bin:/bin /usr/bin/bash tests/check_audio_panel.sh
+```
+
+Live capture/transcription/output, service startup and custom overrides, native focus,
+scaling, dropdown masks, and physical multi-screen behavior remain unverified and
+user-controlled. Decision:
+`~/Developer/memory/decisions/20261006-serialize-dictation-through-persistent-worker.md`.

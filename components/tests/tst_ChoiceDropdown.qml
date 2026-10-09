@@ -1,0 +1,270 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import QtTest
+import ".." as Shared
+import "../PopupPalette.js" as Palette
+
+TestCase {
+    id: tests
+    name: "ChoiceDropdown"
+    when: windowShown
+    visible: true
+    width: 400
+    height: 320
+
+    Component {
+        id: consumer
+        Controls.Button {
+            id: button
+            x: 20
+            y: 20
+            width: 220
+            height: 40
+            text: "Independent consumer"
+            property var choices: ["One", "Two", "Three", "Four"]
+            property int selectedIndex: 0
+            property real cornerScale: 1
+            property alias popup: popup
+            signal chosen(int index)
+            onClicked: popup.open()
+            Shared.ChoiceDropdown {
+                id: popup
+                trigger: button
+                host: tests
+                animationsEnabled: false
+                cornerScale: button.cornerScale
+                onOpened: {
+                    list.currentIndex = button.selectedIndex;
+                    list.forceActiveFocus(Qt.PopupFocusReason);
+                }
+                list: Shared.PopupChoiceList {
+                    id: list
+                    choiceCount: button.choices.length
+                    model: button.choices
+                    keyNavigationEnabled: true
+                    Keys.onDownPressed: {
+                        keyboardMode = true;
+                        incrementCurrentIndex();
+                    }
+                    Keys.onReturnPressed: {
+                        button.chosen(currentIndex);
+                        popup.close();
+                    }
+                    delegate: Shared.PopupChoiceRow {
+                        required property int index
+                        required property var modelData
+                        width: list.width
+                        cornerScale: button.cornerScale
+                        animationsEnabled: false
+                        text: typeof modelData === "string" ? modelData : modelData.label
+                        selectionMarked: index === button.selectedIndex
+                        keyboardHighlighted: list.keyboardMode && index === list.currentIndex
+                        onClicked: {
+                            button.chosen(index);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SignalSpy {
+        id: chosen
+        signalName: "chosen"
+    }
+    function init() {
+        failOnWarning(/.*/);
+        chosen.clear();
+    }
+    function cleanup() {
+        Shared.PopupStyle.palette = Palette.defaults();
+    }
+    function make(properties) {
+        const button = createTemporaryObject(consumer, tests, properties || {});
+        verify(button);
+        chosen.target = button;
+        mouseClick(button);
+        tryCompare(button.popup, "opened", true);
+        tryVerify(() => button.popup.list.itemAtIndex(1) !== null);
+        return button;
+    }
+    function test_models_and_authoritative_selection_data() {
+        return [
+            {
+                tag: "strings",
+                choices: ["One", "Two"]
+            },
+            {
+                tag: "objects",
+                choices: [
+                    {
+                        label: "One"
+                    },
+                    {
+                        label: "Two"
+                    }
+                ]
+            }
+        ];
+    }
+    function test_models_and_authoritative_selection(data) {
+        const button = make({
+            choices: data.choices
+        });
+        const list = button.popup.list;
+        const first = list.itemAtIndex(0);
+        const second = list.itemAtIndex(1);
+        compare(first.text, "One");
+        compare(second.Accessible.name, "Two");
+        keyClick(Qt.Key_Down);
+        compare(list.currentIndex, 1);
+        verify(first.Accessible.checked);
+        verify(!second.Accessible.checked);
+        verify(second.keyboardHighlighted);
+        verify(second.background.color.a > 0.2);
+        compare(chosen.count, 0);
+        keyClick(Qt.Key_Return);
+        compare(chosen.count, 1);
+        compare(chosen.signalArguments[0][0], 1);
+        compare(button.selectedIndex, 0);
+        verify(button.activeFocus);
+        compare(button.popup.surface, null);
+        button.selectedIndex = 1;
+        verify(second.Accessible.checked);
+        button.popup.open();
+        tryCompare(button.popup, "opened", true);
+        mouseClick(first);
+        compare(chosen.count, 2);
+        compare(chosen.signalArguments[1][0], 0);
+        compare(button.selectedIndex, 1);
+        verify(button.activeFocus);
+    }
+    function test_live_palette_corners_and_long_inventory() {
+        const button = make({
+            width: 130,
+            choices: Array.from({
+                length: 20
+            }, (_, i) => "Long full accessible option label " + i)
+        });
+        const list = button.popup.list;
+        compare(list.height, 108);
+        compare(button.popup.height, 124);
+        const row = list.itemAtIndex(0);
+        verify(row.label.truncated);
+        compare(row.Accessible.name, button.choices[0]);
+        const palette = Palette.defaults();
+        palette.surface.color = "#284050";
+        Shared.PopupStyle.palette = palette;
+        compare(button.popup.inputSurface.color, Shared.PopupStyle.popupSurface);
+        button.cornerScale = 0;
+        compare(button.popup.inputSurface.radius, 0);
+        compare(row.background.radius, 0);
+        button.cornerScale = 1;
+        compare(button.popup.inputSurface.radius, 8);
+        compare(row.background.radius, 4);
+        for (let i = 0; i < 19; ++i)
+            keyClick(Qt.Key_Down);
+        compare(list.currentIndex, 19);
+        tryVerify(() => list.contentY > 0);
+        button.choices = ["Short", "Two"];
+        tryCompare(list, "count", 2);
+        tryCompare(button.popup, "height", 88);
+        compare(chosen.count, 0);
+        keyClick(Qt.Key_Escape);
+        verify(!button.popup.visible);
+        verify(button.activeFocus);
+        compare(button.popup.surface, null);
+    }
+    function test_source_width_and_direction_data() {
+        const rows = [];
+        for (const width of [120, 210, 328, 500]) {
+            rows.push({
+                tag: width + "-down",
+                width: width,
+                y: 20,
+                flipped: false
+            });
+            rows.push({
+                tag: width + "-up",
+                width: width,
+                y: 260,
+                flipped: true
+            });
+        }
+        return rows;
+    }
+    function test_source_width_and_direction(data) {
+        const button = make({
+            width: data.width,
+            y: data.y
+        });
+        const popup = button.popup;
+        compare(popup.width, Math.min(button.width, tests.width - 16));
+        compare(popup.list.width, popup.width);
+        compare(popup.list.itemAtIndex(0).width, popup.width);
+        compare(popup.flipped, data.flipped);
+        const point = popup.surface.mapToItem(tests, 0, 0);
+        verify(point.x >= 8 && point.x + popup.width <= tests.width - 8);
+        if (data.flipped)
+            compare(point.y + popup.height, button.y - 4);
+        else
+            compare(point.y, button.y + button.height + 4);
+        button.width = 120;
+        tryCompare(popup.list.itemAtIndex(0), "width", 120);
+        button.choices = ["One", "Two"];
+        tryCompare(popup, "height", 88);
+        const resized = popup.surface.mapToItem(tests, 0, 0);
+        if (data.flipped)
+            compare(resized.y + popup.height, button.y - 4);
+        else
+            compare(resized.y, button.y + button.height + 4);
+        popup.close();
+    }
+    function test_directional_reveal_and_close_optout_data() {
+        return [
+            {
+                tag: "down",
+                y: 20
+            },
+            {
+                tag: "up",
+                y: 260
+            }
+        ];
+    }
+    function test_directional_reveal_and_close_optout(data) {
+        const button = createTemporaryObject(consumer, tests, {
+            y: data.y
+        });
+        const popup = button.popup;
+        popup.animationsEnabled = true;
+        popup.open();
+        compare(popup.revealAmount, 0);
+        tryVerify(() => popup.revealAmount > 0 && popup.revealAmount < 1);
+        const point = popup.surface.mapToItem(tests, 0, 0);
+        verify(popup.surface.height > 0 && popup.surface.height < popup.height);
+        if (popup.flipped)
+            fuzzyCompare(point.y + popup.surface.height, button.y - 4, 0.01);
+        else
+            fuzzyCompare(point.y, button.y + button.height + 4, 0.01);
+        // Full-height text never scales or changes layout during the clipped reveal.
+        compare(popup.list.height, 108);
+        compare(popup.list.itemAtIndex(0).height, 36);
+        popup.close();
+        verify(!popup.visible);
+        compare(popup.surface, null);
+        verify(button.activeFocus);
+        popup.open();
+        tryVerify(() => popup.revealAmount > 0 && popup.revealAmount < 1);
+        popup.animationsEnabled = false;
+        compare(popup.reveal, 1);
+        compare(popup.revealAmount, 1);
+        compare(popup.surface.height, popup.height);
+        popup.close();
+        wait(120);
+        verify(!popup.visible);
+        compare(popup.surface, null);
+        verify(button.activeFocus);
+    }
+}

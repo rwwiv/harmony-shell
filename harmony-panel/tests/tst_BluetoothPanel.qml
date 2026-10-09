@@ -1,0 +1,1144 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtTest
+import ".."
+import "../components"
+import "../components/PanelStyle.js" as Style
+
+TestCase {
+    id: suite
+    name: "BluetoothPanel"
+    when: windowShown
+    visible: true
+    width: 760
+    height: 1100
+    property var fixture
+    property var panel
+    property var backend
+    property var actions
+    Component {
+        id: fixtureComponent
+        BluetoothPanelFixture {}
+    }
+    Component {
+        id: frameComponent
+        PanelPopupFrame {
+            width: 360
+            height: implicitHeight
+            contentComponent: Component {
+                BluetoothMenu {
+                    controller: suite.backend
+                }
+            }
+        }
+    }
+    function test_discovery_task_motion_and_prompt_cancel_are_independent() {
+        panel.closed();
+        const frame = createTemporaryObject(frameComponent, suite);
+        frame.menu.reset();
+        const task = findChild(frame, "taskEntrance");
+        const pairButton = findChild(frame.menu, "bluetoothPair");
+        pairButton.clicked();
+        compare(task.amount, 0);
+        compare(backend.calls[0].action, "scan");
+        tryVerify(() => task.amount > 0 && task.amount < 1);
+        tryCompare(task, "amount", 1);
+        backend.ack();
+        findChild(frame.menu, "bluetoothPrimary-/device/nearby").clicked();
+        backend.prompt = backend.promptFor("RequestPinCode");
+        const row = findChild(frame.menu, "wirelessCard-/device/nearby");
+        const motion = findChild(row, "wirelessPromptEntrance");
+        compare(motion.amount, 0);
+        tryVerify(() => motion.amount > 0 && motion.amount < 1);
+        frame.menu.actions.cancelOperation();
+        verify(!frame.menu.actions.prompt);
+        compare(backend.responses, 0);
+        frame.animationsEnabled = false;
+        compare(motion.amount, 1);
+        frame.menu.closed();
+    }
+    function test_compact_header_body_gap_preserves_switch_target() {
+        const header = findChild(panel, "popupHeader");
+        const devices = findChild(panel, "bluetoothDevicesHeader");
+        const power = findChild(panel, "wirelessPower");
+        verify(header && devices && power);
+        compare(power.width, 44);
+        compare(power.height, 44);
+        compare(header.height, 32);
+        const headerBottom = header.mapToItem(panel, 0, header.height).y;
+        const devicesTop = devices.mapToItem(panel, 0, 0).y;
+        compare(devicesTop - headerBottom, 16);
+        verify(header.titleLabel.height <= header.height);
+        const icon = header.loadedIcon;
+        const ink = icon.headerOpticalBounds;
+        const inkTop = icon.mapToItem(header, ink.x, ink.y);
+        const inkBottom = icon.mapToItem(header, ink.x, ink.y + ink.height);
+        fuzzyCompare(inkTop.x, devices.mapToItem(header, 0, 0).x, 0.01);
+        verify(inkBottom.y - inkTop.y >= 18);
+        const divider = findChild(panel, "bluetoothInventoryDivider");
+        verify(divider.visible);
+        compare(divider.width, devices.width);
+        compare(divider.height, 1);
+        verify(divider.color.a > 0);
+        verify(divider.mapToItem(panel, 0, 0).y > devicesTop + devices.height);
+        const inventory = findChild(panel, "bluetoothInventory");
+        verify(inventory.mapToItem(panel, 0, 0).y > divider.mapToItem(panel, 0, 1).y);
+        compare(backend.calls.length, 0);
+    }
+    function test_header_and_inventory_trailing_icons_share_center_lane() {
+        const overflow = child("bluetoothOverflow");
+        const more = child("wirelessMore-/device/headphones");
+        const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
+        const caret = findChild(saved, "commandTrailing");
+        const center = overflow.mapToItem(panel, overflow.width / 2, 0).x;
+        fuzzyCompare(more.mapToItem(panel, more.width / 2, 0).x, center, 0.01);
+        fuzzyCompare(caret.mapToItem(panel, caret.width / 2, 0).x, center, 0.01);
+        compare(center, panel.width - 16);
+        compare(backend.calls.length, 0);
+    }
+    function test_device_overflow_hover_is_visible_circle_without_dispatch() {
+        panel.animationsEnabled = false;
+        const more = findChild(panel, "wirelessMore-/device/headphones");
+        verify(more);
+        mouseMove(suite, 740, 1080);
+        suite.forceActiveFocus();
+        tryCompare(more, "hovered", false);
+        tryCompare(more.background, "color", Qt.color("transparent"));
+        const restAlpha = more.background.color.a;
+        const calls = backend.calls.length;
+        mouseMove(more, more.width / 2, more.height / 2);
+        tryCompare(more, "hovered", true);
+        tryVerify(() => more.background.color.a > restAlpha);
+        compare(more.background.width, more.background.height);
+        compare(more.background.radius, more.background.width / 2);
+        compare(backend.calls.length, calls);
+    }
+    function test_framed_device_overflow_ink_and_circle_keep_content_lane_data() {
+        return [
+            {
+                tag: "normal",
+                expanded: false,
+                scrolling: false
+            },
+            {
+                tag: "expanded",
+                expanded: true,
+                scrolling: false
+            },
+            {
+                tag: "long-scroll",
+                expanded: true,
+                scrolling: true
+            }
+        ];
+    }
+    function inkCenter(item, frame) {
+        const image = grabImage(frame);
+        const bounds = item.mapToItem(frame, 0, 0, item.width, item.height);
+        let left = image.width;
+        let right = -1;
+        for (let y = Math.ceil(bounds.y); y < Math.floor(bounds.y + bounds.height); ++y) {
+            for (let x = Math.ceil(bounds.x); x < Math.floor(bounds.x + bounds.width); ++x) {
+                const color = image.pixel(x, y);
+                if (Math.max(color.r, color.g, color.b) > 0.55) {
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+        }
+        verify(right >= left, "Visible overflow glyph ink");
+        return (left + right + 1) / 2;
+    }
+    function test_framed_device_overflow_ink_and_circle_keep_content_lane(data) {
+        panel.closed();
+        fixture.visible = false;
+        if (data.scrolling) {
+            backend.snapshot = Object.assign({}, backend.snapshot, {
+                entries: backend.snapshot.entries.concat(Array.from({
+                    length: 12
+                }, (_, index) => ({
+                            path: "/device/extra-" + index,
+                            adapter: "/adapter/one",
+                            name: "Very long Bluetooth device identity " + index,
+                            connected: true,
+                            saved: true,
+                            trusted: true,
+                            blocked: false
+                        })))
+            });
+        }
+        const frame = createTemporaryObject(frameComponent, suite, {
+            animationsEnabled: false
+        });
+        const menu = frame.menu;
+        menu.reset();
+        const more = findChild(menu, "wirelessMore-/device/headphones");
+        if (data.expanded)
+            mouseClick(more);
+        mouseMove(suite, 740, 1080);
+        suite.forceActiveFocus();
+        verify(waitForRendering(frame));
+        const overflow = findChild(menu, "bluetoothOverflow");
+        const savedRow = findChild(menu, "wirelessCard-/device/keyboard");
+        const saved = findChild(savedRow.parent.parent.parent, "wirelessSection-Saved");
+        const caret = findChild(saved, "commandTrailing");
+        const center = overflow.mapToItem(frame, overflow.width / 2, 0).x;
+        compare(center, frame.width - 32);
+        compare(more.mapToItem(frame, more.width / 2, 0).x, center);
+        compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
+        fuzzyCompare(inkCenter(more, frame), inkCenter(overflow, frame), 0.5);
+        const rest = grabImage(frame);
+        mouseMove(more, more.width / 2, more.height / 2);
+        tryCompare(more, "hovered", true);
+        verify(waitForRendering(frame));
+        const hover = grabImage(frame);
+        const paint = more.background;
+        compare(paint.width, 32);
+        compare(paint.height, 32);
+        const origin = paint.mapToItem(frame, 0, 0);
+        verify(origin.x + paint.width <= frame.width - 2);
+        const x = Math.round(origin.x + 3);
+        const y = Math.round(origin.y + paint.height / 2);
+        verify(Math.abs(hover.pixel(x, y).r - rest.pixel(x, y).r) > 0.01, "Circle actually painted through frame clip");
+        compare(hover.pixel(Math.round(origin.x), Math.round(origin.y)), rest.pixel(Math.round(origin.x), Math.round(origin.y)));
+        if (data.scrolling) {
+            const inventory = findChild(menu, "bluetoothInventory");
+            verify(inventory.interactive);
+            const scrollbar = findChild(inventory, "bluetoothInventoryScrollbar");
+            verify(scrollbar.mapToItem(frame, 0, 0).x >= menu.mapToItem(frame, menu.width, 0).x);
+            verify(scrollbar.mapToItem(frame, scrollbar.width, 0).x <= frame.width - 2);
+        }
+        compare(backend.calls.length, 0);
+        menu.closed();
+    }
+    function test_framed_header_retains_switch_target_in_margin() {
+        panel.closed();
+        fixture.visible = false;
+        const frame = createTemporaryObject(frameComponent, suite, {
+            animationsEnabled: false
+        });
+        frame.menu.reset();
+        verify(waitForRendering(frame));
+        const power = findChild(frame.menu, "wirelessPower");
+        compare(power.width, 44);
+        compare(power.height, 44);
+        // Header paint is 32px tall; its lower target extension remains usable.
+        // The upper extension still obeys the existing vertical viewport clip.
+        const point = power.mapToItem(frame, power.width / 2, power.height - 1);
+        mouseClick(frame, point.x, point.y);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "power");
+        frame.menu.closed();
+    }
+    function test_framed_saved_hover_has_unclipped_balanced_padding_data() {
+        return [
+            {
+                tag: "normal",
+                width: 360,
+                scrolling: false
+            },
+            {
+                tag: "narrow",
+                width: 272,
+                scrolling: false
+            },
+            {
+                tag: "scrolled",
+                width: 360,
+                scrolling: true
+            },
+            {
+                tag: "narrow-scrolled",
+                width: 272,
+                scrolling: true
+            }
+        ];
+    }
+    function test_framed_saved_hover_has_unclipped_balanced_padding(data) {
+        panel.closed();
+        fixture.visible = false;
+        if (data.scrolling) {
+            backend.snapshot = Object.assign({}, backend.snapshot, {
+                entries: backend.snapshot.entries.concat(Array.from({
+                    length: 12
+                }, (_, index) => ({
+                            path: "/device/saved-" + index,
+                            adapter: "/adapter/one",
+                            name: "Saved device " + index,
+                            connected: false,
+                            saved: true,
+                            trusted: true,
+                            blocked: false
+                        })))
+            });
+        }
+        const frame = createTemporaryObject(frameComponent, suite, {
+            width: data.width,
+            animationsEnabled: false
+        });
+        const menu = frame.menu;
+        menu.reset();
+        const row = findChild(menu, "wirelessCard-/device/keyboard");
+        const saved = findChild(row.parent.parent.parent, "wirelessSection-Saved");
+        const inventory = findChild(menu, "bluetoothInventory");
+        const name = findChild(menu, "wirelessNameLabel-/device/keyboard");
+        const more = findChild(menu, "wirelessMore-/device/keyboard");
+        const overflow = findChild(menu, "bluetoothOverflow");
+        const caret = findChild(saved, "commandTrailing");
+        verify(waitForRendering(frame));
+        if (data.scrolling) {
+            verify(inventory.interactive);
+            inventory.contentY = saved.mapToItem(inventory.contentItem, 0, 0).y - Style.popupSectionSpacing;
+            verify(inventory.contentY > 0);
+        }
+        mouseMove(suite, 740, 1080);
+        suite.forceActiveFocus();
+        verify(waitForRendering(frame));
+        compare(saved.label.mapToItem(frame, 0, 0).x, name.mapToItem(frame, 0, 0).x);
+        compare(saved.label.mapToItem(frame, 0, 0).x, frame.contentPadding);
+        const center = overflow.mapToItem(frame, overflow.width / 2, 0).x;
+        compare(more.mapToItem(frame, more.width / 2, 0).x, center);
+        compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
+        const rest = grabImage(frame);
+        mouseMove(saved, saved.width / 2, saved.height / 2);
+        tryCompare(saved, "hovered", true);
+        tryCompare(saved.background, "color", PopupStyle.hoverFill);
+        verify(waitForRendering(frame));
+        const hover = grabImage(frame);
+        const paint = saved.background.mapToItem(frame, 0, 0, saved.background.width, saved.background.height);
+        const y = Math.floor(paint.y + paint.height / 2);
+        let first = frame.width;
+        let last = -1;
+        for (let x = 0; x < frame.width; ++x) {
+            const before = rest.pixel(x, y);
+            const after = hover.pixel(x, y);
+            if (Math.max(Math.abs(after.r - before.r), Math.abs(after.g - before.g), Math.abs(after.b - before.b)) > 0.005) {
+                first = Math.min(first, x);
+                last = Math.max(last, x);
+            }
+        }
+        verify(last >= first, "Hover paints visible feedback");
+        compare(first, Math.round(paint.x), "Left padding must survive the inventory clip");
+        compare(last + 1, Math.round(paint.x + paint.width));
+        compare(first, frame.width - last - 1, "Visible feedback has equal surface margins");
+        verify(frame.contentPadding - first >= Style.popupDetailInset, "Label has visible leading breathing room");
+        verify(first >= Style.popupFeedbackClearance);
+        compare(hover.pixel(first, Math.floor(paint.y)), rest.pixel(first, Math.floor(paint.y)), "Rounded corner stays clear");
+        const above = Math.floor(inventory.mapToItem(frame, 0, 0).y) - 1;
+        compare(hover.pixel(first + 1, above), rest.pixel(first + 1, above), "Vertical viewport clip is retained");
+        verify(menu.actions.savedExpanded);
+        compare(backend.calls.length, 0);
+
+        // The painted margin is feedback, not a proxy for any device action.
+        mouseClick(frame, first + 1, y);
+        verify(menu.actions.savedExpanded);
+        compare(backend.calls.length, 0);
+        mouseClick(saved, 1, saved.height / 2);
+        verify(!menu.actions.savedExpanded);
+        verify(!row.visible);
+        verify(waitForRendering(frame));
+        compare(inventory.contentY, 0, "Collapsing a scrolled inventory clamps its position");
+        suite.forceActiveFocus();
+        saved.forceActiveFocus(Qt.TabFocusReason);
+        tryCompare(saved, "visualFocus", true);
+        compare(backend.calls.length, 0);
+        keyClick(Qt.Key_Space);
+        verify(menu.actions.savedExpanded);
+        verify(row.visible);
+        compare(backend.calls.length, 0);
+        if (data.scrolling) {
+            mouseMove(suite, 740, 1080);
+            suite.forceActiveFocus();
+            verify(waitForRendering(frame));
+            inventory.contentY = saved.mapToItem(inventory.contentItem, 0, 0).y + saved.height / 2;
+            verify(waitForRendering(frame));
+            const clippedRest = grabImage(frame);
+            mouseMove(saved, saved.width / 2, saved.height - 3);
+            tryCompare(saved, "hovered", true);
+            verify(waitForRendering(frame));
+            const clippedHover = grabImage(frame);
+            const top = Math.round(inventory.mapToItem(frame, 0, 0).y);
+            for (let x = 0; x < frame.width; ++x)
+                compare(clippedHover.pixel(x, top - 2), clippedRest.pixel(x, top - 2), "Scrolled feedback stays inside the vertical viewport");
+            mouseClick(frame, frame.contentPadding + 1, top - 2);
+            verify(menu.actions.savedExpanded, "Clipped portion of disclosure cannot receive clicks");
+            compare(backend.calls.length, 0);
+            suite.forceActiveFocus();
+            saved.forceActiveFocus(Qt.TabFocusReason);
+            tryVerify(() => saved.mapToItem(inventory, 0, 0).y >= 0);
+        }
+        menu.closed();
+    }
+    function test_compact_header_retains_full_switch_pointer_target_data() {
+        return [
+            {
+                tag: "top",
+                y: 1
+            },
+            {
+                tag: "bottom",
+                y: 43
+            }
+        ];
+    }
+    function test_compact_header_retains_full_switch_pointer_target(data) {
+        const power = child("wirelessPower");
+        mouseClick(power, power.width / 2, data.y);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "power");
+    }
+    function init() {
+        fixture = createTemporaryObject(fixtureComponent, suite);
+        verify(fixture);
+        panel = fixture.panel;
+        backend = fixture.backend;
+        actions = panel.actions;
+        panel.reset();
+        wait(10);
+    }
+    function cleanup() {
+        panel.closed();
+    }
+    function child(name, parent = panel) {
+        // Positioners settle on a rendered frame before pointer hit testing.
+        wait(40);
+        if (name === "detailsAction") {
+            if (!panel.overflow.opened)
+                panel.overflow.clicked();
+            wait(40);
+            const command = findChild(panel.popupHost, name);
+            verify(command !== null, name);
+            return command;
+        }
+        const item = findChild(parent, name);
+        verify(item !== null, name);
+        return item;
+    }
+    function changeAdapter(values) {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            adapters: backend.snapshot.adapters.map(a => Object.assign({}, a, values))
+        });
+        wait(1);
+    }
+    function pair(kind = "RequestPinCode") {
+        mouseClick(child("bluetoothPair"));
+        compare(backend.calls[0].action, "scan");
+        backend.discovering = true;
+        backend.ack();
+        mouseClick(child("bluetoothPrimary-/device/nearby"));
+        compare(backend.calls[1].action, "pair");
+        backend.prompt = backend.promptFor(kind);
+        wait(1);
+        verify(child("wirelessPrompt").visible);
+    }
+    function test_overview_plain_rows_and_explicit_operations() {
+        compare(backend.calls.length, 0);
+        verify(child("popupHeader").visible);
+        compare(child("bluetoothTitle").font.pixelSize, 18);
+        verify(!child("bluetoothTitle").font.bold);
+        compare(child("bluetoothStatus").text, "");
+        compare(child("popupHeader").height, 32);
+        for (const path of ["/device/headphones", "/device/keyboard"]) {
+            const row = child("wirelessCard-" + path);
+            compare(row.background.color.a, 0);
+            const name = child("wirelessEntry-" + path);
+            verify(name.enabled);
+            mouseClick(name);
+            compare(backend.calls.length, 0);
+        }
+        compare(child("wirelessMetadata-/device/headphones").text, "");
+        compare(child("wirelessMetadata-/device/keyboard").text, "");
+        verify(!child("wirelessMetadata-/device/keyboard").visible);
+        const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
+        verify(saved.visible);
+        compare(saved.text, "Saved devices · 1");
+        verify(child("bluetoothPrimary-/device/headphones").visible);
+        mouseClick(child("bluetoothPrimary-/device/headphones"));
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "disconnect");
+        backend.ack();
+        compare(backend.calls.length, 1);
+        mouseClick(child("bluetoothPrimary-/device/keyboard"));
+        compare(backend.calls[1].action, "connect");
+    }
+    function test_battery_beside_identity_zero_and_exceptional_status() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(e => Object.assign({}, e, e.connected ? {
+                    battery: 0
+                } : {}))
+        });
+        const name = child("wirelessNameLabel-/device/headphones");
+        const battery = child("bluetoothBattery-/device/headphones");
+        const primary = child("bluetoothPrimary-/device/headphones");
+        compare(battery.text, "· 0%");
+        verify(battery.visible);
+        compare(battery.parent, name.parent);
+        verify(battery.mapToItem(panel, 0, 0).x >= name.mapToItem(panel, name.width, 0).x + Style.smallSpacing);
+        verify(primary.mapToItem(panel, 0, 0).x >= battery.mapToItem(panel, battery.width, 0).x + 8);
+        compare(name.lineCount, 1);
+        verify(!name.truncated);
+        compare(child("wirelessCard-/device/headphones").height, 44);
+        compare(battery.mapToItem(panel, 0, battery.baselineOffset).y, name.mapToItem(panel, 0, name.baselineOffset).y);
+        compare(child("wirelessMetadata-/device/headphones").text, "");
+        verify(!child("bluetoothBattery-/device/keyboard").visible);
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(e => Object.assign({}, e, e.connected ? {
+                    blocked: true
+                } : {}))
+        });
+        compare(child("wirelessMetadata-/device/headphones").text, "Blocked");
+        verify(!primary.enabled);
+        backend.ready = false;
+        compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
+        verify(!battery.visible);
+    }
+    function test_saved_disclosure_inventory_spacing_and_reset() {
+        const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
+        const row = child("wirelessCard-/device/keyboard");
+        const connected = child("wirelessCard-/device/headphones");
+        const connectedY = connected.mapToItem(panel, 0, 0).y;
+        verify(actions.savedExpanded);
+        verify(row.visible);
+        compare(row.mapToItem(panel, 0, 0).y - saved.mapToItem(panel, 0, saved.height).y, 12);
+        mouseClick(saved);
+        verify(!actions.savedExpanded);
+        verify(!row.visible);
+        compare(connected.mapToItem(panel, 0, 0).y, connectedY);
+        compare(panel.dropdownSurface, null);
+        compare(backend.calls.length, 0);
+        mouseClick(saved);
+        verify(row.visible);
+        compare(backend.calls.length, 0);
+        actions.savedExpanded = false;
+        panel.reset();
+        verify(actions.savedExpanded);
+        verify(row.visible);
+        compare(backend.calls.length, 0);
+    }
+    function test_pair_and_device_pills_own_compact_paint_not_identity() {
+        const pair = child("bluetoothPair");
+        const primary = child("bluetoothPrimary-/device/headphones");
+        for (const command of [pair, primary]) {
+            compare(command.height, 32);
+            compare(command.background.height, 28);
+            verify(command.background.mapToItem(command, 0, 0).y >= 0);
+            verify(command.background.mapToItem(command, 0, command.background.height).y <= command.height);
+            compare(command.font.pixelSize, 14);
+        }
+        compare(primary.text, "Disconnect");
+        compare(child("bluetoothPrimary-/device/keyboard").text, "Connect");
+        verify(child("bluetoothPrimary-/device/keyboard").width < primary.width);
+        compare(child("wirelessMore-/device/headphones").width, 32);
+        compare(pair.parent.objectName, "bluetoothDevicesHeader");
+        mouseClick(child("wirelessEntry-/device/headphones"));
+        compare(backend.calls.length, 0);
+        mouseClick(pair);
+        verify(actions.showAvailable);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "scan");
+    }
+    function test_saved_collapse_preserves_confirmation_and_reorder_identity() {
+        const row = child("wirelessCard-/device/keyboard");
+        actions.ask("forget", row.entry, null, child("wirelessMore-/device/keyboard"));
+        actions.savedExpanded = false;
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.slice().reverse()
+        });
+        compare(child("wirelessCard-/device/keyboard"), row);
+        verify(row.visible);
+        compare(actions.confirmation.target, "/device/keyboard");
+        compare(backend.calls.length, 0);
+    }
+    function test_large_inventory_bounded_scroll_and_separate_targets() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.concat(Array.from({
+                length: 12
+            }, (_, index) => ({
+                        path: "/device/extra-" + index,
+                        adapter: "/adapter/one",
+                        name: "Device " + index,
+                        connected: true,
+                        saved: true,
+                        trusted: true,
+                        blocked: false
+                    })))
+        });
+        const inventory = child("bluetoothInventory");
+        verify(inventory.interactive);
+        compare(inventory.height, actions.maximumInventoryHeight);
+        verify(inventory.contentHeight > inventory.height);
+        for (let index = 0; index < 12; ++index) {
+            const more = child("wirelessMore-/device/extra-" + index);
+            compare(more.mapToItem(panel, more.width, 0).x, panel.width);
+        }
+        const last = child("bluetoothPrimary-/device/extra-11");
+        last.forceActiveFocus(Qt.TabFocusReason);
+        wait(40);
+        verify(last.mapToItem(inventory, 0, 0).y >= 0);
+        verify(last.mapToItem(inventory, 0, last.height).y <= inventory.height);
+        compare(backend.calls.length, 0);
+        verify(child("detailsAction").visible);
+    }
+    function test_observed_power_and_unknown() {
+        const power = child("wirelessPower");
+        compare(power.value, true);
+        mouseClick(power);
+        compare(backend.calls[0].action, "power");
+        compare(backend.calls[0].value, false);
+        compare(power.value, true);
+        backend.ack();
+        changeAdapter({
+            powered: false
+        });
+        compare(power.value, false);
+        verify(!child("bluetoothPrimary-/device/headphones").enabled);
+        changeAdapter({
+            powered: null
+        });
+        compare(power.value, null);
+        verify(child("switchUnknown", power).visible);
+        verify(!child("switchTrack", power).visible);
+        verify(!power.enabled);
+        backend.ready = false;
+        compare(power.value, null);
+        compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
+        compare(child("bluetoothStatus").text, "Unknown");
+        verify(!child("bluetoothPrimary-/device/headphones").enabled);
+    }
+    function test_primary_accessible_names_include_device_and_pending_state() {
+        const disconnect = child("bluetoothPrimary-/device/headphones");
+        const connect = child("bluetoothPrimary-/device/keyboard");
+        compare(disconnect.Accessible.name, "Disconnect " + child("wirelessEntry-/device/headphones").text);
+        compare(connect.Accessible.name, "Connect " + child("wirelessEntry-/device/keyboard").text);
+        mouseClick(connect);
+        compare(connect.text, "Working…");
+        verify(connect.Accessible.name.startsWith("Connect "));
+        compare(connect.Accessible.description, "Working… Operation pending");
+        verify(!connect.enabled);
+        compare(backend.calls.length, 1);
+    }
+    function test_busy_navigation_and_back_modality() {
+        backend.busy = true;
+        mouseClick(child("bluetoothPair"));
+        verify(actions.showAvailable);
+        compare(backend.calls.length, 0);
+        verify(child("detailsAction").enabled);
+        wait(20);
+        mouseClick(child("wirelessDiscoveryBack"));
+        verify(actions.overview);
+        verify(child("bluetoothPair").activeFocus);
+        verify(!child("bluetoothPair").visualFocus);
+        backend.busy = false;
+        mouseClick(child("bluetoothPair"));
+        compare(backend.calls.length, 1);
+        backend.discovering = true;
+        backend.ack();
+        wait(30);
+        mouseClick(child("wirelessDiscoveryBack"));
+        verify(!backend.discovering);
+        verify(backend.cancels > 0);
+        mouseClick(child("bluetoothPair"));
+        backend.ack();
+        verify(panel.handleEscape());
+        verify(actions.overview);
+        verify(child("bluetoothPair").visualFocus);
+    }
+    function test_confirmed_off_is_compact_unknown_is_not_off() {
+        const height = panel.implicitHeight;
+        changeAdapter({
+            powered: false
+        });
+        verify(!child("wirelessCard-/device/headphones").visible);
+        verify(!child("bluetoothPair").visible);
+        verify(child("bluetoothOverflow").visible);
+        verify(child("detailsAction").visible);
+        verify(child("wirelessPower").enabled);
+        verify(panel.implicitHeight < height);
+        compare(backend.calls.length, 0);
+        backend.ready = false;
+        verify(!actions.confirmedOff);
+        verify(child("wirelessCard-/device/headphones").visible);
+        compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
+        compare(child("bluetoothStatus").text, "Unknown");
+        backend.ready = true;
+        changeAdapter({
+            powered: true
+        });
+        verify(child("bluetoothPair").visible);
+        compare(backend.calls.length, 0);
+    }
+    function test_power_off_leaves_discovery_and_clears_prompt() {
+        pair();
+        const field = child("wirelessPassword");
+        field.text = "1234";
+        let cleared = false;
+        field.textChanged.connect(function () {
+            if (field.text === "")
+                cleared = true;
+        });
+        changeAdapter({
+            powered: false
+        });
+        verify(actions.overview);
+        verify(cleared);
+        compare(backend.prompt, null);
+        verify(!backend.discovering);
+        verify(child("bluetoothOverflow").activeFocus);
+        verify(child("detailsAction").visible);
+        verify(!child("bluetoothPair").visible);
+    }
+    function test_pin_identity_refresh_reorder_and_response() {
+        pair();
+        const row = child("wirelessCard-/device/nearby");
+        const field = child("wirelessPassword", row);
+        field.text = "1234";
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.concat([
+                {
+                    path: "/device/another",
+                    adapter: "/adapter/one",
+                    name: "Another device",
+                    connected: false,
+                    saved: false
+                }
+            ]).reverse()
+        });
+        wait(1);
+        compare(child("wirelessPassword", child("wirelessCard-/device/nearby")), field);
+        compare(child("wirelessPassword", child("wirelessCard-/device/another")).text, "");
+        compare(field.text, "1234");
+        backend.prompt = backend.promptFor("RequestPinCode", "replacement");
+        compare(field.text, "");
+        field.text = "5678";
+        mouseClick(child("wirelessRespond", row));
+        compare(backend.responses, 1);
+        compare(backend.lastResponse, "5678");
+        compare(field.text, "");
+    }
+    function test_confirmation_accept_and_cancel() {
+        pair("RequestConfirmation");
+        compare(child("wirelessCode").text, "123456");
+        verify(!child("wirelessPassword").visible);
+        mouseClick(child("wirelessRespond"));
+        compare(backend.lastResponse, true);
+        backend.prompt = backend.promptFor("RequestConfirmation", "second");
+        const cancels = backend.cancels;
+        mouseClick(child("wirelessCancelPrompt"));
+        compare(backend.cancels, cancels + 1);
+        compare(backend.prompt, null);
+    }
+    function test_back_clears_pin_and_advanced_single_clean_handoff() {
+        pair();
+        child("wirelessPassword").text = "1234";
+        mouseClick(child("wirelessDiscoveryBack"));
+        verify(actions.overview);
+        compare(backend.prompt, null);
+        verify(!backend.discovering);
+        verify(!child("bluetoothPair").visualFocus);
+        // Start another owned request and leave directly through Advanced.
+        mouseClick(child("bluetoothPair"));
+        backend.ack();
+        mouseClick(child("bluetoothPrimary-/device/nearby"));
+        backend.prompt = backend.promptFor("RequestPinCode");
+        const field = child("wirelessPassword");
+        field.text = "9999";
+        panel.actionRequested.connect(function () {
+            compare(field.text, "");
+        });
+        mouseClick(child("detailsAction"));
+        compare(fixture.handoffs, 1);
+        verify(fixture.cleanHandoff);
+        compare(backend.releases, 1);
+        panel.advanced();
+        compare(fixture.handoffs, 1);
+    }
+    function test_forget_requires_local_confirmation() {
+        const row = child("wirelessCard-/device/keyboard");
+        mouseClick(child("wirelessMore-/device/keyboard"));
+        wait(20);
+        mouseClick(child("wirelessForget-/device/keyboard"));
+        compare(backend.calls.length, 0);
+        compare(child("wirelessConfirmationText", row).text, "Forget device?");
+        wait(20);
+        mouseClick(child("wirelessCancelConfirmation", row));
+        compare(backend.calls.length, 0);
+        wait(20);
+        mouseClick(child("wirelessForget-/device/keyboard"));
+        wait(20);
+        mouseClick(child("wirelessConfirm", row));
+        compare(backend.calls[0].action, "forget");
+        compare(backend.calls[0].target, "/device/keyboard");
+    }
+    function test_forget_motion_keeps_confirmation_target_and_cancel_immediate() {
+        panel.animationsEnabled = true;
+        const row = child("wirelessCard-/device/keyboard");
+        const entry = actions.entries.find(entry => entry.path === "/device/keyboard");
+        const more = child("wirelessMore-/device/keyboard");
+        const motion = findChild(row, "wirelessConfirmationEntrance");
+        actions.ask("forget", entry, null, more);
+        compare(motion.amount, 0);
+        compare(backend.calls.length, 0);
+        tryVerify(() => motion.amount > 0 && motion.amount < 1);
+        tryCompare(motion, "amount", 1);
+        actions.cancelConfirmation();
+        compare(actions.confirmation, null);
+        verify(!findChild(row, "wirelessConfirm").visible);
+        compare(backend.calls.length, 0);
+        actions.ask("forget", entry, null, more);
+        findChild(row, "wirelessConfirm").clicked();
+        compare(backend.calls[0].action, "forget");
+        compare(backend.calls[0].target, entry.path);
+        panel.animationsEnabled = false;
+        compare(motion.amount, 1);
+    }
+    function test_loss_clears_secrets_data() {
+        return [
+            {
+                tag: "device",
+                loss: "device"
+            },
+            {
+                tag: "adapter",
+                loss: "adapter"
+            },
+            {
+                tag: "controller",
+                loss: "controller"
+            },
+            {
+                tag: "lease",
+                loss: "lease"
+            },
+            {
+                tag: "freshness",
+                loss: "freshness"
+            }
+        ];
+    }
+    function test_loss_clears_secrets(data) {
+        pair();
+        const field = child("wirelessPassword");
+        field.text = "1234";
+        if (data.loss === "device")
+            backend.snapshot = Object.assign({}, backend.snapshot, {
+                entries: backend.snapshot.entries.filter(e => e.path !== "/device/nearby")
+            });
+        else if (data.loss === "adapter")
+            backend.snapshot = {
+                adapters: [],
+                entries: []
+            };
+        else if (data.loss === "controller")
+            panel.controller = null;
+        else if (data.loss === "lease")
+            backend.lease = "other-owner";
+        else
+            backend.ready = false;
+        compare(actions.prompt, null);
+        compare(backend.responses, 0);
+        if (data.loss === "lease" || data.loss === "freshness")
+            compare(field.text, "");
+        if (data.loss === "controller")
+            compare(backend.lease, "");
+    }
+    function test_adapter_selection_preserved() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            adapters: backend.snapshot.adapters.concat([
+                {
+                    path: "/adapter/two",
+                    name: "Second adapter",
+                    powered: true
+                }
+            ])
+        });
+        panel.reset();
+        compare(actions.adapterPath, "/adapter/one");
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            adapters: backend.snapshot.adapters.slice().reverse()
+        });
+        compare(actions.adapterPath, "/adapter/one");
+        actions.adapterPath = "";
+        panel.reset();
+        compare(actions.adapterPath, "");
+        verify(child("wirelessAdapters").visible);
+        verify(!child("wirelessAdapters").background.visible);
+        compare(backend.calls.length, 0);
+    }
+    function test_geometry_data() {
+        return [
+            {
+                tag: "304",
+                width: 304,
+                enlarged: false
+            },
+            {
+                tag: "328",
+                width: 328,
+                enlarged: false
+            },
+            {
+                tag: "304-large",
+                width: 304,
+                enlarged: true
+            },
+            {
+                tag: "328-large",
+                width: 328,
+                enlarged: true
+            }
+        ];
+    }
+    function test_geometry(data) {
+        fixture.width = data.width + 32;
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(e => Object.assign({}, e, {
+                    name: "Very long Bluetooth device name with a verylongunbrokendevicenamefortesting"
+                }))
+        });
+        if (data.enlarged) {
+            child("wirelessNameLabel-/device/headphones").font.pixelSize = 23;
+            child("bluetoothPrimary-/device/headphones").font.pixelSize = 23;
+        }
+        wait(100);
+        compare(panel.width, data.width);
+        compare(panel.x, 16);
+        const row = child("wirelessCard-/device/headphones");
+        const name = child("wirelessNameLabel-/device/headphones");
+        const metadata = child("wirelessMetadata-/device/headphones");
+        const primary = child("bluetoothPrimary-/device/headphones");
+        const namePoint = name.mapToItem(panel, 0, 0);
+        compare(namePoint.x, 0);
+        verify(namePoint.x + name.width <= panel.width);
+        compare(name.lineCount, 1);
+        verify(name.truncated);
+        compare(child("wirelessEntry-/device/headphones").Accessible.name, name.text);
+        if (!data.enlarged)
+            compare(row.height, 44);
+        verify(name.height >= name.implicitHeight);
+        if (metadata.visible)
+            verify(metadata.mapToItem(panel, 0, 0).y >= namePoint.y + name.height, "name bottom " + (namePoint.y + name.height) + ", metadata top " + metadata.mapToItem(panel, 0, 0).y);
+        const primaryPoint = primary.mapToItem(panel, 0, 0);
+        const more = child("wirelessMore-/device/headphones");
+        verify(name.width >= row.availableWidth * 0.30);
+        verify(primaryPoint.x >= namePoint.x + name.width + 8);
+        verify(primaryPoint.x + primary.width <= more.mapToItem(panel, 0, 0).x - 8);
+        verify(more.mapToItem(panel, 0, 0).x >= namePoint.x + name.width + 8);
+        verify(more.mapToItem(panel, more.width, 0).x <= panel.width);
+        verify(primary.height >= 24);
+        if (!data.enlarged) {
+            compare(primary.font.pixelSize, 14);
+            verify(primary.height < 40);
+        }
+        compare(primary.label.mapToItem(primary, 0, 0).x, Style.popupDetailInset);
+        verify(primary.label.height >= primary.label.implicitHeight);
+        if (!data.enlarged)
+            compare(primary.label.lineCount, 1);
+        verify(primary.label.mapToItem(primary, primary.label.width, 0).x <= primary.width - Style.popupDetailInset);
+        compare(row.background.color.a, 0);
+        compare(panel.popupRadius, Style.popupOuterRadius);
+        panel.cornerScale = 0;
+        compare(panel.popupRadius, 0);
+        compare(primary.background.radius, 0);
+    }
+    function test_compact_primary_keyboard_data() {
+        return [
+            {
+                tag: "enter",
+                key: Qt.Key_Return
+            },
+            {
+                tag: "keypad-enter",
+                key: Qt.Key_Enter
+            },
+            {
+                tag: "space",
+                key: Qt.Key_Space
+            }
+        ];
+    }
+    function test_compact_primary_keyboard(data) {
+        compare(backend.calls.length, 0);
+        const primary = child("bluetoothPrimary-/device/headphones");
+        mouseMove(suite, suite.width - 1, suite.height - 1);
+        wait(20);
+        verify(primary.background.color.a > 0);
+        primary.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(data.key);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "disconnect");
+        verify(panel.handleEscape());
+        wait(30);
+        verify(primary.activeFocus);
+        verify(primary.visualFocus);
+    }
+    function test_connected_unsaved_has_inline_disconnect() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(e => Object.assign({}, e, e.connected ? {
+                    saved: false
+                } : {}))
+        });
+        verify(child("bluetoothPrimary-/device/headphones").visible);
+        compare(backend.calls.length, 0);
+        const primary = child("bluetoothPrimary-/device/headphones");
+        compare(primary.text, "Disconnect");
+        mouseClick(primary);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].target, "/device/headphones");
+        compare(backend.calls[0].action, "disconnect");
+    }
+    function test_primary_resolves_fresh_state_before_dispatch() {
+        const row = child("wirelessCard-/device/keyboard");
+        const stale = row.entry;
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(e => e.path === stale.path ? Object.assign({}, e, {
+                    connected: true
+                }) : e)
+        });
+        row.entry = stale;
+        row.activate();
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "disconnect");
+        compare(backend.calls[0].target, stale.path);
+        row.activate();
+        compare(backend.calls.length, 1);
+    }
+    function test_unknown_disables_writes_without_stale_status() {
+        backend.ready = false;
+        compare(child("bluetoothStatus").text, "Unknown");
+        for (const path of ["/device/headphones", "/device/keyboard"]) {
+            compare(child("wirelessMetadata-" + path).text, "Unknown");
+            verify(!child("bluetoothPrimary-" + path).enabled);
+            verify(!child("bluetoothPrimary-" + path).visible);
+            mouseClick(child("bluetoothPrimary-" + path));
+        }
+        verify(!child("wirelessPower").enabled);
+        mouseClick(child("bluetoothPair"));
+        verify(actions.showAvailable);
+        verify(!child("bluetoothRefresh").enabled);
+        compare(backend.calls.length, 0);
+    }
+    function test_unknown_power_blocks_secondary_mutations() {
+        changeAdapter({
+            powered: null
+        });
+        mouseClick(child("wirelessMore-/device/keyboard"));
+        verify(!child("wirelessTrust-/device/keyboard").enabled);
+        verify(!child("wirelessForget-/device/keyboard").enabled);
+        mouseClick(child("wirelessTrust-/device/keyboard"));
+        compare(actions.confirmation, null);
+        compare(backend.calls.length, 0);
+    }
+    function test_prompt_cancel_restores_visible_inline_pair() {
+        pair();
+        const field = child("wirelessPassword");
+        field.text = "1234";
+        verify(panel.handleEscape());
+        wait(40);
+        compare(field.text, "");
+        const primary = child("bluetoothPrimary-/device/nearby");
+        verify(primary.visible);
+        verify(primary.activeFocus);
+        verify(primary.visualFocus);
+    }
+    function test_trust_remains_secondary_and_confirmed() {
+        mouseClick(child("wirelessMore-/device/keyboard"));
+        mouseClick(child("wirelessTrust-/device/keyboard"));
+        compare(backend.calls.length, 0);
+        compare(child("wirelessConfirmationText", child("wirelessCard-/device/keyboard")).text, "Remove trust?");
+        mouseClick(child("wirelessConfirm", child("wirelessCard-/device/keyboard")));
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "trust");
+        compare(backend.calls[0].target, "/device/keyboard");
+        compare(backend.calls[0].value, false);
+    }
+    function test_discovery_refresh_attaches_to_list_and_back_restores_pair() {
+        mouseClick(child("bluetoothPair"));
+        backend.ack();
+        const refresh = child("bluetoothRefresh");
+        const row = child("wirelessCard-/device/nearby");
+        verify(refresh.mapToItem(panel, 0, refresh.height).y <= row.mapToItem(panel, 0, 0).y);
+        mouseClick(refresh);
+        compare(backend.calls.length, 2);
+        compare(backend.calls[1].action, "scan");
+        mouseClick(child("wirelessDiscoveryBack"));
+        verify(child("bluetoothPair").activeFocus);
+        verify(!child("bluetoothPair").visualFocus);
+    }
+    function test_footer_grouping_data() {
+        return test_geometry_data();
+    }
+    function test_footer_grouping(data) {
+        fixture.width = data.width + 32;
+        const pair = child("bluetoothPair");
+        const advanced = child("detailsAction");
+        if (data.enlarged) {
+            pair.font.pixelSize = 20;
+            advanced.font.pixelSize = 18;
+        }
+        wait(60);
+        verify(panel.dropdownSurface !== null);
+        compare(pair.mapToItem(panel, pair.width, 0).x, panel.width);
+        verify(pair.mapToItem(panel, 0, pair.height).y <= child("wirelessCard-/device/headphones").mapToItem(panel, 0, 0).y);
+        verify(advanced.width > 0);
+        compare(pair.text, "Pair device");
+        compare(advanced.text, "Bluetooth settings");
+        verify(pair.width < panel.width);
+        verify(pair.height >= 32);
+        compare(pair.label.lineCount, 1);
+        compare(pair.label.mapToItem(pair, 0, 0).x, Style.popupDetailInset);
+        if (!data.enlarged)
+            compare(pair.font.pixelSize, 14);
+        mouseMove(suite, suite.width - 1, suite.height - 1);
+        wait(20);
+        verify(pair.background.color.a > 0);
+        compare(advanced.background.color.a, 0);
+        verify(advanced.height >= Style.popupCommandHeight);
+        panel.cornerScale = 0;
+        compare(pair.background.radius, 0);
+        compare(advanced.background.radius, 0);
+    }
+    function test_pair_command_keyboard_data() {
+        return [
+            {
+                tag: "return",
+                key: Qt.Key_Return
+            },
+            {
+                tag: "enter",
+                key: Qt.Key_Enter
+            },
+            {
+                tag: "space",
+                key: Qt.Key_Space
+            }
+        ];
+    }
+    function test_pair_command_keyboard(data) {
+        const pair = child("bluetoothPair");
+        pair.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(data.key);
+        verify(actions.showAvailable);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "scan");
+        compare(backend.calls[0].target, "/adapter/one");
+        verify(child("wirelessDiscoveryBack").visualFocus);
+    }
+    function test_controller_null_advanced_fallback() {
+        panel.controller = null;
+        const advanced = child("detailsAction");
+        verify(advanced.visible);
+        verify(panel.dropdownSurface !== null);
+        mouseClick(advanced);
+        compare(fixture.handoffs, 1);
+    }
+    function test_pairing_preserves_full_width_inline_prompt() {
+        pair();
+        const row = child("wirelessCard-/device/nearby");
+        const name = child("wirelessNameLabel-/device/nearby");
+        const field = child("wirelessPassword", row);
+        verify(!child("bluetoothPrimary-/device/nearby").visible);
+        compare(field.mapToItem(row, 0, 0).x, 0);
+        compare(field.width, row.width);
+        verify(field.mapToItem(row, 0, 0).y > name.mapToItem(row, 0, name.height).y);
+    }
+}

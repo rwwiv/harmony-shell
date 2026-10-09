@@ -1,0 +1,14 @@
+.pragma library
+.import "PanelStyle.js" as Style
+
+function defaults() {
+    return Object.freeze({
+        surface: Object.freeze({color: String(Style.popupBase), opacity: Style.popupSurfaceOpacity}),
+        list: Object.freeze({color: "#2A2725", opacity: 0.60}),
+        button: Object.freeze({normal: "#34312E", hover: "#3D4042", focus: "#413D39", pressed: "#1C1917", disabled: "#2A2725", opacity: 1}),
+        text: Object.freeze({foreground: "#D1D4D1", secondary: "#A9ADA7", disabled: "#888F94", error: "#DE6E7C"}),
+        accent: Object.freeze({enabled: true, color: "#B77E64", foreground: "#1C1917"}),
+        edge: Object.freeze({color: "#b4bdc3", opacity: 0.10}),
+        shadow: Object.freeze({color: "#000000", opacity: 0.10})
+    });
+}

@@ -1,0 +1,1036 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtTest
+import ".."
+import "../components"
+
+TestCase {
+    id: test
+    name: "NetworkPanel"
+    width: 400
+    height: 1800
+    visible: true
+    when: windowShown
+    property var fixture
+    property var panel
+    property var backend
+    property var handoffState
+    Connections {
+        target: test.panel
+        function onActionRequested() {
+            test.handoffState = {
+                surface: test.panel.dropdownSurface,
+                opened: test.panel.overflowMenu.opened,
+                secret: test.item("passwordField").text,
+                lease: test.backend.lease,
+                context: test.panel.actions.connectionContext,
+                active: test.panel.actions.opened,
+                queued: test.panel.actions.queued,
+                scanOwned: test.panel.actions.scanOwned
+            };
+        }
+    }
+    SignalSpy {
+        id: externalSpy
+        target: test.panel
+        signalName: "actionRequested"
+    }
+    Component {
+        id: sample
+        NetworkPanelFixture {}
+    }
+    Component {
+        id: standaloneActions
+        NetworkActions {
+            controller: test.backend
+            preferredInterface: "wlan1"
+        }
+    }
+    Component {
+        id: boundedHost
+        PanelPopupFrame {
+            width: 360
+            height: 240
+            contentComponent: Component {
+                NetworkMenu {
+                    controller: test.backend
+                    networkState: test.panel ? test.panel.networkState : ({
+                            connections: []
+                        })
+                }
+            }
+        }
+    }
+    function init() {
+        failOnWarning(/TypeError|Binding loop detected/);
+        fixture = createTemporaryObject(sample, test);
+        verify(fixture);
+        panel = fixture.panel;
+        backend = fixture.backend;
+        panel.reset();
+        externalSpy.clear();
+        handoffState = null;
+        wait(20);
+    }
+    function cleanup() {
+        panel.closed();
+    }
+    function namedItems(parent, name) {
+        let result = [];
+        for (const child of parent.children) {
+            if (child.objectName === name)
+                result.push(child);
+            result = result.concat(namedItems(child, name));
+        }
+        return result;
+    }
+    function item(name) {
+        const result = findChild(panel, name);
+        verify(result, name);
+        return result;
+    }
+    function row(path) {
+        const result = namedItems(panel, "nearbyRow").find(row => row.entry && row.entry.path === path);
+        verify(result, path);
+        return result;
+    }
+    function settingsCommand() {
+        verify(panel.overflowMenu);
+        if (!panel.overflowMenu.opened)
+            mouseClick(item("networkOverflow"));
+        tryVerify(() => !!panel.dropdownSurface);
+        const command = findChild(panel, "advancedAction") || findChild(panel.dropdownSurface.parent, "advancedAction");
+        verify(command, "Network settings dropdown command");
+        verify(command.visible && command.enabled);
+        return command;
+    }
+    function addSecondAdapter() {
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters.push({
+            path: "/adapter/two",
+            name: "wlan1",
+            powered: false
+        });
+        snapshot.entries.push({
+            path: "/network/second",
+            known: "",
+            adapter: "/adapter/two",
+            name: "Second network",
+            security: "open",
+            available: true
+        });
+        backend.snapshot = snapshot;
+        wait(20);
+    }
+    function activateAdapter(path) {
+        panel.actions.selectPickerAdapter(path);
+        wait(20);
+    }
+    function picker() {
+        panel.chooseNetwork();
+        backend.ack();
+        wait(20);
+        backend.calls = [];
+    }
+    function connectPrompt(id) {
+        if (!panel.picking)
+            picker();
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[1].security = "psk";
+        backend.snapshot = snapshot;
+        panel.actions.connectEntry("/network/guest");
+        backend.prompt = backend.promptFor(id || "password", "Guest");
+    }
+    function test_overview_and_first_adapter_stable_without_scanning() {
+        compare(panel.actions.page, "overview");
+        compare(namedItems(panel, "nearbyEntry").length, 0);
+        compare(backend.calls.length, 0);
+        verify(!findChild(panel, "adapterChoice"));
+        addSecondAdapter();
+        panel.preferredInterface = "wlan1";
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters.reverse();
+        backend.snapshot = snapshot;
+        compare(panel.actions.adapterPath, "/adapter/one");
+        compare(item("wifiPower").interfaceName, "wlan0");
+        verify(settingsCommand().enabled);
+        compare(backend.calls.length, 0);
+        panel.reset();
+        compare(panel.actions.adapterPath, "/adapter/one");
+        snapshot.adapters = snapshot.adapters.filter(a => a.path !== "/adapter/one");
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        tryCompare(panel.actions, "adapterPath", "/adapter/two");
+        verify(!item("wifiConnection").visible);
+        compare(item("wifiState").text, "wlan1 · Off");
+        compare(backend.calls.length, 0);
+    }
+    function test_task_and_prompt_motion_keeps_immediate_cancellation() {
+        panel.closed();
+        const frame = createTemporaryObject(boundedHost, test);
+        const menu = frame.menu;
+        menu.reset();
+        const task = findChild(frame, "taskEntrance");
+        menu.chooseNetwork();
+        verify(menu.picking);
+        compare(task.amount, 0);
+        compare(backend.calls[backend.calls.length - 1].action, "scan");
+        tryVerify(() => task.amount > 0 && task.amount < 1);
+        tryCompare(task, "amount", 1);
+        menu.closed();
+        panel.reset();
+        panel.animationsEnabled = true;
+        connectPrompt("motion-password");
+        const entrance = item("credentialEntrance");
+        const password = item("passwordField");
+        compare(entrance.amount, 0);
+        password.text = "fixture-secret";
+        tryVerify(() => entrance.amount > 0 && entrance.amount < 1);
+        panel.actions.cancel();
+        compare(password.text, "");
+        verify(!item("credentials").visible);
+        panel.animationsEnabled = false;
+        compare(entrance.amount, 1);
+    }
+    function test_only_quick_connection_tasks_are_present() {
+        for (const name of ["peerTabs", "peerChoice", "nearbyTab", "savedTab", "savedEntry", "forgetAction", "manualAction", "ssidField", "securityChoice", "adapterChoice", "confirmHidden", "connectionDetails", "connectionSummary"])
+            verify(!findChild(panel, name), name);
+        compare(namedItems(panel, "passwordField").length, 1);
+        compare(namedItems(panel, "connectionCard").filter(card => card.visible).length, 1);
+        verify(item("wifiConnection").visible);
+        verify(!item("backAction").visible);
+        verify(item("networkOverflow").visible);
+        compare(item("chooseNetworkAction").text, "Choose network");
+        compare(settingsCommand().text, "Network settings");
+    }
+    function test_initial_adapter_is_inventory_first_not_preferred_or_sorted() {
+        addSecondAdapter();
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters[0].name = "wlan9";
+        backend.snapshot = snapshot;
+        panel.closed();
+        const actions = createTemporaryObject(standaloneActions, test);
+        actions.open();
+        compare(actions.adapterPath, "/adapter/one");
+        compare(actions.adapter.name, "wlan9");
+        compare(backend.calls.length, 0);
+        actions.close();
+    }
+    function test_details_format_unknown_off_disconnected_and_stale_readings() {
+        const wifi = item("wifiConnection");
+        function properties(group) {
+            const values = namedItems(group, "propertyValue");
+            return values.filter(value => value.visible).map(value => value.text);
+        }
+        compare(properties(item("connectionCard")), ["192.0.2.10/24", "1000 Mb/s"]);
+        compare(properties(wifi), ["198.51.100.8/24", "82%", "5.18 GHz", "866.7 Mb/s", "780 Mb/s"]);
+        compare(namedItems(item("connectionCard"), "propertyLabel").filter(label => label.visible).map(label => label.text), ["IPv4", "Link speed"]);
+        compare(namedItems(wifi, "propertyLabel").filter(label => label.visible).map(label => label.text), ["IPv4", "Signal", "Frequency", "Tx link rate", "Rx link rate"]);
+        verify(namedItems(panel, "propertyLabel").every(label => label.text !== "Interface"));
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections[1].signal = null;
+        state.connections[1].frequencyMHz = null;
+        state.connections[1].txBitrateMbps = null;
+        state.connections[1].rxBitrateMbps = null;
+        state.connections[1].ipv4 = [];
+        panel.networkState = state;
+        compare(properties(wifi), ["No IPv4", "Unknown", "Unknown", "Unknown", "Unknown"]);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters[0].connected = false;
+        backend.snapshot = snapshot;
+        verify(!wifi.visible);
+        compare(item("wifiState").text, "wlan0 · Disconnected");
+        snapshot.adapters[0].powered = false;
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        verify(!wifi.visible);
+        compare(item("wifiState").text, "wlan0 · Off");
+        compare(item("networkStatus").text, "1 connection");
+        snapshot.adapters[0].powered = true;
+        snapshot.adapters[0].connected = true;
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        state.available = false;
+        panel.networkState = JSON.parse(JSON.stringify(state));
+        verify(!wifi.visible);
+        compare(item("wifiState").text, "Unknown");
+        state.connections = [];
+        panel.networkState = JSON.parse(JSON.stringify(state));
+        verify(!wifi.visible);
+        compare(item("wifiState").text, "Unknown");
+        backend.ready = false;
+        compare(item("wifiState").text, "Unknown");
+        compare(backend.calls.length, 0);
+    }
+    function test_removed_adapter_cancels_prompt_and_queue_without_fallback_scan() {
+        addSecondAdapter();
+        connectPrompt("removal");
+        item("passwordField").text = "synthetic-only";
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters = snapshot.adapters.slice(1);
+        backend.snapshot = snapshot;
+        tryCompare(panel.actions, "adapterPath", "/adapter/two");
+        verify(!panel.actions.connectionContext);
+        verify(!backend.prompt);
+        compare(item("passwordField").text, "");
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 1);
+        compare(panel.actions.page, "nearby");
+        panel.back();
+        verify(!item("wifiConnection").visible);
+        compare(item("wifiPower").interfaceName, "wlan1");
+    }
+    function test_removed_adapter_drops_scan_queued_connect_before_ack() {
+        addSecondAdapter();
+        panel.chooseNetwork();
+        panel.actions.connectEntry("/network/guest");
+        verify(panel.actions.queued);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters = snapshot.adapters.slice(1);
+        snapshot.adapters[0].powered = true;
+        backend.snapshot = snapshot;
+        tryCompare(panel.actions, "adapterPath", "/adapter/two");
+        verify(!panel.actions.queued);
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 1);
+        verify(!panel.actions.scanOwned);
+    }
+    function test_controller_removal_clears_prompt_and_never_uses_another_connection() {
+        connectPrompt("controller-loss");
+        item("passwordField").text = "synthetic-only";
+        panel.controller = null;
+        wait(20);
+        compare(item("passwordField").text, "");
+        verify(!panel.actions.prompt);
+        compare(backend.lease, "");
+        panel.back();
+        verify(!item("wifiConnection").visible);
+        verify(settingsCommand().enabled);
+    }
+    function test_back_clears_inline_secret_without_releasing_foreign_work() {
+        connectPrompt("back");
+        tryVerify(() => item("passwordField").activeFocus);
+        item("passwordField").text = "synthetic-only";
+        wait(20);
+        mouseClick(item("backAction"));
+        compare(panel.actions.page, "overview");
+        compare(item("passwordField").text, "");
+        verify(!backend.prompt);
+        verify(!panel.actions.connectionContext);
+        backend.ack();
+        panel.chooseNetwork();
+        backend.lease = "foreign-owner";
+        const cancels = backend.cancels;
+        panel.back();
+        compare(backend.cancels, cancels);
+        compare(backend.lease, "foreign-owner");
+    }
+    function test_plain_current_row_and_entry_focus_use_shared_palette() {
+        picker();
+        const current = row("/network/studio").command;
+        const entry = row("/network/guest").command;
+        current.animationsEnabled = false;
+        entry.animationsEnabled = false;
+        mouseMove(test, 399, 1799);
+        verify(current.enabled);
+        compare(current.background.color.a, 0);
+        compare(entry.background.color.a, 0);
+        entry.forceActiveFocus(Qt.TabFocusReason);
+        fuzzyCompare(entry.background.color.a, 0.03, 0.001);
+        compare(entry.textColor, PopupStyle.quietHoverText);
+        const original = PopupStyle.palette;
+        PopupStyle.palette = Object.assign({}, original, {
+            button: Object.assign({}, original.button, {
+                focus: "#334455"
+            })
+        });
+        compare(entry.background.color, PopupStyle.quietFocus);
+        PopupStyle.palette = original;
+        compare(backend.calls.length, 0);
+    }
+    function test_all_physical_summaries_and_family_primary_are_truthful() {
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections[0].primaryFamilies = [4];
+        state.connections[1].primaryFamilies = [6];
+        state.connections[0].ipv4.push("192.0.2.11/24");
+        panel.networkState = state;
+        const cards = namedItems(panel, "connectionCard");
+        compare(cards.length, 1);
+        verify(cards.every(card => card.visible));
+        compare(cards[0].primaryLabel, "Primary IPv4");
+        compare(item("wifiPrimaryBadge").text, "Primary IPv6");
+        compare(cards[0].addresses, "192.0.2.10/24, 192.0.2.11/24");
+        compare(findChild(item("wifiConnection"), "connectionSummaryText").text, "Studio");
+        state.connections[1].primaryFamilies = [];
+        panel.networkState = JSON.parse(JSON.stringify(state));
+        compare(cards[0].primaryLabel, "Primary");
+        compare(item("wifiPrimaryBadge").text, "");
+        compare(backend.calls.length, 0);
+    }
+    function test_summary_copy_focus_and_selection_survive_inventory_refresh() {
+        const card = namedItems(panel, "connectionCard")[0];
+        const text = namedItems(card, "propertyValue")[0];
+        compare(text.textFormat, TextEdit.PlainText);
+        verify(text.readOnly && text.selectByMouse && text.selectByKeyboard);
+        text.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_A, Qt.ControlModifier);
+        const selected = text.selectedText;
+        compare(selected, card.addresses);
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections[1].signal = 66;
+        state.connections.push({
+            kind: "ethernet",
+            interface: "enp2s0",
+            ipv4: []
+        });
+        panel.networkState = state;
+        wait(20);
+        compare(namedItems(panel, "connectionCard")[0], card);
+        compare(text.selectedText, selected);
+        verify(text.activeFocus);
+        keyClick(Qt.Key_Menu);
+        verify(text.standaloneContextMenu);
+        verify(findChild(text.standaloneContextMenu.contentItem, "copyTextAction").enabled);
+        text.standaloneContextMenu.close();
+    }
+    function test_flat_left_edges_hit_targets_and_task_gaps() {
+        const summary = namedItems(item("connectionCard"), "propertyLabel")[0];
+        const footer = item("networkFooter");
+        fuzzyCompare(summary.mapToItem(panel, 0, 0).x, 0, 0.1);
+        fuzzyCompare(footer.mapToItem(panel, 0, 0).x, 0, 0.1);
+        const choose = item("chooseNetworkAction");
+        fuzzyCompare(footer.mapToItem(panel, 0, 0).y - choose.mapToItem(panel, 0, choose.height).y, 0, 0.5);
+        compare(choose.height, 40);
+        verify(choose.width < panel.width);
+        verify(choose.flat);
+        compare(item("wifiPower").width, 44);
+        compare(item("wifiPower").height, 44);
+        const overflow = item("networkOverflow");
+        compare(overflow.width, 32);
+        compare(overflow.height, 32);
+        const position = overflow.mapToItem(panel, 0, 0);
+        fuzzyCompare(position.x + overflow.width, panel.width, 0.1);
+        verify(position.y >= 0 && position.y + overflow.height <= 44);
+        const settings = settingsCommand();
+        compare(settings.height, 40, "Settings command width: " + settings.width);
+        verify(settings.flat);
+        verify(settings.mapToItem(panel, 0, 0).y < summary.mapToItem(panel, 0, 0).y);
+        compare(item("networkFooter").spacing, 0);
+        verify(!findChild(panel, "connectionSection"));
+        verify(!findChild(panel, "wifiSection"));
+    }
+    function test_flat_commands_use_surface_inset_and_wrapped_labels_stay_inside() {
+        fixture.width = 292;
+        const command = settingsCommand();
+        command.text = "Advanced network management";
+        command.font.pixelSize = 22;
+        wait(20);
+        const label = command.label;
+        const point = label.mapToItem(command, 0, 0);
+        compare(point.x, 0);
+        compare(label.mapToItem(panel.dropdownSurface, 0, 0).x, 16);
+        verify(point.y >= 6);
+        verify(point.x + label.width <= command.width + 0.1);
+        verify(point.y + label.height <= command.height - 6 + 0.1);
+        verify(label.mapToItem(command.background, 0, 0).y >= 2);
+        verify(label.mapToItem(command.background, 0, label.height).y <= command.background.height - 2);
+        compare(label.horizontalAlignment, Text.AlignLeft);
+        panel.closeDropdown();
+        picker();
+        const entry = row("/network/guest").command;
+        compare(findChild(entry, "actionLabel").horizontalAlignment, Text.AlignLeft);
+        compare(backend.calls.length, 0);
+    }
+    function test_ssid_text_aligns_with_heading_status_and_details() {
+        const wifi = item("wifiConnection");
+        const ssid = findChild(wifi, "connectionSummaryText");
+        const heading = item("wifiHeading");
+        wait(20);
+        const leading = heading.mapToItem(panel, heading.leftPadding, 0).x;
+        compare(leading, 0);
+        compare(ssid.font.pixelSize, heading.font.pixelSize);
+        compare(ssid.font.weight, Font.Normal);
+        compare(heading.font.weight, Font.DemiBold);
+        verify(heading.font.weight > ssid.font.weight);
+        const ethernetHeading = findChild(item("connectionCard"), "connectionHeading");
+        verify(ethernetHeading.visible);
+        compare(ethernetHeading.text, "Ethernet");
+        compare(ethernetHeading.font.pixelSize, heading.font.pixelSize);
+        compare(ethernetHeading.font.weight, heading.font.weight);
+        compare(ethernetHeading.mapToItem(panel, ethernetHeading.leftPadding, 0).x, leading);
+        compare(ssid.textFormat, TextEdit.PlainText);
+        compare(ssid.background, null);
+        verify(ssid.readOnly && ssid.selectByMouse && ssid.selectByKeyboard);
+        compare(ssid.mapToItem(panel, ssid.positionToRectangle(0).x, 0).x, leading);
+        verify(!findChild(wifi, "connectionStatus").visible);
+        for (const label of namedItems(wifi, "propertyLabel"))
+            compare(label.mapToItem(panel, label.positionToRectangle(0).x, 0).x, leading);
+        ssid.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_A, Qt.ControlModifier);
+        compare(ssid.selectedText, panel.wifiConnection.ssid);
+        keyClick(Qt.Key_X);
+        compare(ssid.text, panel.wifiConnection.ssid);
+        compare(backend.calls.length, 0);
+    }
+    function test_failed_wireless_observation_hides_details_and_keeps_settings_available() {
+        backend.ready = false;
+        verify(!item("wifiPower").enabled);
+        compare(item("wifiPower").Accessible.description, "Unknown");
+        verify(item("switchUnknown").visible);
+        verify(!item("switchTrack").visible);
+        compare(panel.connections.length, 2);
+        verify(!item("wifiConnection").visible);
+        compare(item("wifiState").text, "Unknown");
+        compare(item("networkStatus").text, "Unknown");
+        verify(settingsCommand().enabled);
+        addSecondAdapter();
+        compare(panel.actions.adapterPath, "/adapter/one");
+        compare(backend.calls.length, 0);
+    }
+    function test_no_adapter_and_no_networks_keep_advanced_available() {
+        backend.snapshot = {
+            adapters: [],
+            entries: []
+        };
+        panel.networkState = {
+            available: false,
+            connections: []
+        };
+        wait(20);
+        verify(!findChild(panel, "adapterChoice"));
+        verify(!item("wifiPower").enabled);
+        compare(item("wifiPower").Accessible.description, "Unknown");
+        verify(settingsCommand().enabled);
+        compare(item("networkStatus").text, "Unknown");
+        compare(backend.calls.length, 0);
+    }
+    function test_failed_observations_clear_details_and_recover_without_dispatch_data() {
+        return [
+            {
+                tag: "network observer",
+                observer: true,
+                wireless: false
+            },
+            {
+                tag: "wireless observer",
+                observer: false,
+                wireless: true
+            },
+            {
+                tag: "both observers",
+                observer: true,
+                wireless: true
+            }
+        ];
+    }
+    function test_failed_observations_clear_details_and_recover_without_dispatch(data) {
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections[0].primaryFamilies = [];
+        state.connections[1].primaryFamilies = [4, 6];
+        state.primaryInterface = "wlan0";
+        state.kind = "wifi";
+        panel.networkState = state;
+        const wifi = item("wifiConnection");
+        const ssid = findChild(wifi, "connectionSummaryText");
+        ssid.selectAll();
+        compare(ssid.selectedText, "Studio");
+        verify(item("wifiPrimaryBadge").visible);
+        if (data.observer)
+            panel.networkState = Object.assign({}, state, {
+                available: false
+            });
+        if (data.wireless)
+            backend.ready = false;
+        wait(20);
+        compare(item("networkStatus").text, "Unknown");
+        compare(item("wifiState").text, "Unknown");
+        verify(!wifi.visible);
+        verify(!item("wifiPrimaryBadge").visible);
+        verify(ssid.selectedText !== "Studio");
+        verify(namedItems(wifi, "propertyValue").every(value => !value.visible));
+        if (data.observer) {
+            const ethernet = item("connectionCard");
+            verify(findChild(ethernet, "connectionStatus").visible);
+            compare(findChild(ethernet, "connectionStatus").text, "Unknown");
+            verify(namedItems(ethernet, "propertyValue").every(value => !value.visible && value.text === "Unknown"));
+            verify(!findChild(ethernet, "primaryBadge").visible);
+        }
+        verify(item("chooseNetworkAction").enabled);
+        verify(settingsCommand().enabled);
+        compare(backend.calls.length, 0);
+        panel.networkState = state;
+        backend.ready = true;
+        wait(20);
+        verify(wifi.visible);
+        compare(ssid.text, "Studio");
+        verify(!findChild(wifi, "connectionStatus").visible);
+        compare(item("networkStatus").text, "2 connections");
+        compare(item("wifiPrimaryBadge").text, "Primary");
+        compare(namedItems(wifi, "propertyValue").filter(value => value.visible).map(value => value.text), ["198.51.100.8/24", "82%", "5.18 GHz", "866.7 Mb/s", "780 Mb/s"]);
+        compare(backend.calls.length, 0);
+        compare(externalSpy.count, 0);
+    }
+    function test_failed_wireless_picker_hides_retained_entries_and_never_dispatches() {
+        backend.ready = false;
+        panel.chooseNetwork();
+        wait(20);
+        verify(!item("nearbyContent").visible);
+        verify(!item("refreshAction").enabled);
+        panel.actions.power("/adapter/one");
+        panel.actions.connectEntry("/network/guest");
+        panel.actions.scan();
+        compare(backend.calls.length, 0);
+        backend.ready = true;
+        wait(20);
+        verify(item("nearbyContent").visible);
+        verify(item("refreshAction").enabled);
+        compare(backend.calls.length, 0);
+        panel.back();
+        compare(backend.calls.length, 0);
+    }
+    function test_power_is_targeted_and_thumb_waits_for_observation() {
+        addSecondAdapter();
+        activateAdapter("/adapter/two");
+        const power = item("wifiPower");
+        compare(power.Accessible.description, "Off");
+        power.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].target, "/adapter/two");
+        compare(backend.calls[0].value, true);
+        verify(!power.checked);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters[1].powered = true;
+        backend.snapshot = snapshot;
+        backend.ack();
+        verify(power.checked);
+    }
+    function test_power_revalidates_target_and_lease() {
+        panel.actions.power("/adapter/removed");
+        backend.lease = "other-owner";
+        panel.actions.power("/adapter/one");
+        compare(backend.calls.length, 0);
+    }
+    function test_explicit_scan_queue_waits_for_ack_once() {
+        mouseClick(item("chooseNetworkAction"));
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "scan");
+        panel.actions.connectEntry("/network/guest");
+        verify(panel.actions.queued);
+        compare(backend.calls.length, 1);
+        backend.ack();
+        tryCompare(backend, "requestId", 2);
+        compare(backend.calls[1].action, "connect");
+        compare(panel.actions.connectionContext.requestId, backend.requestId);
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 2);
+    }
+    function test_immediate_dispatch_saved_in_range_and_empty_scan_label() {
+        picker();
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].connected = false;
+        backend.snapshot = snapshot;
+        wait(20);
+        mouseClick(row("/network/studio").command);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "connect");
+        compare(backend.calls[0].target, "/network/studio");
+        backend.ack();
+        backend.snapshot = {
+            adapters: snapshot.adapters,
+            entries: []
+        };
+        wait(20);
+        compare(item("refreshAction").text, "Refresh");
+        verify(item("refreshAction").enabled);
+    }
+    function test_scan_timeout_reports_local_retry_without_extra_dispatch() {
+        panel.actions.scanTimeoutMs = 10;
+        panel.chooseNetwork();
+        tryVerify(() => panel.actions.localError.length > 0);
+        verify(!panel.actions.scanOwned);
+        compare(backend.calls.length, 1);
+    }
+    function test_queue_cancelled_by_adapter_change_navigation_and_target_loss() {
+        picker();
+        addSecondAdapter();
+        panel.actions.scan();
+        panel.actions.connectEntry("/network/guest");
+        activateAdapter("/adapter/two");
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 1);
+        activateAdapter("/adapter/one");
+        panel.actions.scan();
+        panel.actions.connectEntry("/network/guest");
+        panel.actions.navigate("saved");
+        backend.ack();
+        compare(backend.calls.length, 2);
+        panel.actions.navigate("nearby");
+        panel.actions.connectEntry("/network/guest");
+        backend.snapshot = {
+            adapters: backend.snapshot.adapters,
+            entries: []
+        };
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 3);
+    }
+    function test_inline_prompt_tracks_identity_through_refresh_reorder_and_insertion() {
+        connectPrompt("inline");
+        const field = item("passwordField");
+        tryVerify(() => field.activeFocus);
+        wait(20);
+        const entry = row("/network/guest");
+        compare(panel.credentialHost, entry.credentialSlot);
+        compare(entry.command.background.height, entry.command.height - 8);
+        verify(field.mapToItem(entry, 0, 0).y >= entry.command.height + 12);
+        field.text = "synthetic-only";
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries.reverse();
+        snapshot.entries.push({
+            path: "/a/new",
+            known: "",
+            adapter: "/adapter/one",
+            name: "Guest",
+            security: "psk",
+            available: true
+        });
+        backend.snapshot = snapshot;
+        wait(20);
+        compare(row("/network/guest"), entry);
+        compare(item("passwordField"), field);
+        compare(field.text, "synthetic-only");
+        verify(field.activeFocus);
+        const footer = item("networkFooter");
+        verify(footer.mapToItem(panel, 0, 0).y > field.mapToItem(panel, 0, field.height).y);
+    }
+    function test_prompt_replacement_removal_and_request_mismatch_never_respond() {
+        connectPrompt("target");
+        item("passwordField").text = "synthetic-only";
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[1].known = "/known/replacement";
+        backend.snapshot = snapshot;
+        tryVerify(() => !panel.actions.prompt);
+        tryVerify(() => panel.actions.localError.length > 0);
+        compare(item("passwordField").text, "");
+        panel.actions.respond("target", "synthetic-only");
+        compare(backend.responses, 0);
+        backend.ack();
+        connectPrompt("wrong-request");
+        backend.prompt = Object.assign({}, backend.prompt, {
+            requestId: backend.requestId - 1
+        });
+        panel.actions.respond("wrong-request", "synthetic-only");
+        tryVerify(() => !backend.prompt);
+        compare(backend.responses, 0);
+        backend.ack();
+        connectPrompt("removed");
+        backend.snapshot = {
+            adapters: backend.snapshot.adapters,
+            entries: []
+        };
+        tryVerify(() => !backend.prompt);
+        compare(backend.responses, 0);
+    }
+    function test_prompt_expiry_and_submission_once_clear_secret() {
+        connectPrompt("first");
+        const field = item("passwordField");
+        tryVerify(() => field.activeFocus);
+        field.text = "synthetic-only";
+        backend.prompt = backend.promptFor("first", "Guest");
+        compare(field.text, "synthetic-only");
+        backend.prompt = backend.promptFor("second", "Guest");
+        compare(field.text, "");
+        panel.actions.respond("first", "synthetic-only");
+        compare(backend.responses, 0);
+        field.text = "synthetic-only";
+        keyClick(Qt.Key_Return);
+        compare(backend.responses, 1);
+        compare(field.text, "");
+        panel.actions.respond("second", "synthetic-only");
+        compare(backend.responses, 1);
+    }
+    function test_adapter_change_and_removal_clear_auth_and_leave_safe_focus() {
+        addSecondAdapter();
+        connectPrompt("adapter");
+        tryVerify(() => item("passwordField").activeFocus);
+        item("passwordField").text = "synthetic-only";
+        activateAdapter("/adapter/two");
+        compare(item("passwordField").text, "");
+        verify(!backend.prompt);
+        verify(!panel.actions.connectionContext);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters = snapshot.adapters.filter(a => a.path !== "/adapter/two");
+        backend.snapshot = snapshot;
+        tryCompare(panel.actions, "adapterPath", "/adapter/one");
+        tryVerify(() => item("backAction").activeFocus);
+        compare(backend.calls.length, 1);
+    }
+    function test_cancel_restores_pointer_or_keyboard_modality() {
+        connectPrompt("pointer");
+        tryVerify(() => item("passwordField").activeFocus);
+        wait(20);
+        mouseClick(item("cancelPassword"));
+        tryVerify(() => item("backAction").activeFocus);
+        verify(!item("backAction").visualFocus);
+        backend.ack();
+        connectPrompt("keyboard");
+        tryVerify(() => item("passwordField").activeFocus);
+        verify(panel.handleEscape());
+        tryVerify(() => item("backAction").activeFocus);
+        verify(item("backAction").visualFocus);
+    }
+    function test_choose_back_reopen_scans_only_on_explicit_entry() {
+        mouseClick(item("chooseNetworkAction"));
+        compare(panel.actions.page, "nearby");
+        compare(backend.calls.length, 1);
+        verify(!item("wifiConnection").visible);
+        compare(namedItems(panel, "nearbyEntry").length, 2);
+        wait(20);
+        mouseClick(item("backAction"));
+        compare(panel.actions.page, "overview");
+        verify(!panel.actions.scanOwned);
+        compare(namedItems(panel, "nearbyEntry").length, 0);
+        verify(item("chooseNetworkAction").activeFocus);
+        verify(!item("chooseNetworkAction").visualFocus);
+        backend.ack();
+        panel.chooseNetwork();
+        compare(backend.calls.length, 2);
+        backend.ack();
+        wait(20);
+        verify(panel.handleEscape());
+        compare(panel.actions.page, "overview");
+        verify(item("chooseNetworkAction").visualFocus);
+    }
+    function test_advanced_cancels_releases_and_signals_once_immediately() {
+        connectPrompt("handoff");
+        item("passwordField").text = "synthetic-only";
+        const settings = settingsCommand();
+        const cancels = backend.cancels;
+        mouseClick(settings);
+        compare(externalSpy.count, 1);
+        compare(handoffState.surface, null);
+        verify(!handoffState.opened);
+        compare(handoffState.secret, "");
+        compare(handoffState.lease, "");
+        verify(!handoffState.context && !handoffState.active);
+        compare(backend.lease, "");
+        verify(backend.cancels > cancels);
+        compare(item("passwordField").text, "");
+        verify(!panel.actions.connectionContext);
+        verify(!panel.actions.opened);
+        panel.advanced();
+        compare(externalSpy.count, 1);
+        compare(backend.calls.length, 1);
+    }
+    function test_advanced_offline_off_empty_and_foreign_lease_never_mutates_wifi() {
+        backend.ready = false;
+        backend.snapshot = {
+            adapters: [],
+            entries: []
+        };
+        backend.lease = "somebody-else";
+        const cancels = backend.cancels;
+        mouseClick(settingsCommand());
+        compare(externalSpy.count, 1);
+        compare(handoffState.surface, null);
+        verify(!handoffState.opened);
+        compare(handoffState.lease, "somebody-else");
+        compare(backend.lease, "somebody-else");
+        compare(backend.cancels, cancels);
+        compare(backend.calls.length, 0);
+    }
+    function test_settings_handoff_available_without_current_wifi_data() {
+        return [
+            {
+                tag: "off"
+            },
+            {
+                tag: "unknown"
+            },
+            {
+                tag: "no adapter"
+            }
+        ];
+    }
+    function test_settings_handoff_available_without_current_wifi(data) {
+        if (data.tag === "off") {
+            const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+            snapshot.adapters[0].powered = false;
+            backend.snapshot = snapshot;
+        } else if (data.tag === "unknown") {
+            backend.ready = false;
+        } else {
+            backend.snapshot = {
+                adapters: [],
+                entries: []
+            };
+        }
+        const lease = backend.lease;
+        const cancels = backend.cancels;
+        const command = settingsCommand();
+        compare(backend.lease, lease);
+        compare(backend.cancels, cancels);
+        compare(backend.calls.length, 0);
+        compare(externalSpy.count, 0);
+        mouseClick(command);
+        compare(externalSpy.count, 1);
+        compare(handoffState.surface, null);
+        verify(!handoffState.opened && !handoffState.active && !handoffState.context);
+        compare(handoffState.secret, "");
+        compare(handoffState.lease, "");
+        compare(backend.calls.length, 0);
+    }
+    function test_overflow_escape_closes_before_cancelling_owned_prompt() {
+        connectPrompt("overflow-escape");
+        item("passwordField").text = "synthetic-only";
+        const lease = backend.lease;
+        const cancels = backend.cancels;
+        settingsCommand();
+        verify(panel.handleEscape());
+        compare(panel.dropdownSurface, null);
+        verify(!panel.overflowMenu.opened);
+        compare(backend.lease, lease);
+        compare(backend.cancels, cancels);
+        verify(backend.prompt);
+        compare(item("passwordField").text, "synthetic-only");
+        verify(item("networkOverflow").activeFocus);
+        verify(panel.handleEscape());
+        compare(item("passwordField").text, "");
+        verify(!backend.prompt && !panel.actions.connectionContext);
+        compare(externalSpy.count, 0);
+    }
+    function test_advanced_and_close_drop_queued_connect_before_ack() {
+        panel.chooseNetwork();
+        panel.actions.connectEntry("/network/guest");
+        mouseClick(settingsCommand());
+        compare(externalSpy.count, 1);
+        compare(handoffState.surface, null);
+        verify(!handoffState.opened && !handoffState.queued && !handoffState.scanOwned);
+        compare(handoffState.lease, "");
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 1);
+        panel.reset();
+        panel.chooseNetwork();
+        panel.actions.connectEntry("/network/guest");
+        panel.closed();
+        backend.ack();
+        wait(20);
+        compare(backend.calls.length, 2);
+        verify(!panel.actions.queued);
+    }
+    function test_keyboard_focus_never_dispatches_until_activation() {
+        picker();
+        const entry = row("/network/guest").command;
+        entry.forceActiveFocus(Qt.TabFocusReason);
+        compare(backend.calls.length, 0);
+        keyClick(Qt.Key_Return);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "connect");
+    }
+    function test_inline_password_scrolls_into_bounded_host_after_scan_ack() {
+        panel.closed();
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[1].security = "psk";
+        for (let i = 0; i < 12; i++)
+            snapshot.entries.push({
+                path: "/a/" + i,
+                adapter: "/adapter/one",
+                known: "",
+                name: "Other " + i,
+                security: "open",
+                available: true
+            });
+        backend.snapshot = snapshot;
+        const host = createTemporaryObject(boundedHost, test);
+        host.menu.reset();
+        host.menu.chooseNetwork();
+        host.menu.actions.connectEntry("/network/guest");
+        backend.ack();
+        tryVerify(() => !!host.menu.actions.connectionContext);
+        backend.prompt = backend.promptFor("bounded", "Guest");
+        const field = findChild(host.menu, "passwordField");
+        tryVerify(() => field.activeFocus);
+        wait(20);
+        const viewport = findChild(host, "popupViewport");
+        const point = field.mapToItem(viewport, 0, 0);
+        verify(viewport.contentY > 0);
+        verify(point.y >= 0 && point.y + field.height <= viewport.height);
+        compare(backend.calls.length, 2);
+        host.menu.closed();
+    }
+    function test_destroy_with_prompt_has_no_lifetime_warnings() {
+        const transient = sample.createObject(test) as NetworkPanelFixture;
+        transient.panel.reset();
+        transient.panel.chooseNetwork();
+        transient.backend.ack();
+        wait(20);
+        transient.panel.actions.connectEntry("/network/guest");
+        transient.backend.prompt = transient.backend.promptFor("teardown", "Guest");
+        wait(20);
+        const field = findChild(transient.panel, "passwordField");
+        verify(field.activeFocus);
+        field.text = "synthetic-only";
+        transient.destroy();
+        wait(20);
+    }
+    // Advanced service APIs remain covered even though the popover exposes no routes to them.
+    function test_backend_ssid_bytes_and_exact_spaces() {
+        verify(!panel.actions.validSsid(""));
+        verify(!panel.actions.validSsid("bad\nname"));
+        verify(!panel.actions.validSsid("é".repeat(17)));
+        verify(panel.actions.validSsid("é".repeat(16)));
+        panel.actions.manual("  Studio  ", "open");
+        compare(backend.calls[0].action, "connect-hidden");
+        compare(backend.calls[0].value.ssid, "  Studio  ");
+        compare(Object.keys(backend.calls[0].value).length, 2);
+    }
+    function test_backend_hidden_requires_explicit_consent_and_is_one_shot() {
+        panel.actions.prepareHidden("  Hidden  ");
+        compare(backend.calls.length, 0);
+        panel.actions.confirmHidden();
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].target, "/adapter/one");
+        compare(backend.calls[0].value.ssid, "  Hidden  ");
+        compare(backend.calls[0].value.security, "auto");
+        compare(backend.calls[0].value.allowUnsecured, true);
+        panel.actions.confirmHidden();
+        compare(backend.calls.length, 1);
+    }
+    function test_backend_hidden_adapter_and_lease_binding() {
+        addSecondAdapter();
+        panel.actions.prepareHidden("Hidden");
+        panel.actions.selectPickerAdapter("/adapter/two");
+        panel.actions.confirmHidden();
+        compare(backend.calls.length, 0);
+        panel.actions.selectPickerAdapter("/adapter/one");
+        panel.actions.prepareHidden("Hidden");
+        backend.lease = "replacement";
+        panel.actions.confirmHidden();
+        compare(backend.calls.length, 0);
+        verify(!panel.actions.hiddenProposal);
+    }
+    function test_backend_personal_manual_never_silently_becomes_auto() {
+        panel.actions.manual("Hidden", "auto");
+        compare(backend.calls.length, 0);
+        panel.actions.manual("Hidden", "psk");
+        compare(backend.calls[0].value.security, "psk");
+        verify(!("allowUnsecured" in backend.calls[0].value));
+    }
+    function test_backend_saved_target_replacement_invalidates_forget() {
+        panel.actions.manage(panel.actions.entries[2]);
+        panel.actions.navigate("confirm-forget");
+        compare(backend.calls.length, 0);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[2].known = "/known/replacement";
+        backend.snapshot = snapshot;
+        panel.actions.forget();
+        compare(backend.calls.length, 0);
+        panel.actions.manage(panel.actions.entries[2]);
+        panel.actions.forget();
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].target, "/known/travel");
+    }
+}

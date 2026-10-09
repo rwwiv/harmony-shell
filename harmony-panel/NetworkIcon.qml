@@ -1,0 +1,100 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import "assets/icons" as Icons
+import QtQuick.Shapes
+import "Network.js" as Network
+
+Item {
+    id: root
+    property var networkState: Network.view(null)
+    property string iconProfile: "ripple"
+    property color color: "#e0e0e0"
+    // Set to 3 to compare the lighter contact pattern.
+    property int ethernetContacts: 4
+    property bool ethernetFlipped: true
+    property real ethernetWidthScale: 0.925
+    readonly property bool custom: iconProfile === "ripple" && !!networkState.available
+    readonly property int waves: !networkState.connected ? 0 : networkState.signal === null ? 3 : networkState.signal < 34 ? 1 : networkState.signal < 67 ? 2 : 3
+    implicitWidth: 20
+    implicitHeight: 18
+    // Union of 18px Wi-Fi bands and bounded native glyphs, in both profiles.
+    readonly property rect layoutBounds: Qt.rect((width - 18) / 2, (height - 16) / 2, 18, 16)
+    readonly property rect opticalBounds: Qt.rect((width - 18) / 2, (height - 16) / 2, 17, 16)
+    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 18, 15) : iconProfile === "ripple" ? Qt.rect(1.515, 1, 16.97, 15) : Qt.rect(0, 0, 0, 0)
+
+    GlyphIcon {
+        verticalInkCentered: true
+        anchors.centerIn: parent
+        width: 16
+        height: 16
+        visible: !Icons.IconStyle.heavy && !root.custom
+        text: Network.glyph(root.networkState)
+        // This font's unknown-strength Wi-Fi raster sits 1px above its tight metrics.
+        anchors.verticalCenterOffset: text === "󰖩" ? 1 : 0
+        // Wi-Fi has a shallow ink box; retain the reference presets unchanged.
+        fontSize: root.iconProfile === "waybar" && root.networkState.available && (!root.networkState.connected || (root.networkState.kind !== "ethernet" && root.networkState.kind !== "other")) ? 19 : 16
+        color: root.color
+    }
+    Shape {
+        anchors.centerIn: parent
+        width: 20
+        height: 18
+        visible: !Icons.IconStyle.heavy && root.custom && root.networkState.kind !== "ethernet" && root.networkState.kind !== "other"
+        anchors.verticalCenterOffset: -2
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            strokeWidth: 0
+            fillColor: root.waves >= 3 ? root.color : "#55514d"
+            PathSvg {
+                path: "M 1.515,7.515 A 12,12 0 0 1 18.485,7.515 L 16.718,9.282 A 9.5,9.5 0 0 0 3.282,9.282 Z"
+            }
+        }
+        ShapePath {
+            strokeColor: "transparent"
+            strokeWidth: 0
+            fillColor: root.waves >= 2 ? root.color : "#55514d"
+            PathSvg {
+                path: "M 4.343,10.343 A 8,8 0 0 1 15.657,10.343 L 13.889,12.111 A 5.5,5.5 0 0 0 6.111,12.111 Z"
+            }
+        }
+        ShapePath {
+            strokeColor: "transparent"
+            strokeWidth: 0
+            fillColor: root.waves >= 1 ? root.color : "#55514d"
+            PathSvg {
+                path: "M 7.172,13.172 A 4,4 0 0 1 12.828,13.172 L 10,17 Z"
+            }
+        }
+    }
+    Shape {
+        anchors.centerIn: parent
+        width: 20
+        height: 18
+        visible: !Icons.IconStyle.heavy && root.custom && (root.networkState.kind === "ethernet" || root.networkState.kind === "other")
+        rotation: root.ethernetFlipped ? 180 : 0
+        transform: Scale {
+            origin.x: 10
+            origin.y: 9
+            xScale: root.ethernetWidthScale
+        }
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            strokeWidth: 0
+            fillColor: root.networkState.connected ? root.color : "#888888"
+            fillRule: ShapePath.OddEvenFill
+            PathSvg {
+                // Short enclosed contacts sit high above the wider latch step.
+                path: "M 3,2.5 H 17 V 12.5 H 13.5 V 15.5 H 6.5 V 12.5 H 3 Z " + (root.ethernetContacts === 4 ? "M 4.5,4 H 6.5 V 8.5 H 4.5 Z M 7.5,4 H 9.5 V 8.5 H 7.5 Z M 10.5,4 H 12.5 V 8.5 H 10.5 Z M 13.5,4 H 15.5 V 8.5 H 13.5 Z" : "M 5,4 H 7 V 8.5 H 5 Z M 9,4 H 11 V 8.5 H 9 Z M 13,4 H 15 V 8.5 H 13 Z")
+            }
+        }
+    }
+    HeavyIcon {
+        anchors.centerIn: parent
+        visible: Icons.IconStyle.heavy
+        kind: !root.networkState.available ? "unknown" : root.networkState.kind === "ethernet" || root.networkState.kind === "other" ? (root.networkState.connected ? "ethernet" : "ethernet-disconnected") : "wifi-" + root.waves
+        color: root.color
+    }
+}

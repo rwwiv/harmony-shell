@@ -1,0 +1,132 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: root
+    property string helperFile: "toggle_monitor.py"
+    property string kind: "dnd"
+    property string operation: "DND"
+    property var enabled: null
+    property string errorText: ""
+    property string actionError: ""
+    property bool busy: false
+    property bool received: false
+    property bool started: false
+    property bool toggling: false
+    property bool failedGeneration: false
+    property int requestId: 0
+    property var queuedDesired: null
+    readonly property bool toggleQueued: queuedDesired !== null
+    readonly property bool actionBusy: busy || toggleQueued
+
+    function setEnabled(desired) {
+        if (typeof desired !== "boolean" || enabled === null || !started || failedGeneration)
+            return;
+        // Store intent, never an inversion deferred until a later readback.
+        if (busy) {
+            queuedDesired = desired;
+            return;
+        }
+        busy = true;
+        toggling = true;
+        actionError = "";
+        process.write(JSON.stringify({
+            enabled: desired,
+            requestId: ++requestId
+        }) + "\n");
+    }
+    function refresh(toggle) {
+        if (toggle && enabled !== null)
+            setEnabled(!enabled);
+        // Existing popover refresh calls are harmless: observation is subscribed.
+    }
+    function fail() {
+        enabled = null;
+        errorText = operation + " status unavailable.";
+    }
+    function invalidateProcess() {
+        failedGeneration = true;
+        if (actionBusy && !actionError)
+            actionError = operation + " change interrupted; state not confirmed.";
+        queuedDesired = null;
+        fail();
+        // Keep ownership and busy state until actual exit. Never accept another
+        // snapshot or replay queued intent from this ambiguous generation.
+        process.signal(15); // SIGTERM
+        terminateDeadline.restart();
+    }
+    Process {
+        id: process
+        command: ["python3", "-B", Quickshell.shellPath(root.helperFile), root.kind]
+        stdinEnabled: true
+        running: true
+        onStarted: {
+            root.failedGeneration = false;
+            root.started = true;
+        }
+        onRunningChanged: {
+            if (!running) {
+                terminateDeadline.stop();
+                if (root.actionBusy && !root.actionError)
+                    root.actionError = root.operation + " change interrupted; state not confirmed.";
+                root.started = false;
+                root.busy = false;
+                root.toggling = false;
+                root.queuedDesired = null;
+                root.fail();
+                console.error("harmony-panel: toggle monitor stopped", root.operation);
+                retry.restart();
+            }
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                if (root.failedGeneration)
+                    return;
+                try {
+                    const value = JSON.parse(line);
+                    if ((value.enabled !== null && typeof value.enabled !== "boolean") || typeof value.error !== "string" || typeof value.actionError !== "string" || typeof value.busy !== "boolean" || !Number.isInteger(value.requestId) || value.requestId < 0)
+                        throw new Error("Invalid toggle status");
+                    root.enabled = value.enabled;
+                    // A restarted observer cannot erase an interrupted action error.
+                    const acknowledged = value.requestId === root.requestId;
+                    if ((root.toggling && acknowledged) || value.actionError)
+                        root.actionError = !value.actionError ? "" : value.enabled === null ? root.operation + " change not confirmed." : value.actionError === "PipeWire DND metadata sync failed." ? "Could not update notification sound muting." : root.operation + " change could not be completed.";
+                    root.errorText = value.error || value.enabled === null ? root.operation + " status unavailable." : root.actionError;
+                    if (value.error)
+                        console.error("harmony-panel: toggle status", root.operation, value.error);
+                    if (value.actionError)
+                        console.error("harmony-panel: toggle action", root.operation, value.actionError);
+                    root.received = true;
+                    root.busy = value.busy || (root.toggling && !acknowledged);
+                    if (!root.busy) {
+                        root.toggling = false;
+                        const desired = root.queuedDesired;
+                        root.queuedDesired = null;
+                        if (desired !== null && desired !== root.enabled)
+                            root.setEnabled(desired);
+                    }
+                } catch (error) {
+                    root.invalidateProcess();
+                    console.error("harmony-panel: invalid toggle monitor response", root.operation, String(error));
+                }
+            }
+        }
+        stderr: SplitParser {
+            onRead: line => console.warn("harmony-panel", root.operation, line.slice(0, 1024))
+        }
+    }
+    Timer {
+        id: terminateDeadline
+        interval: 1000
+        onTriggered: {
+            if (root.failedGeneration && process.running)
+                process.signal(9); // SIGKILL after bounded graceful termination.
+        }
+    }
+    Timer {
+        id: retry
+        interval: 5000
+        onTriggered: process.running = true
+    }
+}

@@ -1,0 +1,41 @@
+.pragma library
+
+var centerY = 0.8;
+
+// UI size preference on lower-scale displays, not a correction for Qt's DPR.
+function sizeBoost(devicePixelRatio, referenceScale, maxSizeBoost) {
+    if (!Number.isFinite(devicePixelRatio) || devicePixelRatio <= 0)
+        return 1;
+    return Math.max(1, Math.min(maxSizeBoost, Math.sqrt(referenceScale / devicePixelRatio)));
+}
+
+function top(screenHeight, surfaceHeight) {
+    var available = Math.max(0, screenHeight - surfaceHeight);
+    var inset = Math.min(8, Math.floor(available / 2));
+    return Math.max(inset, Math.min(available - inset,
+        Math.round(screenHeight * centerY - surfaceHeight / 2)));
+}
+
+function fullscreen(screenName, monitors, toplevels, active) {
+    var monitor = monitors.find(candidate => candidate.name === screenName);
+    if (!monitor || !monitor.activeWorkspace)
+        return true;
+    var workspace = monitor.activeWorkspace;
+    if (typeof workspace.hasFullscreen === "boolean") {
+        // Native workspace objects can exist before their initial IPC readback.
+        // Unknown placement uses standalone OSD, never delays bar mapping.
+        if (!workspace.lastIpcObject || workspace.lastIpcObject.id !== workspace.id)
+            return true;
+        if (workspace.hasFullscreen)
+            return true;
+        if (!active || active.monitor !== monitor || active.workspace === workspace)
+            return false;
+    }
+    // The active window also covers an active special workspace. Other screens
+    // use their own native workspace/window state, not the focused screen's state.
+    if (active && active.monitor === monitor)
+        return !active.wayland || active.wayland.fullscreen;
+    return toplevels.some(window => window.monitor === monitor
+        && window.workspace === monitor.activeWorkspace
+        && (!window.wayland || window.wayland.fullscreen));
+}

@@ -1,0 +1,136 @@
+import QtQuick
+import QtTest
+import ".."
+import "../AudioIcons.js" as AudioIcons
+
+Rectangle {
+    id: fixture
+    width: 64
+    height: 64
+    color: "black"
+    Component {
+        id: audioComponent
+        AudioIcon {
+            x: 8
+            y: 8
+            microphone: true
+            profile: "ripple"
+        }
+    }
+    Component {
+        id: utilityComponent
+        UtilityIcon {
+            x: 8
+            y: 8
+        }
+    }
+
+    TestCase {
+        name: "CustomIcon"
+        when: windowShown
+
+        function brightest(image) {
+            let value = 0;
+            for (let y = 0; y < image.height; y++)
+                for (let x = 0; x < image.width; x++)
+                    value = Math.max(value, image.red(x, y));
+            return value;
+        }
+
+        function test_microphone_mute_has_visible_vector_slash() {
+            const icon = createTemporaryObject(audioComponent, fixture, {
+                fontFamily: ""
+            });
+            verify(waitForRendering(icon));
+            const open = grabImage(icon);
+            verify(brightest(open) > 180);
+            // Artwork translated down 1px to center its 15px ink box.
+            verify(open.red(8, 2) > 100, "capsule retains its top extent");
+            verify(open.red(5, 6) > 50 && open.red(10, 6) > 50, "5px capsule stays symmetric");
+            verify(open.red(8, 10) > 100, "taller capsule extends down toward the support");
+            // The capsule center must be solid, not merely an outlined rim.
+            for (let y = 5; y < 8; y++)
+                verify(open.red(8, y) > 180);
+            icon.muted = true;
+            verify(waitForRendering(icon));
+            const muted = grabImage(icon);
+            verify(muted.red(7, 7) < open.red(7, 7), "mute clears space beside the slash");
+            let added = 0;
+            for (let y = 0; y < muted.height; y++)
+                for (let x = 0; x < muted.width; x++)
+                    if (muted.red(x, y) > open.red(x, y) + 50)
+                        added++;
+            verify(added > 8);
+            verify(!findChild(icon, "audioGlyph").visible);
+            icon.profile = "waybar";
+            verify(findChild(icon, "audioGlyph").visible);
+            verify(!findChild(icon, "microphoneVector").visible);
+            compare(findChild(icon, "audioGlyph").text, AudioIcons.glyph(true, true, 0, "waybar"));
+        }
+
+        function test_head_and_mount_keep_clearance_on_both_sides() {
+            const icon = createTemporaryObject(audioComponent, fixture, {
+                width: 48,
+                height: 48
+            });
+            verify(waitForRendering(icon));
+            const image = grabImage(fixture);
+            // Sample enlarged artwork so the subpixel gap is measurable.
+            verify(image.red(20, 35) > 100, "left mount is present");
+            verify(image.red(43, 35) > 100, "right mount is present");
+            compare(image.red(23, 33), 0, "left clearance is transparent");
+            compare(image.red(40, 33), 0, "right clearance is transparent");
+            verify(image.red(26, 30) > 180, "head remains filled");
+        }
+
+        function test_utility_custom_shapes_render_without_fonts_data() {
+            return [
+                {
+                    tag: "up",
+                    kind: "up"
+                },
+                {
+                    tag: "down",
+                    kind: "down"
+                },
+                {
+                    tag: "check",
+                    kind: "check"
+                }
+            ];
+        }
+
+        function test_utility_custom_shapes_render_without_fonts(data) {
+            const icon = createTemporaryObject(utilityComponent, fixture, {
+                profile: "ripple",
+                kind: data.kind,
+                fontFamily: "",
+                text: ""
+            });
+            verify(waitForRendering(icon));
+            verify(brightest(grabImage(icon)) > 180);
+            verify(!findChild(icon, "utilityGlyph").visible);
+            compare(icon.resolvedFontFamily, "QML vector");
+            icon.color = "#4a4a4a";
+            verify(waitForRendering(icon));
+            const brightness = brightest(grabImage(icon));
+            verify(brightness > 50 && brightness <= 74);
+        }
+
+        function test_native_utilities_keep_profile_glyphs() {
+            const icon = createTemporaryObject(utilityComponent, fixture);
+            for (const profile of AudioIcons.availableProfiles.filter(p => p !== "ripple")) {
+                icon.profile = profile;
+                for (const kind of ["up", "down", "check"]) {
+                    icon.kind = kind;
+                    const glyph = findChild(icon, "utilityGlyph");
+                    verify(glyph.visible);
+                    verify(!findChild(icon, "utilityVector").visible);
+                    compare(glyph.text, AudioIcons.utility(kind, profile));
+                    compare(glyph.fontFamily, AudioIcons.fontFamily(profile));
+                    compare(glyph.fontAxes, AudioIcons.axes(profile));
+                }
+            }
+        }
+    }
+}

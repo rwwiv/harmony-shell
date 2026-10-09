@@ -1,0 +1,743 @@
+import QtQuick
+import QtTest
+import ".." as Panel
+import "../AudioStreams.js" as Streams
+import "../components/PanelStyle.js" as Style
+import "../components"
+import "../components/PopupPalette.js" as PopupPalette
+
+TestCase {
+    id: testCase
+    name: "AudioMenu"
+    when: windowShown
+    visible: true
+    width: 400
+    height: 600
+
+    function init() {
+        failOnWarning(/Binding loop detected/);
+    }
+    function cleanup() {
+        PopupStyle.palette = PopupPalette.defaults();
+    }
+
+    Item {
+        id: fixture
+        visible: true
+        width: 400
+        height: 600
+    }
+
+    Component {
+        id: menuComponent
+        Panel.AudioMenu {}
+    }
+
+    Component {
+        id: feedbackComponent
+        Item {
+            id: backend
+            width: 400
+            height: 600
+            property int writes: 0
+            property QtObject node: QtObject {
+                property int id: 7
+                property int type: 101
+                property bool isStream: true
+                property bool ready: true
+                property string description: "Player"
+                property string name: "player"
+                property var properties: ({})
+                property QtObject audio: QtObject {
+                    property real volume: 0.4
+                    property bool muted: false
+                }
+            }
+            readonly property var nodes: [node]
+            readonly property var rows: Streams.rows(nodes, 101)
+            property alias menu: feedbackMenu
+            Panel.AudioMenu {
+                id: feedbackMenu
+                advancedExpanded: true
+                streamRows: backend.rows
+                onStreamVolumeRequested: (streamId, volume) => {
+                    backend.writes++;
+                    errorText = Streams.setVolume(backend.nodes, true, 101, streamId, volume);
+                }
+            }
+        }
+    }
+
+    SignalSpy {
+        id: muteSpy
+        signalName: "muteRequested"
+    }
+    SignalSpy {
+        id: volumeSpy
+        signalName: "volumeRequested"
+    }
+    SignalSpy {
+        id: deviceSpy
+        signalName: "deviceRequested"
+    }
+    SignalSpy {
+        id: streamSpy
+        signalName: "streamVolumeRequested"
+    }
+    SignalSpy {
+        id: mixerSpy
+        signalName: "mixerRequested"
+    }
+
+    function childNamed(item, name) {
+        if (name === "mixerButton" && item.overflow) {
+            item.overflow.clicked();
+            wait(0);
+            return findChild(item.popupHost, name);
+        }
+        if (item.deviceDropdown) {
+            const popupResult = childNamed(item.deviceDropdown.list, name);
+            if (popupResult !== null)
+                return popupResult;
+        }
+        if (item.objectName === name)
+            return item;
+        if (item.contentItem) {
+            const contentResult = childNamed(item.contentItem, name);
+            if (contentResult !== null)
+                return contentResult;
+        }
+        for (const child of item.children) {
+            const result = childNamed(child, name);
+            if (result !== null)
+                return result;
+        }
+        return null;
+    }
+
+    function createMenu(properties) {
+        const menu = menuComponent.createObject(fixture, properties);
+        verify(menu !== null, "AudioMenu must be constructible with fake properties");
+        muteSpy.target = menu;
+        volumeSpy.target = menu;
+        deviceSpy.target = menu;
+        mixerSpy.target = menu;
+        streamSpy.target = menu;
+        return menu;
+    }
+
+    function destroyMenu(menu) {
+        muteSpy.target = null;
+        volumeSpy.target = null;
+        deviceSpy.target = null;
+        mixerSpy.target = null;
+        streamSpy.target = null;
+        menu.destroy();
+    }
+
+    function test_collapsed_on_creation_and_reset() {
+        const menu = createMenu({
+            available: true,
+            devices: [
+                {
+                    id: 1,
+                    name: "Speakers",
+                    selected: true
+                }
+            ]
+        });
+        const list = childNamed(menu, "deviceList");
+        verify(list !== null);
+        compare(menu.devicesExpanded, false);
+        compare(menu.deviceDropdown.visible, false);
+        compare(menu.advancedExpanded, false);
+        verify(childNamed(menu, "audioOverflow").visible);
+
+        menu.devicesExpanded = true;
+        menu.advancedExpanded = true;
+        menu.reset();
+        compare(menu.advancedExpanded, false);
+        compare(menu.devicesExpanded, false);
+        compare(menu.deviceDropdown.visible, false);
+        verify(menu.activeFocus);
+        destroyMenu(menu);
+    }
+    function test_overflow_escape_reset_and_selector_exclusion_do_not_dispatch() {
+        const menu = createMenu({animationsEnabled: false, devices: [{id: 1, name: "Speakers", selected: true}]});
+        mixerSpy.clear();
+        menu.overflow.clicked();
+        verify(menu.dropdownSurface !== null);
+        verify(menu.handleEscape());
+        compare(menu.dropdownSurface, null);
+        verify(menu.overflow.activeFocus);
+        menu.overflow.clicked();
+        menu.devicesExpanded = true;
+        verify(!menu.overflow.opened);
+        menu.closeDropdown();
+        menu.overflow.clicked();
+        menu.reset();
+        compare(menu.dropdownSurface, null);
+        compare(mixerSpy.count, 0);
+        destroyMenu(menu);
+    }
+    function test_flat_controls_inline_disclosure_and_terminal_navigation() {
+        const menu = createMenu({available: true, deviceName: "Desk speakers", volume: 0.65, animationsEnabled: false});
+        verify(waitForRendering(menu));
+        const controls = childNamed(menu, "audioControls");
+        const tasks = childNamed(menu, "audioTasks");
+        const header = childNamed(menu, "popupHeader");
+        fuzzyCompare(tasks.mapToItem(menu, 0, 0).y - controls.mapToItem(menu, 0, controls.height).y, 16, 0.5);
+        compare(menu.popupRadius, 8);
+        compare(controls.background, null);
+        compare(childNamed(menu, "audioDeviceSection"), null);
+        compare(childNamed(menu, "audioApplicationsSection"), null);
+        verify(!childNamed(menu, "applicationSurface").background.visible);
+        compare(header.titleLabel.font.pixelSize, 18);
+        compare(header.titleLabel.font.bold, false);
+        compare(header.iconSize, 26);
+        const apps = childNamed(menu, "advancedButton");
+        const mixer = childNamed(menu, "mixerButton");
+        verify(apps.width < menu.width);
+        compare(mixer.height, 40);
+        verify(menu.dropdownSurface !== null);
+        menu.closeDropdown();
+        compare(childNamed(menu, "volumeLabel").font.family, childNamed(menu, "deviceButton").font.family);
+        menu.cornerScale = 0;
+        compare(menu.popupRadius, 0);
+        compare(childNamed(menu, "volumeSlider").handle.radius, 7);
+        compare(childNamed(menu, "volumeSlider").background.radius, 2);
+        compare(menu.overflow.background.radius, 16);
+        destroyMenu(menu);
+    }
+    function test_palette_is_shared_and_refreshes_never_write() {
+        const menu = createMenu({available: true, volume: 0.5, animationsEnabled: false});
+        volumeSpy.clear();
+        muteSpy.clear();
+        deviceSpy.clear();
+        const palette = JSON.parse(JSON.stringify(PopupPalette.defaults()));
+        palette.surface.color = "#294959";
+        palette.list.opacity = 0;
+        palette.button.normal = "#123456";
+        palette.button.focus = "#345678";
+        palette.button.opacity = 0.4;
+        PopupStyle.palette = palette;
+        const mixer = childNamed(menu, "mixerButton");
+        menu.forceActiveFocus();
+        mouseMove(fixture, 395, 595);
+        const slider = childNamed(menu, "volumeSlider");
+        compare(slider.background.color, Qt.tint("#123456", Qt.rgba(1, 1, 1, 0.12)));
+        compare(childNamed(slider, "sliderFill").color, slider.fillColor);
+        compare(mixer.background.color, Qt.rgba(0, 0, 0, 0));
+        mixer.forceActiveFocus(Qt.TabFocusReason);
+        compare(mixer.background.color, PopupStyle.quietFocus);
+        menu.volume = 0.75;
+        menu.muted = true;
+        menu.reset();
+        compare(volumeSpy.count, 0);
+        compare(muteSpy.count, 0);
+        compare(deviceSpy.count, 0);
+        destroyMenu(menu);
+    }
+    function test_disclosure_clearance_and_actual_percentage_width() {
+        const menu = createMenu({available: true, volume: 0.64, animationsEnabled: false,
+            streamRows: [{id: 1, label: "Player", node: {ready: true, audio: {volume: 0.3, muted: false}}}]});
+        const trigger = childNamed(menu, "advancedButton");
+        const applications = childNamed(menu, "audioApplications");
+        verify(waitForRendering(menu));
+        const collapsedHeight = menu.implicitHeight;
+        menu.advancedExpanded = true;
+        verify(waitForRendering(menu));
+        fuzzyCompare(applications.mapToItem(menu, 0, 0).y - trigger.mapToItem(menu, 0, trigger.height).y, 12, 0.5);
+        const value = childNamed(menu, "volumeLabel");
+        const slider = childNamed(menu, "volumeSlider");
+        fuzzyCompare(value.width, Math.ceil(value.implicitWidth), 0.5);
+        fuzzyCompare(value.mapToItem(menu, 0, 0).x - slider.background.mapToItem(menu, slider.background.width, 0).x, 9, 0.5);
+        menu.advancedExpanded = false;
+        verify(waitForRendering(menu));
+        compare(menu.implicitHeight, collapsedHeight);
+        destroyMenu(menu);
+    }
+
+    function test_expanding_and_selecting_device_emits_id_and_collapses() {
+        const menu = createMenu({
+            available: true,
+            devices: [
+                {
+                    id: 7,
+                    name: "Desk speakers",
+                    selected: true
+                },
+                {
+                    id: 42,
+                    name: "Headphones",
+                    selected: false
+                }
+            ]
+        });
+        const button = childNamed(menu, "deviceButton");
+        verify(button !== null);
+        verify(waitForRendering(menu));
+        const collapsedHeight = menu.implicitHeight;
+        mouseClick(button, button.width / 2, button.height / 2);
+        compare(menu.devicesExpanded, true);
+        compare(menu.implicitHeight, collapsedHeight);
+
+        tryVerify(() => childNamed(menu, "device-42") !== null, 1000, "expanded device rows must be available");
+        const row = childNamed(menu, "device-42");
+        tryCompare(menu.deviceDropdown, "reveal", 1);
+        deviceSpy.clear();
+        mouseClick(row, row.width / 2, row.height / 2);
+        compare(deviceSpy.count, 1);
+        compare(deviceSpy.signalArguments[0][0], 42);
+        compare(menu.devicesExpanded, false);
+        destroyMenu(menu);
+    }
+
+    function test_shared_dropdown_keeps_readback_separate_from_keyboard_target_data() {
+        return [{tag: "return", key: Qt.Key_Return}, {tag: "enter", key: Qt.Key_Enter}, {tag: "space", key: Qt.Key_Space}];
+    }
+
+    function test_shared_dropdown_keeps_readback_separate_from_keyboard_target(data) {
+        const menu = createMenu({
+            available: true,
+            animationsEnabled: false,
+            devices: [{id: 7, name: "Speakers", selected: true}, {id: 42, name: "Headphones", selected: false}]
+        });
+        const button = childNamed(menu, "deviceButton");
+        button.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        tryCompare(menu.deviceDropdown, "opened", true);
+        const list = menu.deviceDropdown.list;
+        const first = list.itemAtIndex(0);
+        const second = list.itemAtIndex(1);
+        deviceSpy.clear();
+        keyClick(Qt.Key_Down);
+        compare(list.currentIndex, 1);
+        verify(first.selectionMarked);
+        verify(!second.selectionMarked);
+        verify(second.keyboardHighlighted);
+        verify(second.background.color.a > 0.2);
+        compare(deviceSpy.count, 0);
+        menu.cornerScale = 0;
+        compare(second.background.radius, 0);
+        compare(menu.deviceDropdown.inputSurface.radius, 0);
+        keyClick(data.key);
+        compare(deviceSpy.count, 1);
+        compare(deviceSpy.signalArguments[0][0], 42);
+        verify(!menu.devicesExpanded);
+        verify(childNamed(menu, "volumeSlider").activeFocus);
+        verify(first.selectionMarked, "request does not replace observed selection");
+        menu.devices = [{id: 42, name: "Headphones", selected: true}, {id: 7, name: "Speakers", selected: false}];
+        menu.devicesExpanded = true;
+        tryCompare(menu.deviceDropdown, "opened", true);
+        compare(list.currentIndex, 0);
+        tryVerify(() => list.itemAtIndex(0).selectionMarked);
+        keyClick(Qt.Key_Escape);
+        verify(!menu.devicesExpanded);
+        verify(button.activeFocus);
+        compare(deviceSpy.count, 1);
+        destroyMenu(menu);
+    }
+
+    function test_external_state_updates_do_not_request_writes() {
+        const menu = createMenu({
+            available: true,
+            volume: 0.25,
+            muted: false
+        });
+        const slider = childNamed(menu, "volumeSlider");
+        verify(slider !== null);
+        volumeSpy.clear();
+        muteSpy.clear();
+
+        menu.volume = 0.75;
+        menu.muted = true;
+        compare(slider.value, 0.75);
+        compare(menu.muted, true);
+        compare(volumeSpy.count, 0);
+        compare(muteSpy.count, 0);
+        destroyMenu(menu);
+    }
+
+    function test_disclosures_click_collapse_then_leave_and_keyboard_focus() {
+        const menu = createMenu({
+            available: true,
+            devices: [{id: 1, name: "Speakers", selected: true}]
+        });
+        verify(waitForRendering(menu));
+        for (const entry of [["advancedButton", "advancedExpanded"]]) {
+            const button = childNamed(menu, entry[0]);
+            for (let cycle = 0; cycle < 2; cycle++) {
+                mouseClick(button, button.width / 2, button.height / 2);
+                compare(menu[entry[1]], true);
+                compare(button.expanded, true);
+                mouseMove(fixture, 390, 590);
+                tryCompare(button, "hovered", false);
+                verify(!button.visualFocus);
+                verify(button.Accessible.checked);
+                tryCompare(button.background, "color", PopupStyle.buttonFill);
+                mouseClick(button, button.width / 2, button.height / 2);
+                compare(menu[entry[1]], false);
+                compare(button.expanded, false);
+                mouseMove(fixture, 390, 590);
+                tryCompare(button, "hovered", false);
+                verify(!button.visualFocus);
+                tryCompare(button.background, "color", PopupStyle.buttonFill);
+            }
+            keyClick(Qt.Key_Tab);
+            keyClick(Qt.Key_Backtab);
+            verify(button.visualFocus);
+            keyClick(Qt.Key_Space);
+            compare(menu[entry[1]], true);
+            keyClick(Qt.Key_Space);
+            compare(menu[entry[1]], false);
+            verify(button.visualFocus, "keyboard collapse retains visible focus");
+            compare(button.background.color, PopupStyle.buttonFocus);
+            mouseClick(button, button.width / 2, button.height / 2);
+            mouseMove(fixture, 390, 590);
+            verify(menu[entry[1]]);
+            verify(!button.visualFocus, "pointer activation clears keyboard styling");
+            tryCompare(button.background, "color", PopupStyle.buttonFill);
+            menu[entry[1]] = false;
+        }
+        menu.advancedExpanded = true;
+        menu.reset();
+        verify(!menu.advancedExpanded);
+        compare(childNamed(menu, "advancedButton").expanded, false);
+        destroyMenu(menu);
+    }
+
+    function test_live_device_removal_hides_expanded_list_safely() {
+        const menu = createMenu({
+            available: true,
+            devices: [
+                {
+                    id: 3,
+                    name: "USB",
+                    selected: true
+                }
+            ]
+        });
+        childNamed(menu, "deviceButton").click();
+        compare(menu.devicesExpanded, true);
+        menu.devices = [];
+        compare(menu.deviceDropdown.visible, false);
+        compare(childNamed(menu, "deviceButton").enabled, false);
+        destroyMenu(menu);
+    }
+
+    function test_keyboard_slider_interaction_requests_volume() {
+        const menu = createMenu({
+            available: true,
+            volume: 0.5
+        });
+        const slider = childNamed(menu, "volumeSlider");
+        verify(slider !== null);
+        volumeSpy.clear();
+        slider.forceActiveFocus();
+        keyClick(Qt.Key_Right);
+        verify(volumeSpy.count > 0, "keyboard slider changes must request a volume write");
+        compare(volumeSpy.signalArguments[volumeSpy.count - 1][0], slider.value);
+        destroyMenu(menu);
+    }
+
+    function test_muted_volume_preserves_state_and_explicit_requests_data() {
+        const rows = [];
+        for (const microphone of [false, true]) {
+            for (const style of ["square", "filled", "rounded"])
+                rows.push({tag: microphone + "-" + style, microphone: microphone, style: style});
+        }
+        return rows;
+    }
+
+    function test_muted_volume_preserves_state_and_explicit_requests(data) {
+        const menu = createMenu({available: true, volume: 0.65, microphone: data.microphone, sliderStyle: data.style});
+        verify(waitForRendering(menu));
+        const slider = childNamed(menu, "volumeSlider");
+        const fill = childNamed(slider, "sliderFill");
+        volumeSpy.clear();
+        muteSpy.clear();
+        for (const muted of [true, false, true]) {
+            menu.muted = muted;
+            wait(0);
+            compare(slider.value, 0.65);
+            fuzzyCompare(fill.width, 0.65 * slider.background.width, 0.01);
+            fuzzyCompare(slider.handle.x, slider.leftPadding + 0.65 * (slider.availableWidth - slider.handle.width), 0.01);
+            compare(volumeSpy.count, 0);
+            compare(muteSpy.count, 0);
+        }
+        slider.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Right);
+        compare(volumeSpy.count, 1);
+        fuzzyCompare(volumeSpy.signalArguments[0][0], 0.66, 0.001);
+        mouseDrag(slider, slider.handle.width / 2, slider.height / 2, slider.width * 0.75, 0);
+        verify(volumeSpy.count > 1);
+        verify(volumeSpy.signalArguments[volumeSpy.count - 1][0] > 0.7);
+        compare(muteSpy.count, 0);
+        verify(menu.muted);
+        fuzzyCompare(fill.width, slider.position * slider.background.width, 0.01);
+        fuzzyCompare(slider.handle.x, slider.leftPadding + slider.visualPosition * (slider.availableWidth - slider.handle.width), 0.01);
+        destroyMenu(menu);
+    }
+
+    function test_keyboard_mixer_request_preserves_focus() {
+        const menu = createMenu({available: true, advancedExpanded: true});
+        const mixer = childNamed(menu, "mixerButton");
+        verify(waitForRendering(menu));
+        mixerSpy.clear();
+        mixer.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        compare(mixerSpy.count, 1);
+        verify(menu.overflow.activeFocus);
+        menu.errorText = "Mixer launch failed";
+        verify(waitForRendering(menu));
+        const error = childNamed(menu, "errorMessage");
+        verify(error.visible);
+        menu.reset();
+        verify(menu.activeFocus);
+        verify(!menu.advancedExpanded);
+        destroyMenu(menu);
+    }
+
+    function test_slider_style_switch_does_not_change_audio() {
+        const menu = createMenu({
+            available: true,
+            volume: 0.65
+        });
+        const slider = childNamed(menu, "volumeSlider");
+        compare(slider.appearance, "rounded");
+        volumeSpy.clear();
+        menu.sliderStyle = "filled";
+        compare(slider.appearance, "filled");
+        compare(slider.value, 0.65);
+        compare(volumeSpy.count, 0);
+        destroyMenu(menu);
+    }
+
+    function test_visible_content_shares_horizontal_insets() {
+        const menu = createMenu({
+            available: true,
+            deviceName: "Speakers",
+            volume: 0.65
+        });
+        const name = childNamed(menu, "deviceNameLabel");
+        const mute = childNamed(menu, "muteIconLabel");
+        const value = childNamed(menu, "volumeLabel");
+        const chevron = childNamed(menu, "deviceChevron");
+        menu.advancedExpanded = true;
+        tryVerify(() => name.width > 0 && value.width > 0);
+        const section = childNamed(menu, "audioControls");
+        fuzzyCompare(name.mapToItem(section, 0, 0).x, section.leftPadding + menu.contentInset, 0.5);
+        const muteButton = childNamed(menu, "muteButton");
+        const icon = mute.children[0];
+        compare(muteButton.width, 32);
+        compare(muteButton.height, 32);
+        for (const microphone of [false, true]) {
+            menu.microphone = microphone;
+            for (const muted of [false, true]) {
+                menu.muted = muted;
+                verify(waitForRendering(menu));
+                fuzzyCompare(icon.mapToItem(muteButton, icon.width / 2, icon.height / 2).x, muteButton.width / 2, 0.5);
+                fuzzyCompare(icon.mapToItem(muteButton, icon.width / 2, icon.height / 2).y, muteButton.height / 2, 0.5);
+            }
+        }
+        menu.microphone = false;
+        menu.muted = false;
+        const slider = childNamed(menu, "volumeSlider");
+        for (const appearance of ["square", "filled", "rounded"]) {
+            menu.sliderStyle = appearance;
+            // Track inset updates immediately; RowLayout moves the slider during polish.
+            const spacing = appearance === "rounded" ? 0 : appearance === "filled" ? Style.compactSpacing : Style.smallSpacing;
+            tryCompare(slider, "x", muteButton.x + muteButton.width + spacing);
+            const track = slider.background;
+            const gap = track.mapToItem(menu, 0, 0).x - muteButton.mapToItem(menu, muteButton.width, 0).x;
+            verify(gap >= 8 && gap <= 13, appearance + " button-to-track gap: " + gap);
+        }
+        fuzzyCompare(icon.mapToItem(muteButton, icon.width / 2, icon.height / 2).y, muteButton.height / 2, 0.5);
+        const right = section.width - section.rightPadding;
+        fuzzyCompare(value.mapToItem(menu, value.width, 0).x, right, 0.5);
+        fuzzyCompare(chevron.mapToItem(menu, chevron.width / 2, 0).x, menu.overflow.mapToItem(menu, menu.overflow.width / 2, 0).x, 0.5);
+        destroyMenu(menu);
+    }
+
+    function test_advanced_stream_updates_requests_removal_and_bounded_list() {
+        const rows = [];
+        for (let id = 1; id <= 12; id++)
+            rows.push({
+                id: id,
+                label: "App " + id,
+                node: {ready: true, audio: {volume: 0.5, muted: false}}
+            });
+        const menu = createMenu({
+            streamRows: rows
+        });
+        verify(childNamed(menu, "audioOverflow").visible);
+        childNamed(menu, "advancedButton").click();
+        tryVerify(() => childNamed(menu, "stream-volume-1") !== null);
+        const list = childNamed(menu, "applicationList");
+        compare(list.height, 144);
+        const slider = childNamed(menu, "stream-volume-1");
+        streamSpy.clear();
+        slider.forceActiveFocus();
+        keyClick(Qt.Key_Right);
+        compare(streamSpy.count, 1);
+        compare(streamSpy.signalArguments[0][0], 1);
+        fuzzyCompare(streamSpy.signalArguments[0][1], 0.51, 0.001);
+        streamSpy.clear();
+        menu.streamRows = [
+            {
+                id: 1,
+                label: "Updated",
+                node: {ready: true, audio: {volume: 0.75, muted: true}}
+            }
+        ];
+        tryVerify(() => childNamed(menu, "stream-volume-1") !== null && childNamed(menu, "stream-volume-1").value === 0.75);
+        compare(streamSpy.count, 0);
+        menu.streamRows = [];
+        tryCompare(list, "count", 0);
+        compare(list.visible, false);
+        mixerSpy.clear();
+        childNamed(menu, "mixerButton").click();
+        compare(mixerSpy.count, 1);
+        menu.reset();
+        verify(!menu.advancedExpanded);
+        verify(menu.activeFocus);
+        destroyMenu(menu);
+    }
+
+    function test_stream_feedback_preserves_slider_focus_and_drag_data() {
+        return [{tag: "square", style: "square"}, {tag: "filled", style: "filled"}, {tag: "rounded", style: "rounded"}];
+    }
+
+    function test_stream_feedback_preserves_slider_focus_and_drag(data) {
+        const backend = createTemporaryObject(feedbackComponent, fixture);
+        backend.menu.sliderStyle = data.style;
+        tryVerify(() => childNamed(backend.menu, "stream-volume-7") !== null);
+        const slider = childNamed(backend.menu, "stream-volume-7");
+        verify(waitForRendering(backend));
+        slider.forceActiveFocus();
+        keyClick(Qt.Key_Right);
+        tryCompare(backend, "writes", 1);
+        fuzzyCompare(backend.node.audio.volume, 0.41, 0.001);
+        // Allow model/delegate updates to settle, including deferred deletion.
+        wait(30);
+        compare(childNamed(backend.menu, "stream-volume-7"), slider);
+        verify(slider.activeFocus);
+        keyClick(Qt.Key_Right);
+        compare(backend.writes, 2);
+        fuzzyCompare(backend.node.audio.volume, 0.42, 0.001);
+
+        backend.node.audio.volume = 0.6;
+        backend.node.audio.muted = true;
+        wait(30);
+        compare(childNamed(backend.menu, "stream-volume-7"), slider);
+        fuzzyCompare(slider.value, 0.6, 0.001);
+        verify(slider.muted);
+        verify(slider.activeFocus);
+        compare(backend.writes, 2, "external feedback must not emit requests");
+
+        const y = slider.height / 2;
+        const x = slider.leftPadding + slider.thumbWidth / 2 + slider.position * (slider.availableWidth - slider.thumbWidth);
+        mousePress(slider, x, y, Qt.LeftButton);
+        mouseMove(slider, slider.width * 0.75, y, 20);
+        wait(30);
+        compare(childNamed(backend.menu, "stream-volume-7"), slider);
+        verify(slider.pressed);
+        verify(backend.writes > 2);
+        const volume = backend.node.audio.volume;
+        const writes = backend.writes;
+        mouseMove(slider, slider.width * 0.9, y, 20);
+        wait(30);
+        compare(childNamed(backend.menu, "stream-volume-7"), slider);
+        verify(slider.pressed);
+        verify(backend.node.audio.volume > volume);
+        verify(backend.writes > writes);
+        mouseRelease(slider, slider.width * 0.9, y, Qt.LeftButton);
+        verify(!slider.pressed);
+        compare(backend.menu.errorText, "");
+    }
+
+    function test_unavailable_controls_are_disabled_and_overrange_volume_is_display_only() {
+        const unavailable = createMenu({
+            available: false,
+            volume: 0.4,
+            devices: []
+        });
+        verify(!childNamed(unavailable, "muteButton").enabled);
+        verify(!childNamed(unavailable, "volumeSlider").enabled);
+        verify(!childNamed(unavailable, "deviceButton").enabled);
+        compare(childNamed(unavailable, "volumeLabel").text, "—");
+        destroyMenu(unavailable);
+
+        const overrange = createMenu({
+            available: true,
+            volume: 1.25
+        });
+        volumeSpy.clear();
+        compare(childNamed(overrange, "volumeLabel").text, "125%");
+        compare(childNamed(overrange, "volumeSlider").value, 1);
+        compare(volumeSpy.count, 0, "initial display must not clamp the backend value");
+        destroyMenu(overrange);
+    }
+
+    function test_advanced_collapse_reopen_preserves_live_slider_and_focus() {
+        const backend = createTemporaryObject(feedbackComponent, fixture);
+        const menu = backend.menu;
+        const reveal = childNamed(menu, "advancedReveal");
+        const button = childNamed(menu, "advancedButton");
+        tryVerify(() => childNamed(menu, "stream-volume-7") !== null);
+        verify(waitForRendering(menu));
+        tryCompare(reveal, "animating", false);
+        const slider = childNamed(menu, "stream-volume-7");
+        slider.forceActiveFocus(Qt.TabFocusReason);
+        menu.advancedExpanded = false;
+        verify(button.activeFocus);
+        verify(!slider.enabled);
+        backend.node.audio.volume = 0.7;
+        compare(childNamed(menu, "stream-volume-7"), slider);
+        compare(slider.value, 0.7);
+        compare(backend.writes, 0);
+        menu.advancedExpanded = true;
+        tryCompare(reveal, "animating", false);
+        compare(childNamed(menu, "stream-volume-7"), slider);
+        verify(button.activeFocus, "reopen must not restore hidden slider focus");
+        verify(slider.enabled);
+        slider.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Right);
+        compare(backend.writes, 1);
+        menu.reset();
+        verify(menu.activeFocus);
+        tryCompare(reveal, "height", 0);
+        verify(!slider.visible);
+    }
+
+    function test_device_reveal_late_model_changes_keep_viewport_bounded() {
+        const menu = createTemporaryObject(menuComponent, fixture, {
+            devices: [{id: 1, name: "One", selected: true}]
+        });
+        const popup = menu.deviceDropdown;
+        const button = childNamed(menu, "deviceButton");
+        const list = childNamed(menu, "deviceList");
+        verify(waitForRendering(menu));
+        verify(!popup.visible);
+        const baseHeight = menu.implicitHeight;
+        const buttonY = button.y;
+        menu.devicesExpanded = true;
+        tryCompare(popup, "height", 52);
+        compare(button.y, buttonY);
+        compare(button.opacity, 1);
+        compare(menu.implicitHeight, baseHeight);
+        menu.devices = Array.from({length: 20}, (_, id) => ({id: id, name: "Device " + id, selected: false}));
+        tryCompare(list, "count", 20);
+        tryCompare(popup, "height", 124);
+        compare(list.height, 108);
+        compare(menu.implicitHeight, baseHeight);
+        verify(list.contentHeight > list.height);
+        menu.devices = [{id: 1, name: "One", selected: true}];
+        tryCompare(list, "count", 1);
+        tryCompare(popup, "height", 52);
+        menu.devicesExpanded = false;
+        verify(!popup.visible);
+        compare(menu.implicitHeight, baseHeight);
+    }
+}
