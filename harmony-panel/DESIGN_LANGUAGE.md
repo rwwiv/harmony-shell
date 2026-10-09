@@ -1145,7 +1145,7 @@ invent guarantees the API does not give.
 - *Counterexample:* switching modules in an open popover replays the entrance,
   because the new module replaces the old one rather than undoing it.
 
-### M7. Durations come from the role ladder; compositions write none `partial: C2.1b, C3.11`
+### M7. Durations come from the role ladder; compositions write none `partial: C3.11`
 
 - *Rule:* when something animates, it takes its role's token (Tokens). Surfaces
   never write a duration, delay or curve. A package that cannot import the
@@ -1478,7 +1478,7 @@ compositions name the role, never the number (M7).
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
 | `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |
-| `m.disclosure` | 180ms, InOutCubic: space you opened | `disclosureMotionDuration` | `partial: C2.1b` (the launcher's local copy) |
+| `m.disclosure` | 180ms, InOutCubic: space you opened | `disclosureMotionDuration` | `native` |
 | `m.settle` | 180ms, OutCubic: a released gesture returning | `settleMotionDuration` | `native` |
 | `m.morph` | 240ms, InOutCubic: a member's silhouette morph (protected) | `osdMorphDuration` | `native` |
 | `m.shift` | 140ms, OutCubic (Voxtype's synchronized copy, protected) | voxtype/HarmonyStrip.qml | `native` |

@@ -1,9 +1,10 @@
 import QtQuick
+import "components/PanelStyle.js" as SharedStyle
 
 PickerSurface {
     id: root
     property bool opened: false
-    property int resultsMotionDuration: 180
+    property int resultsMotionDuration: SharedStyle.disclosureMotionDuration
     // Reserve the expanded geometry once. The search field stays in place,
     // and result growth does not need a compositor resize round trip.
     readonly property real windowHeight: Math.min(availableHeight - 32, card.expandedFixedHeight + request.maxHeight + shadowPadding * 2)

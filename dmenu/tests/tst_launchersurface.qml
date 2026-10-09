@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import ".."
+import "../components/PanelStyle.js" as SharedStyle
 
 Item {
     id: fixture
@@ -39,6 +40,11 @@ Item {
                 }
             });
             verify(surface !== null);
+        }
+
+        function test_results_motion_reads_shared_disclosure_timing() {
+            compare(surface.resultsMotionDuration, SharedStyle.disclosureMotionDuration);
+            compare(surface.resultsMotionDuration, 180);
         }
 
         function test_open_close_leaves_fade_to_compositor_and_disables_input_immediately() {
