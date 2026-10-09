@@ -616,7 +616,8 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   overrides all motion. Unknown modes act as `"none"`. Mode changes settle immediately;
    startup has no entrance animation. A zero duration disables motion immediately.
 - The centered clock shows 12-hour time with AM/PM only. One root minute clock
-  feeds every monitor; its tooltip shows the full local date. The clock hides
+  feeds every monitor; its accessible description is the full local date, read by
+  assistive technology, with nothing drawn on hover. The clock hides
   if either side group would overlap it rather than shifting off-center.
   Click for the shared calendar popover: locale weekday order, adjacent-month
   dates, month navigation, and Today. Selected dates use a light fill; today
@@ -696,7 +697,9 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
    content-sized frame grows, downward for top placement and upward for bottom
    placement; its input mask lets clicks through unused transparent space.
 - Right-click an audio icon to mute/unmute the current default input or output.
-- Hover for 750ms for a single-line status; hints are suppressed while a menu is open.
+- The audio button's single-line status ("40% | Device name" for output, the
+  device name for input) is its accessible description, read by assistive
+  technology; nothing is drawn on hover, and an open menu does not change it.
   Scrolling does not change volume.
 - The panel uses **Custom** vector artwork exclusively, including after reloads
   and cold starts. Middle-click cycling and appearance-selection IPC are removed.
@@ -829,8 +832,9 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   and 4px track; `"filled"` retains a 12px track without a separate thumb. All preserve the
   same hit area, keyboard controls, range, and audio behavior.
 - `?` means the service/default device is unavailable or not ready.
-- Mixer failures and unconfirmed device switches are logged and shown in the
-  popover/tooltip. Device checkmarks follow the actual default, not a requested
+- Mixer failures and unconfirmed device switches are logged, shown in the
+  popover and set as the button's accessible description; nothing is drawn on
+  hover. Device checkmarks follow the actual default, not a requested
   preference. A switch still unconfirmed after two seconds reports an error.
 
 The installed `omarchy-launch-audio` wrapper ignores arguments, so the
@@ -1686,7 +1690,8 @@ env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BA
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_bar_visibility_native.py -v
 ```
 
-1. Compare both icons and hover details against Waybar.
+1. Compare both icons against Waybar. Hover details are not drawn here; each
+   button's accessible description carries the status.
 2. Change output volume and input/output mute externally; verify immediate updates.
 3. Right-click each icon; verify the corresponding device mute changes in Waybar.
 4. Change default input/output devices; verify details and mute actions follow them.
