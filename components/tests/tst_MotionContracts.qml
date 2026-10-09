@@ -63,6 +63,13 @@ TestCase {
         compare(Style.stateMotionDuration, 120);
         compare(Style.hoverMotionDuration, 80);
         compare(Style.pressMotionDuration, 40);
+        compare(Style.settleMotionDuration, 180);
+    }
+
+    function test_presence_and_hold_timings_are_independent_of_motion() {
+        compare(Style.pendingDelay, 200);
+        compare(Style.tooltipDelay, 750);
+        compare(Style.scrollIndicatorHold, 450);
     }
 
     function test_pointer_palette_updates_during_motion_and_live_disable_settles() {

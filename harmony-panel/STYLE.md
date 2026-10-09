@@ -274,7 +274,8 @@ check ink bounds, centers and clipping; perceived weight still needs desktop rev
 
 Use 100ms entrance and exit fades for native popovers, with 4px of vertical
 paint-only travel from/toward the bar. Children inherit the parent's direction.
-Keep input geometry stationary; no scaling or bouncing. Use short color fades for
+Keep input geometry stationary; no bouncing; text never scales; artwork scales
+only inside a silhouette morph. Use short color fades for
 button pointer feedback. Opening and closing should feel responsive, not staged. Reverse interrupted transitions from
 their current value. Choice dropdowns reveal down from the source button edge,
 or up when bottom-constrained, over 100ms without scaling text. Their width matches
@@ -306,13 +307,23 @@ independent. Native dismissal releases keyboard focus, input masks, and menu
 ownership before its visual fade finishes. Components expose an animation opt-out.
 
 `PanelStyle.js` owns the numeric motion tokens: native/dropdown/submenu 100ms,
-travel 4px, incoming content 120ms, disclosure 180ms, state 120ms, hover/release 80ms, press 40ms.
+travel 4px, incoming content 120ms, disclosure 180ms, state 120ms, hover/release
+80ms, press 40ms and released-gesture settle 180ms. The protected OSD silhouette
+morph remains 240ms; Voxtype keeps synchronized standalone copies for its 140ms
+phase shift and dot loop (300ms each way, 120ms stagger).
 These use OutCubic, except disclosures use InOutCubic and the existing configurable workspace color fade keeps
 Linear easing (workspace sliding uses OutCubic). Shell and surface
 `animationsEnabled` properties propagate through loaded menus and controls;
 disabling motion settles in-flight values synchronously without dispatching actions.
 Pointer amounts animate independently of palette colors, so live palette edits
 apply immediately, including during a transition. No motion settings schema is added.
+
+Presence and holds are separate tokens: `pendingDelay` 200ms, `tooltipDelay`
+750ms and `scrollIndicatorHold` 450ms. The motion opt-out never shortens them.
+`tests/test_motion_literals.py` checks top-level panel QML duration literals,
+with exact file/text exceptions for Calendar's scroll indicator until C3.11,
+the legacy tray fixture and the protected OSD's 1200ms hold. It checks neither
+easing curves nor non-motion timers.
 
 Independent Session, Reminder, and Capture surfaces fade in for 100ms after the
 first mapped frame. Their centered/bottom-edge geometry stays stationary; unlike

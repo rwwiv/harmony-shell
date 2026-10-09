@@ -23,7 +23,7 @@ var osdHeight = 40 * osdScale;
 var osdMutedWidth = 70;
 var osdMutedHeight = osdHeight * 1.18;
 var osdMutedIconScale = 1.3;
-var osdMorphDuration = 240;
+var osdMorphDuration = 240; // m.morph, protected OSD silhouette
 // Both Custom microphone states sit slightly below the 22px OSD canvas center.
 var osdMicrophoneOpticalLift = 0.4;
 // Transparent native-host clearance, matching dmenu's 24px outer padding.
@@ -41,15 +41,21 @@ var osdSurfaceDarkening = 1.18;
 var sessionSurfaceOpacity = 1;
 // Workspace selection: "fade", "slide", or "none". Unknown values disable motion.
 var workspaceAnimation = "fade";
-var workspaceAnimationDuration = 80;
+var workspaceAnimationDuration = 80; // m.workspace, configurable
 // Decorative motion only. Action deadlines and scroll momentum are independent.
-var popupMotionDuration = 100;
-var contentMotionDuration = 120;
-var popupMotionOffset = 4;
-var disclosureMotionDuration = 180;
-var stateMotionDuration = 120;
-var hoverMotionDuration = 80;
-var pressMotionDuration = 40;
+var popupMotionDuration = 100; // m.enter
+var contentMotionDuration = 120; // m.content
+var popupMotionOffset = 4; // m.travel, paint only
+var disclosureMotionDuration = 180; // m.disclosure
+var stateMotionDuration = 120; // m.state
+var hoverMotionDuration = 80; // m.hover
+var pressMotionDuration = 40; // m.press
+var settleMotionDuration = 180; // m.settle
+// Voxtype's standalone HarmonyStrip.qml keeps synchronized m.shift and m.loop copies.
+// Timing that is not motion (presence and holds); the opt-out never shortens it.
+var pendingDelay = 200; // t.pendingDelay
+var tooltipDelay = 750; // t.tooltip
+var scrollIndicatorHold = 450; // t.scrollHold
 var fontFamily = "Dank Mono";
 var headingSize = 16;
 var primarySize = 15;

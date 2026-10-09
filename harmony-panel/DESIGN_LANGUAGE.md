@@ -1145,7 +1145,7 @@ invent guarantees the API does not give.
 - *Counterexample:* switching modules in an open popover replays the entrance,
   because the new module replaces the old one rather than undoing it.
 
-### M7. Durations come from the role ladder; compositions write none `partial: C2.1, C2.1b, C3.11`
+### M7. Durations come from the role ladder; compositions write none `partial: C2.1b, C3.11`
 
 - *Rule:* when something animates, it takes its role's token (Tokens). Surfaces
   never write a duration, delay or curve. A package that cannot import the
@@ -1479,7 +1479,7 @@ compositions name the role, never the number (M7).
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
 | `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |
 | `m.disclosure` | 180ms, InOutCubic: space you opened | `disclosureMotionDuration` | `partial: C2.1b` (the launcher's local copy) |
-| `m.settle` | 180ms, OutCubic: a released gesture returning | `settleMotionDuration` | `pending: C2.1` |
+| `m.settle` | 180ms, OutCubic: a released gesture returning | `settleMotionDuration` | `native` |
 | `m.morph` | 240ms, InOutCubic: a member's silhouette morph (protected) | `osdMorphDuration` | `native` |
 | `m.shift` | 140ms, OutCubic (Voxtype's synchronized copy, protected) | voxtype/HarmonyStrip.qml | `native` |
 | `m.loop` | opacity 0.35 to 1 and back over 300ms each, 120ms stagger, Linear; static form 0.45/1/0.45 (protected) | voxtype/HarmonyStrip.qml | `native` |
@@ -1498,9 +1498,9 @@ them, and the opt-out never touches them.
 
 | Name | Value | Variable | Status |
 | --- | --- | --- | --- |
-| `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `pending: C2.1, C3.1` |
-| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `pending: C2.1, C3.2` |
-| `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `pending: C2.1, C3.11` |
+| `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `partial: C3.1` |
+| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `partial: C3.2` |
+| `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `partial: C3.11` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | | `pending: C5.2` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
