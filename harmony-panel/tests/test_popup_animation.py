@@ -244,6 +244,10 @@ sys.exit(app.exec())
                 "QSG_RHI_BACKEND": "opengl",
                 "XDG_RUNTIME_DIR": str(root / "runtime"),
                 "XDG_CACHE_HOME": str(root / "cache"),
+                "HARMONY_NATIVE_WIRELESS_CONTROLS": "1",
+                "HARMONY_PANEL_PRIMARY": "0",
+                "HARMONY_CALENDAR_EVENTS": "1",
+                "HARMONY_RESIZE_PROBE_HIDDEN": "0",
             }
             env.pop("WAYLAND_DISPLAY", None)
             env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)

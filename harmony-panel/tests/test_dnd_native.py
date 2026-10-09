@@ -335,6 +335,10 @@ Scope {
                     "XDG_RUNTIME_DIR": str(runtime),
                     "XDG_CACHE_HOME": str(root / "cache"),
                     "XDG_STATE_HOME": str(root / "state"),
+                    "HARMONY_NATIVE_WIRELESS_CONTROLS": "1",
+                    "HARMONY_PANEL_PRIMARY": "0",
+                    "HARMONY_CALENDAR_EVENTS": "1",
+                    "HARMONY_RESIZE_PROBE_HIDDEN": "0",
                 },
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

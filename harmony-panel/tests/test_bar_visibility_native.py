@@ -102,6 +102,10 @@ class BarVisibilityNativeTests(unittest.TestCase):
                 "XDG_STATE_HOME": str(root / "state"),
                 "QT_QPA_PLATFORM": "wayland",
                 "QT_QUICK_BACKEND": "software",
+                "HARMONY_NATIVE_WIRELESS_CONTROLS": "1",
+                "HARMONY_PANEL_PRIMARY": "0",
+                "HARMONY_CALENDAR_EVENTS": "1",
+                "HARMONY_RESIZE_PROBE_HIDDEN": "0",
             }
 
             def call(target, method, check=True):

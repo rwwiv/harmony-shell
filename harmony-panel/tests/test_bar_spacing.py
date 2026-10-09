@@ -172,6 +172,10 @@ def render_panel(root, setup="", width=800):
         "XDG_STATE_HOME": str(root / "state"),
         "TEST_OUTPUT": str(root / "result.json"),
         "TEST_IMAGE": str(root / "row.png"),
+        "HARMONY_NATIVE_WIRELESS_CONTROLS": "1",
+        "HARMONY_PANEL_PRIMARY": "0",
+        "HARMONY_CALENDAR_EVENTS": "1",
+        "HARMONY_RESIZE_PROBE_HIDDEN": "0",
     }
     env.pop("WAYLAND_DISPLAY", None)
     try:
