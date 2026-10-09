@@ -835,7 +835,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.3, C2.4, C2.5, C3.13, C5.5, C5.8, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.3, C2.4, C2.5, C3.13, C4.5d2, C5.5, C5.8, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -858,9 +858,14 @@ invent guarantees the API does not give.
     and Battery's critical level. It is text or a fill, never a dot, a disc or
     an outline.
   - **Neutral:** hover, focus, highlight, levels, emphasis and selection among
-    peers. Interaction feedback always brightens, never darkens. Quiet
-    text-only controls keep foreground feedback rather than becoming filled
-    buttons; overflow hover is circular; continuous tracks stay neutral.
+    peers. Interaction feedback always brightens, never darkens. A raised
+    object's shadow is part of its rest paint, not feedback: interaction may
+    take it away (the tray tile goes down on press and stays down while its menu
+    is open) but never grows it, because a growing shadow darkens what surrounds
+    the target. Example: the tray tile (App-owned entries). Counterexample: a
+    hover lift. Quiet text-only controls keep foreground feedback rather than
+    becoming filled buttons; overflow hover is circular; continuous tracks stay
+    neutral.
   - **Meaning lives in the role and the form,** never in hue alone. Turning
     accent off still works, and every mark that says something needs you
     carries its fact in accessible text.
@@ -902,7 +907,7 @@ invent guarantees the API does not give.
   as an item.
 - *Counterexample:* surfaces with a single group (Battery) need no heading.
 
-### 12. Geometry is owned, not written `partial: C2.2, C3.7`
+### 12. Geometry is owned, not written `partial: C2.2, C3.7, C4.5d2`
 
 - *Rule:*
   - Controls own their paint-to-hit-area offset, so placing one at a content
@@ -916,7 +921,19 @@ invent guarantees the API does not give.
   - Heights follow the number of content lines and the minimum target, with no
     minimum height beyond what the content needs.
   - Compositions write no numbers, durations, delays or curves (M7).
-    OSD-family geometry derives from the strip's tokens (O8).
+    OSD-family geometry derives from the strip's tokens (O8). The tray popover
+    borrows the OSD material but not the strip's 1.1 grid: every size derives
+    from one art size, `trayArtSize` (16, the bar's glyph box), with the popup's
+    own spacings at s = 1: the tile or station is the art plus attached 4 a side
+    (24), the cell the tile plus related 8 (32, the compact detail target), the
+    frame's padding attached 4, the frame's corner the launcher's (16) and the
+    well's and station's each 4 less (12, 8). So each 1px line (the tile's band,
+    the well's hairline, the station's edge) lands on whole pixels at s = 1,
+    which 39.6, 35.2 and 4.4 cannot, and a change of the art size moves every
+    size and the dot with it. Example: the tray popover's cells (App-owned
+    entries, the tray). Counterexample: the OSD's strip keeps the 1.1 grid,
+    because its only 1px line is its frame's edge, on the frame's own
+    whole-pixel bounds.
   - Related controls stay together; revealed content has its own spacing, and
     collapsing it leaves no phantom gap. Dividers separate meaningful groups,
     align with the content column without a second inset, and leave with their
@@ -1268,7 +1285,7 @@ invent guarantees the API does not give.
 
 ## OSD-family rules
 
-### O1. Membership and material `partial: C4.5d2`
+### O1. Membership and material `partial: C4.5d2, C4.5d2b`
 
 - *Rule:* a surface is an OSD-family member when it is screen-anchored, does not
   dim the screen, exists for a moment (one event, process, quick decision or
@@ -1284,9 +1301,13 @@ invent guarantees the API does not give.
 - *Counterexample:* the launcher shares the 0.75 surface and the edge, but it
   dims the screen and scrolls, so it keeps its radius and shadow. The tray
   popover hangs from its bar module, so it is a popover, not a member: it
-  borrows the family's material at s = 1, not its shape, with squircle corners
-  of radius 16 and an opaque `osdSolid` backing behind each cell's art
-  (`pending: C4.5d2`).
+  borrows the family's material, not its shape, at the popup's compact sizes at
+  s = 1, derived from one art size (rule 12), with squircle corners of radius 16
+  and, behind each cell's art, a lit tile in the material's own colour
+  (`osdSolid` shaded down, on the bar's contact shadow) or, under
+  `appearance.trayBacking` "well", one `osdSolid` well with a station per cell;
+  the frame keeps no shadow, glow or halo, and the tiles' contact shadows are
+  the only shadow inside it (`pending: C4.5d2, C4.5d2b`).
 
 ### O2. The class follows who started it and what comes next `native`
 
@@ -1531,12 +1552,14 @@ engine can generate that contract without a second parser or daemon. See
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `pending: C2.3` (the bar: `C2.5`) |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `pending: C2.3, C3.13` |
-| Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray backing | `PopupStyle` | `partial: C4.5d2` |
+| Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `partial: C4.5d2` |
 
 Priority, hover, press and the error ink are provisional until the palette
 pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
 `0.6c`), `panel.launcherButton` (`pending: C5.7`), `appearance.trayGlyph`,
-`"layers"` or `"circle"` (`pending: C5.12a`), `appearance.popup.attention.color`
+`"layers"` or `"circle"` (`pending: C5.12a`), `appearance.trayBacking`, `"tile"`
+or `"well"`, default `"tile"` (`pending: C4.5d2b, C5.12a`),
+`appearance.popup.attention.color`
 (`pending: C2.3`) and `network.captivePortalCheck`, default false
 (`pending: C4.17c`).
 
@@ -1563,6 +1586,14 @@ default. The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
 sliders and switches have rounded paint with independent hit geometry and share
 the light thumb and the neutral track palette; legacy square roles, launcher
 and OSD silhouettes, icon contours and semantic dots stay separate.
+
+The tray popover's sizes derive from one art size, `trayArtSize` 16, the bar's
+glyph box (`pending: C4.5d0`): the tile or station is the art plus 4 a side
+(24, `trayTileSize`), the cell the tile plus 8 (32, `trayCellPitch`) and the
+frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
+`trayTileShade` 1.25, `trayTileHoverTint` 0.06, `trayDotOffset` 1 and
+`trayPopoverRadius` 16
+(`pending: C4.5d2`).
 
 ## Components, recipes and do not build
 
@@ -1654,14 +1685,20 @@ secondary, failure is the error ink).
 - **A switch that governs a selector's subject** (Tailscale's exit node): one
   consumer, so it stays a recipe.
 - **The empty collection:** rule 7, Empty.
-- **App-owned entries (the tray)** `pending: C4.5d1, C4.5d2`:
+- **App-owned entries (the tray)** `pending: C4.5d0, C4.5d1, C4.5d2, C4.5d2b`:
   - *The cell:* each app's entry is a cell holding the app's art and nothing
     else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
     no tint, opacity, filter, shadow or mask in any state. In the tray popover
-    each cell draws an opaque backing in the material's own colour (`osdSolid`)
-    behind its art, 35.2 across and circular by default; hover and press
-    brighten it, and the focus ring is its shape inset 1, all neutral. Missing
-    art leaves the art box reserved and empty, with the backing still drawn.
+    every app's art draws in one 16 box, the bar's glyph box, as delivered and
+    never trimmed to its ink, and each cell draws a small opaque object behind
+    it: by default a 24 lit tile in the material's own colour (`osdSolid` at its
+    top, shading darker toward its foot) with a 1px band lit at the top,
+    standing on the bar's contact shadow; under `appearance.trayBacking`
+    "well", a station in one `osdSolid` well. Hover and press brighten the tile
+    (press takes its shadow away) or light the station's edge, and the focus
+    ring is the neutral 2px ring, 1 to 3 outside the tile or centred on the
+    station's outline, all neutral. Missing art leaves the art box reserved
+    and empty, with the empty tile, or the station's outline, still drawn.
   - *Text:* the cell's text is its tooltip, verbatim: tooltipTitle, then title,
     then id, then "Unnamed application", with tooltipDescription as a second
     line. It is a reading, so it jumps. The accessible name is the same text;
@@ -1676,25 +1713,28 @@ secondary, failure is the error ink).
     pointer or keyboard focus stays on the cell. The art never changes, nothing
     moves, no OSD event is sent, and a console warning names the item's id.
   - *Declared attention:* SNI NeedsAttention is a 5px attention-red dot with the
-    bell's 0.6px halo, 3.5 outside the art box's top-right corner on both axes,
-    never on the art, with "Needs attention" in the accessible description; on
+    bell's 0.6px halo in `osdSolid`, centred 1 outside the art box's top-right
+    corner on both axes (the art's centre + (9, -9) in the tray popover's
+    cells), overlapping the box's corner and the tile's, never masking, tinting
+    or fading the art, with "Needs attention" in the accessible description; on
     the bar the tray module carries the same dot while any app declares it.
   - *Order and placement:* cells follow registration order, newest at the far
     end, so an arrival moves nothing; every registration shows, Passive ones
     included. In the popover rows fill right to left from under the module. The
     set sits behind one entry, the tray module.
   - *Owner:* the app owns its art, text, status, menu and what activation does;
-    the cell owns geometry, the backing, paint, the ring, the attention slot
-    and the failure form; PopupTooltip owns timing and wrap; the home owns
-    placement and its entry.
+    the cell owns geometry, its tile or station (hover and press paint), the
+    ring, the attention slot and the failure form; PopupTooltip owns timing and
+    wrap; the home owns placement, its entry and the well where it has one.
   - *Example:* Slack's cell holds the grey hash with Slack's own badge, and its
     tooltip reads "You have 5 notifications". *Counterexample:* a notification
     card's app art is not a cell: it annotates content the app sent.
-- **Tray menus have no header** `pending: C4.5d2`: an app's menu opened from its
-  cell has no Harmony header; its first row is the app's first item, or "Back ·
-  <label>" in a submenu. The cell's backing holds its hover tint while the menu
-  is open, every tray tooltip stays hidden, and the menu's accessible name is the
-  cell's text. Harmony owns the frame, the anchor, the 24 mark lane and the 32
+- **Tray menus have no header** `pending: C4.5d2, C4.5d2b`: an app's menu opened
+  from its cell has no Harmony header; its first row is the app's first item,
+  or "Back · <label>" in a submenu. The cell's tile holds its hover face (the
+  well's station its hover edge) while the menu is open, every tray tooltip
+  stays hidden, and the menu's accessible name is the cell's text. Harmony
+  owns the frame, the anchor, the 24 mark lane and the 32
   trailing lane, one submenu level at a time, the 360 cap, "No menu items" and
   the error line; the app owns every label. Today the menu is titled with the
   app's status sentence ("Disconnected" for Tailscale).
@@ -1813,14 +1853,17 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `pending: C4.5d1, C4.5d2, C4.5f, C5.12a, C5.12c`. A default-on bar
-module at the right group's leading end, present only while an app is
-registered, draws layers (or the plain circle under `appearance.trayGlyph`), is
-named "Tray", and carries the attention dot. A click opens, never hover, a
-compact popover in the family's material: squircle corners of radius 16, O8's
-strip geometry at s = 1, up to eight cells per row on a 39.6 pitch, filling
-right to left from under the module, each cell an app-owned entry on its
-backing. Activation closes the popover; a menu-only app opens its menu.
+**The tray** `pending: C4.5d0, C4.5d1, C4.5d2, C4.5d2b, C4.5f, C5.12a, C5.12c`.
+A default-on bar module at the right group's leading end, present only while an
+app is registered, draws layers (or the plain circle under
+`appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click
+opens, never hover, a
+compact popover in the family's material: squircle corners of radius 16, the
+popup's compact sizes at s = 1 derived from one 16 art box, up to eight cells
+per row on a 32 pitch (232 × 40 for seven apps), filling right to left from
+under the module, each cell an app-owned entry on a 24 tile, or on a station
+in a well under `appearance.trayBacking`. Activation closes the popover; a
+menu-only app opens its menu.
 `tray toggle` and `harmony-menu tray` open it with focus on cell 1. With no app the
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
@@ -1960,10 +2003,12 @@ Each stays out until its trigger reopens it.
 
 ### Open
 
-- **57. The tray backing's shape.** Default: the circle, the owner's word ("maybe
-  a circle backing"). Alternative: a squircle chip of radius 11.6, concentric
-  with the popover's corner. Both meet every check and read identically, so it
-  is a look only the owner can judge.
+- **The tray's three defaults (call 57).** The owner decided call 57 (decided
+  table below); these three stay open to a veto, and no commit waits on them:
+  the art box is 16, not the bar's ink height 14 (one token, `trayArtSize`); the
+  attention dot may cover a sliver of art (0.8 px^2 of Fleet's top-right dot)
+  where it overlaps the box's corner; and the tile is a full squircle (radius
+  12), not concentric with the frame's corner.
 - **Tailscale's "More options" as "Preferences".** An unnumbered relabel that
   awaits the owner's sign-off (C4.3b); until then the disclosure keeps its
   name.
@@ -2017,9 +2062,10 @@ Each stays out until its trigger reopens it.
 | 50 | Dictation writes in flight | the other fields are Blocked |
 | 51 | Wave 2's rule text | signed |
 | 52 | The tray module's glyph | layers, with `appearance.trayGlyph: "circle"` |
-| 53 | The tray popover's material | the full family material with an opaque backing per cell |
+| 53 | The tray popover's material | the full family material with an opaque tile (or well) per cell |
 | 54 | Squircle corners | the tray popover only |
 | 55 | A portal on the bar | no; a notification |
+| 57 | The tray backing | B, a lit tile, by default; C, a well, under `appearance.trayBacking`; one 16 art box for every app; the attention dot kept on both |
 
 ## Review and verification
 
@@ -2052,3 +2098,5 @@ The owner checks these on hardware, because no fixture can:
 - `t.pendingDelay` and Audio's readback deadline against real services;
 - the attention red and the error ink told apart in real rendering;
 - the level-glyph outlines at scale 1.33, and the red dots over light wallpaper.
+- the tray's art at 16 at scales 1.33 and 2, the tile's band and contact shadow,
+  and the well's hairlines.
