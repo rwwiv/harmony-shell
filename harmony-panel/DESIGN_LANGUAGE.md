@@ -2,171 +2,2048 @@
 
 ## Authority and scope
 
-This is the canonical guide for future Harmony panel work, consolidating the
-approved desktop rules as of October 7, 2026. `STYLE.md` retains implementation
-notes and explicitly separated history; [shared controls](../components/STYLE.md)
-documents reusable APIs. Superseded measurements, screenshots and study sheets
-are not current specifications. Upcoming networking studies are proposals until
-explicitly approved; they do not change the existing Network behavior.
+This is the canonical guide for Harmony panel work. Agents read it first, and
+the other guides in this tree defer to it. It states the rules the owner decided
+through October 9, 2026, for the popups, the bar's additions, the OSD family and
+motion. `STYLE.md` records implementation contracts and explicitly separated
+history; [shared controls](../components/STYLE.md) documents reusable APIs;
+[README.md](README.md) describes behaviour, configuration and verification.
+Those three describe the code as it is and change in the same commit as the code
+they describe, so where one still describes behaviour a rule replaces, the rule's
+status tag says so. Superseded measurements, screenshots, study sheets and the
+review's mock page are not specifications.
 
-Share presentation roles, not one universal Audio scaffold. Detailed information,
-compact status and purpose-specific surfaces have related typography and geometry
-but different compositions. Domain wrappers own labels, service observations,
-request wiring and safeguards; shared components own paint and geometry. Import
-through `components -> ../components`, preserving the consumer-local symlink.
+Each rule is written in one form: when a condition holds, do one thing; the
+component owns one part and the caller another; one real example and one real
+counterexample. Each rule carries a native-status tag:
 
-## Hierarchy, spacing and alignment
+- `native`: the tree does this today.
+- `partial: <commits>`: some of it is native, and the named commits finish it.
+- `pending: <commits>`: none of it is native yet, and the named commits build it.
 
-Use the system font. Identity headers are single-line, regular 18px text through
-`CompactPopupTitle`, not oversized or bold titles with redundant subtitles.
-Header artwork fits a 26px envelope in its own native coordinate system; the
-header row accommodates 32px actions. Do not resize bar artwork to match headers.
-Purpose-specific confirmation questions can wrap; do not turn them into identity
-headers or remove their activation safeguards.
+Commit ids (`C2.3`, `C4.17b`, `0.6c`) are the design-language implementation
+plan's. Each commit flips the tags it satisfies, in the same commit. A tag
+describes the code; it never makes a pending rule optional. If an outcome looks
+wrong once you see it, change the rule here, with its example and
+counterexample, rather than exempting one surface.
 
-Align fixed-family header ink with the body's leading edge. Use a fixed union
-across service states, not the current state's ink bounds: quieter or narrower
-states must not move the title or artwork. Measure the icon-to-title gap from ink,
-not transparent canvas. Headers add no horizontal inset inside the content column.
+Share presentation roles, not one universal Audio scaffold. Detailed
+information, compact status and purpose-specific surfaces have related
+typography and geometry but different compositions. Domain wrappers own labels,
+service observations, request wiring and safeguards; shared components own paint
+and geometry. Import through `components -> ../components`, preserving the
+consumer-local symlink.
 
-| Role | Approved geometry |
-| --- | --- |
-| Frame | Equal margins, normally 16px; Session 20px. |
-| Trailing action lane | 32px; overflow dots and leading-aligned command carets share its center. |
-| Bluetooth header to summary | 16px, then an inset divider below Devices/Pair. |
-| Switch | 44px hit target, independent of track/thumb paint. |
-| Compact detail action | 32px minimum target, 28px pill paint. |
-| Larger desktop control | 6px corners; not a global replacement for legacy control geometry. |
-| Outer surface | 8px corners gated by live `appearance.roundedCorners`. |
+### Protected surfaces
 
-Use `PanelStyle.js` tokens instead of copied numbers in menus. Center the whole
-text/icon group for centered commands; selectors retain leading text and a
-trailing caret. Keep labels, device identity and local feedback on stable leading
-edges. Values can retain their purposeful property alignment; do not left-align
-everything merely to share a scaffold. Verify mapped label and paint bounds,
-not padding properties alone.
+The launcher (`dmenu/`), the regular OSD, the Voxtype theme and the bar change
+only in commits flagged Protected, and only for owner-approved additions. The
+launcher's own rules live in [DESIGN.md](../DESIGN.md). This guide states the
+bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 
-Flat command labels start at their content edge, without inheriting filled-button
-padding. Hover and hit geometry do not determine label alignment. Filled pills,
-fields and choice rows retain intentional internal padding; centered commands
-still center the entire text/icon group. A leading compact disclosure aligns its
-label with surrounding text, even when its padded pill extends into the frame
-margin. Align dividers with the content column, without a second inset.
-Feedback may use the frame margin only
-with at least 2px clearance from the surface edge. Scrolling inventory preserves
-feedback room on both sides while keeping its vertical clip. Reserve
-its scrollbar in the margin, never by shifting device dots or disclosure carets
-away from the shared trailing lane. Compare actual glyph ink, not just its canvas.
+| Surface | Native contract | Rules that produce it |
+| --- | --- | --- |
+| Launcher | compositor fade (179ms in, 139ms out) over still, opaque content; card height on `m.disclosure` while open; keyboard selection instant, pointer selection on `m.hover`; 84px wheel glide | M4, M8, M10, M3, M12 |
+| Regular OSD | compositor fade; level, waves and text jump; 1200ms hold restarted per event; reversible mute morph on `m.morph` from the form last shown; a static namespace for the opt-out | M2, M4, M6, M8, M13, O6, O7, M14 |
+| Voxtype theme | the layer fade; strip-to-pill change on `m.shift` either way; a dot loop with a static form; 250ms stale clear | M4, M8, M11, O6, O7 |
+| Bar | right group 和 · Tailscale · Bluetooth · Network · Microphone · Volume · Battery, the corner cluster at the edge, the clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; hints as accessible text only; never moves for feedback | M2, M9, O5, rule 7 |
 
-Related controls stay together; task groups have deliberate separation. Revealed
-content needs its own spacing, and collapsing it leaves no phantom gap. Dividers
-separate meaningful groups, not every row. Known device battery values, including
-zero, belong to identity rather than the action lane.
+The bar's order is the study layout's, selected by `panel.studyLayout` (default
+true); `false` restores the legacy Controls and the five-module bar as a
+rollback until 0.6c retires the key. The owner-approved bar additions are the
+unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
+(`pending: C5.7`), the tray module at the right group's leading end and its
+attention dot (`pending: C5.12a, C5.12c`), the urgent workspace's accessible
+name (`pending: C5.8`), the recording dot reading the attention role and drawing
+a ring while its state is unknown (`pending: C2.5, C2.5b`), and rules 3a and 3b
+on the bar's glyphs (`pending: C5.13`).
 
-## Control roles
+## Composition rules
 
-- `CompactPopupTitle` supplies quiet identity; `PopupOverflow` holds existing
-  external settings handoffs in top-right `⋮`, with 40px menu commands. Handoffs
-  close the popup and release owned work and secrets before external navigation.
-- `PopupDetailCommand` is a compact local action, such as Bluetooth
-  Connect/Disconnect. Larger modes and commands use their own approved geometry.
-- `PopupSwitch` displays observed On, Off or Unknown. Clicking requests a change;
-  it does not establish success. Unknown is not an off-position thumb. Tailscale's
-  client action is an observed-state switch, not a Connect/Disconnect pill.
-- `PopupChoice` and readback-driven device wrappers choose values. Floating
-  selectors do not become nested disclosure lists. Selection and keyboard
-  navigation are separate states.
-- Disclosures expose purposeful additional content, never a single low-value
-  property. Battery has no Details disclosure in the approved desktop build.
-- Desktop sliders and switches have rounded paint with independent hit geometry;
-  sliders share the light switch thumb and neutral track palette. Legacy square
-  roles, launcher/OSD silhouettes, icon contours and semantic dots remain separate.
-- `PopupNavigation` remains available for independently approved navigation;
-  its existence does not authorize restoring desktop settings footers.
+### 1. Header `partial: C3.3`
 
-Labels are short and literal, without trailing ellipses: Pair device, Choose
-network, Network settings, Bluetooth settings, Custom. Keep the `⋮` icon.
-Navigation, disclosure, selection and mutation are different roles, even when
-they share a button primitive.
+- *Rule:* when a surface has one subject, its header is one owned row:
+  [artwork or navigation] [subject] [status] … [one control for the surface's
+  state] [⋮]. The subject names what the surface is about; a surface that exists
+  to read one observation may use that reading as its subject. The status is one
+  short state phrase, shown only when the trailing control cannot express the
+  whole state or there is none, and never an instruction or an explanation. If
+  it does not fit, it moves to a second line at the title-text edge. Headers
+  never clip.
+- *Owner:* PopupHeader owns the slots, the title-text edge, the trailing
+  cluster's alignment and the status wrap. The caller owns the subject, the
+  status words and which control is the surface's state control.
+- *Example:* "Tailscale", its status phrase with the dot, then the client switch
+  with its ink on the content edge.
+- *Counterexample:* Controls, Session, the notification list and the tray
+  popover have no header: a collection has no single subject, so a title would
+  say nothing. OSD-family members have none either (O8).
+- *Geometry* `native`: use the system font. Identity is single-line, regular
+  18px text through `CompactPopupTitle`, never an oversized or bold title with a
+  redundant subtitle. Header artwork fits a 26px envelope in its own coordinate
+  system; bar artwork is never resized to match. Align header ink with the
+  body's leading edge using a fixed union across service states, so quieter or
+  narrower states never move the title or artwork, and measure the
+  icon-to-title gap from ink, not canvas. Headers add no horizontal inset inside
+  the content column. Purpose-specific confirmation questions can wrap; they are
+  not identity headers and keep their activation safeguards.
 
-## Configurable palette and interaction
+**The navigator variant** `pending: C3.3`
+
+- *Rule:* when a view moves through a sequence (previous and next) or sits under
+  the view that opened it (Back), its navigation takes the leading slot, where
+  artwork goes: Back alone, or ‹ then › together, with the subject at the
+  title-text edge after them. Navigation never takes the trailing slot, which
+  belongs to a state control, and ⋮ keeps the trailing slot in every view that
+  has one.
+- *Owner:* PopupHeader's navigator variant owns the slot, the pair's order and
+  the derived title-text edge. The caller owns the subject and whether it shows
+  Back or previous and next.
+- *Example:* Calendar's [‹][›] October 2026 with nothing trailing; Network's
+  [Back] Choose network … [⋮]; Bluetooth's [Back] Pair device … [⋮].
+- *Counterexample:* a tray submenu's "Back · <label>" stays a row at the top of
+  the app's menu, because tray menus have no header.
+
+**At group scope** `pending: C4.17a`
+
+- *Rule:* when one group of a surface with several subjects has a two-state
+  control of its own, its heading row takes this rule's slots, [heading][status]
+  … [control], with the control's ink on the content edge. The status is one
+  phrase, shown only when the control cannot express the state: a phase from
+  your press, a phase the service reports itself ("Joining…"), Disconnected or
+  Blocked, or a qualifier only that group owns. A heading with no control
+  carries at most one qualifier. A list heading that holds a read's command may
+  instead carry one status phrase about that read, in this precedence: its
+  failure in the error ink ("Could not search"), a restart's outcome ("Service
+  restarted"), then the write the read waits on, Quiet ("Connecting…"); the
+  read's own verb stays on its command.
+- *Owner:* the heading row owns the slots and the edge; the caller owns the
+  words.
+- *Example:* Network's "Wi-Fi · Turning off…" beside its switch while the header
+  stays "Network", and "Wi-Fi · Sign-in required" when the portal probe finds a
+  portal.
+- *Counterexample:* Bluetooth's power governs the whole surface, so its switch
+  and phrase stay in the header.
+
+### 2. Place by kind, then frequency `partial: C4.5c, C5.4`
+
+- *Rule:*
+  - Direct at rest: what the surface is opened to change, each subject's
+    everyday action, the one commit, a prerequisite for the main operation and
+    the main task's recovery path.
+  - Disclosures hold nouns: a nameable body of the surface's own information or
+    settings that most openings do not need.
+  - ⋮ holds rare, destructive or bulk verbs, and handoffs to the domain's
+    general tool. A handoff that continues the surface's own task stays visible.
+  - A collection has no header (rule 1) and so no surface ⋮: its bulk verbs sit
+    at rest in its footer, behind a confirmation at view scope (rule 4). A
+    surface with a header keeps them in ⋮.
+  - Anything with its own lifecycle (scanning, credentials, a list longer than
+    the body) gets a sub-view.
+  - Never hide glanceable state, and never add a step before the everyday
+    action.
+- *Owner:* the surface owns placement. ⋮, the footer, the disclosure and a
+  handoff entry own only their form.
+- *Example:* Audio keeps the device and volume Direct, Applications as a
+  disclosure and Mixer in ⋮; the notification list's Clear all sits at rest in
+  its footer.
+- *Counterexample:* Calendar's "Open Google Calendar" is a handoff to the
+  domain's general tool, yet it stays visible, because editing events is the
+  next step.
+
+### 3. Three command tiers, the quiet icon, and ⋮ `partial: C2.3, C3.2, C3.6, C3.7`
+
+- *Rule:*
+  - **Priority:** the one commit of a task surface, at most one per view, with
+    its own paint.
+  - **Direct:** neutral fill; compact in a row's action lane (32 target, 28
+    pill paint), ordinary when standalone; peers share a width.
+  - **Quiet:** text with an imperative verb.
+  - **Quiet icon:** when an entry opens another Harmony surface, is used too
+    rarely to earn a tile (rule 15) and has a universal glyph (bell, power),
+    make it a quiet icon in its collection surface's entry row, the last row at
+    rest after a divider. It takes ⋮'s button form: a 32 target with its ink on
+    the content edge, an outline glyph in foreground ink, no fill at rest, and
+    brightening on hover and press. Its literal name is its tooltip and its
+    accessible name. An entry with no universal glyph keeps its text, and a
+    Harmony command always does.
+  - **App art is not a tier.** An app's tray art is an app-owned cell (the
+    App-owned entries recipe), never a command.
+  - A command that replaces another in place inherits its form and size. When a
+    surface opens, a command that ends something running is never its default
+    target.
+- *Owner:* the command components own each tier's metrics and paint. The quiet
+  icon button, PopupOverflow's button generalized, owns its target, edge
+  alignment and accessible name; PopupTooltip draws its tooltip. The caller owns
+  the tier, the glyph, the name and the target surface.
+- *Example:* Controls' entry row opens the notification list through the bell
+  and Session through the power glyph, named "Session". Reminder's entry stays
+  Quiet text, "Set reminder", because the bell is the notification list's, a
+  clock is the bar clock's and a timer reads as a stopwatch. No glyph means
+  "tray", so nothing in a popup opens the tray; on the bar the tray module draws
+  layers (`appearance.trayGlyph: "circle"` draws the plain circle), named "Tray".
+- *Counterexample:* Controls' Capture and Record also open another Harmony
+  surface, yet stay Direct with glyph and text: their glyphs are not universal,
+  and they are used often enough to keep full weight. Session's five commands
+  are peers, so each is an ordinary Direct command at the column's full width,
+  with no Priority.
+
+### 3a. One glyph per meaning `partial: C4.2n, C4.5a, C4.5c, C5.13`
+
+- *Rule:* when two places depict the same thing (a battery, Wi-Fi's signal, the
+  microphone, a mute, Session's power, a state Harmony does not know), they draw
+  the same glyph from the same set, scaled to the place, with rule 3b's outline
+  where it shows a level: never a variant drawn for one case, and never another
+  set's drawing of it. A new glyph needs a stated reason: a meaning no glyph in
+  the set has, or a size where the shared one fails a named native check. A
+  whole-set alternative (`appearance.heavy`, a font icon profile) switches every
+  glyph together and draws every glyph the default set draws. One glyph never
+  names two mechanisms.
+- *Owner:* each glyph's component owns its paths, strokes and states
+  (NetworkIcon, BatteryIcon, BluetoothIcon, VpnIcon, AudioIcon with SpeakerIcon,
+  CustomIcon's table, DndIcon, IdleIcon, and HeavyArtwork.js for the heavy set).
+  A caller passes a size and a state, never a path. App art and a sender's
+  notification art are not Harmony's glyphs.
+- *Example:* a Bluetooth device's battery is BatteryIcon, the bar's battery, at
+  0.75 on the row's line.
+- *Counterexample:* the corner cluster's purple and green dots are mode marks,
+  not depictions of Do not disturb and Keep awake, so they stay dots while the
+  tiles draw the crescent and the eye. Tailscale's own tray art and Harmony's
+  shield both stay: the art is the app's and is never redrawn.
+- *Native work:* the unknown "?", drawn four ways today, becomes DndIcon's path
+  as CustomIcon kind `"unknown"` in every glyph's unknown form (C5.13); the power
+  glyph becomes one CustomIcon `"power"` path, and SessionIcon.qml goes (C4.5c);
+  Controls' Capture and Record take the Capture strip's corners and ring from
+  CaptureGlyphs.js (C4.5a). PopupSwitch's "?" is the control's value text and
+  stays. Three horizontal dots mean only the waiting mark (M11).
+
+### 3b. A level glyph draws its unreached part as an outline `partial: C4.17b, C5.13`
+
+- *Rule:* when a glyph shows a level by how much of a fixed form it fills
+  (Wi-Fi's bands, a battery's charge), draw the reached part solid and the
+  unreached part as the outline of its own form, in the same ink: never a dimmer
+  fill, a lower opacity or another hue, because only the glyph's own ink is sure
+  to read over every ground (WCAG 2.2, 1.4.11). The outline lies inside the
+  form's contour, so the silhouette never changes with the level. A form at
+  least four of the set's 1.5 strokes across keeps 1.5; a narrower one takes the
+  hairline 0.75. An empty form means zero, so a level the source does not report
+  draws the glyph's unknown form, never an empty one.
+- *Owner:* the glyph's component owns the paths, the outline paths and the
+  weights; the caller passes only the level.
+- *Example:* the bar's Wi-Fi at fair signal draws the inner wedge and the middle
+  band solid and the outer band as a 0.75 outline, all in #e0e0e0. Today unlit
+  bands fill #55514d, which reads at 1.2 to 2.0:1 on the bar's ground.
+  BatteryIcon already conforms: its case is the unreached part's outline.
+- *Counterexample:* volume. The speaker adds and drops whole waves and draws no
+  unreached wave, because its level reads on the track and the value beside it.
+  Tracks are continuous levels, not glyphs.
+- *Recorded limits:* Ethernet's disconnected plug says its state in tone alone,
+  left for the next bar pass; a connected Wi-Fi with no strength reading keeps
+  the full ripple, and the popup's details say "Signal Unknown".
+
+### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.6b, C4.7a, C4.17b, C5.4`
+
+- *Rule:*
+  - When an action needs confirming, confirm it at the scope of its
+    consequence: an item inline under it, a view by replacing its body, a
+    session-level action by replacing the surface.
+  - The question uses the confirming verb, and Cancel never shares it. Cancel is
+    Quiet and takes focus first; the verb is filled. When the confirmation is
+    the whole surface, both may be equally large filled targets.
+  - Place the confirming verb clear of every confirmable trigger the pointer
+    could be on when it appears, including an item of a just-closed floating
+    menu, so the second click of a double-click commits nothing.
+  - When the confirmation replaces the view that held its trigger, keep the
+    replaced view's input region until it ends, so a click in the vacated area
+    does nothing.
+  - Escape returns focus to the trigger. When the confirmation is the first view
+    of an opening, Escape dismisses the surface and focus returns to the window
+    you were in.
+- *Owner:* the surface owns the anchor, the input region and the verb's
+  clearance. The caller owns the question, the verb and any consequence line
+  (rule 9).
+- *Example:* Session's confirmation keeps the rest card's top edge and shrinks
+  toward it, and its [Cancel][verb] pair sits above Log out, the first
+  confirmable trigger. Today the card re-centres and Confirm covers the top of
+  Shut down.
+- *Counterexample:* dismissing a live notification card asks nothing, because
+  nothing is lost: the entry stays in the notification list.
+
+### 4a. A single-task surface or sub-view ends when its task is confirmed `partial: C4.2m, C4.6a, C4.17b`
+
+- *Rule:*
+  - When a surface's whole purpose is one decision (one Priority commit, or peer
+    commands of which you run one: Session, Capture), a confirmed success closes
+    it, as the launcher does. Failure or ambiguity keeps it open with the draft
+    intact.
+  - When a sub-view's whole purpose is one decision (Choose network, Pair
+    device), its confirmed success returns to the view that opened it with
+    Back's travel (M5), focus on the command that opened it with the same
+    modality, and the result shown there and announced ("Connected to <name>").
+    Failure, ambiguity or a partial success keeps the sub-view open, with a kept
+    draft and a held row (rule 8). A rare verb the sub-view also offers (Forget
+    network) is not its decision, so its success keeps the sub-view open. A
+    request you stopped waiting for that the service completes later is an
+    observation and returns nothing.
+  - When the commit hands off to a tool that needs the screen, the surface
+    closes at commit, and failure reopens it with the draft intact. Cancelling
+    inside the tool is not a failure.
+  - A result that arrives after the work runs unattended is reported by its
+    class (O9), never by reopening the surface.
+- *Owner:* the surface or sub-view owns closing and returning; its controller
+  says whether the request confirmed, failed or partly succeeded.
+- *Example:* Reminder closes once its reminder is confirmed; a confirmed Wi-Fi
+  join returns the picker to the overview with focus on Choose network.
+- *Counterexample:* surfaces with ongoing controls (Audio, Bluetooth) stay open
+  after a command; Connect flips to Disconnect, so a second press is a different
+  action.
+
+### H1. A handoff closes its popup `partial: C4.1b, C4.2k, C4.16b, C4.17a`
+
+- *Rule:*
+  - When a command hands off to another app or surface and the launch starts,
+    close the popup on that frame.
+  - When it fails to start while the popup is still open, keep the popup and the
+    command's label, and show the failure beside the command in its component's
+    form: for a command, a line in the error ink beside it, cleared on the next
+    press and on the next open; for a tray cell, its tooltip's failure line.
+  - A failure that arrives after the popup has closed is reported where the
+    handoff's runner reports it, never by reopening the popup.
+  - When the host closes the popup on the press, before the launch can report
+    (Network settings and Bluetooth settings through CommandRunner, the Mixer
+    through AudioDeviceState's launcher), the next opening shows the failure as
+    one error-ink line under the header from its first frame, cleared on the
+    next attempt, with the bar's mark where the module has one.
+- *Owner:* the host closes; the command reports started or failed; the caller
+  owns the words.
+- *Example:* Audio's Mixer, Controls' bell, Session and Set reminder, the tray
+  popover's activation, and Calendar's Open Google Calendar and Open Online
+  Accounts.
+- *Counterexample:* Go to today navigates inside the surface, and Bluetooth's
+  Connect is an ongoing control; neither closes. Reminder's Show reminders posts
+  a notification, so it is news, not a handoff, and Reminder stays open.
+
+### 5. Selectors and disclosures never share a presentation `partial: C3.4, C3.5, C4.1b, C4.3b`
+
+- *Rule:* a closed value selector is a filled field with its label above; it
+  retains leading text and a trailing caret. Text followed by a chevron that
+  points to its state is a disclosure, labelled with a noun that names its
+  contents. The chevron swaps glyph on the frame the disclosure changes and
+  never rotates, because the body's opening is that change's one motion (M2).
+  A disclosure exposes purposeful content, never a single low-value property.
+  Floating selectors never become nested disclosure lists.
+- *Owner:* PopupSelector (on ChoiceDropdown, PopupChoiceList and PopupChoiceRow)
+  owns the field; PopupDisclosure and ExpandingSection own the chevron and the
+  reveal. The caller owns the label or the noun.
+- *Example:* Audio's "Output device" over its filled field; Tailscale's account
+  and exit node as filled fields, where today the exit node is a two-line
+  name with a caret.
+- *Counterexample:* an open list where every option is visible (the Wi-Fi
+  picker) shows the choice on the row: the current network says "Connected" on
+  its line. Battery has no Details disclosure.
+
+### 6. ⋮ means one thing `partial: C3.7, C4.2b, C4.17b`
+
+- *Rule:* ⋮ is a floating menu of verbs ("More actions"), anchored to itself,
+  one per scope, never reflowing the surface; it holds what rule 2 sends there,
+  not only settings handoffs. Opening it moves focus to its first item; Escape
+  or an outside press returns focus to it. Every layer works this way: Escape
+  closes the innermost open layer (list, menu, sub-view, options) and returns
+  focus to what opened it, and only at a surface's root does it dismiss the
+  surface. When a menu opens from a stop by a gesture (right-click, Menu or
+  Shift+F10) or from a ⋮ that is not a focus stop of its own (a saved Wi-Fi
+  row's ⋮ inside a list that is one stop), Escape or an outside press returns
+  focus to that stop, keeping the modality. Keep the `⋮` glyph.
+- *Owner:* PopupOverflow owns the floating menu, focus, its name and its ink on
+  the edge. The caller owns the items.
+- *Example:* Bluetooth's row ⋮ holds Trust and Forget, and Forget confirms
+  inline under the row. Today the row ⋮ expands the row inline.
+- *Counterexample:* tray app menus may contain check and radio state, because
+  Harmony owns only their container.
+
+### 7. A closed state vocabulary `partial: C3.1, C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
+
+The UI presents useful state, not a backend health report (`native`). Routine
+observations stay quiet: no loading prose, dimming, flicker or layout shifts.
+Retained data is not fresh mutation authority. Do not invent telemetry, fake
+freshness or a second generic error banner. Keep actionable failures,
+credentials, validation and recovery beside their initiating control, and log
+diagnostic context even when the fallback presentation stays quiet. Requests,
+progress and failures never masquerade as confirmed state. Busy gates the
+affected operation, not unrelated navigation, copying, draft edits or details.
+Preserve explicit activation, confirmation, fresh-state checks, target identity,
+request correlation and lease ownership. Recording shows Stop only when observed
+active and never substitutes process age for an unavailable timer. Native
+power-profile APIs keep their documented optimistic-state limitation; do not
+invent guarantees the API does not give.
+
+- *Owner:* each service's controller owns the request: one request in flight,
+  your latest intent per control held behind it, the value to show, the deadline
+  and the outcome. Every toggle entry (the control, its binding, IPC such as
+  `dnd toggle`, a launcher action) inverts the controller's shown value, your
+  latest intent, never confirmed state. The control component owns how each
+  state looks: the optimistic form, the waiting mark and its delay, Blocked and
+  Unknown. The caller owns the domain's words, which content depends on
+  confirmation, and the stale policy. Two entries write outside their
+  controller: the mute keys' shell helpers, whose flip is marked yours through
+  the OSD admission each makes next (C4.1a), and harmony-menu's Notifications
+  item, whose flips arrive as observations until C5.6b routes it through
+  ToggleState.
+- *Example:* Tailscale's client switch moves to On on your press, and the status
+  reads "Connecting…" from that frame. The routing group is content the
+  connection unlocks, so it appears only on the frame Connected is confirmed;
+  while a disconnect is in flight it stays, Blocked, with "Disconnecting…" as the
+  reason, until Off is confirmed.
+- *Counterexample:* Connect is a command, not a two-state control: its face is a
+  verb, so it keeps confirmed state. Bluetooth's pill takes "Connecting…" while
+  the request runs, and Wi-Fi's current row keeps "Connected" on its line while
+  the chosen row's line reads "Joining…". It becomes Disconnect only once the
+  device is connected.
+
+**Value** `partial: C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
+
+- *Rule:* a control shows confirmed state, including Off, and is never dimmed
+  except in the unavailable form. The one exception is a two-state control you
+  flip, whose face shows a state (a switch, a mode tile's state word, Audio's
+  mute glyph): it shows your request from your press until the request settles.
+  A control whose face is a verb (Connect, Lock, Record) keeps confirmed state
+  and takes a progressive verb, even when it flips a two-state value.
+- *Owner:* the controller supplies the value to show; the control draws it.
+- *Example:* Controls' Do not disturb tile flips on your press and blends back
+  with a failure line if the request fails.
+- *Counterexample:* Capture's Record is a verb; Stop appears only once recording
+  is confirmed.
+
+**Pending** `pending: C3.1, C3.8, C4.3a`
+
+- *Rule:* a request of yours is pending from your press until it settles,
+  whether it leaves on that frame or queues.
+  - **A two-state control you flip is optimistic.** It moves to your request on
+    your press (M2), carries no waiting mark and stays live. A second press
+    changes your intent. The request in flight confirms the value it carried;
+    once it settles, the controller sends your latest intent exactly once if it
+    differs, so two presses in flight end at the original value after two
+    writes, never one.
+  - **Everything else keeps confirmed state while it waits:** selectors,
+    commands with progressive verbs ("Connecting…"), readings and OSD-family
+    members (O10). The old value stays at full paint, the control refuses a
+    second press, and the waiting mark (M11) appears on the control you used
+    only if the request is still unconfirmed after `t.pendingDelay`. A
+    navigation is not a pending request of the control you used: that control
+    acts on its frame and stays live, and what waits is the content (Unknown,
+    after you navigate).
+  - **When a service runs one write at a time,** a setting (a switch or a
+    selector) changed while a write is in flight queues behind it as your latest
+    intent, and is never refused. A queued switch moves on your press; a queued
+    selector keeps its confirmed value. A command never queues: while one runs,
+    its peers are Blocked. A choice in an open one-of-N list is a selector, not a
+    command, so its peer options are never Blocked by a pending choice.
+- *Owner:* the controller holds the queue and the replay; PopupPending owns the
+  delay and the mark.
+- *Example:* Tailscale's DNS switch pressed during an exit-node write moves at
+  once and is sent after that write settles.
+- *Counterexample:* Session's Lock is a command: a second press is refused, and
+  after the delay it reads "Locking…" while its peers dim.
+
+**A request leaves when its controller accepts it** `pending: C4.1c2`
+
+- *Rule:* when the controller takes your request on your press and holds it
+  behind a gate of its own (a debounce, a wait for the service to be idle), the
+  request has left: its waiting mark counts `t.pendingDelay` from the press.
+  Only a request held behind another write in flight is queued, and its mark
+  counts from the frame that write settles.
+- *Owner:* the controller says whether a request is in flight, queued, or held
+  by its own gate; PopupPending owns the delay.
+- *Example:* Dictation's Output chosen alone shows its three dots at 200ms,
+  though the worker waits 500ms and then for dictation to finish before writing.
+- *Counterexample:* Tailscale's exit node chosen while a DNS write is in flight
+  is queued, so it keeps its value and shows no mark until that write settles.
+
+**A restart blocks its peers** `pending: C4.1c1, C4.1c2`
+
+- *Rule:* when the write in flight restarts the service it configures, the
+  service's other settings are Blocked instead of queued, from the frame the
+  write starts until it settles, with the write's progressive verb, or a fenced
+  restart's failure line, as their reason. A choice made before the write
+  starts, while the controller still holds the request behind its own gate,
+  joins that write. The controller declares which writes restart the service,
+  and refuses a set that arrives while one is in flight.
+- *Owner:* the controller declares and enforces it; the field owns the Blocked
+  paint; the group owns the reason's line.
+- *Example:* Output pressed while a Model change restarts Voxtype is refused,
+  dimmed, with "Restarting dictation…" under the group.
+- *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
+  queues: that write restarts nothing.
+
+**Reads hold no write slot** `pending: C4.11c, C4.2i`
+
+- *Rule:* when a request only refreshes what a service reports (a Wi-Fi scan,
+  Bluetooth discovery), it is a read. Commands and settings never wait for it,
+  and a write may end it. Its command shows its progressive verb for as long as
+  the service reports the read running, whoever started it, and refuses presses
+  meanwhile, whether or not the service can stop the read. A stoppable read
+  that a view started ends when you leave the view, so no stop verb is drawn. A
+  read already running is not a failure. A read that a navigation starts
+  follows Unknown, after you navigate: only a read with its own command
+  (Refresh) carries a verb or refuses presses.
+- *Owner:* the controller; the caller declares which requests are reads.
+- *Example:* a network row pressed during "Scanning…" joins at once, and nothing
+  reads "Waiting for scan to finish…".
+- *Counterexample:* Bluetooth's Pair ends discovery before it starts: the write
+  still does not wait, it ends the read.
+
+**A navigation read waits for its chance** `pending: C4.2i`
+
+- *Rule:* when a navigation would start a read while a write is running or the
+  read's controller is not current, the read starts on the first frame it can,
+  once, provided you are still in the view. Until then its command is Blocked by
+  the running write's progressive verb, or the region reads "Unknown" while the
+  controller is not current. When the view does not draw the running write, that
+  verb also shows, Quiet, in the status slot of the heading that holds the
+  read's command (rule 1 at group scope), from `t.pendingDelay` after the
+  write's press until the read starts. Re-entering the view always starts a
+  read and never sends a stop.
+- *Owner:* the controller holds the deferred read and drops it when you leave;
+  the view says whether you are still in it.
+- *Example:* entering Pair device while a Connect runs: the list heading reads
+  "Connecting…", Refresh and the rows dim as Blocked, and the search starts on
+  the frame the Connect settles.
+- *Counterexample:* Refresh pressed while a Pair runs is refused, Blocked with
+  "Pairing…": a press on a read's own command is not a navigation, and a command
+  never queues.
+
+**A newer request that makes the running one moot goes first** `pending: C4.11d`
+
+- *Rule:* when your new request would make the one in flight moot (a later
+  choice in a one-of-N list, or a setting the caller declares removes its
+  precondition), the controller stops waiting for the old request and sends the
+  new one at once. If the old request is still waiting for you (a prompt), it is
+  rejected and its draft cleared. The stopped request reports nothing, and
+  anything the service completes anyway arrives as an observation. Other
+  settings still queue as your latest intent.
+- *Owner:* the controller; the caller declares which requests make which moot.
+  Network and Bluetooth declare no setting that does.
+- *Example:* pressing Café Lumen while Larkspur Attic is joining joins Café
+  Lumen at once; the picker's peers are never Blocked by a join.
+- *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
+  queues, because neither makes the other moot.
+
+**An option row's progressive verb takes its status line** `pending: C4.12a`
+
+- *Rule:* when the control is an option row (the row is the option, a selector),
+  its name never changes. After `t.pendingDelay`, its progressive verb replaces
+  the status line within that line's slot, and the current mark ("Connected" on
+  the line) keeps confirmed state: it reaches the new choice only when that
+  choice confirms, and leaves the old one when a reading says the service left
+  it.
+- *Owner:* the row owns the slot and the delay; the caller owns the verb.
+- *Example:* a Wi-Fi row's line reads "Joining…" at 200ms, and Refresh dims as
+  Blocked on that frame.
+- *Counterexample:* a closed selector has no status line, so its three static
+  dots sit in its caret slot.
+
+**Content the confirmation unlocks waits for confirmed state** `partial: C4.2a, C4.3a, C4.11g`
+
+- *Rule:* when content depends on a request's outcome, it keeps its confirmed
+  form from your press until the request that decides it settles, and its
+  controls are Blocked with the subject's status phrase as the reason, even
+  though the control that asked has already moved. An optimistic press never
+  blocks its peer settings, only the content its confirmation decides.
+- *Owner:* the caller declares the dependent content; the controller says when
+  the deciding request settles.
+- *Example:* Tailscale's routing group appears only when Connected is confirmed,
+  and native already removes it only on confirmed Off.
+- *Counterexample:* Battery's power mode has no confirmation to wait for: when
+  an API applies your choice locally and offers no readback (Battery's power
+  mode, Keep awake), the control shows the API's value, is never Pending and
+  never travels back. This is an owner-accepted exception, not the optimistic
+  rule.
+
+**Blocked** `partial: C3.1`
+
+- *Rule:* a Blocked control is dimmed, with its reason nearby, only while
+  another operation holds the service or a request of yours decides what the
+  control depends on. The reason is that operation's progressive verb, an open
+  prompt from it, or the subject's status phrase. Blocked paint appears on the
+  frame its reason does: a peer of a running command refuses presses from the
+  request's frame but dims only when the verb appears after `t.pendingDelay`,
+  or when a prompt from that request arrives if sooner, so a confirmation inside
+  the delay shows neither. Content blocked by a status phrase dims on your
+  press, because the phrase appears then.
+- *Owner:* the controller says what holds the service; the component owns the
+  paint; the caller places the reason.
+- *Example:* while Network's Disconnect runs, the picker's rows, Refresh and the
+  row menus' items are its Blocked peers.
+- *Counterexample:* a selector's peer options are never Blocked by its own
+  pending choice.
+
+**Unknown, by source and after you navigate** `partial: C4.10b, C4.11a, C4.2k, C4.17a`
+
+- *Rule:* "?" or "Unknown", and nothing derived from it is claimed. A two-state
+  control whose value is unknown is not optimistic: it refuses presses until
+  the value is known. When a surface shows facts from more than one source, a
+  fact reads Unknown only while its own source is not current, a control fed by
+  a current source stays live, and the header says Unknown only for the source
+  that feeds its artwork. When two current sources disagree, the writer's
+  reading wins, and facts that need them to agree read Unknown until they do.
+  When you navigate to content a reader has not delivered, or its reader
+  restarts while it shows, the content is what waits: the control you used acts
+  on that frame and stays live. A confirmed snapshot held in memory shows
+  unmarked; otherwise the content's known frame shows with nothing derived from
+  it, and after `t.pendingDelay` the waiting mark stands in its first status
+  slot until the read settles. No loading prose. A capability checked only at
+  run time (Sleep) is not Unknown: it renders normally until an attempt learns
+  otherwise.
+- *Owner:* the domain's view model maps each fact to its source; the reader owns
+  the request, its deadline and the held snapshots; the component owns
+  Unknown's form; PopupPending owns the delay and the mark.
+- *Example:* with the Wi-Fi controller restarting and Ethernet up, Network's
+  header shows the Ethernet glyph with no status, Ethernet is intact, and Wi-Fi
+  shows a "?" switch. › to a month with nothing held shows Calendar's grid and
+  day headings at once, with the dots in the first heading's slot at 200ms.
+- *Counterexample:* Battery has one source, so it falls back as a whole to
+  "Battery · Unknown". Audio's output selector puts the mark in its own caret
+  slot, because the value it shows is what waits.
+
+**Never ready means unavailable** `pending: C4.11h`
+
+- *Rule:* when a WirelessController helper (Wi-Fi's or Bluetooth's) exits before
+  any ready reading since its last start, the controls it feeds are unavailable,
+  not Unknown: they hide, one Quiet line names the loss ("Bluetooth controls
+  unavailable"), and the domain's settings handoff takes the slot of the command
+  it replaces, in that command's form. The form holds across retries, and the
+  first ready reading clears it. A controller that had been ready and whose
+  helper exits is Unknown while its restart runs; if the restarted helper exits
+  before a ready reading, it is unavailable from that exit.
+- *Owner:* the controller publishes a sticky `unavailable` flag, set on such an
+  exit and cleared on the next ready reading, with its retry unchanged; the view
+  maps it to the form; the caller owns the words.
+- *Example:* with the Bluetooth helper failing at every start, Bluetooth shows
+  Quickshell's connected devices as readings, then "Bluetooth controls
+  unavailable", then Quiet "Open Bluetooth settings", unchanged across retries.
+- *Counterexample:* Calendar's reader feeds no controls: its restarting helper
+  is Unknown, and it becomes "Events unavailable" only after three consecutive
+  starts with no reply. Dictation's worker follows an optional group's presence
+  instead, because its empty reading cannot say which fields exist.
+
+**Unavailable** `partial: C4.1b, C4.2k, C4.17a`
+
+- *Rule:* said once, with dependent controls hidden. When the source names what
+  is missing (zero adapters), say it once as a Quiet line where the missing
+  capability's content would be, naming the thing ("No Bluetooth adapter"),
+  with no header status. When the source can say only that a whole surface's
+  capability cannot be used, the header's status says "Unavailable" once and the
+  body holds nothing that depends on it. When only one group or some controls
+  lose their source, say it once as a Quiet line in that place and leave the
+  header alone.
+- *Owner:* the domain's view model says which; the header and the list own each
+  form; the caller owns the words.
+- *Example:* Bluetooth with no adapter: the slashed rune, no status, and "No
+  Bluetooth adapter"; a lost Dictation worker says "Dictation unavailable."
+  under the group's trigger.
+- *Counterexample:* Audio's header says "Unavailable", because a PipeWire that
+  is not ready names nothing that is missing.
+
+**An unavailable control** `partial: C4.3b, C4.17a`
+
+- *Rule:* when a control's own source is current but a condition outside
+  Harmony refuses its setting, the control stays in place in its unavailable
+  form: its known value, blocked paint with no "?", no press, the condition said
+  once nearby (the status phrase) and, where something on the system can lift
+  it, a pointer to where (Needs action). It is the one dimmed value.
+- *Owner:* the control component owns the form; the caller owns the condition
+  and the pointer.
+- *Example:* Wi-Fi's switch under a soft rfkill block, with "Wi-Fi · Blocked"
+  and Quiet "Unblock in Network settings"; Tailscale's client switch while
+  Signed out or Not running.
+- *Counterexample:* a switch whose controller is restarting shows "?" and
+  refuses presses, because its value is not known.
+
+**Empty** `pending: C4.15`
+
+- *Rule:* when a collection's source is current and holds nothing, say so once,
+  in the place its first item would take, as a fragment that names the kind.
+  While a read that would refill it runs with nothing held, say nothing; the
+  read's command carries its verb. Never Blocked paint, never dimmed. Commands
+  that act on the members leave with them; commands that refill the collection
+  stay. A surface that exists only to show its members has no empty form: with
+  none it leaves, and its entry goes. When the source reports the capability
+  itself absent, or cannot be read, that is Unavailable, and every collection
+  that depends on it hides with its heading, so no empty line sits beside "No
+  Bluetooth adapter". Unknown claims nothing, emptiness included.
+- *Owner:* the list owns the form and the place; the caller owns the noun and
+  says whether its source is current.
+- *Example:* Network's picker reads "No networks found" after a finished scan
+  and nothing while "Scanning…" shows; the notification list's empty state is
+  its one strip, "No notifications", with no Clear all.
+- *Counterexample:* Calendar's empty day keeps its heading and puts "No events"
+  in the heading's trailing slot, because the day is the item. The tray popover
+  never says "No apps": with no app, the tray module goes.
+
+**Unsupported, and an optional group's presence** `partial: C4.1d, C4.7b`
+
+- *Rule:* an unsupported control is omitted. When an optional group depends on a
+  capability, whether it shows is decided when the surface opens. A loss while
+  open keeps the group's trigger in place: a capability that cannot be read says
+  Unavailable once in the group's line with its controls hidden, and a source
+  that is merely not current reads Unknown in place. The group is omitted only
+  from the next opening, and an arrival while open waits for the next opening
+  too.
+- *Owner:* the surface owns presence and the line's place; the controller says
+  whether its source is lost or not current; the caller owns the words.
+- *Example:* Dictation's worker exits while the microphone popup is open:
+  "Dictation unavailable." replaces the fields under the same trigger. Session's
+  learned "unsupported" Sleep is omitted only from the next opening.
+- *Counterexample:* Tailscale's routing group leaves on the frame Off is
+  confirmed, because your own request decides it, not a capability learned.
+
+**Needs action** `pending: C4.16a, C4.17b`
+
+- *Rule:* the known condition is stated once, with a pointer to where it gets
+  fixed. An option in an open list that can be completed only outside Harmony
+  stays listed and its status line states what it needs; its press hands off
+  only when the handoff can complete it, and otherwise the row is inert, stays
+  focusable and announces its line. An option nothing on the system can
+  complete is omitted.
+- *Owner:* the row owns the form; the caller owns the line and whether the
+  handoff can complete it.
+- *Example:* an unsaved eduroam reads "Enterprise · Needs an iwd profile" and
+  is inert, because Impala as launched refuses Enterprise setup.
+- *Counterexample:* a saved 802.1X network joins in place.
+
+**Failed, one channel per subject** `partial: C4.1b, C4.1c1`
+
+- *Rule:* the confirmed value stays, with a failure line beside the subject. An
+  optimistic control travels back to it on `m.state` (M2), so it never ends up
+  claiming success. When a controller reports outcomes for more than one
+  subject, it reports each subject's failure in its own field, and a line shows
+  and clears only on its own subject's outcomes.
+- *Owner:* the controller's snapshot owns one failure field per subject; the
+  caller maps each to its line.
+- *Example:* Audio's device, mute, stream and Mixer failures each take a line
+  beside their subject, where native puts them in one end slot.
+- *Counterexample:* Session's five commands share one failure line under the
+  list, because one request runs at a time and they are peers of one subject.
+
+**Stale** `partial: C4.10a, C4.10b, C4.16a`
+
+- *Rule:* stale is a qualifier the domain owns. Network turns stale values into
+  Unknown (`native`): failed relevant reads show Unknown and suppress the
+  affected SSID and metrics, never stale details or "Last observed" prose.
+  Calendar keeps its cached events: it says "Offline" once in the header's
+  status, with no time, when a client is offline or a collection that owns a
+  selected calendar is not connected; a collection awaiting credentials is
+  Needs action ("Google needs sign-in", with Open Online Accounts); a failed
+  read after a success keeps the snapshot with one error-ink line; a helper
+  exit clears the snapshot. No copy says "as of" or "last updated".
+- *Owner:* the helper reports each collection's state; CalendarState maps it;
+  the menu draws it.
+- *Example:* the owner's setup reads "October 2026" with "Google needs
+  sign-in", then "Google events aren't shown." with Open Online Accounts.
+- *Counterexample:* a stale signal level is no longer a fact, but a cached
+  meeting still is, so Network and Calendar take different policies.
+
+**Each fact once** `partial: C4.16a`
+
+- *Rule:* opacity never carries a state on its own, and each fact is said once
+  per surface. The bar's marks may repeat what a popup says, but no surface says
+  a fact twice. Two written exceptions: a relative-day word on a list heading
+  ("Today · Thursday, Oct 8"), which places you in the list rather than restating
+  a state, and a collision qualifier on an option row, which may restate the
+  row's signal band only while two visible names match.
+- *Owner:* the surface; the list owns its headings.
+- *Example:* the 和 hint drops the Bluetooth and Tailscale summaries whenever
+  their bar modules show beside it (native since 0.6b).
+- *Counterexample:* " · Offline" on every Calendar day heading restates the
+  header's status, so it goes.
+
+### 8. Feedback never moves the next target `partial: C3.6, C4.2l, C4.7a, C4.12a, C4.17b`
+
+- *Rule:*
+  - A control reserves its widest state label.
+  - Feedback that arrives later uses the subject's own secondary line, or one
+    line after the subject or spanning its group, never inside one cell of a
+    grid.
+  - Regroup only on confirmation.
+  - A surface reserves its largest silhouette and grows in whole rows away from
+    its anchor; the row holding its commit never moves.
+  - Layout jumps, except a disclosure you opened (M10). Nothing reflows under a
+    pointer press on the items that would move, or while the pointer rests in a
+    stack whose items arrive by themselves, and what the cue reveals never
+    retracts while the pointer is inside the surface.
+  - **A row holds while it carries something of yours:** your pending request,
+    your prompt or your outcome line. It neither moves nor leaves until the
+    request settles and the line clears, and the list's freeze also holds while
+    a credential prompt, a row's menu or a Forget confirmation is open.
+  - **A submitted prompt's space:** a prompt that keeps its draft stays in place
+    through a submit, so the second click of a double-click lands on its verb,
+    which refuses it. A prompt that leaves (a passkey commit, Cancel, Escape, a
+    backend withdrawal) leaves an inert gap at its drawn height, validation line
+    included, while the pointer is in the freeze zone, and the gap closes as a
+    jump only when the pointer leaves.
+  - **A settled row holds until you leave, and a hold never outlives its
+    source:** when your request settles with a partial success that would move
+    its subject to another view's list while the view stays open, the row stays
+    with its outcome and its new command until you leave, and focus follows it.
+    When the source listing the rows stops being current, held rows go with the
+    rest and the region reads "Unknown". A success that removes the subject (a
+    confirmed Forget) is not this case.
+  - **A press that replaces what is under the pointer** (it enters a view,
+    switches the month by an outside-month day, regroups its list on
+    confirmation, or returns a one-decision sub-view): the second click of that
+    press's double-click, within the platform's double-click interval, does
+    nothing on the new content.
+- *Owner:* the list owns reflow, the freeze and the holds; the surface owns the
+  double-click guard; the controller says whether a request is live.
+- *Example:* a nearby phone drops out of a rescan while its prompt is open, and
+  its row, prompt and draft stay; a double-click on Choose network enters the
+  picker, and the second click on the row now under the pointer does nothing.
+- *Counterexample:* validation under a field pushes content down, because focus
+  and the next action are there. › keeps its place, so a double-click on it
+  moves two months, as two presses on one control do.
+
+### 9. Copy is a claim about state `partial: C4.2f, C4.6a, C4.7b, C4.11b`
+
+- *Rule:* explain only consequences the control does not make obvious, only
+  when the system guarantees them, and only at decision time or while degraded.
+  Write fragments, never restating the control beside it. Labels are short and
+  literal, without trailing ellipses (Pair device, Choose network, Network
+  settings, Bluetooth settings, Custom), and a handoff's label names its
+  destination. Navigation, disclosure, selection and mutation are different
+  roles even when they share a button primitive.
+- *Owner:* the caller owns the copy; the controller supplies the outcome codes
+  the copy may claim.
+- *Example:* "Forget this device? Pair it again to reconnect." appears at
+  decision time and names a consequence you cannot see.
+- *Counterexample:* Session ships without a consequence line, because "unsaved
+  work may be lost" describes a possibility, not a guarantee.
+
+**Links from content someone else wrote** `pending: C4.16d`
+
+- *Rule:* when a command opens a link taken from content someone else wrote, it
+  opens only an https URL on an allowlisted host (meet.google.com, zoom.us and
+  *.zoom.us, teams.microsoft.com, teams.live.com, *.webex.com), with no userinfo
+  and the default port, and names the service in visible text beside it.
+- *Owner:* the reader that extracts the link validates it and sends nothing else
+  from that field; the front end validates it again; the row shows the service
+  word.
+- *Example:* Join on a meeting row whose time line ends " · Zoom".
+- *Counterexample:* Open Google Calendar opens a URL Harmony builds itself, and
+  Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
+  Location the portal sent, so neither needs the allowlist.
+
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.3, C2.4, C2.5, C3.13, C5.5, C5.8, C5.12c`
+
+- *Rule:*
+  - **Accent** marks On and nothing else: confirmed On, your request for On on a
+    two-state control you flip, and Tailscale's Connected dot.
+  - **The attention red** (the palette's `attention` role, #F07083 by default,
+    which a theme can change) marks something Harmony knows needs you, as a mark
+    on its subject: a live recording, missed notifications, an app's declared
+    attention on its tray cell and on the tray module. It means nothing else,
+    and no other mark Harmony draws uses it.
+  - **A hue is chosen for what it means where it shows.** A mark keeps a hue of
+    its own when, in its place, that hue already names exactly that fact, its
+    form tells it from every other mark there, and the fact also reads in
+    accessible text. The list: the urgent workspace's amber outline (#e4c49e) on
+    the workspace strip. Any other mark that needs you takes the attention red
+    unless this list is amended.
+  - **A red mark is a mark, not a paint:** a dot, a disc or an outline on its
+    subject in a fixed place. It never fills a surface, a card or a command's
+    background, and never colours text.
+  - **The error ink** (#DE6E7C) is a second red with its own jobs: failure text
+    and Battery's critical level. It is text or a fill, never a dot, a disc or
+    an outline.
+  - **Neutral:** hover, focus, highlight, levels, emphasis and selection among
+    peers. Interaction feedback always brightens, never darkens. Quiet
+    text-only controls keep foreground feedback rather than becoming filled
+    buttons; overflow hover is circular; continuous tracks stay neutral.
+  - **Meaning lives in the role and the form,** never in hue alone. Turning
+    accent off still works, and every mark that says something needs you
+    carries its fact in accessible text.
+  - **Other hues keep their own jobs** and never stand in for the attention
+    red's facts: the bar's purple Do not disturb and green Keep awake, Battery's
+    level bands, the urgent amber, and app art.
+- *Owner:* the palette owns the attention hue as a named role beside On paint
+  and the error ink. A listed hue is owned by the component that draws its one
+  mark (WorkspaceButton for the urgent amber). Each mark's component owns its
+  form and place; the caller owns only whether the fact is true.
+- *Example:* the unseen dot is red on the 和 glyph and on the bell, and the
+  recording dot is red in the corner cluster: one meaning, told apart by form
+  and place.
+- *Counterexample:* a critical notification gets no red, though it needs you:
+  the card is a surface, and its urgency is its lifetime (it stays until
+  dismissed).
+- *Selection and focus* `partial: C2.4, C3.13`: selected rows take a neutral
+  selected treatment and a right-side checkmark. Bind authoritative selection to
+  observation or readback, never the latest request or the hovered row; local
+  draft choices stay drafts. Keyboard focus is the neutral ring (Tokens), drawn
+  after a key only, including on selected rows; focus never changes selection or
+  dispatches actions, and pointer-driven returns never manufacture the ring. The
+  popups' amber focus border becomes that ring.
+- *The urgent workspace* `pending: C5.8`: it keeps its amber outline and gains
+  ", needs attention" in its accessible name while urgent.
+
+### 11. Text by job `partial: C2.2, C3.6`
+
+- *Rule:* there are four jobs: Identity, Heading, Content and Quiet. Adjacent
+  styles among Heading, Content and Quiet differ in at least two of size, weight
+  and brightness. Popups use one Heading style, which never matches its items or
+  the status text. Commands use the Content size, and the compact form uses the
+  Quiet size. OSD-family text is the same jobs × `osdScale` × s in the system
+  font (Content 17px, Quiet 14px at s = 1).
+- *Owner:* the text-role tokens own sizes, weights and inks; the caller names
+  the job.
+- *Example:* Bluetooth's "Devices · 1 connected" and Network's "Wi-Fi" take the
+  Heading style, Quiet size at a heavier weight in ink, so a heading never reads
+  as an item.
+- *Counterexample:* surfaces with a single group (Battery) need no heading.
+
+### 12. Geometry is owned, not written `partial: C2.2, C3.7`
+
+- *Rule:*
+  - Controls own their paint-to-hit-area offset, so placing one at a content
+    edge puts its ink there (⋮, switch tracks, icon buttons, on both sides), and
+    text edges are derived, never literal. The 32 lane stays for row carets and
+    checkmarks.
+  - Spacing is one of four relationships: attached, related, group or divided
+    (Tokens). A label belongs to the control under it, so it names only that
+    control: what follows a labelled control, unless it is a labelled peer of
+    the same set, starts a new group (`pending: C4.1b`).
+  - Heights follow the number of content lines and the minimum target, with no
+    minimum height beyond what the content needs.
+  - Compositions write no numbers, durations, delays or curves (M7).
+    OSD-family geometry derives from the strip's tokens (O8).
+  - Related controls stay together; revealed content has its own spacing, and
+    collapsing it leaves no phantom gap. Dividers separate meaningful groups,
+    align with the content column without a second inset, and leave with their
+    gap when a group empties. Feedback may use the frame margin only with at
+    least 2px clearance from the surface edge. A scrolling list reserves its
+    scrollbar in the margin, never by shifting its rows' trailing lane. Verify
+    mapped label and paint bounds and actual glyph ink, not padding properties.
+- *Owner:* PanelStyle.js owns the values; each component owns its offsets; the
+  caller names relationships.
+- *Example:* Audio's "Output device" label attached over its field, then the
+  volume row a group below it.
+- *Counterexample:* filled fields and pills keep their internal padding: their
+  container meets the edge and their text does not. Flat command labels start at
+  their content edge, while centred commands centre the whole text and icon
+  group. A switch in the lane before a ⋮ keeps the lane's spacing, so
+  Bluetooth's power switch sits further in than Tailscale's.
+
+### 13. Names grow according to their role `partial: C3.2, C3.3, C4.12a`
+
+- *Rule:* a name that distinguishes otherwise identical controls wraps to two
+  lines, with the distinguishing part first. List-row names stay on one line and
+  cut off at the end, with the full name in a tooltip on the name and in the
+  accessible name. Headers never clip. Tooltips wrap at their maximum width and
+  never cut off. A tray cell's tooltip is the only place its app's text shows.
+- *Owner:* the row, header and tooltip components own elision and wrap; the
+  caller owns the name and its order.
+- *Example:* two Bluetooth devices whose names cut off alike end their lines
+  with the last two octets of their addresses.
+- *Counterexample:* a closed selector cuts off on one line, because opening it
+  shows the full names.
+
+### 14. A surface must earn its existence `partial: C4.5e`
+
+- *Rule:* a surface needs its own entry point that you actually encounter, and
+  at least one decision or reading its compact form cannot carry.
+- *Owner:* the surface's domain.
+- *Example:* Do not disturb and Keep awake lose their popups: their Controls
+  tiles are their single home, and their degraded conditions take the line
+  under the grid.
+- *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
+  cannot show the estimate or the power mode.
+
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.5c, C4.5f, C4.6c, C4.18a, C4.18b, C5.5, C5.7, C5.12a`
+
+- *Rule:*
+  - When you won't reliably remember a capability's shortcut, give it one
+    visible way in: a pointer-reachable entry on Harmony's own surfaces, placed
+    in this order: where its state is shown; otherwise inside the surface about
+    its subject; otherwise in Controls' entry row, the shell's hub.
+  - When its shortcut is already muscle memory, a pointer entry is optional:
+    offer it as an opt-in, off by default, among the ordinary bar modules.
+  - When the capability has state worth seeing at a glance, its entry shows it.
+  - Shortcuts, IPC calls and launcher actions call the same action as the
+    visible entry, including its confirmation.
+  - Tooling calls (`notifications ready`, `notifications unseen`) need no entry.
+- *Owner:* the action (one catalogue entry or one IPC route) owns behaviour,
+  confirmation and state. Each entry owns only its glyph and the state it shows.
+  The surface that holds the entry owns where it sits (rules 2 and 3).
+- *Example:* Controls' entry row. The bell opens the notification list and
+  carries the unseen dot, as 和 does, and calls the same action as
+  `notifications history`. Session has no bar button and no state, so it takes
+  the entry row and calls the same action as `harmony-menu session` and IPC
+  `session toggle`. Set reminder does the same for Reminder, with
+  `harmony-menu reminder-set` and IPC `reminder open`. The tray's attention is
+  state worth a glance, so its way in is the tray module on the bar, with
+  `tray toggle` as its keyboard twin. Calendar and
+  Network keep their bar entries and gain keyboard twins, `calendar toggle` and
+  `network toggle`, with no binding.
+- *Counterexample:* the launcher (Super+Space) is muscle memory, so it has no
+  button by default; `panel.launcherButton`, off by default, adds an ordinary
+  bar module that runs the same `harmony-launcher`.
+- *Decides:* when action rows reach the launcher (an owner-approved change,
+  deferred), Lock and Sleep run through Session's controller, and Log out,
+  Restart and Shut down open Session straight into their confirmation through a
+  route such as `session confirm <id>`, where Escape dismisses Session.
+  Reminder's bindings stay and are not muscle memory; Reminder is TBD for
+  removal.
+
+## Motion rules
+
+### M1. Motion is paint, never permission `native`
+
+- *Rule:* when logical state changes (open, close, select, commit, expand,
+  dismiss, invoke), apply it on that frame. Focus, input mask, ownership,
+  dispatch, readback, close reasons, timers and text never wait for an
+  animation. Only pixels may outlive a close, never input. Keyboard focus is
+  granted on the first mapped frame, which is also when an entrance starts.
+- *Owner:* the component owns a paint amount from 0 to 1 and nothing else; the
+  caller owns logical state, focus and resource lifetime.
+- *Example:* PanelPopover's close closes its dropdowns and text menu, disables
+  the content and empties the mask before its fade; ExpandingSection disables
+  its content the moment collapse starts.
+- *Counterexample:* Capture waits and polls the compositor before any helper
+  runs. That is action safety owned by the handoff, not motion: nothing
+  animates during it, and the opt-out never shortens it.
+
+### M2. Readings jump; your own two-state changes move their indicator `partial: C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
+
+- *Rule:*
+  - **Readings jump:** a level, value, slider position, readout, count, text,
+    status phrase, glyph or failure line paints on the next frame.
+  - **The control you flip moves on your press:** its paint blends on
+    `m.state`, and a switch thumb travels on `m.state` while its track blends.
+    A second press retargets from where it is (M6). A failure travels back on
+    `m.state`, with the failure line on that frame.
+  - **What shows only confirmed state moves on confirmation:** the bar and
+    OSD-family members move on the frame that confirms your flip, from the form
+    you last saw, and never invent a prior form.
+  - **A standing indicator follows its value, whoever set it** `native`: when
+    an indicator shows only confirmed state and draws one subject's two-state
+    value as two forms of one mark, it moves between them on its own token
+    whenever the confirmed value changes. Shown afresh, it starts from a form it
+    has shown for that subject and moves once per appearance.
+  - **A phase that a process you started drives** shifts on `m.shift`, in
+    either direction.
+  - **A motion you chose in a setting** follows that setting for every change
+    (the workspace highlight).
+  - **Your own** means a command you gave through any of its entries: the
+    control, its binding, IPC or a launcher action.
+  - **Instant:** a flip with no request of yours on a control (another program,
+    a reload, a device); a confirmation of the shown value; moves into or out of
+    unknown, partial, unavailable or disabled; a member's or reading's error
+    form; membership in a one-of-N set from keys. When the same change already
+    moves something, its indicator swaps on the frame: one change, one motion.
+  - **A press that sets a selection** `pending: C4.16a` blends on `m.state`
+    only if that press moves nothing else; when it also replaces content, which
+    fades in place, the membership swaps on the frame.
+- *Owner:* the component owns the indicator's forms, tokens and gate (ready,
+  known, enabled, and your press or its return). The controller owns the request
+  and the value to show; the action layer flags a change as yours.
+- *Example:* the OSD's mute morph opens only for a command, waits for readback,
+  runs from the current amount and ignores repeated readings. The bar's audio
+  mute paint blends for any confirmed flip, a device's included, by the
+  standing-indicator clause.
+- *Counterexample:* a volume key changes a level you caused, but the level is a
+  reading, so its fill jumps. The Audio popup's mute button is a control, so it
+  jumps for a device's flip that the bar blends.
+
+### M3. Frequency decides `partial: C3.7, C4.16a`
+
+- *Rule:* when an input can arrive again before its feedback would finish (a
+  key, autorepeat, arrows, volume keys, wheel notches, repeated dismissals), its
+  feedback paints on the next frame. Keyboard focus and keyboard selection never
+  fade. A two-state flip keeps its M2 motion in either modality. A nested layer
+  opened from the keyboard appears on the next frame; one opened by the pointer
+  keeps its fade. Only pointer hover and press fade. A whole surface keeps its
+  entrance in either modality. Inside Harmony, autorepeat never replays an
+  entrance, a travel or a morph, never commits, and never flips a two-state
+  control.
+- *Owner:* the component owns the gate (`PointerMotion.visualFocus`,
+  `FloatingDropdown.entranceFadeEnabled`, the `isAutoRepeat` checks); the caller
+  passes the modality that opened it.
+- *Example:* launcher keyboard selection is instant while pointer selection
+  fades; Capture ignores autorepeat Return and Enter.
+- *Counterexample:* a popover opened by its key binding still fades and travels
+  from the bar: it happens once per open, focus is already live, and the travel
+  says where it came from.
+
+### M4. One owner per appearance `partial: C4.8`
+
+- *Rule:* when a whole surface maps or unmaps, exactly one layer animates it.
+  The compositor owns it (`animation = "fade"`, no QML opacity) when the surface
+  is stationary and maps whole; a surface that dims the screen is always
+  compositor-owned. QML owns it (`no_anim`) when it needs direction from an
+  origin, when its parts arrive and leave independently, or when an exit image
+  would be harmful, and then it uses `m.enter` and never imitates the
+  compositor's fade. `ignore_alpha` is 0 only for a shadowless surface the
+  compositor fades, otherwise 0.5.
+- *Owner:* the host owns the choice through its namespace; content never adds a
+  second fade.
+- *Example:* harmony-osd and qs-dmenu fade in Hyprland with no QML opacity;
+  harmony-panel-popover is `no_anim` because QML travels it from the bar.
+- *Counterexample:* harmony-capture is stationary yet `no_anim`, because a
+  compositor fade-out would end up in the capture. Session and Reminder fade
+  twice today and drop their SurfaceEntrance.
+
+### M5. Motion names its origin `partial: C3.12`
+
+- *Rule:* when a surface or view has a visible origin, its entrance says where
+  it came from: a popover travels `m.travel` from the bar and its children
+  inherit the direction; a list attached to its field reveals from the field's
+  edge; a view that shows Back travels in from the trailing side, and Back
+  travels in from the leading side. Content that replaces content at the same
+  level, a layer that floats at its own trigger, and a screen-anchored surface
+  fade in place. A module switch in an open popover replays the entrance,
+  travel included. A warm handoff between the cells of one grid is one tooltip
+  whose text and place jump. Only paint moves; host size, hit regions and
+  anchors stay fixed.
+- *Owner:* one ContentEntrance that takes a direction owns the paint; the
+  caller owns the revision key and its kind: deeper, back or replace.
+- *Example:* the tray submenu enters from the right and Back from the left;
+  Network's picker and Bluetooth's Pair device adopt that travel.
+- *Counterexample:* Session's confirmation and Calendar's month change fade in
+  place on `m.content`, because they replace a view at the same level.
+
+### M6. Interruptions retarget, replacements restart, repeats do nothing, close wins `native`
+
+- *Rule:* when a new target arrives mid-motion, a reversible amount continues
+  from its current value; replaced content is dropped on that frame and only
+  the incoming paint restarts; an identical or observation-only update restarts
+  nothing; an item arriving while a sibling's identical entrance runs joins it;
+  new input stops momentum and takes hold where the object is; a close beats a
+  running entrance. No motion waits for another to finish.
+- *Owner:* the component owns retargeting; the caller owns the revision key that
+  defines a replacement.
+- *Example:* the OSD morph runs from its current value; ExpandingSection
+  reverses in place; reopening a popover mid-fade continues from the current
+  opacity.
+- *Counterexample:* switching modules in an open popover replays the entrance,
+  because the new module replaces the old one rather than undoing it.
+
+### M7. Durations come from the role ladder; compositions write none `partial: C2.1, C2.1b, C3.11`
+
+- *Rule:* when something animates, it takes its role's token (Tokens). Surfaces
+  never write a duration, delay or curve. A package that cannot import the
+  tokens keeps a synchronized copy, listed and checked, never tuned by hand.
+- *Owner:* the PanelStyle.js motion block owns the numbers; the caller names
+  the role.
+- *Example:* shared components read the motion block, and the OSD morph reads
+  `osdMorphDuration`.
+- *Counterexample:* Voxtype's size change and dot timings are copies, because
+  its package may not import panel files; they are listed as `m.shift` and
+  `m.loop`. Calendar's private scrollbar fade and the launcher's local 180 are
+  the remaining literals.
+
+### M8. Easing by job `native`
+
+- *Rule:* ease out (OutCubic) when something appears, gives feedback, travels or
+  settles, or changes size because a process you started moved it. Ease in and
+  out (InOutCubic) when a size change you caused can reverse in place.
+  almostLinear belongs to the compositor alone; Linear to the loop and the
+  workspace fade. Nothing overshoots or bounces, text never scales, and artwork
+  scales only inside a silhouette morph.
+- *Owner:* the component owns the curve; the caller never picks one.
+- *Example:* ExpandingSection, the launcher card height and the OSD morph use
+  InOutCubic; PointerMotion and every entrance use OutCubic.
+- *Counterexample:* Voxtype's collapse is a size change, yet it eases out,
+  because the daemon drives it in either direction.
+
+### M9. Nothing moves that you did not cause `native`
+
+- *Rule:* when a component is created, a host loads, a palette or setting
+  changes, a reload re-emits state, or an observation arrives that no command
+  caused, the new value applies at once, nothing opens and no motion replays.
+  Three exceptions: an unasked arrival (a notification) may fade in, in place,
+  and moves nothing else (`pending: C5.3`); motion you chose in a setting; and a
+  standing indicator's two forms (M2).
+- *Owner:* the component gates motion on readiness and mixes colours from
+  numeric amounts, so palettes never animate.
+- *Example:* "No service-change signal opens feedback" in the OSD; observation
+  updates never replay ContentEntrance.
+- *Counterexample:* mako slides every card in from the edge as though each
+  arrival were navigation; under this rule news fades in place.
+
+### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.5d1, C4.16a, C4.17b, C5.3`
+
+- *Rule:* when you open space at a spot (a disclosure, results growing under a
+  query you typed), height and revealed opacity animate together on
+  `m.disclosure`, reversibly, inside a host that already reserves the largest
+  size. Every other layout change jumps on the frame that confirms it. In a
+  stack whose items arrive by themselves, nothing reflows while the pointer is
+  in its freeze zone (the drawn items plus 16·s) or a menu hung from one of its
+  items is open: arrivals wait undrawn and gaps stay until both end. The holds
+  of rule 8 apply. Your own navigation is never frozen: a reply that fills
+  content your navigation made Unknown applies wherever the pointer is, while a
+  reply that refreshes content already current waits under the freeze.
+- *Owner:* the list, stack or surface owns reflow, the freeze and the holds; the
+  caller owns what counts as a confirmation.
+- *Example:* ExpandingSection animates height and opacity and reverses in
+  place; the launcher card grows under your query inside a window reserved up
+  front.
+- *Counterexample:* a validation line pushes content down at the field you are
+  in, yet it jumps, because it is feedback, not space you opened. Network's
+  overview has no freeze, a stated limit.
+
+### M11. Waiting is static, and only a request with no optimistic form shows it `pending: C3.1, C3.5, C3.6`
+
+- *Rule:* a two-state control you flip carries no waiting mark. Otherwise the
+  control is pending from your press: it refuses a second press, reports
+  pending to assistive technology and keeps its old value at full paint. The
+  mark appears only if neither a confirmation nor a failure has arrived within
+  `t.pendingDelay`, leaves on the settling frame and never fades. One mark
+  means waiting, three equal static dots: a labelled control's label becomes
+  its progressive verb ending in "…" within its reserved width; an unlabelled
+  control shows the dots alone in its mark slot (a selector's caret, Capture's
+  Record glyph), on the slot's axis and never the text baseline, never in the
+  attention red, never in a lane that can hold ⋮. It never animates. A
+  subject's status phrase is not a control's mark: when your flip starts a
+  transitional phase, the status takes that phase's verb on your press. Only a
+  passive surface waiting on work with no measurable progress may loop, and
+  every loop has a static form.
+- *Owner:* the component owns the delay, the mark, its glyph and its slot; the
+  controller owns the request's lifetime and deadline; the header, or the
+  heading of the group the control governs, owns the status phrase.
+- *Example:* Session's pending command reads "Locking…" after 200ms, and on that
+  frame the others dim with it as their reason; a selector switching device
+  shows the dots alone in its caret slot.
+- *Counterexample:* Voxtype's transcribing pill is three looping dots: no
+  control waits there, so the loop clause allows it, and it rests at its static
+  form when animations are off.
+
+### M12. What follows your hand is 1:1; what follows release is physics; gestures commit only light actions `native`
+
+- *Rule:* a position or value that follows continuous input tracks it every
+  frame with no easing or token, and observations do not move it while held.
+  After release, momentum follows TouchpadScrollController's physics, outside
+  the ladder and the opt-out. A gesture that would act commits only on release,
+  when its projected end passes half the object; otherwise it returns on
+  `m.settle`. A destructive action never commits from a gesture. Popup wheel
+  steps and focus-reveal scrolling jump.
+- *Owner:* the component owns tracking, projection and release; the caller
+  declares the action and how heavy it is.
+- *Example:* touchpad pixels move the list 1:1 times its speed setting, and
+  slider values never animate.
+- *Counterexample:* the launcher wheel glides, which looks decorative, but
+  notches add to one destination and a reversal restarts from where the list
+  is, so it never lags input. It is physics. News swipes are `pending: C5.3`.
+
+### M13. Leaving is never slower than arriving, and holds never delay it `native`
+
+- *Rule:* when a surface or item leaves, its input, focus and ownership go on
+  that frame. Its exit is no longer than its entrance and starts on that frame:
+  the compositor's leave, the mirrored `m.enter` fade, or nothing. Nothing
+  applies when an exit image would be harmful, when focus returns to a trigger,
+  or when the leave is an observation no command caused. A passive or
+  self-arriving surface's hold restarts on every counted event and pauses while
+  the pointer is inside it.
+- *Owner:* the component owns the hold and the exit; the caller owns which
+  events count and how long the hold is.
+- *Example:* the OSD unmaps 1200ms after the last event; dropdowns close on the
+  frame and return focus to their trigger.
+- *Counterexample:* the OSD is passive, so the pointer never pauses its hold; a
+  news card takes pointer input, so its hold does pause.
+
+### M14. The opt-out finishes motion without losing meaning, from one source `partial: C4.8`
+
+- *Rule:* when reduced motion is on, every decorative animation completes to its
+  target on that frame and dispatches nothing. Travel becomes 0,
+  compositor-owned hosts are recreated under `-static` namespaces, and loops
+  take their static form. Functional motion, holds, the pending delay and safety
+  timing are untouched. There is no user setting: each process keeps the flag
+  as a constant.
+- *Owner:* the component owns finishing early; each process owns its constant.
+- *Example:* ExpandingSection completes both animations and rebinds; the OSD
+  recreates its host as harmony-osd-static.
+- *Counterexample:* mirroring Hyprland's `animations:enabled` was rejected: the
+  screenshare optimizer flips it with a keyword batch, which a mirror would miss
+  or race.
+
+## OSD-family rules
+
+### O1. Membership and material `partial: C4.5d2`
+
+- *Rule:* a surface is an OSD-family member when it is screen-anchored, does not
+  dim the screen, exists for a moment (one event, process, quick decision or
+  arrival), and is about one thing (no header, scrolling or navigation). A
+  member takes the family material unchanged: `PopupStyle.osdSurface` (popup
+  RGB darkened by 1.18, alpha 0.75) with a 1px `osdEdge` at 0.10; no shadow,
+  glow, halo or title; the size boost s from its own device pixel ratio, with
+  content at `osdScale` 1.1 × s; a stadium for a single row, and the strip's 22·s
+  end radius when taller.
+- *Owner:* PopupStyle, `OsdPlacement.sizeBoost` and each member's layer rule own
+  material, shape and scale; the caller owns only the content.
+- *Example:* harmony-osd and the Voxtype strip.
+- *Counterexample:* the launcher shares the 0.75 surface and the edge, but it
+  dims the screen and scrolls, so it keeps its radius and shadow. The tray
+  popover hangs from its bar module, so it is a popover, not a member: it
+  borrows the family's material at s = 1, not its shape, with squircle corners
+  of radius 16 and an opaque `osdSolid` backing behind each cell's art
+  (`pending: C4.5d2`).
+
+### O2. The class follows who started it and what comes next `native`
+
+- *Rule:* **Event:** it answers your own command, has no follow-up, and its
+  reading fits one strip line. **Process:** it mirrors a live reading of a
+  process you started. **Decision:** you summoned it to choose and commit.
+  **News:** everything else. A sender that can choose sends events through the
+  OSD's custom message and news through notifications.
+- *Owner:* the sender owns the class; the event, decision and news surfaces own
+  the presentation.
+- *Example:* "Touchscreen disabled" is an event; "Screenshot saved" carries an
+  image and an action, so it is news.
+- *Counterexample:* reminder delivery answers a command you gave minutes
+  earlier, but it must survive being missed, so it is news.
+
+### O3. Input follows the class `partial: C5.3`
+
+- *Rule:* events and processes are passive: an empty input region, no keyboard
+  focus, no grab, Ignore exclusion, never revealing or restacking the bar. A
+  decision takes OnDemand focus after its first mapped frame and a grab that
+  dismisses on an outside press, with an input region covering its painted
+  parts and the gaps between them. News takes pointer input on its drawn cards
+  only, never keyboard focus or a grab, and every action it offers is a Harmony
+  IPC call. A member never changes class while mapped.
+- *Owner:* the component owns the mask, focus mode and grab per class; the
+  caller declares the class.
+- *Example:* OsdSurface is passive; CaptureSurface is a decision.
+- *Counterexample:* mako cards take clicks but reach the keyboard only through
+  bindings, and news keeps exactly that split.
+
+### O4. Place by class `partial: C5.1a, C5.3`
+
+- *Rule:* an event takes the OSD anchor (centred, its centre at 0.8 of the
+  screen height). A decision takes the stage, a stack of slots above the anchor
+  at related spacing, slot 1 ending 8·s above the OSD's largest shape. A process
+  takes the band under the bar. News takes the news corner under the bar's
+  right end, its right edge at `panelEdgeInset`, its top 12 below the bar's
+  reservation, stacking away from the bar. The screen is the explicit one, else
+  the focused one, else the first.
+- *Owner:* OsdPlacement.js owns the bands and the slot arithmetic; the caller
+  names its class.
+- *Example:* the OSD sits at 80%; Voxtype sits under the bar.
+- *Counterexample:* a live screen recording gets no process member, because
+  anything on screen would be recorded, and the bar's dot already says it is
+  live.
+
+### O5. One member per slot, the anchor never moves, news yields `partial: C5.3`
+
+- *Rule:* the OSD anchor never moves or yields. Each decision row takes its own
+  stage slot. News never covers a summoned surface: cards that intersect one
+  hide with their holds paused and new arrivals wait, and while the
+  notification list is open live cards yield to it. When a member's command
+  will capture the screen, every Harmony member's paint is gone before the
+  helper runs and stays gone until it exits. A protected member never moves.
+- *Owner:* a per-screen band registry in the primary panel arbitrates; members
+  declare their class and painted rectangle.
+- *Example:* popovers, Session, Reminder and Capture already exclude one
+  another in-process.
+- *Counterexample:* Voxtype runs in its own host and cannot join the registry;
+  geometry alone keeps it clear.
+
+### O6. Silhouette shows the state; readings stay in place `native`
+
+- *Rule:* when a member's indicator is its whole silhouette, its state changes
+  the silhouette around a fixed centre inside a host that reserves the largest
+  shape (M2 applied to a member): a two-state flip morphs on `m.morph` once
+  readback confirms it, a phase of a process you started shifts on `m.shift`,
+  and a move into unknown or error takes the new shape on that frame. A member
+  needing more rows grows in whole rows away from its anchor, and the row
+  holding its reading or commit never moves. Readings within one state jump.
+- *Owner:* the component owns the shapes, the morph, its gate and the reserved
+  host; the caller owns only the confirmed state.
+- *Example:* a mute key morphs the OSD strip to the pill once readback confirms
+  it; Voxtype shrinks to its transcribing pill around a shared centre.
+- *Counterexample:* zero volume is a reading, so it keeps the strip.
+
+### O7. Lifetime follows the source `partial: C5.2, C5.3`
+
+- *Rule:* an event holds `hold.osd` after the latest event, restarts on each and
+  replaces itself in place. A process shows exactly while live, and stale live
+  data clears after `stale.live`. A decision lives until commit, dismissal or an
+  outside press. News lives as the sender declares: critical or a timeout of 0
+  until dismissed; otherwise a positive timeout wins; otherwise 5000ms.
+  `transient` keeps it out of the notification list and the unseen count, and
+  `resident` keeps it after an action.
+- *Owner:* the component owns timers; the sender owns urgency, timeout and the
+  two hints.
+- *Example:* battery-monitor's critical "Time to recharge!" stays until
+  dismissed though it asks for 30s.
+- *Counterexample:* a short sender timeout wins even below Harmony's default,
+  and only a pointer pause can lengthen it.
+
+### O8. One reading, no chrome, neutral ink `partial: C5.1a, C5.3`
+
+- *Rule:* a member's content is [artwork] then [one reading]: a level mark where
+  a level exists, otherwise text, or one row of peer commands. It never has a
+  title, header, app name, number on a level or invented level. Ink is
+  `PanelStyle.foreground`, `PanelStyle.secondary` for a second text job, and the
+  error ink only on a failure line. The only hues are a switch's On paint and
+  the attention red for something that needs you. Geometry derives from the
+  strip: height 44, artwork box 24.2 at x 13.2, reading from x 50.6 to the
+  17.05 right inset, a 4.4 concentric inset for targets, a 9.9 vertical artwork
+  inset.
+- *Owner:* the component owns the anatomy, the ink and the geometry tokens; the
+  caller supplies artwork and reading.
+- *Example:* the volume strip is [speaker][track]; "Touchscreen enabled" is text
+  because no level exists.
+- *Counterexample:* a news card carries up to four rows, because its reading is
+  a message you may act on, but it still has no app name, timestamp or urgency
+  paint, and a critical card is not red.
+
+### O9. Late results go by class, never by reopening a focus-taking member `native`
+
+- *Rule:* when a decision's task fails while its own tool is still in your
+  hands, reopen the member on the same screen with its draft intact and one
+  state fragment. When the work then runs unattended and its result arrives
+  after you moved on, report it by class: an event for a one-line answer,
+  otherwise news. Never reopen a focus-taking member on its own initiative.
+- *Owner:* the task's controller routes results; the caller owns the phase.
+- *Example:* a capture helper failure reopens the pill on its screen with its
+  mode.
+- *Counterexample:* stopping a recording finalizes after Capture has closed, so
+  a stop failure is news plus the Controls row's error, never a reopened strip.
+
+### O10. Truthful arrival `native`
+
+- *Rule:* a member shows only the confirmed value of a hardware or service
+  reading. Passive service changes never open a member, and an unconfirmed read
+  stays quiet. A state that cannot be confirmed is said once as Unknown, and
+  every command derived from it is blocked with that reason. Sender text is
+  shown as sent. A member never shows a requested value; it may mark your
+  request pending while keeping the confirmed value.
+- *Owner:* the component owns the gating; the caller owns the confirmation.
+- *Example:* the volume OSD appears only after its ticketed readback; Stop
+  exists only while recording is observed active.
+- *Counterexample:* a notification opens without any command, by definition,
+  yet a listed entry offers no actions once its live notification is gone.
+
+### O11. A summoned view of what members showed is a surface, not a member `pending: C5.4`
+
+- *Rule:* when you summon a view that lists what members showed or show, it is a
+  summoned surface: it takes the decision input contract, sits in its members'
+  place and extends from there, lives until you close it, run a default action,
+  press outside or open another summoned surface, draws each item with the
+  members' own component and material, adds no title or header, and adds only
+  received times, the red missed mark and one footer strip. Its members yield to
+  it on every screen, and it takes their arrivals.
+- *Owner:* the card component owns anatomy, material and per-card gestures; the
+  list owns order, focus, scrolling, the time lane, read-only entries, the
+  footer and Clear all; the server owns liveness and expiry.
+- *Example:* the notification list, opened by the bell or
+  `notifications history`.
+- *Counterexample:* `notifications restore` brings back one read-only card that
+  takes no keyboard and never scrolls, so it stays a news member.
+
+## Tokens
+
+### Motion
+
+Shared components read these from the `components/PanelStyle.js` motion block;
+compositions name the role, never the number (M7).
+
+| Role | Value | Variable | Status |
+| --- | --- | --- | --- |
+| `m.press` | 40ms, OutCubic | `pressMotionDuration` | `native` |
+| `m.hover` | 80ms, OutCubic: hover, press release, a tooltip's fade | `hoverMotionDuration` | `native` |
+| `m.enter` | 100ms, OutCubic: every QML-owned appearance and its mirrored exit, depth travel | `popupMotionDuration` | `native` |
+| `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
+| `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
+| `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |
+| `m.disclosure` | 180ms, InOutCubic: space you opened | `disclosureMotionDuration` | `partial: C2.1b` (the launcher's local copy) |
+| `m.settle` | 180ms, OutCubic: a released gesture returning | `settleMotionDuration` | `pending: C2.1` |
+| `m.morph` | 240ms, InOutCubic: a member's silhouette morph (protected) | `osdMorphDuration` | `native` |
+| `m.shift` | 140ms, OutCubic (Voxtype's synchronized copy, protected) | voxtype/HarmonyStrip.qml | `native` |
+| `m.loop` | opacity 0.35 to 1 and back over 300ms each, 120ms stagger, Linear; static form 0.45/1/0.45 (protected) | voxtype/HarmonyStrip.qml | `native` |
+| `m.workspace` | 80ms by default, user setting 0 to 1000; fade, slide or none (protected) | `workspaceAnimation`, `workspaceAnimationDuration` | `native` |
+| `compositor.in`, `compositor.out` | 179ms and 139ms, almostLinear | Hyprland `fadeLayersIn`, `fadeLayersOut` | `native` |
+
+Components write `Easing.OutCubic` and `Easing.InOutCubic` inline; almostLinear
+is the compositor's alone. Retired: CSS `ease`, spinners and the dotted ring,
+chevron rotation, Calendar's private scrollbar fade, TrayButton's drawer, and
+mako's slide once mako is gone.
+
+### Timing that is not motion
+
+These decide presence, permission or physics. Slowing motion never changes
+them, and the opt-out never touches them.
+
+| Name | Value | Variable | Status |
+| --- | --- | --- | --- |
+| `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `pending: C2.1, C3.1` |
+| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `pending: C2.1, C3.2` |
+| `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `pending: C2.1, C3.11` |
+| `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
+| `hold.news` | the sender's tags (O7) | | `pending: C5.2` |
+| `stale.live` | 250ms | Voxtype's theme | `native` |
+| `f.scroll` | touchpad 1:1 × speed with momentum; popup wheel steps of 48px, instant; launcher wheel 84px glide | TouchpadScrollController.qml | `native` |
+| `f.swipe` | projected end = offset + 0.4s × velocity; commit past half the card | | `pending: C5.3` |
+| `safety.captureHandoff` | unmap, wait 120ms, poll the compositor's layers; a 600s helper deadline | CaptureSurface.qml, capture_menu.py | `native` |
+
+### Text
+
+| Job | Size, weight, ink | Variable | Status |
+| --- | --- | --- | --- |
+| Identity | 18px regular, foreground | `popupCompactHeaderTextSize` (later `identitySize`) | `partial: C2.2` |
+| Heading | 13px, weight 600, foreground | `groupHeadingSize`, `groupHeadingWeight` | `pending: C2.2` |
+| Content | 15px regular, foreground | `primarySize` (later `contentSize`) | `partial: C2.2` |
+| Quiet | 13px regular, secondary | `secondarySize` (later `quietSize`) | `partial: C2.2` |
+
+The Heading weight is a preference the owner may revisit, and its rendering in
+the system font is a native check.
+
+### Spacing
+
+| Relationship | Value | Use | Status |
+| --- | --- | --- | --- |
+| attached | 4 | text that belongs to one control or name, a label over its field, and one subject's reading rows | `pending: C2.2` (`spaceAttached`) |
+| related | 8 | siblings in a group, and revealed content under its trigger | `pending: C2.2` (`spaceRelated`) |
+| group | 16 | between groups, and from header to body | `pending: C2.2` (`spaceGroup`) |
+| divided | 16, rule, 16 | a divider centred in a boundary, replacing the group gap | `pending: C2.2` (`spaceDivided`) |
+
+Labelled controls own their label gap. Session's modal profile may scale these
+values but adds no relationship; Calendar's grid gutters are internal to the
+grid.
+
+### Paint and settings
 
 Use semantic Zenbones defaults through validated `appearance.popup` settings,
-not literal colors in domain layouts. Accent emphasis is configurable and enabled
-by default. `PanelSettings.qml` watches the settings file, debounces reloads and
-applies a complete validated snapshot; invalid or unreadable settings retain the
-last valid snapshot (defaults before the first valid load) and log diagnostics.
-A theme engine can generate that contract without a second parser or daemon.
-See [settings fields and validation](README.md#live-configuration) and `Settings.js`.
+not literal colours in domain layouts (`native`). Accent emphasis is
+configurable (`appearance.popup.accent.enabled`) and enabled by default.
+`PanelSettings.qml` watches the settings file, debounces reloads and applies a
+complete validated snapshot; invalid or unreadable settings keep the last valid
+snapshot (defaults before the first valid load) and log diagnostics. A theme
+engine can generate that contract without a second parser or daemon. See
+[settings fields and validation](README.md#live-configuration) and `Settings.js`.
 
-Primary/secondary text and resting control fills use the approved stronger
-contrast. Button hover uses muted configured-accent tint; accent-off uses neutral
-roles. Quiet text-only controls retain their purposeful foreground feedback rather
-than becoming filled buttons. Overflow hover is circular, without an extra cursor
-change. Continuous tracks remain neutral rather than becoming accent meters.
+| Role | Value | Where | Status |
+| --- | --- | --- | --- |
+| On | the configured accent | `PopupStyle.activeBackground` | `native` |
+| Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `pending: C2.3` |
+| Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `pending: C2.4` |
+| Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `pending: C2.3` (the bar: `C2.5`) |
+| Error ink | #DE6E7C | `PopupStyle.error` | `native` |
+| Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `pending: C2.3, C3.13` |
+| Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray backing | `PopupStyle` | `partial: C4.5d2` |
 
-Selected dropdown rows use the configured selected tint and a right-side
-checkmark; accent-off retains a neutral selected treatment. Bind authoritative
-selection to observation/readback, not the latest request or hovered row. Local
-draft choices remain drafts. Keyboard focus has an independent visible cue,
-including on selected rows; focus never changes selection or dispatches actions.
-Pointer-driven returns must not manufacture keyboard-focus highlighting.
+Priority, hover, press and the error ink are provisional until the palette
+pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
+`0.6c`), `panel.launcherButton` (`pending: C5.7`), `appearance.trayGlyph`,
+`"layers"` or `"circle"` (`pending: C5.12a`), `appearance.popup.attention.color`
+(`pending: C2.3`) and `network.captivePortalCheck`, default false
+(`pending: C4.17c`).
 
-Rounding changes paint, not dimensions or input targets. Keep geometry, opacity,
-blur, artwork, bar metrics and semantic dots independent of palette changes.
-Popup surface defaults to 96% opacity with fully opaque content; Session remains
-opaque. List tint retains its independent 60% default. OSD and launcher stay at
-75%, and the bar at 50%.
+### Geometry, rounding and opacity
 
-## Truthful observed state and feedback
+All `native`:
 
-The UI presents useful state, not a backend health report. Routine observations
-stay quiet: no loading prose, dimming, flicker or layout shifts. Retained data is
-not fresh mutation authority. Failed relevant Network reads show Unknown and
-suppress affected SSID/metrics, never stale details or Last observed prose.
-Unknown is distinct from confirmed Off, Disconnected, Unsupported and success.
-
-Hide unavailable optional features; use neutral placeholders for missing details.
-Do not invent telemetry, fake freshness or a second generic error banner. Keep
-actionable failures, credentials, validation and recovery beside their initiating
-control. Log diagnostic context even when fallback presentation stays quiet.
-Requests, progress and failures must never masquerade as confirmed state.
-
-Busy gates the affected operation, not unrelated navigation, copying, draft edits
-or details. Preserve explicit activation, confirmation, fresh-state checks, target
-identity, request correlation and lease ownership. Named brightness controls
-require exact display mapping and fresh readback; no focused-display substitution.
-Recording shows Stop only when observed active and never substitutes process age
-for an unavailable timer. Native power-profile APIs retain their documented
-optimistic-state limitation; do not invent guarantees absent from the API.
-
-## Approved composition examples
-
-| Surface | Approved family and composition |
+| Role | Value |
 | --- | --- |
-| Audio | Flat information/control body; unboxed mute, leading device selector, rounded volume control. Applications is a compact local disclosure above unboxed streams; Mixer is in top-right overflow. No redundant subheading or inner card. |
-| Battery | Charge, state and available estimate together, with available power-profile selection. No Details or invented properties. |
-| Bluetooth | Compact title and observed power switch; 16px to Devices/Pair summary, divider below. Connected devices first, then single-line saved rows under one Saved devices heading; saved disclosure has breathing room. Compact connection pills, secondary `⋮`, local pairing prompts. Confirmed Off keeps only header/power and settings overflow; On restores inventory without scanning. |
-| Tailscale | Compact title, centered status dot and observed client switch; two-line Exit node/name-with-caret and independently centered routing switch. Confirmed client Off hides routing; connected with routing Off retains it. Connection details and More options are matching quiet disclosures: no resting fill, equally padded hover shapes. Connection details starts collapsed and holds tailnet plus selectable, labelled IPv4/IPv6, without Copy. More options holds applicable LAN access, DNS, subnet routes and saved account selection. |
-| Controls | Approved default desktop family has two labelled modes, Capture/Record, independently named brightness rows and tray. `panel.studyLayout` (default true) also selects dedicated Bluetooth/Tailscale bar entries; false preserves legacy Controls. Legacy split connectivity controls share observed paint and one animation clock, but keep independent actions and feedback. |
-| Session | Headerless normal view, Lock/Sleep above Log out/Restart/Shut down; opaque filled commands, equal 20px margins. Confirmation keeps Cancel initially focused and explicit activation. |
-| Network | Existing details-first plain Ethernet/Wi-Fi groups, read-only Ethernet, selectable details, semibold primary-size section headings and regular primary-size SSID. No Interface row or repeated Connected line. Choose network opens a focused picker and discovery; Refresh is picker-only. Settings is an overflow handoff. Networking study changes remain proposals. |
-| DND, Keep awake, Calendar, Reminder, Tray | Compact title/corner alignment where applicable; preserve each surface's purpose, navigation and safeguards. Do not infer a new scaffold or navigation from another panel. |
+| Frame | equal margins, normally 16px; Session 20px |
+| Content column | 328 in a 360 popup |
+| Switch | 44px hit target, independent of track and thumb paint |
+| Compact detail action | 32px minimum target, 28px pill paint |
+| Larger desktop control | 6px corners; not a global replacement for legacy control geometry |
+| Outer surface | 8px corners, gated by live `appearance.roundedCorners` |
+| Row carets and checkmarks | the 32px trailing lane |
 
-Tailscale remembers an explicitly chosen node per account across menu close/helper
-restart, not shell restart. Choosing while routing Off does not enable routing;
-restoration requires a fresh eligible node. Observed routing and account selection
-remain authoritative. Do not modify the external vpn-picker.
+Rounding changes paint, not dimensions or input targets. Geometry, opacity,
+blur, artwork, bar metrics and semantic dots stay independent of palette
+changes, except the attention red, which is the palette's `attention` role
+(`pending: C2.3, C2.5`). The popup surface defaults to 96% opacity with fully
+opaque content; Session stays opaque. List tint keeps its independent 60%
+default. The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
+sliders and switches have rounded paint with independent hit geometry and share
+the light thumb and the neutral track palette; legacy square roles, launcher
+and OSD silhouettes, icon contours and semantic dots stay separate.
+
+## Components, recipes and do not build
+
+### Extract now: one implementation each
+
+| Role | Component | Owns | Status |
+| --- | --- | --- | --- |
+| Header | `CompactPopupTitle`, `PopupHeader` | slots, title-text edge, the trailing cluster, status wrap; variants identity, status-led, navigator, none | `partial: C3.3` |
+| Value selector | `PopupSelector` on `ChoiceDropdown`, `PopupChoiceList` and `PopupChoiceRow`: one trigger, one keyboard handler | the filled field, the current value kept apart from the highlight, the waiting mark in its caret slot; Space chooses on release with an autorepeat guard | `partial: C3.5` |
+| Disclosure | `PopupDisclosure`, one quiet trigger, and `ExpandingSection` | a chevron that swaps glyph, revealed spacing, focus restore | `partial: C3.4` |
+| Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `partial: C3.6` |
+| Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `partial: C3.8` |
+| Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `partial: C3.9` |
+| Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `partial: C3.7` |
+| Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `pending: C3.2` |
+| List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
+| Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
+| Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `partial: C4.14` |
+| Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `pending: C3.1` |
+| Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `pending: C3.10` |
+| Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `pending: C3.11` |
+| Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `partial: C3.12` |
+
+`PopupNavigation` remains available for independently approved navigation; its
+existence does not authorize restoring desktop settings footers. Style tokens,
+not components: the text jobs, the four spacing relationships, height by line
+count, state paint versus Priority paint, and feedback colours (routine is
+secondary, failure is the error ink).
+
+### Recipes
+
+- **Which status goes in the header, and which control is the surface's state
+  control:** rule 1.
+- **Command form by role, and confirmation scope and form:** rules 3 and 4.
+- **Group headings, dividers and gaps:** an optional group takes its boundary
+  with it when it disappears (rule 12).
+- **The placement test:** rule 2, then rule 15.
+- **PopupListRow's option variant** `pending: C4.12a`: when picking a row makes
+  it the one current item, the whole row is the option: name over one status
+  line, a reading slot, then a 32 lane reserved on every row that holds only the
+  row's ⋮ where rows carry rare verbs. The current item says so on its line in
+  the caller's word ("Connected") and is the checked option to assistive
+  technology. Rows whose names read alike are told apart on their lines by
+  security and signal band, and their accessible names gain ", open" or
+  ", secured". The reading slot draws the subject's own glyph under rules 3a and
+  3b. *Example:* the Wi-Fi picker. *Counterexample:* Bluetooth's rows carry a
+  command, because several devices can be connected at once.
+- **PopupListRow's action variant and a lone lane** `pending: C4.12a, C4.12b`:
+  when several rows can be active at once, a row is its name over an optional
+  line, then a lane with one compact Direct command and, only in a view where
+  some row has rare verbs, ⋮, whose slot is then reserved on every row. A line
+  that appears moves neither the name nor the pill: a row with no line at rest
+  centres its name on the lane, and a failure line fits one line. The pill takes
+  the press; the row is not a pointer target. While a prompt from the row's
+  request is open, the lane empties and the prompt is its peers' reason. An
+  inert row has no lane. *Example:* Bluetooth's main view, [Disconnect][⋮] on
+  every row, and Pair device, [Pair] alone. *Counterexample:* the Wi-Fi
+  picker's rows are options.
+- **Keys for a single lane command** `pending: C4.12a`: when a list's rows are
+  one focus group and a row's lane holds exactly one command, Enter or Space on
+  the current row runs it, that command is never its own Tab stop, and
+  cross-axis arrows do nothing. *Example:* Enter on a meeting row runs Join.
+  *Counterexample:* Bluetooth's main-view rows hold a command and a ⋮, so Enter
+  would be ambiguous; an option row's Enter chooses it, and its ⋮ opens with
+  Menu or Shift+F10.
+- **PopupCredentialPrompt** `pending: C4.13`: when the backend asks for a secret
+  or a code for one request of yours, the prompt sits inside the asking row under
+  its line at related spacing, bound to (lease, request, target, prompt id); a
+  mismatch drops it and clears the draft. Focus moves to the field on its first
+  frame, or to Cancel for the display and confirm-code variants. The verb is a
+  compact Priority command after a Quiet Cancel and is never dimmed; validation
+  runs on commit only ("Enter the password.", "Use 8 to 63 characters."). A
+  commit sends once. `passphrase` and `pin` keep their draft, read-only at full
+  paint, through the request and select it after a failure; `passkey` clears and
+  leaves on commit. The draft also clears on success, Cancel, Escape before
+  submission, Back, close, lease or controller loss, and a change of target, and
+  is never logged. Each field accepts only what its backend accepts. A backend
+  withdrawal makes the prompt leave on its frame. *Example:* a first Wi-Fi join.
+  *Counterexample:* Tailscale sign-in belongs to the Tailscale app, and
+  Reminder's minutes field is a draft with no target.
+- **Details rows and selectable values** `partial: C4.14`: when a surface shows
+  a subject's readings as label and value pairs, each is one PropertyRow: the
+  label in Quiet secondary, the value in Content size, right-aligned on the
+  content edge, selectable but never a Tab stop, with Copy and Select all in its
+  text menu. Rows stack at attached spacing; a missing value reads "Unknown" and
+  a known absence says so in a word ("None"); below 240 the label stacks above
+  the value. *Example:* Network's Wi-Fi details. *Counterexample:* the SSID is
+  the group's subject, so it is selectable Content text with no label.
+- **A switch that governs a selector's subject** (Tailscale's exit node): one
+  consumer, so it stays a recipe.
+- **The empty collection:** rule 7, Empty.
+- **App-owned entries (the tray)** `pending: C4.5d1, C4.5d2`:
+  - *The cell:* each app's entry is a cell holding the app's art and nothing
+    else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
+    no tint, opacity, filter, shadow or mask in any state. In the tray popover
+    each cell draws an opaque backing in the material's own colour (`osdSolid`)
+    behind its art, 35.2 across and circular by default; hover and press
+    brighten it, and the focus ring is its shape inset 1, all neutral. Missing
+    art leaves the art box reserved and empty, with the backing still drawn.
+  - *Text:* the cell's text is its tooltip, verbatim: tooltipTitle, then title,
+    then id, then "Unnamed application", with tooltipDescription as a second
+    line. It is a reading, so it jumps. The accessible name is the same text;
+    the description is the status word, then "Press Menu or Shift+F10 for its
+    menu", or "Opens its menu" for a menu-only app.
+  - *Input:* a click, Enter or Space activates, and a menu-only app opens its
+    menu instead. A right-click, Menu or Shift+F10 opens the app's menu; arrows
+    never do.
+  - *Failure:* a synchronous activation failure, or a menu asked of an app with
+    none, shows the cell's tooltip on that frame with "Activation failed" or "No
+    application menu available" as a Quiet line in the error ink, held while
+    pointer or keyboard focus stays on the cell. The art never changes, nothing
+    moves, no OSD event is sent, and a console warning names the item's id.
+  - *Declared attention:* SNI NeedsAttention is a 5px attention-red dot with the
+    bell's 0.6px halo, 3.5 outside the art box's top-right corner on both axes,
+    never on the art, with "Needs attention" in the accessible description; on
+    the bar the tray module carries the same dot while any app declares it.
+  - *Order and placement:* cells follow registration order, newest at the far
+    end, so an arrival moves nothing; every registration shows, Passive ones
+    included. In the popover rows fill right to left from under the module. The
+    set sits behind one entry, the tray module.
+  - *Owner:* the app owns its art, text, status, menu and what activation does;
+    the cell owns geometry, the backing, paint, the ring, the attention slot
+    and the failure form; PopupTooltip owns timing and wrap; the home owns
+    placement and its entry.
+  - *Example:* Slack's cell holds the grey hash with Slack's own badge, and its
+    tooltip reads "You have 5 notifications". *Counterexample:* a notification
+    card's app art is not a cell: it annotates content the app sent.
+- **Tray menus have no header** `pending: C4.5d2`: an app's menu opened from its
+  cell has no Harmony header; its first row is the app's first item, or "Back ·
+  <label>" in a submenu. The cell's backing holds its hover tint while the menu
+  is open, every tray tooltip stays hidden, and the menu's accessible name is the
+  cell's text. Harmony owns the frame, the anchor, the 24 mark lane and the 32
+  trailing lane, one submenu level at a time, the 360 cap, "No menu items" and
+  the error line; the app owns every label. Today the menu is titled with the
+  app's status sentence ("Disconnected" for Tailscale).
+- **Focus groups** `pending: C3.10`: when peers of one kind form a set (a real
+  grid, app-owned entries, one decision's peer commands, a confirmation's pair),
+  the set is one Tab stop with roving focus. Arrows follow the visual layout; in
+  a group of two every arrow moves to the other member; peers in unequal groups
+  lie on one axis. When the group is its view's only stop in every state (Session's
+  rest view), Tab walks it like the arrows. Fixed, independent controls in a
+  composite surface (the mode tiles, Capture | Record, the entry row) are each
+  their own stop, and the Tab path never depends on which apps are running. Tray
+  cells are one sequence wrapped into rows only by width: Left and Right follow
+  the visual direction across rows, Up and Down move one row in the same column,
+  Home and End go to the set's ends, and nothing wraps. *Example:* Session's
+  commands as one column. *Counterexample:* Calendar's days are a real grid
+  whose rows are weeks, so Home and End go to the week's ends.
+
+### Do not build
+
+- A shared mode-tile component beyond Controls, until a second hub exists.
+- A generic settings schema renderer or connection layer.
+- A universal operation controller that hides service differences.
+- Booleans that switch layout, or padding, colour and offset knobs
+  (WirelessEntry's flags are the warning).
+- A card or section template every popup must fill.
+- Renames or a directory reorganisation.
+
+## Worked examples
+
+Each example is the decided composition, tagged with how much of it is native.
+
+**Audio** `partial: C3.9, C4.1a, C4.1b`. Keep the accepted composition: a flat
+information and control body with no redundant subheading or inner card.
+Header "Volume" with ⋮ holding "Mixer", a handoff that closes the popup. The
+output selector is a filled field labelled "Output device", a request bound to
+readback that shows the waiting mark in its caret slot, with its failure
+directly under it. Then, a group below, [mute | track | value]: the track takes
+a neutral fill to the level, the mute button is optimistic and named "Mute" with
+a pressed state, the value column has a fixed width, and the mute ink sits on
+the content edge. Applications is a compact disclosure above unboxed streams in
+the named layout. Each subject's failure sits beside it. With PipeWire not
+ready the header says "Unavailable" and only ⋮ Mixer stays; with devices listed
+and no usable default, the field stays and says "None".
+
+**Microphone and Dictation**
+`partial: C4.1b, C4.1c1, C4.1c2, C4.1d, C4.1e, C4.1f`. The same AudioMenu in
+its input variant: "Microphone", "Input device" over its field, and the volume
+row a group below. A thin neutral live input
+level sits 4 below the thumb and is 3 tall, inside the row, so nothing moves;
+Harmony's own capture stream is filtered out of Applications. ⋮ Mixer opens
+wiremix on its Recording view. Dictation is the popup's last group, a quiet noun
+disclosure whose presence is decided at opening; its body holds recognition
+[Model, Language] and input and output [Input, Output], and one group line
+after it holds at most a settings failure, a wait, or "Dictation unavailable.".
+While a write that restarts Voxtype is in flight, the other fields are Blocked
+with "Restarting dictation…". Voxtype stays a standalone package: the group
+talks to it only through dictation_worker.py and the voxtype CLI.
+
+**Bluetooth** `partial: C4.2a, C4.2b, C4.2k, C4.2n`. Header "Bluetooth", then
+[power switch][⋮], with no status phrase at rest; the switch is optimistic, and
+the header carries a phrase only while your power request is in flight.
+"Devices · 1 connected" in the Heading style with Quiet "Pair device" at its
+trailing end. Connected rows show the name over "Connected · " and BatteryIcon
+at 0.75, then a compact Disconnect and ⋮; saved devices sit under "Saved
+devices" as single-line rows with Connect. The divider between populated groups
+leaves with its gap when either empties. The row ⋮ holds Trust and Forget, and
+Forget confirms inline under its row. Failures take the row's own line in the
+error ink, on one line. Long names cut off with a tooltip. A device BlueZ blocks
+stays, inert, with "Blocked · Unblock with bluetoothctl". Confirmed Off keeps
+only the header, the switch and ⋮; On restores the inventory without scanning.
+It opens from its own bar module, and Bluetooth settings is a handoff.
+
+**Bluetooth's Pair device** `pending: C4.2l, C4.2m`. A sub-view, [Back] Pair
+device … [⋮], entered with depth travel. "Nearby devices" heads the list with
+Refresh, which reads "Searching…" and refuses presses while BlueZ discovers;
+leaving the view ends Harmony's search, and a search otherwise ends by itself.
+Rows are the action variant's lone lane, [Pair] alone, with the device type
+from a closed allowlist. Pair also connects, and a confirmed pair and connect
+returns to the main view with the device under Devices; a partial success holds
+its row with "Paired. Could not connect." and Connect until you leave. The
+prompts are PopupCredentialPrompt's `pin`, `passkey`, `confirm-code` and
+`display` variants. "No devices found" shows once a search has ended.
+
+**Tailscale** `partial: C4.3a, C4.3b`. Header "Tailscale", the status phrase
+with its dot, then the optimistic client switch with its ink on the edge. At most
+one explanation line, only while Signed out or Not running, pointing outside
+Harmony ("Sign in with the Tailscale app to connect."). The account and the exit
+node are filled selectors. The routing group appears only on confirmed
+Connected and is Blocked with "Disconnecting…" until Off is confirmed. Connection
+details is a quiet disclosure, starting collapsed, holding the tailnet and
+selectable, labelled IPv4 and IPv6 without Copy; More options holds three
+switch rows (Local network access only while routing is on), and its relabel to
+"Preferences" awaits the owner's sign-off. A setting pressed during a write queues as your latest
+intent. Tailscale remembers an explicitly chosen node per account across menu
+close and helper restart, not shell restart; choosing while routing is Off does
+not enable routing, restoring needs a fresh eligible node, and observed routing
+and account selection stay authoritative. Do not modify the external
+vpn-picker.
+
+**Battery** `partial: C4.4`. A status-led header: the charge reading, its state
+and the available estimate together. The power mode is a Quiet label over a
+filled selector that shows the API's value, rule 7's no-confirmation case. No
+Details and no invented properties; with no battery, the bar module is hidden.
+
+**Controls** `partial: C4.5a, C4.5b, C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
+Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
+([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
+Keep awake shows your requested value, with nothing to confirm. Failures and
+degraded conditions take one full-width line under the grid, prefixed with the
+mode's name ("Do not disturb: notification sounds not muted"). Then a group
+below, Capture | Record as equal Direct commands with the Capture strip's
+glyphs; while recording, "Recording" with Stop in the same slot. A divider, then
+the entry row: [Set reminder] at the leading end, [bell][Session] at the
+trailing end, Session's ink on the content edge; under mako the bell is omitted.
+Each entry closes Controls and opens its surface. No tray entry, divider or
+grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
+describes what mako and hypridle actually do.
+
+**The tray** `pending: C4.5d1, C4.5d2, C4.5f, C5.12a, C5.12c`. A default-on bar
+module at the right group's leading end, present only while an app is
+registered, draws layers (or the plain circle under `appearance.trayGlyph`), is
+named "Tray", and carries the attention dot. A click opens, never hover, a
+compact popover in the family's material: squircle corners of radius 16, O8's
+strip geometry at s = 1, up to eight cells per row on a 39.6 pitch, filling
+right to left from under the module, each cell an app-owned entry on its
+backing. Activation closes the popover; a menu-only app opens its menu.
+`tray toggle` and `harmony-menu tray` open it with focus on cell 1. With no app the
+module is absent, and an open popover unmaps as a jump. Slack's unread is not a
+declaration, so no dot shows it.
+
+**Reminder** `partial: C4.6a, C4.6b, C4.6c`. TBD for removal; its one visible
+way in is Set reminder in Controls. Header "Reminder" with ⋮ holding "Clear all
+reminders", whose confirmation replaces the form ("Clear all pending
+reminders?", Cancel focused, Clear all filled). "Remind me in" is a filled
+selector with a 5-minute default; Custom reveals "Minutes from now", whose
+validation may push content down; "Message (optional)" is a text field. Set
+reminder is Priority at the leading edge and Show reminders Quiet at the
+trailing end. Only the commit is pending; success closes the surface, and an
+unconfirmed result keeps the draft with "Reminder not confirmed. Use Show
+reminders to check before retrying."
+
+**Session** `partial: C4.7a, C4.7b, C4.8`. Headerless, opaque, centred, 20px
+margins. One column of ordinary Direct commands at full width: Lock, Sleep, a
+divider spanning the column, Log out, Restart, Shut down, with outlined glyphs
+in one column and leading-aligned labels. The commands are one focus group, and
+focus opens on Lock. Log out, Restart and Shut down confirm by replacing the
+surface ("Restart?", Cancel focused, equal filled targets), shrinking toward the
+rest card's top edge so the verb clears Log out; there is no consequence line.
+A pending command reads "Locking…" after the delay with its peers Blocked; a
+failure line, mapped from a reason code, grows the card downward and clears on
+the next opening. Confirming closes Session at admission. The compositor alone
+fades it.
+
+**Calendar** `pending: C4.16a`. The approved composition stays: header, six-week
+grid, five-day agenda, footer. The header is the navigator variant, [‹][›]
+October 2026 [status], with no state control and no ⋮. The card is a fixed 712
+in events mode, so the footer never moves; the agenda region takes what is
+left and scrolls. Day headings start "Today ·" and "Tomorrow ·", and the event
+in progress reads "Now · until 10:45 AM". Titles stay on one line with a
+tooltip. The footer holds "Go to today" and "Open Google Calendar", which
+closes the popup on a started launch; its failure sits directly above the
+footer. Join is `pending: C4.16d`; the keyboard twin is `pending: C4.18a`.
+
+**Network's overview** `pending: C4.17a`. Details first: Wi-Fi first, with its
+switch on the heading at group scope, then Ethernet below a divider, so docking
+moves nothing above it. The current network's row is [SSID] … [Disconnect],
+Bluetooth's connected-row form, with selectable details below (IPv4, Signal,
+Frequency, Tx and Rx rates) and no Interface row or repeated Connected line.
+Choose network opens the picker. Every fact reads Unknown only while its own
+source is not current. Network settings is ⋮'s handoff; its failure shows on the
+next opening. The opt-in portal probe adds "Wi-Fi · Sign-in required" with
+"Open sign-in page", and posts one notification per association
+(`pending: C4.17c, C4.17d, C4.17e`).
+
+**Network's picker** `pending: C4.17b`. A sub-view, [Back] Choose network …
+[⋮], scanning on entry, with Refresh on the list heading above one capped scroll
+region. Rows are the option variant: name over one line, the signal ripple, and
+⋮ on saved rows holding Forget network, confirmed inline. Pressing a row joins at
+once; a newer choice goes first; the chosen row's line reads "Joining…" while the
+current row keeps "Connected". The passphrase prompt sits in the row and keeps
+its draft through the join. A confirmed join returns to the overview with focus
+on Choose network. Arrivals and re-sorts freeze while the pointer is in the
+list.
+
+**Capture** `pending: C5.1a, C5.1b`. A decision-class member in stage slot 1:
+one strip with four peer commands (Screenshot, Record, Extract text, Pick
+colour) and a reading naming what Enter runs. A status row above it carries one
+fragment only while true, and an options row ([Desktop audio][switch]
+[Microphone][switch]) shows only while Record is current. The live Record is a
+filled attention-red disc with "Stop recording", never the default target. A
+helper failure reopens the strip with its mode and one fragment.
+
+**Notifications** `pending: C5.2, C5.3, C5.4, C5.5`. A Harmony notification
+server behind `~/.config/harmony-panel/native-notifications`, replacing mako only
+when the owner switches. Cards are news members in the news corner: no app name,
+timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not
+disturb keeps the owner's semantics: only `notify-send` cards show, everything
+else is held, listed and counted missed. The notification list is a summoned
+surface opened by the bell or `notifications history`; the unseen dot on 和 and
+the bell clears on its first mapped frame.
+
+## Deferrals
+
+Each stays out until its trigger reopens it.
+
+- **Field with feedback as a component:** one consumer (Reminder). Reopened by
+  a second draft-field consumer, such as settings.
+- **Per-app notification rules:** apps that send important messages at normal
+  urgency with the default timeout still expire after 5s and go to the list.
+  Reopened when one of them matters, as mako criteria do today.
+- **A per-id tray display name:** written by the owner, it would feed tooltips
+  and accessible names only, never a label. Reopened by a decision to write
+  names per app id.
+- **A reduce-motion setting:** declined October 8; every component already
+  finishes correctly with the flag on, so one could be added without changing
+  any component. Reopened by an owner decision.
+- **Final hue values:** Priority, hover, press and the error ink are
+  provisional. Reopened by the palette pass, or sooner if the attention red and
+  the error ink do not tell apart natively.
+- **Launcher action rows and `session confirm <id>`:** no action enters the
+  launcher until its activation adapters are connected
+  ([actions](../components/ACTIONS.md)). Reopened by an owner-approved
+  launcher change.
+- **Do not disturb's end time or an allow-list:** either would earn Do not
+  disturb a surface of its own, reached from a chevron on its tile. Reopened by a
+  decision to add one.
+- **The brightness surface:** brightness left Controls on October 7, and its
+  observer and helper are deleted. Reopened by an owner request; it rebuilds from
+  the repository's baseline commit, 1a11190.
+- **Visible bar hints:** a bar tooltip surface was declined (a protected bar
+  change and a new native surface). Reopened by an owner decision.
+- **Hidden and manual Wi-Fi enrollment:** the unused helpers in NetworkActions.qml
+  and the backend's `connect-hidden` contract stay, and hidden networks stay in
+  Impala. Reopened if Impala as launched can no longer join a hidden network, or
+  the owner asks for hidden enrollment in the popup.
+- **Setting up unsaved Enterprise networks:** they stay listed and inert.
+  Reopened by a setup path that works without root, or a decision (with an ADR)
+  to hand off to a root Impala.
+- **Calendar's Join while the Google sign-in is broken:** Join waits for the
+  Google sign-in repair and a read-only check of which property carries the
+  link. Reopened when both are done.
+- **A pointer entry for dictation:** the keys are the way in, and push-to-talk
+  cannot be held from a popup. Reopened by an owner decision, with an ADR
+  superseding the dictation worker ADR's "no duplicate popover status".
+- **Pairing started from the other device:** Bluetooth settings covers it.
+  Reopened by a decision to answer unsolicited agent requests.
+- **A multi-adapter Bluetooth view:** native's adapter list stays. Reopened by a
+  second adapter.
+- **Bluetooth power from Controls:** no code is kept once 0.6c deletes the old
+  request path. Reopened by a decision to give Controls a Bluetooth power
+  control, built on WirelessController's power request.
+- **Where recording failures show:** no home for now. Reopened by an owner
+  decision.
+- **Reminder's removal:** TBD. Removing it deletes the surface, its routing and
+  its Controls entry together. Reopened by the owner's decision to remove it.
+- **Squircle corners for the OSD family:** declined; only the tray popover takes
+  them, and every member keeps its circular arcs. Reopened by an owner
+  decision.
+
+## Owner calls
+
+### Open
+
+- **57. The tray backing's shape.** Default: the circle, the owner's word ("maybe
+  a circle backing"). Alternative: a squircle chip of radius 11.6, concentric
+  with the popover's corner. Both meet every check and read identically, so it
+  is a look only the owner can judge.
+- **Tailscale's "More options" as "Preferences".** An unnumbered relabel that
+  awaits the owner's sign-off (C4.3b); until then the disclosure keeps its
+  name.
+
+### Decided, October 7 to 9
+
+| Call | Subject | Decision |
+| --- | --- | --- |
+| 1 | Controls' power entry | named "Session", label and accessible name |
+| 2 | Unseen dot hue | the attention red |
+| 3 | Critical notifications | always stay until dismissed |
+| 4, 11 | The bar's mute blend, the OSD's fresh-show morph | M2's standing-indicator clause; neither surface changes |
+| 5 | The mute keys' repeat | the owner bound both with `L`, so a held key toggles once |
+| 6 | Rule 15's placement | one visible way in, placed in order |
+| 7 | Reminder | Set reminder in Controls' entry row; Reminder TBD for removal |
+| 8 | Session's consequence line | none |
+| 9 | The notification list | Clear all includes live notifications; click and Enter dismiss a read-only entry |
+| 10 | The launcher module's setting | `panel.launcherButton`, default false |
+| 12 | Urgent workspace | stays amber; its accessible name gains ", needs attention" |
+| 13 | Presses while Tailscale is busy | queue as your latest intent |
+| 14 | Which controls are optimistic | switches, mode tiles and Audio's mute |
+| 15, 16, 23 | Where the tray lives | a default-on bar module opening a compact popover on click; no Controls entry |
+| 17 | Tray names | art only; the app's text is its tooltip |
+| 18 | Tray activation | closes the popover; a menu-only app opens its menu |
+| 19 | App attention on the bar | the dot on the tray module |
+| 20 | A keyboard path to the tray | `tray toggle` and `harmony-menu tray`, no binding |
+| 21 | Pins | none |
+| 22 | Bar hints | accessible text only |
+| 24 to 26 | Calendar's header, glance and height | the navigator header; the five-day agenda with glance aids; a fixed 712 card |
+| 27 | Join | yes, with no setting, after the Google sign-in repair |
+| 28 | Calendar's keyboard twin | yes |
+| 29, 30 | Calendar's visible changes and rule text | adopted and signed |
+| 31, 32 | Network's order and Unknown scope | Wi-Fi first; Unknown by source, no connection count |
+| 33 | After a confirmed join or pair | return to the view that opened the sub-view |
+| 34 | The typed password | kept read-only through the request; a passkey clears |
+| 35 | Forget and Disconnect | Forget on saved rows' ⋮, Disconnect on the overview |
+| 36 | Unsaved Enterprise networks | listed and inert, with their need |
+| 37, 56 | A captive portal probe | opt-in, after every association |
+| 38 | Test-only Wi-Fi code | deleted |
+| 39 | Network's rule text | signed |
+| 40 | One Controls | `panel.studyLayout`, default true, until 0.6c retires it |
+| 41 | PIN and passkey echo | masked |
+| 42 | Bluetooth's visible changes | adopted |
+| 43 | Trust on pair | no; Trust stays in the row ⋮ |
+| 44 | Device type on Pair device rows | shown, from a closed allowlist |
+| 45 | A live input level | yes |
+| 46 | Where Dictation sits | last, after Applications |
+| 47 | The microphone's Mixer | opens wiremix's Recording view |
+| 48 | A pointer way to start dictation | none |
+| 49 | The device field's label | labelled, with the volume row a group below |
+| 50 | Dictation writes in flight | the other fields are Blocked |
+| 51 | Wave 2's rule text | signed |
+| 52 | The tray module's glyph | layers, with `appearance.trayGlyph: "circle"` |
+| 53 | The tray popover's material | the full family material with an opaque backing per cell |
+| 54 | Squircle corners | the tray popover only |
+| 55 | A portal on the bar | no; a notification |
 
 ## Review and verification
 
-Use approved corrected compositions, not historical screenshots, as examples.
-Read the relevant domain safeguards before changing presentation. Offline fixtures
-establish geometry and modeled interaction, not live compositor focus, scale or
-hardware behavior. Native behavior remains user verification. Follow the focused
-Network/Audio gates in `README.md` when implementing those presentation changes;
+Use the decided compositions, not historical screenshots, as examples. Read the
+relevant domain safeguards before changing presentation. Offline fixtures
+establish geometry and modelled interaction, not live compositor focus, scale or
+hardware behaviour; native behaviour remains the owner's verification. Follow
+the focused gates in `README.md` when implementing presentation changes;
 documentation edits do not require runtime action.
 
-Do not test through real session, connectivity, power, recording, audio, brightness
-or idle actions. Preserve the independent motion, OSD and bar contracts described
-in `STYLE.md`; those are not templates for popover composition.
+Do not test through real session, connectivity, power, recording, audio,
+brightness or idle actions. Preserve the independent motion, OSD and bar
+contracts described in `STYLE.md`; those are not templates for popover
+composition.
+
+The owner checks these on hardware, because no fixture can:
+
+- icon scale at the authored size (the header envelope is 26px);
+- header fit, status inline against wrapped, in the system font;
+- pending-label widths, and what reserving the widest label costs each row;
+- the neutral slider fill against the OSD at native scale;
+- edge alignment: the switch's paint-to-edge offset, ⋮ ink on the edge, and the
+  32 lane kept for carets and checkmarks;
+- the Heading weight's availability and its two-signal test in the system font;
+- Priority and On paint still differing with accent off;
+- Space choosing on release, with a key held from the opener never committing;
+- the mode copy against the live mako and hypridle setup;
+- the spacing changes in Audio and Battery;
+- the neutral focus ring's look;
+- `t.pendingDelay` and Audio's readback deadline against real services;
+- the attention red and the error ink told apart in real rendering;
+- the level-glyph outlines at scale 1.33, and the red dots over light wallpaper.
