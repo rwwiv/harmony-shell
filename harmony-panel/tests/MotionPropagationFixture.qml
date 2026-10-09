@@ -19,7 +19,18 @@ TestCase {
         property string name: "fixture"
     }
     QtObject {
+        id: settingsStub
+        // The openDetails cases need the legacy menu and its child card.
+        property var snapshot: ({
+                panel: {
+                    edgeInset: 12,
+                    studyLayout: false
+                }
+            })
+    }
+    QtObject {
         id: services
+        property var settings: settingsStub
         property var clock: ({
                 date: new Date(2026, 8, 30)
             })
@@ -181,6 +192,12 @@ TestCase {
     }
     function cleanup() {
         coordinator.dismiss();
+        settingsStub.snapshot = {
+            panel: {
+                edgeInset: 12,
+                studyLayout: false
+            }
+        };
         session.close();
         capture.close();
         reminder.close();
@@ -242,6 +259,46 @@ TestCase {
             const gate = popup.mask.regions[popup.mask.regions.length - 1];
             compare(gate.width, 0);
             compare(gate.height, 0);
+        }
+    }
+    function test_layout_key_dismisses_the_popover_before_swapping_menu_and_modules() {
+        const row = findChild(panel.bar, "panelRightContent").item;
+        const controls = findChild(row, "panelControls");
+        const connectivity = row.children.filter(item => item instanceof VpnButton || item instanceof BluetoothButton);
+        compare(connectivity.length, 2);
+        verify(connectivity.every(item => !item.visible));
+        verify(controls.connectivityStatus !== "");
+        for (const study of [true, false]) {
+            coordinator.toggle(panel, controls, "controls", false);
+            tryVerify(() => panel.popup.menu !== null);
+            verify(panel.popup.opened);
+            verify(panel.popup.menu instanceof (study ? LegacyControlsMenu : ControlsMenu));
+            const openedAtSwap = [];
+            const record = () => openedAtSwap.push(panel.popup.opened);
+            controls.menuComponentChanged.connect(record);
+            connectivity[0].visibleChanged.connect(record);
+            connectivity[1].visibleChanged.connect(record);
+            settingsStub.snapshot = {
+                panel: {
+                    edgeInset: 12,
+                    studyLayout: study
+                }
+            };
+            controls.menuComponentChanged.disconnect(record);
+            connectivity[0].visibleChanged.disconnect(record);
+            connectivity[1].visibleChanged.disconnect(record);
+            // No wait: the dismissal and the swap land in the same frame,
+            // the dismissal first.
+            compare(openedAtSwap, [false, false, false]);
+            verify(!panel.popup.opened);
+            compare(coordinator.owner, null);
+            compare(panel.desktopStudyEnabled, study);
+            verify(connectivity.every(item => item.visible === study));
+            compare(controls.connectivityEnabled, !study);
+            compare(controls.connectivityStatus === "", study);
+            coordinator.toggle(panel, controls, "controls", false);
+            tryVerify(() => panel.popup.menu instanceof (study ? ControlsMenu : LegacyControlsMenu));
+            coordinator.dismiss();
         }
     }
     function test_independent_surfaces_propagate_and_cancel_pending_entrance() {

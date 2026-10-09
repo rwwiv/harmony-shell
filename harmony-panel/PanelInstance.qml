@@ -17,7 +17,8 @@ Scope {
     property bool presentationVisible: true
     property bool animationsEnabled: true
     readonly property int barHeight: 38
-    readonly property bool desktopStudyEnabled: Quickshell.env("HARMONY_DESKTOP_STUDY") === "1"
+    // panel.studyLayout chooses Controls and the bar; without settings the study shows.
+    readonly property bool desktopStudyEnabled: services.settings?.snapshot.panel.studyLayout !== false
     signal captureRequested(string mode, var screen)
     onCaptureRequested: (mode, screen) => root.services.requestCapture(screen, mode)
     property bool osdFullscreen: OsdPlacement.fullscreen(screen ? screen.name : "", services.monitors || [], services.toplevels || [], Hyprland.activeToplevel)
@@ -31,6 +32,14 @@ Scope {
         }
     }
     onScreenChanged: {
+        if (coordinator && sharedPopup) {
+            coordinator.dismiss(root);
+            sharedPopup.cancelMapping();
+        }
+    }
+    // Dismiss before the menu and the two modules swap: this handler connects
+    // before the row's bindings, so it runs first (MotionPropagationFixture).
+    onDesktopStudyEnabledChanged: {
         if (coordinator && sharedPopup) {
             coordinator.dismiss(root);
             sharedPopup.cancelMapping();
@@ -295,7 +304,7 @@ Scope {
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 objectName: "panelControls"
-                connectivityEnabled: Quickshell.env("HARMONY_CONNECTIVITY_CONTROLS") !== "0"
+                connectivityEnabled: !root.desktopStudyEnabled
                 desktopStudyEnabled: root.desktopStudyEnabled
                 recordingController: root.services.recordingState || null
                 captureController: root.services.captureState || null

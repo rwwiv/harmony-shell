@@ -30,9 +30,10 @@ Do not repeat Connected beneath the active SSID. Failed relevant observations
 show Unknown, not stale SSID/metrics or Last observed details; retain logs and
 freshness gates. Unknown is distinct from confirmed Off or Disconnected.
 The approved desktop-study Controls layout uses two labelled modes and
-Capture/Record. `HARMONY_DESKTOP_STUDY=1` selects this layout and dedicated
-Bluetooth/Tailscale bar entries; the off state retains the legacy Controls
-composition.
+Capture/Record. It is the default: `panel.studyLayout` (settings.json, default
+true) selects this layout and dedicated Bluetooth/Tailscale bar entries; false
+retains the legacy Controls composition as the rollback until it is retired.
+No environment variable selects the layout.
 Controls retains its two-column modes and tray. Each legacy connectivity split shares
 one observed-state fill/contrast and animation clock; its halves retain independent
 feedback and actions. Details stays usable while the main action is unavailable.

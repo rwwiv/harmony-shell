@@ -88,6 +88,37 @@ TestCase {
             compare(invalid.snapshot, undefined);
         }
     }
+    function test_study_layout_defaults_true_and_accepts_only_booleans() {
+        compare(Settings.defaults().panel.studyLayout, true);
+        for (const text of ["{}", "{\"panel\": {}}", "{\"panel\": {\"edgeInset\": 24}}"]) {
+            const absent = Settings.parse(text);
+            compare(absent.error, undefined, text);
+            compare(absent.snapshot.panel.studyLayout, true, text);
+        }
+        for (const value of [false, true]) {
+            const result = Settings.parse(JSON.stringify({
+                panel: {
+                    edgeInset: 24,
+                    studyLayout: value
+                }
+            }));
+            compare(result.error, undefined);
+            compare(result.snapshot.panel.studyLayout, value);
+            compare(result.snapshot.panel.edgeInset, 24);
+            verify(Object.isFrozen(result.snapshot.panel));
+        }
+        for (const value of ["yes", "false", 0, 1, null, [],
+            {}
+        ]) {
+            const result = Settings.parse(JSON.stringify({
+                panel: {
+                    studyLayout: value
+                }
+            }));
+            compare(result.error, "$.panel.studyLayout: expected boolean", JSON.stringify(value));
+            compare(result.snapshot, undefined);
+        }
+    }
     function test_all_semantic_colors_require_rgb_hex() {
         for (const group of ["text", "accent"]) {
             for (const key of Object.keys(Settings.defaults().appearance.popup[group]).filter(key => key !== "enabled")) {

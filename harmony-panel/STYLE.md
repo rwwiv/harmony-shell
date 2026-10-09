@@ -43,7 +43,7 @@ capabilities remain independent of the visual changes.
 
 - Controls has two labelled temporary modes, Capture/Record commands and the
   existing tray. Bluetooth and Tailscale move to exclusive bar popovers. The new
-  Controls arrangement is opt-in through `HARMONY_DESKTOP_STUDY=1`; off retains legacy Controls.
+  Controls arrangement is the default through `panel.studyLayout` (default true); false retains legacy Controls.
 - Compact detail commands use pill paint inside independent 32px targets. Larger
   modes/commands use gentler 6px corners. These are roles, not a global radius change.
 - Bluetooth attaches optional known battery information to identity, keeps normal

@@ -34,6 +34,9 @@ Scope {
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: settings
+    // Each PanelInstance applies the layout; log each change once, not per screen.
+    readonly property bool studyLayout: settings.snapshot.panel.studyLayout
+    onStudyLayoutChanged: console.info("harmony-panel: layout studyLayout=" + studyLayout)
     Binding {
         target: Icons.IconStyle
         property: "heavy"

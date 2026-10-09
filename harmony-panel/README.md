@@ -31,33 +31,26 @@ buttons stay left-aligned. Tray icons live inside Control Center. Native and bac
 content changes and animation endpoints. Popup palettes support live semantic
 configuration with Zenbones defaults and optional accent emphasis.
 
-### Desktop-study build
+### Desktop-study layout
 
-The approved Controls arrangement is staged behind `HARMONY_DESKTOP_STUDY=1`.
-It exposes DND and Keep awake, Capture/Record selection and the existing tray.
-Bluetooth and Tailscale use their own exclusive bar popovers. Without the flag,
-the previous Controls arrangement remains available.
+The approved Controls arrangement is the default layout. It exposes DND and Keep
+awake, Capture/Record selection and the existing tray. Bluetooth and Tailscale use
+their own exclusive bar popovers, so the right group reads 和 · Tailscale ·
+Bluetooth · network · microphone · volume · battery.
 Night light and dark appearance are not added by this build.
 
-To enable it in the existing user service, run these yourself:
+The settings key `panel.studyLayout` (default `true`, [live configuration](#live-configuration))
+selects it. `"panel": {"studyLayout": false}` restores the previous Controls
+arrangement (title, Bluetooth and Tailscale split tiles, adjacent child card) and
+the five-module bar, live and without a restart. It is the rollback until a
+later commit removes the key and the legacy menu together.
+The key changes Controls/bar placement only; it does not undo the independently
+approved Audio, Battery, Bluetooth, Session or palette changes.
 
-```sh
-systemctl --user set-environment HARMONY_DESKTOP_STUDY=1
-systemctl --user restart harmony-panel.service
-```
-
-The restart briefly removes/recreates the bar and closes popovers. The manager
-environment lasts for this user-manager lifetime. For a persistent setting, put
-`Environment=HARMONY_DESKTOP_STUDY=1` in a service override. To restore legacy Controls:
-
-```sh
-systemctl --user unset-environment HARMONY_DESKTOP_STUDY
-systemctl --user restart harmony-panel.service
-```
-
-Remove the explicit override too if one was added. This flag changes Controls/bar
-placement; it does not undo the independently approved Audio, Battery, Bluetooth,
-Session or palette changes.
+`HARMONY_DESKTOP_STUDY` and `HARMONY_CONNECTIVITY_CONTROLS` are no longer read. A
+value left in the user manager's environment is ignored; clear it yourself with
+`systemctl --user unset-environment HARMONY_DESKTOP_STUDY`, and remove any
+`Environment=` service override that set either variable.
 
 Recording has Stop only while confirmed active. Elapsed video time remains
 unavailable until reliable recorder metadata exists; process age is not used as
@@ -629,11 +622,14 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   rows keep month navigation stable. Reopening selects today. No event service
   or timezone-changing action is attached.
 - The 和 **Controls** button leads the right-aligned system group:
-  **Controls → network → microphone → volume → battery**, with 22px between fixed
+  **Controls → Tailscale → Bluetooth → network → microphone → volume → battery**,
+  or **Controls → network → microphone → volume → battery** with
+  `panel.studyLayout: false`, with 22px between fixed
   optical bounds. The clock stays screen-centered and hides on collision with either
-  side group; Controls remains available. Control Center owns connectivity, DND, idle inhibition,
-  and the application tray.
-- Controls opens **Quick settings** with **Bluetooth** and **Tailscale** split tiles first,
+  side group; Controls remains available. Control Center owns DND, idle inhibition,
+  and the application tray, plus connectivity with `panel.studyLayout: false`.
+- With `panel.studyLayout: false`, Controls opens **Quick settings** with
+  **Bluetooth** and **Tailscale** split tiles first,
   then **Do not disturb** and **Keep awake**. Each 48px tile uses proportional
   artwork and a single-line label. Connectivity icons use 20px slots to leave
   40px details targets; standalone toggles keep 24px slots. Confirmed enabled tiles invert,
@@ -657,8 +653,8 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
    selection stays authoritative. Errors appear below the tiles; routine connection
      transitions stay on the tiles and in details. Tailscale health warnings appear
     below the connection status in details, separately from action errors.
-   Set `HARMONY_CONNECTIVITY_CONTROLS=0` before launch to restore separate Tailscale
-  and Bluetooth bar entries and the original two-tile Controls menu.
+   The default layout has no tiles or child card: Tailscale and Bluetooth open from
+  their own bar entries, and the 和 hint omits their summaries.
 - Left-click a module to toggle its compact, anchored popover.
 - Control Center shows an application-icon grid beneath its toggles, separated by
   a 1px inset divider with 12px space on each side. Both grid and divider hide when
@@ -845,7 +841,8 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
 ```json
 {
   "panel": {
-    "edgeInset": 12
+    "edgeInset": 12,
+    "studyLayout": true
   },
   "workspaces": {
     "animation": "fade",
@@ -871,6 +868,15 @@ logical pixels, shared by the left workspace and right controls/tray groups.
 The background and native host remain edge-to-edge; the clock remains screen-centered,
 and popups follow their buttons without an additional inset. Omitted fields use
 the defaults shown above, so `{}` resets all options to defaults.
+
+`panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
+seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings
+back the legacy Controls and the five-module bar until a later commit retires the
+key. On each valid save that changes it, every screen dismisses its open popover,
+then swaps the Controls menu and the Tailscale and Bluetooth modules, and the
+shell logs one `harmony-panel: layout studyLayout=<value>` info line. A
+non-boolean value rejects the document (`$.panel.studyLayout: expected boolean`)
+and keeps the previous valid snapshot; before any valid document the study shows.
 
 `appearance.heavy` is a live boolean, default `false`, current trial `true`.
 True selects Dela Gothic One and the approved solid-cutout native icon family

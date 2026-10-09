@@ -3,7 +3,7 @@
 .import "components/PopupPalette.js" as Palette
 
 function defaults() {
-    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset}), workspaces: Object.freeze({
+    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, studyLayout: true}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
     }), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, popup: Palette.defaults()})});
@@ -43,11 +43,13 @@ function parse(text) {
         return {error: "$.dictation.enabled: expected boolean"};
     const dictationEnabled = has(dictation, "enabled") ? dictation.enabled : fallback.dictation.enabled;
     const panel = has(value, "panel") ? value.panel : {};
-    error = keys(panel, ["edgeInset"], "$.panel");
+    error = keys(panel, ["edgeInset", "studyLayout"], "$.panel");
     if (error)
         return {error: error};
     if (has(panel, "edgeInset") && !integer(panel.edgeInset, 256))
         return {error: "$.panel.edgeInset: expected integer 0..256"};
+    if (has(panel, "studyLayout") && typeof panel.studyLayout !== "boolean")
+        return {error: "$.panel.studyLayout: expected boolean"};
     const workspace = has(value, "workspaces") ? value.workspaces : {};
     error = keys(workspace, ["animation", "durationMs"], "$.workspaces");
     if (error)
@@ -58,6 +60,7 @@ function parse(text) {
     if (own("durationMs") && !integer(workspace.durationMs, 1000))
         return {error: "$.workspaces.durationMs: expected integer 0..1000"};
     const edgeInset = has(panel, "edgeInset") ? panel.edgeInset : fallback.panel.edgeInset;
+    const studyLayout = has(panel, "studyLayout") ? panel.studyLayout : fallback.panel.studyLayout;
     const appearance = has(value, "appearance") ? value.appearance : {};
     error = keys(appearance, ["roundedCorners", "heavy", "harmonySymbol", "popup"], "$.appearance");
     if (error)
@@ -99,7 +102,7 @@ function parse(text) {
         }
         palette[group] = Object.freeze(result);
     }
-    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset}), workspaces: Object.freeze({
+    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, studyLayout: studyLayout}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
     }), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, popup: Object.freeze(palette)})})};

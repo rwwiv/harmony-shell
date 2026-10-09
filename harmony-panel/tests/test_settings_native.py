@@ -135,6 +135,7 @@ Scope {
                     fullWidth: r.bar.width === r.host.screen.width
                         && r.bar.mask.item.width === r.host.screen.width && r.bar.mask.item.x === 0,
                     centered: r.clock.x + r.clock.width / 2 === r.bar.width / 2,
+                    study: r.host.desktopStudyEnabled,
                     hidden: !r.bar.visible && !r.popup.visible}))
             }));
         }
@@ -191,11 +192,11 @@ class SettingsNativeTests(unittest.TestCase):
                 checks = 0
                 default_appearance = None
 
-                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False):
+                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True):
                     nonlocal identity, previous_tick, checks, default_appearance
                     expected = {
                         "dictation": {"enabled": dictation},
-                        "panel": {"edgeInset": snapshot["edgeInset"]},
+                        "panel": {"edgeInset": snapshot["edgeInset"], "studyLayout": study},
                         "workspaces": {
                             key: snapshot[key] for key in ("animation", "durationMs")
                         },
@@ -267,6 +268,7 @@ class SettingsNativeTests(unittest.TestCase):
                                                   max(12, (snapshot["edgeInset"] - 4) / 2) + 1),
                                 "fullWidth": True,
                                 "centered": True,
+                                "study": study,
                                 "hidden": True,
                             },
                             logs,
@@ -431,6 +433,16 @@ class SettingsNativeTests(unittest.TestCase):
                     settings.write_text('{"dictation":{"unknown_SECRET":true}}')
                     expect(defaults, "$.dictation: unknown key", dictation=True)
                     settings.write_text('{"dictation":{}}')
+                    expect(defaults)
+                    # Every host follows the layout key live; an absent key reads true.
+                    for study in (False, True, False):
+                        replacement.write_text(json.dumps({"panel": {"studyLayout": study}}))
+                        replacement.replace(settings)
+                        expect(defaults, study=study)
+                    for invalid in ("yes", "false", 0, 1, None, [], {}):
+                        settings.write_text(json.dumps({"panel": {"edgeInset": 42, "studyLayout": invalid}}))
+                        expect(defaults, "$.panel.studyLayout: expected boolean", study=False)
+                    settings.write_text('{"panel":{"edgeInset":12}}')
                     expect(defaults)
                     settings.write_text('{}')
                     expect(defaults)

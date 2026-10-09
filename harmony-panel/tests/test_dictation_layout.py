@@ -22,7 +22,10 @@ class LayoutTests(unittest.TestCase):
             (1200, "transcribing", "Transcribing", True),
             (1200, "unknown", "Dictation unknown", True),
             (1200, "idle", "", True),
-            (600, "transcribing", "Transcribing", True),
+            # The seven-module row is 76 wider than the legacy five; 752 keeps the
+            # clearance the five-module row had at 600, and 600 now collides.
+            (752, "transcribing", "Transcribing", True),
+            (600, "transcribing", "Transcribing", False),
             (400, "transcribing", "Transcribing", False),
         ]
         with patch.object(bar, "SOURCE", source):

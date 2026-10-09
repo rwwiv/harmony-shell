@@ -31,7 +31,7 @@ class PopupAnimationTests(unittest.TestCase):
         )
 
     def test_production_motion_propagation_and_action_surface_cleanup(self):
-        self.run_fixture("MotionPropagationFixture.qml", "MOTION_RESULTS 5 0 0")
+        self.run_fixture("MotionPropagationFixture.qml", "MOTION_RESULTS 6 0 0")
 
     def run_fixture(self, fixture, expected, native=False):
         with tempfile.TemporaryDirectory(

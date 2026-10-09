@@ -162,6 +162,19 @@ TestCase {
         expander.Accessible.pressAction();
         compare(tray.expanded, false);
     }
+    function test_controls_hint_names_connectivity_only_with_its_tiles() {
+        // PanelInstance binds connectivityEnabled to the legacy layout.
+        const study = createTemporaryObject(controlsComponent, tests, {
+            desktopStudyEnabled: true,
+            connectivityEnabled: false
+        });
+        verify(!study.hint.includes("Bluetooth"), study.hint);
+        verify(!study.hint.includes("Tailscale"), study.hint);
+        compare(study.Accessible.description, study.hint);
+        const legacy = createTemporaryObject(controlsComponent, tests);
+        verify(legacy.hint.includes("Bluetooth unavailable"), legacy.hint);
+        verify(legacy.hint.includes("Tailscale"), legacy.hint);
+    }
     function test_names_follow_observations() {
         const network = createTemporaryObject(networkComponent, tests);
         compare(network.Accessible.name, "Network, status unavailable");

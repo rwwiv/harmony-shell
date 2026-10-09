@@ -26,7 +26,8 @@ Scope {
     property var coordinator: globalCoordinator
     property var services: serviceData
     property bool ownsPopup: false
-    property bool desktopStudyEnabled: false
+    // Production's default (panel.studyLayout absent); one render sets false.
+    property bool desktopStudyEnabled: true
     signal captureRequested(string mode, var screen)
     property int edgeInset: 12
     readonly property int barHeight: 38
@@ -171,8 +172,6 @@ def render_panel(root, setup="", width=800):
         "XDG_STATE_HOME": str(root / "state"),
         "TEST_OUTPUT": str(root / "result.json"),
         "TEST_IMAGE": str(root / "row.png"),
-        "HARMONY_CONNECTIVITY_CONTROLS": "1",
-        "HARMONY_DESKTOP_STUDY": "0",
     }
     env.pop("WAYLAND_DISPLAY", None)
     try:
@@ -210,10 +209,10 @@ def ink(image, start, end):
 
 
 class BarSpacingTests(unittest.TestCase):
-    def test_study_gate_reserves_connectivity_and_clock_collision(self):
+    def test_study_row_reserves_connectivity_and_clock_collision(self):
         for width in (800, 600):
             with self.subTest(width=width):
-                result, _ = self.render("root.desktopStudyEnabled = true;", width=width)
+                result, _ = self.render(width=width)
                 modules = result["modules"]
                 self.assertEqual([m["name"] for m in modules],
                     ["panelControls", "vpn", "bluetooth", "network", "microphone", "speaker", "battery"])
@@ -271,13 +270,14 @@ class BarSpacingTests(unittest.TestCase):
         )
         self.assertEqual(
             [m["name"] for m in modules],
-            ["panelControls", "network", "microphone", "speaker", "battery"],
+            ["panelControls", "vpn", "bluetooth", "network", "microphone", "speaker", "battery"],
         )
-        self.assertEqual([m["width"] for m in modules], [38, 38, 38, 38, 78])
+        self.assertEqual([m["width"] for m in modules], [38, 38, 38, 38, 38, 38, 78])
         # Mochiy at 14px ink height; .925-width Ethernet and battery stay unchanged.
-        self.assertEqual(gaps, [25, 26, 24, 18, 8, 7])
+        # Tailscale and Bluetooth draw their unavailable glyphs (null snapshots).
+        self.assertEqual(gaps, [28, 32, 29, 26, 24, 18, 8, 7])
         centers = [m["x"] + m["iconCenterX"] for m in modules]
-        self.assertEqual([b - a for a, b in pairwise(centers)], [38] * 4)
+        self.assertEqual([b - a for a, b in pairwise(centers)], [38] * 6)
         battery = result["batteryIcon"]
         self.assertEqual(battery["x"] + battery["width"] / 2, centers[-1])
         self.assertNotEqual(centers[-1], modules[-1]["x"] + modules[-1]["width"] / 2)
@@ -285,7 +285,7 @@ class BarSpacingTests(unittest.TestCase):
             "ANCHOR centers",
             centers,
             "ACTUAL INK centers",
-            [(a + b + 1) / 2 for a, b in bounds[:5]],
+            [(a + b + 1) / 2 for a, b in bounds[: len(modules)]],
         )
         self.assertEqual(image.width - bounds[-1][1] - 1, 11)
         self.assertEqual(result["dots"][0]["x"] + 2.5, result["width"] - 14)
@@ -293,6 +293,30 @@ class BarSpacingTests(unittest.TestCase):
         self.assertTrue(controls["visible"] and clock["visible"])
         self.assertEqual(clock["x"] + clock["width"] / 2, result["width"] / 2)
         self.assertGreater(controls["x"], clock["x"] + clock["width"])
+
+    def test_legacy_layout_keeps_five_module_row(self):
+        # panel.studyLayout false is the rollback until 0.6c retires it.
+        result, image = self.render("root.desktopStudyEnabled = false;")
+        modules = result["modules"]
+        self.assertEqual(
+            [m["name"] for m in modules],
+            ["panelControls", "network", "microphone", "speaker", "battery"],
+        )
+        self.assertEqual([m["width"] for m in modules], [38, 38, 38, 38, 78])
+        bounds = [ink(image, m["x"], m["x"] + m["width"]) for m in modules[:-1]]
+        label = result["label"]
+        bounds.append(ink(image, modules[-1]["x"], label["x"]))
+        bounds.append(ink(image, label["x"], label["x"] + label["width"]))
+        corner = result["corner"]
+        bounds.append(ink(image, corner["x"], corner["x"] + corner["width"]))
+        self.assertEqual(
+            [right[0] - left[1] - 1 for left, right in pairwise(bounds)],
+            [25, 26, 24, 18, 8, 7],
+        )
+        centers = [m["x"] + m["iconCenterX"] for m in modules]
+        self.assertEqual([b - a for a, b in pairwise(centers)], [38] * 4)
+        controls, clock = modules[0], result["clock"]
+        self.assertTrue(controls["visible"] and clock["visible"])
 
     def test_states_hidden_modules_reordering_and_corner_clearance(self):
         baseline, baseline_image = self.render()
@@ -402,7 +426,17 @@ class BarSpacingTests(unittest.TestCase):
                     self.assertEqual(
                         [m["x"] for m in modules], [m["x"] for m in baseline["modules"]]
                     )
-                self.assertEqual(result["clock"], baseline["clock"])
+                # The clock never moves; it hides when the right group reaches
+                # it (the seven-module row at a 64px inset, at this width).
+                clock = result["clock"]
+                self.assertEqual(
+                    {key: value for key, value in clock.items() if key != "visible"},
+                    {key: value for key, value in baseline["clock"].items() if key != "visible"},
+                )
+                self.assertEqual(
+                    clock["visible"], clock["x"] + clock["width"] + 8 <= modules[0]["x"]
+                )
+                self.assertEqual(clock["visible"], name != "edge-wide")
                 for backdrop in result["backdrops"]:
                     self.assertEqual((backdrop["width"], backdrop["height"]), (28, 28))
                 corner = result["corner"]
@@ -489,7 +523,7 @@ class BarSpacingTests(unittest.TestCase):
         result, image = self.render("row.centerPitch = 0;")
         modules = result["modules"]
         # Optical-gap mode reserves the widest 23px symbol plus two 11px pads.
-        self.assertEqual([m["width"] for m in modules], [45, 39, 36, 40, 81])
+        self.assertEqual([m["width"] for m in modules], [45, 36, 36, 39, 36, 40, 81])
         for left, right in pairwise(modules):
             self.assertEqual(
                 right["x"]
