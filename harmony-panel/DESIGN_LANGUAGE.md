@@ -835,7 +835,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.4, C2.5, C3.13, C4.5d2, C5.5, C5.8, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.5, C3.13, C4.5d2, C5.5, C5.8, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -882,7 +882,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a critical notification gets no red, though it needs you:
   the card is a surface, and its urgency is its lifetime (it stays until
   dismissed).
-- *Selection and focus* `partial: C2.4, C3.13`: selected rows take a neutral
+- *Selection and focus* `partial: C3.13`: selected rows take a neutral
   selected treatment and a right-side checkmark. Bind authoritative selection to
   observation or readback, never the latest request or the hovered row; local
   draft choices stay drafts. Keyboard focus is the neutral ring (Tokens), drawn
@@ -1548,7 +1548,7 @@ engine can generate that contract without a second parser or daemon. See
 | --- | --- | --- | --- |
 | On | the configured accent | `PopupStyle.activeBackground` | `native` |
 | Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
-| Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `pending: C2.4` |
+| Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `native` |
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` (the bar: `C2.5`) |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `partial: C3.13` |

@@ -330,7 +330,7 @@ Controls.Control {
             verify((brightness(Shared.PopupStyle.foreground) + 0.05) / (brightness(rest) + 0.05) >= 7, "neutral resting fill preserves label contrast");
             mousePress(action, 20, 20);
             verify(waitForRendering(action));
-            verify(brightness(grabImage(action).pixel(2, 2)) < brightness(rest));
+            verify(brightness(grabImage(action).pixel(2, 2)) > brightness(hover));
             mouseRelease(action, 20, 20);
             mouseMove(fixture, 410, 790);
             tryCompare(action, "hovered", false);

@@ -51,7 +51,7 @@ Rectangle {
             verify(background.color !== Shared.PopupStyle.buttonColor(true, false, false, true, 1));
             mousePress(button, 160, 16);
             verify(button.down);
-            verify(luminance(background.color) < hoverLuminance);
+            verify(luminance(background.color) > hoverLuminance);
             mouseRelease(button, 160, 16);
             button.enabled = false;
             fuzzyCompare(background.color.a, 1, 0.005);
@@ -98,7 +98,7 @@ Rectangle {
             compare(background.color, Shared.PopupStyle.buttonFocus);
             verify(contrast(button.textColor, background.color) >= 4.5, "focus contrast: " + contrast(button.textColor, background.color) + " " + button.textColor + " " + background.color);
             mousePress(button, 160, 16);
-            verify(luminance(background.color) < luminance(Qt.color(idleHex)), "pressed state is darker than normal");
+            verify(luminance(background.color) > luminance(Qt.color(idleHex)), "pressed state is brighter than normal");
             verify(contrast(button.textColor, background.color) >= 4.5);
             mouseRelease(button, 160, 16);
             button.enabled = false;

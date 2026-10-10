@@ -32,7 +32,7 @@ TestCase {
         compare(defaults.list.opacity, 0.60);
         compare(defaults.button.opacity, 1);
         compare(defaults.text.foreground, "#D1D4D1");
-        compare(defaults.text.secondary, "#A9ADA7");
+        compare(defaults.text.secondary, "#B0B4AE");
         compare(defaults.button.normal, "#34312E");
         compare(defaults.accent.enabled, true);
         const result = Settings.parse(JSON.stringify({

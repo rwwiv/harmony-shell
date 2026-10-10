@@ -21,9 +21,9 @@ QtObject {
     readonly property bool accentEnabled: palette.accent.enabled
     readonly property color activeBackground: accentEnabled ? palette.accent.color : foreground
     readonly property color activeForeground: accentEnabled ? palette.accent.foreground : Qt.darker(palette.surface.color, Style.osdSurfaceDarkening)
-    // Interaction tints follow the validated live palette, not a second theme input.
-    readonly property color hoverFill: accentEnabled ? Qt.tint(palette.button.normal, translucent(palette.accent.color, 0.10)) : palette.button.hover
-    readonly property color selectedFill: accentEnabled ? Qt.tint(palette.button.normal, translucent(palette.accent.color, 0.15)) : palette.button.focus
+    // Interaction stays neutral; accent marks On, never hover or selection.
+    readonly property color hoverFill: palette.button.hover
+    readonly property color selectedFill: palette.button.focus
 
     function modeBackground(active) {
         return active ? activeBackground : buttonFill;

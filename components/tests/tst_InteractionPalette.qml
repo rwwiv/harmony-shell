@@ -84,20 +84,34 @@ TestCase {
             }
         }
     }
-    function test_defaults_and_live_derived_tints_preserve_neutral_overrides() {
+    function test_default_interaction_brightens_with_accent_on_or_off() {
+        for (const enabled of [true, false]) {
+            const palette = freshPalette();
+            palette.accent.enabled = enabled;
+            Shared.PopupStyle.palette = palette;
+            compare(Shared.PopupStyle.buttonFill, Qt.color("#34312E"));
+            compare(Shared.PopupStyle.hoverFill, Qt.color("#3E3B37"));
+            compare(Shared.PopupStyle.selectedFill, Qt.color("#413D39"));
+            compare(Shared.PopupStyle.buttonPressed, Qt.color("#48443F"));
+            verify(luminance(Shared.PopupStyle.buttonFill) < luminance(Shared.PopupStyle.hoverFill));
+            verify(luminance(Shared.PopupStyle.hoverFill) <= luminance(Shared.PopupStyle.selectedFill));
+            verify(luminance(Shared.PopupStyle.selectedFill) < luminance(Shared.PopupStyle.buttonPressed));
+        }
+    }
+    function test_defaults_and_live_neutral_overrides_ignore_accent_tints() {
         compare(Shared.PopupStyle.foreground, Qt.color("#D1D4D1"));
-        compare(Shared.PopupStyle.secondary, Qt.color("#A9ADA7"));
+        compare(Shared.PopupStyle.secondary, Qt.color("#B0B4AE"));
         compare(Shared.PopupStyle.buttonFill, Qt.color("#34312E"));
-        fuzzyCompare(Shared.PopupStyle.hoverFill, Qt.tint("#34312E", Qt.rgba(183 / 255, 126 / 255, 100 / 255, 0.10)), 1 / 255);
-        fuzzyCompare(Shared.PopupStyle.selectedFill, Qt.tint("#34312E", Qt.rgba(183 / 255, 126 / 255, 100 / 255, 0.15)), 1 / 255);
+        compare(Shared.PopupStyle.hoverFill, Qt.color("#3E3B37"));
+        compare(Shared.PopupStyle.selectedFill, Qt.color("#413D39"));
         const custom = freshPalette();
         custom.accent.color = "#6099C0";
         custom.button.normal = "#252C31";
         custom.button.hover = "#393F43";
         custom.button.focus = "#41474B";
         Shared.PopupStyle.palette = custom;
-        compare(Shared.PopupStyle.hoverFill, Qt.tint(custom.button.normal, Shared.PopupStyle.translucent(custom.accent.color, 0.10)));
-        compare(Shared.PopupStyle.selectedFill, Qt.tint(custom.button.normal, Shared.PopupStyle.translucent(custom.accent.color, 0.15)));
+        compare(Shared.PopupStyle.hoverFill, Qt.color(custom.button.hover));
+        compare(Shared.PopupStyle.selectedFill, Qt.color(custom.button.focus));
         compare(Shared.PopupStyle.buttonFocus, Qt.color(custom.button.focus));
         compare(Shared.PopupStyle.activeBackground, Qt.color(custom.accent.color));
         custom.accent.enabled = false;

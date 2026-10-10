@@ -863,7 +863,7 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
     "roundedCorners": true,
     "heavy": false,
     "popup": {
-      "text": {"foreground": "#D1D4D1", "secondary": "#A9ADA7"},
+      "text": {"foreground": "#D1D4D1", "secondary": "#B0B4AE"},
       "accent": {"enabled": true, "color": "#B77E64", "foreground": "#1C1917"}
     }
   }
@@ -943,8 +943,8 @@ uses its default, rather than retaining its previous override:
 | --- | --- | --- |
 | `surface` | `color`: existing `#1c1917` base lightened 1.18× | 0.60 |
 | `list` | `color`: `#2A2725` | 0.60 |
-| `button` | `normal`: `#34312E`, neutral `hover`: `#3D4042`, neutral `focus`: `#413D39`, `pressed`: `#1C1917`, `disabled`: `#2A2725`, `priority`: `#5F5953`, `priorityHover`: `#69635C`, `priorityPressed`: `#746D66` | 1 |
-| `text` | `foreground`: `#D1D4D1`, `secondary`: `#A9ADA7`, `disabled`: `#888F94`, `error`: `#DE6E7C` | — |
+| `button` | `normal`: `#34312E`, neutral `hover`: `#3E3B37`, neutral `focus`: `#413D39`, `pressed`: `#48443F`, `disabled`: `#2A2725`, `priority`: `#5F5953`, `priorityHover`: `#69635C`, `priorityPressed`: `#746D66` | 1 |
+| `text` | `foreground`: `#D1D4D1`, `secondary`: `#B0B4AE`, `disabled`: `#888F94`, `error`: `#DE6E7C` | none |
 | `accent` | `color`: `#B77E64`, `foreground`: `#1C1917`; `enabled`: boolean, default `true` | — |
 | `edge` | `color`: `#b4bdc3` | 0.10 |
 | `shadow` | `color`: `#000000` | 0.10 |

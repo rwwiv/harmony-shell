@@ -170,8 +170,8 @@ Rectangle {
             fixture.color = data.backdrop;
             const colors = {
                 "normal": "#34312E",
-                "hover": "#3D4042",
-                "pressed": "#1C1917",
+                "hover": "#3E3B37",
+                "pressed": "#48443F",
                 "focus": "#413D39",
                 "disabled": "#2A2725"
             };
