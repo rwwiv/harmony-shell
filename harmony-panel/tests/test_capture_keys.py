@@ -19,7 +19,22 @@ PANEL = Path(__file__).resolve().parents[1]
 class CaptureKeyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QGuiApplication.instance() or QGuiApplication([])
+        # With Qt's GLib event dispatcher in the process, a GLib.MainLoop thread on the default
+        # GMainContext never dispatches, and test_toggle_monitor's fake D-Bus service runs in
+        # one. QT_NO_GLIB only matters while the application is constructed; it is restored
+        # afterwards so child processes keep the default.
+        app = QGuiApplication.instance()
+        if app is None:
+            previous = os.environ.get("QT_NO_GLIB")
+            os.environ["QT_NO_GLIB"] = "1"
+            try:
+                app = QGuiApplication([])
+            finally:
+                if previous is None:
+                    del os.environ["QT_NO_GLIB"]
+                else:
+                    os.environ["QT_NO_GLIB"] = previous
+        cls.app = app
 
     def test_held_controls_return_does_not_commit_new_capture_surface(self):
         for key in (Qt.Key_Return, Qt.Key_Enter):
