@@ -81,9 +81,10 @@ Escape restores trigger focus without dispatching an action.
 
 Headers add no horizontal padding inside the panel's content inset. Fixed-family
 icon ink starts at the body's leading edge, with the optical gap measured from
-ink to title, not from the transparent artwork canvas. Leading-aligned command
-carets and overflow dots share the center of a 32px trailing action lane;
-centered text/icon command groups retain their independent layout.
+ink to title, not from the transparent artwork canvas. Header trailing controls
+overhang by their ink inset so visible ink meets the content edge. Unmigrated
+inventory carets retain their 32px action lane; centered text/icon command groups
+retain their independent layout.
 
 Flat `PopupCommand`, flat `PopupDetailCommand`, flat `PopupChoice` and non-tonal
 `PopupActionRow` have zero leading content padding. Filled roles and dropdown
@@ -158,7 +159,7 @@ have crisp edges by default; optional blur is independent of corner radius.
 - `popupTabMinWidth = 96`, `popupTabIndicatorHeight = 2`. Use a single-row selector
   fallback when peers cannot fit, rather than wrapping or squeezing their labels.
 - `popupCornerScale = 1`, `popupOuterRadius = 8`, `popupInnerRadius = 4`.
-- Compact desktop header: regular single-line 18px text, 26px artwork envelope,
+- Compact desktop header: regular wrapping 18px text, 26px artwork envelope,
   32px row, no extra horizontal inset; fixed-family ink aligns to the body edge.
   Normal frame margins are equal 16px; Session uses equal 20px. A 32px trailing
   lane aligns overflow dots and leading-aligned carets. Bluetooth uses 16px from
@@ -265,19 +266,32 @@ selected fill and directional reveal; closed controls keep their existing geomet
 
 ### Existing shared primitives
 
+UtilityIcon, CustomIcon, GlyphIcon and AudioIcons.js are self-contained shared
+primitives; panel names are compatibility wrappers. Shared QML/JS imports stay
+inside components so panel and launcher symlinked URLs work equally. Utility
+left/right use the shared round-cap outline paths or the selected font profile.
+
 - `PopupHeader`: Control API (including inherited `font`), `title`, `subtitle`,
   `titleMonospace` (default false), optional `iconComponent`, read-only `loadedIcon`,
   and `titleLabel`/`subtitleLabel` aliases for accessibility and identification.
    By default an icon uses a 48px slot and uniform scaling into a 40px square, preserving
   its implicit aspect ratio with 4px breathing room on each side. Text starts after the slot
-  plus a 4px gap. Natural height (at least 48px with an icon), optional subtitle,
-  and 12px right padding through the Control padding API. Left padding is zero
-  with an icon, otherwise 12px; implicit dimensions include padding.
-  Optional `trailingComponent`/read-only `loadedTrailing` reserves the component's
-  natural width plus an 8px gap from the text. Header height accommodates its
-   natural height. Without a trailing component, existing text geometry is unchanged.
+   plus a 4px gap. Titles wrap at word boundaries without clipping or a line limit.
+   `status` aliases `subtitle`: it fits inline with `subtitleSpacing` 8 only when
+   `titleFitText` (the title by default) plus the gap and status fit before the
+   trailing cluster. Otherwise it wraps at the title-text edge on a second line.
+   `navigation` is empty, back or sequence; signals are `backRequested`,
+   `previousRequested`, `nextRequested`. Navigation names and descriptions come
+   from `backName`, `previousName`, `nextName`, `previousDescription` and
+   `nextDescription`; Back's tooltip stays Back. The title edge is 27 for Back,
+   59 for previous/next, and the first glyph's ink meets the leading edge.
+   `stateControlComponent` then `overflowComponent` form the trailing cluster,
+   with 8px between targets. Its last control overhangs by `inkInsetEnd` so ink
+   meets the content edge. `loadedStateControl`, `loadedOverflow` and
+   `loadedTrailing` expose the loaded controls; legacy `trailingComponent` stays.
+   Header height accommodates text, artwork and control targets. Padding is zero.
    `iconSize`, `iconSlotSize`, `iconSlotHeight`, `iconTextSpacing`, and
-    `subtitleSpacing` are configurable; their legacy defaults are unchanged.
+     `subtitleSpacing` are configurable.
    Icons may expose `headerOpticalBounds`, a fixed native-coordinate family union,
    to opt into shared optical placement. `iconOpticalBounds` and `iconOpticalGap`
    allow explicit overrides. The shared paint translation preserves scale, title

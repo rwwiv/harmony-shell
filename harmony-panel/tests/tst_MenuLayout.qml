@@ -367,9 +367,14 @@ Item {
                 verify((networkSelector && text === networkSelector.indicator) || [13, 14, 15, 16, 18].includes(text.font.pixelSize), text.text);
                 verify(text.width > 0, text.text);
                 verify(text.contentHeight <= text.height + 1, "vertical clipping: " + text.text);
+                let iconButton = text.parent;
+                while (iconButton && !(iconButton instanceof Shared.PopupIconButton))
+                    iconButton = iconButton.parent;
+                const startInset = iconButton && iconButton.glyphItem === text ? iconButton.inkInsetStart : 0;
+                const endInset = iconButton && iconButton.glyphItem === text ? iconButton.inkInsetEnd : 0;
                 const left = text.mapToItem(menu, 0, 0).x - contentGutter;
-                verify(left >= -1, "left inset: " + text.text);
-                verify(left + text.width <= 329, "right inset: " + text.text);
+                verify(left >= -1 - startInset, "left inset: " + text.text);
+                verify(left + text.width <= 329 + endInset, "right inset: " + text.text);
                 if (text.elide === Text.ElideNone)
                     verify(text.contentWidth <= text.width + 1, "horizontal overflow: " + text.text);
             }

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../harmony-panel" as Panel
-import "../harmony-panel/AudioIcons.js" as AudioIcons
+import "AudioIcons.js" as AudioIcons
 import "PanelStyle.js" as Style
 
 PopupActionRow {
@@ -21,7 +20,7 @@ PopupActionRow {
     background.x: -Style.popupQuietPaintInsetX
     background.width: width + 2 * Style.popupQuietPaintInsetX
     trailingComponent: Component {
-        Panel.UtilityIcon {
+        UtilityIcon {
             objectName: "disclosureChevron"
             profile: root.iconProfile
             kind: root.chevronKind

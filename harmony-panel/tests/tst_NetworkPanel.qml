@@ -408,7 +408,7 @@ TestCase {
         compare(overflow.width, 32);
         compare(overflow.height, 32);
         const position = overflow.mapToItem(panel, 0, 0);
-        fuzzyCompare(position.x + overflow.width, panel.width, 0.1);
+        fuzzyCompare(position.x + overflow.width - overflow.inkInsetEnd, panel.width, 0.1);
         verify(position.y >= 0 && position.y + overflow.height <= 44);
         const settings = settingsCommand();
         compare(settings.height, 40, "Settings command width: " + settings.width);

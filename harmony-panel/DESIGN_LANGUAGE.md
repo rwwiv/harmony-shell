@@ -63,7 +63,7 @@ on the bar's glyphs (`pending: C5.13`).
 
 ## Composition rules
 
-### 1. Header `partial: C3.3`
+### 1. Header `native`
 
 - *Rule:* when a surface has one subject, its header is one owned row:
   [artwork or navigation] [subject] [status] … [one control for the surface's
@@ -91,7 +91,7 @@ on the bar's glyphs (`pending: C5.13`).
   the content column. Purpose-specific confirmation questions can wrap; they are
   not identity headers and keep their activation safeguards.
 
-**The navigator variant** `pending: C3.3`
+**The navigator variant** `native`
 
 - *Rule:* when a view moves through a sequence (previous and next) or sits under
   the view that opened it (Back), its navigation takes the leading slot, where
@@ -951,7 +951,7 @@ invent guarantees the API does not give.
   group. A switch in the lane before a ⋮ keeps the lane's spacing, so
   Bluetooth's power switch sits further in than Tailscale's.
 
-### 13. Names grow according to their role `partial: C3.3, C4.12a`
+### 13. Names grow according to their role `partial: C4.12a`
 
 - *Rule:* a name that distinguishes otherwise identical controls wraps to two
   lines, with the distinguishing part first. List-row names stay on one line and
@@ -1601,7 +1601,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 
 | Role | Component | Owns | Status |
 | --- | --- | --- | --- |
-| Header | `CompactPopupTitle`, `PopupHeader` | slots, title-text edge, the trailing cluster, status wrap; variants identity, status-led, navigator, none | `partial: C3.3` |
+| Header | `CompactPopupTitle`, `PopupHeader` | slots, title-text edge, the trailing cluster, status wrap; variants identity, status-led, navigator, none | `native` |
 | Value selector | `PopupSelector` on `ChoiceDropdown`, `PopupChoiceList` and `PopupChoiceRow`: one trigger, one keyboard handler | the filled field, the current value kept apart from the highlight, the waiting mark in its caret slot; Space chooses on release with an autorepeat guard | `native` |
 | Disclosure | `PopupDisclosure`, one quiet trigger, and `ExpandingSection` | a chevron that swaps glyph, revealed spacing, focus restore | `native` |
 | Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `native` |

@@ -556,7 +556,8 @@ TestCase {
         fuzzyCompare(icon.mapToItem(muteButton, icon.width / 2, icon.height / 2).y, muteButton.height / 2, 0.5);
         const right = section.width - section.rightPadding;
         fuzzyCompare(value.mapToItem(menu, value.width, 0).x, right, 0.5);
-        fuzzyCompare(chevron.mapToItem(menu, chevron.width / 2, 0).x, menu.overflow.mapToItem(menu, menu.overflow.width / 2, 0).x, 0.5);
+        fuzzyCompare(chevron.mapToItem(menu, chevron.width / 2, 0).x, menu.width - 16, 0.5);
+        fuzzyCompare(menu.overflow.mapToItem(menu, menu.overflow.width - menu.overflow.inkInsetEnd, 0).x, menu.width, 0.5);
         destroyMenu(menu);
     }
 

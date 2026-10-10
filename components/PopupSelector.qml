@@ -1,8 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import "../harmony-panel" as Panel
-import "../harmony-panel/AudioIcons.js" as AudioIcons
+import "AudioIcons.js" as AudioIcons
 import "PanelStyle.js" as Style
 
 Controls.Control {
@@ -233,7 +232,7 @@ Controls.Control {
                     height: width
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    Panel.UtilityIcon {
+                    UtilityIcon {
                         anchors.fill: parent
                         visible: !pendingHelper.marked
                         kind: dropdown.visible ? "up" : "down"

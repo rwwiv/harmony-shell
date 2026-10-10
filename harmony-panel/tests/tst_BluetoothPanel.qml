@@ -85,12 +85,13 @@ TestCase {
         verify(inventory.mapToItem(panel, 0, 0).y > divider.mapToItem(panel, 0, 1).y);
         compare(backend.calls.length, 0);
     }
-    function test_header_and_inventory_trailing_icons_share_center_lane() {
+    function test_header_ink_edge_and_inventory_center_lane() {
         const overflow = child("bluetoothOverflow");
         const more = child("wirelessMore-/device/headphones");
         const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
         const caret = findChild(saved, "commandTrailing");
-        const center = overflow.mapToItem(panel, overflow.width / 2, 0).x;
+        fuzzyCompare(overflow.mapToItem(panel, overflow.width - overflow.inkInsetEnd, 0).x, panel.width, 0.01);
+        const center = panel.width - 16;
         fuzzyCompare(more.mapToItem(panel, more.width / 2, 0).x, center, 0.01);
         fuzzyCompare(caret.mapToItem(panel, caret.width / 2, 0).x, center, 0.01);
         compare(center, panel.width - 16);
@@ -182,11 +183,11 @@ TestCase {
         const savedRow = findChild(menu, "wirelessCard-/device/keyboard");
         const saved = findChild(savedRow.parent.parent.parent, "wirelessSection-Saved");
         const caret = findChild(saved, "commandTrailing");
-        const center = overflow.mapToItem(frame, overflow.width / 2, 0).x;
-        compare(center, frame.width - 32);
+        compare(overflow.mapToItem(frame, overflow.width - overflow.inkInsetEnd, 0).x, frame.width - frame.contentPadding);
+        const center = frame.width - 32;
         compare(more.mapToItem(frame, more.width / 2, 0).x, center);
         compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
-        fuzzyCompare(inkCenter(more, frame), inkCenter(overflow, frame), 0.5);
+        fuzzyCompare(inkCenter(more, frame), center, 0.5);
         const rest = grabImage(frame);
         mouseMove(more, more.width / 2, more.height / 2);
         tryCompare(more, "hovered", true);
@@ -296,7 +297,8 @@ TestCase {
         verify(waitForRendering(frame));
         compare(saved.label.mapToItem(frame, 0, 0).x, name.mapToItem(frame, 0, 0).x);
         compare(saved.label.mapToItem(frame, 0, 0).x, frame.contentPadding);
-        const center = overflow.mapToItem(frame, overflow.width / 2, 0).x;
+        compare(overflow.mapToItem(frame, overflow.width - overflow.inkInsetEnd, 0).x, frame.width - frame.contentPadding);
+        const center = frame.width - 32;
         compare(more.mapToItem(frame, more.width / 2, 0).x, center);
         compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
         const rest = grabImage(frame);
