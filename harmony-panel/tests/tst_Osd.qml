@@ -29,6 +29,18 @@ TestCase {
                 volume = value;
         }
     }
+    QtObject {
+        id: microphone
+        property bool available: true
+        property bool muted: false
+        property real volume: 0.5
+        property var node: ({
+                id: 2
+            })
+        function setVolume(value) {
+            volume = value;
+        }
+    }
     Panel.OsdState {
         id: state
         audioOutput: device
@@ -206,6 +218,7 @@ TestCase {
             }
         ];
         state.focusedScreen = "B";
+        state.audioInput = device;
         device.available = true;
         device.node = {
             id: 1
@@ -214,6 +227,12 @@ TestCase {
         device.volume = 0.5;
         device.accept = true;
         device.writes = 0;
+        microphone.available = true;
+        microphone.node = {
+            id: 2
+        };
+        microphone.muted = false;
+        microphone.volume = 0.5;
         motion.animationsEnabled = false;
     }
     function test_startup_and_passive_changes_stay_quiet() {
@@ -327,6 +346,212 @@ TestCase {
         device.volume = 0.55;
         compare(state.snapshot.kind, "keyboard");
         compare(state.snapshot.level, 0.3);
+    }
+    function test_external_ticket_displays_each_live_volume_change_in_order() {
+        const ticket = state.audio("output", 5, "", true);
+        verify(ticket);
+        const pending = state.pending;
+        const sequence = state.sequence;
+        verify(pending.externalWrite);
+        verify(!state.shown);
+        for (const level of [0.55, 0.6, 0.65]) {
+            device.volume = level;
+            verify(state.shown);
+            compare(state.snapshot.kind, "output");
+            compare(state.snapshot.level, level);
+            compare(state.snapshot.muted, false);
+            compare(state.snapshot.text, "");
+            compare(state.targetScreen.name, "B");
+            verify(state.pending === pending);
+            verify(state.outputTarget === pending);
+            compare(pending.serial, ticket);
+            verify(!pending.writeCompleted);
+            compare(state.sequence, sequence);
+        }
+        // The resident, not the native setter, owns the write.
+        compare(device.writes, 0);
+        // The queue has not drained yet, so the readback is not due.
+        compare(state.confirm(ticket, 0.65, false), "pending");
+        state.externalWriteFinished(pending);
+        compare(state.confirm(ticket, 0.65, false), "shown");
+        compare(state.snapshot.level, 0.65);
+        compare(state.pending, null);
+    }
+    function test_burst_of_admissions_shows_every_reported_step_in_order() {
+        const reported = [];
+        const shown = [];
+        for (let step = 1; step <= 20; step++) {
+            verify(state.audio("output", 1, "", true));
+            // The node applies half of each requested percent.
+            device.volume = 0.5 + step * 0.005;
+            reported.push(device.volume);
+            shown.push(state.snapshot.level);
+        }
+        verify(state.shown);
+        compare(shown.length, 20);
+        for (let index = 0; index < 20; index++)
+            compare(shown[index], reported[index], "step " + (index + 1));
+        compare(device.writes, 0);
+        // The request (70%) is never what is shown (60%).
+        compare(Math.round(state.pending.expected * 100), 70);
+        compare(Math.round(state.snapshot.level * 100), 60);
+    }
+    function test_live_change_without_a_ticket_stays_quiet() {
+        compare(state.pending, null);
+        const before = state.snapshot;
+        device.volume = 0.7;
+        device.muted = true;
+        verify(!state.shown);
+        verify(state.snapshot === before);
+        compare(device.writes, 0);
+    }
+    function test_native_ticket_never_displays_from_live_change_until_confirm() {
+        // The native setter assigns the node's volume before any server report.
+        const ticket = state.audio("output", 5, "");
+        verify(ticket);
+        verify(!state.pending.externalWrite);
+        compare(device.writes, 1);
+        compare(device.volume, 0.55);
+        verify(!state.shown);
+        device.volume = 0.6;
+        device.muted = true;
+        verify(!state.shown);
+        compare(state.confirm(ticket, 0.55, false), "shown");
+        verify(state.shown);
+        compare(state.snapshot.level, 0.55);
+        compare(state.snapshot.muted, false);
+    }
+    function test_other_direction_service_change_is_ignored_data() {
+        return [
+            {
+                tag: "input-ticket-output-change",
+                ticket: "input",
+                other: "output"
+            },
+            {
+                tag: "output-ticket-input-change",
+                ticket: "output",
+                other: "input"
+            }
+        ];
+    }
+    function test_other_direction_service_change_is_ignored(data) {
+        state.audioInput = microphone;
+        const services = {
+            input: microphone,
+            output: device
+        };
+        verify(state.audio(data.ticket, 5, "", true));
+        services[data.other].volume = 0.9;
+        services[data.other].muted = true;
+        verify(!state.shown);
+        // The ticket's own service is live, so the silence above is not vacuous.
+        services[data.ticket].volume = 0.55;
+        verify(state.shown);
+        compare(state.snapshot.kind, data.ticket);
+        compare(state.snapshot.level, 0.55);
+        compare(state.snapshot.muted, false);
+    }
+    function test_observe_audio_shows_nothing_for_the_other_direction() {
+        verify(state.audio("output", 5, "", true));
+        // One fake backs both directions here, so only the ticket's kind decides.
+        state.observeAudio("input");
+        verify(!state.shown);
+        state.observeAudio("output");
+        verify(state.shown);
+        compare(state.snapshot.kind, "output");
+        compare(state.snapshot.level, 0.5);
+    }
+    function test_live_change_after_confirm_or_cancel_shows_nothing_data() {
+        return [
+            {
+                tag: "confirm"
+            },
+            {
+                tag: "cancel"
+            }
+        ];
+    }
+    function test_live_change_after_confirm_or_cancel_shows_nothing(data) {
+        const ticket = state.audio("output", 5, "", true);
+        device.volume = 0.55;
+        verify(state.shown);
+        if (data.tag === "confirm") {
+            state.externalWriteFinished(state.pending);
+            compare(state.confirm(ticket, 0.55, false), "shown");
+        } else {
+            state.cancelAudio(ticket);
+        }
+        compare(state.pending, null);
+        state.dismiss();
+        const before = state.snapshot;
+        device.volume = 0.6;
+        device.muted = true;
+        verify(!state.shown);
+        verify(state.snapshot === before);
+    }
+    function test_live_mute_follows_the_service() {
+        verify(state.audio("output", 5, "", true));
+        verify(!state.shown);
+        device.muted = true;
+        verify(state.shown);
+        compare(state.snapshot.muted, true);
+        compare(state.snapshot.level, 0.5);
+        device.volume = 0.55;
+        compare(state.snapshot.muted, true);
+        compare(state.snapshot.level, 0.55);
+        device.muted = false;
+        compare(state.snapshot.muted, false);
+        compare(state.snapshot.level, 0.55);
+    }
+    function test_changed_node_or_unavailable_service_shows_nothing_data() {
+        return [
+            {
+                tag: "node-changed"
+            },
+            {
+                tag: "unavailable"
+            }
+        ];
+    }
+    function test_changed_node_or_unavailable_service_shows_nothing(data) {
+        verify(state.audio("output", 5, "", true));
+        const ticket = state.pending;
+        if (data.tag === "node-changed")
+            device.node = {
+                id: 2
+            };
+        else
+            device.available = false;
+        // checkAudio() already cancelled the ticket. Restore it so that only
+        // observeAudio's own checks stand between the change and the display.
+        compare(state.pending, null);
+        state.pending = ticket;
+        state.observeAudio("output");
+        verify(!state.shown);
+        device.volume = 0.6;
+        verify(!state.shown);
+        compare(state.pending, null);
+    }
+    function test_non_finite_live_volume_shows_nothing() {
+        verify(state.audio("output", 5, "", true));
+        device.volume = NaN;
+        verify(!state.shown);
+        device.volume = 0.55;
+        verify(state.shown);
+        compare(state.snapshot.level, 0.55);
+    }
+    function test_read_only_external_ticket_does_not_display_live() {
+        const ticket = state.audio("output", 0, "", true);
+        verify(ticket);
+        verify(state.pending.readOnly);
+        device.volume = 0.6;
+        device.muted = true;
+        verify(!state.shown);
+        // The readback stays the only source for a presentation-only ticket.
+        compare(state.confirm(ticket, 0.6, true), "shown");
+        compare(state.snapshot.level, 0.6);
+        compare(state.snapshot.muted, true);
     }
     function test_repeat_restarts_inactivity() {
         state.present("keyboard", 0.1, "", "");

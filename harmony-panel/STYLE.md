@@ -399,8 +399,10 @@ unmap on logical close. One selected screen owns the live view; the compositor
 owns any outgoing image, not a second QML view. Ordinary application-background
 blur uses `ignore_alpha = 0`, without the superseded OSD-only xray trial.
 Feedback never promotes the bar.
-Audio displays require ticketed external readback because native setters are
-optimistic; passive changes and unconfirmed reads stay quiet.
+Audio displays show only what the server reports for an admitted external write:
+the node's live volume while the ticket is pending, then the ticketed wpctl
+readback as the final level. The native setter is never a source because it is
+optimistic. Passive changes with no ticket stay quiet.
 
 `components/PanelStyle.js` owns manual `osdSizeScale = 1.0`, reference display
 scale `osdReferenceScale = 2.0` and `osdMaxSizeBoost = 1.25`. Each native host

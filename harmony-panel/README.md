@@ -315,6 +315,9 @@ The resident serializes one `wpctl set-volume` per admitted nonzero delta, with
 independent input/output target accumulators. It never also invokes the native
 setter. Only superseded observations are coalesced. Queue overload is rejected
 before admission; device identity is checked again before each queued write.
+While an admitted write's ticket is pending, each volume or mute level the node
+reports is displayed as it arrives. The resident never calls the native setter,
+so such a change is the server's own report.
 After the latest write completes, `wpctl get-volume` reads the exact node and
 displays its actual level, including hardware quantization, not the requested
 target. There is no initial delay or fixed polling wait. Each process has a
