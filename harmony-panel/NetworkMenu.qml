@@ -307,6 +307,7 @@ Control {
                 PopupOverflow {
                     id: overflow
                     objectName: "networkOverflow"
+                    description: qsTr("Network settings")
                     popupHost: root.popupHost
                     animationsEnabled: root.animationsEnabled
                     cornerScale: root.cornerScale

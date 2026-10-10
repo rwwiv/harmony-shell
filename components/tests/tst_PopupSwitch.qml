@@ -81,6 +81,19 @@ Item {
             compare(spy.count, 1);
         }
 
+        function test_track_ink_meets_content_edge() {
+            const control = createTemporaryObject(switchComponent, fixture, {
+                value: true
+            });
+            verify(waitForRendering(control));
+            const track = findChild(control, "switchTrack");
+            compare(control.inkInsetEnd, 6);
+            compare(control.inkInsetStart, 6);
+            control.x = 100 - control.width + control.inkInsetEnd;
+            const edge = track.mapToItem(fixture, track.width, track.height / 2);
+            compare(edge.x, 100);
+        }
+
         function test_feedback_preserves_observed_state_data() {
             return [
                 {

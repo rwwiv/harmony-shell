@@ -64,6 +64,38 @@ TestCase {
         verify(!overflow.opened);
     }
 
+    function test_keyboard_open_has_no_fade_and_pointer_open_fades() {
+        const overflow = createTemporaryObject(factory, testCase, {
+            animationsEnabled: true
+        });
+        overflow.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        compare(overflow.menuContent.parent.opacity, 1);
+        verify(findChild(overflow.menuContent, "settingsHandoff").activeFocus);
+        overflow.closeDropdown();
+        mouseClick(overflow);
+        verify(overflow.opened);
+        verify(overflow.menuContent.parent.opacity < 1);
+        tryCompare(overflow.menuContent.parent, "opacity", 1, 200);
+        mouseClick(testCase, 20, 280);
+        verify(!overflow.opened);
+        verify(overflow.activeFocus);
+        overflow.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        verify(overflow.opened);
+        compare(overflow.menuContent.parent.opacity, 1);
+    }
+
+    function test_description_default_and_override() {
+        const overflow = createTemporaryObject(factory, testCase);
+        compare(overflow.Accessible.description, "Panel settings and external controls");
+        overflow.description = "Bluetooth settings";
+        compare(overflow.Accessible.description, "Bluetooth settings");
+        overflow.variant = "row";
+        compare(overflow.width, 32);
+        compare(overflow.height, 32);
+    }
+
     name: "PopupOverflow"
     width: 400
     height: 320

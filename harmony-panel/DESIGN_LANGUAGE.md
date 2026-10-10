@@ -154,7 +154,7 @@ on the bar's glyphs (`pending: C5.13`).
   domain's general tool, yet it stays visible, because editing events is the
   next step.
 
-### 3. Three command tiers, the quiet icon, and ⋮ `partial: C3.7`
+### 3. Three command tiers, the quiet icon, and ⋮ `native`
 
 - *Rule:*
   - **Priority:** the one commit of a task surface, at most one per view, with
@@ -345,7 +345,7 @@ on the bar's glyphs (`pending: C5.13`).
   picker) shows the choice on the row: the current network says "Connected" on
   its line. Battery has no Details disclosure.
 
-### 6. ⋮ means one thing `partial: C3.7, C4.2b, C4.17b`
+### 6. ⋮ means one thing `partial: C4.2b, C4.17b`
 
 - *Rule:* ⋮ is a floating menu of verbs ("More actions"), anchored to itself,
   one per scope, never reflowing the surface; it holds what rule 2 sends there,
@@ -907,7 +907,7 @@ invent guarantees the API does not give.
   as an item.
 - *Counterexample:* surfaces with a single group (Battery) need no heading.
 
-### 12. Geometry is owned, not written `partial: C3.7, C4.5d2`
+### 12. Geometry is owned, not written `partial: C4.5d2`
 
 - *Rule:*
   - Controls own their paint-to-hit-area offset, so placing one at a content
@@ -1072,7 +1072,7 @@ invent guarantees the API does not give.
   reading, so its fill jumps. The Audio popup's mute button is a control, so it
   jumps for a device's flip that the bar blends.
 
-### M3. Frequency decides `partial: C3.7, C4.16a`
+### M3. Frequency decides `partial: C4.16a`
 
 - *Rule:* when an input can arrive again before its feedback would finish (a
   key, autorepeat, arrows, volume keys, wheel notches, repeated dismissals), its
@@ -1607,7 +1607,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `native` |
 | Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `partial: C3.8` |
 | Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `partial: C3.9` |
-| Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `partial: C3.7` |
+| Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `native` |
 | Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |
 | List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
 | Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |

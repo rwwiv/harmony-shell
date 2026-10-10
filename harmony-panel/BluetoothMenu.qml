@@ -76,6 +76,7 @@ Controls.Control {
                         id: menuOverflow
                         anchors.verticalCenter: parent.verticalCenter
                         objectName: "bluetoothOverflow"
+                        description: qsTr("Bluetooth settings")
                         popupHost: root.popupHost
                         animationsEnabled: root.animationsEnabled
                         cornerScale: root.cornerScale

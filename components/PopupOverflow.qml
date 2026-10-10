@@ -3,10 +3,12 @@ import "PanelStyle.js" as Style
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 
-PopupDetailCommand {
+PopupIconButton {
     id: root
 
     property var actions: []
+    property string variant: "header"
+    property bool keyboardOpen: false
     property Item popupHost: Controls.Overlay.overlay
     readonly property Item dropdownSurface: dropdown.surface
     readonly property bool opened: dropdown.visible
@@ -26,12 +28,20 @@ PopupDetailCommand {
     }
 
     implicitWidth: Style.popupTrailingActionWidth
-    text: "⋮"
-    flat: true
-    circularHover: true
-    Accessible.name: qsTr("More actions")
-    Accessible.description: qsTr("Panel settings and external controls")
-    onClicked: dropdown.visible ? dropdown.close() : dropdown.open()
+    name: qsTr("More actions")
+    description: qsTr("Panel settings and external controls")
+    tooltipHost: popupHost
+    tooltipSuppressed: opened
+    onKeyboardActivated: keyboardOpen = true
+    TapHandler {
+        onPressedChanged: if (pressed)
+            root.keyboardOpen = false
+    }
+    onClicked: {
+        dropdown.entranceFadeEnabled = !(keyboardOpen || visualFocus);
+        dropdown.visible ? dropdown.close() : dropdown.open();
+        keyboardOpen = false;
+    }
     onActionsChanged: closeDropdown()
 
     FloatingDropdown {

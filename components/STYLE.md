@@ -311,6 +311,18 @@ selected fill and directional reveal; closed controls keep their existing geomet
    `fillOpacity` controls tonal fills, whose keyboard-focus minimum stays 80%.
    Quiet controls use foreground pointer motion and the shared 3% focus token.
   This property does not change size, selection, or disclosure state.
+- `PopupIconButton`: quiet circular 32px target with `kind` (ellipsis, previous,
+  next), overridable `glyph`, literal `name` and optional `description`. Its
+  PopupTooltip shares the accessible name; `tooltipHost` overrides the overlay
+  and `tooltipSuppressed` hides it while a menu is open. `inkInsetEnd` and
+  `inkInsetStart` expose glyph-to-target clearance (ellipsis 14, chevrons 13).
+  PopupSwitch exposes 6 for its track. Clusters offset targets by these insets
+  to align visible ink, not target bounds, with the content edge.
+- `PopupOverflow`: PopupIconButton with header/row `variant`, `actions` and
+  `popupHost`. Description defaults to Panel settings and external controls.
+  Keyboard activation shows its list without a fade; pointer activation retains
+  the 100ms entrance. The first enabled action takes focus; closing restores
+  focus immediately. The button's tooltip stays hidden while the list is open.
 - `PopupSelector`: filled 40px field with Quiet `label` above at attached spacing.
   `model` is an array of strings or objects named by `textRole` (label). Exposes
   `currentIndex`, `displayText`, `field`, `choiceList`, `dropdown`,

@@ -15,6 +15,7 @@ PopupWaitingMark 1.0 PopupWaitingMark.qml
 PopupTooltip 1.0 PopupTooltip.qml
 PopupDisclosure 1.0 PopupDisclosure.qml
 PopupSelector 1.0 PopupSelector.qml
+PopupIconButton 1.0 PopupIconButton.qml
 PopupSwitch 1.0 PopupSwitch.qml
 PopupChoice 1.0 PopupChoice.qml
 ChoiceDropdown 1.0 ChoiceDropdown.qml

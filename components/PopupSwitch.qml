@@ -5,6 +5,8 @@ PopupCommand {
     id: root
     cornerScale: 1
     property var value: null
+    readonly property real inkInsetEnd: 6
+    readonly property real inkInsetStart: 6
     readonly property bool known: typeof value === "boolean"
     enabled: known
     flat: true

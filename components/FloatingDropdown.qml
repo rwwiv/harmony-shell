@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Templates as Templates
 import "PanelStyle.js" as Style
 
 // Item-only popup: shares the parent's native window and its keyboard focus.
@@ -9,7 +10,7 @@ Controls.Popup {
     property Item host: Controls.Overlay.overlay
     property bool animationsEnabled: true
     // Directional choice reveals already animate paint through clipping.
-    property bool entranceFadeEnabled: true
+    property bool entranceFadeEnabled: !((trigger as Templates.Control)?.visualFocus ?? false)
     property Item inputSurface: background
     readonly property Item surface: visible ? inputSurface : null
     property point triggerPosition: Qt.point(0, 0)

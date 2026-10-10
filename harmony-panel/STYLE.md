@@ -285,7 +285,8 @@ button pointer feedback. Opening and closing should feel responsive, not staged.
 their current value. Choice dropdowns reveal down from the source button edge,
 or up when bottom-constrained, over 100ms without scaling text. Their width matches
 the source button, clamped to available host clearance. Other dropdowns retain
-their entrance fade. Dropdowns close immediately to restore focus
+their entrance fade when opened by the pointer; opened from the keyboard they
+appear on the next frame. Dropdowns close immediately to restore focus
 and cancel interaction without delay.
 
 Switching modules in an already-mapped host replays its incoming entrance without

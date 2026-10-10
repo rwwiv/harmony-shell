@@ -64,6 +64,8 @@ Controls.Button {
                 clicked();
             }
         } else {
+            if (event.key === Qt.Key_Space && !event.isAutoRepeat && enabled)
+                keyboardActivated();
             event.accepted = false;
         }
     }
