@@ -1,0 +1,305 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import "../harmony-panel" as Panel
+import "../harmony-panel/AudioIcons.js" as AudioIcons
+import "PanelStyle.js" as Style
+
+Controls.Control {
+    id: root
+
+    property string label: ""
+    property var model: []
+    property string textRole: "label"
+    property int currentIndex: 0
+    property string displayText: optionText(currentIndex)
+    property string commit: "draft"
+    property bool pending: false
+    property bool inFlight: pending
+    property string pendingText: ""
+    property string pendingDescription: pending ? (pendingText || "Pending") : ""
+    property string accessibleName: label.length ? label + ": " + displayText : displayText
+    property Item popupHost: Controls.Overlay.overlay
+    property bool animationsEnabled: true
+    property real cornerScale: PopupStyle.cornerScale
+    property string iconProfile: "ripple"
+    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
+    readonly property alias field: field
+    readonly property alias labelItem: labelItem
+    readonly property alias valueLabel: valueLabel
+    readonly property alias caretSlot: caretSlot
+    readonly property alias waitingMark: waitingMark
+    readonly property alias dropdown: dropdown
+    readonly property alias choiceList: options
+    readonly property Item dropdownSurface: dropdown.surface
+    property bool spacePressed: false
+    property int returnReason: Qt.OtherFocusReason
+    signal chosen(int index)
+
+    function optionText(index) {
+        const row = model[index];
+        return typeof row === "string" ? row : row ? String(row[textRole] ?? "") : "";
+    }
+
+    function openList() {
+        if (pending || !enabled || !model.length)
+            return;
+        dropdown.open();
+    }
+
+    function closeDropdown(reason) {
+        spacePressed = false;
+        returnReason = reason === undefined ? Qt.OtherFocusReason : reason;
+        dropdown.close();
+        restoreFocus();
+    }
+
+    function restoreFocus() {
+        if (field.visible && field.enabled)
+            field.forceActiveFocus(returnReason);
+        // Qt restores popup focus after dispatching the closing event, as in
+        // BatteryMenu's existing closeWithFocus helper. Correct its modality
+        // before the next rendered frame, without delaying logical focus.
+        Qt.callLater(() => {
+            if (field.activeFocus && !dropdown.visible) {
+                root.forceActiveFocus(root.returnReason);
+                field.forceActiveFocus(root.returnReason);
+            }
+        });
+    }
+
+    function choose(index, reason) {
+        if (pending || index < 0 || index >= model.length)
+            return;
+        if (commit === "draft")
+            currentIndex = index;
+        closeDropdown(reason);
+        chosen(index);
+    }
+
+    function navigate(index) {
+        if (!model.length)
+            return;
+        options.keyboardMode = true;
+        options.currentIndex = Math.max(0, Math.min(model.length - 1, index));
+        options.positionViewAtIndex(options.currentIndex, ListView.Contain);
+    }
+
+    // Both the field and the open list forward here. Space on the field retains
+    // Button's release activation; the list must see its own fresh press.
+    function handleKeyPress(event) {
+        event.accepted = true;
+        if (!dropdown.visible) {
+            if (event.key === Qt.Key_Down || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                if (!event.isAutoRepeat)
+                    openList();
+            } else if (pending && event.key === Qt.Key_Space) {
+                return;
+            } else {
+                event.accepted = false;
+            }
+            return;
+        }
+        switch (event.key) {
+        case Qt.Key_Up:
+        case Qt.Key_Backtab:
+            navigate(options.currentIndex - 1);
+            break;
+        case Qt.Key_Tab:
+            navigate(options.currentIndex + (event.modifiers & Qt.ShiftModifier ? -1 : 1));
+            break;
+        case Qt.Key_Down:
+            navigate(options.currentIndex + 1);
+            break;
+        case Qt.Key_Home:
+            navigate(0);
+            break;
+        case Qt.Key_End:
+            navigate(model.length - 1);
+            break;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            if (!event.isAutoRepeat)
+                choose(options.currentIndex, Qt.TabFocusReason);
+            break;
+        case Qt.Key_Space:
+            if (!event.isAutoRepeat)
+                spacePressed = true;
+            break;
+        case Qt.Key_Escape:
+            closeDropdown(Qt.TabFocusReason);
+            break;
+        default:
+            event.accepted = false;
+        }
+    }
+    function handleKeyRelease(event) {
+        event.accepted = false;
+        if (event.key === Qt.Key_Space && (dropdown.visible || pending)) {
+            event.accepted = true;
+            const chooseOnRelease = dropdown.visible && spacePressed && !event.isAutoRepeat;
+            spacePressed = false;
+            if (chooseOnRelease)
+                choose(options.currentIndex, Qt.TabFocusReason);
+        }
+    }
+    Keys.onPressed: event => handleKeyPress(event)
+    Keys.onReleased: event => handleKeyRelease(event)
+    onPendingChanged: if (pending && dropdown.visible)
+        closeDropdown(Qt.OtherFocusReason)
+    onEnabledChanged: if (!enabled)
+        dropdown.close()
+
+    implicitWidth: Math.max(labelItem.implicitWidth, field.implicitWidth)
+    implicitHeight: contents.implicitHeight
+    padding: 0
+    focusPolicy: Qt.NoFocus
+    font.pixelSize: Style.contentSize
+    Accessible.ignored: true
+    contentItem: Column {
+        id: contents
+
+        spacing: labelItem.visible ? Style.spaceAttached : 0
+        Text {
+            id: labelItem
+
+            width: parent.width
+            visible: root.label.length > 0
+            text: root.label
+            textFormat: Text.PlainText
+            font.family: root.font.family
+            font.pixelSize: Style.quietSize
+            color: PopupStyle.secondary
+            wrapMode: Text.NoWrap
+            elide: Text.ElideNone
+        }
+        Controls.Button {
+            id: field
+
+            width: parent.width
+            implicitHeight: Style.popupCommandHeight
+            implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
+            leftPadding: Style.popupCommandInset
+            rightPadding: Style.popupDetailInset
+            hoverEnabled: true
+            font: root.font
+            Keys.forwardTo: [root]
+            Accessible.role: Accessible.ComboBox
+            Accessible.name: root.accessibleName
+            Accessible.description: root.pendingDescription
+            onClicked: if (!root.pending)
+                dropdown.visible ? root.closeDropdown(Qt.MouseFocusReason) : root.openList()
+            TapHandler {
+                onPressedChanged: if (pressed && field.enabled)
+                    field.focusReason = Qt.MouseFocusReason
+            }
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.pending
+                acceptedButtons: Qt.AllButtons
+            }
+            PointerMotion {
+                id: pointerMotion
+
+                animationsEnabled: root.animationsEnabled
+                interactive: field.enabled && !root.pending
+                visualFocus: field.visualFocus
+                hovered: field.hovered
+                pressed: field.down
+            }
+            background: Rectangle {
+                radius: Style.popupPrimaryRadius * root.cornerScale
+                color: !field.enabled ? PopupStyle.buttonColor(false, false, false, false, PopupStyle.buttonFillOpacity) : root.pending ? PopupStyle.buttonFill : field.visualFocus ? PopupStyle.buttonFocus : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+            }
+            contentItem: Item {
+                implicitWidth: valueLabel.implicitWidth + Style.compactSpacing + caretSlot.width
+                implicitHeight: Math.max(valueLabel.implicitHeight, caretSlot.height)
+                Text {
+                    id: valueLabel
+
+                    width: Math.max(0, parent.width - Style.compactSpacing - caretSlot.width)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.displayText
+                    textFormat: Text.PlainText
+                    font: field.font
+                    color: field.enabled ? PopupStyle.foreground : PopupStyle.disabledText
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                }
+                Item {
+                    id: caretSlot
+
+                    width: Style.popupTrailingActionWidth / 2
+                    height: width
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    Panel.UtilityIcon {
+                        anchors.fill: parent
+                        visible: !pendingHelper.marked
+                        kind: dropdown.visible ? "up" : "down"
+                        profile: root.iconProfile
+                        fontFamily: root.iconFontFamily
+                        color: valueLabel.color
+                    }
+                    PopupWaitingMark {
+                        id: waitingMark
+
+                        anchors.fill: parent
+                        visible: pendingHelper.marked
+                        color: valueLabel.color
+                    }
+                }
+            }
+        }
+    }
+    PopupPending {
+        id: pendingHelper
+
+        pending: root.pending
+        inFlight: root.inFlight
+    }
+    Connections {
+        target: dropdown
+        function onClosed() {
+            root.restoreFocus();
+        }
+    }
+    ChoiceDropdown {
+        id: dropdown
+
+        trigger: field
+        host: root.popupHost
+        animationsEnabled: root.animationsEnabled
+        cornerScale: root.cornerScale
+        onOpened: {
+            root.spacePressed = false;
+            root.returnReason = field.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
+            options.keyboardMode = field.visualFocus;
+            options.currentIndex = Math.max(0, Math.min(root.model.length - 1, root.currentIndex));
+            options.positionViewAtIndex(options.currentIndex, ListView.Contain);
+            options.forceActiveFocus(Qt.PopupFocusReason);
+        }
+        onClosed: root.spacePressed = false
+        list: PopupChoiceList {
+            id: options
+
+            choiceCount: root.model.length
+            model: root.model
+            keyNavigationEnabled: false
+            keyNavigationWraps: false
+            Keys.forwardTo: [root]
+            delegate: PopupChoiceRow {
+                required property int index
+
+                Keys.forwardTo: [root]
+                width: options.width
+                text: root.optionText(index)
+                selectionMarked: index === root.currentIndex
+                keyboardHighlighted: options.keyboardMode && index === options.currentIndex
+                cornerScale: root.cornerScale
+                animationsEnabled: root.animationsEnabled
+                onClicked: root.choose(index, Qt.MouseFocusReason)
+            }
+        }
+    }
+}

@@ -326,7 +326,7 @@ on the bar's glyphs (`pending: C5.13`).
   Connect is an ongoing control; neither closes. Reminder's Show reminders posts
   a notification, so it is news, not a handoff, and Reminder stays open.
 
-### 5. Selectors and disclosures never share a presentation `partial: C3.5, C4.1b, C4.3b`
+### 5. Selectors and disclosures never share a presentation `partial: C4.1b, C4.3b`
 
 - *Rule:* a closed value selector is a filled field with its label above; it
   retains leading text and a trailing caret. Text followed by a chevron that
@@ -1209,7 +1209,7 @@ invent guarantees the API does not give.
   in, yet it jumps, because it is feedback, not space you opened. Network's
   overview has no freeze, a stated limit.
 
-### M11. Waiting is static, and only a request with no optimistic form shows it `partial: C3.5, C3.6`
+### M11. Waiting is static, and only a request with no optimistic form shows it `partial: C3.6`
 
 - *Rule:* a two-state control you flip carries no waiting mark. Otherwise the
   control is pending from your press: it refuses a second press, reports
@@ -1602,7 +1602,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Role | Component | Owns | Status |
 | --- | --- | --- | --- |
 | Header | `CompactPopupTitle`, `PopupHeader` | slots, title-text edge, the trailing cluster, status wrap; variants identity, status-led, navigator, none | `partial: C3.3` |
-| Value selector | `PopupSelector` on `ChoiceDropdown`, `PopupChoiceList` and `PopupChoiceRow`: one trigger, one keyboard handler | the filled field, the current value kept apart from the highlight, the waiting mark in its caret slot; Space chooses on release with an autorepeat guard | `partial: C3.5` |
+| Value selector | `PopupSelector` on `ChoiceDropdown`, `PopupChoiceList` and `PopupChoiceRow`: one trigger, one keyboard handler | the filled field, the current value kept apart from the highlight, the waiting mark in its caret slot; Space chooses on release with an autorepeat guard | `native` |
 | Disclosure | `PopupDisclosure`, one quiet trigger, and `ExpandingSection` | a chevron that swaps glyph, revealed spacing, focus restore | `native` |
 | Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `partial: C3.6` |
 | Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `partial: C3.8` |

@@ -308,6 +308,22 @@ selected fill and directional reveal; closed controls keep their existing geomet
    `fillOpacity` controls tonal fills, whose keyboard-focus minimum stays 80%.
    Quiet controls use foreground pointer motion and the shared 3% focus token.
   This property does not change size, selection, or disclosure state.
+- `PopupSelector`: filled 40px field with Quiet `label` above at attached spacing.
+  `model` is an array of strings or objects named by `textRole` (label). Exposes
+  `currentIndex`, `displayText`, `field`, `choiceList`, `dropdown`,
+  `dropdownSurface`, and `chosen(index)`. `commit: "draft"` updates currentIndex;
+  `"request"` emits chosen without changing confirmed selection. The highlight
+  is independent. `pending` refuses presses at full paint and reports
+  `pendingDescription` (the verb or Pending) from the press frame; `inFlight`
+  defaults to pending, and the delayed dots occupy the reserved caret slot.
+  Override pendingDescription with empty text when accessibleName already
+  carries the pending verb. Callers own failures and readback.
+  Down/Return/Enter open on fresh press; Space opens on Button release. In the
+  list, arrows and Tab move without wrapping, Home/End reach the ends, Return
+  commits on fresh press, and Space commits on release only after the list saw
+  its fresh press. Escape and a choice return focus to the field with modality
+  kept. `popupHost`, `cornerScale`, `animationsEnabled`, `iconProfile` and
+  `iconFontFamily` follow the existing shared-control contracts.
 - `PopupDisclosure`: quiet noun trigger on PopupActionRow, with controlled
   `expanded`, `heading` (false), `cornerScale`, `iconProfile` and
   `iconFontFamily`. The label starts at the content edge; paint extends
