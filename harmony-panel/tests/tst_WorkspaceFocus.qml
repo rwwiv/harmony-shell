@@ -61,4 +61,20 @@ TestCase {
         button.urgent = false;
         compare(button.background.border.width, 0);
     }
+    function test_accessible_name_tracks_current_and_urgent_without_changing_amber() {
+        const button = createTemporaryObject(buttonFactory, tests, {
+            workspaceId: 3
+        });
+        compare(button.Accessible.name, "Workspace 3");
+        button.urgent = true;
+        compare(button.Accessible.name, "Workspace 3, needs attention");
+        compare(button.background.border.color, "#e4c49e");
+        button.current = true;
+        compare(button.Accessible.name, "Workspace 3, current, needs attention");
+        compare(button.background.border.color, "#e4c49e");
+        button.urgent = false;
+        compare(button.Accessible.name, "Workspace 3, current");
+        button.current = false;
+        compare(button.Accessible.name, "Workspace 3");
+    }
 }

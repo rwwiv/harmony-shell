@@ -57,7 +57,7 @@ rollback until 0.6c retires the key. The owner-approved bar additions are the
 unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
 (`native`), the tray module at the right group's leading end and its
 attention dot (`pending: C5.12a, C5.12c`), the urgent workspace's accessible
-name (`pending: C5.8`), the recording dot reading the attention role and drawing
+name (`native`), the recording dot reading the attention role and drawing
 a ring while its state is unknown (`native`), and rules 3a and 3b
 on the bar's glyphs (`pending: C5.13`).
 
@@ -835,7 +835,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C3.13, C4.5d2, C5.5, C5.8, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C3.13, C4.5d2, C5.5, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -889,7 +889,7 @@ invent guarantees the API does not give.
   after a key only, including on selected rows; focus never changes selection or
   dispatches actions, and pointer-driven returns never manufacture the ring. The
   popups' amber focus border becomes that ring.
-- *The urgent workspace* `pending: C5.8`: it keeps its amber outline and gains
+- *The urgent workspace* `native`: it keeps its amber outline and gains
   ", needs attention" in its accessible name while urgent.
 
 ### 11. Text by job `partial: C3.6`

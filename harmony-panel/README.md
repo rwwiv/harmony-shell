@@ -608,7 +608,8 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   that screen's actual Hyprland monitor. IDs 1–10, 11–20, and 21–30 use Waybar's
   一二三四五六七八九〇 labels; other IDs use 余. No empty slots are synthesized.
   Each monitor's current workspace is inverted and bold, including on unfocused
-  monitors. Empty workspaces dim; urgent workspaces have an amber outline.
+  monitors. Empty workspaces dim; urgent workspaces keep their amber outline and
+  append ", needs attention" to their accessible name, after ", current" when selected.
   Click, Space, or Enter activates that workspace. Labels reserve their larger
   normal/bold width, so selection does not move neighboring buttons.
    Selection fades over 80ms by default. Animation and inset settings support

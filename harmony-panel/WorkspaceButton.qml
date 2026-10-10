@@ -54,7 +54,7 @@ AbstractButton {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.Button
-    Accessible.name: "Workspace " + workspaceId + (current ? ", current" : "")
+    Accessible.name: "Workspace " + workspaceId + (current ? ", current" : "") + (urgent ? ", needs attention" : "")
     Accessible.onPressAction: clicked()
     Keys.onReturnPressed: clicked()
     Component.onCompleted: {
