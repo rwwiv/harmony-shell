@@ -3,6 +3,7 @@ import QtQuick
 import QtTest
 import ".."
 import "../components" as Components
+import "../components/PopupPalette.js" as Palette
 
 TestCase {
     id: testCase
@@ -97,6 +98,28 @@ TestCase {
     }
     function cleanup() {
         Components.PopupStyle.roundedCorners = true;
+        Components.PopupStyle.palette = Palette.defaults();
+    }
+    function test_recording_dot_follows_attention_palette_without_geometry_change() {
+        const bar = createTemporaryObject(fixture, testCase);
+        recorder.active = recorder.indicatorVisible = true;
+        bar.indicators.dndEnabled = bar.indicators.inhibited = true;
+        const dot = findChild(bar, "panelRecordingIndicator");
+        compare(dot.color, Components.PopupStyle.attention);
+        const center = dot.mapToItem(bar, 2.5, 2.5);
+        const bounds = Qt.rect(bar.indicators.x, bar.indicators.y, bar.indicators.width, bar.indicators.height);
+        const palette = JSON.parse(JSON.stringify(Palette.defaults()));
+        palette.attention.color = "#6099C0";
+        Components.PopupStyle.palette = palette;
+        const updated = findChild(bar, "panelRecordingIndicator");
+        compare(updated.color, Components.PopupStyle.attention);
+        compare(updated.color, Qt.color("#6099C0"));
+        compare(updated.mapToItem(bar, 2.5, 2.5), center);
+        compare(Qt.rect(bar.indicators.x, bar.indicators.y, bar.indicators.width, bar.indicators.height), bounds);
+        compare(findChild(bar, "panelDndIndicator").color, Qt.color("#B28FE8"));
+        compare(findChild(bar, "panelAwakeIndicator").color, Qt.color("#95BE6A"));
+        verify(waitForRendering(bar));
+        compare(grabImage(bar).pixel(Math.floor(center.x), Math.floor(center.y)), "#6099c0");
     }
     function test_combinations_data() {
         const rows = [];

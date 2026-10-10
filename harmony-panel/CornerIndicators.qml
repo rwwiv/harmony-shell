@@ -19,7 +19,7 @@ Item {
     readonly property var activeIndicators: [
         {
             name: "panelRecordingIndicator",
-            color: "#F07083",
+            color: Shared.PopupStyle.attention,
             active: recordingVisible,
             label: ""
         },

@@ -200,7 +200,12 @@ original rounded 18×12px body (x2–20, y3–15), by 1.5px.
 Artwork follows the user-approved screenshot in [Android Police, May 5, 2025](https://www.androidpolice.com/android-new-battery-icon-up-close-look/),
 an Android 16 Material 3 Expressive preview, not a verified Android 17 or AOSP path.
 A shared 0.6px inverted alpha-mask halo removes underlying ink around either badge;
-charging bolt and hold plug are mutually exclusive, and both stay neutral.
+charging bolt and hold plug are mutually exclusive; the battery's charging bolt
+and hold plug stay neutral; the bar's attention marks are red (rule 10).
+The attention red (#F07083 by default, the palette's `attention` role) is the
+bar's attention hue. It marks only something Harmony knows needs you: a live
+recording. The urgent workspace's outline stays amber, the one other hue that
+says something needs you.
 The original outline geometry stays intact outside that halo.
 All states reserve the same 26px canvas. Percentage stays beside the icon.
 The 26×18px slot, 38px center pitch, 6px canvas-to-label spacing, and 8px

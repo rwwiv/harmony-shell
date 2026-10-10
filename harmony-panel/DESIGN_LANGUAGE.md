@@ -58,7 +58,7 @@ unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
 (`pending: C5.7`), the tray module at the right group's leading end and its
 attention dot (`pending: C5.12a, C5.12c`), the urgent workspace's accessible
 name (`pending: C5.8`), the recording dot reading the attention role and drawing
-a ring while its state is unknown (`pending: C2.5, C2.5b`), and rules 3a and 3b
+a ring while its state is unknown (`partial: C2.5b`), and rules 3a and 3b
 on the bar's glyphs (`pending: C5.13`).
 
 ## Composition rules
@@ -835,7 +835,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.5, C3.13, C4.5d2, C5.5, C5.8, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C3.13, C4.5d2, C5.5, C5.8, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -1549,7 +1549,7 @@ engine can generate that contract without a second parser or daemon. See
 | On | the configured accent | `PopupStyle.activeBackground` | `native` |
 | Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
 | Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `native` |
-| Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` (the bar: `C2.5`) |
+| Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `partial: C3.13` |
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `partial: C4.5d2` |
@@ -1580,7 +1580,7 @@ All `native`:
 Rounding changes paint, not dimensions or input targets. Geometry, opacity,
 blur, artwork, bar metrics and semantic dots stay independent of palette
 changes, except the attention red, which is the palette's `attention` role
-(`partial: C2.5`). The popup surface defaults to 96% opacity with fully
+(`native`). The popup surface defaults to 96% opacity with fully
 opaque content; Session stays opaque. List tint keeps its independent 60%
 default. The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
 sliders and switches have rounded paint with independent hit geometry and share

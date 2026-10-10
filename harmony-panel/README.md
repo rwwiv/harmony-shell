@@ -967,8 +967,10 @@ SessionActionRow's `fillOpacity: 1` takes precedence over the palette's button o
 Shared popup text, quiet feedback, and explicit mode helpers use these live semantic
 roles. With accent disabled, active modes retain distinct neutral inverse emphasis.
 With accent enabled, opted-in active modes use the accent color and its foreground.
-Bar artwork/colors, semantic dots, and independent OSD/launcher materials are not
-theme-role targets. Existing surface opacity and Session's opaque surface remain unchanged.
+Bar artwork/colors, other semantic dots, and independent OSD/launcher materials
+are not theme-role targets. The attention red is the one semantic-dot hue a
+theme can change, through `appearance.popup.attention.color`. Existing surface
+opacity and Session's opaque surface remain unchanged.
 Defaults use the installed Zenbones palette, without parsing its theme file at runtime.
 
 A theme engine may generate this JSON contract and atomically replace the settings
