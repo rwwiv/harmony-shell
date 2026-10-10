@@ -44,6 +44,27 @@ TestCase {
         Shared.PopupStyle.palette = Palette.defaults();
         Shared.PopupStyle.roundedCorners = true;
     }
+    function test_priority_attention_and_neutral_focus_roles() {
+        compare(Shared.PopupStyle.priorityFill, Qt.color("#5F5953"));
+        compare(Shared.PopupStyle.priorityHover, Qt.color("#69635C"));
+        compare(Shared.PopupStyle.priorityPressed, Qt.color("#746D66"));
+        compare(Shared.PopupStyle.attention, Qt.color("#F07083"));
+        compare(Shared.PopupStyle.error, Qt.color("#DE6E7C"));
+        compare(Style.focusRingColor, Qt.rgba(238 / 255, 241 / 255, 238 / 255, 0.78));
+        compare(Style.focusRingWidth, 2);
+        compare(Style.focusRingOffset, 2);
+        const palette = JSON.parse(JSON.stringify(Palette.defaults()));
+        palette.attention.color = "#6099C0";
+        palette.button.priority = "#667788";
+        palette.button.priorityHover = "#778899";
+        palette.button.priorityPressed = "#8899AA";
+        Shared.PopupStyle.palette = palette;
+        compare(Shared.PopupStyle.attention, Qt.color("#6099C0"));
+        compare(Shared.PopupStyle.priorityFill, Qt.color("#667788"));
+        compare(Shared.PopupStyle.priorityHover, Qt.color("#778899"));
+        compare(Shared.PopupStyle.priorityPressed, Qt.color("#8899AA"));
+        compare(Style.focusRingColor, Qt.rgba(238 / 255, 241 / 255, 238 / 255, 0.78));
+    }
     function test_text_and_spacing_jobs_match_shared_contract() {
         compare(Style.identitySize, 18);
         compare(Style.identitySize, Style.popupCompactHeaderTextSize);

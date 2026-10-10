@@ -14,6 +14,10 @@ QtObject {
     readonly property color secondary: palette.text.secondary
     readonly property color disabledText: palette.text.disabled
     readonly property color error: palette.text.error
+    readonly property color attention: palette.attention.color
+    readonly property color priorityFill: palette.button.priority
+    readonly property color priorityHover: palette.button.priorityHover
+    readonly property color priorityPressed: palette.button.priorityPressed
     readonly property bool accentEnabled: palette.accent.enabled
     readonly property color activeBackground: accentEnabled ? palette.accent.color : foreground
     readonly property color activeForeground: accentEnabled ? palette.accent.foreground : Qt.darker(palette.surface.color, Style.osdSurfaceDarkening)

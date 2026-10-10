@@ -25,7 +25,8 @@ Scope {
         running: true
         repeat: true
         onTriggered: output.setText(JSON.stringify({snapshot: settings.snapshot, error: settings.errorText,
-            hover: String(Shared.PopupStyle.hoverFill), selected: String(Shared.PopupStyle.selectedFill)}))
+            hover: String(Shared.PopupStyle.hoverFill), selected: String(Shared.PopupStyle.selectedFill),
+            attention: String(Shared.PopupStyle.attention)}))
     }
 }
 """
@@ -82,7 +83,16 @@ class ThemeSettingsTests(unittest.TestCase):
                     self.assertEqual(defaults["appearance"]["popup"]["text"]["foreground"], "#D1D4D1")
                     self.assertEqual(defaults["appearance"]["popup"]["text"]["secondary"], "#A9ADA7")
                     self.assertEqual(defaults["appearance"]["popup"]["button"]["normal"], "#34312E")
-                    initial = expect(lambda result: not result["error"])
+                    self.assertEqual(defaults["appearance"]["popup"]["attention"]["color"], "#F07083")
+                    save({"appearance": {"popup": {"attention": {"color": "#6099C0"}}}})
+                    attention = expect(lambda result: not result["error"] and result["snapshot"]["appearance"]["popup"]["attention"]["color"] == "#6099C0")
+                    self.assertEqual(attention["attention"], "#6099c0")
+                    save({"appearance": {"popup": {"attention": {"color": "#fff"}}}})
+                    rejected = expect(lambda result: result["error"].endswith("$.appearance.popup.attention.color: expected #RRGGBB color"))
+                    self.assertEqual(rejected["snapshot"], attention["snapshot"])
+                    self.assertEqual(rejected["attention"], attention["attention"])
+                    save({})
+                    initial = expect(lambda result: not result["error"] and result["snapshot"]["appearance"]["popup"]["attention"]["color"] == "#F07083")
                     save({"appearance": {"popup": {"accent": {"color": "#6099C0"}, "button": {"normal": "#252C31"}}}})
                     tinted = expect(lambda result: not result["error"] and result["snapshot"]["appearance"]["popup"]["button"]["normal"] == "#252C31")
                     self.assertNotEqual(tinted["hover"], initial["hover"])

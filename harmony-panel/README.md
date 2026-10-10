@@ -943,11 +943,18 @@ uses its default, rather than retaining its previous override:
 | --- | --- | --- |
 | `surface` | `color`: existing `#1c1917` base lightened 1.18× | 0.60 |
 | `list` | `color`: `#2A2725` | 0.60 |
-| `button` | `normal`: `#34312E`, neutral `hover`: `#3D4042`, neutral `focus`: `#413D39`, `pressed`: `#1C1917`, `disabled`: `#2A2725` | 1 |
+| `button` | `normal`: `#34312E`, neutral `hover`: `#3D4042`, neutral `focus`: `#413D39`, `pressed`: `#1C1917`, `disabled`: `#2A2725`, `priority`: `#5F5953`, `priorityHover`: `#69635C`, `priorityPressed`: `#746D66` | 1 |
 | `text` | `foreground`: `#D1D4D1`, `secondary`: `#A9ADA7`, `disabled`: `#888F94`, `error`: `#DE6E7C` | — |
 | `accent` | `color`: `#B77E64`, `foreground`: `#1C1917`; `enabled`: boolean, default `true` | — |
 | `edge` | `color`: `#b4bdc3` | 0.10 |
 | `shadow` | `color`: `#000000` | 0.10 |
+| `attention` | `color`: `#F07083` | none |
+
+Priority is a command emphasis role, distinct from On with accent enabled or
+disabled. Its values are provisional until the palette pass. Attention marks
+subjects that need you; the separate error ink remains `text.error`, `#DE6E7C`.
+The neutral focus ring is independent of this theme contract: 2px at offset 2,
+rgba(238, 241, 238, 0.78). Consumers adopt these roles in their own commits.
 
 The popup palette updates existing surfaces, detail lists, filled interaction colors,
 and session frames/actions in place. Filled buttons default to opaque fills with a fine

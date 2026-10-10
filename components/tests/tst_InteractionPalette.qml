@@ -73,6 +73,17 @@ TestCase {
         const b = luminance(fill);
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     }
+    function test_priority_is_distinct_from_on_with_accent_enabled_or_disabled() {
+        for (const enabled of [true, false]) {
+            const palette = freshPalette();
+            palette.accent.enabled = enabled;
+            Shared.PopupStyle.palette = palette;
+            for (const fill of [Shared.PopupStyle.priorityFill, Shared.PopupStyle.priorityHover, Shared.PopupStyle.priorityPressed]) {
+                verify(!Qt.colorEqual(fill, Shared.PopupStyle.activeBackground));
+                verify(luminance(fill) > luminance(Shared.PopupStyle.buttonFill));
+            }
+        }
+    }
     function test_defaults_and_live_derived_tints_preserve_neutral_overrides() {
         compare(Shared.PopupStyle.foreground, Qt.color("#D1D4D1"));
         compare(Shared.PopupStyle.secondary, Qt.color("#A9ADA7"));

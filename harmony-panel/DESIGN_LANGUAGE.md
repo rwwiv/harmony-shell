@@ -154,7 +154,7 @@ on the bar's glyphs (`pending: C5.13`).
   domain's general tool, yet it stays visible, because editing events is the
   next step.
 
-### 3. Three command tiers, the quiet icon, and ⋮ `partial: C2.3, C3.2, C3.6, C3.7`
+### 3. Three command tiers, the quiet icon, and ⋮ `partial: C3.2, C3.6, C3.7`
 
 - *Rule:*
   - **Priority:** the one commit of a task surface, at most one per view, with
@@ -835,7 +835,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.3, C2.4, C2.5, C3.13, C4.5d2, C5.5, C5.8, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C2.4, C2.5, C3.13, C4.5d2, C5.5, C5.8, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -1547,11 +1547,11 @@ engine can generate that contract without a second parser or daemon. See
 | Role | Value | Where | Status |
 | --- | --- | --- | --- |
 | On | the configured accent | `PopupStyle.activeBackground` | `native` |
-| Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `pending: C2.3` |
+| Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
 | Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `pending: C2.4` |
-| Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `pending: C2.3` (the bar: `C2.5`) |
+| Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` (the bar: `C2.5`) |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
-| Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `pending: C2.3, C3.13` |
+| Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `partial: C3.13` |
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `partial: C4.5d2` |
 
 Priority, hover, press and the error ink are provisional until the palette
@@ -1560,7 +1560,7 @@ pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
 `"layers"` or `"circle"` (`pending: C5.12a`), `appearance.trayBacking`, `"tile"`
 or `"well"`, default `"tile"` (`pending: C4.5d2b, C5.12a`),
 `appearance.popup.attention.color`
-(`pending: C2.3`) and `network.captivePortalCheck`, default false
+(`native`) and `network.captivePortalCheck`, default false
 (`pending: C4.17c`).
 
 ### Geometry, rounding and opacity
@@ -1580,7 +1580,7 @@ All `native`:
 Rounding changes paint, not dimensions or input targets. Geometry, opacity,
 blur, artwork, bar metrics and semantic dots stay independent of palette
 changes, except the attention red, which is the palette's `attention` role
-(`pending: C2.3, C2.5`). The popup surface defaults to 96% opacity with fully
+(`partial: C2.5`). The popup surface defaults to 96% opacity with fully
 opaque content; Session stays opaque. List tint keeps its independent 60%
 default. The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
 sliders and switches have rounded paint with independent hit geometry and share

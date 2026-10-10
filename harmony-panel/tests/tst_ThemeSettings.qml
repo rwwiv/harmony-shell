@@ -4,6 +4,28 @@ import "../Settings.js" as Settings
 
 TestCase {
     name: "ThemeSettings"
+    function test_attention_override_round_trips_and_invalid_color_rejects() {
+        compare(Settings.defaults().appearance.popup.attention.color, "#F07083");
+        const input = {
+            appearance: {
+                popup: {
+                    attention: {
+                        color: "#6099C0"
+                    }
+                }
+            }
+        };
+        const valid = Settings.parse(JSON.stringify(input));
+        compare(valid.error, undefined);
+        compare(valid.snapshot.appearance.popup.attention.color, "#6099C0");
+        verify(Object.isFrozen(valid.snapshot.appearance.popup.attention));
+        for (const value of ["red", "#fff", 0, false, null]) {
+            input.appearance.popup.attention.color = value;
+            const invalid = Settings.parse(JSON.stringify(input));
+            compare(invalid.error, "$.appearance.popup.attention.color: expected #RRGGBB color");
+            compare(invalid.snapshot, undefined);
+        }
+    }
     function test_defaults_partial_and_immutable() {
         const defaults = Settings.parse("{}").snapshot.appearance.popup;
         compare(defaults.surface.opacity, 0.96);
