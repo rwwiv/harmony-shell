@@ -1,6 +1,7 @@
 import QtQuick
 
-// No service-change signal opens feedback. Only explicit commands own a lease.
+// A service change shows feedback only while an admitted external write owns a
+// ticket. Only explicit commands own a lease.
 Item {
     id: root
     visible: false
@@ -169,6 +170,26 @@ Item {
         }
     }
 
+    // The resident never calls the native setter for an external write, so a
+    // change of the node's volume or mute is the server's own report. Show it as
+    // it arrives; confirm() still owns the final level and the ticket.
+    function observeAudio(direction) {
+        const action = pending;
+        if (!action || !action.externalWrite || action.readOnly || action.kind !== direction)
+            return;
+
+        const service = direction === "input" ? audioInput : audioOutput;
+        if (service !== action.service || service.node !== action.node || !service.available || !Number.isFinite(service.volume))
+            return;
+
+        display({
+            kind: action.kind,
+            level: service.volume,
+            muted: service.muted,
+            text: ""
+        }, action.screen);
+    }
+
     function confirm(ticket, level, muted) {
         checkAudio();
         const action = pending;
@@ -210,10 +231,12 @@ Item {
     Connections {
         function onVolumeChanged() {
             root.checkAudio();
+            root.observeAudio("input");
         }
 
         function onMutedChanged() {
             root.checkAudio();
+            root.observeAudio("input");
         }
 
         function onAvailableChanged() {
@@ -230,10 +253,12 @@ Item {
     Connections {
         function onVolumeChanged() {
             root.checkAudio();
+            root.observeAudio("output");
         }
 
         function onMutedChanged() {
             root.checkAudio();
+            root.observeAudio("output");
         }
 
         function onAvailableChanged() {
