@@ -31,7 +31,7 @@ class FileSearchUiTests(unittest.TestCase):
             helper = root / "harmony-launcher"
             log = root / "helper.log"
             helper.write_text(
-                "#!/usr/bin/env python3\n"
+                f"#!{sys.executable}\n"
                 "import json, os, signal, sys, time\n"
                 "request = json.loads(sys.stdin.readline())\n"
                 "query = request['query']\n"

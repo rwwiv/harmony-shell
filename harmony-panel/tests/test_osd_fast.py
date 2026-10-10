@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -50,8 +51,10 @@ class OsdFastTests(unittest.TestCase):
         config = self.root / ".config/quickshell"
         config.mkdir(parents=True)
         (config / "harmony-panel").symlink_to(PANEL)
-        for name in ("timeout", "mktemp", "rm", "python3"):
+        for name in ("timeout", "mktemp", "rm"):
             (bin_dir / name).symlink_to(shutil.which(name))
+        # A mise shim needs the HOME and PATH this fixture replaces, so link the interpreter itself.
+        (bin_dir / "python3").symlink_to(sys.executable)
         for name in (
             "quickshell",
             "wpctl",

@@ -1638,6 +1638,33 @@ retains its exit image after immediate unmapping. OSD placement stays centered a
 80% of screen height in normal, fullscreen, unknown and hidden-bar states.
 Popovers retain their independent Overlay surfaces.
 
+### Test runner
+
+`bash tests/run_tests.sh [fast|slow|gates|all|lint]`, from `harmony-panel`, runs the panel,
+`components` and `dmenu` suites. Each QML or Python file runs in its own process, one at a time,
+under the isolation wrapper (no `WAYLAND_DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE` or `HARMONY_*`)
+with `/usr/bin` ahead of the mise shims on `PATH`, and the runner prints the seconds each file took.
+The per-file commands below stay valid.
+
+| Command | Runs | Wall time |
+|---|---|---|
+| `fast` (default) | lint, then the 135 test files that `tests/tiers.txt` does not list | 170 s |
+| `slow` | the 26 files listed in `tests/tiers.txt` | 317 s |
+| `lint` | `qmllint` on the panel and dmenu QML, plus the Bluetooth `qmlformat` diff | 8 s |
+| `gates` | the six `tests/check_*_panel.sh` scripts, which re-run files that `fast` and `slow` cover | 98 s |
+| `all` | `fast`, `slow` and `gates` | 585 s (their sum) |
+
+Times are wall clock on the development machine at a load average of 4 to 8. `tests/tiers.txt`
+lists the slow files with the reason for each; everything else is fast. The files at its end are
+kept until their deletion lands.
+
+`tests/known-red.txt` lists the failing tests that predate the runner, one name per line:
+`Suite::test` for QML, `module.Class.test` for Python, `lint:<file>: <warning>` for lint. The
+runner exits non-zero only for a failing test that file does not list and prints it as
+`NEW RED:`. A listed test that passes is printed as `NOW GREEN (remove from known-red.txt):`.
+`RUN_TESTS_TIMEOUT` sets the seconds allowed per file (default 300) and `RUN_TESTS_LOG_DIR`
+keeps every log in that directory; by default only failing files keep theirs, under `/tmp`.
+
 Focused offline regression checks (no live compositor or mapped surfaces):
 
 ```sh
