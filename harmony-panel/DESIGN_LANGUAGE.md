@@ -154,7 +154,7 @@ on the bar's glyphs (`pending: C5.13`).
   domain's general tool, yet it stays visible, because editing events is the
   next step.
 
-### 3. Three command tiers, the quiet icon, and ⋮ `partial: C3.2, C3.6, C3.7`
+### 3. Three command tiers, the quiet icon, and ⋮ `partial: C3.6, C3.7`
 
 - *Rule:*
   - **Priority:** the one commit of a task surface, at most one per view, with
@@ -951,7 +951,7 @@ invent guarantees the API does not give.
   group. A switch in the lane before a ⋮ keeps the lane's spacing, so
   Bluetooth's power switch sits further in than Tailscale's.
 
-### 13. Names grow according to their role `partial: C3.2, C3.3, C4.12a`
+### 13. Names grow according to their role `partial: C3.3, C4.12a`
 
 - *Rule:* a name that distinguishes otherwise identical controls wraps to two
   lines, with the distinguishing part first. List-row names stay on one line and
@@ -1499,7 +1499,7 @@ them, and the opt-out never touches them.
 | Name | Value | Variable | Status |
 | --- | --- | --- | --- |
 | `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `native` |
-| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `partial: C3.2` |
+| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `native` |
 | `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `partial: C3.11` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | | `pending: C5.2` |
@@ -1608,7 +1608,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `partial: C3.8` |
 | Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `partial: C3.9` |
 | Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `partial: C3.7` |
-| Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `pending: C3.2` |
+| Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |
 | List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
 | Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `partial: C4.14` |

@@ -308,6 +308,18 @@ selected fill and directional reveal; closed controls keep their existing geomet
    `fillOpacity` controls tonal fills, whose keyboard-focus minimum stays 80%.
    Quiet controls use foreground pointer motion and the shared 3% focus token.
   This property does not change size, selection, or disclosure state.
+- `PopupTooltip`: item-only Popup with required `target`, `text`, `host` (the
+  overlay), `anchorItem` (target), `clampItem` (host), and `placement` (above or
+  below). Centres on its anchor with `tooltipGap` 6, flips at the host's shadow
+  clearance, and clamps to the column. Quiet foreground text wraps at a maximum
+  280px surface width, with 4px vertical and 8px horizontal padding and 4px
+  corners. Controls with text need `textElided` to qualify. `hovered`, `pressed`
+  and `keyboardFocus` default to the target's control state; custom targets bind
+  them explicitly. Hover waits `tooltipDelay`, then fades on `m.hover`; key focus
+  shows immediately. Press, leave, blur and `suppressed` hide without an exit.
+  Set `quietFocus` before forced focus; focus loss clears it. Hover still works
+  under quiet focus. `animationsEnabled` changes only paint, never timing.
+  Second and failure lines and warm tray handoff remain deferred.
 - `PopupPending`: nonvisual request timing with `pending` (false), `inFlight`
   (bound to `pending` by default), and read-only `marked`. The mark appears after
   `pendingDelay` from dispatch, never while queued, and clears on settlement.

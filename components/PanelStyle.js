@@ -57,6 +57,7 @@ var pendingDelay = 200; // t.pendingDelay
 var waitingDotSize = 2.4;
 var waitingDotGap = 2.4;
 var tooltipDelay = 750; // t.tooltip
+var tooltipGap = 6;
 var scrollIndicatorHold = 450; // t.scrollHold
 var fontFamily = "Dank Mono";
 var headingSize = 16;
