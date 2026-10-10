@@ -46,6 +46,7 @@ Scope {
         function unavailable(): void { audio.available = false; }
         function comparison(): void { routing.layoutSupported = false; }
         function missingWriter(): void { observer.writeCommand = ["missing-fixture-command"]; }
+        function fastWriter(): void { observer.writeCommand = ["fast-wpctl", "set-volume"]; }
     }
 }
 """
@@ -61,6 +62,9 @@ if sys.argv[1] == 'set-volume':
 time.sleep(options.get('delay', 0))
 if options.get('fail'): sys.exit(3)
 print(options.get('output', 'Volume: 0.55'))
+"""
+FAST_WRITER = """#!/bin/sh
+printf '["%s", "%s", "%s"]\\n' "$1" "$2" "$3" >> "$CALLS"
 """
 
 
@@ -83,6 +87,8 @@ class OsdObserverTests(unittest.TestCase):
         (bin_dir / "timeout").symlink_to(shutil.which("timeout"))
         (bin_dir / "wpctl").write_text(READER)
         (bin_dir / "wpctl").chmod(0o755)
+        (bin_dir / "fast-wpctl").write_text(FAST_WRITER)
+        (bin_dir / "fast-wpctl").chmod(0o755)
         self.options = root / "read.json"
         self.calls = root / "calls"
         self.calls.write_text("")
@@ -185,6 +191,9 @@ class OsdObserverTests(unittest.TestCase):
 
     def test_burst_counts_every_delta_coalesces_reads_rejects_old_ticket(self):
         self.configure(delay=0.15, output="Volume: 0.60")
+        # Ten Python startups must not consume the production readback deadline.
+        writer = self.call("fixture", "fastWriter")
+        self.assertEqual(writer.returncode, 0, writer.stderr)
         self.call("fixture", "burst", 10)
         state = self.settled()
         self.assertEqual(state["writes"], 10)
@@ -192,6 +201,7 @@ class OsdObserverTests(unittest.TestCase):
         self.assertEqual(state["reading"]["level"], 0.6)
         self.assertEqual(state["attempts"], 1)  # final admission's one fresh read
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        self.assertEqual(sum(call[0] == "get-volume" for call in calls), 1)
         targets = [float(call[2]) for call in calls if call[0] == "set-volume"]
         self.assertEqual([round(value * 100) for value in targets], list(range(51, 61)))
 
