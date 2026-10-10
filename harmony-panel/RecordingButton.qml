@@ -13,8 +13,8 @@ ModuleButton {
     errorText: controller ? controller.errorText : ""
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
-    Accessible.name: "Stop screen recording"
-    Accessible.description: errorText || hint
+    Accessible.name: controller !== null && controller.active === null ? "Recording status unknown" : "Stop screen recording"
+    Accessible.description: controller !== null && controller.active === null ? "" : errorText || hint
     Accessible.onPressAction: root.stop()
     Keys.onSpacePressed: root.stop()
     Keys.onReturnPressed: root.stop()

@@ -523,9 +523,10 @@ indicators change. One root-owned observer checks `pgrep -f '^gpu-screen-recorde
 second, with a two-second query deadline and a four-second outer watchdog.
 The filename marker is not evidence of liveness. Confirmed stopped state hides
 the dot even if an earlier stop action failed; that failure remains logged.
-A failed read after an active reading retains a warning indicator and
-reports unknown state through its accessible description and logs diagnostics;
-unknown state disables stop actions.
+A failed read after an active reading retains a 5px ring with a transparent
+centre and a 1.5px attention border, named "Recording status unknown" with an
+empty accessible description, and logs diagnostics. Unknown state disables
+stop actions; activating the ring does nothing until Capture routing lands.
 The clock hides if adjacent groups would overlap it; the recording indicator
 keeps its corner position rather than disappearing when the bar gets crowded.
 

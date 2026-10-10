@@ -58,7 +58,7 @@ unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
 (`pending: C5.7`), the tray module at the right group's leading end and its
 attention dot (`pending: C5.12a, C5.12c`), the urgent workspace's accessible
 name (`pending: C5.8`), the recording dot reading the attention role and drawing
-a ring while its state is unknown (`partial: C2.5b`), and rules 3a and 3b
+a ring while its state is unknown (`native`), and rules 3a and 3b
 on the bar's glyphs (`pending: C5.13`).
 
 ## Composition rules

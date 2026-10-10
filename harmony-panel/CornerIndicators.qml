@@ -20,6 +20,7 @@ Item {
         {
             name: "panelRecordingIndicator",
             color: Shared.PopupStyle.attention,
+            ring: root.controller !== null && root.controller.active === null,
             active: recordingVisible,
             label: ""
         },
@@ -53,10 +54,9 @@ Item {
         animationsEnabled: root.animationsEnabled
         objectName: "panelRecording"
         controller: root.controller
-        // The passive circle carries paint; uncertainty remains in the hint and
-        // accessible description, with the existing canStop guard authoritative.
+        // Unknown paint and words never grant permission to stop.
         errorText: ""
-        hint: root.controller && root.controller.errorText ? root.controller.errorText : "Screen recording active. Stop recording"
+        hint: root.controller && root.controller.active === null ? "" : root.controller && root.controller.errorText ? root.controller.errorText : "Screen recording active. Stop recording"
         visible: root.recordingVisible
         x: root.hitLeft
         y: (root.height - root.barHeight) / 2
@@ -87,7 +87,9 @@ Item {
                 objectName: indicator.modelData.name
                 anchors.fill: parent
                 radius: 2.5
-                color: indicator.modelData.color
+                color: indicator.modelData.ring === true ? "transparent" : indicator.modelData.color
+                border.width: indicator.modelData.ring === true ? 1.5 : 0
+                border.color: indicator.modelData.color
                 Accessible.role: Accessible.Indicator
                 Accessible.name: indicator.modelData.label
                 Accessible.ignored: indicator.modelData.name === "panelRecordingIndicator"

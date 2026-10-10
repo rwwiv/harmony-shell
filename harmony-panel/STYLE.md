@@ -581,9 +581,11 @@ Status circles use 5px diameter and 2px aligned edge gaps in a 12×12px paint gr
 with 1px padding inside the original fixed 14×14px canvas, retaining its center.
 One is centered; two form a vertical pair; three form an upward triangle
 with recording above DND and Keep awake. The geometry helper supports four in a
-2×2 square, without adding a fourth service. Circles remain round and opaque in
-both corner and icon-weight modes. Each uses the same shadow-only copy as bar
-icons and clock, behind its unlayered opaque fill. Antialiased edges still blend
+2×2 square, without adding a fourth service. Circles remain round in both corner
+and icon-weight modes. Confirmed states have opaque fills; unknown after a
+confirmed recording draws a transparent centre with a 1.5px attention border
+inside the same 5px footprint. Each uses the same shadow-only copy as bar
+icons and clock, behind its unlayered paint. Antialiased edges still blend
 with their background. The canvas occupies existing right padding, nominally 7px
 from the default screen edge, preserving the original center at screen width minus
 14px. The single-dot fill ends 11.5px from that edge; the three-dot fill ends 8px away.
