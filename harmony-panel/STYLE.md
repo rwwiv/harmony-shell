@@ -295,6 +295,11 @@ drive shared `ContentEntrance` paint through `PanelPopupFrame`, suppressed durin
 the native entrance. Inline authentication/confirmation, Session confirmation,
 Reminder confirmation/custom input, and Calendar month/agenda navigation reuse
 the separate 120ms content token (OutCubic). Replacements take effect immediately and restart incoming
+paint in place. Views with Back may set contentTransitionDirection to deeper or
+back before updating their task key: opacity and 4px horizontal travel run over
+100ms OutCubic, mirrored with layout direction. The frame translates incoming
+content, including its header, without changing layout. Reduced motion settles
+opacity to 1 and travel to 0. Replacements retain the existing 120ms opacity-only
 paint; no outgoing content or secrets are retained. Ordinary observation updates
 do not replay task motion. Disclosures retain their separate 180ms InOutCubic reversible
 height/opacity behavior.

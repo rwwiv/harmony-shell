@@ -273,6 +273,14 @@ selected fill and directional reveal; closed controls keep their existing geomet
 
 ### Existing shared primitives
 
+- `ContentEntrance.direction`: replace (default), deeper or back, sampled once
+  on restart. Replace remains a 120ms opacity-only entrance. Depth transitions
+  use 100ms OutCubic and offsetX of +4 or -4, mirrored with LayoutMirroring,
+  settling at 0. PanelPopupFrame reads menu.contentTransitionDirection before
+  its contentTransitionKey and applies offsetX to its incoming content Loader.
+  Reduced motion settles immediately. Consumers set direction in their later
+  view migrations; observations do not restart it.
+
 - `PopupScrollIndicator`: attach as ScrollBar.vertical with required Flickable
   `view`; parent is view.parent, outside a future content fade. Caller owns x, y
   and height. Shared 8px width, 2px padding, 4px thumb, minimumSize 0.1. ContentY

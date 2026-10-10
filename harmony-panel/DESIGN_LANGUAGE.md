@@ -1110,7 +1110,7 @@ invent guarantees the API does not give.
   compositor fade-out would end up in the capture. Session and Reminder fade
   twice today and drop their SurfaceEntrance.
 
-### M5. Motion names its origin `partial: C3.12`
+### M5. Motion names its origin `native`
 
 - *Rule:* when a surface or view has a visible origin, its entrance says where
   it came from: a popover travels `m.travel` from the bar and its children
@@ -1615,7 +1615,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
 | Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `native` |
 | Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `native` |
-| Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `partial: C3.12` |
+| Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `native` |
 
 `PopupNavigation` remains available for independently approved navigation; its
 existence does not authorize restoring desktop settings footers. Style tokens,

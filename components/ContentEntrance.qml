@@ -8,6 +8,9 @@ Item {
     property bool animationsEnabled: true
     property bool active: true
     property var revision: null
+    property string direction: "replace"
+    property string runningDirection: "replace"
+    readonly property real offsetX: runningDirection === "replace" ? 0 : (1 - amount) * Style.popupMotionOffset * (runningDirection === "deeper" ? 1 : -1) * (LayoutMirroring.enabled ? -1 : 1)
     property real amount: 1
     property bool ready: false
     readonly property bool running: fade.running
@@ -18,6 +21,7 @@ Item {
     }
     function restart() {
         fade.stop();
+        runningDirection = direction;
         if (!ready || !active || !animationsEnabled) {
             amount = 1;
             return;
@@ -36,7 +40,7 @@ Item {
         target: root
         property: "amount"
         to: 1
-        duration: Style.contentMotionDuration
+        duration: root.runningDirection === "replace" ? Style.contentMotionDuration : Style.popupMotionDuration
         easing.type: Easing.OutCubic
     }
 }

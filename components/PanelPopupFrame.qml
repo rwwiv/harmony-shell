@@ -182,6 +182,7 @@ PopupSurface {
         objectName: "taskEntrance"
         animationsEnabled: root.animationsEnabled !== false
         active: root.visible && root.enabled && root.contentMotionEnabled
+        direction: root.menu && "contentTransitionDirection" in root.menu ? root.menu.contentTransitionDirection : "replace"
         revision: root.menu && "contentTransitionKey" in root.menu ? root.menu.contentTransitionKey : null
     }
 
@@ -247,6 +248,9 @@ PopupSurface {
         Loader {
             id: content
             opacity: taskEntrance.amount
+            transform: Translate {
+                x: taskEntrance.offsetX
+            }
             x: root.contentPadding - viewport.x - root.feedbackGutter
             width: Math.max(0, root.width - 2 * root.contentPadding + 2 * root.feedbackGutter)
             sourceComponent: root.contentComponent
