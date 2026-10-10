@@ -308,6 +308,14 @@ selected fill and directional reveal; closed controls keep their existing geomet
    `fillOpacity` controls tonal fills, whose keyboard-focus minimum stays 80%.
    Quiet controls use foreground pointer motion and the shared 3% focus token.
   This property does not change size, selection, or disclosure state.
+- `PopupDisclosure`: quiet noun trigger on PopupActionRow, with controlled
+  `expanded`, `heading` (false), `cornerScale`, `iconProfile` and
+  `iconFontFamily`. The label starts at the content edge; paint extends
+  `popupQuietPaintInsetX` into each margin. Content text becomes Heading size
+  and weight when `heading` is true. The existing UtilityIcon swaps up/down
+  immediately, never rotates, and follows the trigger's ink. Accessible checked
+  state follows `expanded`. Pair with ExpandingSection's `focusTarget`; callers
+  own the noun and the expansion request.
 - `PopupTooltip`: item-only Popup with required `target`, `text`, `host` (the
   overlay), `anchorItem` (target), `clampItem` (host), and `placement` (above or
   below). Centres on its anchor with `tooltipGap` 6, flips at the host's shadow
