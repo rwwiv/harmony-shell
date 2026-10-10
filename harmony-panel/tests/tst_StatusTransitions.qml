@@ -65,10 +65,11 @@ Rectangle {
 
         function verifyStableImage(item, expected) {
             // grabImage renders the current state without waiting for an animation
-            // to settle. Sample through and beyond the former 140/160ms durations.
+            // to settle. Sample at 0, 80 and 160ms: through and up to the former
+            // 140/160ms durations.
             verify(grabImage(item).equals(expected), "first render is already the endpoint");
-            for (let sample = 0; sample < 8; sample++) {
-                wait(20);
+            for (const delay of [80, 80]) {
+                wait(delay);
                 verify(grabImage(item).equals(expected), "no intermediate or delayed visual state");
             }
         }

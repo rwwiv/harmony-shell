@@ -401,11 +401,11 @@ TestCase {
     }
     function child(name, parent = panel) {
         // Positioners settle on a rendered frame before pointer hit testing.
-        wait(40);
+        wait(16);
         if (name === "detailsAction") {
             if (!panel.overflow.opened)
                 panel.overflow.clicked();
-            wait(40);
+            wait(16);
             const command = findChild(panel.popupHost, name);
             verify(command !== null, name);
             return command;
