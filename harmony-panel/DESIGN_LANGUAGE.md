@@ -1613,7 +1613,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `partial: C4.14` |
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
-| Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `pending: C3.10` |
+| Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `native` |
 | Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `pending: C3.11` |
 | Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `partial: C3.12` |
 
@@ -1738,7 +1738,7 @@ secondary, failure is the error ink).
   trailing lane, one submenu level at a time, the 360 cap, "No menu items" and
   the error line; the app owns every label. Today the menu is titled with the
   app's status sentence ("Disconnected" for Tailscale).
-- **Focus groups** `pending: C3.10`: when peers of one kind form a set (a real
+- **Focus groups** `native`: when peers of one kind form a set (a real
   grid, app-owned entries, one decision's peer commands, a confirmation's pair),
   the set is one Tab stop with roving focus. Arrows follow the visual layout; in
   a group of two every arrow moves to the other member; peers in unequal groups

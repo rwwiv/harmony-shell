@@ -20,6 +20,7 @@ UtilityIcon 1.0 UtilityIcon.qml
 CustomIcon 1.0 CustomIcon.qml
 GlyphIcon 1.0 GlyphIcon.qml
 PopupSwitch 1.0 PopupSwitch.qml
+PopupFocusGroup 1.0 PopupFocusGroup.qml
 PopupChoice 1.0 PopupChoice.qml
 ChoiceDropdown 1.0 ChoiceDropdown.qml
 PopupChoiceList 1.0 PopupChoiceList.qml

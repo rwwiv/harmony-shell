@@ -273,6 +273,17 @@ selected fill and directional reveal; closed controls keep their existing geomet
 
 ### Existing shared primitives
 
+- `PopupFocusGroup`: attach to ordered `members` (Items), `axis` vertical,
+  horizontal or grid, `columns`, `wrap` (false), and `onlyStop` (false). One peer
+  at `currentIndex` is in the Tab chain; `currentMember` exposes it. Arrows and
+  Home/End move focus without activation, passing keyboard focus reasons.
+  Horizontal/grid directions honor effective LayoutMirroring. Grids never wrap
+  and missing cells do nothing; two-member lists use every arrow. onlyStop walks
+  peers with Tab/Shift+Tab instead of leaving. Invisible/disabled peers are
+  skipped; callers keep Blocked peers enabled when they should remain focusable.
+  `focusMember(index, reason)` preserves caller modality. Member key forwarding
+  and Tab policy are restored when detached; existing forwarding is retained.
+
 UtilityIcon, CustomIcon, GlyphIcon and AudioIcons.js are self-contained shared
 primitives; panel names are compatibility wrappers. Shared QML/JS imports stay
 inside components so panel and launcher symlinked URLs work equally. Utility
