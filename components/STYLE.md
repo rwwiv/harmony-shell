@@ -52,6 +52,19 @@ rule 7 and M11).
 
 ## API
 
+`PanelStyle.js` exposes text jobs: `identitySize` 18, `contentSize` 15,
+`quietSize` 13 and `groupHeadingSize` 13. `groupHeadingWeight` is 600;
+`contentWeight` and `quietWeight` are 400 (Qt 6 numeric weights). Identity,
+Heading and Content use `PopupStyle.foreground`; Quiet uses
+`PopupStyle.secondary`. Legacy `headingSize` retains its popup-header meaning.
+Heading, Content and Quiet differ pairwise in at least two of size, weight and
+ink. Consumers adopt these jobs in their own migration commits.
+
+Spacing relationships are `spaceAttached` 4, `spaceRelated` 8, `spaceGroup` 16
+and `spaceDivided` 16 on each side of a divider. `popupCompactHeaderBodySpacing`,
+`popupActionSpacing` and `popupFooterSpacing` remain deprecated until C4.9
+removes them once unused; existing consumer geometry stays unchanged.
+
 First-build feedback uses `CompactPopupTitle` for quieter desktop identity headers
 and `PopupOverflow` for existing external settings fallbacks. Essential controls
 remain in the body. Accent emphasis defaults on but can be explicitly disabled.

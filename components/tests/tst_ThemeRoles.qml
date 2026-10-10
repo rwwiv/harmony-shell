@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import ".." as Shared
 import "../PopupPalette.js" as Palette
+import "../PanelStyle.js" as Style
 
 TestCase {
     id: fixture
@@ -42,6 +43,50 @@ TestCase {
     function cleanup() {
         Shared.PopupStyle.palette = Palette.defaults();
         Shared.PopupStyle.roundedCorners = true;
+    }
+    function test_text_and_spacing_jobs_match_shared_contract() {
+        compare(Style.identitySize, 18);
+        compare(Style.identitySize, Style.popupCompactHeaderTextSize);
+        compare(Style.contentSize, 15);
+        compare(Style.contentSize, Style.primarySize);
+        compare(Style.quietSize, 13);
+        compare(Style.quietSize, Style.secondarySize);
+        compare(Style.groupHeadingSize, 13);
+        compare(Style.groupHeadingWeight, 600);
+        compare(Style.groupHeadingWeight, Font.DemiBold);
+        compare(Style.contentWeight, 400);
+        compare(Style.quietWeight, 400);
+        compare(Style.contentWeight, Font.Normal);
+        compare(Style.quietWeight, Font.Normal);
+        compare(Style.spaceAttached, 4);
+        compare(Style.spaceRelated, 8);
+        compare(Style.spaceGroup, 16);
+        compare(Style.spaceDivided, 16);
+    }
+    function test_heading_content_and_quiet_differ_by_two_signals() {
+        const roles = [
+            {
+                size: Style.groupHeadingSize,
+                weight: Style.groupHeadingWeight,
+                ink: Shared.PopupStyle.foreground
+            },
+            {
+                size: Style.contentSize,
+                weight: Style.contentWeight,
+                ink: Shared.PopupStyle.foreground
+            },
+            {
+                size: Style.quietSize,
+                weight: Style.quietWeight,
+                ink: Shared.PopupStyle.secondary
+            }
+        ];
+        for (let i = 0; i < roles.length; i++) {
+            for (let j = i + 1; j < roles.length; j++) {
+                const differences = Number(roles[i].size !== roles[j].size) + Number(roles[i].weight !== roles[j].weight) + Number(!Qt.colorEqual(roles[i].ink, roles[j].ink));
+                verify(differences >= 2, "Text roles " + i + " and " + j + " need two signals");
+            }
+        }
     }
     function test_modes_have_neutral_inverse_without_accent() {
         compare(Shared.PopupStyle.accentEnabled, true);

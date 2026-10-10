@@ -892,7 +892,7 @@ invent guarantees the API does not give.
 - *The urgent workspace* `pending: C5.8`: it keeps its amber outline and gains
   ", needs attention" in its accessible name while urgent.
 
-### 11. Text by job `partial: C2.2, C3.6`
+### 11. Text by job `partial: C3.6`
 
 - *Rule:* there are four jobs: Identity, Heading, Content and Quiet. Adjacent
   styles among Heading, Content and Quiet differ in at least two of size, weight
@@ -907,7 +907,7 @@ invent guarantees the API does not give.
   as an item.
 - *Counterexample:* surfaces with a single group (Battery) need no heading.
 
-### 12. Geometry is owned, not written `partial: C2.2, C3.7, C4.5d2`
+### 12. Geometry is owned, not written `partial: C3.7, C4.5d2`
 
 - *Rule:*
   - Controls own their paint-to-hit-area offset, so placing one at a content
@@ -1512,10 +1512,10 @@ them, and the opt-out never touches them.
 
 | Job | Size, weight, ink | Variable | Status |
 | --- | --- | --- | --- |
-| Identity | 18px regular, foreground | `popupCompactHeaderTextSize` (later `identitySize`) | `partial: C2.2` |
-| Heading | 13px, weight 600, foreground | `groupHeadingSize`, `groupHeadingWeight` | `pending: C2.2` |
-| Content | 15px regular, foreground | `primarySize` (later `contentSize`) | `partial: C2.2` |
-| Quiet | 13px regular, secondary | `secondarySize` (later `quietSize`) | `partial: C2.2` |
+| Identity | 18px regular, foreground | `popupCompactHeaderTextSize` (later `identitySize`) | `native` |
+| Heading | 13px, weight 600, foreground | `groupHeadingSize`, `groupHeadingWeight` | `native` |
+| Content | 15px regular, foreground | `primarySize` (later `contentSize`) | `native` |
+| Quiet | 13px regular, secondary | `secondarySize` (later `quietSize`) | `native` |
 
 The Heading weight is a preference the owner may revisit, and its rendering in
 the system font is a native check.
@@ -1524,10 +1524,10 @@ the system font is a native check.
 
 | Relationship | Value | Use | Status |
 | --- | --- | --- | --- |
-| attached | 4 | text that belongs to one control or name, a label over its field, and one subject's reading rows | `pending: C2.2` (`spaceAttached`) |
-| related | 8 | siblings in a group, and revealed content under its trigger | `pending: C2.2` (`spaceRelated`) |
-| group | 16 | between groups, and from header to body | `pending: C2.2` (`spaceGroup`) |
-| divided | 16, rule, 16 | a divider centred in a boundary, replacing the group gap | `pending: C2.2` (`spaceDivided`) |
+| attached | 4 | text that belongs to one control or name, a label over its field, and one subject's reading rows | `native` (`spaceAttached`) |
+| related | 8 | siblings in a group, and revealed content under its trigger | `native` (`spaceRelated`) |
+| group | 16 | between groups, and from header to body | `native` (`spaceGroup`) |
+| divided | 16, rule, 16 | a divider centred in a boundary, replacing the group gap | `native` (`spaceDivided`) |
 
 Labelled controls own their label gap. Session's modal profile may scale these
 values but adds no relationship; Calendar's grid gutters are internal to the
@@ -2002,6 +2002,9 @@ Each stays out until its trigger reopens it.
 ## Owner calls
 
 ### Open
+
+- **Heading style.** Default: 13px at weight 600 in foreground ink, rule 11;
+  the owner has not been asked.
 
 - **The tray's three defaults (call 57).** The owner decided call 57 (decided
   table below); these three stay open to a veto, and no commit waits on them:

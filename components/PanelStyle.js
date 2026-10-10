@@ -60,6 +60,14 @@ var fontFamily = "Dank Mono";
 var headingSize = 16;
 var primarySize = 15;
 var secondarySize = 13;
+// Text jobs; legacy headingSize retains the popup header's meaning.
+var identitySize = 18;
+var contentSize = 15;
+var quietSize = 13;
+var groupHeadingSize = 13;
+var groupHeadingWeight = 600;
+var contentWeight = 400;
+var quietWeight = 400;
 var popupWidth = 360;
 var contentWidth = 328;
 var outerInset = 16;
@@ -67,6 +75,11 @@ var innerInset = 12;
 var spacing = 12;
 var compactSpacing = 8;
 var smallSpacing = 4;
+// Relationships; divided is the gap on each side of the divider.
+var spaceAttached = 4;
+var spaceRelated = 8;
+var spaceGroup = 16;
+var spaceDivided = 16;
 var controlHeight = 40;
 // Reviewed popup roles. Legacy rows and bar/OSD geometry stay independent.
 var popupCommandHeight = 40;
