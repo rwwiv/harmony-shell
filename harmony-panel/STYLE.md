@@ -330,8 +330,8 @@ apply immediately, including during a transition. No motion settings schema is a
 Presence and holds are separate tokens: `pendingDelay` 200ms, `tooltipDelay`
 750ms and `scrollIndicatorHold` 450ms. The motion opt-out never shortens them.
 `tests/test_motion_literals.py` checks top-level panel QML duration literals,
-with exact file/text exceptions for Calendar's scroll indicator until C3.11,
-the legacy tray fixture and the protected OSD's 1200ms hold. It checks neither
+with exact file/text exceptions for the legacy tray fixture and the protected
+OSD's 1200ms hold. It checks neither
 easing curves nor non-motion timers.
 
 Independent Session, Reminder, and Capture surfaces fade in for 100ms after the
@@ -344,7 +344,8 @@ animation. A pending entrance cannot revive a closed surface.
 Calendar selection, known inverse state, and existing selection marks use 120ms
 visual feedback. Partial tray checks stay immediate. Slider pointer colors animate,
 but slider values, thumb positions, readouts, text, and status artwork do not.
-Functional scroll momentum and scrollbar visibility remain independent.
+Functional scroll momentum remains independent; popups use one shared indicator
+with a 450ms hold (`t.scrollHold`), hiding at once without a fade.
 
 ## Feedback and fallbacks
 

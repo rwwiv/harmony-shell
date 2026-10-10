@@ -21,8 +21,61 @@ TestCase {
     }
 
     function init() {
+        failOnWarning(/TypeError|Binding loop/);
         frame.visible = true;
+        frame.loadedContent.implicitHeight = 1600;
         frame.resetScroll();
+        mouseMove(this, 390, 390);
+    }
+
+    function test_indicator_content_write_has_full_ink_and_hold_without_fade() {
+        const viewport = findChild(frame, "popupViewport");
+        const bar = findChild(frame, "popupScrollBar");
+        wait(500);
+        compare(bar.contentItem.opacity, 0);
+        viewport.contentY = 100;
+        compare(bar.contentItem.opacity, 1);
+        compare(bar.parent, viewport.parent);
+        compare(bar.width, 8);
+        compare(bar.padding, 2);
+        compare(bar.contentItem.width, 4);
+        wait(300);
+        compare(bar.contentItem.opacity, 1);
+        viewport.contentY = 101;
+        wait(300);
+        compare(bar.contentItem.opacity, 1);
+        tryCompare(bar.contentItem, "opacity", 0, 250);
+    }
+
+    function test_indicator_hover_and_press_show_on_frame_and_hold_after_leave() {
+        const bar = findChild(frame, "popupScrollBar");
+        wait(500);
+        const y = bar.contentItem.y + bar.contentItem.height / 2;
+        mouseMove(bar, bar.width / 2, y);
+        verify(bar.hovered);
+        compare(bar.contentItem.opacity, 1);
+        wait(500);
+        compare(bar.contentItem.opacity, 1);
+        mousePress(bar, bar.width / 2, y);
+        verify(bar.pressed);
+        compare(bar.contentItem.opacity, 1);
+        compare(bar.contentItem.color, PopupStyle.foreground);
+        mouseRelease(bar, bar.width / 2, y);
+        mouseMove(this, 390, 390);
+        wait(300);
+        compare(bar.contentItem.opacity, 1);
+        tryCompare(bar.contentItem, "opacity", 0, 250);
+    }
+
+    function test_indicator_fitting_content_never_shows() {
+        const bar = findChild(frame, "popupScrollBar");
+        frame.loadedContent.implicitHeight = 100;
+        tryCompare(bar, "size", 1);
+        bar.activity();
+        compare(bar.contentItem.opacity, 0);
+        frame.loadedContent.implicitHeight = 1600;
+        tryVerify(() => bar.size < 1);
+        compare(bar.contentItem.opacity, 0);
     }
 
     function test_shared_controller_reset_and_close_stop_momentum() {

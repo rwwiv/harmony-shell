@@ -301,8 +301,6 @@ Controls.Control {
                         root.forceActiveFocus()
                     boundsBehavior: Flickable.StopAtBounds
                     spacing: 0
-                    onContentYChanged: if (root.visible && contentHeight > height)
-                        agendaScrollActivity.restart()
                     Accessible.name: "Five-day agenda"
                     Accessible.description: root.agendaStatus === "stale" ? "Events offline" : ""
                     readonly property real sectionHeaderHeight: root.agendaRows.some(row => row.dayKey === currentSection && row.event !== null) ? 38 : 36
@@ -378,48 +376,16 @@ Controls.Control {
                         speed: 3.5
                         enabled: root.visible && agenda.contentHeight > agenda.height
                     }
-                    Controls.ScrollBar.vertical: Controls.ScrollBar {
+                    Controls.ScrollBar.vertical: PopupScrollIndicator {
                         id: agendaScrollBar
                         objectName: "calendarAgendaScrollBar"
-                        implicitWidth: Style.scrollBarWidth
+                        view: agenda
+                        x: agenda.x + agenda.width - width
+                        y: agenda.y
+                        height: agenda.height
                         z: 2
-                        hoverEnabled: true
-                        policy: Controls.ScrollBar.AsNeeded
                         onPressedChanged: if (pressed)
                             agendaTouchpad.stop()
-                        // Direct contentY writes do not set Flickable.moving. Keep
-                        // native interaction activation and add actual scroll activity.
-                        contentItem: Rectangle {
-                            implicitWidth: 4
-                            implicitHeight: 40
-                            color: agendaScrollBar.pressed ? Style.foreground : Style.secondary
-                            opacity: 0
-                            states: State {
-                                name: "active"
-                                when: agendaScrollBar.size < 1 && (agendaScrollBar.active || agendaScrollActivity.running)
-                                PropertyChanges {
-                                    agendaScrollBar.contentItem.opacity: 0.75
-                                }
-                            }
-                            transitions: Transition {
-                                from: "active"
-                                SequentialAnimation {
-                                    PauseAnimation {
-                                        duration: 450
-                                    }
-                                    NumberAnimation {
-                                        target: agendaScrollBar.contentItem
-                                        property: "opacity"
-                                        to: 0
-                                        duration: 200
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Timer {
-                        id: agendaScrollActivity
-                        interval: 100
                     }
                     Keys.onPressed: event => {
                         agendaTouchpad.stop();

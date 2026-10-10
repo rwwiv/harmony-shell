@@ -236,25 +236,13 @@ PopupSurface {
                 root.menu.closeDropdown();
         }
         // Keep the clipped viewport and its action labels unobstructed.
-        ScrollBar.vertical: ScrollBar {
+        ScrollBar.vertical: PopupScrollIndicator {
             id: scrollBar
             objectName: "popupScrollBar"
-            visible: viewport.contentHeight > viewport.height
-            parent: root
+            view: viewport
             anchors.top: viewport.top
             x: root.width - root.contentPadding
             anchors.bottom: viewport.bottom
-            implicitWidth: Style.scrollBarWidth
-            padding: 2
-            minimumSize: 0.1
-            contentItem: Rectangle {
-                implicitWidth: 4
-                implicitHeight: 40
-                radius: Style.radius
-                border.width: Style.borderWidth
-                color: scrollBar.pressed ? PopupStyle.foreground : PopupStyle.secondary
-                opacity: scrollBar.active ? 1 : 0
-            }
         }
         Loader {
             id: content

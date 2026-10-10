@@ -1145,7 +1145,7 @@ invent guarantees the API does not give.
 - *Counterexample:* switching modules in an open popover replays the entrance,
   because the new module replaces the old one rather than undoing it.
 
-### M7. Durations come from the role ladder; compositions write none `partial: C3.11`
+### M7. Durations come from the role ladder; compositions write none `native`
 
 - *Rule:* when something animates, it takes its role's token (Tokens). Surfaces
   never write a duration, delay or curve. A package that cannot import the
@@ -1156,8 +1156,8 @@ invent guarantees the API does not give.
   `osdMorphDuration`.
 - *Counterexample:* Voxtype's size change and dot timings are copies, because
   its package may not import panel files; they are listed as `m.shift` and
-  `m.loop`. Calendar's private scrollbar fade and the launcher's local 180 are
-  the remaining literals.
+  `m.loop`. Calendar now uses the shared scroll hold; the launcher's local 180
+  remains independent.
 
 ### M8. Easing by job `native`
 
@@ -1500,7 +1500,7 @@ them, and the opt-out never touches them.
 | --- | --- | --- | --- |
 | `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `native` |
 | `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `native` |
-| `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `partial: C3.11` |
+| `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `native` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | | `pending: C5.2` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
@@ -1614,7 +1614,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `partial: C4.14` |
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
 | Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `native` |
-| Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `pending: C3.11` |
+| Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `native` |
 | Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `partial: C3.12` |
 
 `PopupNavigation` remains available for independently approved navigation; its

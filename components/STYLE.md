@@ -273,6 +273,13 @@ selected fill and directional reveal; closed controls keep their existing geomet
 
 ### Existing shared primitives
 
+- `PopupScrollIndicator`: attach as ScrollBar.vertical with required Flickable
+  `view`; parent is view.parent, outside a future content fade. Caller owns x, y
+  and height. Shared 8px width, 2px padding, 4px thumb, minimumSize 0.1. ContentY
+  writes, hover and presses show full ink immediately while content overflows;
+  450ms after last activity hides it immediately. No fade or motion opt-out hold
+  shortening. Pressed thumb is foreground, otherwise secondary.
+
 - `PopupFocusGroup`: attach to ordered `members` (Items), `axis` vertical,
   horizontal or grid, `columns`, `wrap` (false), and `onlyStop` (false). One peer
   at `currentIndex` is in the Tab chain; `currentMember` exposes it. Arrows and

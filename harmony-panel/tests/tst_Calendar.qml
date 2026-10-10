@@ -346,9 +346,9 @@ TestCase {
                     changedPixels++;
         verify(changedPixels > 20, "Actual thumb pixels must appear and disappear");
 
-        // Interrupted fade restores the thumb, and momentum keeps it visible.
+        // A fresh scroll shows full ink at once, and momentum keeps it visible.
         controller.move(-20);
-        tryVerify(() => bar.contentItem.opacity > 0 && bar.contentItem.opacity < 0.7, 1000);
+        compare(bar.contentItem.opacity, 1);
         controller.move(-20);
         tryVerify(() => bar.contentItem.opacity > 0.7);
         controller.velocity = -150;

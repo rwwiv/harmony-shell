@@ -8,7 +8,6 @@ from pathlib import Path
 PANEL = Path(__file__).resolve().parents[1]
 DURATION = re.compile(r"\bduration:\s*[^\n]*\d")
 ALLOWLIST = {
-    "CalendarMenu.qml": {"duration: 450", "duration: 200"},
     "TrayButton.qml": {"duration: 200"},
     "OsdState.qml": {"property int duration: 1200"},
 }
