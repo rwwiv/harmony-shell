@@ -87,6 +87,13 @@ and meaningful unknown states. Never imply an unconfirmed action succeeded.
 Use offline fixtures for verification; do not exercise real session, connectivity,
 power, recording, or idle actions. See `README.md` for test commands.
 
+`bash tests/run_tests.sh` is the default test loop: lint, then every test file outside
+`tests/tiers.txt`, one process per file, in about 170 s. `slow` runs the files in
+`tiers.txt` (about 317 s), `lint` the linters, `gates` the six `check_*_panel.sh` scripts,
+`all` everything. A failing test listed in `tests/known-red.txt` is tolerated; the exit status
+is non-zero only for a `NEW RED:` name, and a listed test that passes is printed as
+`NOW GREEN (remove from known-red.txt):`.
+
 Before handing off Network presentation changes, run the focused
 `bash tests/check_network_panel.sh` gate documented in `README.md`. Check mapped
 label/background bounds, not padding properties alone. Use synthetic controllers

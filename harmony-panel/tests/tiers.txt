@@ -1,0 +1,33 @@
+# SLOW tier for run_tests.sh: one test file per line, relative to the directory that
+# holds harmony-panel, components and dmenu. Text after # is a comment. Every other
+# tst_*.qml and test_*.py file is in the FAST tier.
+
+# Real-time waits, private quickshell launches or raster renders.
+dmenu/tests/test_touchpad.py                    # 31 wheel and momentum tests with real waits
+dmenu/tests/test_file_search_ui.py              # polls quickshell ipc every 25 ms
+harmony-panel/tests/test_bar_spacing.py         # 27 raster scenarios, one private shell each
+harmony-panel/tests/test_osd_edges.py           # 30 raster renders
+harmony-panel/tests/test_osd_surface.py         # 9 private shells
+harmony-panel/tests/test_popup_animation.py     # 5 private shells
+harmony-panel/tests/test_header_optical.py      # 4 raster renders
+harmony-panel/tests/test_battery_kernel_native.py  # 64 poll cycles
+harmony-panel/tests/test_toggle_monitor.py      # two tests wait the real job and method timeouts
+harmony-panel/tests/test_dictation_native.py    # worker restart waits
+harmony-panel/tests/test_reminder.py            # one test waits the real 5 s service timeout
+harmony-panel/tests/test_dnd_native.py          # real watchdog and reconnect timeouts
+harmony-panel/tests/test_session_entry.py       # real IPC timeouts
+harmony-panel/tests/tst_BluetoothPanel.qml      # settle waits in child()
+harmony-panel/tests/tst_BarIconBounds.qml       # 126 raster ink cases
+harmony-panel/tests/tst_TrayGrid.qml            # 56-click loop
+harmony-panel/tests/tst_StatusTransitions.qml   # image sampling loops
+harmony-panel/tests/tst_Calendar.qml            # real scrollbar fade waits
+
+# Pending deletion or a rewrite on a later branch. Kept here, not dropped, until then.
+harmony-panel/tests/test_dictation_layout.py    # duplicates test_bar_spacing, cut to one scenario
+harmony-panel/tests/test_brightness_control.py  # brightness_control.py is removed upstream
+harmony-panel/tests/test_idle_status.py         # idle_status.py has no caller
+harmony-panel/tests/test_dnd_status.py          # dnd_status.py has no caller
+harmony-panel/tests/tst_Dnd.qml                 # drives DndButton and DndMenu, unused
+harmony-panel/tests/tst_SessionIcon.qml         # SessionIcon is unused
+harmony-panel/tests/tst_BrightnessInteraction.qml  # BrightnessState is removed upstream
+harmony-panel/tests/tst_BrightnessState.qml     # BrightnessState is removed upstream

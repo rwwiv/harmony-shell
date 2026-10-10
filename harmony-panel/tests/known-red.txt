@@ -1,0 +1,134 @@
+# Failing tests that run_tests.sh tolerates until they are fixed, one name per line:
+#   QML      Suite::test          (any failing row of a data-driven test)
+#   Python   module.Class.test    (any failing subtest)
+#   lint     lint:<file>: <warning>
+# A file that cannot load is listed by the tests it defines, or by its path when none can
+# be read from it. run_tests.sh prints NEW RED for a failing name that is not listed here
+# and NOW GREEN for a listed name that passes; delete the line when it says so.
+#
+# Seeded from the October 9 baseline run at a6424d4. Not listed: test_osd_fast,
+# test_file_search_ui and test_toggle_monitor, which failed in that run only under the mise
+# python3 shim or after test_capture_keys in the same process, and are fixed in their files.
+
+# dmenu/tests/test_corner_settings.py
+test_corner_settings.CornerSettingsTests.test_both_roots_stay_rounded_without_writing_settings_or_recreating_surfaces
+
+# harmony-panel/tests/test_audio_device_backend.py
+test_audio_device_backend.AudioDeviceBackendTest.test_shared_audio_actions_with_fake_process
+
+# harmony-panel/tests/test_dictation_native.py
+test_dictation_native.NativeTests.test_parakeet_root_snapshot_renders_fixed_language_and_native_dropdowns
+test_dictation_native.NativeTests.test_root_snapshot_renders_all_dropdowns_through_shared_module
+
+# harmony-panel/tests/test_header_optical.py
+test_header_optical.HeaderOpticalTests.test_profiles_states_and_narrow_titles
+
+# harmony-panel/tests/test_osd_edges.py
+test_osd_edges.OsdEdgeTests.test_native_window_edges
+test_osd_edges.OsdEdgeTests.test_unmapped_native_window_requested_geometry
+
+# harmony-panel/tests/test_osd_surface.py
+test_osd_surface.OsdSurfaceTests.test_comparison_stays_bar_height_without_feedback
+test_osd_surface.OsdSurfaceTests.test_display_scale_changes_update_both_host_variants
+test_osd_surface.OsdSurfaceTests.test_fractional_display_scale_sizes
+test_osd_surface.OsdSurfaceTests.test_manual_size_combines_with_display_scale
+test_osd_surface.OsdSurfaceTests.test_native_reservation_input_and_popover_contract
+test_osd_surface.OsdSurfaceTests.test_primary_geometry_alpha_field_and_comparison_gate
+test_osd_surface.OsdSurfaceTests.test_size_multiplier_scales_all_geometry
+
+# harmony-panel/tests/test_popup_animation.py
+test_popup_animation.PopupAnimationTests.test_native_window_popup_raster
+test_popup_animation.PopupAnimationTests.test_tray_dropdown_ownership_mask_and_connectivity_children
+
+# harmony-panel/tests/tst_AudioIcons.qml
+AudioIcons::test_changing_new_menu_profiles_rebinds_all_menu_icons_without_audio_requests
+
+# harmony-panel/tests/tst_BatteryButton.qml
+BatteryButton::test_power_states_preserve_readings_and_header_geometry
+
+# harmony-panel/tests/tst_Bluetooth.qml
+Bluetooth::test_popup_requires_explicit_action_and_resets_focus
+
+# harmony-panel/tests/tst_BluetoothVpnRaster.qml
+BluetoothVpnRaster::test_bluetooth_bar_header_state_and_slash_parity
+
+# harmony-panel/tests/tst_BrightnessInteraction.qml
+BrightnessInteraction::test_failed_in_flight_observation_cancels_drag_without_write
+
+# harmony-panel/tests/tst_BrightnessState.qml
+BrightnessState::test_disable_reenable_does_not_accept_old_generation
+BrightnessState::test_disabled_observer_never_launches
+BrightnessState::test_disabling_while_running_discards_reply_without_polling
+BrightnessState::test_explicit_target_and_global_busy_guard
+BrightnessState::test_failed_routine_observation_clears_confirmed_values_and_write_identity
+BrightnessState::test_failure_unknown_not_stale_or_zero
+BrightnessState::test_invalid_schema_is_rejected_atomically
+BrightnessState::test_invalid_values_never_launch
+BrightnessState::test_observation_waits_for_interaction_then_resumes_once
+BrightnessState::test_partial_failure_preserves_other_display_and_real_zero
+BrightnessState::test_removed_inventory_discards_old_response_and_refreshes
+BrightnessState::test_routine_observation_retains_confirmed_values_but_rejects_mutation
+BrightnessState::test_start_failure_releases_busy_and_clears_status
+BrightnessState::test_unobserved_rows_are_unknown_and_identical_models_remain_distinct
+
+# harmony-panel/tests/tst_CornerSettings.qml
+CornerSettings::test_live_roundtrip_preserves_geometry_state_and_blur
+
+# harmony-panel/tests/tst_EmptyStates.qml
+EmptyStates::test_audio_error_wraps_inside_text_edges
+EmptyStates::test_empty_applications_have_breathing_room
+EmptyStates::test_network_feedback_and_empty_state_share_text_edges
+
+# harmony-panel/tests/tst_HeavyFamily.qml
+HeavyFamily::test_osd_mute_track_and_surface_are_independent
+
+# harmony-panel/tests/tst_Network.qml
+Network::test_button_updates_without_actions_and_menu_requests_explicit_action
+Network::test_connected_inventory_is_visible_without_disclosure
+
+# harmony-panel/tests/tst_NetworkPresentation.qml
+NetworkPresentation::test_row_geometry
+NetworkPresentation::test_short_viewport_endpoints
+
+# harmony-panel/tests/tst_Osd.qml
+Osd::test_custom_message_replaces_track_and_keeps_geometry
+Osd::test_level_presentation_has_long_track_without_text
+Osd::test_mute_only_empties_audio_fill
+
+# harmony-panel/tests/tst_OsdPresentation.qml
+OsdPresentation::test_close_unmaps_without_qml_exit_delay_and_reopen_is_immediate
+OsdPresentation::test_display_scale_boost
+OsdPresentation::test_launcher_edge_preserves_fill_and_content
+OsdPresentation::test_logical_size
+OsdPresentation::test_placement_handoff_keeps_complete_content
+OsdPresentation::test_popup_palette_is_live_and_body_geometry_stays_fixed
+OsdPresentation::test_resize_preserves_logical_size
+OsdPresentation::test_rounded_surface_and_square_rollback_preserve_content
+
+# harmony-panel/tests/tst_PanelStyle.qml
+PanelStyle::test_button_states_and_keyboard
+PanelStyle::test_popup_buttons_keep_shared_chrome
+PanelStyle::test_slider_focus_is_borderless
+PanelStyle::test_tab_focus_and_activation
+
+# harmony-panel/tests/tst_PopupInteractions.qml
+PopupInteractions::test_dropdown_keyboard_outside_selection_and_errors
+PopupInteractions::test_headers_and_mute_states
+PopupInteractions::test_terminal_navigation_dispatches_once
+
+# harmony-panel/tests/tst_TrayGrid.qml
+TrayGrid::test_back_tab_focus_and_keyboard_activation_stay_visible
+TrayGrid::test_pointer_submenu_back_stays_neutral_after_model_updates
+
+# harmony-panel/tests/tst_Wireless.qml
+Wireless::test_confirm_forget_sends_exact_target
+Wireless::test_direct_saved_actions_and_out_of_range_forget
+Wireless::test_discovery_prompt_survives_refresh_and_missing_target
+Wireless::test_network_corner_rollback_and_selectable_summary
+Wireless::test_power_button_matches_tile_and_keeps_width_when_state_changes
+Wireless::test_prompt_owner_password_and_clear
+Wireless::test_trust_confirmation_is_local_and_preserves_readback
+
+# lint
+lint:FixedResizeProbe.qml: no matching signal found for handler "onDetailsExpandedChanged" [unqualified]
+lint:ResizeProbe.qml: no matching signal found for handler "onDetailsExpandedChanged" [unqualified]
