@@ -299,6 +299,23 @@ Scope {
                 return Math.min(last.width - last.opticalBounds.x - last.opticalBounds.width, Math.max(0, (last.width - last.height) / 2));
             }
             spacing: 0
+            CommandRunner {
+                id: launcherActions
+                operation: "launcher"
+                timeoutSeconds: 10
+            }
+            LauncherButton {
+                objectName: "panelLauncher"
+                animationsEnabled: root.animationsEnabled
+                centerPitch: systemButtons.centerPitch
+                visible: root.services.settings?.snapshot.panel.launcherButton === true
+                anyPopupOpen: root.coordinator.visible
+                errorText: launcherActions.errorText
+                onActionRequested: command => {
+                    root.coordinator.dismiss(root);
+                    launcherActions.run(command);
+                }
+            }
             ControlsButton {
                 id: controlsButton
                 animationsEnabled: root.animationsEnabled

@@ -196,11 +196,11 @@ class SettingsNativeTests(unittest.TestCase):
                 checks = 0
                 default_appearance = None
 
-                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True):
+                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False):
                     nonlocal identity, previous_tick, checks, default_appearance
                     expected = {
                         "dictation": {"enabled": dictation},
-                        "panel": {"edgeInset": snapshot["edgeInset"], "studyLayout": study},
+                        "panel": {"edgeInset": snapshot["edgeInset"], "studyLayout": study, "launcherButton": launcher},
                         "workspaces": {
                             key: snapshot[key] for key in ("animation", "durationMs")
                         },
@@ -357,6 +357,14 @@ class SettingsNativeTests(unittest.TestCase):
                     settings.write_text('{"panel":{"edgeInset":256}}')
                     expect(defaults | {"edgeInset": 256})
                     settings.write_text('{"panel":{}}')
+                    expect(defaults)
+                    for enabled in (True, False, True):
+                        replacement.write_text(json.dumps({"panel": {"launcherButton": enabled}}))
+                        replacement.replace(settings)
+                        expect(defaults, launcher=enabled)
+                    settings.write_text('{"panel":{"launcherButton":"true","edgeInset":42}}')
+                    expect(defaults, "$.panel.launcherButton: expected boolean", launcher=True)
+                    settings.write_text('{}')
                     expect(defaults)
                     palette = json.loads(json.dumps(default_appearance["popup"]))
                     palette["surface"] = {"color": "#102030", "opacity": 0.4}

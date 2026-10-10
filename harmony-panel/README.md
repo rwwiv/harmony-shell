@@ -851,7 +851,8 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
 {
   "panel": {
     "edgeInset": 12,
-    "studyLayout": true
+    "studyLayout": true,
+    "launcherButton": false
   },
   "workspaces": {
     "animation": "fade",
@@ -877,6 +878,12 @@ logical pixels, shared by the left workspace and right controls/tray groups.
 The background and native host remain edge-to-edge; the clock remains screen-centered,
 and popups follow their buttons without an additional inset. Omitted fields use
 the defaults shown above, so `{}` resets all options to defaults.
+
+`panel.launcherButton` is a live boolean, default `false`. When enabled, a
+magnifier named "Launcher" leads the right group's Harmony modules at the
+38px pitch and runs `harmony-launcher`, the same command as Super+Space.
+Existing modules keep their positions. Non-boolean values reject the document.
+Write the key only after this version loads; older versions reject it as unknown.
 
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
 seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings

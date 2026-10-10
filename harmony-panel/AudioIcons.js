@@ -67,22 +67,26 @@ function utility(name, profile) {
     const material = {
         down: 0xf0140,
         up: 0xf0143,
-        check: 0xf012c
+        check: 0xf012c,
+        search: 0xf0349
     };
     const awesome = {
         down: 0xf078,
         up: 0xf077,
-        check: 0xf00c
+        check: 0xf00c,
+        search: 0xf002
     };
     const tabler = {
         down: 0xea5f,
         up: 0xea62,
-        check: 0xea5e
+        check: 0xea5e,
+        search: 0xeb1c
     };
     const symbols = {
         down: 0xe313,
         up: 0xe316,
-        check: 0xe668
+        check: 0xe668,
+        search: 0xe8b6
     };
     const code = (profile === "tabler" ? tabler : profile === "symbols" ? symbols : profile === "fontawesome" ? awesome : material)[name];
     return code ? String.fromCodePoint(code) : "";

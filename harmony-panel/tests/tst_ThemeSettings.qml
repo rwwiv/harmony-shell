@@ -4,6 +4,31 @@ import "../Settings.js" as Settings
 
 TestCase {
     name: "ThemeSettings"
+    function test_launcher_button_defaults_off_and_accepts_only_booleans() {
+        compare(Settings.defaults().panel.launcherButton, false);
+        compare(Settings.parse("{}").snapshot.panel.launcherButton, false);
+        for (const value of [false, true]) {
+            const result = Settings.parse(JSON.stringify({
+                panel: {
+                    launcherButton: value
+                }
+            }));
+            compare(result.error, undefined);
+            compare(result.snapshot.panel.launcherButton, value);
+        }
+        for (const value of ["true", 0, 1, null, [],
+            {}
+        ]) {
+            const result = Settings.parse(JSON.stringify({
+                panel: {
+                    launcherButton: value
+                }
+            }));
+            compare(result.error, "$.panel.launcherButton: expected boolean");
+            compare(result.snapshot, undefined);
+        }
+        compare(Settings.parse('{"panel":{"unknown":true}}').error, "$.panel: unknown key (allowed: edgeInset, studyLayout, launcherButton)");
+    }
     function test_attention_override_round_trips_and_invalid_color_rejects() {
         compare(Settings.defaults().appearance.popup.attention.color, "#F07083");
         const input = {

@@ -55,7 +55,7 @@ The bar's order is the study layout's, selected by `panel.studyLayout` (default
 true); `false` restores the legacy Controls and the five-module bar as a
 rollback until 0.6c retires the key. The owner-approved bar additions are the
 unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
-(`pending: C5.7`), the tray module at the right group's leading end and its
+(`native`), the tray module at the right group's leading end and its
 attention dot (`pending: C5.12a, C5.12c`), the urgent workspace's accessible
 name (`pending: C5.8`), the recording dot reading the attention role and drawing
 a ring while its state is unknown (`native`), and rules 3a and 3b
@@ -976,7 +976,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.5c, C4.5f, C4.6c, C4.18a, C4.18b, C5.5, C5.7, C5.12a`
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.5c, C4.5f, C4.6c, C4.18a, C4.18b, C5.5, C5.12a`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -1556,7 +1556,7 @@ engine can generate that contract without a second parser or daemon. See
 
 Priority, hover, press and the error ink are provisional until the palette
 pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
-`0.6c`), `panel.launcherButton` (`pending: C5.7`), `appearance.trayGlyph`,
+`0.6c`), `panel.launcherButton` (`native`), `appearance.trayGlyph`,
 `"layers"` or `"circle"` (`pending: C5.12a`), `appearance.trayBacking`, `"tile"`
 or `"well"`, default `"tile"` (`pending: C4.5d2b, C5.12a`),
 `appearance.popup.attention.color`

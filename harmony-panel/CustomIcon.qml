@@ -34,7 +34,7 @@ Item {
             joinStyle: ShapePath.RoundJoin
             fillColor: "transparent"
             PathSvg {
-                path: root.kind === "microphone" ? "M 4,8.5 A 4,3.5 0 0 0 12,8.5 M 8,12 V 14 M 6,14 H 10" : root.kind === "up" ? "M 3.5,10 L 8,5.5 L 12.5,10" : root.kind === "down" ? "M 3.5,6 L 8,10.5 L 12.5,6" : root.kind === "check" ? "M 3,8 L 6.5,11.5 L 13,5" : ""
+                path: root.kind === "microphone" ? "M 4,8.5 A 4,3.5 0 0 0 12,8.5 M 8,12 V 14 M 6,14 H 10" : root.kind === "up" ? "M 3.5,10 L 8,5.5 L 12.5,10" : root.kind === "down" ? "M 3.5,6 L 8,10.5 L 12.5,6" : root.kind === "check" ? "M 3,8 L 6.5,11.5 L 13,5" : root.kind === "search" ? "M 1.7,7.3 A 5.6,5.6 0 1 1 12.9,7.3 A 5.6,5.6 0 1 1 1.7,7.3 Z M 14.3,14.3 L 11.262,11.262" : ""
             }
         }
         ShapePath {

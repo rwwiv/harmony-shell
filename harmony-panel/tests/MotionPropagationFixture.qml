@@ -218,7 +218,7 @@ TestCase {
             verify(count >= 10);
             const workspaces = findChild(panel.bar, "panelLeftContent").item;
             compare(workspaces.animationsEnabled, flag);
-            for (const button of row.children.filter(item => "menuComponent" in item)) {
+            for (const button of row.children.filter(item => "menuComponent" in item && item.menuComponent !== null)) {
                 panel.selectedControl = button;
                 tryVerify(() => panel.popup.menu !== null);
                 wait(0);

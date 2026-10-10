@@ -59,6 +59,12 @@ TestCase {
         ClockButton {}
     }
     Component {
+        id: launcherComponent
+        LauncherButton {
+            centerPitch: 38
+        }
+    }
+    Component {
         id: trayComponent
         TrayButton {}
     }
@@ -95,6 +101,10 @@ TestCase {
             {
                 tag: "clock",
                 component: clockComponent
+            },
+            {
+                tag: "launcher",
+                component: launcherComponent
             }
         ];
     }

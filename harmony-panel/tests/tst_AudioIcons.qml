@@ -48,6 +48,13 @@ Rectangle {
     TestCase {
         name: "AudioIcons"
         when: windowShown
+        function test_search_codepoints_cover_every_profile() {
+            for (const profile of ["waybar", "material"])
+                compare(AudioIcons.utility("search", profile), String.fromCodePoint(0xf0349));
+            compare(AudioIcons.utility("search", "fontawesome"), String.fromCodePoint(0xf002));
+            compare(AudioIcons.utility("search", "tabler"), String.fromCodePoint(0xeb1c));
+            compare(AudioIcons.utility("search", "symbols"), String.fromCodePoint(0xe8b6));
+        }
 
         SignalSpy {
             id: muteSpy

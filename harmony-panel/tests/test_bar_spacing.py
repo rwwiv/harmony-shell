@@ -34,6 +34,7 @@ Scope {
     property Component contentComponent: buttons
     QtObject {
         id: serviceData
+        property var settings: ({snapshot: {panel: {launcherButton: false}}})
         property var trayItems: [{id: "fixture", title: "Fixture", icon: "", status: 0}]
         property var clock: ({date: new Date(2026, 8, 30, 12, 34)})
         property var dndState: ({enabled: true, actionBusy: false, errorText: ""})
@@ -83,7 +84,7 @@ Scope {
         interval: 50; running: true
         onTriggered: {
             const row = named(canvas, "panelRightContent").item;
-            const names = ["panelControls", "vpn", "bluetooth", "network", "microphone", "speaker", "battery"];
+            const names = ["panelLauncher", "panelControls", "vpn", "bluetooth", "network", "microphone", "speaker", "battery"];
             row.children.forEach((child, i) => child.objectName = names[i]);
             const modules = {};
             row.children.forEach(child => modules[child.objectName] = child);
@@ -213,6 +214,24 @@ def ink(image, start, end):
 
 
 class BarSpacingTests(unittest.TestCase):
+    def test_launcher_opt_in_preserves_existing_positions_and_clock_clearance(self):
+        off, _ = self.render(width=1536)
+        on, _ = self.render(
+            'serviceData.settings = {snapshot: {panel: {launcherButton: true}}};',
+            width=1536,
+        )
+        self.assertEqual([m["name"] for m in on["modules"]],
+                         ["panelLauncher"] + [m["name"] for m in off["modules"]])
+        self.assertEqual(on["modules"][1:], off["modules"])
+        launcher, controls = on["modules"][:2]
+        self.assertEqual(controls["x"] + controls["iconCenterX"]
+                         - launcher["x"] - launcher["iconCenterX"], 38)
+        clock = on["clock"]
+        self.assertTrue(clock["visible"])
+        self.assertEqual(clock["x"] + clock["width"] / 2, 768)
+        self.assertLessEqual(clock["x"] + clock["width"] + 8, launcher["x"])
+        self.assertEqual(on["corner"], off["corner"])
+
     def test_study_row_reserves_connectivity_and_clock_collision(self):
         for width in (800, 600):
             with self.subTest(width=width):
