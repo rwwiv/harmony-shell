@@ -123,8 +123,15 @@ Reminder and application-owned Tray keep their semantics without invented naviga
 
 Command refusal covers presses beginning while pending; held gestures finish
 normally, and only releases whose presses were refused are swallowed.
+`refusesWhilePending` defaults to true and gates pointer/key refusal and pointer
+feedback suppression. PopupSwitch sets it false: pending retains its own-change
+travel latch, without blocking a second intent or adding Pending accessibility
+text. Its thumb and track travel over 120ms OutCubic for an own press and failure
+return; observations, unknown, disabled and reduced-motion changes jump. A caller
+supplies the shown value and pending, never a self-toggle. The latch clears one
+frame after pending settles; confirmed-only callers still jump on later readback.
 | `PopupSection` | Control with caller-supplied `contentItem`. Owns one inset and a live surface tint independent of list opacity. Never owns services or actions. |
-| `PopupSwitch` | `value` is observed `true`, `false`, or `null`; `clicked()` only requests a change. Same thumb color/shape in both known states. Unknown shows `?`, disabled by default. Callers supply `Accessible.name` and operation gating. No On/Off text or resting hit-area fill. |
+| `PopupSwitch` | `value` is caller-supplied `true`, `false`, or `null`, intent while pending, observed otherwise; `clicked()` only requests a change. Same thumb color/shape in both known states. Unknown shows `?`, disabled by default. Callers supply `Accessible.name` and operation gating. No On/Off text or resting hit-area fill. |
 | `PopupChoice` | ComboBox API plus `popupHost`, `dropdownSurface`, `cornerScale`, and `animationsEnabled`. Optional `flat` (default false), `horizontalAlignment` (default left), and read-only `textColor` support quiet value selectors using the shared pointer/focus treatment. The item-only dropdown uses the shared choice presentation below. Selected fill follows `currentIndex`, independently of native keyboard/hover navigation; native ComboBox owns activation. Used for local draft choices; authoritative device selection keeps its readback-driven wrapper. |
 | `PopupTitle` | `PopupHeader` API with bounded content width and legacy title defaults. Approved desktop identity uses `CompactPopupTitle`. Native artwork stays in its own coordinate system. Consumers can adjust `iconSize` for artwork with different native padding. |
 | `PopupTabBar` / `PopupTab` | Native TabBar/TabButton APIs for peer views. Tabs add `secondaryText`, `label`, `cornerScale`, and `animationsEnabled`. A neutral underline marks selection; only pointer interaction or keyboard focus fills the hit area. Plain labels/status center together. The caller owns stable identity, selection, overflow composition, and all domain effects. |

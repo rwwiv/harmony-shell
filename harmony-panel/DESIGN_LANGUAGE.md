@@ -364,7 +364,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* tray app menus may contain check and radio state, because
   Harmony owns only their container.
 
-### 7. A closed state vocabulary `partial: C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
+### 7. A closed state vocabulary `partial: C4.1a, C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
 
 The UI presents useful state, not a backend health report (`native`). Routine
 observations stay quiet: no loading prose, dimming, flicker or layout shifts.
@@ -403,7 +403,7 @@ invent guarantees the API does not give.
   the chosen row's line reads "Joining…". It becomes Disconnect only once the
   device is connected.
 
-**Value** `partial: C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
+**Value** `partial: C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
 
 - *Rule:* a control shows confirmed state, including Off, and is never dimmed
   except in the unavailable form. The one exception is a two-state control you
@@ -417,7 +417,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Capture's Record is a verb; Stop appears only once recording
   is confirmed.
 
-**Pending** `partial: C3.8, C4.3a`
+**Pending** `partial: C4.3a`
 
 - *Rule:* a request of yours is pending from your press until it settles,
   whether it leaves on that frame or queues.
@@ -1030,7 +1030,7 @@ invent guarantees the API does not give.
   runs. That is action safety owned by the handoff, not motion: nothing
   animates during it, and the opt-out never shortens it.
 
-### M2. Readings jump; your own two-state changes move their indicator `partial: C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
+### M2. Readings jump; your own two-state changes move their indicator `partial: C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
 
 - *Rule:*
   - **Readings jump:** a level, value, slider position, readout, count, text,
@@ -1605,7 +1605,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Value selector | `PopupSelector` on `ChoiceDropdown`, `PopupChoiceList` and `PopupChoiceRow`: one trigger, one keyboard handler | the filled field, the current value kept apart from the highlight, the waiting mark in its caret slot; Space chooses on release with an autorepeat guard | `native` |
 | Disclosure | `PopupDisclosure`, one quiet trigger, and `ExpandingSection` | a chevron that swaps glyph, revealed spacing, focus restore | `native` |
 | Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `native` |
-| Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `partial: C3.8` |
+| Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `native` |
 | Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `partial: C3.9` |
 | Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `native` |
 | Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |

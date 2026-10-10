@@ -10,8 +10,28 @@ PopupCommand {
     readonly property bool known: typeof value === "boolean"
     enabled: known
     flat: true
+    refusesWhilePending: false
     pointerMotion.visualFocus: root.visualFocus
-    // Never self-toggle: position is observed state, clicked only requests a change.
+    // Position is the controller's value: your intent while a request is pending,
+    // otherwise observed state. Never self-toggle; clicked only requests a change.
+    property bool ready: false
+    property bool ownChange: false
+    readonly property bool motionGate: ready && known && enabled && animationsEnabled
+    readonly property bool travelEnabled: motionGate && ownChange
+    Component.onCompleted: ready = true
+    onPressed: ownChange = true
+    onKeyboardActivated: ownChange = true
+    onMotionGateChanged: if (!motionGate) {
+        ownChange = false;
+        trackBlend.complete();
+        thumbTravel.complete();
+        track.color = Qt.binding(() => root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered));
+        thumb.x = Qt.binding(() => root.checked ? track.width - thumb.width - 2 : 2);
+    }
+    FrameAnimation {
+        running: root.ownChange && !root.pending && !root.down
+        onTriggered: root.ownChange = false
+    }
     checked: value === true
     Accessible.checkable: known
     Accessible.checked: checked
@@ -48,7 +68,16 @@ PopupCommand {
             radius: 9 * root.cornerScale
             opacity: root.enabled ? 1 : 0.5
             color: root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered)
+            Behavior on color {
+                enabled: root.travelEnabled
+                ColorAnimation {
+                    id: trackBlend
+                    duration: Style.stateMotionDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
             Rectangle {
+                id: thumb
                 objectName: "switchThumb"
                 x: root.checked ? parent.width - width - 2 : 2
                 anchors.verticalCenter: parent.verticalCenter
@@ -56,6 +85,14 @@ PopupCommand {
                 height: Style.popupThumbHeight
                 radius: Math.min(width, height) / 2 * root.cornerScale
                 color: !root.enabled ? PopupStyle.foreground : root.visualFocus ? PopupStyle.quietHoverText : root.pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+                Behavior on x {
+                    enabled: root.travelEnabled
+                    NumberAnimation {
+                        id: thumbTravel
+                        duration: Style.stateMotionDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
         }
         Text {

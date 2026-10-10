@@ -21,6 +21,18 @@ Item {
         id: spyComponent
         SignalSpy {}
     }
+    Component {
+        id: requestComponent
+        Shared.PopupSwitch {
+            x: 40
+            y: 40
+            value: false
+            onClicked: {
+                pending = true;
+                value = !value;
+            }
+        }
+    }
 
     TestCase {
         name: "PopupSwitch"
@@ -35,6 +47,130 @@ Item {
         function cleanup() {
             Shared.PopupStyle.roundedCorners = true;
             Shared.PopupStyle.palette = Palette.defaults();
+        }
+
+        function test_pending_accepts_pointer_space_and_return_data() {
+            return [
+                {
+                    tag: "pointer",
+                    key: 0
+                },
+                {
+                    tag: "space",
+                    key: Qt.Key_Space
+                },
+                {
+                    tag: "return",
+                    key: Qt.Key_Return
+                }
+            ];
+        }
+
+        function test_pending_accepts_pointer_space_and_return(data) {
+            const control = createTemporaryObject(requestComponent, fixture, {
+                pending: true,
+                animationsEnabled: false
+            });
+            verify(waitForRendering(control));
+            const spy = createTemporaryObject(spyComponent, fixture, {
+                target: control,
+                signalName: "clicked"
+            });
+            control.forceActiveFocus(Qt.TabFocusReason);
+            for (const value of [true, false]) {
+                if (data.key)
+                    keyClick(data.key);
+                else
+                    mouseClick(control, 22, 22);
+                compare(control.value, value);
+                compare(control.Accessible.description, value ? "On" : "Off");
+                compare(control.pointerMotion.interactive, true);
+                compare(findChild(control, "switchThumb").x, value ? 12 : 2);
+            }
+            compare(spy.count, 2);
+        }
+
+        function test_own_press_travels_and_failure_returns() {
+            const control = createTemporaryObject(requestComponent, fixture);
+            verify(waitForRendering(control));
+            const thumb = findChild(control, "switchThumb");
+            const track = findChild(control, "switchTrack");
+            const off = track.color.toString();
+            mouseClick(control, 22, 22);
+            compare(control.value, true);
+            compare(thumb.x, 2);
+            wait(35);
+            verify(thumb.x > 2 && thumb.x < 12);
+            verify(track.color.toString() !== off);
+            verify(track.color !== Shared.PopupStyle.activeBackground);
+            tryCompare(thumb, "x", 12);
+            control.pending = false;
+            control.value = false;
+            compare(thumb.x, 12);
+            wait(35);
+            verify(thumb.x > 2 && thumb.x < 12);
+            tryCompare(thumb, "x", 2);
+            wait(30);
+            control.value = true;
+            compare(thumb.x, 12);
+        }
+
+        function test_second_pending_press_retargets_current_position() {
+            const control = createTemporaryObject(requestComponent, fixture);
+            verify(waitForRendering(control));
+            const thumb = findChild(control, "switchThumb");
+            mouseClick(control, 22, 22);
+            wait(35);
+            const middle = thumb.x;
+            verify(middle > 2 && middle < 12);
+            mouseClick(control, 22, 22);
+            compare(control.value, false);
+            fuzzyCompare(thumb.x, middle, 0.01);
+            wait(25);
+            verify(thumb.x < middle && thumb.x > 2);
+            tryCompare(thumb, "x", 2);
+        }
+
+        function test_observation_unknown_disabled_and_reduced_motion_jump() {
+            const control = createTemporaryObject(requestComponent, fixture);
+            verify(waitForRendering(control));
+            const thumb = findChild(control, "switchThumb");
+            control.value = true;
+            compare(thumb.x, 12);
+            control.value = false;
+            compare(thumb.x, 2);
+            mouseClick(control, 22, 22);
+            wait(25);
+            control.animationsEnabled = false;
+            compare(thumb.x, 12);
+            control.value = false;
+            compare(thumb.x, 2);
+            control.animationsEnabled = true;
+            mouseClick(control, 22, 22);
+            wait(25);
+            control.value = null;
+            verify(!findChild(control, "switchTrack").visible);
+            compare(thumb.x, 2);
+            control.value = true;
+            compare(thumb.x, 12);
+            mouseClick(control, 22, 22);
+            wait(25);
+            control.enabled = false;
+            compare(thumb.x, 2);
+            control.value = true;
+            compare(thumb.x, 12);
+        }
+
+        function test_confirmed_only_caller_clears_latch_before_readback() {
+            const control = createTemporaryObject(switchComponent, fixture, {
+                value: false,
+                animationsEnabled: true
+            });
+            verify(waitForRendering(control));
+            mouseClick(control, 22, 22);
+            wait(40);
+            control.value = true;
+            compare(findChild(control, "switchThumb").x, 12);
         }
 
         function test_default_pills_and_accent_follow_observation_not_requests() {

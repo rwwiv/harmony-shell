@@ -307,6 +307,7 @@ delegates or remote entries are retained for motion. New navigation replaces an
 in-flight transition; source changes, dismissal and animation opt-out settle it.
 
 Focus, disabled state, status readings, errors, and text changes remain immediate.
+A two-state control you flip shows your request at once and carries no waiting mark.
 Commands keep confirmed state while pending, refuse repeat activation without
 dimming, and show their progressive verb after `t.pendingDelay` inside its
 reserved width. Priority has its own paint; Direct and Quiet stay neutral.

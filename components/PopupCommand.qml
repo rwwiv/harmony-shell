@@ -12,6 +12,7 @@ Controls.Button {
     property string tier: flat ? "quiet" : "direct"
     readonly property bool quiet: tier === "quiet"
     property bool pending: false
+    property bool refusesWhilePending: true
     property bool inFlight: pending
     property string pendingText: ""
     readonly property real reservedLabelWidth: Math.max(restMetrics.advanceWidth, pendingMetrics.advanceWidth)
@@ -52,7 +53,7 @@ Controls.Button {
     property var refusedKeys: new Set()
     Keys.onPressed: event => {
         const activationKey = event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
-        if (activationKey && (refusedKeys.has(event.key) || pending && !event.isAutoRepeat)) {
+        if (activationKey && (refusedKeys.has(event.key) || pending && refusesWhilePending && !event.isAutoRepeat)) {
             refusedKeys.add(event.key);
             event.accepted = true;
             return;
@@ -76,7 +77,7 @@ Controls.Button {
     }
     MouseArea {
         anchors.fill: parent
-        enabled: root.pending
+        enabled: root.pending && root.refusesWhilePending
         acceptedButtons: Qt.AllButtons
     }
     PopupPending {
@@ -98,7 +99,7 @@ Controls.Button {
     PointerMotion {
         id: pointerMotion
         animationsEnabled: root.animationsEnabled
-        interactive: root.enabled && !root.pending
+        interactive: root.enabled && !(root.pending && root.refusesWhilePending)
         visualFocus: root.visualFocus || root.checked
         hovered: root.hovered
         pressed: root.down
