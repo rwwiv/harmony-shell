@@ -86,19 +86,24 @@ Item {
             mouseMove(fixture, 390, 150);
             requests.target = slider;
             requests.clear();
-            compare(slider.fillColor, Shared.PopupStyle.activeBackground);
+            compare(slider.fillColor, Shared.PopupStyle.foreground);
             const palette = JSON.parse(JSON.stringify(Palette.defaults()));
             palette.accent.enabled = false;
             Shared.PopupStyle.palette = palette;
-            compare(slider.fillColor, Shared.PopupStyle.controlTrackColor(true, false, false));
+            compare(slider.fillColor, Shared.PopupStyle.foreground);
             compare(slider.handle.color, Shared.PopupStyle.foreground);
             palette.accent.enabled = true;
             palette.accent.color = "#6099C0";
             Shared.PopupStyle.palette = JSON.parse(JSON.stringify(palette));
-            compare(slider.fillColor, Qt.color("#6099C0"));
+            compare(slider.fillColor, Shared.PopupStyle.foreground);
             slider.muted = true;
-            compare(slider.fillColor, Shared.PopupStyle.controlTrackColor(false, false, false));
+            compare(slider.fillColor, Shared.PopupStyle.disabledText);
             compare(slider.handle.color, Shared.PopupStyle.foreground);
+            slider.enabled = false;
+            slider.muted = false;
+            compare(slider.fillColor, Shared.PopupStyle.disabledText);
+            compare(slider.handle.color, Shared.PopupStyle.foreground);
+            slider.enabled = true;
             for (const rounded of [false, true]) {
                 Shared.PopupStyle.roundedCorners = rounded;
                 compare(slider.handle.radius, 7);
@@ -120,6 +125,25 @@ Item {
             compare(slider.background.height, 12);
             verify(!slider.handle.visible);
             compare(slider.value, 0.65);
+            compare(requests.count, 0);
+        }
+
+        function test_unknown_hides_fill_and_thumb_without_changing_value() {
+            const slider = createTemporaryObject(sliderFactory, fixture, {
+                value: 0.65
+            });
+            verify(waitForRendering(slider));
+            const fill = findChild(slider, "sliderFill");
+            requests.target = slider;
+            requests.clear();
+            slider.known = false;
+            verify(!fill.visible);
+            verify(!slider.handle.visible);
+            verify(slider.background.visible);
+            compare(slider.value, 0.65);
+            slider.known = true;
+            verify(fill.visible);
+            verify(slider.handle.visible);
             compare(requests.count, 0);
         }
     }

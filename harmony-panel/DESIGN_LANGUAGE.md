@@ -1606,7 +1606,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Disclosure | `PopupDisclosure`, one quiet trigger, and `ExpandingSection` | a chevron that swaps glyph, revealed spacing, focus restore | `native` |
 | Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `native` |
 | Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `native` |
-| Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `partial: C3.9` |
+| Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `native` |
 | Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `native` |
 | Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |
 | List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
@@ -1766,7 +1766,7 @@ secondary, failure is the error ink).
 
 Each example is the decided composition, tagged with how much of it is native.
 
-**Audio** `partial: C3.9, C4.1a, C4.1b`. Keep the accepted composition: a flat
+**Audio** `partial: C4.1a, C4.1b`. Keep the accepted composition: a flat
 information and control body with no redundant subheading or inner card.
 Header "Volume" with ⋮ holding "Mixer", a handoff that closes the popup. The
 output selector is a filled field labelled "Output device", a request bound to

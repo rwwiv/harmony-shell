@@ -482,10 +482,14 @@ left/right use the shared round-cap outline paths or the selected font profile.
   and exclude that clearance from input masks. Item menus reserve the same
   clearance when clamping to their host.
 - `VolumeSlider`: Basic.Slider API, `appearance` (`square`, `filled`, or `rounded`),
-  `cornerScale`, `foreground`, `muted`, and `animationsEnabled`. Range 0–1, step 0.01; consume `moved()` for requests.
+  `cornerScale`, `foreground`, `muted`, `known` (true), and `animationsEnabled`.
+  Range 0 to 1, step 0.01; consume `moved()` for requests.
   External value updates do not emit interaction requests.
   `rounded` shares the switch's light thumb and neutral live track palette, with
   a neutral filled keyboard cue. Muted thumbs stay light; disabled controls dim.
+  Rounded fill is foreground ink regardless of accent, disabledText when muted
+  or disabled. Track and thumb paint remain independent. Unknown hides fill and
+  thumb without changing value or emitting requests.
   `cornerScale: 0` makes the rounded track and thumb square. Legacy styles remain
   available and the component default stays `square`; Audio opts into `rounded`.
   Only pointer colors animate; value, thumb position, focus, and disabled state

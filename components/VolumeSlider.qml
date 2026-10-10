@@ -8,11 +8,12 @@ Slider {
     property real cornerScale: rounded ? 1 : PopupStyle.continuousCornerScale
     property color foreground: PopupStyle.foreground
     property bool muted: false
+    property bool known: true
     property bool animationsEnabled: true
     readonly property bool filled: appearance === "filled"
     readonly property bool rounded: appearance === "rounded"
     readonly property real thumbWidth: filled ? 0 : rounded ? Style.popupThumbWidth : 12
-    readonly property color fillColor: rounded ? !muted && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(!muted, pressed, hovered) : !enabled ? PopupStyle.disabledText : visualFocus ? PopupStyle.foreground : muted ? PopupStyle.disabledText : pointerMotion.mix(foreground, Qt.lighter(foreground, 1.08), Qt.lighter(foreground, 1.08))
+    readonly property color fillColor: rounded ? muted || !enabled ? PopupStyle.disabledText : PopupStyle.foreground : !enabled ? PopupStyle.disabledText : visualFocus ? PopupStyle.foreground : muted ? PopupStyle.disabledText : pointerMotion.mix(foreground, Qt.lighter(foreground, 1.08), Qt.lighter(foreground, 1.08))
     PointerMotion {
         id: pointerMotion
         animationsEnabled: root.animationsEnabled
@@ -61,6 +62,7 @@ Slider {
 
         Rectangle {
             objectName: "sliderFill"
+            visible: root.known
             radius: parent.radius
             border.width: Style.borderWidth
             width: root.position * parent.width
@@ -75,7 +77,7 @@ Slider {
         y: root.topPadding + (root.availableHeight - height) / 2
         implicitWidth: root.thumbWidth
         implicitHeight: root.rounded ? Style.popupThumbHeight : root.thumbWidth
-        visible: !root.filled
+        visible: root.known && !root.filled
         radius: root.rounded ? Math.min(width, height) / 2 * root.cornerScale : Style.radius
         border.width: Style.borderWidth
         color: root.rounded ? root.foreground : root.fillColor
