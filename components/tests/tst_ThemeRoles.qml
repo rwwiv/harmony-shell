@@ -158,7 +158,7 @@ TestCase {
         compare(detail.background.height, 28);
         compare(detail.background.y, 2);
         compare(detail.background.radius, 14);
-        compare(detail.font.pixelSize, 14);
+        compare(detail.font.pixelSize, 13);
         compare(detail.leftPadding, 10);
         compare(detail.width, detail.label.implicitWidth + 20);
         verify(detail.label.height <= detail.background.height);

@@ -523,7 +523,7 @@ TestCase {
             compare(command.background.height, 28);
             verify(command.background.mapToItem(command, 0, 0).y >= 0);
             verify(command.background.mapToItem(command, 0, command.background.height).y <= command.height);
-            compare(command.font.pixelSize, 14);
+            compare(command.font.pixelSize, 13);
         }
         compare(primary.text, "Disconnect");
         compare(child("bluetoothPrimary-/device/keyboard").text, "Connect");
@@ -926,7 +926,7 @@ TestCase {
         verify(more.mapToItem(panel, more.width, 0).x <= panel.width);
         verify(primary.height >= 24);
         if (!data.enlarged) {
-            compare(primary.font.pixelSize, 14);
+            compare(primary.font.pixelSize, 13);
             verify(primary.height < 40);
         }
         compare(primary.label.mapToItem(primary, 0, 0).x, Style.popupDetailInset);
@@ -1087,7 +1087,7 @@ TestCase {
         compare(pair.label.lineCount, 1);
         compare(pair.label.mapToItem(pair, 0, 0).x, Style.popupDetailInset);
         if (!data.enlarged)
-            compare(pair.font.pixelSize, 14);
+            compare(pair.font.pixelSize, 13);
         mouseMove(suite, suite.width - 1, suite.height - 1);
         wait(20);
         verify(pair.background.color.a > 0);

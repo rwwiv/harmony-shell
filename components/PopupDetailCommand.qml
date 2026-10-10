@@ -6,8 +6,8 @@ PopupCommand {
     minimumTargetHeight: Style.popupDetailTargetHeight
     paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
     paintRadius: Style.popupDetailRadius
-    leftPadding: flat ? 0 : Style.popupDetailInset
-    rightPadding: flat ? 0 : Style.popupDetailInset
+    leftPadding: quiet ? 0 : Style.popupDetailInset
+    rightPadding: quiet ? 0 : Style.popupDetailInset
     topPadding: 4
     bottomPadding: 4
     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding

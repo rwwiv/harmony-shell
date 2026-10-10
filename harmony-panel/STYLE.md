@@ -306,8 +306,10 @@ delegates or remote entries are retained for motion. New navigation replaces an
 in-flight transition; source changes, dismissal and animation opt-out settle it.
 
 Focus, disabled state, status readings, errors, and text changes remain immediate.
-Known inverse On/Off and mute styling transitions quickly without delaying the
-action or its readback. Existing workspace, tray, and disclosure motion stays
+Commands keep confirmed state while pending, refuse repeat activation without
+dimming, and show their progressive verb after `t.pendingDelay` inside its
+reserved width. Priority has its own paint; Direct and Quiet stay neutral.
+Compact command text uses the Quiet size (13px). Existing workspace, tray, and disclosure motion stays
 independent. Native dismissal releases keyboard focus, input masks, and menu
 ownership before its visual fade finishes. Components expose an animation opt-out.
 

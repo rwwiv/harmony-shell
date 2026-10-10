@@ -39,6 +39,13 @@ class PopupAnimationTests(unittest.TestCase):
         ) as directory:
             root = Path(directory)
             shutil.copytree(PANEL / "components", root / "components")
+            icon_directory = root / "harmony-panel"
+            icon_directory.mkdir()
+            # Give the copied hyphenated directory an explicit module name;
+            # Quickshell otherwise infers an invalid name from its path.
+            (icon_directory / "qmldir").write_text("module HarmonyIcons\n")
+            for name in ("UtilityIcon.qml", "AudioIcons.js", "GlyphIcon.qml", "CustomIcon.qml"):
+                shutil.copy2(PANEL / name, icon_directory / name)
             for name in ("PopupCoordinator.qml", "PopupPlacement.js"):
                 shutil.copy2(PANEL / name, root / name)
             if fixture in (

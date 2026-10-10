@@ -9,6 +9,12 @@ Controls.Button {
     property real paintVerticalInset: -1
     property real paintRadius: Style.popupInnerRadius
     property string secondaryText: ""
+    property string tier: flat ? "quiet" : "direct"
+    readonly property bool quiet: tier === "quiet"
+    property bool pending: false
+    property bool inFlight: pending
+    property string pendingText: ""
+    readonly property real reservedLabelWidth: Math.max(restMetrics.advanceWidth, pendingMetrics.advanceWidth)
     property int horizontalAlignment: secondaryText.length ? Text.AlignLeft : Text.AlignHCenter
     property bool animationsEnabled: true
     property bool disclosure: false
@@ -17,23 +23,23 @@ Controls.Button {
     property bool circularHover: false
     property Component trailingComponent: null
     property alias label: label
-    readonly property color textColor: !enabled ? PopupStyle.disabledText : !flat || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+    readonly property color textColor: !enabled ? PopupStyle.disabledText : pending || !quiet || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
     readonly property alias pointerMotion: pointerMotion
     // Navigation reserves divider space before the paint-only inset.
     property real backgroundTopInset: 0
     // Feedback owns breathing room; content padding must not move flat labels.
-    readonly property real paintInsetX: flat ? Math.min(0, Math.min(leftPadding, rightPadding) - Style.popupQuietFeedbackOutset) : 0
-    readonly property real paintInsetY: paintVerticalInset >= 0 ? paintVerticalInset : flat ? Math.min(Style.popupQuietPaintInsetY, Math.max(0, Math.min(topPadding, bottomPadding) - 2)) : 0
+    readonly property real paintInsetX: quiet ? Math.min(0, Math.min(leftPadding, rightPadding) - Style.popupQuietFeedbackOutset) : 0
+    readonly property real paintInsetY: paintVerticalInset >= 0 ? paintVerticalInset : quiet ? Math.min(Style.popupQuietPaintInsetY, Math.max(0, Math.min(topPadding, bottomPadding) - 2)) : 0
     signal keyboardActivated
-    leftPadding: flat ? 0 : Style.popupCommandInset
-    rightPadding: flat ? 0 : Style.popupCommandInset
+    leftPadding: quiet ? 0 : Style.popupCommandInset
+    rightPadding: quiet ? 0 : Style.popupCommandInset
     topPadding: Style.popupCommandVerticalInset
     bottomPadding: Style.popupCommandVerticalInset
-    implicitWidth: 100
+    implicitWidth: pendingText.length ? Math.max(100, reservedLabelWidth + contents.trailingSpace + leftPadding + rightPadding) : 100
     implicitHeight: Math.max(minimumTargetHeight, contentItem.implicitHeight + topPadding + bottomPadding)
     hoverEnabled: true
     font.pixelSize: Style.primarySize
-    Accessible.description: secondaryText
+    Accessible.description: [secondaryText, pending ? pendingText || "Pending" : ""].filter(part => part.length > 0).join(". ")
     Accessible.checkable: disclosure
     Accessible.checked: disclosure ? expanded : checked
     TapHandler {
@@ -42,31 +48,62 @@ Controls.Button {
         onPressedChanged: if (pressed && root.enabled)
             root.focusReason = Qt.MouseFocusReason
     }
-    Keys.onReturnPressed: event => {
-        event.accepted = true;
-        if (!event.isAutoRepeat && enabled) {
-            keyboardActivated();
-            clicked();
+    Keys.priority: Keys.BeforeItem
+    property var refusedKeys: new Set()
+    Keys.onPressed: event => {
+        const activationKey = event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+        if (activationKey && (refusedKeys.has(event.key) || pending && !event.isAutoRepeat)) {
+            refusedKeys.add(event.key);
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            event.accepted = true;
+            if (!event.isAutoRepeat && enabled) {
+                keyboardActivated();
+                clicked();
+            }
+        } else {
+            event.accepted = false;
         }
     }
-    Keys.onEnterPressed: event => {
-        event.accepted = true;
-        if (!event.isAutoRepeat && enabled) {
-            keyboardActivated();
-            clicked();
-        }
+    Keys.onReleased: event => {
+        event.accepted = refusedKeys.has(event.key);
+        if (!event.isAutoRepeat)
+            refusedKeys.delete(event.key);
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.pending
+        acceptedButtons: Qt.AllButtons
+    }
+    PopupPending {
+        id: pendingHelper
+        animationsEnabled: root.animationsEnabled
+        pending: root.pending
+        inFlight: root.inFlight
+    }
+    TextMetrics {
+        id: restMetrics
+        font: root.font
+        text: root.text
+    }
+    TextMetrics {
+        id: pendingMetrics
+        font: root.font
+        text: root.pendingText
     }
     PointerMotion {
         id: pointerMotion
         animationsEnabled: root.animationsEnabled
-        interactive: root.enabled
+        interactive: root.enabled && !root.pending
         visualFocus: root.visualFocus || root.checked
         hovered: root.hovered
         pressed: root.down
     }
     background: QuietHighlight {
         objectName: "actionBackground"
-        quietFeedback: root.flat && root.enabled && !root.checked && root.visualFocus
+        quietFeedback: root.quiet && root.enabled && !root.pending && !root.checked && root.visualFocus
         blurClearance: Math.min(Math.abs(root.paintInsetX), root.paintInsetY)
         x: root.circularHover ? (root.width - width) / 2 : root.paintInsetX
         y: root.circularHover ? (root.height - height) / 2 : root.backgroundTopInset + root.paintInsetY
@@ -75,7 +112,7 @@ Controls.Button {
         border.width: root.enabled && root.visualFocus ? 1 : 0
         border.color: PopupStyle.foreground
         radius: root.circularHover ? width / 2 : root.paintRadius * root.cornerScale
-        color: root.flat && !root.enabled ? "transparent" : root.flat && !root.checked ? (root.visualFocus ? PopupStyle.quietFocus : pointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)) : !root.enabled || root.visualFocus || root.checked ? PopupStyle.buttonColor(root.enabled, root.down, root.visualFocus || root.checked, root.hovered, root.visualFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity) : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+        color: root.pending ? (root.quiet && !root.checked ? "transparent" : root.tier === "priority" ? PopupStyle.translucent(PopupStyle.priorityFill, PopupStyle.buttonFillOpacity) : PopupStyle.buttonColor(root.enabled, false, root.checked, false, PopupStyle.buttonFillOpacity)) : root.tier === "priority" ? (root.enabled ? PopupStyle.translucent(pointerMotion.mix(PopupStyle.priorityFill, PopupStyle.priorityHover, PopupStyle.priorityPressed), PopupStyle.buttonFillOpacity) : PopupStyle.disabledFill) : root.quiet && !root.enabled ? "transparent" : root.quiet && !root.checked ? (root.visualFocus ? PopupStyle.quietFocus : pointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)) : !root.enabled || root.visualFocus || root.checked ? PopupStyle.buttonColor(root.enabled, root.down, root.visualFocus || root.checked, root.hovered, root.visualFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity) : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
     }
     contentItem: Item {
         id: contents
@@ -88,7 +125,7 @@ Controls.Button {
             id: textBlock
             objectName: "actionTextBlock"
             anchors.verticalCenter: parent.verticalCenter
-            readonly property real naturalWidth: Math.max(label.implicitWidth, secondaryLabel.visible ? secondaryLabel.implicitWidth : 0)
+            readonly property real naturalWidth: Math.max(label.implicitWidth, root.pendingText.length ? root.reservedLabelWidth : 0, secondaryLabel.visible ? secondaryLabel.implicitWidth : 0)
             width: contents.centeredGroup ? Math.min(naturalWidth, contents.textWidth) : contents.textWidth
             x: contents.centeredGroup ? (parent.width - width - contents.trailingSpace) / 2 : 0
             spacing: 3
@@ -96,7 +133,7 @@ Controls.Button {
                 id: label
                 objectName: "actionLabel"
                 width: parent.width
-                text: root.text
+                text: pendingHelper.marked && root.pendingText.length ? root.pendingText : root.text
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 horizontalAlignment: root.horizontalAlignment

@@ -118,5 +118,182 @@ Controls.Control {
             verify(left >= 0);
             verify(right <= command.width);
         }
+
+        function test_tier_defaults_and_explicit_override() {
+            compare(command.tier, "direct");
+            command.flat = true;
+            compare(command.tier, "quiet");
+            command.tier = "direct";
+            compare(command.leftPadding, 12);
+            compare(command.rightPadding, 12);
+            compare(command.background.color, Shared.PopupStyle.buttonFill);
+            command.flat = false;
+            command.tier = "quiet";
+            compare(command.leftPadding, 0);
+            compare(command.rightPadding, 0);
+            compare(command.background.color.a, 0);
+        }
+
+        function test_priority_uses_its_roles_with_accent_on_and_off_data() {
+            return [
+                {
+                    tag: "accent",
+                    accent: true
+                },
+                {
+                    tag: "neutral",
+                    accent: false
+                }
+            ];
+        }
+
+        function test_priority_uses_its_roles_with_accent_on_and_off(data) {
+            const palette = Palette.defaults();
+            palette.accent.enabled = data.accent;
+            Shared.PopupStyle.palette = palette;
+            command.tier = "priority";
+            compare(command.background.color, Shared.PopupStyle.priorityFill);
+            verify(command.background.color !== Shared.PopupStyle.activeBackground);
+            mouseMove(command, command.width / 2, command.height / 2);
+            compare(command.background.color, Shared.PopupStyle.priorityHover);
+            mousePress(command, command.width / 2, command.height / 2);
+            compare(command.background.color, Shared.PopupStyle.priorityPressed);
+            mouseRelease(command, command.width / 2, command.height / 2);
+            compare(activated.count, 1);
+        }
+
+        function test_pending_refuses_pointer_and_keys_without_disabling_data() {
+            return [
+                {
+                    tag: "direct",
+                    tier: "direct"
+                },
+                {
+                    tag: "quiet",
+                    tier: "quiet"
+                },
+                {
+                    tag: "priority",
+                    tier: "priority"
+                }
+            ];
+        }
+
+        function test_pending_refuses_pointer_and_keys_without_disabling(data) {
+            command.tier = data.tier;
+            command.text = "Connect";
+            command.pendingText = "Connecting…";
+            const rest = command.background.color;
+            const width = command.implicitWidth;
+            const contentWidth = command.contentItem.implicitWidth;
+            command.pending = true;
+            verify(command.enabled);
+            compare(command.Accessible.description, "Connecting…");
+            compare(command.label.text, "Connect");
+            mouseClick(command, command.width / 2, command.height / 2);
+            mouseClick(command, command.width / 2, command.height / 2, Qt.RightButton);
+            command.forceActiveFocus(Qt.TabFocusReason);
+            verify(command.visualFocus);
+            for (const key of [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter])
+                keyClick(key);
+            compare(activated.count, 0);
+            compare(command.background.color, rest);
+            compare(command.textColor, Shared.PopupStyle.foreground);
+            verify(!command.down);
+            wait(150);
+            compare(command.label.text, "Connect");
+            tryCompare(command.label, "text", "Connecting…", 100);
+            compare(command.implicitWidth, width);
+            compare(command.contentItem.implicitWidth, contentWidth);
+            command.pending = false;
+            compare(command.label.text, "Connect");
+            compare(command.Accessible.description, "");
+            keyClick(Qt.Key_Return);
+            compare(activated.count, 1);
+        }
+
+        function test_pending_tab_stop_fast_settle_and_queued_delay() {
+            command.text = "Connect";
+            command.pendingText = "Connecting…";
+            command.pending = true;
+            keyClick(Qt.Key_Tab);
+            verify(command.activeFocus);
+            wait(80);
+            command.pending = false;
+            compare(command.label.text, "Connect");
+            command.inFlight = false;
+            command.pending = true;
+            wait(300);
+            compare(command.label.text, "Connect");
+            command.inFlight = true;
+            tryCompare(command.label, "text", "Connecting…", 300);
+            command.pendingText = "";
+            compare(command.Accessible.description, "Pending");
+            compare(command.label.text, "Connect");
+        }
+
+        function test_pending_arriving_during_press_keeps_activation_data() {
+            return [
+                {
+                    tag: "pointer",
+                    pointer: true
+                },
+                {
+                    tag: "space",
+                    pointer: false
+                }
+            ];
+        }
+
+        function test_pending_arriving_during_press_keeps_activation(data) {
+            command.forceActiveFocus(Qt.TabFocusReason);
+            if (data.pointer)
+                mousePress(command);
+            else
+                keyPress(Qt.Key_Space);
+            verify(command.down);
+            command.pending = true;
+            if (data.pointer)
+                mouseRelease(command);
+            else
+                keyRelease(Qt.Key_Space);
+            compare(activated.count, 1);
+            verify(!command.down);
+        }
+
+        function test_press_beginning_pending_is_refused_data() {
+            return test_pending_arriving_during_press_keeps_activation_data();
+        }
+
+        function test_press_beginning_pending_is_refused(data) {
+            command.forceActiveFocus(Qt.TabFocusReason);
+            command.pending = true;
+            if (data.pointer)
+                mousePress(command);
+            else
+                keyPress(Qt.Key_Space);
+            verify(!command.down);
+            if (data.pointer)
+                mouseRelease(command);
+            else
+                keyRelease(Qt.Key_Space);
+            compare(activated.count, 0);
+            verify(!command.down);
+        }
+
+        function test_refused_key_release_stays_refused_after_pending_settles() {
+            command.forceActiveFocus(Qt.TabFocusReason);
+            for (const key of [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter]) {
+                command.pending = true;
+                keyPress(key);
+                command.pending = false;
+                keyRelease(key);
+                compare(activated.count, 0);
+                verify(!command.down);
+                verify(!command.refusedKeys.has(key));
+            }
+            keyClick(Qt.Key_Space);
+            compare(activated.count, 1);
+        }
     }
 }

@@ -154,7 +154,7 @@ on the bar's glyphs (`pending: C5.13`).
   domain's general tool, yet it stays visible, because editing events is the
   next step.
 
-### 3. Three command tiers, the quiet icon, and ⋮ `partial: C3.6, C3.7`
+### 3. Three command tiers, the quiet icon, and ⋮ `partial: C3.7`
 
 - *Rule:*
   - **Priority:** the one commit of a task surface, at most one per view, with
@@ -760,7 +760,7 @@ invent guarantees the API does not give.
 - *Counterexample:* " · Offline" on every Calendar day heading restates the
   header's status, so it goes.
 
-### 8. Feedback never moves the next target `partial: C3.6, C4.2l, C4.7a, C4.12a, C4.17b`
+### 8. Feedback never moves the next target `partial: C4.2l, C4.7a, C4.12a, C4.17b`
 
 - *Rule:*
   - A control reserves its widest state label.
@@ -892,7 +892,7 @@ invent guarantees the API does not give.
 - *The urgent workspace* `native`: it keeps its amber outline and gains
   ", needs attention" in its accessible name while urgent.
 
-### 11. Text by job `partial: C3.6`
+### 11. Text by job `native`
 
 - *Rule:* there are four jobs: Identity, Heading, Content and Quiet. Adjacent
   styles among Heading, Content and Quiet differ in at least two of size, weight
@@ -1209,7 +1209,7 @@ invent guarantees the API does not give.
   in, yet it jumps, because it is feedback, not space you opened. Network's
   overview has no freeze, a stated limit.
 
-### M11. Waiting is static, and only a request with no optimistic form shows it `partial: C3.6`
+### M11. Waiting is static, and only a request with no optimistic form shows it `native`
 
 - *Rule:* a two-state control you flip carries no waiting mark. Otherwise the
   control is pending from your press: it refuses a second press, reports
@@ -1604,7 +1604,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Header | `CompactPopupTitle`, `PopupHeader` | slots, title-text edge, the trailing cluster, status wrap; variants identity, status-led, navigator, none | `partial: C3.3` |
 | Value selector | `PopupSelector` on `ChoiceDropdown`, `PopupChoiceList` and `PopupChoiceRow`: one trigger, one keyboard handler | the filled field, the current value kept apart from the highlight, the waiting mark in its caret slot; Space chooses on release with an autorepeat guard | `native` |
 | Disclosure | `PopupDisclosure`, one quiet trigger, and `ExpandingSection` | a chevron that swaps glyph, revealed spacing, focus restore | `native` |
-| Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `partial: C3.6` |
+| Command | `PopupCommand`, `PopupDetailCommand` | metrics, one label size per size, tier paint; tiers Priority, Direct, Quiet; sizes ordinary and compact | `native` |
 | Switch | `PopupSwitch` | true, false and unknown (unknown refuses presses); the controller's value; travel on your press and on a failure's return | `partial: C3.8` |
 | Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `partial: C3.9` |
 | Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `partial: C3.7` |
