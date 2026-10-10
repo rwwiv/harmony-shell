@@ -364,7 +364,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* tray app menus may contain check and radio state, because
   Harmony owns only their container.
 
-### 7. A closed state vocabulary `partial: C3.1, C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
+### 7. A closed state vocabulary `partial: C3.8, C4.1a, C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
 
 The UI presents useful state, not a backend health report (`native`). Routine
 observations stay quiet: no loading prose, dimming, flicker or layout shifts.
@@ -417,7 +417,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Capture's Record is a verb; Stop appears only once recording
   is confirmed.
 
-**Pending** `pending: C3.1, C3.8, C4.3a`
+**Pending** `partial: C3.8, C4.3a`
 
 - *Rule:* a request of yours is pending from your press until it settles,
   whether it leaves on that frame or queues.
@@ -562,7 +562,7 @@ invent guarantees the API does not give.
   never travels back. This is an owner-accepted exception, not the optimistic
   rule.
 
-**Blocked** `partial: C3.1`
+**Blocked** `native`
 
 - *Rule:* a Blocked control is dimmed, with its reason nearby, only while
   another operation holds the service or a request of yours decides what the
@@ -1209,7 +1209,7 @@ invent guarantees the API does not give.
   in, yet it jumps, because it is feedback, not space you opened. Network's
   overview has no freeze, a stated limit.
 
-### M11. Waiting is static, and only a request with no optimistic form shows it `pending: C3.1, C3.5, C3.6`
+### M11. Waiting is static, and only a request with no optimistic form shows it `partial: C3.5, C3.6`
 
 - *Rule:* a two-state control you flip carries no waiting mark. Otherwise the
   control is pending from your press: it refuses a second press, reports
@@ -1498,7 +1498,7 @@ them, and the opt-out never touches them.
 
 | Name | Value | Variable | Status |
 | --- | --- | --- | --- |
-| `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `partial: C3.1` |
+| `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `native` |
 | `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `partial: C3.2` |
 | `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `partial: C3.11` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
@@ -1612,7 +1612,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
 | Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `partial: C4.14` |
-| Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `pending: C3.1` |
+| Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
 | Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `pending: C3.10` |
 | Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `pending: C3.11` |
 | Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `partial: C3.12` |

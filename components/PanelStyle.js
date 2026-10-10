@@ -54,6 +54,8 @@ var settleMotionDuration = 180; // m.settle
 // Voxtype's standalone HarmonyStrip.qml keeps synchronized m.shift and m.loop copies.
 // Timing that is not motion (presence and holds); the opt-out never shortens it.
 var pendingDelay = 200; // t.pendingDelay
+var waitingDotSize = 2.4;
+var waitingDotGap = 2.4;
 var tooltipDelay = 750; // t.tooltip
 var scrollIndicatorHold = 450; // t.scrollHold
 var fontFamily = "Dank Mono";

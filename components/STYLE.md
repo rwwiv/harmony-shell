@@ -308,6 +308,14 @@ selected fill and directional reveal; closed controls keep their existing geomet
    `fillOpacity` controls tonal fills, whose keyboard-focus minimum stays 80%.
    Quiet controls use foreground pointer motion and the shared 3% focus token.
   This property does not change size, selection, or disclosure state.
+- `PopupPending`: nonvisual request timing with `pending` (false), `inFlight`
+  (bound to `pending` by default), and read-only `marked`. The mark appears after
+  `pendingDelay` from dispatch, never while queued, and clears on settlement.
+  `animationsEnabled` does not affect this functional delay. Callers own input
+  refusal and accessible pending text from the press frame.
+- `PopupWaitingMark`: three static equal circles in the required `color`, centred
+  on both axes. `dotSize` and `gap` default to `waitingDotSize` and
+  `waitingDotGap` (2.4 each). The owner supplies its slot and visibility.
 - `ExpandingSection`: persistent default child content in a Column, `expanded`
   (false), `animationsEnabled` (true), `focusTarget`, and `spacing` (0).
   Read-only `contentHeight` and `animating` expose measurement and settled state.
