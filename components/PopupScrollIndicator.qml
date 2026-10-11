@@ -13,6 +13,7 @@ Controls.ScrollBar {
     minimumSize: 0.1
     hoverEnabled: true
     policy: Controls.ScrollBar.AsNeeded
+    visible: size < 1
 
     function activity() {
         held = size < 1;

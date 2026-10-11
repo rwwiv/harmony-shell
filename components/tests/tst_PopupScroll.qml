@@ -71,10 +71,12 @@ TestCase {
         const bar = findChild(frame, "popupScrollBar");
         frame.loadedContent.implicitHeight = 100;
         tryCompare(bar, "size", 1);
+        compare(bar.visible, false);
         bar.activity();
         compare(bar.contentItem.opacity, 0);
         frame.loadedContent.implicitHeight = 1600;
         tryVerify(() => bar.size < 1);
+        compare(bar.visible, true);
         compare(bar.contentItem.opacity, 0);
     }
 
