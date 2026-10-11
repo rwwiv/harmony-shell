@@ -70,6 +70,7 @@ TestCase {
         compare(Style.pendingDelay, 200);
         compare(Style.tooltipDelay, 750);
         compare(Style.scrollIndicatorHold, 450);
+        compare(Style.scrollEdgeFadeSize, 16);
     }
 
     function test_pointer_palette_updates_during_motion_and_live_disable_settles() {

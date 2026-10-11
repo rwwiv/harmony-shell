@@ -315,6 +315,7 @@ cause directories to be indexed.
   translucent surface unchanged. At the start/end, the corresponding edge stays
   unfaded. Set `listEdgeFade: false` in `Picker.qml` to disable it; software-only
   rendering falls back to clipping. Fade size lives in `PickerStyle.qml`.
+  The mask lives in `components/ListEdgeFade.qml`; the launcher's file is a compatibility wrapper.
 - Palette read on resident startup (or each stdin picker invocation) from `~/.config/harmony/current/theme/walker.css`.
   If unavailable or unsupported, defaults are used with a stderr warning.
 - Application icon theme comes from Harmony's `icons.theme`, passed only to

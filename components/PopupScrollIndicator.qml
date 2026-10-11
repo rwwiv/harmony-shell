@@ -8,6 +8,9 @@ Controls.ScrollBar {
     property bool held: false
     readonly property bool shown: size < 1 && (held || hovered || pressed)
     parent: view.parent
+    anchors.top: view.top
+    anchors.bottom: view.bottom
+    x: view.x + view.width - width
     implicitWidth: Style.scrollBarWidth
     padding: 2
     minimumSize: 0.1

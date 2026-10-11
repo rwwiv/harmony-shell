@@ -82,10 +82,11 @@ PopupSurface {
                 const top = bounds.y;
                 const bottom = top + bounds.height;
                 let delta = 0;
-                if (top < 0 || bounds.height > view.height)
-                    delta = top;
-                else if (bottom > view.height)
-                    delta = bottom - view.height;
+                const inset = view === viewport ? viewportFade.revealInset : 0;
+                if (top < inset || bounds.height > view.height - 2 * inset)
+                    delta = top - inset;
+                else if (bottom > view.height - inset)
+                    delta = bottom - (view.height - inset);
                 const minimum = view.originY - view.topMargin;
                 const maximum = Math.max(minimum, view.originY + view.contentHeight - view.height + view.bottomMargin);
                 const position = Math.max(minimum, Math.min(maximum, view.contentY + delta));
@@ -209,6 +210,11 @@ PopupSurface {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
+        PopupEdgeFade {
+            id: viewportFade
+            objectName: "viewportFade"
+            view: viewport
+        }
         // Unlike ListView, a plain Flickable has no angle-wheel handling.
         // Pixel gestures remain owned by the shared touchpad controller.
         WheelHandler {

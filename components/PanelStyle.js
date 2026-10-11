@@ -191,6 +191,9 @@ var focusRingOffset = 2;
 var focusRingInset = 1;
 var disabledFill = buttonColor(false, false, false, false, buttonFillOpacity);
 var scrollBarWidth = 8;
+// Scroll-edge ramp. 16 keeps the centre line of the shortest scrolling row (36)
+// clear of it; the launcher keeps its own 20 in dmenu/PickerStyle.qml (rule 16).
+var scrollEdgeFadeSize = 16;
 // Item-only choice menus share a bounded three-row viewport.
 var popupChoiceRowHeight = 36;
 var popupChoiceVisibleRows = 3;

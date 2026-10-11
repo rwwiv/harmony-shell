@@ -10,6 +10,9 @@ ListView {
     property int choiceCount: count
     implicitHeight: Math.min(choiceCount, Style.popupChoiceVisibleRows) * Style.popupChoiceRowHeight
     clip: true
+    PopupEdgeFade {
+        view: root
+    }
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: 0
     HoverHandler {
@@ -21,5 +24,7 @@ ListView {
             lastPosition = point.scenePosition;
         }
     }
-    Controls.ScrollBar.vertical: Controls.ScrollBar {}
+    Controls.ScrollBar.vertical: PopupScrollIndicator {
+        view: root
+    }
 }

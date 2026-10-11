@@ -251,10 +251,17 @@ not in each domain wrapper:
 - `PopupChoiceList`: ListView API (`model`, `delegate`, `currentIndex`, scrolling).
   `choiceCount` defaults to `count`; bind the owning inventory count for immediate
   geometry or when a ComboBox detaches its delegate model while closed. Owns clipping,
-  stop-at-bounds, scrollbar and the three-row/108px viewport cap. `keyboardMode`
+  stop-at-bounds, edge fade, sibling scroll indicator and the three-row/108px viewport cap. `keyboardMode`
   defaults false and clears on actual pointer motion, not stationary hit-testing.
   The caller sets it on keyboard navigation and opening. No activation handler or
   model adaptation is installed.
+- `PopupEdgeFade`: nonvisual child of a Flickable with required `view`, `fadeSize`
+  (16) and `enabled` (true). Its overflow and edge flags include origin and margins.
+  `active` allocates a layer only for overflow under a non-software renderer;
+  `revealInset` is the active ramp size, otherwise zero. Nested clips fade
+  independently. The frame keeps keyboard focus clear of its ramp, clamped at
+  scroll ends. `ListEdgeFade` supplies the shared mask; the launcher retains 20.
+  Indicators sit outside the faded layer, parented to the region's parent.
 - `PopupChoiceRow`: `PopupActionRow` API plus live `cornerScale`. A 36px grouped,
   non-focusable AbstractButton with elided plain text, full accessible name and a
     persistent configured selected tint and a right-side checkmark.

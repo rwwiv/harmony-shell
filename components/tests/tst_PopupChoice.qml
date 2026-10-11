@@ -36,6 +36,21 @@ TestCase {
         activated.target = item;
         return item;
     }
+
+    function test_long_choice_list_fades_only_bottom_at_start() {
+        const item = choice({
+            model: ["One", "Two", "Three", "Four", "Five"]
+        });
+        item.popup.open();
+        tryCompare(item.popup, "opened", true);
+        const list = item.popup.list;
+        tryVerify(() => list.layer.enabled);
+        tryVerify(() => findChild(list.parent, "popupEdgeFadeEffect") !== null);
+        const fade = findChild(list.parent, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        compare(fade.fadeTop, false);
+        compare(fade.fadeBottom, true);
+    }
     function open(item) {
         item.popup.open();
         tryCompare(item.popup, "opened", true);

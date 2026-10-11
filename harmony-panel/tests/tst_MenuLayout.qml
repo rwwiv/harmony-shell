@@ -515,12 +515,18 @@ Item {
             verify(waitForRendering(frame));
             verify(viewport.clip);
             verify(viewport.contentHeight > viewport.height);
+            const fade = findChild(frame, "popupEdgeFadeEffect");
+            verify(fade !== null);
+            compare(viewport.layer.enabled, true);
+            compare(fade.fadeTop, false);
+            compare(fade.fadeBottom, true);
             compare(viewport.y, 16);
             compare(frame.height - viewport.y - viewport.height, 16);
             verify(scrollBar.x >= menu.mapToItem(frame, menu.width - gutter, 0).x);
             verify(scrollBar.x + scrollBar.width <= frame.width - 2);
             compare(scrollBar.contentItem.radius, 0);
             viewport.contentY = viewport.contentHeight - viewport.height;
+            compare(fade.fadeBottom, false);
             fuzzyCompare(menu.mapToItem(frame, 0, menu.implicitHeight).y, frame.height - 16, 0.5);
             for (const name of ["chooseNetworkAction", "tailscaleDetails", "tailscaleAdvanced", "exitNodeChooser"]) {
                 const action = findChild(menu, name);

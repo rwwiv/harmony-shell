@@ -20,6 +20,7 @@ TestCase {
             contentComponent: Component {
                 Column {
                     property real gap: 360
+                    property real trailingRoom: 0
                     Button {
                         objectName: "first"
                         width: parent.width
@@ -42,6 +43,10 @@ TestCase {
                             transformOrigin: Item.TopLeft
                             text: "Last"
                         }
+                    }
+                    Item {
+                        width: 1
+                        height: parent.trailingRoom
                     }
                 }
             }
@@ -201,11 +206,26 @@ TestCase {
         verify(testCase.activeFocus);
         const viewport = findChild(frame, "popupViewport");
         const last = findChild(frame, "last");
+        const fade = findChild(frame, "viewportFade");
+        verify(fade !== null);
+        verify(fade.revealInset > 0);
+        // Leave enough trailing room to test clearance independently of end clamping.
+        const originalHeight = viewport.contentHeight;
+        frame.loadedContent.trailingRoom = fade.revealInset;
+        tryCompare(viewport, "contentHeight", originalHeight + fade.revealInset);
+        verify(testCase.activeFocus);
         viewport.contentY = 300;
+        const bottom = last.mapToItem(viewport, 0, last.height).y;
+        const expected = viewport.contentY + Math.max(0, bottom - (viewport.height - fade.revealInset));
         last.forceActiveFocus(Qt.TabFocusReason);
         wait(0);
         visibleBounds(last, viewport);
-        compare(viewport.contentY, 300);
+        compare(viewport.contentY, expected);
+        compare(last.mapToItem(viewport, 0, last.height).y, viewport.height - fade.revealInset);
+        testCase.forceActiveFocus();
+        last.forceActiveFocus(Qt.TabFocusReason);
+        wait(0);
+        compare(viewport.contentY, expected, "Already clear of the ramp stays stationary");
     }
 
     function test_layout_growth_reveals_existing_keyboard_focus() {

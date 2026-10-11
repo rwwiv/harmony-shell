@@ -1,0 +1,35 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import "PanelStyle.js" as Style
+
+// Keep this nonvisual: Flickable would reparent an Item into its content.
+QtObject {
+    id: root
+    required property Flickable view
+    property real fadeSize: Style.scrollEdgeFadeSize
+    property bool enabled: true
+    readonly property real start: view.originY - view.topMargin
+    readonly property real end: Math.max(start, view.originY + view.contentHeight - view.height + view.bottomMargin)
+    readonly property bool overflowing: view.height > 0 && end - start > 0.5
+    readonly property bool fadeTop: overflowing && view.contentY > start + 0.5
+    readonly property bool fadeBottom: overflowing && view.contentY < end - 0.5
+    readonly property bool active: enabled && overflowing && view.GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property real revealInset: active ? fadeSize : 0
+    property Binding layerEnabled: Binding {
+        target: root.view.layer
+        property: "enabled"
+        value: root.active
+    }
+    property Binding layerEffect: Binding {
+        target: root.view.layer
+        property: "effect"
+        value: Component {
+            ListEdgeFade {
+                objectName: "popupEdgeFadeEffect"
+                fadeSize: root.fadeSize
+                fadeTop: root.fadeTop
+                fadeBottom: root.fadeBottom
+            }
+        }
+    }
+}

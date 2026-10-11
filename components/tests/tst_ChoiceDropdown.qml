@@ -77,6 +77,20 @@ TestCase {
         failOnWarning(/.*/);
         chosen.clear();
     }
+
+    function test_five_rows_in_three_row_cap_fade_bottom_only() {
+        const button = make({
+            choices: ["One", "Two", "Three", "Four", "Five"]
+        });
+        button.popup.open();
+        tryCompare(button.popup, "opened", true);
+        tryVerify(() => button.popup.list.layer.enabled);
+        tryVerify(() => findChild(button.popup.list.parent, "popupEdgeFadeEffect") !== null);
+        const fade = findChild(button.popup.list.parent, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        compare(fade.fadeTop, false);
+        compare(fade.fadeBottom, true);
+    }
     function cleanup() {
         Shared.PopupStyle.palette = Palette.defaults();
     }
