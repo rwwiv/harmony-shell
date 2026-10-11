@@ -185,10 +185,10 @@ var buttonFill = buttonColor(true, false, false, false, buttonFillOpacity);
 var buttonHover = buttonColor(true, false, false, true, buttonFillOpacity);
 var buttonPressed = buttonColor(true, true, false, false, buttonFillOpacity);
 var buttonFocus = buttonColor(true, false, true, false, buttonFillOpacity);
-var sliderFocus = "#e4c49e";
 var focusRingColor = Qt.rgba(238 / 255, 241 / 255, 238 / 255, 0.78);
 var focusRingWidth = 2;
 var focusRingOffset = 2;
+var focusRingInset = 1;
 var disabledFill = buttonColor(false, false, false, false, buttonFillOpacity);
 var scrollBarWidth = 8;
 // Item-only choice menus share a bounded three-row viewport.

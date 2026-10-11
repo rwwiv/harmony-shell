@@ -312,6 +312,11 @@ delegates or remote entries are retained for motion. New navigation replaces an
 in-flight transition; source changes, dismissal and animation opt-out settle it.
 
 Focus, disabled state, status readings, errors, and text changes remain immediate.
+Popup keyboard focus uses the neutral 2px PopupFocusRing with a 2px gap, inset
+1px for clipped/abutting lists. Existing focus fills remain independent. Switch
+rings follow the track, not the full target; Wireless fields ring on activeFocus
+for pointer focus too. Calendar's today border and bar urgent outlines retain
+their state meanings; neither is repurposed as a focus ring.
 A two-state control you flip shows your request at once and carries no waiting mark.
 Commands keep confirmed state while pending, refuse repeat activation without
 dimming, and show their progressive verb after `t.pendingDelay` inside its

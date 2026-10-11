@@ -32,6 +32,10 @@ Slider {
     // Native pointer mapping and paint share the inset travel bounds.
     leftPadding: rounded ? thumbWidth / 2 : 0
     rightPadding: rounded ? thumbWidth / 2 : 0
+    PopupFocusRing {
+        active: root.enabled && root.visualFocus
+        targetRadius: Style.popupInnerRadius * root.cornerScale
+    }
 
     Rectangle {
         objectName: "sliderFocus"

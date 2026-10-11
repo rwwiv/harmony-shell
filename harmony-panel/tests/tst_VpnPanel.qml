@@ -802,7 +802,8 @@ TestCase {
             mouseMove(testCase, 420, 800);
             button.forceActiveFocus(Qt.TabFocusReason);
             verify(button.visualFocus);
-            compare(button.background.border.width, 1);
+            compare(button.background.border.width, 0);
+            verify(findChild(button, "popupFocusRing").visible);
             verify(!menu.detailsExpanded && !menu.advanced);
             compare(menu.controller.calls.length, 0);
         }

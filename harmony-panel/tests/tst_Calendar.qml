@@ -102,7 +102,7 @@ TestCase {
         };
         compare(menu.agendaStatus, "stale");
         compare(menu.agendaRows.filter(row => row.event !== null).length, 24);
-        verify(findChild(menu, "calendarAgendaDayHeading").children[0].text.includes("Offline"));
+        verify(findChild(findChild(menu, "calendarAgendaDayHeading"), "calendarAgendaDayLabel").text.includes("Offline"));
         state.snapshot = {
             first: "2026-09-27",
             last: "2026-11-08",
@@ -585,8 +585,8 @@ TestCase {
             compare(cell.height, 36);
             compare(cell.width, 328 / 7);
             positions.push(cell.mapToItem(menu, 0, 0));
-            compare(cell.background.children[0].visible, cell.hasEvents);
-            compare(cell.background.children[0].width, 4);
+            compare(findChild(cell, "calendarEventDot").visible, cell.hasEvents);
+            compare(findChild(cell, "calendarEventDot").width, 4);
         }
         for (const limit of [600, 488, 680]) {
             menu.maximumHeight = limit;
@@ -634,7 +634,7 @@ TestCase {
         wait(50);
         verify(agenda.itemAtIndex(1).height > agenda.itemAtIndex(0).height + 20);
         const eventContent = agenda.itemAtIndex(0).children[0].children[0];
-        const dayLabel = findChild(menu, "calendarAgendaDayHeading").children[0];
+        const dayLabel = findChild(findChild(menu, "calendarAgendaDayHeading"), "calendarAgendaDayLabel");
         compare(eventContent.contentItem.mapToItem(agenda, 0, 0).x, dayLabel.mapToItem(agenda, 0, 0).x);
         agenda.positionViewAtIndex(2, ListView.Beginning);
         tryCompare(agenda, "currentSection", "2026-10-02");
@@ -760,11 +760,11 @@ TestCase {
         const empty = headingFor(agenda, "2026-10-03");
         verify(empty !== null);
         compare(empty.height, 36);
-        compare(empty.children[0].text, "Saturday  Oct 3");
-        compare(empty.children[1].text, "No events");
+        compare(findChild(empty, "calendarAgendaDayLabel").text, "Saturday  Oct 3");
+        compare(findChild(empty, "calendarAgendaDayDate").text, "No events");
         const unknown = headingFor(agenda, "2026-10-05");
         verify(unknown !== null);
-        compare(unknown.children[1].text, "Events unavailable");
+        compare(findChild(unknown, "calendarAgendaDayDate").text, "Events unavailable");
         agenda.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_End);
         compare(agenda.currentIndex, 5);

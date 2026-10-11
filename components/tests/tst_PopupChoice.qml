@@ -81,10 +81,14 @@ TestCase {
         const row = list.itemAtIndex(1);
         verify(!row.Accessible.checked);
         verify(list.itemAtIndex(0).Accessible.checked);
-        compare(row.background.border.width, 1);
-        compare(row.background.border.color, Shared.PopupStyle.foreground);
+        const ring = findChild(row, "popupFocusRing");
+        verify(ring.visible);
+        compare(ring.inset, true);
+        compare(ring.x, 1);
+        compare(row.background.border.width, 0);
         compare(row.background.color, Shared.PopupStyle.buttonFocus);
         mouseMove(row);
+        verify(!ring.visible);
         compare(row.background.border.width, 0);
         compare(row.background.color, Shared.PopupStyle.hoverFill);
         keyClick(Qt.Key_Up);

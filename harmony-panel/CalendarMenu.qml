@@ -262,9 +262,14 @@ Controls.Control {
                         }
                         background: Rectangle {
                             color: Colors.mix(pointer.mix("transparent", PopupStyle.buttonHover, PopupStyle.buttonPressed), Style.foreground, cell.selectionAmount)
-                            border.width: cell.visualFocus ? 2 : cell.today ? 1 : 0
-                            border.color: cell.visualFocus ? Style.sliderFocus : Style.foreground
+                            border.width: cell.today ? 1 : 0
+                            border.color: Style.foreground
+                            PopupFocusRing {
+                                active: cell.visualFocus
+                                inset: true
+                            }
                             Rectangle {
+                                objectName: "calendarEventDot"
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 3
@@ -321,10 +326,13 @@ Controls.Control {
                         width: agenda.width
                         height: hasEvents ? 38 : 36
                         color: root.daySectionFill
-                        border.width: !hasEvents && agenda.activeFocus && root.agendaRows[agenda.currentIndex]?.dayKey === section ? 1 : 0
-                        border.color: Style.sliderFocus
+                        PopupFocusRing {
+                            active: !dayHeading.hasEvents && agenda.activeFocus && root.agendaRows[agenda.currentIndex]?.dayKey === dayHeading.section
+                            inset: true
+                        }
                         Controls.Label {
                             id: dayLabel
+                            objectName: "calendarAgendaDayLabel"
                             anchors.fill: parent
                             anchors.leftMargin: Style.innerInset
                             anchors.rightMargin: Style.innerInset + dayDate.implicitWidth + Style.compactSpacing
@@ -338,6 +346,7 @@ Controls.Control {
                         }
                         Controls.Label {
                             id: dayDate
+                            objectName: "calendarAgendaDayDate"
                             anchors.right: parent.right
                             anchors.rightMargin: Style.innerInset
                             anchors.verticalCenter: parent.verticalCenter
@@ -449,8 +458,10 @@ Controls.Control {
                                 bottomPadding: entry.lastInDay ? 12 : 8
                                 background: Rectangle {
                                     color: root.daySectionFill
-                                    border.width: agenda.activeFocus && agenda.currentIndex === entry.index ? 1 : 0
-                                    border.color: Style.sliderFocus
+                                    PopupFocusRing {
+                                        active: agenda.activeFocus && agenda.currentIndex === entry.index
+                                        inset: true
+                                    }
                                 }
                                 contentItem: Column {
                                     spacing: 0

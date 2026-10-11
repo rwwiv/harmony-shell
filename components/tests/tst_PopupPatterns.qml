@@ -178,7 +178,7 @@ Controls.Control {
             verify(brightness(row.background.color) > brightness(Shared.PopupStyle.buttonHover));
             compare(row.background.border.width, Math.max(1, edgeWidth));
             compare(row.background.border.color, Shared.PopupStyle.foreground);
-            verify(!Qt.colorEqual(row.background.border.color, Style.sliderFocus));
+            verify(!Qt.colorEqual(row.background.border.color, Style.focusRingColor));
 
             const palette = JSON.parse(JSON.stringify(PopupPalette.defaults()));
             palette.button.focus = "#59534c";

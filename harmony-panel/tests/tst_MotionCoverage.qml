@@ -160,8 +160,11 @@ TestCase {
         verify(day.Accessible.checked);
         tryVerify(() => day.selectionAmount > 0 && day.selectionAmount < 1);
         day.forceActiveFocus(Qt.TabFocusReason);
-        compare(day.background.border.width, 2);
-        compare(day.background.border.color, Qt.color("#e4c49e"));
+        const ring = findChild(day, "popupFocusRing");
+        verify(ring.visible);
+        verify(ring.inset);
+        compare(ring.border.width, 2);
+        compare(ring.border.color, Qt.rgba(238 / 255, 241 / 255, 238 / 255, 0.78));
         calendar.animationsEnabled = false;
         compare(day.selectionAmount, 1);
         compare(day.x, x);

@@ -835,7 +835,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C3.13, C4.5d2, C5.5, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C4.5d2, C5.5, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -882,7 +882,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a critical notification gets no red, though it needs you:
   the card is a surface, and its urgency is its lifetime (it stays until
   dismissed).
-- *Selection and focus* `partial: C3.13`: selected rows take a neutral
+- *Selection and focus* `native`: selected rows take a neutral
   selected treatment and a right-side checkmark. Bind authoritative selection to
   observation or readback, never the latest request or the hovered row; local
   draft choices stay drafts. Keyboard focus is the neutral ring (Tokens), drawn
@@ -1551,7 +1551,7 @@ engine can generate that contract without a second parser or daemon. See
 | Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `native` |
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
-| Focus ring | 2px rgba(238,241,238,0.78) at offset 2, in the frame's feedback room, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset` | `partial: C3.13` |
+| Focus ring | 2px rgba(238,241,238,0.78) at offset 2, inset 1 in clipped lists, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset`, `focusRingInset` | `native` |
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `partial: C4.5d2` |
 
 Priority, hover, press and the error ink are provisional until the palette

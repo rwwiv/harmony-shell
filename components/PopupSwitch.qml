@@ -68,6 +68,10 @@ PopupCommand {
             radius: 9 * root.cornerScale
             opacity: root.enabled ? 1 : 0.5
             color: root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered)
+            PopupFocusRing {
+                active: root.enabled && root.visualFocus
+                targetRadius: track.radius
+            }
             Behavior on color {
                 enabled: root.travelEnabled
                 ColorAnimation {

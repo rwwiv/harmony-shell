@@ -273,6 +273,18 @@ selected fill and directional reveal; closed controls keep their existing geomet
 
 ### Existing shared primitives
 
+- `PopupFocusRing`: transparent Rectangle with `targetRadius`, `inset` (false)
+  and `active` (parent's visualFocus by default). Outset geometry adds 4px on
+  each side, leaving a 2px gap before the 2px neutral ring. Radius is target + 4;
+  circles remain circles. Inset rings shrink by 1px per side, with radius floored
+  at zero. Commands ring their paint; `ringInset` selects clipped menu geometry.
+  Icon buttons inherit the circular command ring. Switches ring only their track;
+  choice rows and Calendar cells/rows/headings use inset rings. Sliders retain
+  their sliderFocus fill object independently. Wireless fields explicitly use
+  activeFocus, so their ring also appears after pointer focus. Focus fills stay;
+  this component replaces only legacy focus borders, not selection or urgent
+  state outlines. No layout, activation or pointer ownership changes.
+
 - `ContentEntrance.direction`: replace (default), deeper or back, sampled once
   on restart. Replace remains a 120ms opacity-only entrance. Depth transitions
   use 100ms OutCubic and offsetX of +4 or -4, mirrored with LayoutMirroring,
@@ -591,7 +603,8 @@ project's chosen interpretation, not literal KDE or Windows platform requirement
     and sets the shared row's `borderWidth` to 0; other rows retain their computed edge.
    Labels stay opaque. Keyboard-focused tonal action fills have a minimum 80% opacity,
    including when configured resting fills are transparent. Other controls retain
-   their own focus cues, including the slider's `sliderFocus` accent.
+    neutral PopupFocusRing cues; the slider's `sliderFocus` object keeps its fill
+    independently of the ring.
    Harmony binds validated `appearance.popup` settings to the shared palette;
     SessionFrame inherits live surface RGB, edge and shadow, with independent opaque fill.
    No runtime theme reader is introduced. Opaque `surface` remains

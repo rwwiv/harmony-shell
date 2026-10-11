@@ -404,7 +404,8 @@ Rectangle {
             compare(slider.rightPadding, 0);
             slider.forceActiveFocus(Qt.TabFocusReason);
             verify(slider.visualFocus);
-            compare(slider.fillColor, Style.sliderFocus);
+            compare(slider.fillColor, Shared.PopupStyle.foreground);
+            verify(findChild(slider, "popupFocusRing").visible);
             compare(slider.background.border.width, 0);
             compare(slider.handle.border.width, 0);
             compare(slider.background.radius, 0);

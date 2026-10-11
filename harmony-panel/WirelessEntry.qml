@@ -442,8 +442,10 @@ Controls.Control {
                 background: Rectangle {
                     radius: root.cornerRadius
                     color: root.flatBluetooth ? PopupStyle.popupSurface : Style.surface
-                    border.width: password.activeFocus ? 1 : 0
-                    border.color: Style.sliderFocus
+                    PopupFocusRing {
+                        active: password.activeFocus
+                        targetRadius: root.cornerRadius
+                    }
                 }
             }
             Row {

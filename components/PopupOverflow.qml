@@ -80,6 +80,7 @@ PopupIconButton {
                     text: modelData.text
                     horizontalAlignment: Text.AlignLeft
                     flat: true
+                    ringInset: true
                     enabled: modelData.enabled !== false
                     animationsEnabled: root.animationsEnabled
                     cornerScale: root.cornerScale

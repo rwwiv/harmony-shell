@@ -18,10 +18,14 @@ PopupActionRow {
     Accessible.checked: selectionMarked
     label.color: !enabled ? PopupStyle.disabledText : PopupStyle.foreground
     background: Rectangle {
+        border.width: 0
         radius: root.cornerRadius
         color: !root.enabled ? "transparent" : root.selectionMarked ? PopupStyle.selectedFill : root.keyboardFocus ? PopupStyle.buttonFocus : root.pointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
         // Focus on the selected row remains visible without changing selection.
-        border.width: root.enabled && root.keyboardFocus ? 1 : 0
-        border.color: PopupStyle.foreground
+        PopupFocusRing {
+            active: root.enabled && root.keyboardFocus
+            inset: true
+            targetRadius: root.cornerRadius
+        }
     }
 }
