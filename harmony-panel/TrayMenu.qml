@@ -182,8 +182,20 @@ Controls.Control {
             color: Style.secondary
             font.pixelSize: Style.secondarySize
         }
+        // The view and its indicator are siblings, never positioned Column children.
+        Item {
+            id: menuFrame
+            objectName: "trayMenuFrame"
+            implicitWidth: menuList.implicitWidth
+            implicitHeight: menuList.implicitHeight
+            width: contents.width
+        }
         ListView {
             id: menuList
+            parent: menuFrame
+            PopupEdgeFade {
+                view: menuList
+            }
             objectName: "trayMenuList"
             width: parent.width
             implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - header.height - contents.spacing - (backButton.visible ? backButton.height + contents.spacing : 0) - (actionError.visible ? actionError.height + contents.spacing : 0)))
@@ -235,7 +247,9 @@ Controls.Control {
                     chooseCurrent();
             }
             Keys.onLeftPressed: root.back(true)
-            Controls.ScrollBar.vertical: Controls.ScrollBar {}
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                view: menuList
+            }
             delegate: PopupActionRow {
                 id: entryRow
                 required property var modelData

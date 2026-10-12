@@ -741,4 +741,28 @@ TestCase {
         verify(!popup.visible);
         compare(menu.implicitHeight, baseHeight);
     }
+
+    function test_application_list_overflow_fades_bottom_edge() {
+        const menu = createMenu({
+            animationsEnabled: false,
+            streamRows: Array.from({length: 3}, (_, id) => ({
+                        id: id,
+                        label: "Application " + id,
+                        node: {ready: true, audio: {volume: 0.5, muted: false}}
+                    }))
+        });
+        const list = childNamed(menu, "applicationList");
+        verify(list.contentHeight > list.height);
+        if (list.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            destroyMenu(menu);
+            return;
+        }
+        const fade = findChild(menu, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(list.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
+        destroyMenu(menu);
+    }
 }

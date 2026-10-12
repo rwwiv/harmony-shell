@@ -121,6 +121,9 @@ Controls.Control {
             }
             contentItem: ListView {
                 id: list
+                PopupEdgeFade {
+                    view: list
+                }
                 objectName: choice.objectName + "List"
                 implicitHeight: Math.min(contentHeight, 180)
                 clip: true
@@ -181,7 +184,8 @@ Controls.Control {
                         dropdown.close();
                     }
                 }
-                Controls.ScrollBar.vertical: Controls.ScrollBar {
+                Controls.ScrollBar.vertical: PopupScrollIndicator {
+                    view: list
                     objectName: choice.objectName + "ScrollBar"
                     TapHandler {
                         onPressedChanged: if (pressed)

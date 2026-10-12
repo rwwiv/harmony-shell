@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as Controls
 import QtTest
 import ".."
 import "../components"
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: testCase
@@ -674,6 +675,22 @@ TestCase {
         compare(icon.width, 20);
         const list = open(f);
         verify(list.contentHeight > list.height);
+        const wrapper = findChild(f.menu, "trayMenuFrame");
+        compare(list.parent, wrapper);
+        compare(wrapper.implicitWidth, list.implicitWidth);
+        compare(wrapper.implicitHeight, list.implicitHeight);
+        compare(list.x, 0);
+        compare(list.y, 0);
+        compare(list.width, f.menu.width);
+        const header = findChild(f.menu, "trayMenuHeader");
+        compare(wrapper.y, header.height + Style.spacing);
+        compare(list.height, Math.min(360, list.contentHeight, f.menu.maximumHeight - header.height - Style.spacing));
+        compare(f.menu.implicitHeight, header.height + Style.spacing + list.height);
+        const bar = list.Controls.ScrollBar.vertical;
+        compare(bar.parent, wrapper);
+        compare(bar.x + bar.width, list.width);
+        compare(bar.y, 0);
+        compare(bar.height, list.height);
         const surface = f.frame.dropdownSurface;
         const origin = surface.mapToItem(testCase, 0, 0);
         verify(origin.y >= 0 && origin.y + surface.height <= testCase.height);
@@ -682,5 +699,22 @@ TestCase {
         verify(!f.grid.menuOpen);
         compare(f.frame.dropdownSurface, null);
         verify(f.controls.activeFocus);
+    }
+    function test_menu_overflow_fades_bottom_edge() {
+        const actions = [];
+        for (let index = 0; index < 15; ++index)
+            actions.push(entry({text: "Fade entry " + index}));
+        const f = fixture(actions);
+        const list = open(f);
+        verify(list.contentHeight > list.height);
+        if (list.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            return;
+        }
+        const fade = findChild(f.menu, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(list.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
     }
 }

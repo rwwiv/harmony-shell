@@ -500,6 +500,30 @@ TestCase {
         compare(frame.dropdownSurface, null);
         verify(!frame.menu.choosingExit);
     }
+    function test_exit_node_dropdown_overflow_fades_bottom_edge() {
+        const f = fixture();
+        const snapshot = Tailscale.snapshot();
+        for (let index = 3; index < 12; ++index)
+            snapshot.exits.push({
+                id: "fade-node-" + index,
+                address: "100.64.0." + index,
+                label: "Fade gateway " + index,
+                online: true
+            });
+        f.controller.snapshot = snapshot;
+        mouseClick(control(f, "exitNodeChooser"));
+        const list = row(f, "exitNodeChooserList");
+        tryVerify(() => list.contentHeight > list.height);
+        if (list.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            return;
+        }
+        const fade = findChild(f.menu.popupHost, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(list.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
+    }
     function test_live_palette_and_switch_resting_surface() {
         const f = fixture();
         const command = control(f, "tailscaleConnect");

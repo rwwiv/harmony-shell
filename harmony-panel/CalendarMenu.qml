@@ -297,6 +297,9 @@ Controls.Control {
                 height: root.hasAgendaEvents ? Math.min(344, agenda.contentHeight, Math.max(64, root.maximumHeight - agendaGroup.y - contents.spacing - footer.implicitHeight)) : agendaEmpty.implicitHeight
                 ListView {
                     id: agenda
+                    PopupEdgeFade {
+                        view: agenda
+                    }
                     objectName: "calendarAgenda"
                     anchors.fill: parent
                     clip: true

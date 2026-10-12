@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtTest
+import QtQuick.Controls.Basic as Controls
 import ".."
 import "../components"
 import "../components/PanelStyle.js" as Style
@@ -31,6 +32,77 @@ TestCase {
                 }
             }
         }
+    }
+    Component {
+        id: indicatorColumnComponent
+        Column {
+            width: 100
+            spacing: 10
+            Item {
+                id: wrapper
+                implicitWidth: view.implicitWidth
+                implicitHeight: view.implicitHeight
+                width: view.width
+            }
+            Flickable {
+                id: view
+                objectName: "columnViewport"
+                parent: wrapper
+                width: 100
+                implicitHeight: 100
+                contentHeight: 300
+                PopupEdgeFade {
+                    view: view
+                }
+                Controls.ScrollBar.vertical: PopupScrollIndicator {
+                    objectName: "columnIndicator"
+                    view: view
+                }
+            }
+            Item {
+                objectName: "columnFooter"
+                width: 100
+                height: 20
+            }
+        }
+    }
+    function test_indicator_wrapper_preserves_column_height_and_viewport_edge() {
+        const column = createTemporaryObject(indicatorColumnComponent, suite);
+        tryCompare(column, "implicitHeight", 130);
+        compare(findChild(column, "columnFooter").y, 110);
+        const view = findChild(column, "columnViewport");
+        const bar = findChild(column, "columnIndicator");
+        compare(view.parent.height, view.height);
+        compare(bar.parent, view.parent);
+        compare(bar.x + bar.width, view.x + view.width);
+        compare(bar.y, view.y);
+        compare(bar.height, view.height);
+        view.implicitHeight = 80;
+        tryCompare(column, "implicitHeight", 110);
+        compare(findChild(column, "columnFooter").y, 90);
+        compare(bar.height, view.height);
+    }
+    function test_inventory_wrapper_preserves_popup_layout_and_lanes() {
+        const inventory = child("bluetoothInventory");
+        const wrapper = child("bluetoothInventoryFrame");
+        const bar = child("bluetoothInventoryScrollbar");
+        compare(inventory.parent, wrapper);
+        compare(wrapper.implicitWidth, inventory.implicitWidth);
+        compare(wrapper.implicitHeight, inventory.implicitHeight);
+        compare(inventory.y, 0);
+        compare(inventory.x, Style.popupFeedbackClearance - Style.outerInset);
+        const children = actions.children.filter(item => item.visible && item.width > 0 && item.height > 0);
+        let y = 0;
+        for (const item of children) {
+            compare(item.y, y);
+            y += item.height + actions.spacing;
+        }
+        compare(actions.implicitHeight, y - actions.spacing);
+        compare(fixture.height, panel.implicitHeight + 2 * Style.outerInset);
+        compare(bar.parent, wrapper);
+        compare(bar.x + bar.width, inventory.x + inventory.width);
+        compare(bar.y, inventory.y);
+        compare(bar.height, inventory.height);
     }
     function test_discovery_task_motion_and_prompt_cancel_are_independent() {
         panel.closed();
@@ -301,6 +373,8 @@ TestCase {
         const center = frame.width - 32;
         compare(more.mapToItem(frame, more.width / 2, 0).x, center);
         compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
+        const indicator = findChild(menu, "bluetoothInventoryScrollbar");
+        tryVerify(() => !indicator.visible || indicator.contentItem.opacity === 0, 2 * Style.scrollIndicatorHold);
         const rest = grabImage(frame);
         mouseMove(saved, saved.width / 2, saved.height / 2);
         tryCompare(saved, "hovered", true);
@@ -580,6 +654,46 @@ TestCase {
         verify(last.mapToItem(inventory, 0, last.height).y <= inventory.height);
         compare(backend.calls.length, 0);
         verify(child("detailsAction").visible);
+    }
+    function test_inventory_edge_fade_tracks_extent_and_preserves_ramp_click() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.concat(Array.from({
+                length: 7
+            }, (_, index) => ({
+                        path: "/device/fade-" + index,
+                        adapter: "/adapter/one",
+                        name: "Fade device " + index,
+                        connected: true,
+                        saved: true,
+                        trusted: true,
+                        blocked: false
+                    })))
+        });
+        const inventory = child("bluetoothInventory");
+        verify(inventory.contentHeight > inventory.height);
+        if (inventory.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            return;
+        }
+        const fade = findChild(panel, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(inventory.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
+        inventory.contentY = (inventory.contentHeight - inventory.height) / 2;
+        tryVerify(() => fade.fadeTop && fade.fadeBottom);
+        inventory.contentY = inventory.contentHeight - inventory.height;
+        tryVerify(() => fade.fadeTop && !fade.fadeBottom);
+        const primary = child("bluetoothPrimary-/device/fade-0");
+        inventory.contentY = 0;
+        const primaryY = primary.mapToItem(inventory, 0, primary.height / 2).y;
+        inventory.contentY = primaryY - 2;
+        tryVerify(() => primary.mapToItem(inventory, 0, primary.height / 2).y < 16);
+        const rampPoint = primary.mapToItem(panel, primary.width / 2, primary.height / 2);
+        mouseClick(panel, rampPoint.x, rampPoint.y);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "disconnect");
+        compare(backend.calls[0].target, "/device/fade-0");
     }
     function test_observed_power_and_unknown() {
         const power = child("wirelessPower");

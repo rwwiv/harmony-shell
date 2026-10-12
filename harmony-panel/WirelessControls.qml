@@ -525,8 +525,21 @@ Column {
             onClicked: root.request(root.controller.discovering ? "stopScan" : "scan", root.adapterPath, null)
         }
     }
+    // Only this unanchored wrapper participates in the Column's layout.
+    Item {
+        id: inventoryFrame
+        objectName: "bluetoothInventoryFrame"
+        implicitWidth: inventory.implicitWidth
+        implicitHeight: inventory.implicitHeight
+        width: inventory.width
+        visible: !root.confirmedOff && root.displayedEntries.length > 0
+    }
     Flickable {
         id: inventory
+        parent: inventoryFrame
+        PopupEdgeFade {
+            view: inventory
+        }
         objectName: "bluetoothInventory"
         // Reserve both feedback margins without moving the device content lanes.
         x: root.flatBluetooth ? Style.popupFeedbackClearance - Style.outerInset : 0
@@ -538,18 +551,17 @@ Column {
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
         interactive: contentHeight > height
-        visible: !root.confirmedOff && root.displayedEntries.length > 0
         onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
         TouchpadScrollController {
             id: inventoryTouchpad
             flickable: inventory
             enabled: inventory.interactive
         }
-        Controls.ScrollBar.vertical: Controls.ScrollBar {
+        Controls.ScrollBar.vertical: PopupScrollIndicator {
             id: inventoryScrollbar
+            view: inventory
             objectName: "bluetoothInventoryScrollbar"
             width: 8
-            policy: inventory.interactive ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
         }
         Connections {
             target: inventory.Window.window

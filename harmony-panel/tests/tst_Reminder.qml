@@ -1,11 +1,14 @@
 import ".."
 import QtQuick
 import QtTest
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: test
 
     function init() {
+        test.width = 400;
+        test.height = 600;
         menu.animationsEnabled = true;
         fake.calls = [];
         fake.busy = false;
@@ -216,6 +219,44 @@ TestCase {
         menu.reset();
         tryCompare(menu.durationDropdown, "visible", false);
         compare(fake.calls.length, 0);
+    }
+
+    function test_duration_overflow_fades_in_two_row_host() {
+        const trigger = menu.durationButton;
+        const position = trigger.mapToItem(test, 0, 0);
+        const available = 2 * Style.popupChoiceRowHeight + 2 * Style.compactSpacing;
+        const clearance = Style.smallSpacing + Style.popupShadowPadding;
+        const host = createTemporaryObject(shortHost, test, {
+            y: position.y - available - clearance,
+            height: trigger.height + 2 * (available + clearance)
+        });
+        menu.popupHost = host;
+        keyClick(Qt.Key_Return);
+        tryCompare(menu.durationDropdown, "visible", true);
+        const choices = findChild(menu, "reminder.durations");
+        verify(choices.contentHeight > choices.height);
+        tryCompare(choices, "height", 2 * Style.popupChoiceRowHeight);
+        if (choices.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            menu.closeDropdown();
+            menu.popupHost = test;
+            return;
+        }
+        tryVerify(() => findChild(choices.parent, "popupEdgeFadeEffect") !== null);
+        const fade = findChild(choices.parent, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(choices.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
+        menu.closeDropdown();
+        menu.popupHost = test;
+    }
+
+    Component {
+        id: shortHost
+        Item {
+            width: parent.width
+        }
     }
 
     name: "Reminder"

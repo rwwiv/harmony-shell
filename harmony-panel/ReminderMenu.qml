@@ -269,6 +269,9 @@ FocusScope {
         }
         contentItem: ListView {
             id: choices
+            PopupEdgeFade {
+                view: choices
+            }
             objectName: "reminder.durations"
             implicitHeight: root.durations.length * 36
             clip: true

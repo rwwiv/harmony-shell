@@ -61,23 +61,15 @@ Column {
             implicitHeight: Math.min(count, 2) * Style.appRowHeight
             visible: count > 0
             clip: true
+            PopupEdgeFade {
+                view: streams
+            }
             boundsBehavior: Flickable.StopAtBounds
             model: root.rows
             // Reserve a gutter only for scrolling lists so the thumb cannot cover values.
-            ScrollBar.vertical: ScrollBar {
-                id: scrollBar
+            ScrollBar.vertical: PopupScrollIndicator {
+                view: streams
                 objectName: "applicationScrollBar"
-                implicitWidth: Style.scrollBarWidth
-                padding: 2
-                minimumSize: 0.1
-                contentItem: Rectangle {
-                    implicitWidth: 4
-                    implicitHeight: 40
-                    radius: Style.radius
-                    border.width: Style.borderWidth
-                    color: scrollBar.pressed ? PopupStyle.foreground : PopupStyle.secondary
-                    opacity: scrollBar.active ? 1 : 0
-                }
             }
             delegate: Column {
                 id: row

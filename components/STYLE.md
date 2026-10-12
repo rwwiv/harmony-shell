@@ -262,6 +262,10 @@ not in each domain wrapper:
   independently. The frame keeps keyboard focus clear of its ramp, clamped at
   scroll ends. `ListEdgeFade` supplies the shared mask; the launcher retains 20.
   Indicators sit outside the faded layer, parented to the region's parent.
+  All existing panel scroll regions adopt it; Bluetooth's indicator now shares
+  the 450ms activity hold rather than staying always on.
+  Column-hosted Bluetooth and tray viewports use plain Item wrappers sized from
+  their viewports, so anchored sibling indicators do not enter Column layout.
 - `PopupChoiceRow`: `PopupActionRow` API plus live `cornerScale`. A 36px grouped,
   non-focusable AbstractButton with elided plain text, full accessible name and a
     persistent configured selected tint and a right-side checkmark.

@@ -1289,6 +1289,8 @@ share this one target. Multi-adapter selection and a global radio UI are deferre
 Popover scrolling shares `components/TouchpadScrollController.qml` with the
 launcher: the same pixel scaling and release momentum, without doubling platform
 momentum. Mouse wheels scroll by discrete steps; closing or resetting stops momentum.
+Every popup scroll region also uses the shared 16px edge fade; indicators stay
+outside the layer and use the shared 450ms activity hold.
 
 Writes serialize per backend and selection follows readback. Failed reads disable
 writes requiring fresh state. Any retained backend snapshot is not permission to

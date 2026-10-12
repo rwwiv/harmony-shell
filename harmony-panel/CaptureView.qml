@@ -209,6 +209,9 @@ Controls.Control {
         }
         contentItem: ListView {
             id: choices
+            PopupEdgeFade {
+                view: choices
+            }
             objectName: "capture.candidates"
             implicitHeight: 4 * 36
             clip: true

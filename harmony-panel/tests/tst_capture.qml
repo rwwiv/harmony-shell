@@ -2,11 +2,14 @@ import ".."
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtTest
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: test
 
     function init() {
+        test.width = 800;
+        test.height = 600;
         view.busy = false;
         view.cachedMode = "screenshot";
         view.reset();
@@ -227,6 +230,43 @@ TestCase {
         verify(top.x >= 0 && top.y >= 0);
         verify(top.x + surface.width <= test.width);
         verify(top.y + surface.height <= test.height);
+    }
+
+    function test_candidates_overflow_fades_in_two_row_host() {
+        const trigger = findChild(view, "capture.actions");
+        const available = 2 * Style.popupChoiceRowHeight + 2 * Style.compactSpacing;
+        const clearance = Style.smallSpacing + Style.popupShadowPadding;
+        const point = trigger.mapToItem(test, 0, 0);
+        const host = createTemporaryObject(shortHost, test, {
+            y: point.y - available - clearance,
+            height: trigger.height + 2 * (available + clearance)
+        });
+        view.popupHost = host;
+        openDropdown();
+        const choices = view.actionDropdown.contentItem as ListView;
+        verify(choices.contentHeight > choices.height);
+        tryCompare(choices, "height", 2 * Style.popupChoiceRowHeight);
+        if (choices.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            view.closeDropdown();
+            view.popupHost = test;
+            return;
+        }
+        tryVerify(() => findChild(choices.parent, "popupEdgeFadeEffect") !== null);
+        const fade = findChild(choices.parent, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(choices.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
+        view.closeDropdown();
+        view.popupHost = test;
+    }
+
+    Component {
+        id: shortHost
+        Item {
+            width: parent.width
+        }
     }
 
     name: "CaptureView"

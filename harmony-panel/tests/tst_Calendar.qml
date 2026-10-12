@@ -3,6 +3,7 @@ import QtTest
 import ".."
 import "../components"
 import "../Calendar.js" as Calendar
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: testCase
@@ -16,6 +17,35 @@ TestCase {
         CalendarMenu {
             background: Rectangle {
                 color: "#25211d"
+            }
+        }
+    }
+    Component {
+        id: fillReferenceComponent
+        Item {
+            required property var view
+            required property var menu
+            required property var fade
+            width: 8
+            height: view.height
+            Rectangle {
+                anchors.fill: parent
+                color: parent.menu.background.color
+            }
+            Item {
+                id: swatches
+                anchors.fill: parent
+                layer.enabled: parent.view.layer.enabled
+                layer.effect: ListEdgeFade {
+                    fadeSize: Style.scrollEdgeFadeSize
+                    fadeTop: swatches.parent.fade.fadeTop
+                    fadeBottom: swatches.parent.fade.fadeBottom
+                }
+                Rectangle {
+                    width: 4
+                    height: parent.height
+                    color: swatches.parent.menu.daySectionFill
+                }
             }
         }
     }
@@ -384,6 +414,59 @@ TestCase {
         mouseMove(testCase, 410, 690);
         tryCompare(bar.contentItem, "opacity", 0, 1200);
     }
+    function test_agenda_edge_fade_tracks_extent_with_sticky_heading() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        state.snapshot = {
+            first: "2026-09-27",
+            last: "2026-11-08",
+            status: "ready",
+            events: Array.from({
+                length: 30
+            }, (_, index) => ({
+                        id: "fade-" + index,
+                        title: "Fade event " + index,
+                        allDay: true,
+                        start: 0,
+                        end: 0,
+                        first: "2026-10-01",
+                        last: "2026-10-02"
+                    }))
+        };
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        tryVerify(() => agenda.contentHeight > agenda.height);
+        if (agenda.GraphicsInfo.api === GraphicsInfo.Software) {
+            skip("Popup edge fade rendering requires the shader backend");
+            return;
+        }
+        const fade = findChild(menu, "popupEdgeFadeEffect");
+        verify(fade !== null);
+        verify(agenda.layer.enabled);
+        verify(!fade.fadeTop);
+        verify(fade.fadeBottom);
+        agenda.positionViewAtIndex(Math.floor(agenda.count / 2), ListView.Beginning);
+        tryVerify(() => fade.fadeTop && fade.fadeBottom);
+        function pinnedHeading(item) {
+            if (item.objectName === "calendarAgendaDayHeading" && Math.abs(item.mapToItem(agenda, 0, 0).y) < 1)
+                return item;
+            for (const child of item.children || []) {
+                const found = pinnedHeading(child);
+                if (found)
+                    return found;
+            }
+            return null;
+        }
+        verify(pinnedHeading(agenda) !== null);
+        agenda.positionViewAtEnd();
+        // Variable-height delegates refine contentHeight while they are created.
+        tryVerify(() => {
+            agenda.contentY = Math.max(agenda.originY - agenda.topMargin, agenda.originY + agenda.contentHeight - agenda.height + agenda.bottomMargin);
+            return agenda.atYEnd && fade.fadeTop && !fade.fadeBottom;
+        });
+    }
     Component {
         id: escapeHost
         Item {
@@ -737,13 +820,23 @@ TestCase {
         // zero or one section fill, never stacked inline/sticky backgrounds.
         menu.maximumHeight = 432;
         wait(50);
+        if (agenda.GraphicsInfo.api !== GraphicsInfo.Software)
+            verify(agenda.layer.enabled);
+        const reference = createTemporaryObject(fillReferenceComponent, testCase, {
+            view: agenda,
+            menu: menu,
+            fade: findChild(menu, "popupEdgeFadeEffect"),
+            x: menu.x + menu.width + 4,
+            y: agenda.mapToItem(testCase, 0, 0).y
+        });
         const controller = findChild(menu, "calendarTouchpadScrollController");
         for (let offset = 0; offset <= controller.maximumY - controller.minimumY; offset += 7) {
             agenda.contentY = agenda.originY + offset;
             wait(20);
             const image = grabImage(menu);
+            const expected = grabImage(reference);
             for (let y = 0; y < agenda.height; y++)
-                verify(pixel(image, 2, y) === base || pixel(image, 2, y) === fill, "Double fill at scroll " + offset + ", y " + y);
+                verify(pixel(image, 2, y) === expected.pixel(2, y) || pixel(image, 2, y) === expected.pixel(6, y), "Double fill at scroll " + offset + ", y " + y);
         }
         agenda.positionViewAtEnd();
         wait(50);
