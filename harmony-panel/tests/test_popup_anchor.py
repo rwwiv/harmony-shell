@@ -2,11 +2,35 @@
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
 import unittest
 from pathlib import Path
+
+
+# Native bar contract (DESIGN_LANGUAGE protected Bar; TRAY-BARTENDER section 7).
+BAR_HEIGHT = 38
+BAR_CONTENT_HEIGHT = 28
+FIXED_MODULE_WIDTH = 204
+EDGE_INSET = 12
+
+
+def style_number(name):
+    source = (Path(__file__).parents[2] / "components/PanelStyle.js").read_text()
+    return float(re.search(rf"^var {name} = ([0-9.]+);", source, re.MULTILINE)[1])
+
+
+# BarIconSlot reserves canvas plus optical padding on both sides. TrayIcon's
+# 16px canvas has a 15px optical envelope; TrayItemIcon reserves 12px.
+ICON_GAP = style_number("barIconGap")
+CORNER_GAP = style_number("barCornerGap")
+EXPANDER_WIDTH = 16 + ICON_GAP - 1
+APP_WIDTH = 12 + ICON_GAP
+DRAWER_WIDTH = 2 * APP_WIDTH
+RIGHT_INSET = max(8, EDGE_INSET - 4, 12 + 4 + CORNER_GAP - ICON_GAP / 2)
+WORKSPACE_BACKGROUND_X = EDGE_INSET + 4 + CORNER_GAP - 8
 
 
 class PopupAnchorTests(unittest.TestCase):
@@ -22,11 +46,15 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "." as Panel
+import "components/PanelStyle.js" as Style
 
 Scope {
     id: root
     property int step: 0
     property var checks: ({})
+    readonly property int expectedBarHeight: 38
+    readonly property real expectedExpanderWidth: 16 + Style.barIconGap - 1
+    readonly property real expectedAppWidth: 12 + Style.barIconGap
     property var firstHost: null
     property var secondHost: null
     property real collapsedHeight: 0
@@ -194,6 +222,13 @@ Scope {
         // Unmapped windows do not get the usual render-driven positioner polish.
         for (const child of item.children) layoutHidden(child);
         if (typeof item.forceLayout === "function") item.forceLayout();
+    }
+    function expectedRightInset(inset) {
+        // Both injected Rows lack cornerPadding, so the optical half-gap applies.
+        return Math.max(8, inset - 4, Math.max(12, (inset - 4) / 2) + 4 + Style.barCornerGap - Style.barIconGap / 2);
+    }
+    function expectedCornerMargin(inset) {
+        return Math.max(2, Math.min(Math.max(12, (inset - 4) / 2) + 2 - 7, expectedRightInset(inset) - 14));
     }
     PanelWindow {
         id: bar
@@ -371,8 +406,8 @@ Scope {
                 fakeRecording.active = true;
                 const recordingGroup = root.findNamed(root.firstHost.bar.contentItem, "panelRightContent");
                 root.checks.recordingAtRightCorner = recordingButton.visible
-                    && corner.x + corner.width === root.firstHost.bar.width - 1
-                    && recordingGroup.x + recordingGroup.width === root.firstHost.bar.width - root.firstHost.edgeInset
+                    && corner.x + corner.width === root.firstHost.bar.width - root.expectedCornerMargin(root.firstHost.edgeInset)
+                    && recordingGroup.x + recordingGroup.width === root.firstHost.bar.width - root.expectedRightInset(root.firstHost.edgeInset)
                     && recordingClock.x + recordingClock.width / 2 === root.firstHost.bar.width / 2;
                 root.checks.cornerCombinations = true;
                 for (const inset of [0, 12, 64, 256]) {
@@ -388,27 +423,29 @@ Scope {
                             const count = Number(fakeRecording.active) + Number(fakeDnd.enabled) + Number(fakeIdle.enabled);
                             root.checks.cornerCombinations = root.checks.cornerCombinations
                                 && stack.count === count
-                                && stack.width === 10
+                                && stack.width === 14 && stack.height === (count ? 14 : 0)
+                                && stack.x + stack.width === host.bar.width - root.expectedCornerMargin(inset)
+                                && stack.y === (root.expectedBarHeight - stack.height) / 2
                                 && stack.x >= 0 && stack.x + stack.width <= host.bar.width
-                                && stack.y >= 0 && stack.y + stack.height <= 36
-                                && group.x + group.width === host.bar.width - inset
+                                && stack.y >= 0 && stack.y + stack.height <= root.expectedBarHeight
+                                && group.x + group.width === host.bar.width - root.expectedRightInset(inset)
                                 && clock.x + clock.width / 2 === host.bar.width / 2
-                                && host.bar.width === host.screen.width && host.bar.height === 36;
+                                && host.bar.width === host.screen.width && host.bar.height === root.expectedBarHeight;
                         }
                     }
                 }
                 fakeSettings.snapshot = {panel: {edgeInset: 12}};
                 fakeDnd.enabled = fakeIdle.enabled = null;
                 fakeServices.primaryPanel = true;
-                root.checks.primaryReservation = root.firstHost.bar.exclusiveZone === 36
-                    && root.firstHost.bar.implicitHeight === 76
-                    && root.firstHost.barHeight === 36
-                    && root.firstHost.bar.mask.item.height === 36
-                    && root.firstHost.popup.panelHeight === 36;
+                root.checks.primaryReservation = root.firstHost.bar.exclusiveZone === root.expectedBarHeight
+                    && root.firstHost.bar.implicitHeight === root.expectedBarHeight
+                    && root.firstHost.barHeight === root.expectedBarHeight
+                    && root.firstHost.bar.mask.item.height === root.expectedBarHeight
+                    && root.firstHost.popup.panelHeight === root.expectedBarHeight;
                 fakeServices.primaryPanel = false;
                 fakeRecording.active = false;
                 root.checks.recordingSpaceReleased = !recordingButton.visible
-                    && recordingGroup.x + recordingGroup.width === root.firstHost.bar.width - root.firstHost.edgeInset;
+                    && recordingGroup.x + recordingGroup.width === root.firstHost.bar.width - root.expectedRightInset(root.firstHost.edgeInset);
                 root.checks.sharedIdentity = root.firstHost.services === root.secondHost.services
                     && root.firstHost.services.provider === fakeProvider;
                 root.checks.localWindows = root.firstHost.bar !== root.secondHost.bar
@@ -439,7 +476,7 @@ Scope {
                     && trayPopup.menu.entries.length === 0
                     && trayPopup.menu.menuSource === null;
                 root.checks.inlineColdClosed = !inlineTray.expanded
-                    && inlineTray.width === 36 && trayBar.mask.item.width === trayBar.screen.width
+                    && inlineTray.width === root.expectedExpanderWidth && trayBar.mask.item.width === trayBar.screen.width
                     && trayBar.width === trayBar.screen.width
                     && inlineContext.menu.menuSource === null;
                 inlineTray.expanded = true;
@@ -473,17 +510,17 @@ Scope {
                     && calendarPopup.mask.item.height === root.checks.calendarFrameHeight;
                 calendarPopup.menu.select(new Date(2024, 8, 1), false);
                 const apps = [root.findNamed(inlineTray, "trayApp-0"), root.findNamed(inlineTray, "trayApp-1")];
-                root.checks.inlineExpanded = inlineTray.width === 100
+                root.checks.inlineExpanded = inlineTray.width === root.expectedExpanderWidth + 2 * root.expectedAppWidth
                     && trayBar.mask.item.width === trayBar.screen.width && apps.length === 2
                     && trayBar.width === trayBar.screen.width
-                    && apps[0].width === 32 && apps[1].width === 32
-                    && inlineTray.expander.x === 64;
+                    && apps[0].width === root.expectedAppWidth && apps[1].width === root.expectedAppWidth
+                    && inlineTray.expander.x === 0;
                 inlineContext.triggerItem = apps[0];
                 inlineContext.updatePosition();
-                root.checks.inlineFirstAnchor = inlineContext.margins.right + inlineContext.shadowPadding === 12 + 168;
+                root.checks.inlineFirstAnchor = inlineContext.margins.right + inlineContext.shadowPadding === Math.max(8, Math.min(Math.max(8, trayBar.screen.width - 368), root.expectedRightInset(12) + 100 + root.expectedAppWidth));
                 inlineContext.triggerItem = apps[1];
                 inlineContext.updatePosition();
-                root.checks.inlineSecondAnchor = inlineContext.margins.right + inlineContext.shadowPadding === 12 + 136;
+                root.checks.inlineSecondAnchor = inlineContext.margins.right + inlineContext.shadowPadding === Math.max(8, Math.min(Math.max(8, trayBar.screen.width - 368), root.expectedRightInset(12) + 100));
                 inlineTray.expanded = false;
                 root.checks.dropdownKeepsFrameHeight = popup.mask.item.height === root.collapsedHeight;
                 // Qt does not open an item popup while its native host is hidden.
@@ -508,7 +545,7 @@ Scope {
                     && !calendarPopup.visible;
                 delete root.checks.calendarNativeHeight;
                 delete root.checks.calendarFrameHeight;
-                root.checks.inlineCollapsed = inlineTray.width === 36
+                root.checks.inlineCollapsed = inlineTray.width === root.expectedExpanderWidth
                     && trayBar.mask.item.width === trayBar.screen.width && trayApp.activations === 0
                     && trayBar.width === trayBar.screen.width
                     && !trayBar.visible && !inlineContext.visible
@@ -572,15 +609,16 @@ Scope {
                     && host.bar.screen === host.screen && host.popup.screen === host.screen
                     && !host.bar.visible && !host.popup.visible
                     && host.bar.implicitWidth === host.screen.width && host.bar.width === host.screen.width
-                    && host.bar.mask.item.width === host.screen.width && host.bar.implicitHeight === 36
+                    && host.bar.mask.item.width === host.screen.width && host.bar.implicitHeight === root.expectedBarHeight
                     && host.bar.margins.right === 0 && host.bar.margins.top === 0
                     && host.bar.margins.left === 0
                     && host.bar.anchors.top && host.bar.anchors.left && host.bar.anchors.right && !host.bar.anchors.bottom
-                    && host.bar.WlrLayershell.layer === WlrLayer.Top
+                    && host.bar.WlrLayershell.layer === WlrLayer.Bottom
                     && host.bar.exclusionMode === ExclusionMode.Normal
                     && host.bar.exclusiveZone === 0 && host.services === fakeServices
                     && host.popup.placement === "top" && host.popup.anchors.top && host.popup.anchors.bottom
-                    && host.popup.exclusionMode === ExclusionMode.Normal && host.popup.margins.top === 40);
+                    && host.popup.exclusionMode === ExclusionMode.Normal
+                    && host.popup.margins.top === root.expectedBarHeight + Style.spacing - Style.popupShadowPadding);
                 root.checks.uniqueScreens = Quickshell.screens.every(screen =>
                     panels.instances.filter(host => host.screen === screen).length === 1);
                 root.checks.retiredBarsRemoved = globalCoordinator.bars.length === Quickshell.screens.length + 1
@@ -684,13 +722,15 @@ Scope {
                 width = sample["screenWidth"]
                 self.assertEqual(sample["hostWidth"], width)
                 self.assertEqual(sample["implicitWidth"], width)
-                self.assertEqual(sample["hostHeight"], 36)
-                self.assertEqual(sample["frameHeight"], 36)
+                self.assertEqual(sample["hostHeight"], BAR_HEIGHT)
+                self.assertEqual(sample["frameHeight"], BAR_HEIGHT)
                 self.assertEqual(sample["frameWidth"], width)
                 self.assertEqual(sample["frameX"], 0)
                 self.assertAlmostEqual(sample["clockCenter"], width / 2)
-                self.assertEqual(sample["workspaceBackgroundX"], 12)
-                self.assertAlmostEqual(sample["workspaceLabelX"], 20, delta=1)
+                self.assertEqual(sample["workspaceBackgroundX"], WORKSPACE_BACKGROUND_X)
+                self.assertAlmostEqual(
+                    sample["workspaceLabelX"], WORKSPACE_BACKGROUND_X + 8, delta=1
+                )
                 self.assertEqual(sample["calendarAlignment"], "center")
                 self.assertEqual(sample["trayAlignment"], "right")
                 self.assertEqual(sample["calendarWidth"], 360)
@@ -701,14 +741,19 @@ Scope {
                         width / 2,
                     )
                 self.assertEqual(sample["clockVisible"], sample["clockFits"])
-                inset = 12
-                self.assertAlmostEqual(sample["fixedX"], width - inset - 204)
-                self.assertAlmostEqual(sample["expanderX"], width - inset - 240)
-                self.assertAlmostEqual(sample["appRight"], width - inset - 240)
-                self.assertEqual(
-                    sample["popupRight"], max(8, min(width - 368, inset + 240))
+                fixed_x = width - RIGHT_INSET - FIXED_MODULE_WIDTH
+                self.assertAlmostEqual(sample["fixedX"], fixed_x)
+                self.assertAlmostEqual(
+                    sample["expanderX"], fixed_x - EXPANDER_WIDTH - sample["drawerWidth"]
                 )
-                self.assertEqual(sample["contentY"], 4)
+                self.assertAlmostEqual(sample["appRight"], fixed_x)
+                self.assertEqual(
+                    sample["popupRight"],
+                    max(8, min(max(8, width - 368), RIGHT_INSET + FIXED_MODULE_WIDTH)),
+                )
+                self.assertEqual(
+                    sample["contentY"], (BAR_HEIGHT - BAR_CONTENT_HEIGHT) / 2
+                )
                 self.assertTrue(sample["hidden"])
                 self.assertTrue(sample["transparent"])
                 self.assertAlmostEqual(sample["frameAlpha"], 0.5, places=2)
@@ -720,21 +765,24 @@ Scope {
                     if sample["screen"] == screen and sample["phase"] == phase
                 ]
                 self.assertTrue(widths, (screen, phase))
+                self.assertTrue(
+                    all(0 <= width <= DRAWER_WIDTH for width in widths), widths
+                )
                 if phase == 0:
                     self.assertEqual(widths, [0])
                 else:
-                    self.assertTrue(any(0 < width < 64 for width in widths), widths)
+                    self.assertTrue(any(0 < width < DRAWER_WIDTH for width in widths), widths)
                     if phase != 3:
-                        self.assertEqual(widths[-1], 64 if phase == 1 else 0)
+                        self.assertEqual(widths[-1], DRAWER_WIDTH if phase == 1 else 0)
                     self.assertEqual(widths, sorted(widths, reverse=phase in (2, 4)))
             screen_samples = [
                 sample for sample in samples if sample["screen"] == screen
             ]
             print(
                 f"Stable bar {screen}: {len(screen_samples)} samples; "
-                f"host/background/mask {screen_samples[0]['hostWidth']}x36; drawer 0..64; "
+                f"host/background/mask {screen_samples[0]['hostWidth']}x{BAR_HEIGHT}; drawer 0..{DRAWER_WIDTH:g}; "
                 f"fixed module x={screen_samples[0]['fixedX']}; "
-                f"tray app right={screen_samples[0]['appRight']}; popup right=252"
+                f"tray app right={screen_samples[0]['appRight']}; popup right={screen_samples[0]['popupRight']}"
             )
         screen_count = checks.pop("screenCount")
         host_count = checks.pop("hostCount")
