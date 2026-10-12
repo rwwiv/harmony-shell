@@ -1,9 +1,15 @@
 """Replay hidden-host assertions offline, without importing or running Quickshell."""
 
+import ast
 import contextlib
 import copy
 import io
+import os
+import re
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 import test_popup_anchor as anchor
 
@@ -55,6 +61,69 @@ def geometry_checks(width=1200):
 
 
 class PopupAnchorAssertionTests(unittest.TestCase):
+    def test_native_trigger_and_mask_expressions_keep_exact_contracts(self):
+        tree = ast.parse(Path(anchor.__file__).read_text())
+        source = next(node.value for node in ast.walk(tree)
+                      if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                      and "root.checks.dropdownSurfaceMasked =" in node.value)
+        def expression(name):
+            return re.search(rf"root\.checks\.{name} = ([\s\S]*?);", source)[1]
+        qml = '''import QtQuick
+import QtTest
+TestCase {
+    name: "AnchorExpressions"
+    function triggerCheck(trigger, Style) { return TRIGGER; }
+    function maskCheck(maskPopup, Intersection) { return MASK; }
+    function maskFixture() {
+        const surface = {width: 328, height: 124};
+        return {menu: {dropdownSurface: surface}, mask: {regions: [
+            {item: surface}, {item: null}, {intersection: 2, width: 0, height: 0}
+        ]}};
+    }
+    function test_trigger_uses_optical_width_plus_gap() {
+        verify(triggerCheck({layoutBounds: {width: 22}, width: 18 + GAP}, {barIconGap: GAP}));
+        verify(!triggerCheck({layoutBounds: {width: 22}, width: 19 + GAP}, {barIconGap: GAP}));
+        verify(!triggerCheck({layoutBounds: {width: 21}, width: 18 + GAP}, {barIconGap: GAP}));
+    }
+    function test_mask_includes_dropdown_text_menu_and_closed_clip() {
+        verify(maskCheck(maskFixture(), {Intersect: 2}));
+    }
+    function test_missing_or_extra_mask_region_fails() {
+        const mask = maskFixture();
+        mask.mask.regions.pop(); verify(!maskCheck(mask, {Intersect: 2}));
+        mask.mask.regions.push({intersection: 2, width: 0, height: 0}, {});
+        verify(!maskCheck(mask, {Intersect: 2}));
+    }
+    function test_wrong_dropdown_identity_or_dimensions_fail() {
+        let mask = maskFixture();
+        mask.mask.regions[0].item = {width: 328, height: 124};
+        verify(!maskCheck(mask, {Intersect: 2}));
+        for (const field of ["width", "height"]) {
+            mask = maskFixture(); mask.menu.dropdownSurface[field]++;
+            verify(!maskCheck(mask, {Intersect: 2}));
+        }
+    }
+    function test_open_text_menu_or_wrong_closed_clip_fails() {
+        let mask = maskFixture(); mask.mask.regions[1].item = {};
+        verify(!maskCheck(mask, {Intersect: 2}));
+        for (const field of ["intersection", "width", "height"]) {
+            mask = maskFixture(); mask.mask.regions[2][field]++;
+            verify(!maskCheck(mask, {Intersect: 2}));
+        }
+    }
+}
+'''.replace("TRIGGER", expression("triggerEnvelope")).replace("MASK", expression("dropdownSurfaceMasked")).replace("GAP", str(anchor.ICON_GAP))
+        with tempfile.TemporaryDirectory(prefix="anchor-expressions-", dir="/tmp/opencode") as directory:
+            fixture = Path(directory) / "tst_AnchorExpressions.qml"
+            fixture.write_text(qml)
+            env = {key: value for key, value in os.environ.items()
+                   if not key.startswith("HARMONY_") and key not in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")}
+            env |= {"QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+            result = subprocess.run(["/usr/lib/qt6/bin/qmltestrunner", "-input", str(fixture)],
+                                    env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("7 passed, 0 failed", result.stdout)
+
     def check_geometry(self, checks):
         # Call only the pure assertion method, never the native test entrypoint.
         checker = anchor.PopupAnchorTests("test_popup_follows_trigger_edge_and_stays_above_panel")

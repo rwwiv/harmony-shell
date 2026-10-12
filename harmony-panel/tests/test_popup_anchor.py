@@ -482,7 +482,7 @@ Scope {
                 inlineTray.expanded = true;
                 root.checks.firstRightMargin = popup.margins.right + popup.shadowPadding;
                 root.checks.firstTriggerRight = trigger.mapToItem(bar.contentItem, trigger.width, 0).x;
-                root.checks.triggerEnvelope = trigger.layoutBounds.width === 22 && trigger.width === 42;
+                root.checks.triggerEnvelope = trigger.layoutBounds.width === 22 && trigger.width === 18 + Style.barIconGap;
                 root.checks.screenWidth = popup.screen.width;
                 root.checks.popupWidth = popup.mask.item.width;
                 root.checks.contentWidth = popup.loadedContent.width;
@@ -525,10 +525,14 @@ Scope {
                 root.checks.dropdownKeepsFrameHeight = popup.mask.item.height === root.collapsedHeight;
                 // Qt does not open an item popup while its native host is hidden.
                 // Verify the production mask union with a synthetic item instead.
-                root.checks.dropdownSurfaceMasked = maskPopup.mask.regions.length === 2
+                root.checks.dropdownSurfaceMasked = maskPopup.mask.regions.length === 3
                     && maskPopup.mask.regions[0].item === maskPopup.menu.dropdownSurface
                     && maskPopup.mask.regions[0].item.width === 328
-                    && maskPopup.mask.regions[0].item.height === 124;
+                    && maskPopup.mask.regions[0].item.height === 124
+                    && maskPopup.mask.regions[1].item === null
+                    && maskPopup.mask.regions[2].intersection === Intersection.Intersect
+                    && maskPopup.mask.regions[2].width === 0
+                    && maskPopup.mask.regions[2].height === 0;
                 root.checks.opaqueContent = popup.loadedContent.opacity === 1 && popup.loadedContent.scale === 1;
                 root.firstHost.destroy();
                 root.checks.secondRightMargin = popup.margins.right + popup.shadowPadding;
