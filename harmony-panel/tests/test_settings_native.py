@@ -368,11 +368,12 @@ class SettingsNativeTests(unittest.TestCase):
                     settings.write_text('{}')
                     expect(defaults)
                     palette = json.loads(json.dumps(default_appearance["popup"]))
-                    palette["surface"] = {"color": "#102030", "opacity": 0.4}
-                    palette["list"] = {"color": "#304050", "opacity": 0.2}
-                    palette["button"] = {"normal": "#506070", "hover": "#607080", "focus": "#708090", "pressed": "#8090a0", "disabled": "#405060", "opacity": 0.8}
-                    palette["edge"] = {"color": "#abcdef", "opacity": 0.6}
-                    palette["shadow"] = {"color": "#123456", "opacity": 0.2}
+                    # Preserve newer default roles, just as Settings.parse merges them.
+                    palette["surface"].update({"color": "#102030", "opacity": 0.4})
+                    palette["list"].update({"color": "#304050", "opacity": 0.2})
+                    palette["button"].update({"normal": "#506070", "hover": "#607080", "focus": "#708090", "pressed": "#8090a0", "disabled": "#405060", "opacity": 0.8})
+                    palette["edge"].update({"color": "#abcdef", "opacity": 0.6})
+                    palette["shadow"].update({"color": "#123456", "opacity": 0.2})
                     replacement.write_text(json.dumps({"appearance": {"popup": palette}}))
                     replacement.replace(settings)
                     expect(defaults, popup=palette)

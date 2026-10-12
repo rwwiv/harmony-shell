@@ -88,6 +88,14 @@ def ipc_returns(result, value):
     return result.returncode == 0 and result.stdout.strip() == value
 
 
+def stage_fixture(config, panel):
+    for path in panel.iterdir():
+        if path.name != "shell.qml" and (
+            path.suffix in (".qml", ".js") or path.name in ("components", "assets")
+        ):
+            (config / path.name).symlink_to(path)
+
+
 class BarVisibilityNativeTests(unittest.TestCase):
     def test_ipc_hides_all_hosts_after_dismissing_popup_without_restarting(self):
         runtime = os.environ.get("XDG_RUNTIME_DIR")
@@ -100,11 +108,7 @@ class BarVisibilityNativeTests(unittest.TestCase):
             root = Path(directory)
             config = root / "qml"
             config.mkdir()
-            for path in Path(__file__).parents[1].iterdir():
-                if path.name != "shell.qml" and (
-                    path.suffix in (".qml", ".js") or path.name == "components"
-                ):
-                    (config / path.name).symlink_to(path)
+            stage_fixture(config, Path(__file__).resolve().parents[1])
             (config / "shell.qml").write_text(SOURCE)
             (root / "hypr").symlink_to(Path(runtime) / "hypr")
             env = os.environ | {

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtTest
 import "../Settings.js" as Settings
 import ".." as Panel
@@ -72,6 +73,65 @@ TestCase {
         fixture.network.reset();
         compare(fixture.network.actions.page, "overview");
         compare(fixture.network.actions.pickerMode, false);
+    }
+    Component {
+        id: hiddenProfileFixture
+        Window {
+            width: 400
+            height: 600
+            visible: false
+            readonly property var battery: frame.menu
+            Shared.PanelPopupFrame {
+                id: frame
+                width: 360
+                height: 600
+                animationsEnabled: false
+                contentComponent: Component {
+                    Panel.BatteryMenu {
+                        profiles: ["balanced"]
+                        animationsEnabled: false
+                    }
+                }
+            }
+        }
+    }
+    function test_profile_reset_in_unmapped_window() {
+        const fixture = createTemporaryObject(hiddenProfileFixture, suite);
+        fixture.battery.profilesExpanded = true;
+        verify(fixture.battery.profilesExpanded);
+        fixture.battery.reset();
+        verify(!fixture.battery.profilesExpanded);
+    }
+    function test_partial_button_palette_retains_priority_roles() {
+        const original = Settings.defaults().appearance.popup.button;
+        const palette = JSON.parse(JSON.stringify(original));
+        Object.assign(palette, {
+            normal: "#506070",
+            hover: "#607080",
+            focus: "#708090",
+            pressed: "#8090a0",
+            disabled: "#405060",
+            opacity: 0.8
+        });
+        const partial = Settings.parse(JSON.stringify({
+            appearance: {
+                popup: {
+                    button: {
+                        normal: "#506070",
+                        hover: "#607080",
+                        focus: "#708090",
+                        pressed: "#8090a0",
+                        disabled: "#405060",
+                        opacity: 0.8
+                    }
+                }
+            }
+        }));
+        compare(partial.error, undefined);
+        compare(partial.snapshot.appearance.popup.button, palette);
+        compare(partial.snapshot.appearance.popup.button.priority, original.priority);
+        compare(partial.snapshot.appearance.popup.button.priorityHover, original.priorityHover);
+        compare(partial.snapshot.appearance.popup.button.priorityPressed, original.priorityPressed);
     }
     function test_launcher_button_defaults_off_and_accepts_only_booleans() {
         compare(Settings.defaults().panel.launcherButton, false);
