@@ -25,10 +25,12 @@ Column {
         font.pixelSize: Style.primarySize
     }
 
-    FontMetrics {
+    TextMetrics {
         id: percentageMetrics
         font.family: root.labelFont.family
         font.pixelSize: Style.primarySize
+        // The widest value: every row's readout column keeps this width.
+        text: "100%"
     }
 
     Control {
@@ -110,11 +112,12 @@ Column {
                         onMoved: root.volumeRequested(row.modelData.id, value)
                     }
                     Label {
-                        Layout.preferredWidth: Math.ceil(implicitWidth)
+                        objectName: "stream-volume-label-" + row.modelData.id
+                        Layout.preferredWidth: Math.ceil(percentageMetrics.advanceWidth)
                         text: row.available ? Math.round(row.volume * 100) + "%" : "—"
                         font: percentageMetrics.font
                         color: root.foreground
-                        horizontalAlignment: Text.AlignRight
+                        horizontalAlignment: Text.AlignLeft
                     }
                 }
             }

@@ -68,6 +68,24 @@ TestCase {
         }
     }
 
+    Component {
+        id: liveNodeComponent
+        QtObject {
+            property bool ready: true
+            property QtObject audio: QtObject {
+                property real volume: 0.4
+                property bool muted: false
+            }
+        }
+    }
+
+    // What an unavailable readout shows: an em dash, U+2014.
+    readonly property string unavailableReadout: "\u2014"
+
+    FontMetrics {
+        id: readoutMetrics
+    }
+
     SignalSpy {
         id: muteSpy
         signalName: "muteRequested"
@@ -133,6 +151,42 @@ TestCase {
         mixerSpy.target = null;
         streamSpy.target = null;
         menu.destroy();
+    }
+
+    // A readout's column is as wide as its widest value, "100%" in the label's own font.
+    function readoutColumn(label) {
+        readoutMetrics.font = label.font;
+        return Math.ceil(readoutMetrics.advanceWidth("100%"));
+    }
+
+    // What a row draws for its slider and its readout, in the menu's coordinates.
+    function readoutGeometry(menu, slider, label) {
+        return {
+            name: label.objectName + " at " + label.text,
+            implicitWidth: label.implicitWidth,
+            alignment: label.effectiveHorizontalAlignment,
+            sliderWidth: slider.width,
+            sliderEnd: slider.mapToItem(menu, slider.width, 0).x,
+            trackEnd: slider.background.mapToItem(menu, slider.background.width, 0).x,
+            labelX: label.mapToItem(menu, 0, 0).x,
+            labelWidth: label.width,
+            spacing: label.parent.spacing
+        };
+    }
+
+    // Whatever the value, the slider and the readout's column sit where the first drawing put
+    // them, and the column starts at the slider's end plus the row's spacing.
+    function verifyReadoutColumn(label, drawn) {
+        for (const now of drawn) {
+            for (const key of ["sliderWidth", "sliderEnd", "trackEnd", "labelX", "labelWidth"])
+                fuzzyCompare(now[key], drawn[0][key], 0.01, now.name + ": " + key + " moved");
+        }
+        for (const now of drawn) {
+            fuzzyCompare(now.labelWidth, readoutColumn(label), 0.01, now.name + ": the column is as wide as the widest value");
+            verify(now.labelWidth >= now.implicitWidth, now.name + ": the column holds the value");
+            fuzzyCompare(now.labelX, now.sliderEnd + now.spacing, 0.01, now.name + ": the column starts where the slider ends");
+            compare(now.alignment, Text.AlignLeft, now.name + ": the text starts at the column's start");
+        }
     }
 
     function test_collapsed_on_creation_and_reset() {
@@ -238,7 +292,7 @@ TestCase {
         compare(deviceSpy.count, 0);
         destroyMenu(menu);
     }
-    function test_disclosure_clearance_and_actual_percentage_width() {
+    function test_disclosure_clearance_and_reserved_percentage_width() {
         const menu = createMenu({available: true, volume: 0.64, animationsEnabled: false,
             streamRows: [{id: 1, label: "Player", node: {ready: true, audio: {volume: 0.3, muted: false}}}]});
         const trigger = childNamed(menu, "advancedButton");
@@ -250,7 +304,8 @@ TestCase {
         fuzzyCompare(applications.mapToItem(menu, 0, 0).y - trigger.mapToItem(menu, 0, trigger.height).y, 12, 0.5);
         const value = childNamed(menu, "volumeLabel");
         const slider = childNamed(menu, "volumeSlider");
-        fuzzyCompare(value.width, Math.ceil(value.implicitWidth), 0.5);
+        fuzzyCompare(value.width, readoutColumn(value), 0.5);
+        verify(value.width > Math.ceil(value.implicitWidth), "64% sits in the column of 100%");
         fuzzyCompare(value.mapToItem(menu, 0, 0).x - slider.background.mapToItem(menu, slider.background.width, 0).x, 9, 0.5);
         menu.advancedExpanded = false;
         verify(waitForRendering(menu));
@@ -558,6 +613,107 @@ TestCase {
         fuzzyCompare(value.mapToItem(menu, value.width, 0).x, right, 0.5);
         fuzzyCompare(chevron.mapToItem(menu, chevron.width / 2, 0).x, menu.width - 16, 0.5);
         fuzzyCompare(menu.overflow.mapToItem(menu, menu.overflow.width - menu.overflow.inkInsetEnd, 0).x, menu.width, 0.5);
+        destroyMenu(menu);
+    }
+
+    // Every slider style at the popup's own width, and at a very narrow one.
+    function readoutPopupRows() {
+        const rows = [];
+        for (const style of ["rounded", "square", "filled"]) {
+            rows.push({
+                tag: style,
+                style: style,
+                popupWidth: 0
+            });
+            rows.push({
+                tag: style + "-narrow",
+                style: style,
+                popupWidth: 120
+            });
+        }
+        return rows;
+    }
+
+    function test_volume_readout_column_holds_the_track_end_at_every_value_data() {
+        return readoutPopupRows();
+    }
+
+    function test_volume_readout_column_holds_the_track_end_at_every_value(data) {
+        const properties = {
+            available: true,
+            volume: 0.4,
+            animationsEnabled: false,
+            sliderStyle: data.style
+        };
+        if (data.popupWidth > 0)
+            properties.width = data.popupWidth;
+        const menu = createMenu(properties);
+        verify(waitForRendering(menu));
+        const slider = childNamed(menu, "volumeSlider");
+        const label = childNamed(menu, "volumeLabel");
+        const drawn = [];
+        for (const entry of [["5%", 0.05], ["50%", 0.5], ["100%", 1.0], [testCase.unavailableReadout, null]]) {
+            menu.available = entry[1] !== null;
+            if (entry[1] !== null)
+                menu.volume = entry[1];
+            verify(waitForRendering(menu));
+            compare(label.text, entry[0]);
+            drawn.push(readoutGeometry(menu, slider, label));
+        }
+        verifyReadoutColumn(label, drawn);
+        verify(slider.width > slider.thumbWidth, "the column leaves the slider room for its thumb");
+        destroyMenu(menu);
+    }
+
+    function test_stream_readout_columns_hold_every_row_track_end_at_every_value_data() {
+        return readoutPopupRows();
+    }
+
+    function test_stream_readout_columns_hold_every_row_track_end_at_every_value(data) {
+        const player = createTemporaryObject(liveNodeComponent, fixture);
+        const full = createTemporaryObject(liveNodeComponent, fixture);
+        full.audio.volume = 1.0;
+        const properties = {
+            available: true,
+            animationsEnabled: false,
+            advancedExpanded: true,
+            sliderStyle: data.style,
+            streamRows: [
+                {
+                    id: 1,
+                    label: "Player",
+                    node: player
+                },
+                {
+                    id: 2,
+                    label: "Browser",
+                    node: full
+                }
+            ]
+        };
+        if (data.popupWidth > 0)
+            properties.width = data.popupWidth;
+        const menu = createMenu(properties);
+        tryVerify(() => childNamed(menu, "stream-volume-label-1") !== null && childNamed(menu, "stream-volume-label-2") !== null);
+        verify(waitForRendering(menu));
+        const slider = childNamed(menu, "stream-volume-1");
+        const label = childNamed(menu, "stream-volume-label-1");
+        const otherSlider = childNamed(menu, "stream-volume-2");
+        const otherLabel = childNamed(menu, "stream-volume-label-2");
+        const drawn = [];
+        for (const entry of [["5%", 0.05], ["50%", 0.5], ["100%", 1.0], [testCase.unavailableReadout, null]]) {
+            player.ready = entry[1] !== null;
+            if (entry[1] !== null)
+                player.audio.volume = entry[1];
+            verify(waitForRendering(menu));
+            compare(label.text, entry[0]);
+            compare(otherLabel.text, "100%");
+            drawn.push(readoutGeometry(menu, slider, label));
+            // The row below, which stays at 100%, ends its track and starts its readout at the same x.
+            drawn.push(readoutGeometry(menu, otherSlider, otherLabel));
+        }
+        verifyReadoutColumn(label, drawn);
+        verify(slider.width > slider.thumbWidth, "the column leaves the slider room for its thumb");
         destroyMenu(menu);
     }
 

@@ -142,10 +142,12 @@ Controls.Control {
         }
     }
 
-    FontMetrics {
+    TextMetrics {
         id: valueMetrics
         font.family: root.font.family
         font.pixelSize: Style.primarySize
+        // The widest value: the readout column keeps this width at every value.
+        text: "100%"
     }
 
     function reset() {
@@ -293,11 +295,11 @@ Controls.Control {
                     }
                     Controls.Label {
                         objectName: "volumeLabel"
-                        Layout.preferredWidth: Math.ceil(implicitWidth)
+                        Layout.preferredWidth: Math.ceil(valueMetrics.advanceWidth)
                         text: root.available ? Math.round(root.volume * 100) + "%" : "—"
                         font: valueMetrics.font
                         color: root.foreground
-                        horizontalAlignment: Text.AlignRight
+                        horizontalAlignment: Text.AlignLeft
                     }
                 }
             }
