@@ -23,6 +23,8 @@ NATIVE_SCROLLBAR = re.compile(r"\b(?:Controls\.)?ScrollBar\s*\{")
 # rows and floats over other controls, so a ramp smudges its hovered row and lets
 # those controls show through. Past its cap it shows half of the next row instead.
 ALLOWLIST: dict[str, str] = {
+    "CaptureView.qml:choices": "select: Capture's capped mode chooser peeks instead of fading",
+    "ReminderMenu.qml:choices": "select: Reminder's capped duration chooser peeks instead of fading",
     "PopupChoiceList.qml:root": (
         "select: the list under Audio's devices, Battery's profiles, PopupChoice and PopupSelector"
     ),

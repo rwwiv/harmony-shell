@@ -1291,7 +1291,8 @@ launcher: the same pixel scaling and release momentum, without doubling platform
 momentum. Mouse wheels scroll by discrete steps; closing or resetting stops momentum.
 Every popup scroll region except a select also uses the shared 16px edge fade;
 indicators stay outside the layer and use the shared 450ms activity hold. A select
-draws no ramp: the choice lists show half of the next row past three rows, and
+draws no ramp: the choice lists, Capture's modes and Reminder's durations show
+half of the next row past three rows, exactly their rows otherwise, and
 Tailscale's account and exit-node lists keep their 180px cap without a peek until
 C4.3b moves them to `PopupSelector`.
 

@@ -1032,7 +1032,10 @@ invent guarantees the API does not give.
 - *Owner:* PopupEdgeFade owns the overflow test, the edges, the ramp and the
   fallback, over ListEdgeFade's mask; a region's file owns its Flickable.
   PopupChoiceList owns a select's cap and peek, so Audio's device list,
-  Battery's profile list, PopupChoice and PopupSelector inherit both.
+  Battery's profile list, PopupChoice and PopupSelector inherit both. Capture's
+  modes and Reminder's durations mirror its tokens in their private ListViews:
+  3.5 rows of 36 when overflowing, exactly their rows otherwise, no edge fade,
+  and PopupScrollIndicator while scrolling.
 - *Example:* Audio's device list with twenty devices is 126px tall, three rows
   and half of the fourth, with no layer wherever it is scrolled.
 - *Counterexample:* a region whose rows flow over the popup's surface or the
