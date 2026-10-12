@@ -209,17 +209,18 @@ Controls.Control {
         }
         contentItem: ListView {
             id: choices
-            PopupEdgeFade {
-                view: choices
-            }
             objectName: "capture.candidates"
-            implicitHeight: 4 * 36
+            implicitHeight: count * Style.popupChoiceRowHeight
             clip: true
             model: root.candidates
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: true
             keyNavigationWraps: true
             highlightMoveDuration: 0
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                view: choices
+            }
             HoverHandler {
                 onHoveredChanged: {
                     if (hovered)
@@ -253,7 +254,7 @@ Controls.Control {
                 required property int index
                 objectName: "capture.candidate." + modelData.mode
                 width: choices.width
-                height: 36
+                height: Style.popupChoiceRowHeight
                 text: modelData.label
                 grouped: true
                 interaction: root

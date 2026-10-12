@@ -269,17 +269,18 @@ FocusScope {
         }
         contentItem: ListView {
             id: choices
-            PopupEdgeFade {
-                view: choices
-            }
             objectName: "reminder.durations"
-            implicitHeight: root.durations.length * 36
+            implicitHeight: count * Style.popupChoiceRowHeight
             clip: true
             model: root.durations
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: true
             keyNavigationWraps: true
             highlightMoveDuration: 0
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                view: choices
+            }
             function choose(index) {
                 root.selectedDuration = index;
                 root.validationError = "";
@@ -297,7 +298,7 @@ FocusScope {
                 required property var modelData
                 required property int index
                 width: choices.width
-                height: 36
+                height: Style.popupChoiceRowHeight
                 text: modelData.label
                 grouped: true
                 focusPolicy: Qt.NoFocus

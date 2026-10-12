@@ -356,6 +356,11 @@ visual feedback. Partial tray checks stay immediate. Slider pointer colors anima
 but slider values, thumb positions, readouts, text, and status artwork do not.
 Functional scroll momentum remains independent; popups use one shared indicator
 with a 450ms hold (`t.scrollHold`), hiding at once without a fade.
+Capture's mode picker and Reminder's duration picker use the shared choice
+row-height token, showing exactly their rows with no cap or peek. Their clipped
+ListViews carry no edge fade and reveal keyboard rows with `ListView.Contain`,
+without an inset. When FloatingDropdown clamps them to their host,
+PopupScrollIndicator shows while scrolling.
 
 ## Feedback and fallbacks
 

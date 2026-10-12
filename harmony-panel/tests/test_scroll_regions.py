@@ -19,10 +19,12 @@ NATIVE_SCROLLBAR = re.compile(r"\b(?:Controls\.)?ScrollBar\s*\{")
 # file name and view id so that an edit above the view does not invalidate one. An
 # exempt view must carry no PopupEdgeFade (exempt_region_errors).
 #
-# A select peeks instead of fading (design language rule 16): it is capped to a few
-# rows and floats over other controls, so a ramp smudges its hovered row and lets
-# those controls show through. Past its cap it shows half of the next row instead.
+# A select never fades (design language rule 16): a ramp smudges its hovered row
+# and lets controls behind it show through. Capped selects peek half a row;
+# content-sized selects show every row unless their host clamps them.
 ALLOWLIST: dict[str, str] = {
+    "CaptureView.qml:choices": "select: Capture's content-sized mode chooser never fades",
+    "ReminderMenu.qml:choices": "select: Reminder's content-sized duration chooser never fades",
     "PopupChoiceList.qml:root": (
         "select: the list under Audio's devices, Battery's profiles, PopupChoice and PopupSelector"
     ),

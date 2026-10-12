@@ -18,6 +18,90 @@ TestCase {
         wait(20);
     }
 
+    function cleanup() {
+        view.closeDropdown();
+        view.popupHost = test;
+        view.actionDropdown.contentItem.model = view.candidates;
+    }
+
+    function test_candidates_content_sized_and_host_clamped_without_layer() {
+        openDropdown();
+        const choices = view.actionDropdown.contentItem;
+        const rowHeight = Style.popupChoiceRowHeight;
+        tryCompare(choices, "height", view.candidates.length * rowHeight);
+        verify(choices.clip);
+        verify(!choices.layer.enabled);
+        choices.forceActiveFocus();
+        for (let index = 0; index < choices.count; ++index) {
+            compare(choices.currentIndex, index);
+            const row = choices.itemAtIndex(index);
+            verify(row !== null);
+            verify(row.mapToItem(choices, 0, 0).y >= 0);
+            verify(row.mapToItem(choices, 0, row.height).y <= choices.height);
+            if (index + 1 < choices.count)
+                keyClick(Qt.Key_Down);
+        }
+        view.closeDropdown();
+        view.reset();
+        const trigger = findChild(view, "capture.actions");
+        const available = 2 * rowHeight + 2 * Style.compactSpacing;
+        const clearance = Style.smallSpacing + Style.popupShadowPadding;
+        const point = trigger.mapToItem(test, 0, 0);
+        const host = createTemporaryObject(shortHost, test, {
+            y: point.y - available - clearance,
+            height: trigger.height + 2 * (available + clearance)
+        });
+        view.popupHost = host;
+        openDropdown();
+        tryCompare(choices, "height", 2 * rowHeight);
+        verify(choices.contentHeight > choices.height);
+        choices.positionViewAtBeginning();
+        tryCompare(choices, "contentY", choices.originY);
+        waitForRendering(choices);
+        verify(!choices.layer.enabled);
+        const indicator = choices.Controls.ScrollBar.vertical;
+        verify(indicator !== null);
+        choices.contentY = (choices.contentHeight - choices.height) / 2;
+        waitForRendering(choices);
+        verify(!choices.layer.enabled);
+        verify(indicator.shown);
+        choices.positionViewAtEnd();
+        waitForRendering(choices);
+        verify(!choices.layer.enabled);
+        const last = choices.itemAtIndex(choices.count - 1);
+        verify(last !== null);
+        compare(last.mapToItem(choices, 0, last.height).y, choices.height);
+        choices.currentIndex = 0;
+        choices.positionViewAtBeginning();
+        choices.forceActiveFocus();
+        for (let index = 1; index < choices.count; ++index) {
+            keyClick(Qt.Key_Down);
+            const row = choices.itemAtIndex(index);
+            verify(row !== null);
+            tryVerify(() => row.mapToItem(choices, 0, 0).y >= 0 && row.mapToItem(choices, 0, row.height).y <= choices.height);
+            verify(!choices.layer.enabled);
+        }
+        compare(choices.currentIndex, choices.count - 1);
+        tryVerify(() => last.mapToItem(choices, 0, 0).y >= 0 && last.mapToItem(choices, 0, last.height).y <= choices.height);
+        compare(last.mapToItem(choices, 0, last.height).y, choices.height);
+    }
+
+    function test_few_candidates_fit_exactly_data() {
+        return [1, view.candidates.length - 1].map(count => ({
+                    tag: String(count),
+                    count: count
+                }));
+    }
+
+    function test_few_candidates_fit_exactly(data) {
+        const choices = view.actionDropdown.contentItem;
+        choices.model = view.candidates.slice(0, data.count);
+        openDropdown();
+        tryCompare(choices, "count", data.count);
+        tryCompare(choices, "height", data.count * Style.popupChoiceRowHeight);
+        verify(!choices.layer.enabled);
+    }
+
     function openDropdown() {
         mouseClick(findChild(view, "capture.actions"));
         tryCompare(view.actionDropdown, "opened", true);
@@ -25,7 +109,10 @@ TestCase {
 
     function choose(mode) {
         openDropdown();
-        mouseClick(findChild(view.actionDropdown.contentItem, "capture.candidate." + mode));
+        const choices = view.actionDropdown.contentItem as ListView;
+        choices.positionViewAtIndex(view.candidates.findIndex(candidate => candidate.mode === mode), ListView.Contain);
+        waitForRendering(choices);
+        mouseClick(findChild(choices, "capture.candidate." + mode));
         tryCompare(view.actionDropdown, "visible", false);
         compare(view.mode, mode);
         waitForRendering(view);
@@ -232,7 +319,7 @@ TestCase {
         verify(top.y + surface.height <= test.height);
     }
 
-    function test_candidates_overflow_fades_in_two_row_host() {
+    function test_candidates_short_host_clips_without_fade() {
         const trigger = findChild(view, "capture.actions");
         const available = 2 * Style.popupChoiceRowHeight + 2 * Style.compactSpacing;
         const clearance = Style.smallSpacing + Style.popupShadowPadding;
@@ -246,18 +333,8 @@ TestCase {
         const choices = view.actionDropdown.contentItem as ListView;
         verify(choices.contentHeight > choices.height);
         tryCompare(choices, "height", 2 * Style.popupChoiceRowHeight);
-        if (choices.GraphicsInfo.api === GraphicsInfo.Software) {
-            skip("Popup edge fade rendering requires the shader backend");
-            view.closeDropdown();
-            view.popupHost = test;
-            return;
-        }
-        tryVerify(() => findChild(choices.parent, "popupEdgeFadeEffect") !== null);
-        const fade = findChild(choices.parent, "popupEdgeFadeEffect");
-        verify(fade !== null);
-        verify(choices.layer.enabled);
-        verify(!fade.fadeTop);
-        verify(fade.fadeBottom);
+        verify(!choices.layer.enabled);
+        verify(findChild(choices.parent, "popupEdgeFadeEffect") === null);
         view.closeDropdown();
         view.popupHost = test;
     }

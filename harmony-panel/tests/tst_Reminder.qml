@@ -1,5 +1,6 @@
 import ".."
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import QtTest
 import "../components/PanelStyle.js" as Style
 
@@ -18,6 +19,93 @@ TestCase {
         menu.messageInput.text = "";
         menu.reset();
         wait(20);
+    }
+
+    function cleanup() {
+        menu.closeDropdown();
+        menu.popupHost = test;
+        menu.durationDropdown.contentItem.model = menu.durations;
+    }
+
+    function test_durations_content_sized_and_host_clamped_without_layer() {
+        keyClick(Qt.Key_Return);
+        tryCompare(menu.durationDropdown, "visible", true);
+        const choices = menu.durationDropdown.contentItem;
+        const rowHeight = Style.popupChoiceRowHeight;
+        tryCompare(choices, "height", menu.durations.length * rowHeight);
+        verify(choices.clip);
+        verify(!choices.layer.enabled);
+        choices.forceActiveFocus();
+        for (let index = 0; index < choices.count; ++index) {
+            compare(choices.currentIndex, index);
+            const row = choices.itemAtIndex(index);
+            verify(row !== null);
+            verify(row.mapToItem(choices, 0, 0).y >= 0);
+            verify(row.mapToItem(choices, 0, row.height).y <= choices.height);
+            if (index + 1 < choices.count)
+                keyClick(Qt.Key_Down);
+        }
+        menu.closeDropdown();
+        menu.reset();
+        const trigger = menu.durationButton;
+        const position = trigger.mapToItem(test, 0, 0);
+        const available = 2 * rowHeight + 2 * Style.compactSpacing;
+        const clearance = Style.smallSpacing + Style.popupShadowPadding;
+        const host = createTemporaryObject(shortHost, test, {
+            y: position.y - available - clearance,
+            height: trigger.height + 2 * (available + clearance)
+        });
+        menu.popupHost = host;
+        keyClick(Qt.Key_Return);
+        tryCompare(menu.durationDropdown, "visible", true);
+        tryCompare(choices, "height", 2 * rowHeight);
+        verify(choices.contentHeight > choices.height);
+        choices.positionViewAtBeginning();
+        tryCompare(choices, "contentY", choices.originY);
+        waitForRendering(choices);
+        verify(!choices.layer.enabled);
+        const indicator = choices.Controls.ScrollBar.vertical;
+        verify(indicator !== null);
+        choices.contentY = (choices.contentHeight - choices.height) / 2;
+        waitForRendering(choices);
+        verify(!choices.layer.enabled);
+        verify(indicator.shown);
+        choices.positionViewAtEnd();
+        waitForRendering(choices);
+        verify(!choices.layer.enabled);
+        const last = choices.itemAtIndex(choices.count - 1);
+        verify(last !== null);
+        compare(last.mapToItem(choices, 0, last.height).y, choices.height);
+        choices.currentIndex = 0;
+        choices.positionViewAtBeginning();
+        choices.forceActiveFocus();
+        for (let index = 1; index < choices.count; ++index) {
+            keyClick(Qt.Key_Down);
+            const row = choices.itemAtIndex(index);
+            verify(row !== null);
+            tryVerify(() => row.mapToItem(choices, 0, 0).y >= 0 && row.mapToItem(choices, 0, row.height).y <= choices.height);
+            verify(!choices.layer.enabled);
+        }
+        compare(choices.currentIndex, choices.count - 1);
+        tryVerify(() => last.mapToItem(choices, 0, 0).y >= 0 && last.mapToItem(choices, 0, last.height).y <= choices.height);
+        compare(last.mapToItem(choices, 0, last.height).y, choices.height);
+    }
+
+    function test_few_durations_fit_exactly_data() {
+        return [1, menu.durations.length - 1].map(count => ({
+                    tag: String(count),
+                    count: count
+                }));
+    }
+
+    function test_few_durations_fit_exactly(data) {
+        const choices = menu.durationDropdown.contentItem;
+        choices.model = menu.durations.slice(0, data.count);
+        keyClick(Qt.Key_Return);
+        tryCompare(menu.durationDropdown, "visible", true);
+        tryCompare(choices, "count", data.count);
+        tryCompare(choices, "height", data.count * Style.popupChoiceRowHeight);
+        verify(!choices.layer.enabled);
     }
 
     function test_open_and_cancel_never_execute() {
@@ -221,7 +309,7 @@ TestCase {
         compare(fake.calls.length, 0);
     }
 
-    function test_duration_overflow_fades_in_two_row_host() {
+    function test_duration_short_host_clips_without_fade() {
         const trigger = menu.durationButton;
         const position = trigger.mapToItem(test, 0, 0);
         const available = 2 * Style.popupChoiceRowHeight + 2 * Style.compactSpacing;
@@ -236,18 +324,8 @@ TestCase {
         const choices = findChild(menu, "reminder.durations");
         verify(choices.contentHeight > choices.height);
         tryCompare(choices, "height", 2 * Style.popupChoiceRowHeight);
-        if (choices.GraphicsInfo.api === GraphicsInfo.Software) {
-            skip("Popup edge fade rendering requires the shader backend");
-            menu.closeDropdown();
-            menu.popupHost = test;
-            return;
-        }
-        tryVerify(() => findChild(choices.parent, "popupEdgeFadeEffect") !== null);
-        const fade = findChild(choices.parent, "popupEdgeFadeEffect");
-        verify(fade !== null);
-        verify(choices.layer.enabled);
-        verify(!fade.fadeTop);
-        verify(fade.fadeBottom);
+        verify(!choices.layer.enabled);
+        verify(findChild(choices.parent, "popupEdgeFadeEffect") === null);
         menu.closeDropdown();
         menu.popupHost = test;
     }
