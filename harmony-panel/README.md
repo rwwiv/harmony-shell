@@ -817,7 +817,9 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   Outer padding remains 16px at both scroll endpoints; scrollbar gutters keep
   edge-aligned labels unobstructed.
 - The popover shows the current device, mute button, 0–100% volume slider, and
-  percentage. Device choices are collapsed each time it opens; click the device
+  percentage. The percentage sits in a column as wide as "100%", starting where
+  the slider ends, so the slider's end does not move as the value gains or loses
+  a digit. Device choices are collapsed each time it opens; click the device
   row to open a floating dropdown in the same stable native host. The dropdown
   does not resize the base frame, flips above its trigger when needed, and scrolls
   within available space. Its input region joins the frame's region. Choosing a

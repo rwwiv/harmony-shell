@@ -805,6 +805,18 @@ invent guarantees the API does not give.
   and the next action are there. › keeps its place, so a double-click on it
   moves two months, as two presses on one control do.
 
+**A readout reserves its widest value** `native`
+
+- *Rule:* a readout whose text changes (a percentage, a count, a time) sits in a
+  column as wide as its widest value and starts at that column's start edge; the
+  control beside it keeps its width and its end at every value.
+- *Owner:* the row owns the column; the caller owns the value.
+- *Example:* the volume row reserves the width of "100%", so the track ends at
+  the same x at 5%, 50% and 100%, and the percentage starts at the track's end;
+  an unavailable value (the em dash) uses the same column.
+- *Counterexample:* a label sized to its current text moves the track's end when
+  "99%" becomes "100%".
+
 ### 9. Copy is a claim about state `partial: C4.2f, C4.6a, C4.7b, C4.11b`
 
 - *Rule:* explain only consequences the control does not make obvious, only

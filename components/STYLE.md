@@ -693,7 +693,7 @@ ownership safeguards below remain relevant; old layouts are not approved example
   are 4px for square sliders (whose track starts 6px inside the control) and
   8px for filled sliders: 10px/8px from button bounds to the visible track.
   Rounded sliders retain the 4px row gap plus 9px half-thumb inset, giving 13px.
-  This keeps the icon aligned with text; percentages share the 12px right inset. Application rows
+  This keeps the icon aligned with text; percentage columns end on the 12px right inset. Application rows
   retain 72px height, with a 32px label and 40px slider. Lists longer than two rows
   reserve the scrollbar width in addition to the inner inset on the right; short lists share the text edge.
   Mute controls use a transparent resting background (`grouped: true`) while

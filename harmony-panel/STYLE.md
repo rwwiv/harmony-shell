@@ -529,9 +529,11 @@ and live neutral track colors as switches, with a 4px track and filled neutral
 keyboard focus. Muting does not invert or dim the thumb. Disabled controls dim.
 The selector remains an item-only dropdown; persistent neutral inverse selection
 follows readback, independently of hover and keyboard navigation, without checkmarks.
-System fonts also cover volume percentages. This composition applies the same
-related-content grouping principles, not a literal GNOME/KDE layout. Shared
-components encode roles, not a requirement to add a card to every panel.
+System fonts also cover volume percentages. Each percentage sits in a column as
+wide as "100%" and starts where its slider ends, so the slider's end stays put
+as the value changes. This composition applies the same related-content
+grouping principles, not a literal GNOME/KDE layout. Shared components encode
+roles, not a requirement to add a card to every panel.
 Battery Details, Calendar, and Session retain their existing compositions.
 See the shared guide for reusable APIs and remaining legacy surfaces.
 
