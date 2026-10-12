@@ -121,9 +121,7 @@ Controls.Control {
             }
             contentItem: ListView {
                 id: list
-                PopupEdgeFade {
-                    view: list
-                }
+                // A select draws no ramp (rule 16); C4.3b swaps this list for PopupSelector, which peeks.
                 objectName: choice.objectName + "List"
                 implicitHeight: Math.min(contentHeight, 180)
                 clip: true

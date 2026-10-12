@@ -730,8 +730,9 @@ TestCase {
         compare(menu.implicitHeight, baseHeight);
         menu.devices = Array.from({length: 20}, (_, id) => ({id: id, name: "Device " + id, selected: false}));
         tryCompare(list, "count", 20);
-        tryCompare(popup, "height", 124);
-        compare(list.height, 108);
+        const peek = Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight;
+        tryCompare(popup, "height", peek + 2 * Style.compactSpacing);
+        compare(list.height, peek);
         compare(menu.implicitHeight, baseHeight);
         verify(list.contentHeight > list.height);
         menu.devices = [{id: 1, name: "One", selected: true}];
@@ -740,6 +741,28 @@ TestCase {
         menu.devicesExpanded = false;
         verify(!popup.visible);
         compare(menu.implicitHeight, baseHeight);
+    }
+
+    function test_device_list_overflow_peeks_half_a_row_and_draws_no_ramp() {
+        const menu = createTemporaryObject(menuComponent, fixture, {
+            animationsEnabled: false,
+            devices: Array.from({length: 6}, (_, id) => ({id: id, name: "Device " + id, selected: id === 0}))
+        });
+        const list = childNamed(menu, "deviceList");
+        verify(waitForRendering(menu));
+        menu.devicesExpanded = true;
+        tryCompare(list, "count", 6);
+        tryVerify(() => list.itemAtIndex(3) !== null);
+        const fourth = list.itemAtIndex(3);
+        compare(list.height, Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight);
+        compare(list.height - fourth.y, fourth.height / 2);
+        verify(list.contentHeight > list.height);
+        for (const position of [0, 0.5, 1]) {
+            list.contentY = (list.contentHeight - list.height) * position;
+            verify(waitForRendering(list));
+            compare(list.layer.enabled, false);
+            compare(findChild(list.parent, "popupEdgeFadeEffect"), null);
+        }
     }
 
     function test_application_list_overflow_fades_bottom_edge() {

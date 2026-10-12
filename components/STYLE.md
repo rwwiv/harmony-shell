@@ -251,7 +251,10 @@ not in each domain wrapper:
 - `PopupChoiceList`: ListView API (`model`, `delegate`, `currentIndex`, scrolling).
   `choiceCount` defaults to `count`; bind the owning inventory count for immediate
   geometry or when a ComboBox detaches its delegate model while closed. Owns clipping,
-  stop-at-bounds, edge fade, sibling scroll indicator and the three-row/108px viewport cap. `keyboardMode`
+  stop-at-bounds, the sibling scroll indicator and the viewport cap: exactly its rows up
+  to three, else three and a half (126px), so half of the next row peeks. A select draws
+  no edge fade (design language rule 16), and a focused row is revealed with
+  `ListView.Contain` and no inset. `keyboardMode`
   defaults false and clears on actual pointer motion, not stationary hit-testing.
   The caller sets it on keyboard navigation and opening. No activation handler or
   model adaptation is installed.
@@ -262,8 +265,10 @@ not in each domain wrapper:
   independently. The frame keeps keyboard focus clear of its ramp, clamped at
   scroll ends. `ListEdgeFade` supplies the shared mask; the launcher retains 20.
   Indicators sit outside the faded layer, parented to the region's parent.
-  All existing panel scroll regions adopt it; Bluetooth's indicator now shares
-  the 450ms activity hold rather than staying always on.
+  Every existing panel scroll region adopts it except selects: `PopupChoiceList` peeks
+  instead, and Tailscale's private selector lists draw no ramp until C4.3b moves them to
+  `PopupSelector`. Bluetooth's indicator now shares the 450ms activity hold rather than
+  staying always on.
   Column-hosted Bluetooth and tray viewports use plain Item wrappers sized from
   their viewports, so anchored sibling indicators do not enter Column layout.
 - `PopupChoiceRow`: `PopupActionRow` API plus live `cornerScale`. A 36px grouped,
@@ -277,7 +282,9 @@ not in each domain wrapper:
   context; domain wrappers handle `clicked()`. ComboBox instead connects its native
   delegateModel, with no extra click handler.
 
-`PanelStyle.popupChoiceRowHeight` and `popupChoiceVisibleRows` own the geometry.
+`PanelStyle.popupChoiceRowHeight` (36) and `popupChoiceVisibleRows` (3.5) own the
+geometry: up to three rows a list is exactly its rows, and past three it is 126px,
+so half of the next row shows.
 The components never access services, turn requests into selected state, dispatch
 commands, or replace a caller's keyboard/focus policy. All three consumers share
 selected fill and directional reveal; closed controls keep their existing geometry.
@@ -687,7 +694,8 @@ ownership safeguards below remain relevant; old layouts are not approved example
   collapsed; Mixer is always-accessible terminal `PopupNavigation`.
    Device selection uses `ChoiceDropdown`, `PopupChoiceList`, and `PopupChoiceRow`
   with 36px elided choice rows, accessible full names, observed selected fill, and
-  a 108px viewport cap plus 16px padding. Opening it does not resize the frame.
+  a 126px viewport cap (three and a half rows, so past three devices half of the next
+  row peeks) plus 16px padding. Opening it does not resize the frame.
   `ExpandingSection` preserves live stream sliders and restores focus on collapse.
 - Compact icon-only mute controls center their artwork in 36px hit areas. Row gaps
   are 4px for square sliders (whose track starts 6px inside the control) and

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtTest
 import ".." as Shared
+import "../PanelStyle.js" as Style
 
 TestCase {
     id: tests
@@ -37,19 +38,36 @@ TestCase {
         return item;
     }
 
-    function test_long_choice_list_fades_only_bottom_at_start() {
+    function test_long_choice_list_peeks_half_of_the_next_row_and_draws_no_ramp() {
         const item = choice({
             model: ["One", "Two", "Three", "Four", "Five"]
         });
-        item.popup.open();
+        const list = open(item);
+        tryVerify(() => list.itemAtIndex(3) !== null);
+        const fourth = list.itemAtIndex(3);
+        compare(list.height, Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight);
+        compare(fourth.y, 3 * Style.popupChoiceRowHeight);
+        compare(list.height - fourth.y, fourth.height / 2);
+        compare(list.layer.enabled, false);
+        compare(list.layer.effect, null);
+        compare(findChild(list.parent, "popupEdgeFadeEffect"), null);
+    }
+    function test_down_arrow_reveals_the_fourth_row_whole_with_no_inset() {
+        const item = choice({
+            model: ["One", "Two", "Three", "Four", "Five"]
+        });
+        item.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
         tryCompare(item.popup, "opened", true);
         const list = item.popup.list;
-        tryVerify(() => list.layer.enabled);
-        tryVerify(() => findChild(list.parent, "popupEdgeFadeEffect") !== null);
-        const fade = findChild(list.parent, "popupEdgeFadeEffect");
-        verify(fade !== null);
-        compare(fade.fadeTop, false);
-        compare(fade.fadeBottom, true);
+        for (let i = 0; i < 3; ++i)
+            keyClick(Qt.Key_Down);
+        compare(item.highlightedIndex, 3);
+        tryVerify(() => list.itemAtIndex(3) !== null);
+        const fourth = list.itemAtIndex(3);
+        tryCompare(list, "contentY", 4 * Style.popupChoiceRowHeight - list.height);
+        compare(fourth.mapToItem(list, 0, fourth.height).y, list.height);
+        compare(list.layer.enabled, false);
     }
     function open(item) {
         item.popup.open();
@@ -202,8 +220,8 @@ TestCase {
         keyClick(Qt.Key_Space);
         tryCompare(item.popup, "opened", true);
         const list = item.popup.list;
-        compare(list.height, 108);
-        compare(item.popup.height, 124);
+        compare(list.height, Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight);
+        compare(item.popup.height, list.height + 2 * Style.compactSpacing);
         compare(list.itemAtIndex(0).label.elide, Text.ElideRight);
         verify(list.itemAtIndex(0).label.truncated);
         const point = item.popup.background.mapToItem(tests, 0, 0);

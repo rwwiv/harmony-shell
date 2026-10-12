@@ -194,9 +194,10 @@ var scrollBarWidth = 8;
 // Scroll-edge ramp. 16 keeps the centre line of the shortest scrolling row (36)
 // clear of it; the launcher keeps its own 20 in dmenu/PickerStyle.qml (rule 16).
 var scrollEdgeFadeSize = 16;
-// Item-only choice menus share a bounded three-row viewport.
+// Item-only choice menus share a bounded viewport: the three-row cap plus a
+// half-row peek of the next row when more rows exist (a select never fades, rule 16).
 var popupChoiceRowHeight = 36;
-var popupChoiceVisibleRows = 3;
+var popupChoiceVisibleRows = 3.5;
 var popupChoiceHoverOpacity = 0.12;
 var popupChoiceSelectedOpacity = 0.30;
 var popupChoiceFocusOpacity = 0.24;
