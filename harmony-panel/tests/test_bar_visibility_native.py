@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "." as Panel
+import "components/PanelStyle.js" as Style
 Scope {
     id: root
     readonly property var popupCoordinator: coordinator
@@ -21,7 +22,11 @@ Scope {
     property bool closedBeforeHide: false
     Panel.PopupCoordinator { id: coordinator }
     Panel.BarVisibility { id: visibility; coordinator: root.popupCoordinator }
-    QtObject { id: fakeServices; property bool primaryPanel: true }
+    QtObject {
+        id: fakeServices
+        property bool primaryPanel: true
+        readonly property var settings: ({snapshot: {panel: {studyLayout: true, edgeInset: 12, launcherButton: false}}})
+    }
     Component { id: empty; Item { width: 100; height: 28 } }
     Variants {
         model: [0, 1]
@@ -58,12 +63,14 @@ Scope {
     IpcHandler {
         target: "fixture"
         function open(): void { coordinator.toggle(fakeHost, control, "tray-context"); }
+        function ready(): bool { return coordinator.hosts.length === 2; }
         function snapshot(): string {
             return JSON.stringify({
                 identity: root.identity, shown: visibility.shown,
                 ownerCleared: coordinator.owner === null,
                 popupVisible: fakePopup.visible, closes: root.closes,
                 closedBeforeHide: root.closedBeforeHide,
+                expectedZone: Style.barIconCenterPitch,
                 hosts: coordinator.hosts.map(host => ({
                     requested: host.presentationVisible,
                     hidden: !host.bar.visible && !host.popup.visible,
@@ -76,6 +83,11 @@ Scope {
 """
 
 
+def ipc_returns(result, value):
+    # The CLI can report a socket error on stdout while still exiting zero.
+    return result.returncode == 0 and result.stdout.strip() == value
+
+
 class BarVisibilityNativeTests(unittest.TestCase):
     def test_ipc_hides_all_hosts_after_dismissing_popup_without_restarting(self):
         runtime = os.environ.get("XDG_RUNTIME_DIR")
@@ -83,7 +95,7 @@ class BarVisibilityNativeTests(unittest.TestCase):
         if not runtime or not display:
             self.skipTest("Requires an existing Wayland connection")
         with tempfile.TemporaryDirectory(
-            prefix="bar-", dir="/tmp/opencode"
+            prefix="b", dir="/tmp/opencode"
         ) as directory:
             root = Path(directory)
             config = root / "qml"
@@ -136,14 +148,26 @@ class BarVisibilityNativeTests(unittest.TestCase):
                 )
                 try:
                     deadline = time.monotonic() + 8
+                    ready = False
+                    readiness = None
                     while time.monotonic() < deadline:
                         result = call("bar", "visible", check=False)
-                        if result.returncode == 0 or process.poll() is not None:
+                        if process.poll() is not None:
                             break
+                        if ipc_returns(result, "true"):
+                            readiness = call("fixture", "ready", check=False)
+                            if ipc_returns(readiness, "true"):
+                                ready = True
+                                break
                         time.sleep(0.05)
                     log.seek(0)
-                    self.assertEqual(result.returncode, 0, log.read() + result.stderr)
-                    self.assertEqual(result.stdout.strip(), "true")
+                    logs = log.read() + result.stdout + result.stderr
+                    if readiness is not None:
+                        logs += readiness.stdout + readiness.stderr
+                    self.assertIsNone(process.poll(), logs)
+                    self.assertTrue(ready, "Fixture IPC did not become ready\n" + logs)
+                    self.assertEqual(result.returncode, 0, logs)
+                    self.assertEqual(result.stdout.strip(), "true", logs)
                     identity = json.loads(call("fixture", "snapshot").stdout)[
                         "identity"
                     ]
@@ -163,7 +187,7 @@ class BarVisibilityNativeTests(unittest.TestCase):
                                     "requested": shown,
                                     "hidden": True,
                                     "ownsPopup": False,
-                                    "zone": 36,
+                                    "zone": state["expectedZone"],
                                 },
                             )
                         self.assertEqual(

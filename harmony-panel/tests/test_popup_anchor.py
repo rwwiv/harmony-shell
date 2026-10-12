@@ -520,17 +520,20 @@ Scope {
                 globalCoordinator.activeKind = "battery";
                 root.checks.batteryMenu = popup.menu.presentation.title === "50%"
                     && popup.loadedContent.width === 328;
-                popup.menu.detailsExpanded = true;
+                popup.menu.profilesExpanded = true;
+                if (!popup.menu.profilesExpanded) throw new Error("Battery profile dropdown did not open");
                 popup.resetContent();
-                root.checks.batteryReset = !popup.menu.detailsExpanded;
+                root.checks.batteryReset = !popup.menu.profilesExpanded;
                 popup.contentComponent = networkContent;
             } else if (root.step === 3) {
                 root.secondHost.destroy();
                 root.checks.networkMenu = popup.menu.networkState.title === "Network"
                     && popup.loadedContent.width === 328;
-                popup.menu.detailsExpanded = true;
+                popup.menu.actions.page = "nearby";
+                popup.menu.actions.pickerMode = true;
                 popup.resetContent();
-                root.checks.networkReset = !popup.menu.detailsExpanded;
+                root.checks.networkReset = popup.menu.actions.page === "overview"
+                    && !popup.menu.actions.pickerMode;
                 popup.contentComponent = audioContent;
             } else if (root.step === 4) {
                 root.checks.lastOwnerCleared = globalCoordinator.owner === null
@@ -591,12 +594,13 @@ Scope {
 }
 """
         with tempfile.TemporaryDirectory(
-            prefix="qs-harmony-panel-anchor-", dir="/tmp/opencode"
+            prefix="a", dir="/tmp/opencode"
         ) as directory:
             root = Path(directory) / "panel"
             root.mkdir()
-            runtime = root / "runtime"
-            runtime.mkdir(mode=0o700)
+            # Keep the private runtime short enough for Hyprland's Unix socket.
+            runtime = Path(directory)
+            (runtime / "hypr").symlink_to(Path(runtime_dir) / "hypr")
             output = root / "result.json"
             output.write_text("{}")
             panel = Path(__file__).parents[1]

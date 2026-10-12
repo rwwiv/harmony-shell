@@ -1,9 +1,78 @@
 import QtQuick
 import QtTest
 import "../Settings.js" as Settings
+import ".." as Panel
+import "../components" as Shared
+import "../components/PanelStyle.js" as Style
 
 TestCase {
+    id: suite
     name: "ThemeSettings"
+    when: windowShown
+    visible: true
+    width: 400
+    height: 600
+    Component {
+        id: nativeContractFixture
+        Item {
+            id: fixture
+            width: 400
+            height: 600
+            property bool rounded: true
+            property alias command: command
+            property alias osd: osd
+            property alias battery: battery
+            property alias network: network
+            Binding {
+                target: Shared.PopupStyle
+                property: "roundedCorners"
+                value: fixture.rounded
+            }
+            Shared.PopupCommand {
+                id: command
+                visible: false
+            }
+            Panel.OsdView {
+                id: osd
+                visible: false
+            }
+            Panel.BatteryMenu {
+                id: battery
+                y: 80
+                profiles: ["balanced"]
+                popupHost: fixture
+                animationsEnabled: false
+            }
+            Panel.NetworkMenu {
+                id: network
+                y: 300
+                popupHost: fixture
+                animationsEnabled: false
+            }
+        }
+    }
+    function test_rounding_changes_commands_but_osd_keeps_its_pill() {
+        const fixture = createTemporaryObject(nativeContractFixture, suite);
+        const osdHeight = fixture.osd.height;
+        for (const rounded of [true, false, true]) {
+            fixture.rounded = rounded;
+            compare(fixture.command.background.radius, rounded ? Style.popupInnerRadius * Style.popupCornerScale : 0);
+            compare(fixture.osd.radius, osdHeight / 2);
+            compare(fixture.osd.height, osdHeight);
+        }
+    }
+    function test_popup_reset_closes_profile_choices_and_restores_network_overview() {
+        const fixture = createTemporaryObject(nativeContractFixture, suite);
+        fixture.battery.profilesExpanded = true;
+        verify(fixture.battery.profilesExpanded);
+        fixture.battery.reset();
+        verify(!fixture.battery.profilesExpanded);
+        fixture.network.actions.page = "nearby";
+        fixture.network.actions.pickerMode = true;
+        fixture.network.reset();
+        compare(fixture.network.actions.page, "overview");
+        compare(fixture.network.actions.pickerMode, false);
+    }
     function test_launcher_button_defaults_off_and_accepts_only_booleans() {
         compare(Settings.defaults().panel.launcherButton, false);
         compare(Settings.parse("{}").snapshot.panel.launcherButton, false);

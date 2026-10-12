@@ -119,8 +119,10 @@ Scope {
                             configured={key: values[0] for key, values in choices.items()}, applied={},
                             choices=choices, pending={}, phase="idle", error="", id=0)
             (root / "fake.py").write_text(
-                "import sys\nprint(" + repr(json.dumps(snapshot)) + ", flush=True)\n"
-                "for line in sys.stdin: raise RuntimeError('Unexpected mutation')\n")
+                "import pathlib,sys\nprint(" + repr(json.dumps(snapshot)) + ", flush=True)\n"
+                "for line in sys.stdin:\n"
+                "    pathlib.Path(__file__).with_name('requests').write_text(line)\n"
+                "    raise RuntimeError('Unexpected mutation')\n")
             command = json.dumps([sys.executable, "-B", str(root / "fake.py")])
             (root / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
@@ -141,10 +143,22 @@ Scope {
         }
     }
     Timer {
+        id: probe
         property int field: 0
         property bool opening: true
         interval: 40; running: true; repeat: true
         onTriggered: {
+            try {
+                inspectDropdown();
+            } catch (error) {
+                stop();
+                console.error("DICTATION_CHOICES_FAILED: field=" + field
+                              + " opening=" + opening + " engine=" + state.snapshot.engine
+                              + ": " + error);
+                Qt.exit(1);
+            }
+        }
+        function inspectDropdown() {
             if (!state.settingsAvailable) return;
             if (state.snapshot.engine === "parakeet" && field === 1) {
                 const row = settings.fieldAt(field);
@@ -164,7 +178,9 @@ Scope {
                     || !option.visible || option.label.text !== choice.model[0]
                     || option.contentItem.width <= 0 || choice.popup.host !== host
                     || choice.popup.width !== choice.width || option.width !== list.width
-                    || option.selectionIndicator || !option.Accessible.checked)
+                    || !option.selectionIndicator || !option.selectionIndicatorTrailing
+                    || !option.selectionMarked || !option.Accessible.checkable
+                    || !option.Accessible.checked)
                 throw new Error("Dropdown has no visible choices: " + field);
             const position = option.mapToItem(host, 0, 0);
             if (position.y < 0 || position.y + option.height > host.height)
@@ -176,6 +192,17 @@ Scope {
                 console.log("DICTATION_CHOICES_OK");
                 Qt.quit();
             }
+        }
+    }
+    Timer {
+        interval: 6000; running: true
+        onTriggered: {
+            probe.stop();
+            console.error("DICTATION_CHOICES_FAILED: fixture deadline: field=" + probe.field
+                          + " opening=" + probe.opening
+                          + " settingsAvailable=" + state.settingsAvailable
+                          + " snapshot=" + JSON.stringify(state.snapshot));
+            Qt.exit(1);
         }
     }
 }
@@ -193,6 +220,7 @@ Scope {
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("DICTATION_CHOICES_OK", output)
             self.assertNotRegex(output, r"(?:ReferenceError|TypeError|Error:|WARN)")
+            self.assertFalse((root / "requests").exists(), "Dropdown inspection mutated worker settings")
             for index, values in zip([0, 2, 3] if engine == "parakeet" else range(4), choices.values()):
                 self.assertIn(f"CHOICES:{index}:{len(values)}:", output)
 

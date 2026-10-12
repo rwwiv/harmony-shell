@@ -113,6 +113,7 @@ Scope {
                 identity: root.identity, ticks: ++root.ticks,
                 snapshot: settings.snapshot, error: settings.errorText,
                 corners: {command: command.background.radius, osd: osd.radius},
+                osdHeight: osd.height,
                 symbols: {bar: named(symbolButton, "harmonySymbolIcon").symbol,
                     header: named(symbolMenu.item, "harmonySymbolIcon").symbol,
                     width: symbolButton.width, height: symbolButton.height, actions: root.symbolActions},
@@ -243,7 +244,7 @@ class SettingsNativeTests(unittest.TestCase):
                     self.assertEqual(result["identity"], identity, logs)
                     self.assertTrue(result["stable"], logs)
                     self.assertEqual(result["symbols"], {"bar": symbol, "header": symbol, "width": 38, "height": 28, "actions": 0}, logs)
-                    self.assertEqual(result["corners"], {"command": 4 if rounded else 0, "osd": 8 if rounded else 0}, logs)
+                    self.assertEqual(result["corners"], {"command": 4 if rounded else 0, "osd": result["osdHeight"] / 2}, logs)
                     palette = expected["appearance"]["popup"]
 
                     def color(group, key="color", opacity=None):

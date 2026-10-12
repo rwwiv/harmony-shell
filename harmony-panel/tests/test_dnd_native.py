@@ -204,11 +204,12 @@ Scope {
             self.skipTest("Hidden native load requires Wayland")
         panel = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(
-            prefix="dnd-native-", dir="/tmp/opencode"
+            prefix="d", dir="/tmp/opencode"
         ) as directory:
             root = Path(directory)
-            runtime = root / "runtime"
-            runtime.mkdir(mode=0o700)
+            # Keep Hyprland's Unix socket pathname below sockaddr_un's limit.
+            runtime = root
+            (runtime / "hypr").symlink_to(Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr")
             for source in panel.glob("*.qml"):
                 if source.name != "shell.qml":
                     (root / source.name).symlink_to(source)
@@ -216,6 +217,14 @@ Scope {
                 (root / source.name).symlink_to(source)
             (root / "components").symlink_to(panel / "components")
             (root / "assets").symlink_to(panel / "assets")
+            (root / "idle_intent.py").write_text("""import json, pathlib, sys
+root = pathlib.Path(__file__).parent
+with (root / 'idle-intent-requests').open('a') as output:
+    output.write(json.dumps(sys.argv[1:]) + '\\n')
+if sys.argv[1:] != ['load']:
+    raise RuntimeError('Unexpected Keep awake persistence write')
+print(json.dumps(dict(version=1, ok=True, found=False, enabled=False)), flush=True)
+""")
             (root / "toggle_monitor.py").write_text("""import json, pathlib, signal, sys, time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
 root = pathlib.Path(__file__).parent
@@ -292,7 +301,10 @@ Scope {
             }
             if (bar.visible || popup.visible || fullPanel.bar.visible || fullPanel.popup.visible) throw new Error("Mapped test window");
             if (step === 0) {
+                // Not busy does not mean either asynchronous initial read has arrived.
+                if (!state.received || !idleController.loaded || idleController.pending) return;
                 if (state.enabled !== false) throw new Error("Initial read missing");
+                if (idleController.enabled !== false || idleController.actionBusy || idleController.errorText) throw new Error("Initial Keep awake read missing");
                 if (state.actionBusy) throw new Error("Poll marked as user action");
                 state.refresh(true);
                 if (!state.actionBusy) throw new Error("Toggle not busy");
@@ -347,6 +359,8 @@ Scope {
             self.assertIn("invalid toggle monitor response", result.stdout + result.stderr)
             self.assertEqual((root / "dnd-starts").read_text(), "2")
             self.assertEqual((root / "idle-starts").read_text(), "1")
+            intent_requests = [json.loads(line) for line in (root / "idle-intent-requests").read_text().splitlines()]
+            self.assertEqual(intent_requests, [["load"]])
             requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
             self.assertEqual([request["enabled"] for request in requests], [True, False])
 
