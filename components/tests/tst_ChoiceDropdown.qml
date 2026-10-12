@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtTest
 import ".." as Shared
+import "../PanelStyle.js" as Style
 import "../PopupPalette.js" as Palette
 
 TestCase {
@@ -12,6 +13,8 @@ TestCase {
     visible: true
     width: 400
     height: 320
+    // A select holding more than three rows is three and a half rows tall.
+    readonly property real peekHeight: Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight
 
     Component {
         id: consumer
@@ -78,18 +81,108 @@ TestCase {
         chosen.clear();
     }
 
-    function test_five_rows_in_three_row_cap_fade_bottom_only() {
+    function test_three_rows_fit_exactly_and_draw_no_ramp() {
+        const button = make({
+            choices: ["One", "Two", "Three"]
+        });
+        const list = button.popup.list;
+        compare(list.height, 3 * Style.popupChoiceRowHeight);
+        compare(list.contentHeight, list.height);
+        compare(button.popup.height, list.height + 2 * Style.compactSpacing);
+        compare(list.layer.enabled, false);
+        compare(list.layer.effect, null);
+    }
+    function test_four_rows_show_half_of_the_fourth() {
+        const button = make({
+            choices: ["One", "Two", "Three", "Four"]
+        });
+        const list = button.popup.list;
+        compare(list.height, peekHeight);
+        compare(list.contentHeight, 4 * Style.popupChoiceRowHeight);
+        tryVerify(() => list.itemAtIndex(3) !== null);
+        const fourth = list.itemAtIndex(3);
+        compare(fourth.y, 3 * Style.popupChoiceRowHeight);
+        verify(fourth.y < list.height, "the fourth row starts inside the viewport");
+        verify(fourth.y + fourth.height > list.height, "the fourth row crosses the viewport's bottom edge");
+        compare(list.height - fourth.y, fourth.height / 2);
+    }
+    function test_scrolling_never_enables_a_ramp_layer_data() {
+        const positions = {
+            top: 0,
+            middle: 0.5,
+            end: 1
+        };
+        const cases = [];
+        for (const count of [4, 8]) {
+            for (const name in positions) {
+                cases.push({
+                    tag: count + " rows, " + name,
+                    count: count,
+                    position: positions[name]
+                });
+            }
+        }
+        return cases;
+    }
+    function test_scrolling_never_enables_a_ramp_layer(data) {
+        const button = make({
+            choices: Array.from({
+                length: data.count
+            }, (_, i) => "Option " + i)
+        });
+        const list = button.popup.list;
+        const extent = list.contentHeight - list.height;
+        verify(extent > 0);
+        list.contentY = extent * data.position;
+        compare(list.contentY, extent * data.position);
+        verify(waitForRendering(list));
+        compare(list.layer.enabled, false);
+        compare(list.layer.effect, null);
+        compare(findChild(list.parent, "popupEdgeFadeEffect"), null);
+    }
+    function test_end_of_the_list_shows_the_last_row_whole() {
         const button = make({
             choices: ["One", "Two", "Three", "Four", "Five"]
         });
-        button.popup.open();
-        tryCompare(button.popup, "opened", true);
-        tryVerify(() => button.popup.list.layer.enabled);
-        tryVerify(() => findChild(button.popup.list.parent, "popupEdgeFadeEffect") !== null);
-        const fade = findChild(button.popup.list.parent, "popupEdgeFadeEffect");
-        verify(fade !== null);
-        compare(fade.fadeTop, false);
-        compare(fade.fadeBottom, true);
+        const list = button.popup.list;
+        list.positionViewAtEnd();
+        tryCompare(list, "contentY", 5 * Style.popupChoiceRowHeight - list.height);
+        const last = list.itemAtIndex(4);
+        verify(last !== null);
+        compare(last.mapToItem(list, 0, 0).y, list.height - last.height);
+        compare(last.mapToItem(list, 0, last.height).y, list.height);
+        compare(list.layer.enabled, false);
+    }
+    function test_down_arrow_contains_the_fourth_row_with_no_inset() {
+        const button = make({
+            choices: ["One", "Two", "Three", "Four", "Five"]
+        });
+        const list = button.popup.list;
+        compare(list.contentY, 0);
+        for (let i = 0; i < 3; ++i)
+            keyClick(Qt.Key_Down);
+        compare(list.currentIndex, 3);
+        const fourth = list.itemAtIndex(3);
+        // ListView.Contain leaves the row's bottom flush with the viewport's.
+        tryCompare(list, "contentY", 4 * Style.popupChoiceRowHeight - list.height);
+        compare(fourth.mapToItem(list, 0, fourth.height).y, list.height);
+        verify(fourth.mapToItem(list, 0, 0).y >= 0);
+        compare(list.layer.enabled, false);
+    }
+    function test_scrolling_shows_the_indicator_and_still_draws_no_ramp() {
+        const button = make({
+            choices: ["One", "Two", "Three", "Four", "Five"]
+        });
+        const list = button.popup.list;
+        const bar = list.Controls.ScrollBar.vertical;
+        verify(bar !== null);
+        verify(bar.size < 1);
+        tryVerify(() => !bar.shown, 2 * Style.scrollIndicatorHold);
+        mouseWheel(list, list.width / 2, list.height / 2, 0, -120);
+        tryVerify(() => list.contentY > 0 && bar.shown);
+        compare(bar.contentItem.opacity, 1);
+        compare(list.layer.enabled, false);
+        tryVerify(() => !bar.shown, 2 * Style.scrollIndicatorHold);
     }
     function cleanup() {
         Shared.PopupStyle.palette = Palette.defaults();
@@ -162,8 +255,8 @@ TestCase {
             }, (_, i) => "Long full accessible option label " + i)
         });
         const list = button.popup.list;
-        compare(list.height, 108);
-        compare(button.popup.height, 124);
+        compare(list.height, peekHeight);
+        compare(button.popup.height, peekHeight + 2 * Style.compactSpacing);
         const row = list.itemAtIndex(0);
         verify(row.label.truncated);
         compare(row.Accessible.name, button.choices[0]);
@@ -263,8 +356,8 @@ TestCase {
         else
             fuzzyCompare(point.y, button.y + button.height + 4, 0.01);
         // Full-height text never scales or changes layout during the clipped reveal.
-        compare(popup.list.height, 108);
-        compare(popup.list.itemAtIndex(0).height, 36);
+        compare(popup.list.height, peekHeight);
+        compare(popup.list.itemAtIndex(0).height, Style.popupChoiceRowHeight);
         popup.close();
         verify(!popup.visible);
         compare(popup.surface, null);

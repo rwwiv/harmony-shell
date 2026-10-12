@@ -715,7 +715,7 @@ Item {
             compare(menu.labelFont.pixelSize, 15);
             const deviceList = findChild(menu, "deviceList");
             const appList = findChild(menu, "applicationList");
-            compare(deviceList.height, 108);
+            compare(deviceList.height, Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight);
             compare(appList.height, 144);
             verify(deviceList.contentHeight > deviceList.height);
             verify(appList.contentHeight > appList.height);

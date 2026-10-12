@@ -1024,13 +1024,33 @@ invent guarantees the API does not give.
   Reminder's bindings stay and are not muscle memory; Reminder is TBD for
   removal.
 
-### 16. Overflowing scroll edges fade `native`
+### 16. Overflowing scroll edges fade, except in a select `partial: C4.3b`
 
-Every scroll region fades only edges with content beyond its clip. The 16px
-popup ramp leaves the centre of a 36px row clear; the launcher keeps 20px.
-Short viewports retain an opaque centre. Software rendering uses clipping
-without a layer. Nested regions act independently; indicators stay outside
-the layer. Keyboard focus clears the frame's active ramp, clamped at scroll ends.
+- *Rule:*
+  - When a scroll region's content can scroll past its clip, it fades only the
+    edges with content beyond them. The 16px popup ramp leaves the centre of a
+    36px row clear; the launcher keeps 20px. Short viewports retain an opaque
+    centre, and software rendering clips without a layer. Nested regions act
+    independently, indicators stay outside the layer, and keyboard focus clears
+    the frame's active ramp, clamped at scroll ends.
+  - When a chooser is capped to a few rows and floats over other content (a
+    select), it draws no ramp and peeks instead. With more than three rows its
+    viewport is three and a half (`popupChoiceVisibleRows`, 126 for rows of 36),
+    so half of the next row shows; when everything fits it is exactly its rows.
+    The indicator still shows while you scroll, and a focused row is revealed
+    with `ListView.Contain` and no inset. A 16px ramp covers nearly half of a
+    36px row, so a hovered or selected band would fade to a smudge, and the
+    controls behind the select would show through it.
+- *Owner:* PopupEdgeFade owns the overflow test, the edges, the ramp and the
+  fallback, over ListEdgeFade's mask; a region's file owns its Flickable.
+  PopupChoiceList owns a select's cap and peek, so Audio's device list,
+  Battery's profile list, PopupChoice and PopupSelector inherit both.
+- *Example:* Audio's device list with twenty devices is 126px tall, three rows
+  and half of the fourth, with no layer wherever it is scrolled.
+- *Counterexample:* a region whose rows flow over the popup's surface or the
+  wallpaper (Bluetooth's list, Calendar's agenda, the frame's viewport) still
+  fades. Tailscale's account and exit-node lists draw no ramp but keep their
+  180px cap, and peek once C4.3b swaps in PopupSelector.
 
 ## Motion rules
 
@@ -1572,7 +1592,7 @@ engine can generate that contract without a second parser or daemon. See
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, inset 1 in clipped lists, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset`, `focusRingInset` | `native` |
-| Scroll-edge fade | 16px popup ramp, 20px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
+| Scroll-edge fade | 16px popup ramp (none on a select), 20px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `partial: C4.5d2` |
 
 Priority, hover, press and the error ink are provisional until the palette

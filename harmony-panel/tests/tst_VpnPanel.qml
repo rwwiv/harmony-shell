@@ -500,29 +500,53 @@ TestCase {
         compare(frame.dropdownSurface, null);
         verify(!frame.menu.choosingExit);
     }
-    function test_exit_node_dropdown_overflow_fades_bottom_edge() {
+    function test_selector_overflow_keeps_its_cap_and_draws_no_ramp_data() {
+        return [
+            {
+                tag: "exit-node",
+                account: false
+            },
+            {
+                tag: "account",
+                account: true
+            }
+        ];
+    }
+    function test_selector_overflow_keeps_its_cap_and_draws_no_ramp(data) {
         const f = fixture();
         const snapshot = Tailscale.snapshot();
-        for (let index = 3; index < 12; ++index)
+        for (let index = 3; index < 12; ++index) {
             snapshot.exits.push({
-                id: "fade-node-" + index,
+                id: "peek-node-" + index,
                 address: "100.64.0." + index,
-                label: "Fade gateway " + index,
+                label: "Peek gateway " + index,
                 online: true
             });
-        f.controller.snapshot = snapshot;
-        mouseClick(control(f, "exitNodeChooser"));
-        const list = row(f, "exitNodeChooserList");
-        tryVerify(() => list.contentHeight > list.height);
-        if (list.GraphicsInfo.api === GraphicsInfo.Software) {
-            skip("Popup edge fade rendering requires the shader backend");
-            return;
+            snapshot.accounts.push({
+                id: "peek-account-" + index,
+                label: "peek" + index + "@example.test",
+                tailnet: "peek" + index + ".test",
+                selected: false
+            });
         }
-        const fade = findChild(f.menu.popupHost, "popupEdgeFadeEffect");
-        verify(fade !== null);
-        verify(list.layer.enabled);
-        verify(!fade.fadeTop);
-        verify(fade.fadeBottom);
+        f.controller.snapshot = snapshot;
+        f.menu.advanced = data.account;
+        wait(50);
+        const name = data.account ? "accountChooser" : "exitNodeChooser";
+        mouseClick(control(f, name));
+        const list = row(f, name + "List");
+        tryVerify(() => list.contentHeight > list.height);
+        compare(list.height, 180);
+        const bar = row(f, name + "ScrollBar");
+        compare(list.layer.enabled, false);
+        compare(findChild(f.menu.popupHost, "popupEdgeFadeEffect"), null);
+        for (const position of [0.5, 1]) {
+            list.contentY = (list.contentHeight - list.height) * position;
+            verify(bar.shown, "the indicator shows while the list scrolls");
+            verify(waitForRendering(list));
+            compare(list.layer.enabled, false);
+            compare(findChild(f.menu.popupHost, "popupEdgeFadeEffect"), null);
+        }
     }
     function test_live_palette_and_switch_resting_surface() {
         const f = fixture();

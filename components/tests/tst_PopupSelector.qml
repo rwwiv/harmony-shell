@@ -195,6 +195,30 @@ Item {
             compare(chosenSpy.count, 0);
         }
 
+        function test_long_list_peeks_half_a_row_and_arrow_keys_contain_the_focused_row() {
+            const selector = makeSelector({
+                model: ["One", "Two", "Three", "Four", "Five"]
+            });
+            openSelector(selector);
+            const list = selector.choiceList;
+            const rowHeight = Style.popupChoiceRowHeight;
+            compare(list.height, Style.popupChoiceVisibleRows * rowHeight);
+            compare(list.height - 3 * rowHeight, rowHeight / 2);
+            compare(list.layer.enabled, false);
+            compare(list.layer.effect, null);
+            for (let i = 0; i < 3; ++i)
+                keyClick(Qt.Key_Down);
+            compare(list.currentIndex, 3);
+            const fourth = list.itemAtIndex(3);
+            tryCompare(list, "contentY", 4 * rowHeight - list.height);
+            compare(fourth.mapToItem(list, 0, fourth.height).y, list.height);
+            keyClick(Qt.Key_Home);
+            tryCompare(list, "contentY", 0);
+            keyClick(Qt.Key_End);
+            tryCompare(list, "contentY", 5 * rowHeight - list.height);
+            compare(list.layer.enabled, false);
+        }
+
         function test_pending_keeps_value_full_paint_and_accessible_text() {
             const selector = makeSelector({
                 commit: "request"
