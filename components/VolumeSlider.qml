@@ -8,8 +8,18 @@ Slider {
     property real cornerScale: rounded ? 1 : PopupStyle.continuousCornerScale
     property color foreground: PopupStyle.foreground
     property bool muted: false
+    property bool animateMuted: false
     property bool known: true
     property bool animationsEnabled: true
+    property bool motionReady: false
+    Component.onCompleted: motionReady = true
+    readonly property bool muteMotionEnabled: motionReady && animationsEnabled && enabled && known
+    onMuteMotionEnabledChanged: if (!muteMotionEnabled) {
+        fillFade.complete();
+        thumbFade.complete();
+        fill.color = Qt.binding(() => root.fillColor);
+        thumb.color = Qt.binding(() => root.rounded ? root.foreground : root.fillColor);
+    }
     readonly property bool filled: appearance === "filled"
     readonly property bool rounded: appearance === "rounded"
     readonly property real thumbWidth: filled ? 0 : rounded ? Style.popupThumbWidth : 12
@@ -65,6 +75,7 @@ Slider {
         scale: root.mirrored ? -1 : 1
 
         Rectangle {
+            id: fill
             objectName: "sliderFill"
             visible: root.known
             radius: parent.radius
@@ -72,10 +83,19 @@ Slider {
             width: root.position * parent.width
             height: parent.height
             color: root.fillColor
+            Behavior on color {
+                enabled: root.muteMotionEnabled && root.animateMuted
+                ColorAnimation {
+                    id: fillFade
+                    duration: Style.stateMotionDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
     }
 
     handle: Rectangle {
+        id: thumb
         objectName: "sliderThumb"
         x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
         y: root.topPadding + (root.availableHeight - height) / 2
@@ -85,6 +105,14 @@ Slider {
         radius: root.rounded ? Math.min(width, height) / 2 * root.cornerScale : Style.radius
         border.width: Style.borderWidth
         color: root.rounded ? root.foreground : root.fillColor
+        Behavior on color {
+            enabled: root.muteMotionEnabled && root.animateMuted
+            ColorAnimation {
+                id: thumbFade
+                duration: Style.stateMotionDuration
+                easing.type: Easing.OutCubic
+            }
+        }
         opacity: root.rounded && !root.enabled ? 0.5 : 1
     }
 }

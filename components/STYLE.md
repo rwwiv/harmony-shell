@@ -542,7 +542,12 @@ left/right use the shared round-cap outline paths or the selected font profile.
   Range 0 to 1, step 0.01; consume `moved()` for requests.
   External value updates do not emit interaction requests.
   `rounded` shares the switch's light thumb and neutral live track palette, with
-  a neutral filled keyboard cue. Muted thumbs stay light; disabled controls dim.
+  a neutral filled keyboard cue. Muted thumbs stay light by default; Audio's
+  main row supplies disabled ink through `foreground` while muted.
+  `animateMuted`, default false, opts fill and thumb colour into `m.state`
+  (120ms, OutCubic) for the caller's own flip. Unmarked flips jump, and reduced
+  motion, unknown or disabled controls finish the blend immediately. Value and
+  geometry never animate. Disabled controls dim.
   Rounded fill is foreground ink regardless of accent, disabledText when muted
   or disabled. Track and thumb paint remain independent. Unknown hides fill and
   thumb without changing value or emitting requests.

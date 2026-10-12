@@ -21,16 +21,36 @@ Scope {
         property bool muted: false
         property var node: ({id: 42})
         property int writes: 0
+        property int keyReadbacks: 0
+        property var keyReadbackMuted: null
         property bool delayed: false
         function setVolume(value) { writes++; if (!delayed) volume = value; }
+        function keyReadback(muted) { keyReadbacks++; keyReadbackMuted = muted; }
     }
     OsdState { id: state; screens: [{name: "fixture"}]; audioInput: audio; audioOutput: audio }
-    OsdAudioObserver { id: observer; controller: state }
+    QtObject {
+        id: fixtureController
+        property var pending: state.pending
+        property bool staleConfirm: false
+        property int confirmations: 0
+        property string confirmationStatus: ""
+        function audio(direction, delta, monitor, externalWrite) { return state.audio(direction, delta, monitor, externalWrite); }
+        function externalWriteFinished(action) { state.externalWriteFinished(action); }
+        function clearTarget(action) { state.clearTarget(action); }
+        function cancelAudio(ticket) { state.cancelAudio(ticket); }
+        function confirm(ticket, level, muted) {
+            confirmations++;
+            if (staleConfirm) state.cancelAudio(ticket);
+            confirmationStatus = state.confirm(ticket, level, muted);
+            return confirmationStatus;
+        }
+    }
+    OsdAudioObserver { id: observer; controller: fixtureController }
     OsdRouting { id: routing; controller: state; audioObserver: observer }
     IpcHandler {
         target: "fixture"
         function snapshot(): string {
-            return JSON.stringify({shown: state.shown, reading: state.snapshot, nativeWrites: audio.writes, volume: audio.volume, pending: !!state.pending, active: !!observer.active || observer.queue.length > 0, attempts: observer.attempts});
+            return JSON.stringify({shown: state.shown, reading: state.snapshot, nativeWrites: audio.writes, volume: audio.volume, pending: !!state.pending, active: !!observer.active || observer.queue.length > 0, attempts: observer.attempts, keyReadbacks: audio.keyReadbacks, keyReadbackMuted: audio.keyReadbackMuted, confirmations: fixtureController.confirmations, confirmationStatus: fixtureController.confirmationStatus});
         }
         function burst(count: int): void {
             audio.delayed = true;
@@ -47,6 +67,7 @@ Scope {
         function comparison(): void { routing.layoutSupported = false; }
         function missingWriter(): void { observer.writeCommand = ["missing-fixture-command"]; }
         function fastWriter(): void { observer.writeCommand = ["fast-wpctl", "set-volume"]; }
+        function staleConfirm(): void { fixtureController.staleConfirm = true; }
     }
 }
 """
@@ -215,6 +236,32 @@ class OsdObserverTests(unittest.TestCase):
         self.assertEqual(state["writes"], 1)
         self.assertEqual(state["attempts"], 1)
 
+    def test_shown_readback_calls_key_readback_once_with_muted_bool(self):
+        for count, muted in enumerate((True, False), start=1):
+            with self.subTest(muted=muted):
+                self.configure(output="Volume: 0.55" + (" [MUTED]" if muted else ""))
+                self.assertEqual(self.admit(), "accepted")
+                state = self.settled()
+                self.assertTrue(state["shown"], self.logs())
+                self.assertEqual(state["confirmationStatus"], "shown")
+                self.assertEqual(state["confirmations"], count)
+                self.assertEqual(state["keyReadbacks"], count)
+                self.assertIs(state["keyReadbackMuted"], muted)
+                self.assertIs(state["reading"]["muted"], muted)
+
+    def test_stale_confirmation_does_not_call_key_readback(self):
+        self.configure(output="Volume: 0.55 [MUTED]")
+        result = self.call("fixture", "staleConfirm")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.admit(), "accepted")
+        state = self.settled()
+        self.assertFalse(state["shown"])
+        self.assertEqual(state["confirmations"], 1)
+        self.assertEqual(state["confirmationStatus"], "stale")
+        self.assertEqual(state["keyReadbacks"], 0)
+        self.assertIsNone(state["keyReadbackMuted"])
+        self.assertEqual(state["attempts"], 1)
+
     def test_invalid_unavailable_and_removed_monitor_are_predispatch(self):
         self.assertEqual(self.admit(value=101), "invalid")
         self.assertEqual(self.admit(value=1.5), "invalid")
@@ -246,6 +293,9 @@ class OsdObserverTests(unittest.TestCase):
         state = self.settled()
         self.assertFalse(state["shown"])
         self.assertEqual(state["writes"], 1)
+        self.assertEqual(state["confirmations"], 0)
+        self.assertEqual(state["keyReadbacks"], 0)
+        self.assertIsNone(state["keyReadbackMuted"])
         self.assertIn("reason=read_failed", self.logs())
 
     def test_invalid_read_never_confirms(self):
@@ -254,6 +304,9 @@ class OsdObserverTests(unittest.TestCase):
         state = self.settled()
         self.assertFalse(state["shown"])
         self.assertEqual(state["writes"], 1)
+        self.assertEqual(state["confirmations"], 0)
+        self.assertEqual(state["keyReadbacks"], 0)
+        self.assertIsNone(state["keyReadbackMuted"])
         self.assertIn("reason=invalid_readback", self.logs())
 
     def test_display_supersedes_inflight_audio_without_another_write(self):

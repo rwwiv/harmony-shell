@@ -531,7 +531,13 @@ terminal Mixer navigation. It has no repeated input/output subheading or inner
 card. Its existing body is preserved; Mixer remains directly accessible.
 Rounded sliders use the same 18×14px light pill thumb
 and live neutral track colors as switches, with a 4px track and filled neutral
-keyboard focus. Muting does not invert or dim the thumb. Disabled controls dim.
+keyboard focus. Audio's main track and thumb blend to disabled ink on a mute
+press, or when the existing OSD readback marks the key flip before observation;
+other flips jump. The mute button's paint stays unchanged and its glyph swaps
+immediately. Application thumbs keep their existing light ink. Native mute has
+no confirmation, queue or deadline: popup and bar show the setter's echo, and
+only a setter that leaves the value unchanged produces a failure line.
+Disabled controls dim.
 The selector remains an item-only dropdown; persistent neutral inverse selection
 follows readback, independently of hover and keyboard navigation, without checkmarks.
 System fonts also cover volume percentages. Each percentage sits in a column as

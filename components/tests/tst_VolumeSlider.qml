@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import ".." as Shared
 import "../PopupPalette.js" as Palette
+import "../PanelStyle.js" as Style
 
 Item {
     id: fixture
@@ -145,6 +146,84 @@ Item {
             verify(fill.visible);
             verify(slider.handle.visible);
             compare(requests.count, 0);
+        }
+
+        function verifyBetween(actual, first, second) {
+            for (const channel of ["r", "g", "b"]) {
+                if (first[channel] === second[channel])
+                    compare(actual[channel], first[channel]);
+                else
+                    verify(actual[channel] > Math.min(first[channel], second[channel]) && actual[channel] < Math.max(first[channel], second[channel]), channel + " must be strictly between inks: " + actual + " between " + first + " and " + second);
+            }
+        }
+
+        function test_muted_ink_blends_only_when_requested_data() {
+            return [
+                {
+                    tag: "own",
+                    animate: true
+                },
+                {
+                    tag: "external",
+                    animate: false
+                }
+            ];
+        }
+
+        function test_muted_ink_blends_only_when_requested(data) {
+            const slider = createTemporaryObject(sliderFactory, fixture, {
+                animationsEnabled: true,
+                animateMuted: data.animate,
+                value: 0.5
+            });
+            // Audio's existing foreground input supplies its muted thumb ink;
+            // other callers keep their current foreground and default jump.
+            slider.foreground = Qt.binding(() => slider.muted ? Shared.PopupStyle.disabledText : Shared.PopupStyle.foreground);
+            const fill = findChild(slider, "sliderFill");
+            verify(waitForRendering(slider));
+            const liveFill = Qt.rgba(fill.color.r, fill.color.g, fill.color.b, fill.color.a);
+            const liveThumb = Qt.rgba(slider.handle.color.r, slider.handle.color.g, slider.handle.color.b, slider.handle.color.a);
+            const muted = Shared.PopupStyle.disabledText;
+            slider.muted = true;
+            if (data.animate) {
+                wait(Style.stateMotionDuration / 4);
+                verifyBetween(fill.color, liveFill, muted);
+                verifyBetween(slider.handle.color, liveThumb, muted);
+            } else {
+                compare(fill.color, muted);
+                compare(slider.handle.color, muted);
+            }
+            tryCompare(fill, "color", muted);
+            tryCompare(slider.handle, "color", muted);
+            slider.muted = false;
+            if (data.animate) {
+                wait(Style.stateMotionDuration / 4);
+                verifyBetween(fill.color, muted, liveFill);
+                verifyBetween(slider.handle.color, muted, liveThumb);
+            }
+            tryCompare(fill, "color", liveFill);
+            tryCompare(slider.handle, "color", liveThumb);
+            compare(slider.value, 0.5);
+        }
+
+        function test_default_muted_motion_gate_and_opt_out() {
+            const slider = createTemporaryObject(sliderFactory, fixture, {
+                animationsEnabled: true
+            });
+            compare(slider.animateMuted, false);
+            slider.muted = true;
+            compare(findChild(slider, "sliderFill").color, Shared.PopupStyle.disabledText);
+            compare(slider.handle.color, Shared.PopupStyle.foreground, "Default callers keep existing thumb ink");
+            slider.muted = false;
+            slider.animateMuted = true;
+            slider.foreground = Qt.binding(() => slider.muted ? Shared.PopupStyle.disabledText : Shared.PopupStyle.foreground);
+            verify(waitForRendering(slider));
+            slider.muted = true;
+            slider.animateMuted = false;
+            wait(Style.stateMotionDuration / 4);
+            slider.animationsEnabled = false;
+            compare(findChild(slider, "sliderFill").color, Shared.PopupStyle.disabledText);
+            compare(slider.handle.color, Shared.PopupStyle.disabledText);
         }
     }
 }

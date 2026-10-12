@@ -21,6 +21,71 @@ TestCase {
         PopupStyle.palette = PopupPalette.defaults();
     }
 
+    function verifyBetweenInks(actual, first, second) {
+        for (const channel of ["r", "g", "b"]) {
+            if (first[channel] === second[channel])
+                compare(actual[channel], first[channel]);
+            else
+                verify(actual[channel] > Math.min(first[channel], second[channel]) && actual[channel] < Math.max(first[channel], second[channel]), channel + " must be strictly between inks: " + actual + " between " + first + " and " + second);
+        }
+    }
+
+    function test_mute_track_blends_own_flips_and_jumps_external_flips_data() {
+        return [
+            {tag: "output-own", microphone: false, own: true},
+            {tag: "input-own", microphone: true, own: true},
+            {tag: "output-external", microphone: false, own: false},
+            {tag: "input-external", microphone: true, own: false}
+        ];
+    }
+
+    function test_mute_track_blends_own_flips_and_jumps_external_flips(data) {
+        const menu = createTemporaryObject(menuComponent, fixture, {
+            available: true,
+            microphone: data.microphone,
+            ownFlip: data.own,
+            animationsEnabled: true,
+            volume: 0.5,
+            width: 328
+        });
+        verify(waitForRendering(menu));
+        mouseMove(fixture, 390, 590);
+        const button = childNamed(menu, "muteButton");
+        const icon = childNamed(menu, "muteIconLabel").children[0];
+        const slider = childNamed(menu, "volumeSlider");
+        const fill = childNamed(slider, "sliderFill");
+        const restFill = Qt.rgba(button.background.color.r, button.background.color.g, button.background.color.b, button.background.color.a);
+        const restInk = Qt.rgba(icon.color.r, icon.color.g, icon.color.b, icon.color.a);
+        const liveFill = Qt.rgba(fill.color.r, fill.color.g, fill.color.b, fill.color.a);
+        const liveThumb = Qt.rgba(slider.handle.color.r, slider.handle.color.g, slider.handle.color.b, slider.handle.color.a);
+        const muted = PopupStyle.disabledText;
+        menu.muted = true;
+        verify(icon.muted, "Glyph swaps on the request frame");
+        compare(button.background.color, restFill);
+        compare(icon.color, restInk);
+        if (data.own) {
+            // Controller clears its mark after observers consume the flip;
+            // the already-started paint must still finish its 120ms blend.
+            menu.ownFlip = false;
+            wait(Style.stateMotionDuration / 4);
+            verifyBetweenInks(fill.color, liveFill, muted);
+            verifyBetweenInks(slider.handle.color, liveThumb, muted);
+        } else {
+            compare(fill.color, muted);
+            compare(slider.handle.color, muted);
+            menu.ownFlip = true;
+            compare(fill.color, muted, "A late key mark cannot move paint twice");
+        }
+        tryCompare(fill, "color", muted);
+        tryCompare(slider.handle, "color", muted);
+        menu.ownFlip = false;
+        menu.muted = false;
+        compare(fill.color, liveFill);
+        compare(slider.handle.color, liveThumb);
+        compare(button.background.color, restFill);
+        compare(icon.color, restInk);
+    }
+
     Item {
         id: fixture
         visible: true

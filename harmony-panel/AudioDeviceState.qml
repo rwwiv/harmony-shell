@@ -14,6 +14,10 @@ Scope {
     readonly property string deviceName: available ? AudioDevices.name(node) : (microphone ? "Input unavailable" : "Output unavailable")
     readonly property var deviceRows: pipewire.ready ? AudioDevices.rows(pipewire.nodes.values, microphone, node ? node.id : -1) : []
     property string actionError: ""
+    property bool ownFlip: false
+    onMutedChanged: Qt.callLater(clearOwnFlip)
+    onAvailableChanged: if (!available)
+        ownFlip = false
     property int pendingDevice: -1
     property int switchTimeout: 2000
     property bool mixerAttempted: false
@@ -22,6 +26,7 @@ Scope {
     property var mixerProcess: launcher
 
     onNodeChanged: {
+        ownFlip = false;
         if (node && node.id === pendingDevice) {
             pendingDevice = -1;
             switchDeadline.stop();
@@ -32,7 +37,23 @@ Scope {
         if (!available)
             return;
         actionError = "";
-        node.audio.muted = !node.audio.muted;
+        const desired = !muted;
+        ownFlip = true;
+        node.audio.muted = desired;
+        if (node.audio.muted !== desired) {
+            ownFlip = false;
+            actionError = desired ? "Mute was not confirmed." : "Unmute was not confirmed.";
+            console.warn("harmony-panel: mute write did not take; microphone:", microphone, "node:", node.id, "requested:", desired, "actual:", node.audio.muted);
+        }
+    }
+
+    function clearOwnFlip() {
+        ownFlip = false;
+    }
+
+    function keyReadback(value) {
+        if (available && typeof value === "boolean" && value !== muted)
+            ownFlip = true;
     }
 
     function setVolume(value) {

@@ -30,6 +30,7 @@ Rectangle {
         dictationController: root.dictationController
         available: root.available
         muted: root.muted
+        ownFlip: root.controller.ownFlip ?? false
         volume: root.available ? root.node.audio.volume : 0
         devices: root.deviceRows
         streamRows: root.streamRows

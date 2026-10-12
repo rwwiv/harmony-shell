@@ -364,7 +364,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* tray app menus may contain check and radio state, because
   Harmony owns only their container.
 
-### 7. A closed state vocabulary `partial: C4.1a, C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
+### 7. A closed state vocabulary `partial: C4.2a, C4.3a, C4.5b, C4.11g, C4.15`
 
 The UI presents useful state, not a backend health report (`native`). Routine
 observations stay quiet: no loading prose, dimming, flicker or layout shifts.
@@ -403,7 +403,7 @@ invent guarantees the API does not give.
   the chosen row's line reads "Joining…". It becomes Disconnect only once the
   device is connected.
 
-**Value** `partial: C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
+**Value** `partial: C4.2a, C4.3a, C4.5b, C4.11g`
 
 - *Rule:* a control shows confirmed state, including Off, and is never dimmed
   except in the unavailable form. The one exception is a two-state control you
@@ -557,10 +557,14 @@ invent guarantees the API does not give.
 - *Example:* Tailscale's routing group appears only when Connected is confirmed,
   and native already removes it only on confirmed Off.
 - *Counterexample:* Battery's power mode has no confirmation to wait for: when
-  an API applies your choice locally and offers no readback (Battery's power
-  mode, Keep awake), the control shows the API's value, is never Pending and
-  never travels back. This is an owner-accepted exception, not the optimistic
-  rule.
+  an API applies your choice locally and offers no confirmation (Battery's power
+  mode, Keep awake, Audio's mute), the control shows the API's value, is never
+  Pending and never travels back. This is the owner-accepted no-confirmation
+  case, not the optimistic request rule. Audio's popup and bar bind the same
+  native setter echo. Each mute press writes its inverse once, without a queue,
+  replay or deadline. A setter that leaves the value unchanged reports "Mute
+  was not confirmed." or "Unmute was not confirmed."; a later server disagreement
+  is an external flip, with no failure line.
 
 **Blocked** `native`
 
@@ -1074,7 +1078,7 @@ invent guarantees the API does not give.
   runs. That is action safety owned by the handoff, not motion: nothing
   animates during it, and the opt-out never shortens it.
 
-### M2. Readings jump; your own two-state changes move their indicator `partial: C4.1a, C4.2a, C4.3a, C4.5b, C4.11g`
+### M2. Readings jump; your own two-state changes move their indicator `partial: C4.2a, C4.3a, C4.5b, C4.11g`
 
 - *Rule:*
   - **Readings jump:** a level, value, slider position, readout, count, text,
@@ -1110,10 +1114,14 @@ invent guarantees the API does not give.
   and the value to show; the action layer flags a change as yours.
 - *Example:* the OSD's mute morph opens only for a command, waits for readback,
   runs from the current amount and ignores repeated readings. The bar's audio
-  mute paint blends for any confirmed flip, a device's included, by the
-  standing-indicator clause.
+  mute paint blends for every native value flip, a device's included, by the
+  standing-indicator clause. Native mute is the no-confirmation case: a setter
+  echo is not proof of server success. In the popup the glyph swaps immediately,
+  the button's fill and ink stay unchanged, and only the track's fill and thumb
+  blend on `m.state` for your press. A key flip blends only when its OSD readback
+  marks it yours before the native observation; a late mark moves nothing twice.
 - *Counterexample:* a volume key changes a level you caused, but the level is a
-  reading, so its fill jumps. The Audio popup's mute button is a control, so it
+  reading, so its fill jumps. The Audio popup's mute track is a control, so it
   jumps for a device's flip that the bar blends.
 
 ### M3. Frequency decides `partial: C4.16a`
@@ -1811,13 +1819,13 @@ secondary, failure is the error ink).
 
 Each example is the decided composition, tagged with how much of it is native.
 
-**Audio** `partial: C4.1a, C4.1b`. Keep the accepted composition: a flat
+**Audio** `partial: C4.1b`. Keep the accepted composition: a flat
 information and control body with no redundant subheading or inner card.
 Header "Volume" with ⋮ holding "Mixer", a handoff that closes the popup. The
 output selector is a filled field labelled "Output device", a request bound to
 readback that shows the waiting mark in its caret slot, with its failure
 directly under it. Then, a group below, [mute | track | value]: the track takes
-a neutral fill to the level, the mute button is optimistic and named "Mute" with
+a neutral fill to the level, mute uses the native no-confirmation case and is named "Mute" with
 a pressed state, the value column has a fixed width, and the mute ink sits on
 the content edge. Applications is a compact disclosure above unboxed streams in
 the named layout. Each subject's failure sits beside it. With PipeWire not

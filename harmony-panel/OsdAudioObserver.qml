@@ -106,7 +106,9 @@ Scope {
         }
         action.lastObserved = Number(match[1]);
         const status = controller.confirm(action.serial, action.lastObserved, !!match[2]);
-        if (status !== "shown" && status !== "stale")
+        if (status === "shown")
+            action.service.keyReadback(!!match[2]);
+        else if (status !== "stale")
             fail(action, "unconfirmed_readback", status);
     }
 

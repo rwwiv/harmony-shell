@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
 import ".."
+import "../components" as Shared
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: test
@@ -22,6 +24,8 @@ TestCase {
         QtObject {
             property real volume: 0.5
             property bool muted: false
+            property bool refuseWrites: false
+            property var writes: []
         }
     }
     Component {
@@ -65,13 +69,28 @@ TestCase {
     }
 
     function makeNode(nodeId, isSink) {
+        const control = createTemporaryObject(audioFactory, test);
+        const audio = {};
+        Object.defineProperty(audio, "volume", {
+            get: () => control.volume,
+            set: value => control.volume = value
+        });
+        Object.defineProperty(audio, "muted", {
+            get: () => control.muted,
+            set: value => {
+                control.writes = control.writes.concat([value]);
+                if (!control.refuseWrites)
+                    control.muted = value;
+            }
+        });
         return {
             id: nodeId,
             ready: true,
             isStream: false,
             isSink: isSink,
             nickname: "Device",
-            audio: createTemporaryObject(audioFactory, test)
+            audio: audio,
+            audioControl: control
         };
     }
 
@@ -204,5 +223,131 @@ TestCase {
         state.mixerProcess.running = false;
         state.mixerProcess.exited(0, 0);
         compare(second.actionError, "");
+    }
+
+    function test_mute_press_writes_inverse_and_shows_it_at_once() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            const button = makeButton(state);
+            const menu = makeMenu(button);
+            const slider = findChild(menu, "volumeSlider");
+            const fill = findChild(slider, "sliderFill");
+            const live = Shared.PopupStyle.foreground;
+            const mutedInk = Shared.PopupStyle.disabledText;
+            for (const value of [true, false]) {
+                state.toggleMute();
+                compare(state.muted, value);
+                compare(button.muted, value);
+                compare(menu.muted, value);
+                verify(menu.ownFlip);
+                compare(state.actionError, "");
+                wait(Style.stateMotionDuration / 4);
+                verify(!state.ownFlip);
+                verify(fill.color.r > mutedInk.r && fill.color.r < live.r, "Native echo starts a blend that survives clearing its mark");
+                verify(slider.handle.color.r > mutedInk.r && slider.handle.color.r < live.r);
+                tryCompare(fill, "color", value ? mutedInk : live);
+                tryCompare(slider.handle, "color", value ? mutedInk : live);
+            }
+            compare(state.node.audioControl.writes, [true, false]);
+            wait(150);
+            compare(state.node.audioControl.writes, [true, false], "No queued replay or readback");
+            menu.destroy();
+        }
+    }
+
+    function test_mute_write_that_does_not_take_sets_actionError() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            const button = makeButton(state);
+            const menu = makeMenu(button);
+            state.node.audioControl.refuseWrites = true;
+            for (const current of [false, true]) {
+                state.node.audioControl.muted = current;
+                wait(0);
+                state.toggleMute();
+                compare(state.muted, current);
+                compare(button.muted, current);
+                compare(menu.muted, current);
+                compare(state.actionError, current ? "Unmute was not confirmed." : "Mute was not confirmed.");
+                verify(!state.ownFlip);
+            }
+            compare(state.node.audioControl.writes, [true, false]);
+            state.node.audioControl.refuseWrites = false;
+            state.toggleMute();
+            compare(state.actionError, "");
+            menu.destroy();
+        }
+    }
+
+    function test_server_disagreement_arrives_as_an_unmarked_flip() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            state.toggleMute();
+            wait(0);
+            verify(!state.ownFlip);
+            state.node.audioControl.muted = false;
+            compare(state.muted, false);
+            verify(!state.ownFlip);
+            compare(state.actionError, "");
+            compare(state.node.audioControl.writes, [true]);
+        }
+    }
+
+    function test_key_flip_readback_first_marks_yours() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            const menu = makeMenu(makeButton(state));
+            state.keyReadback(true);
+            verify(state.ownFlip);
+            verify(menu.ownFlip);
+            compare(state.muted, false, "Admission never writes the native value");
+            state.node.audioControl.muted = true;
+            compare(menu.muted, true);
+            wait(0);
+            verify(!state.ownFlip);
+            compare(state.node.audioControl.writes, []);
+            menu.destroy();
+        }
+    }
+
+    function test_key_flip_observation_first_jumps_and_late_mark_moves_nothing() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            const menu = makeMenu(makeButton(state));
+            state.node.audioControl.muted = true;
+            compare(menu.muted, true);
+            verify(!menu.ownFlip);
+            state.keyReadback(true);
+            verify(!state.ownFlip);
+            compare(menu.muted, true);
+            compare(state.node.audioControl.writes, []);
+            menu.destroy();
+        }
+    }
+
+    function test_flip_without_admission_jumps() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            const menu = makeMenu(makeButton(state));
+            state.node.audioControl.muted = true;
+            compare(menu.muted, true);
+            verify(!menu.ownFlip);
+            compare(state.actionError, "");
+            compare(state.node.audioControl.writes, []);
+            menu.destroy();
+        }
+    }
+
+    function test_unchanged_readback_marks_nothing() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            state.keyReadback(false);
+            verify(!state.ownFlip);
+            state.node.audioControl.muted = true;
+            wait(0);
+            state.keyReadback(true);
+            verify(!state.ownFlip);
+            compare(state.node.audioControl.writes, []);
+        }
     }
 }

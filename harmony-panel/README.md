@@ -827,6 +827,17 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
 - Escape closes an open dropdown first, then the main popover. Clicking outside
   the dropdown closes it; outside the main popup dismisses the main popup. Slider keyboard controls and
   Tab navigation use standard Qt controls.
+- Mute is the native no-confirmation case, like Battery's power mode and Keep
+  awake. Each press writes the inverse of the API value once; popup and bar
+  show the same setter echo, with no pending value, readback deadline, queue or
+  replay. A setter that leaves the value unchanged reports "Mute was not
+  confirmed." or "Unmute was not confirmed." and logs the device and intent.
+  A later server disagreement is an external flip, not a request failure.
+  The glyph swaps immediately and button paint stays unchanged. Your press
+  blends the track's fill and thumb on the 120ms state token; other flips jump.
+  Mute keys retain their existing OSD readback: its handoff marks a flip yours
+  only when it arrives before the native observation. A late mark moves nothing
+  twice. This does not change the OSD's admission, timing or presentation.
 - **Applications** is a local quiet disclosure above unboxed per-application streams;
   **Mixer** is always-visible quiet terminal navigation below the body.
   Playback streams appear under volume, recording streams under microphone.

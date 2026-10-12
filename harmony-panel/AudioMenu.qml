@@ -19,6 +19,7 @@ Controls.Control {
     property var dictationController: null
     property bool available: false
     property bool muted: false
+    property bool ownFlip: false
     property real volume: 0
     property var devices: []
     property var streamRows: []
@@ -288,8 +289,9 @@ Controls.Control {
                         enabled: root.available
                         value: root.volume
                         appearance: root.sliderStyle
-                        foreground: root.foreground
+                        foreground: root.muted ? PopupStyle.disabledText : root.foreground
                         muted: root.muted
+                        animateMuted: root.ownFlip
                         Accessible.name: root.microphone ? "Microphone volume" : "Output volume"
                         onMoved: root.volumeRequested(value)
                     }

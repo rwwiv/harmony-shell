@@ -19,6 +19,7 @@ class AudioDeviceBackendTest(unittest.TestCase):
                 if path.suffix in {".qml", ".js"} and path.name != "shell.qml":
                     (root / path.name).symlink_to(path)
             (root / "components").symlink_to(panel / "components", target_is_directory=True)
+            (root / "assets").symlink_to(panel / "assets", target_is_directory=True)
             shutil.copyfile(panel / "tests/AudioDeviceStateTest.qml", tests / "tst_Backend.qml")
             modules = root / "imports"
             core = modules / "Quickshell"
@@ -45,7 +46,7 @@ QtObject {
                 capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("7 passed, 0 failed", result.stdout)
+            self.assertIn("14 passed, 0 failed", result.stdout)
 
 
 if __name__ == "__main__":
