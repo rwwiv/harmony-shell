@@ -270,7 +270,7 @@ FocusScope {
         contentItem: ListView {
             id: choices
             objectName: "reminder.durations"
-            implicitHeight: Math.min(count, Style.popupChoiceVisibleRows) * Style.popupChoiceRowHeight
+            implicitHeight: count * Style.popupChoiceRowHeight
             clip: true
             model: root.durations
             boundsBehavior: Flickable.StopAtBounds

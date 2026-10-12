@@ -210,7 +210,7 @@ Controls.Control {
         contentItem: ListView {
             id: choices
             objectName: "capture.candidates"
-            implicitHeight: Math.min(count, Style.popupChoiceVisibleRows) * Style.popupChoiceRowHeight
+            implicitHeight: count * Style.popupChoiceRowHeight
             clip: true
             model: root.candidates
             boundsBehavior: Flickable.StopAtBounds

@@ -27,22 +27,42 @@ TestCase {
         menu.durationDropdown.contentItem.model = menu.durations;
     }
 
-    function test_durations_peek_and_scroll_without_layer() {
+    function test_durations_content_sized_and_host_clamped_without_layer() {
         keyClick(Qt.Key_Return);
         tryCompare(menu.durationDropdown, "visible", true);
         const choices = menu.durationDropdown.contentItem;
         const rowHeight = Style.popupChoiceRowHeight;
-        const cap = Math.floor(Style.popupChoiceVisibleRows);
-        verify(choices.count > cap);
-        tryCompare(choices, "height", (cap + 0.5) * rowHeight);
+        tryCompare(choices, "height", menu.durations.length * rowHeight);
+        verify(choices.clip);
+        verify(!choices.layer.enabled);
+        choices.forceActiveFocus();
+        for (let index = 0; index < choices.count; ++index) {
+            compare(choices.currentIndex, index);
+            const row = choices.itemAtIndex(index);
+            verify(row !== null);
+            verify(row.mapToItem(choices, 0, 0).y >= 0);
+            verify(row.mapToItem(choices, 0, row.height).y <= choices.height);
+            if (index + 1 < choices.count)
+                keyClick(Qt.Key_Down);
+        }
+        menu.closeDropdown();
+        menu.reset();
+        const trigger = menu.durationButton;
+        const position = trigger.mapToItem(test, 0, 0);
+        const available = 2 * rowHeight + 2 * Style.compactSpacing;
+        const clearance = Style.smallSpacing + Style.popupShadowPadding;
+        const host = createTemporaryObject(shortHost, test, {
+            y: position.y - available - clearance,
+            height: trigger.height + 2 * (available + clearance)
+        });
+        menu.popupHost = host;
+        keyClick(Qt.Key_Return);
+        tryCompare(menu.durationDropdown, "visible", true);
+        tryCompare(choices, "height", 2 * rowHeight);
+        verify(choices.contentHeight > choices.height);
         choices.positionViewAtBeginning();
         tryCompare(choices, "contentY", choices.originY);
         waitForRendering(choices);
-        const next = choices.itemAtIndex(cap);
-        verify(next !== null);
-        compare(next.mapToItem(choices, 0, 0).y, cap * rowHeight);
-        compare(choices.height - next.mapToItem(choices, 0, 0).y, rowHeight / 2);
-        verify(choices.clip);
         verify(!choices.layer.enabled);
         const indicator = choices.Controls.ScrollBar.vertical;
         verify(indicator !== null);
@@ -59,15 +79,20 @@ TestCase {
         choices.currentIndex = 0;
         choices.positionViewAtBeginning();
         choices.forceActiveFocus();
-        for (let index = 1; index < choices.count; ++index)
+        for (let index = 1; index < choices.count; ++index) {
             keyClick(Qt.Key_Down);
+            const row = choices.itemAtIndex(index);
+            verify(row !== null);
+            tryVerify(() => row.mapToItem(choices, 0, 0).y >= 0 && row.mapToItem(choices, 0, row.height).y <= choices.height);
+            verify(!choices.layer.enabled);
+        }
         compare(choices.currentIndex, choices.count - 1);
         tryVerify(() => last.mapToItem(choices, 0, 0).y >= 0 && last.mapToItem(choices, 0, last.height).y <= choices.height);
         compare(last.mapToItem(choices, 0, last.height).y, choices.height);
     }
 
     function test_few_durations_fit_exactly_data() {
-        return [1, Math.floor(Style.popupChoiceVisibleRows)].map(count => ({
+        return [1, menu.durations.length - 1].map(count => ({
                     tag: String(count),
                     count: count
                 }));
