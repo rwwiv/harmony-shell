@@ -393,6 +393,7 @@ Scope {
         id: probe
         property int field: 0
         property bool opening: true
+        property bool sampled: false
         interval: 40; running: true; repeat: true
         onTriggered: {
             try {
@@ -407,24 +408,37 @@ Scope {
         }
         function inspectDropdown() {
             if (!state.settingsAvailable) return;
-            if (state.snapshot.engine === "parakeet" && field === 1) {
-                const row = settings.fieldAt(field);
-                if (row.selector.visible) throw new Error("Parakeet language must be read-only");
-                field++;
+            if (!sampled) {
+                settings.reset();
+                settings.expanded = true;
+                sampled = true;
+                return;
             }
             const choice = settings.fieldAt(field).selector;
+            if (choice.reading) {
+                if (!choice.visible || choice.field.height !== 40 || !choice.displayText.length)
+                    throw new Error("Reading lost its field geometry or value: " + field);
+                choice.openList();
+                if (choice.dropdown.visible) throw new Error("Reading opened a list: " + field);
+                console.log("READING:" + field + ":" + choice.displayText);
+                if (++field === 4) {
+                    console.log("DICTATION_CHOICES_OK");
+                    Qt.quit();
+                }
+                return;
+            }
             if (opening) {
-                choice.popup.open();
+                choice.openList();
                 opening = false;
                 return;
             }
-            const list = choice.popup.list;
+            const list = choice.choiceList;
             const option = list.itemAtIndex(0);
-            if (!choice.popup.opened || list.count !== choice.count || !option
+            if (!choice.dropdown.opened || list.count !== choice.model.length || !option
                     || list.height <= 0 || list.width <= 0 || !list.clip
-                    || !option.visible || option.label.text !== choice.model[0]
-                    || option.contentItem.width <= 0 || choice.popup.host !== host
-                    || choice.popup.width !== choice.width || option.width !== list.width
+                    || !option.visible || option.label.text !== choice.optionText(0)
+                    || option.contentItem.width <= 0 || choice.dropdown.host !== host
+                    || choice.dropdown.width !== choice.field.width || option.width !== list.width
                     || !option.selectionIndicator || !option.selectionIndicatorTrailing
                     || !option.selectionMarked || !option.Accessible.checkable
                     || !option.Accessible.checked)
@@ -433,7 +447,7 @@ Scope {
             if (position.y < 0 || position.y + option.height > host.height)
                 throw new Error("Dropdown clipped by host");
             console.log("CHOICES:" + field + ":" + list.count + ":" + list.height);
-            choice.popup.close();
+            choice.dropdown.close();
             opening = true;
             if (++field === 4) {
                 console.log("DICTATION_CHOICES_OK");
@@ -469,7 +483,12 @@ Scope {
             self.assertNotRegex(output, r"(?:ReferenceError|TypeError|Error:|WARN)")
             self.assertFalse((root / "requests").exists(), "Dropdown inspection mutated worker settings")
             for index, values in zip([0, 2, 3] if engine == "parakeet" else range(4), choices.values()):
-                self.assertIn(f"CHOICES:{index}:{len(values)}:", output)
+                if len(values) == 1:
+                    self.assertIn(f"READING:{index}:", output)
+                else:
+                    self.assertIn(f"CHOICES:{index}:{len(values)}:", output)
+            if engine == "parakeet":
+                self.assertIn("READING:1:English", output)
 
     def test_lightweight_cli_routes_to_private_fixture_only(self):
         with tempfile.TemporaryDirectory(prefix="dictation-ipc-", dir=PANEL / "tests") as directory:

@@ -1826,10 +1826,12 @@ observation supplies that proof. `dictation.sh` is a bounded shell/Quickshell IP
 client, with no per-key Python startup, service-start recovery, or action replay.
 `HARMONY_PANEL_CONFIG` can select an explicit configuration path for the client.
 
-The microphone menu retains its existing audio controls and adds a compact, flat
-Dictation disclosure: installed local Whisper or Parakeet model, language, input
-device, and output mode. Whisper offers language presets. Parakeet language is
-read-only: English for Unified English and v2, Automatic for v3 and unknown models.
+Dictation is the microphone popup's last group, after Applications, under a quiet
+disclosure. Model and Language form one group; Input and Output form another.
+Quiet labels sit above filled request selectors. A field with only its configured
+choice is a reading in the same geometry. Whisper offers language presets.
+Parakeet language is always a reading: English for Unified English and v2,
+Automatic for the two known v3 models, Unknown for an unlisted model.
 With Parakeet streaming enabled, only the known compatible
 `parakeet-unified-en-0.6b` model is offered; other installed models are excluded.
 Selections queue automatically with a 500ms debounce while waiting to write.
@@ -1866,9 +1868,20 @@ a fenced restart blocks every field with its failure reason. Refused in-flight
 choices add no settings failure. Losing a pending or unsettled request leaves
 "Settings not confirmed." after recovery, until the next choice; requests never
 replay. Optional new worker fields default empty when an older worker is used.
-These controller readings are wired into the field presentation in C4.1d.
 Per-key request IDs preserve newer local choices through earlier acknowledgements;
 acknowledged refusals clear their holds, and worker loss clears all admissions.
+
+The group is included only when settings are available at opening. Once included,
+it stays through worker loss until the popup closes; a later arrival waits for the
+next opening. Lost worker state shows "Dictation unavailable." under the retained
+trigger; unavailable settings on a live worker keep fields in place as Unknown.
+A single line outside the disclosure body shows a settings failure, wait reason,
+restart blocking reason, or unavailability, even while collapsed. Failures omit
+retry instructions while settings cannot be selected. Recording outcomes never
+enter this line. Pending dots appear after the shared delay, and blocked peers
+refuse from the first frame, dim after that delay, and remain Tab stops. Values
+jump on confirmation; closing the popup cancels nothing. Escape in the body with
+no choice list open collapses it and restores trigger focus.
 
 Writable keys follow the active engine: `whisper.model` and `whisper.language`, or
 `parakeet.model`, plus `audio.device` and `output.mode`. There is no
@@ -1900,13 +1913,10 @@ SIGTERM/SIGKILL escalation, and five-second recovery without replay. Only allowl
 diagnostic codes enter panel logs. Whole schema payloads, native stderr, config
 contents, and meeting IDs are never logged.
 
-Recording feedback sits to the right of the independently centered clock. The red
-dot gains elapsed time only after an observed idle-to-recording transition; attaching
-mid-recording shows Recording without an invented timer. Transcription uses a neutral
-mark and text, without elapsed time. Lost observation after activity shows Dictation
-unknown until a confirmed state returns. The indicator hides on clock/control
-collisions. Existing microphone artwork and corner/screen-recording behavior remain
-independent.
+Production bar has no Dictation indicator. Recording feedback remains separate
+from settings feedback, and clock centering/collision handling does not depend on
+Dictation state. Existing microphone artwork and corner/screen-recording behavior
+remain independent.
 
 Contract inspected via `gh api` at upstream **v1.1.0**:
 [schema](https://github.com/peteonrails/voxtype/blob/v1.1.0/src/config/schema.rs),

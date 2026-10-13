@@ -66,7 +66,7 @@ Controls.Control {
         closeDropdown();
     }
     function handleEscape() {
-        return overflow ? overflow.handleEscape() : false;
+        return (overflow && overflow.handleEscape()) || dictationSettings.handleEscape();
     }
 
     QtObject {
@@ -312,22 +312,6 @@ Controls.Control {
                 wrapMode: Text.Wrap
             }
         }
-        DictationSettings {
-            id: dictationSettings
-            objectName: "dictationSettings"
-            width: parent.width
-            iconProfile: root.iconProfile
-            iconFontFamily: root.iconFontFamily
-            controller: root.microphone ? root.dictationController : null
-            popupHost: root.popupHost
-            animationsEnabled: root.animationsEnabled
-            cornerScale: root.cornerScale
-            onDropdownSurfaceChanged: if (dropdownSurface) {
-                deviceSelector.dropdown.close();
-                if (root.overflow)
-                    root.overflow.closeDropdown();
-            }
-        }
         Column {
             width: parent.width
             visible: root.devices.length > 0
@@ -383,6 +367,22 @@ Controls.Control {
                 font.pixelSize: Style.secondarySize
                 color: PopupStyle.error
                 wrapMode: Text.Wrap
+            }
+        }
+        DictationSettings {
+            id: dictationSettings
+            objectName: "dictationSettings"
+            width: parent.width
+            iconProfile: root.iconProfile
+            iconFontFamily: root.iconFontFamily
+            controller: root.microphone ? root.dictationController : null
+            popupHost: root.popupHost
+            animationsEnabled: root.animationsEnabled
+            cornerScale: root.cornerScale
+            onDropdownSurfaceChanged: if (dropdownSurface) {
+                deviceSelector.dropdown.close();
+                if (root.overflow)
+                    root.overflow.closeDropdown();
             }
         }
     }

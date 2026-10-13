@@ -687,7 +687,7 @@ invent guarantees the API does not give.
   in the heading's trailing slot, because the day is the item. The tray popover
   never says "No apps": with no app, the tray module goes.
 
-**Unsupported, and an optional group's presence** `partial: C4.1d, C4.7b`
+**Unsupported, and an optional group's presence** `partial: C4.7b`
 
 - *Rule:* an unsupported control is omitted. When an optional group depends on a
   capability, whether it shows is decided when the surface opens. A loss while
@@ -1833,7 +1833,7 @@ ready the header says "Unavailable" and only ⋮ Mixer stays; with devices liste
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
-`partial: C4.1d, C4.1f`. The same AudioMenu in
+`partial: C4.1f`. The same AudioMenu in
 its input variant: "Microphone", "Input device" over its field, and the volume
 row a group below. A thin neutral live input
 level sits 4 below the thumb and is 3 tall, inside the row, so nothing moves;

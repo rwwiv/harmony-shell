@@ -14,6 +14,11 @@ Controls.Control {
     property string displayText: optionText(currentIndex)
     property string commit: "draft"
     property bool pending: false
+    property bool blocked: false
+    property string blockedReason: ""
+    property bool ready: true
+    property bool reading: false
+    readonly property bool refusing: pending || blocked || !ready || reading
     property bool inFlight: pending
     property string pendingText: ""
     property string pendingDescription: pending ? (pendingText || "Pending") : ""
@@ -32,6 +37,7 @@ Controls.Control {
     readonly property alias choiceList: options
     readonly property Item dropdownSurface: dropdown.surface
     property bool spacePressed: false
+    property bool spaceRefused: false
     property int returnReason: Qt.OtherFocusReason
     signal chosen(int index)
 
@@ -41,7 +47,7 @@ Controls.Control {
     }
 
     function openList() {
-        if (pending || !enabled || !model.length)
+        if (refusing || !enabled || !model.length)
             return;
         dropdown.open();
     }
@@ -68,7 +74,7 @@ Controls.Control {
     }
 
     function choose(index, reason) {
-        if (pending || index < 0 || index >= model.length)
+        if (refusing || !enabled || index < 0 || index >= model.length)
             return;
         if (commit === "draft")
             currentIndex = index;
@@ -88,11 +94,13 @@ Controls.Control {
     // Button's release activation; the list must see its own fresh press.
     function handleKeyPress(event) {
         event.accepted = true;
+        if (event.key === Qt.Key_Space && !event.isAutoRepeat)
+            spaceRefused = refusing;
         if (!dropdown.visible) {
             if (event.key === Qt.Key_Down || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 if (!event.isAutoRepeat)
                     openList();
-            } else if (pending && event.key === Qt.Key_Space) {
+            } else if (refusing && event.key === Qt.Key_Space) {
                 return;
             } else {
                 event.accepted = false;
@@ -134,10 +142,12 @@ Controls.Control {
     }
     function handleKeyRelease(event) {
         event.accepted = false;
-        if (event.key === Qt.Key_Space && (dropdown.visible || pending)) {
+        if (event.key === Qt.Key_Space && (dropdown.visible || refusing || spaceRefused)) {
             event.accepted = true;
             const chooseOnRelease = dropdown.visible && spacePressed && !event.isAutoRepeat;
             spacePressed = false;
+            spaceRefused = false;
+            field.down = false;
             if (chooseOnRelease)
                 choose(options.currentIndex, Qt.TabFocusReason);
         }
@@ -146,6 +156,13 @@ Controls.Control {
     Keys.onReleased: event => handleKeyRelease(event)
     onPendingChanged: if (pending && dropdown.visible)
         closeDropdown(Qt.OtherFocusReason)
+    onRefusingChanged: if (refusing) {
+        spaceRefused = true;
+        spacePressed = false;
+        field.down = false;
+        if (dropdown.visible)
+            closeDropdown(Qt.OtherFocusReason);
+    }
     onEnabledChanged: if (!enabled)
         dropdown.close()
 
@@ -183,10 +200,10 @@ Controls.Control {
             hoverEnabled: true
             font: root.font
             Keys.forwardTo: [root]
-            Accessible.role: Accessible.ComboBox
+            Accessible.role: root.reading ? Accessible.StaticText : Accessible.ComboBox
             Accessible.name: root.accessibleName
-            Accessible.description: root.pendingDescription
-            onClicked: if (!root.pending)
+            Accessible.description: root.blocked ? root.blockedReason : root.pendingDescription
+            onClicked: if (!root.refusing)
                 dropdown.visible ? root.closeDropdown(Qt.MouseFocusReason) : root.openList()
             TapHandler {
                 onPressedChanged: if (pressed && field.enabled)
@@ -194,14 +211,14 @@ Controls.Control {
             }
             MouseArea {
                 anchors.fill: parent
-                enabled: root.pending
+                enabled: root.refusing
                 acceptedButtons: Qt.AllButtons
             }
             PointerMotion {
                 id: pointerMotion
 
                 animationsEnabled: root.animationsEnabled
-                interactive: field.enabled && !root.pending
+                interactive: field.enabled && !root.refusing
                 visualFocus: field.visualFocus
                 hovered: field.hovered
                 pressed: field.down
@@ -221,7 +238,7 @@ Controls.Control {
                     text: root.displayText
                     textFormat: Text.PlainText
                     font: field.font
-                    color: field.enabled ? PopupStyle.foreground : PopupStyle.disabledText
+                    color: field.enabled && !blockedHelper.marked ? PopupStyle.foreground : PopupStyle.disabledText
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -234,7 +251,7 @@ Controls.Control {
                     anchors.verticalCenter: parent.verticalCenter
                     UtilityIcon {
                         anchors.fill: parent
-                        visible: !pendingHelper.marked
+                        visible: !root.reading && !pendingHelper.marked
                         kind: dropdown.visible ? "up" : "down"
                         profile: root.iconProfile
                         fontFamily: root.iconFontFamily
@@ -257,6 +274,11 @@ Controls.Control {
         animationsEnabled: root.animationsEnabled
         pending: root.pending
         inFlight: root.inFlight
+    }
+    PopupPending {
+        id: blockedHelper
+        animationsEnabled: root.animationsEnabled
+        pending: root.blocked
     }
     Connections {
         target: dropdown

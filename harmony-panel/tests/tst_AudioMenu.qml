@@ -152,6 +152,18 @@ TestCase {
         id: dictationControllerComponent
         QtObject {
             property bool settingsAvailable: true
+            property bool available: true
+            property string settingsFeedback: ""
+            property var held: ({})
+            function shownValue(key) {
+                return snapshot.configured[key] || "";
+            }
+            function pendingFor(key) {
+                return false;
+            }
+            function blockedReason(key) {
+                return "";
+            }
             property var snapshot: ({
                 engine: "",
                 configured: ({}),
@@ -424,9 +436,10 @@ TestCase {
         const controller = createTemporaryObject(dictationControllerComponent, fixture);
         menu.microphone = true;
         menu.dictationController = controller;
+        menu.reset();
         const dictation = childNamed(menu, "dictationSettings");
         tryVerify(() => dictation.visible);
-        verify(dictation.mapToItem(menu, 0, 0).y < tasks.mapToItem(menu, 0, 0).y, "Dictation remains above Applications");
+        tryVerify(() => dictation.mapToItem(menu, 0, 0).y >= tasks.mapToItem(menu, 0, tasks.height).y + Style.popupGroupSpacing, 1000, "Dictation is last, after Applications");
         controller.destroy();
         destroyMenu(menu);
     }

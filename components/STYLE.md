@@ -410,6 +410,14 @@ left/right use the shared round-cap outline paths or the selected font profile.
   defaults to pending, and the delayed dots occupy the reserved caret slot.
   Override pendingDescription with empty text when accessibleName already
   carries the pending verb. Callers own failures and readback.
+  `blocked` (false) refuses from its first frame, keeps the field enabled and
+  focusable, and dims value/caret ink after the pending delay; `blockedReason`
+  supplies its accessible description immediately. `ready` (true) can refuse
+  Unknown readings without disabled paint. `reading` (false) hides the caret and
+  reports static text while preserving field/label geometry. All three forms
+  refuse pointer and keyboard selection and close any open choice list.
+  A refused Space press stays refused after state recovery, and refusal cancels
+  an already armed Space activation; a later fresh press behaves normally.
   Down/Return/Enter open on fresh press; Space opens on Button release. In the
   list, arrows and Tab move without wrapping, Home/End reach the ends, Return
   commits on fresh press, and Space commits on release only after the list saw

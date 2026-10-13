@@ -17,6 +17,13 @@ Column {
     property Item popupHost: Controls.Overlay.overlay
     readonly property var snapshot: controller ? controller.snapshot : Dictation.empty()
     readonly property bool available: controller && controller.settingsAvailable
+    readonly property bool workerAvailable: controller && controller.available
+    property bool present: false
+    property string fieldEngine: ""
+    readonly property string observedEngine: snapshot.engine
+    readonly property string failure: controller ? controller.settingsFeedback : ""
+    readonly property string waitLine: snapshot.waitingFor === "dictation" ? "Waiting for dictation to finish." : snapshot.waitingFor === "meeting" ? "Waiting for the meeting to end." : snapshot.waitingFor === "service" ? "Waiting for the dictation service." : ""
+    readonly property bool peersBlocked: workerAvailable && Dictation.fields(fieldEngine).some(key => controller.blockedReason(key).length > 0)
     readonly property Item dropdownSurface: {
         for (let i = 0; i < fields.count; ++i) {
             const row = root.fieldAt(i);
@@ -25,8 +32,8 @@ Column {
         }
         return null;
     }
-    visible: available
-    spacing: Style.smallSpacing
+    visible: present
+    spacing: 0
     function fieldAt(index): var {
         return fields.itemAt(index);
     }
@@ -34,22 +41,48 @@ Column {
         for (let i = 0; i < fields.count; ++i) {
             const row = root.fieldAt(i);
             if (row && row.selector !== except)
-                row.selector.popup.close();
+                row.selector.dropdown.close();
         }
     }
     function reset() {
         closeDropdown();
         expanded = false;
+        present = available;
+        if (available)
+            fieldEngine = snapshot.engine;
     }
-    onAvailableChanged: if (!available)
-        reset()
+    function handleEscape() {
+        if (!expanded || !body.activeFocus || dropdownSurface)
+            return false;
+        expanded = false;
+        disclosure.forceActiveFocus(Qt.TabFocusReason);
+        return true;
+    }
+    onWorkerAvailableChanged: {
+        if (!workerAvailable) {
+            const hadFocus = body.activeFocus;
+            closeDropdown();
+            if (hadFocus)
+                disclosure.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
+    onAvailableChanged: if (available)
+        fieldEngine = snapshot.engine
+    onObservedEngineChanged: if (available)
+        fieldEngine = snapshot.engine
     onExpandedChanged: if (!expanded)
         closeDropdown()
-    property string observedEngine: snapshot.engine
-    onObservedEngineChanged: closeDropdown()
+    onFieldEngineChanged: closeDropdown()
+    Component.onCompleted: reset()
+    PopupPending {
+        id: blockedDelay
+        pending: root.peersBlocked
+        animationsEnabled: root.animationsEnabled
+    }
     PopupDisclosure {
         id: disclosure
         objectName: "dictationDisclosure"
+        width: parent.width
         text: "Dictation"
         iconProfile: root.iconProfile
         iconFontFamily: root.iconFontFamily
@@ -59,11 +92,14 @@ Column {
         onClicked: root.expanded = !root.expanded
     }
     ExpandingSection {
+        id: body
+        objectName: "dictationBody"
         width: parent.width
         expanded: root.expanded
         animationsEnabled: root.animationsEnabled
         focusTarget: disclosure
         spacing: 0
+        Keys.onEscapePressed: event => event.accepted = root.handleEscape()
         Repeater {
             id: fields
             model: ["Model", "Language", "Input", "Output"]
@@ -71,83 +107,64 @@ Column {
                 id: field
                 required property int index
                 required property string modelData
-                readonly property string key: Dictation.fields(root.snapshot.engine)[index]
-                readonly property string configured: root.snapshot.configured[key] || ""
-                readonly property string pending: root.snapshot.pending[key] || ""
-                readonly property string selected: pending || configured
-                readonly property real groupInset: index === 2 ? Style.spacing : 0
+                readonly property string key: Dictation.fields(root.fieldEngine)[index]
+                readonly property string selected: root.available && key ? root.controller.shownValue(key) : ""
+                readonly property var values: root.snapshot.choices[key] || []
+                readonly property real groupInset: index === 0 ? Style.popupDisclosureSpacing : index === 2 ? Style.popupGroupSpacing : Style.spaceRelated
                 property alias selector: choice
                 width: root.width
+                visible: root.workerAvailable
                 height: choice.implicitHeight + groupInset
-                Controls.Label {
-                    objectName: "dictationLabel" + field.index
-                    x: Style.innerInset
-                    y: field.groupInset + (choice.height - height) / 2
-                    width: Math.min(92, (field.width - 2 * Style.innerInset) * 0.35)
-                    text: field.modelData
-                    font.pixelSize: Style.secondarySize
-                    color: Style.secondary
-                }
-                PopupChoice {
+                PopupSelector {
                     id: choice
                     objectName: "dictationChoice" + field.index
-                    x: Style.innerInset + Math.min(92, (field.width - 2 * Style.innerInset) * 0.35) + Style.compactSpacing
                     y: field.groupInset
-                    width: parent.width - x
-                    flat: true
-                    horizontalAlignment: Text.AlignRight
-                    model: root.snapshot.choices[field.key] || []
-                    currentIndex: model.indexOf(field.selected)
-                    visible: field.key.length > 0
-                    displayText: (field.selected || "Unknown") + (field.pending ? " · Pending" : "")
+                    width: parent.width
+                    label: field.modelData
+                    labelItem.objectName: "dictationLabel" + field.index
+                    model: field.values.map(value => ({
+                                label: Dictation.valueLabel(field.key, value)
+                            }))
+                    currentIndex: field.values.indexOf(field.selected)
+                    displayText: !root.available ? "Unknown" : field.key ? Dictation.valueLabel(field.key, field.selected) : Dictation.languageLabel(root.snapshot, root.controller.held)
+                    commit: "request"
+                    ready: root.available
+                    reading: !field.key || (root.available && field.values.every(value => value === root.snapshot.configured[field.key]))
+                    pending: root.available && !!field.key && root.controller.pendingFor(field.key)
+                    inFlight: pending && (!(root.snapshot.inFlight || []).length || root.snapshot.inFlight.includes(field.key))
+                    blocked: root.workerAvailable && root.controller.blockedReason(field.key).length > 0
+                    blockedReason: blocked ? root.controller.blockedReason(field.key) : ""
+                    pendingDescription: pending ? "Pending: " + Dictation.valueLabel(field.key, root.snapshot.pending[field.key]) : ""
+                    accessibleName: "Dictation " + field.modelData + ": " + displayText
                     popupHost: root.popupHost
+                    iconProfile: root.iconProfile
+                    iconFontFamily: root.iconFontFamily
                     cornerScale: root.cornerScale
                     animationsEnabled: root.animationsEnabled
-                    enabled: root.available && model.length > 0
-                    Accessible.name: "Dictation " + field.modelData
-                    Accessible.description: (field.pending ? "Pending: " + field.pending + ". " : "") + "Configured: " + (field.configured || "Unknown") + ". " + (root.snapshot.applied[field.key] === field.configured ? "Running value confirmed." : "Running value unverified.")
-                    onActivated: index => root.controller.select(field.key, model[index])
-                    indicator: UtilityIcon {
-                        x: choice.width - width - Style.innerInset
-                        anchors.verticalCenter: parent.verticalCenter
-                        profile: root.iconProfile
-                        fontFamily: root.iconFontFamily
-                        kind: choice.popup.visible ? "up" : "down"
-                        color: choice.textColor
-                    }
-                }
-                Controls.Label {
-                    objectName: "dictationFixedLanguage" + field.index
-                    x: choice.x
-                    y: field.groupInset
-                    width: choice.width - Style.innerInset
-                    height: choice.height
-                    visible: field.key.length === 0
-                    text: Dictation.languageLabel(root.snapshot)
-                    font.pixelSize: Style.secondarySize
-                    color: Style.foreground
-                    horizontalAlignment: Text.AlignRight
-                    verticalAlignment: Text.AlignVCenter
-                    Accessible.name: "Dictation language: " + text
+                    onChosen: index => root.controller.select(field.key, field.values[index])
                 }
                 Connections {
-                    target: choice.popup
+                    target: choice.dropdown
                     function onOpened() {
                         root.closeDropdown(choice);
+                    }
+                    function onClosed() {
+                        if (!root.workerAvailable)
+                            Qt.callLater(() => disclosure.forceActiveFocus(Qt.TabFocusReason));
                     }
                 }
             }
         }
-        SelectableLabel {
-            objectName: "dictationFeedback"
-            x: Style.innerInset
-            width: root.width - 2 * Style.innerInset
-            visible: text.length > 0
-            text: root.snapshot.error ? Dictation.errorLabel(root.snapshot.error) : root.snapshot.phase === "queued" ? "Waiting for dictation and meeting to be idle." : root.snapshot.phase === "applying" || root.snapshot.phase === "confirming" ? "Applying settings" : ""
-            font.pixelSize: Style.secondarySize
-            color: Style.foreground
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-        }
+    }
+    SelectableLabel {
+        objectName: "dictationFeedback"
+        width: root.width
+        topPadding: Style.spaceAttached
+        visible: text.length > 0
+        text: !root.workerAvailable ? "Dictation unavailable." : root.failure ? (root.available ? root.failure : root.failure.split(" Choose again")[0]) : root.waitLine || (blockedDelay.marked ? "Restarting dictation…" : "")
+        font.pixelSize: Style.quietSize
+        color: root.workerAvailable && root.failure ? PopupStyle.error : PopupStyle.secondary
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
     }
 }

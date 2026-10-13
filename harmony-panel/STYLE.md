@@ -529,7 +529,13 @@ Audio uses one flat surface: header with Mixer in its overflow, a request-mode
 PopupSelector labelled "Output device" or "Input device", then the mute/volume
 row. The label is attached at 4px; the row starts a new group at 16px.
 Applications and Dictation use PopupDisclosure. Applications reveals unboxed
-stream controls. Mute is named "Mute" with its pressed state and leading ink
+stream controls. Dictation is last, with label-above request fields in two groups,
+Model/Language and Input/Output. Readings keep field geometry; pending values stay
+held until confirmation. Restart peers refuse immediately, dim after the shared
+pending delay, and remain focusable with the reason as accessible description.
+One settings-only line sits outside the expanding body, visible while collapsed.
+Presence is latched at opening; lost settings read Unknown in place, and lost worker
+state keeps the disclosure with an unavailable line. Mute is named "Mute" with its pressed state and leading ink
 on the content edge. It has no repeated input/output subheading or inner card.
 With no devices the header says "Unavailable" once and dependent controls hide;
 with devices but no usable default only the field says "None" or "Unknown".
