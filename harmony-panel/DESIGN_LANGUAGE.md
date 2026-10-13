@@ -1833,7 +1833,7 @@ ready the header says "Unavailable" and only ⋮ Mixer stays; with devices liste
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
-`partial: C4.1c1, C4.1c2, C4.1d, C4.1e, C4.1f`. The same AudioMenu in
+`partial: C4.1c1, C4.1c2, C4.1d, C4.1f`. The same AudioMenu in
 its input variant: "Microphone", "Input device" over its field, and the volume
 row a group below. A thin neutral live input
 level sits 4 below the thumb and is 3 tall, inside the row, so nothing moves;

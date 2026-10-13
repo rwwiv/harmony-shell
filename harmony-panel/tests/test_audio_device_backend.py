@@ -46,7 +46,7 @@ QtObject {
                 capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("15 passed, 0 failed", result.stdout)
+            self.assertIn("16 passed, 0 failed", result.stdout)
 
 
 if __name__ == "__main__":

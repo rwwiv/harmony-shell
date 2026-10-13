@@ -386,4 +386,16 @@ TestCase {
             menu.destroy();
         }
     }
+
+    function test_microphone_mixer_launches_recording_view() {
+        const state = makeState(true);
+        const menu = makeMenu(makeButton(state));
+        menu.mixerRequested();
+        compare(state.mixerProcess.command, ["timeout", "--kill-after=1s", "10s", "omarchy-launch-audio", "-v", "recording"]);
+        compare(state.mixerProcess.launches, 1);
+        state.mixerProcess.started();
+        menu.mixerRequested();
+        compare(state.mixerProcess.launches, 1, "An already-running Mixer is not launched twice");
+        menu.destroy();
+    }
 }

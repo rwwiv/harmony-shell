@@ -868,9 +868,9 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   error. Device checkmarks follow the actual default, not a requested preference.
   A switch still unconfirmed after two seconds reports an error.
 
-The installed `omarchy-launch-audio` wrapper ignores arguments, so the
-microphone's preserved `-v recording` invocation currently opens the same
-wiremix view as the output button.
+The installed `omarchy-launch-audio` alias forwards arguments through `launch-audio`.
+A fresh microphone Mixer opens wiremix on Recording; output opens its default
+view. If wiremix is already open, the existing focus helper keeps its current tab.
 
 ## Live configuration
 
