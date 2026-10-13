@@ -323,6 +323,9 @@ class Worker:
         self.configured, self.applied, self.choices, self.pending = {}, {}, {}, {}
         self.fingerprint = None
         self.phase, self.error = "idle", ""
+        self.settings_error = ""
+        self.waiting_for = ""
+        self.in_flight = []
         self.last_id = 0
         self.due = 0
         self.records = []
@@ -347,11 +350,23 @@ class Worker:
         elapsed = None
         if self.state in ("recording", "streaming") and self.recording_since is not None:
             elapsed = max(0, int(self.clock() - self.recording_since))
+        waiting = ""
+        if self.pending and self.phase == "queued":
+            if self.state in ("unknown", "stopped"):
+                waiting = "service"
+            elif self.awaiting or self.state in ("recording", "streaming", "transcribing"):
+                waiting = "dictation"
+            elif self.record_uncertain:
+                waiting = "service"
+            else:
+                waiting = self.waiting_for
         self.emit({"version": 1, "available": self.available, "settingsAvailable": self.settings,
                    "engine": self.engine,
                    "state": self.state, "elapsed": elapsed, "configured": self.configured,
                    "applied": self.applied, "choices": self.choices, "pending": self.pending,
-                   "phase": self.phase, "error": self.error, "id": self.last_id})
+                   "phase": self.phase, "error": self.error, "id": self.last_id,
+                   "settingsError": self.settings_error, "waitingFor": waiting,
+                   "inFlight": list(self.in_flight)})
 
     def accept(self, document):
         value = request(document)
@@ -362,13 +377,20 @@ class Worker:
             return
         if value["op"] == "set":
             key, desired = value["key"], value["value"]
+            if self.in_flight:
+                raise Failure("write_in_flight")
             if (not self.settings or value["engine"] != self.engine
                     or desired not in self.choices.get(key, [])):
                 raise Failure("choice_unavailable")
             self.pending[key] = desired
-            self.error = ""
+            if (desired == self.configured[key] and not self.needs_restart
+                    and not self.restart_guard):
+                self.pending.pop(key)
+            self.error = self.settings_error = ""
             if not self.restart_guard:
-                self.phase = "queued"
+                self.phase = "queued" if self.pending else "idle"
+            if not self.pending:
+                self.waiting_for = ""
             self.due = self.clock() + DEBOUNCE
         else:
             if len(self.records) >= 16:
@@ -443,12 +465,15 @@ class Worker:
     def apply(self):
         """No record dispatch can interleave with this transaction or restart."""
         wanted = dict(self.pending)
-        self.phase = "applying"
-        self.publish()
         try:
             if not self.backend.meeting_idle():
                 self.phase = "queued"
+                self.waiting_for = "meeting"
                 return
+            self.waiting_for = ""
+            self.in_flight = list(wanted)
+            self.phase = "applying"
+            self.publish()
             pid = self.backend.service_pid()
             if self.backend.fingerprint() != self.fingerprint:
                 raise Failure("config_conflict")
@@ -485,65 +510,93 @@ class Worker:
             self.restart_guard = True
             self.old_pid = pid
             self.confirming_wanted = wanted
+            # Recovery readback may become unavailable after the restart request.
+            # Keep the verified transaction truth separate from published truth.
+            self.confirming_config = dict(self.configured)
+            self.confirming_fingerprint = self.fingerprint
             self.confirm_deadline = self.clock() + 20
             self.backend.restart()
             self.phase = "confirming"
             self.publish()
             # No second restart on a slow startup. Later ticks confirm readiness.
         except Failure as failure:
-            self.phase, self.error = "failed", str(failure)
+            self.phase = "queued" if str(failure) == "activity_changed" else "failed"
+            self.error = self.settings_error = "" if str(failure) == "activity_changed" else str(failure)
+            if str(failure) == "activity_changed" and self.state == "idle":
+                self.waiting_for = "meeting"
             if str(failure) == "config_conflict":
                 self.pending = {}
                 self.retry_discovery = 0
             # A timed-out systemctl client does not cancel its systemd job.
             # Keep record/config dispatch fenced until read-only confirmation.
             if self.restart_guard:
-                self.error = "restart_unconfirmed"
+                self.error = self.settings_error = "restart_unconfirmed"
             self.applied = {}
             self.fail("settings", failure)
             # Refresh disk truth after a partial write, without retrying mutations.
             try:
+                if (str(failure) == "activity_changed"
+                        and self.backend.fingerprint() != self.fingerprint):
+                    raise Failure("config_conflict")
                 self.configured = self.backend.read_config()
-                self.fingerprint = self.backend.fingerprint()
+                fingerprint = self.backend.fingerprint()
+                if str(failure) == "activity_changed" and fingerprint != self.fingerprint:
+                    raise Failure("config_conflict")
+                self.fingerprint = fingerprint
             except Failure as read_failure:
                 self.configured = {}
                 self.settings = False
+                self.pending = {}
+                self.retry_discovery = 0
+                if str(failure) == "activity_changed":
+                    self.phase = "failed"
+                    self.error = self.settings_error = str(read_failure)
+                    if str(read_failure) == "config_conflict":
+                        self.needs_restart = False
                 self.fail("config_readback", read_failure)
+        finally:
+            if not self.restart_guard:
+                self.in_flight = []
 
     def confirm(self):
         try:
             pid = self.backend.service_pid()
             if pid == self.old_pid or self.state != "idle":
                 raise Failure("restart_unconfirmed")
-            if self.backend.fingerprint() != self.fingerprint:
+            if self.backend.fingerprint() != self.confirming_fingerprint:
                 raise Failure("config_conflict")
             values = self.backend.read_config()
-            if values != self.configured or any(values[k] != v for k, v in self.confirming_wanted.items()):
+            if values != self.confirming_config or any(values[k] != v for k, v in self.confirming_wanted.items()):
                 raise Failure("config_readback")
             self.observe()
             if self.backend.service_pid() != pid or self.state != "idle":
                 raise Failure("restart_unconfirmed")
             self.applied = dict(values)
             self.restart_guard = False
+            self.in_flight = []
             self.needs_restart = False
             self.pending = {k: v for k, v in self.pending.items() if values[k] != v}
             self.phase, self.error = "queued" if self.pending else "idle", ""
+            self.settings_error = ""
         except Failure as failure:
             if str(failure) == "config_conflict":
                 self.pending = {}
                 self.applied = {}
                 self.settings = False
                 self.phase, self.error = "failed", "config_conflict"
+                self.settings_error = "config_conflict"
                 self.fail("restart", failure)
                 # The restart may still be in flight. Release its fence only
                 # after observing a new idle daemon, then rediscover disk truth.
                 if pid != self.old_pid and self.state == "idle":
                     self.restart_guard = False
+                    self.in_flight = []
                     self.needs_restart = False
                     self.retry_discovery = 0
                 return
             if self.clock() >= self.confirm_deadline or str(failure) == "config_conflict":
                 self.phase, self.error = "failed", "restart_unconfirmed"
+                self.settings_error = "restart_unconfirmed"
                 self.fail("restart", failure)
 
     def tick(self):
@@ -560,10 +613,12 @@ class Worker:
                     self.applied = {}
                     self.needs_restart = False
                     self.phase, self.error = "failed", "config_conflict"
+                    self.settings_error = "config_conflict"
                     self.retry_discovery = 0
                     self.fail("settings", Failure("config_conflict"))
             except Failure as failure:
                 self.settings = False
+                self.error = self.settings_error = str(failure)
                 self.fail("config_readback", failure)
                 self.publish()
                 return
@@ -585,6 +640,7 @@ class Worker:
                 self.settings = True
             except Failure as failure:
                 self.settings = False
+                self.error = self.settings_error = str(failure)
                 self.fail("capabilities", failure)
         elif (self.pending and self.phase == "queued" and self.clock() >= self.due
               and self.state == "idle" and not self.awaiting and not self.record_uncertain):

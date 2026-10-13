@@ -1464,7 +1464,9 @@ systemctl --user start hypridle.service
 
 The inspected `~/.config/hypr/hypridle.conf` has 300s lock and 600s suspend
 listeners, with neither `ignore_wayland_inhibit` nor listener `ignore_inhibit`
-enabled. Hypridle's documented defaults honor Wayland inhibition for both.
+enabled. Hypridle's defaults are expected to honor Wayland inhibition for both
+(the installed 0.1.8 binary has both keys, but the package ships no document of
+their defaults, so this was not checked).
 This does not block manual suspend, logind's separate policies, or listeners
 configured to ignore inhibitors. Actual idle suppression, including with the bar
 hidden, still needs a user-run idle interval. External `idle-toggle` still stops
@@ -1728,8 +1730,13 @@ audio-node properties), including the legacy tray fixture and `tst_AudioMenu.qml
 Production QML formats normally; these fixtures are verified by `qmllint` and the
 offscreen runners.
 
-Qt 6 formatting and lint pass, with narrow documented suppressions for missing
-Quickshell metadata (`PanelWindow`, margins/anchor types, and `QProcess::ExitStatus`).
+Qt 6 formatting and lint pass, with narrow documented suppressions for Quickshell
+metadata qmllint cannot use (the installed qmltypes export `PanelWindow` with
+`isCreatable: false` and define `Anchors` and `Margins`, but only reference
+`QProcess::ExitStatus` without defining it).
+[native-v0.3.1: /usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes:12,134-140;
+/usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes:615;
+/usr/lib/qt6/qml/Quickshell/Io/quickshell-io.qmltypes:144,160; source not needed for metadata; owner check not needed]
 Offscreen tests use fake state to verify controls, alignment, and shared-menu
 switching. `components/PanelPopupFrame.qml` lets them exercise the actual clipped viewport,
 scrollbar gutters and top/bottom padding without loading Quickshell or services.
@@ -1825,8 +1832,11 @@ device, and output mode. Whisper offers language presets. Parakeet language is
 read-only: English for Unified English and v2, Automatic for v3 and unknown models.
 With Parakeet streaming enabled, only the known compatible
 `parakeet-unified-en-0.6b` model is offered; other installed models are excluded.
-Selections queue automatically with a 500ms debounce. Closing the
-popup does not cancel them. Configured, pending, and applied values stay distinct;
+Selections queue automatically with a 500ms debounce while waiting to write.
+Once a write or restart confirmation is in flight, further settings requests are
+refused without changing that batch or its failure line. Closing the popup does
+not cancel queued choices. Choosing the configured value back cancels its queued
+key immediately unless a restart is owed or fenced. Configured, pending, and applied values stay distinct;
 initial file readback is never described as the running daemon's configuration.
 Custom model paths and non-preset language lists remain readable but are not offered
 as new selections. No model download, engine change, secret field, Save button, or
@@ -1841,6 +1851,14 @@ configuration restart. Settings wait for fresh idle dictation and idle meeting s
 Paused meetings also block writes and restart. Unsupported meeting output fails
 closed. The worker validates the CLI's text result against its runtime meeting-state
 file, because v1.1.0's meeting CLI alone treats unreadable/empty files as idle.
+
+Worker snapshots report settings failures separately as `settingsError`, retaining
+the legacy `error` codes until the controller migration. Record outcomes never
+clear a settings failure. `waitingFor` identifies dictation, meeting, or service
+gates, and `inFlight` retains batch keys through fenced restart recovery. Meetings
+keep the phase queued without intermediate applying snapshots. Activity detected
+between writes requeues the batch with any owed restart preserved; failed apply
+and failed disk readback clear queued intent so capability discovery can recover.
 
 Writable keys follow the active engine: `whisper.model` and `whisper.language`, or
 `parakeet.model`, plus `audio.device` and `output.mode`. There is no

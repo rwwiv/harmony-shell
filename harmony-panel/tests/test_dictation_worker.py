@@ -143,6 +143,9 @@ class WorkerTests(unittest.TestCase):
         self.assertTrue(self.worker.settings)
         self.assertEqual(self.worker.applied, {})
         self.assertEqual(self.backend.calls, [])
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.assertEqual(self.output[-1]["waitingFor"], "")
+        self.assertEqual(self.output[-1]["inFlight"], [])
 
     def switch_to_parakeet(self):
         self.backend.engine = "parakeet"
@@ -203,6 +206,7 @@ class WorkerTests(unittest.TestCase):
         self.assertTrue(self.worker.settings)
         self.assertEqual(self.worker.engine, "parakeet")
         self.assertEqual(self.worker.applied, {})
+        self.assertEqual(self.output[-1]["inFlight"], [])
         self.advance(60)
         self.assertEqual(self.backend.calls, calls)
 
@@ -216,9 +220,13 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.backend.calls, [("set", KEYS[1], "fr"), ("set", KEYS[0], "small"), ("restart",)])
         self.assertEqual(self.worker.applied, {})
         self.assertEqual(self.worker.phase, "confirming")
+        self.assertEqual(self.output[-1]["inFlight"], [KEYS[1], KEYS[0]])
+        applying = [value for value in self.output if value["phase"] == "applying"]
+        self.assertEqual([value["inFlight"] for value in applying], [[KEYS[1], KEYS[0]]] * 3)
         self.advance()
         self.assertEqual(self.worker.applied[KEYS[1]], "fr")
         self.assertEqual(self.worker.pending, {})
+        self.assertEqual(self.output[-1]["inFlight"], [])
 
     def test_all_nonidle_states_block_config(self):
         self.send()
@@ -322,17 +330,18 @@ class WorkerTests(unittest.TestCase):
         self.assertNotIn(("record", "start"), self.backend.calls)
         self.assertEqual(self.worker.error, "record_expired")
 
-    def test_change_during_confirmation_is_next_batch(self):
+    def test_change_during_confirmation_is_refused_without_next_batch(self):
         self.send(value="en")
         self.advance()
-        self.send(value="fr")
+        with self.assertRaisesRegex(worker.Failure, "^write_in_flight$"):
+            self.send(value="fr")
         self.assertEqual(self.worker.phase, "confirming")
         self.advance()
         self.assertEqual(self.worker.applied[KEYS[1]], "en")
-        self.assertEqual(self.worker.pending[KEYS[1]], "fr")
+        self.assertEqual(self.worker.pending, {})
         self.advance()
         self.advance()
-        self.assertEqual(self.worker.applied[KEYS[1]], "fr")
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"), ("restart",)])
 
     def test_external_file_change_rejects_before_any_write(self):
         self.send()
@@ -401,7 +410,422 @@ class WorkerTests(unittest.TestCase):
         self.backend.on_set = lambda: setattr(self.backend, "state", "recording")
         self.advance()
         self.assertEqual(self.backend.calls, [("set", KEYS[0], "small")])
-        self.assertEqual(self.worker.error, "activity_changed")
+        self.assertEqual(self.worker.phase, "queued")
+        self.assertEqual(self.worker.error, "")
+        self.assertEqual(self.worker.settings_error, "")
+        self.assertTrue(self.worker.needs_restart)
+        self.assertEqual(self.worker.configured[KEYS[0]], "small")
+        self.assertEqual(self.worker.pending, {KEYS[0]: "small", KEYS[1]: "fr"})
+        self.backend.on_set = None
+        self.backend.state = "idle"
+        self.advance()
+        self.advance()
+        self.assertEqual(self.backend.calls, [("set", KEYS[0], "small"),
+                                             ("set", KEYS[1], "fr"), ("restart",)])
+        self.assertEqual(self.worker.applied, self.backend.config)
+        self.assertEqual(self.worker.pending, {})
+
+    def assert_wait_joins(self, reason):
+        self.send()
+        self.advance()
+        self.assertEqual(self.output[-1]["waitingFor"], reason)
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.send(key=KEYS[0], value="small")
+        self.assertEqual(self.output[-1]["pending"], {KEYS[1]: "en", KEYS[0]: "small"})
+        self.assertEqual(self.output[-1]["waitingFor"], reason)
+        self.assertEqual(self.worker.due, self.now + worker.DEBOUNCE)
+        self.assertEqual(self.backend.calls, [])
+
+    def test_recording_wait_joins_pending(self):
+        self.backend.state = "recording"
+        self.assert_wait_joins("dictation")
+
+    def test_streaming_wait_joins_pending(self):
+        self.backend.state = "streaming"
+        self.assert_wait_joins("dictation")
+
+    def test_transcribing_wait_joins_pending(self):
+        self.backend.state = "transcribing"
+        self.assert_wait_joins("dictation")
+
+    def test_unknown_service_wait_joins_pending(self):
+        self.backend.state = "unknown"
+        self.assert_wait_joins("service")
+
+    def test_stopped_service_wait_joins_pending(self):
+        self.backend.state = "stopped"
+        self.assert_wait_joins("service")
+
+    def test_meeting_wait_joins_without_applying_flicker(self):
+        self.backend.meeting = False
+        self.assert_wait_joins("meeting")
+        self.output.clear()
+        for _ in range(4):
+            self.advance()
+        self.assertEqual([value["phase"] for value in self.output], ["queued"] * 4)
+        self.assertEqual([value["waitingFor"] for value in self.output], ["meeting"] * 4)
+        self.assertEqual(self.backend.calls, [])
+        self.backend.meeting = True
+        self.advance()
+        self.advance()
+        self.assertEqual(self.output[-1]["waitingFor"], "")
+        self.assertEqual(self.worker.applied[KEYS[0]], "small")
+
+    def test_record_confirmation_wait_then_uncertain_service_wait(self):
+        self.send("start")
+        self.advance(.01)
+        self.send()
+        self.assertEqual(self.output[-1]["waitingFor"], "dictation")
+        self.send(key=KEYS[0], value="small")
+        self.assertEqual(self.worker.pending, {KEYS[1]: "en", KEYS[0]: "small"})
+        self.advance(4)
+        self.assertEqual(self.output[-1]["waitingFor"], "service")
+        self.send(key=KEYS[2], value="USB")
+        self.assertEqual(self.worker.pending, {KEYS[1]: "en", KEYS[0]: "small", KEYS[2]: "USB"})
+        self.assertEqual(self.output[-1]["waitingFor"], "service")
+        self.assertEqual(self.backend.calls, [("record", "start")])
+
+    def test_debounce_choices_join_without_inflight_or_wait(self):
+        self.send()
+        self.advance(.1)
+        self.send(key=KEYS[0], value="small")
+        self.assertEqual(self.output[-1]["pending"], {KEYS[1]: "en", KEYS[0]: "small"})
+        self.assertEqual(self.output[-1]["waitingFor"], "")
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.advance(.4)
+        self.assertEqual(self.backend.calls, [])
+        self.advance(.11)
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"),
+                                             ("set", KEYS[0], "small"), ("restart",)])
+
+    def assert_set_lockout(self):
+        before = copy.deepcopy((self.worker.pending, self.worker.due, self.worker.error,
+                                self.worker.settings_error, self.worker.phase,
+                                self.worker.in_flight, self.worker.records))
+        published = len(self.output)
+        for key, value in zip(KEYS, ("small", "fr", "USB", "clipboard")):
+            with self.assertRaisesRegex(worker.Failure, "^write_in_flight$"):
+                self.send(key=key, value=value)
+            self.assertEqual((self.worker.pending, self.worker.due, self.worker.error,
+                              self.worker.settings_error, self.worker.phase,
+                              self.worker.in_flight, self.worker.records), before)
+            self.assertEqual(len(self.output), published)
+
+    def test_applying_and_confirming_batch_lockout_then_clear(self):
+        self.send()
+        def during_write():
+            self.assertEqual(self.output[-1]["phase"], "applying")
+            self.assertEqual(self.output[-1]["inFlight"], [KEYS[1]])
+            self.assert_set_lockout()
+        self.backend.on_set = during_write
+        self.advance()
+        self.assertEqual(self.output[-1]["phase"], "confirming")
+        self.assertEqual(self.output[-1]["inFlight"], [KEYS[1]])
+        self.assert_set_lockout()
+        self.advance()
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.send(value="fr")
+        self.assertEqual(self.worker.pending, {KEYS[1]: "fr"})
+
+    def test_restart_unconfirmed_fence_retains_batch_error_and_lockout_until_confirmed(self):
+        self.send()
+        self.backend.fail_restart = True
+        self.advance()
+        for seconds in (1, 21):
+            self.advance(seconds)
+            self.assertEqual(self.output[-1]["inFlight"], [KEYS[1]])
+            self.assertEqual(self.output[-1]["settingsError"], "restart_unconfirmed")
+            self.assert_set_lockout()
+        self.backend.pid += 1
+        self.advance()
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.assertEqual(self.worker.pending, {})
+        self.assertEqual(self.worker.applied[KEYS[1]], "en")
+        self.assertEqual(self.backend.calls.count(("restart",)), 1)
+
+    def test_record_success_and_failure_preserve_settings_failure(self):
+        self.backend.discovery_failure = True
+        self.advance(31)
+        self.assertEqual(self.output[-1]["settingsError"], "schema_unsupported")
+        self.assertEqual(self.output[-1]["error"], "schema_unsupported")
+        self.send("start")
+        self.advance()
+        self.assertEqual(self.output[-1]["error"], "")
+        self.assertEqual(self.output[-1]["settingsError"], "schema_unsupported")
+        self.advance(4)
+        self.assertEqual(self.output[-1]["error"], "record_unconfirmed")
+        self.assertEqual(self.output[-1]["settingsError"], "schema_unsupported")
+
+    def test_cancel_queued_key_settles_immediately_while_waiting(self):
+        self.backend.meeting = False
+        self.send()
+        self.advance()
+        self.send(value="auto")
+        self.assertEqual(self.output[-1]["pending"], {})
+        self.assertEqual(self.output[-1]["phase"], "idle")
+        self.assertEqual(self.output[-1]["waitingFor"], "")
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.advance(60)
+        self.assertEqual(self.backend.calls, [])
+
+    def test_cancel_one_queued_key_retains_other_intention(self):
+        self.send()
+        self.send(key=KEYS[0], value="small")
+        self.send(value="auto")
+        self.assertEqual(self.output[-1]["pending"], {KEYS[0]: "small"})
+        self.advance()
+        self.advance()
+        self.assertEqual(self.backend.calls, [("set", KEYS[0], "small"), ("restart",)])
+
+    def test_configured_choice_after_partial_write_keeps_owed_restart(self):
+        self.send()
+        self.backend.on_set = lambda: setattr(self.backend, "state", "recording")
+        self.advance()
+        self.send(value="en")
+        self.assertEqual(self.output[-1]["pending"], {KEYS[1]: "en"})
+        self.assertTrue(self.worker.needs_restart)
+        self.backend.on_set = None
+        self.backend.state = "idle"
+        self.advance()
+        self.advance()
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"), ("restart",)])
+        self.assertEqual(self.worker.applied[KEYS[1]], "en")
+
+    def test_meeting_started_after_last_write_requeues_owed_restart_until_idle(self):
+        self.send()
+        self.backend.on_set = lambda: setattr(self.backend, "meeting", False)
+        self.advance()
+        self.assertEqual(self.output[-1]["phase"], "queued")
+        self.assertEqual(self.output[-1]["waitingFor"], "meeting")
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.assertEqual(self.worker.configured[KEYS[1]], "en")
+        self.assertTrue(self.worker.needs_restart)
+        self.output.clear()
+        for _ in range(3):
+            self.advance()
+        self.assertEqual([value["phase"] for value in self.output], ["queued"] * 3)
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en")])
+        self.backend.meeting = True
+        self.advance()
+        self.advance()
+        self.assertEqual(self.worker.applied[KEYS[1]], "en")
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"), ("restart",)])
+
+    def test_activity_before_first_write_requeues_and_refreshes_without_restart(self):
+        self.send()
+        observes = []
+        observe = self.backend.observe
+        def become_active():
+            observes.append(True)
+            if len(observes) == 2:
+                self.backend.state = "recording"
+            return observe()
+        self.backend.observe = become_active
+        self.advance()
+        self.assertEqual(self.output[-1]["phase"], "queued")
+        self.assertEqual(self.output[-1]["waitingFor"], "dictation")
+        self.assertEqual(self.worker.configured, self.backend.config)
+        self.assertFalse(self.worker.needs_restart)
+        self.assertEqual(self.backend.calls, [])
+        self.backend.observe = observe
+        self.backend.state = "idle"
+        self.advance()
+        self.advance()
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"), ("restart",)])
+
+    def test_external_config_change_with_activity_cancels_batch_without_replay(self):
+        self.send(value="en")
+        observe = self.backend.observe
+        observations = []
+        def external_choice_and_recording():
+            observations.append(True)
+            if len(observations) == 2:
+                self.backend.config[KEYS[1]] = "fr"
+                self.backend.hash += 1
+                self.backend.state = "recording"
+            return observe()
+        self.backend.observe = external_choice_and_recording
+        self.advance()
+        self.assertEqual(self.output[-1]["settingsError"], "config_conflict")
+        self.assertEqual(self.output[-1]["error"], "config_conflict")
+        self.assertEqual(self.worker.pending, {})
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.backend.observe = observe
+        self.backend.state = "idle"
+        self.advance()
+        self.advance(60)
+        self.assertEqual(self.worker.configured[KEYS[1]], "fr")
+        self.assertEqual(self.backend.config[KEYS[1]], "fr")
+        self.assertEqual(self.backend.calls, [])
+
+    def test_restart_timeout_and_failed_readback_recovers_fence_without_replay(self):
+        self.send(value="en")
+        read_config = self.backend.read_config
+        def unreadable():
+            raise worker.Failure("config_readback")
+        def timeout_and_unreadable():
+            self.backend.calls.append(("restart",))
+            self.backend.read_config = unreadable
+            raise worker.Failure("command_timeout")
+        self.backend.restart = timeout_and_unreadable
+        self.advance()
+        self.assertEqual(self.output[-1]["configured"], {})
+        self.assertFalse(self.output[-1]["settingsAvailable"])
+        self.assertEqual(self.output[-1]["pending"], {})
+        self.assertEqual(self.output[-1]["inFlight"], [KEYS[1]])
+        self.assertEqual(self.output[-1]["settingsError"], "restart_unconfirmed")
+        self.advance(21)
+        self.assertTrue(self.worker.restart_guard)
+        self.assert_set_lockout()
+        self.backend.pid += 1
+        self.advance()
+        self.assertTrue(self.worker.restart_guard)
+        self.assertFalse(self.output[-1]["settingsAvailable"])
+        self.backend.read_config = read_config
+        # An unwritten key must still match the whole verified transaction.
+        self.backend.config[KEYS[3]] = "clipboard"
+        self.advance()
+        self.assertTrue(self.worker.restart_guard)
+        self.assertEqual(self.output[-1]["applied"], {})
+        self.assertFalse(self.output[-1]["settingsAvailable"])
+        self.backend.config[KEYS[3]] = "type"
+        self.advance()
+        self.assertFalse(self.worker.restart_guard)
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.assertFalse(self.output[-1]["settingsAvailable"])
+        self.advance()
+        self.assertTrue(self.output[-1]["settingsAvailable"])
+        self.assertEqual(self.worker.configured, self.backend.config)
+        self.assertEqual(self.worker.configured[KEYS[1]], "en")
+        self.send("start")
+        self.advance()
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"),
+                                             ("restart",), ("record", "start")])
+
+    def test_external_change_during_activity_refresh_cancels_partial_batch(self):
+        self.send(value="en")
+        read_config = self.backend.read_config
+        reads = []
+        def external_choice_during_refresh():
+            reads.append(True)
+            if len(reads) == 3:
+                self.backend.config[KEYS[1]] = "fr"
+                self.backend.hash += 1
+            return read_config()
+        self.backend.read_config = external_choice_during_refresh
+        self.backend.on_set = lambda: setattr(self.backend, "state", "recording")
+        self.advance()
+        self.assertEqual(self.output[-1]["settingsError"], "config_conflict")
+        self.assertEqual(self.worker.pending, {})
+        self.assertFalse(self.worker.needs_restart)
+        self.backend.state = "idle"
+        self.advance()
+        self.advance(60)
+        self.assertEqual(self.worker.configured[KEYS[1]], "fr")
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en")])
+
+    def test_restart_failure_refresh_cannot_adopt_external_fingerprint_for_confirmation(self):
+        self.send()
+        def timeout_with_external_change():
+            self.backend.calls.append(("restart",))
+            self.backend.hash += 1
+            raise worker.Failure("command_timeout")
+        self.backend.restart = timeout_with_external_change
+        self.advance()
+        self.assertTrue(self.worker.restart_guard)
+        self.backend.pid += 1
+        self.advance()
+        self.assertFalse(self.worker.restart_guard)
+        self.assertEqual(self.output[-1]["settingsError"], "config_conflict")
+        self.assertEqual(self.output[-1]["applied"], {})
+        self.assertEqual(self.output[-1]["pending"], {})
+        self.assertFalse(self.output[-1]["settingsAvailable"])
+        self.advance()
+        self.assertTrue(self.worker.settings)
+        self.advance(60)
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en"), ("restart",)])
+
+    def test_slow_successful_restart_deadline_retains_fence_until_confirmation(self):
+        self.send()
+        def slow_restart():
+            self.backend.calls.append(("restart",))
+        self.backend.restart = slow_restart
+        self.advance()
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.assertEqual(self.output[-1]["inFlight"], [KEYS[1]])
+        self.advance(21)
+        self.assertEqual(self.output[-1]["settingsError"], "restart_unconfirmed")
+        self.assertEqual(self.output[-1]["error"], "restart_unconfirmed")
+        self.assert_set_lockout()
+        self.backend.pid += 1
+        self.advance()
+        self.assertEqual(self.output[-1]["settingsError"], "")
+        self.assertEqual(self.output[-1]["error"], "")
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.assertEqual(self.worker.applied[KEYS[1]], "en")
+        self.assertEqual(self.backend.calls.count(("restart",)), 1)
+
+    def test_failed_apply_and_readback_rediscover_without_replaying(self):
+        self.send()
+        self.backend.fail_set = KEYS[1]
+        read_config = self.backend.read_config
+        reads = []
+        def failed_refresh():
+            reads.append(True)
+            if len(reads) > 1:
+                raise worker.Failure("config_readback")
+            return read_config()
+        self.backend.read_config = failed_refresh
+        self.advance()
+        self.assertEqual(self.worker.configured, {})
+        self.assertFalse(self.worker.settings)
+        self.assertEqual(self.worker.pending, {})
+        self.assertEqual(self.worker.retry_discovery, 0)
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.assertEqual(self.output[-1]["settingsError"], "command_failed")
+        self.assertIn(("config_readback", "config_readback"), self.logs)
+        with self.assertRaisesRegex(worker.Failure, "^choice_unavailable$"):
+            self.send(value="fr")
+        self.backend.read_config = read_config
+        self.backend.fail_set = None
+        self.advance()
+        self.assertTrue(self.worker.settings)
+        self.assertEqual(self.worker.configured, self.backend.config)
+        self.advance(60)
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en")])
+        self.send(value="fr")
+        self.advance()
+        self.advance()
+        self.assertEqual(self.worker.applied[KEYS[1]], "fr")
+
+    def test_activity_requeue_with_failed_readback_surfaces_failure_and_recovers_discovery(self):
+        self.send()
+        read_config = self.backend.read_config
+        def unreadable():
+            raise worker.Failure("config_readback")
+        def become_active_and_unreadable():
+            self.backend.state = "recording"
+            self.backend.read_config = unreadable
+        self.backend.on_set = become_active_and_unreadable
+        self.advance()
+        self.assertFalse(self.worker.settings)
+        self.assertEqual(self.worker.pending, {})
+        self.assertEqual(self.worker.configured, {})
+        self.assertEqual(self.worker.retry_discovery, 0)
+        self.assertEqual(self.output[-1]["settingsError"], "config_readback")
+        self.assertEqual(self.output[-1]["inFlight"], [])
+        self.backend.read_config = read_config
+        self.backend.on_set = None
+        self.advance()
+        self.assertTrue(self.worker.settings)
+        self.assertEqual(self.worker.configured[KEYS[1]], "en")
+        self.backend.state = "idle"
+        self.advance(60)
+        self.assertEqual(self.backend.calls, [("set", KEYS[1], "en")])
 
     def test_timer_requires_observed_idle_to_recording(self):
         self.backend.state = "recording"

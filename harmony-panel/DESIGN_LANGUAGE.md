@@ -462,7 +462,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's exit node chosen while a DNS write is in flight
   is queued, so it keeps its value and shows no mark until that write settles.
 
-**A restart blocks its peers** `pending: C4.1c1, C4.1c2`
+**A restart blocks its peers** `partial: C4.1c2`
 
 - *Rule:* when the write in flight restarts the service it configures, the
   service's other settings are Blocked instead of queued, from the frame the
@@ -718,7 +718,7 @@ invent guarantees the API does not give.
   is inert, because Impala as launched refuses Enterprise setup.
 - *Counterexample:* a saved 802.1X network joins in place.
 
-**Failed, one channel per subject** `partial: C4.1c1`
+**Failed, one channel per subject** `native`
 
 - *Rule:* the confirmed value stays, with a failure line beside the subject. An
   optimistic control travels back to it on `m.state` (M2), so it never ends up
@@ -1833,7 +1833,7 @@ ready the header says "Unavailable" and only ⋮ Mixer stays; with devices liste
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
-`partial: C4.1c1, C4.1c2, C4.1d, C4.1f`. The same AudioMenu in
+`partial: C4.1c2, C4.1d, C4.1f`. The same AudioMenu in
 its input variant: "Microphone", "Input device" over its field, and the volume
 row a group below. A thin neutral live input
 level sits 4 below the thumb and is 3 tall, inside the row, so nothing moves;
