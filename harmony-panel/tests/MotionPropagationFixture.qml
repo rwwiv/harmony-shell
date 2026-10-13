@@ -50,7 +50,9 @@ TestCase {
                 snapshot: null,
                 errorText: "",
                 available: false,
-                actionBusy: false
+                actionBusy: false,
+                pending: () => false,
+                shownValue: () => null
             })
         property var bluetoothState: ({
                 snapshot: null,

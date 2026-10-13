@@ -32,8 +32,10 @@ Controls.Control {
     property string errorText: ""
     readonly property string actionError: controller ? controller.actionError || "" : errorText
     readonly property bool healthWarning: !!snapshot && snapshot.health
-    readonly property bool writable: !!controller && controller.available && !controller.actionBusy && !!snapshot && snapshot.canToggle
-    readonly property bool accountWritable: !!controller && controller.available && !controller.actionBusy && !!snapshot
+    readonly property bool writable: !!controller && controller.available && !!snapshot && snapshot.canToggle
+    readonly property bool accountWritable: !!controller && controller.available && !!snapshot
+    readonly property string statusWord: controller && controller.statusWord !== undefined ? controller.statusWord : Vpn.statusWord(snapshot, controller ? controller.statusCode || "" : "")
+    readonly property bool disconnecting: !!controller && !!controller.disconnecting
     readonly property var exitSelection: controller ? controller.exitSelection : null
     readonly property bool clientOff: !!snapshot && snapshot.canToggle && snapshot.tailscale === "disconnected"
     onClientOffChanged: if (clientOff && choosingExit) {
@@ -79,6 +81,7 @@ Controls.Control {
         required property var rows
         property alias opened: dropdown.visible
         readonly property Item surface: dropdown.surface
+        readonly property bool marked: choicePending.marked
         signal chosen(var row)
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignLeft
@@ -95,9 +98,26 @@ Controls.Control {
         function identity(row) {
             return choice === exitChoice ? "exit:" + row.id + ":" + row.value : "account:" + row.value;
         }
-        trailingComponent: UtilityIcon {
-            profile: root.iconProfile
-            kind: choice.opened ? "up" : "down"
+        PopupPending {
+            id: choicePending
+            animationsEnabled: root.animationsEnabled
+            pending: choice.pending
+            inFlight: choice.inFlight
+        }
+        trailingComponent: Item {
+            implicitWidth: 16
+            implicitHeight: 16
+            UtilityIcon {
+                visible: !choicePending.marked
+                profile: root.iconProfile
+                kind: choice.opened ? "up" : "down"
+            }
+            PopupWaitingMark {
+                objectName: choice.objectName + "PendingMark"
+                anchors.fill: parent
+                visible: choicePending.marked
+                color: choice.textColor
+            }
         }
         FloatingDropdown {
             id: dropdown
@@ -233,8 +253,9 @@ Controls.Control {
         PopupSwitch {
             objectName: preference.field
             animationsEnabled: root.animationsEnabled
-            value: root.snapshot ? root.snapshot[preference.field] : null
-            enabled: root.writable && known && (preference.field !== "allowLan" || (root.vpnState.connected && !!root.snapshot.exitNode))
+            pending: !!root.controller && root.controller.pending(preference.action)
+            value: root.snapshot ? root.controller.shownValue(preference.action) : null
+            enabled: root.writable && known && (preference.field !== "allowLan" || (root.vpnState.connected && !!root.snapshot.exitNode && !root.disconnecting))
             Accessible.name: preference.title
             onClicked: root.controller.request(preference.action, !value)
         }
@@ -300,7 +321,7 @@ Controls.Control {
                                 id: statusLabel
                                 objectName: "vpnStatus"
                                 width: parent.width - 9
-                                text: root.snapshot ? root.vpnState.title : "Unknown"
+                                text: root.statusWord
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.pixelSize: Style.secondarySize
@@ -314,9 +335,10 @@ Controls.Control {
                     PopupSwitch {
                         objectName: "tailscaleConnect"
                         animationsEnabled: root.animationsEnabled
-                        value: root.snapshot && ["connected", "disconnected"].includes(root.snapshot.tailscale) ? root.vpnState.connected : null
+                        pending: !!root.controller && root.controller.pending("enabled")
+                        value: root.statusWord === "Unknown" ? null : root.snapshot ? root.controller.shownValue("enabled") : false
                         Accessible.name: "Tailscale connection"
-                        enabled: root.writable
+                        enabled: root.writable && ["Connected", "Disconnected", "Connecting…", "Disconnecting…"].includes(root.statusWord)
                         onClicked: root.controller.toggle()
                     }
                 }
@@ -337,10 +359,11 @@ Controls.Control {
             width: parent.width - 2 * x
             height: 1
             color: PopupStyle.popupEdge
+            visible: root.vpnState.connected
         }
         Column {
             objectName: "vpnRoutingGroup"
-            visible: !root.clientOff
+            visible: root.vpnState.connected
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             spacing: Style.smallSpacing
@@ -351,6 +374,9 @@ Controls.Control {
                     id: exitChoice
                     objectName: "exitNodeChooser"
                     flat: true
+                    pending: !!root.controller && root.controller.pending("exit-node")
+                    inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "exit-node"
+                    refusesWhilePending: false
                     leftPadding: 0
                     rightPadding: Style.smallSpacing
                     text: !root.snapshot ? "Unknown" : root.exitSelection && root.exitSelection.selected ? (root.exitSelection.target || root.exitSelection.selected).label : "Select a node"
@@ -378,9 +404,18 @@ Controls.Control {
                             }
                             UtilityIcon {
                                 id: exitCaret
+                                visible: !exitChoice.marked
                                 anchors.verticalCenter: parent.verticalCenter
                                 profile: root.iconProfile
                                 kind: exitChoice.opened ? "up" : "down"
+                                color: exitChoice.textColor
+                            }
+                            PopupWaitingMark {
+                                objectName: "exitNodeChooserPendingMark"
+                                visible: exitChoice.marked
+                                width: 16
+                                height: 16
+                                anchors.verticalCenter: parent.verticalCenter
                                 color: exitChoice.textColor
                             }
                         }
@@ -393,16 +428,19 @@ Controls.Control {
                                 selected: root.selectedExit(row),
                                 enabled: !!root.exitSelection && root.exitSelection.writable && row.online
                             }))
-                    enabled: rows.length > 0
+                    enabled: rows.length > 0 && !root.disconnecting
+                    Accessible.description: root.disconnecting ? "Disconnecting…" : ""
                     onChosen: row => root.exitSelection.choose(row.value, row.id)
                 }
                 PopupSwitch {
                     objectName: "exitNodeEnabled"
                     Layout.alignment: Qt.AlignVCenter
                     animationsEnabled: root.animationsEnabled
-                    value: root.exitSelection ? root.exitSelection.routing : null
+                    pending: !!root.controller && root.controller.pending("exit-node")
+                    value: root.exitSelection ? root.exitSelection.shownRouting : null
                     enabled: !!root.exitSelection && root.exitSelection.writable && (value || root.exitSelection.canEnable)
                     Accessible.name: "Use exit node"
+                    Accessible.description: root.disconnecting ? "Disconnecting…" : !known ? qsTr("Unknown") : value ? qsTr("On") : qsTr("Off")
                     onClicked: {
                         root.exitSelection.toggle();
                     }
@@ -559,6 +597,9 @@ Controls.Control {
                     Choice {
                         id: accountChoice
                         objectName: "accountChooser"
+                        pending: !!root.controller && root.controller.pending("switch")
+                        inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "switch"
+                        refusesWhilePending: false
                         text: !root.snapshot ? "Unknown" : (root.snapshot.accounts.find(row => row.selected) || {}).label || "None"
                         Accessible.name: "Saved account: " + text
                         enabled: rows.length > 0
@@ -568,7 +609,7 @@ Controls.Control {
                                     label: row.label + " · " + row.tailnet,
                                     value: row.id,
                                     selected: row.selected,
-                                    enabled: root.accountWritable && !row.selected
+                                    enabled: root.accountWritable && (!row.selected || root.controller.pending("switch"))
                                 }))
                         onChosen: row => root.controller.request("switch", row.value)
                     }

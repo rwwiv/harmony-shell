@@ -193,6 +193,11 @@ Item {
             if fixture == "TrayPopupFixture.qml":
                 for name in ("VpnPanelFixture.qml", "TailscaleFixture.js"):
                     shutil.copy2(PANEL / "tests" / name, root / name)
+                target = root / "VpnPanelFixture.qml"
+                target.write_text(
+                    target.read_text().replace('import ".."', 'import "."')
+                    .replace('import "../Vpn.js"', 'import "Vpn.js"')
+                )
                 source = (PANEL / "PanelInstance.qml").read_text()
                 connections = re.search(
                     r"    Connections \{\n        target: sharedPopup.menu.*?\n    \}",

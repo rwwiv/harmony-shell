@@ -1558,13 +1558,30 @@ Selectable addresses support copying. Setup, login, and device approval
 remain outside Harmony; no browser or privilege escalation is launched.
 
 All writes refresh preferences and account identity before dispatch and confirm
-readback afterward. One pending operation disables concurrent writes. Selection
+readback afterward. One write runs at a time; further setting presses queue the
+latest intent per control, revalidated before dispatch. Switches show that intent
+immediately, while selectors retain their confirmed readings until readback.
+Pressing a queued setting back to its confirmed value cancels its queued write.
+The status says "Connecting…" or "Disconnecting…" from the client press, and
+routing content appears only when Connected is confirmed. During a disconnect,
+that content stays Blocked with "Disconnecting…" as its reason. Selection
 of active routing never updates optimistically, including after a command fails.
 A remembered inactive choice is a local preference, not confirmed routing. Detected external
 account races reject stale intent/readback; CLI calls cannot make an external
 account switch atomic with a write. Authentication, SSH, advertising routes or exit
 nodes, and account creation/removal are not exposed. Standalone WireGuard support
 was removed from Harmony; the external `vpn-picker` project is untouched.
+
+Confirmed active exit-node readback and remembered inactive choice stay separate.
+An older enable confirmation cannot overwrite a newer inactive choice made while
+disable is queued. Restore validates that remembered node's identity/address again.
+An identical failed intent is removed before any queued successor leaves, so its
+failure cannot turn into an automatic retry after another setting settles.
+
+Status maps service-unavailable to "Not running" even with a held snapshot; other
+monitor errors or missing snapshots read "Unknown". Signed out, Needs approval,
+Not running and In use by another user make the client switch unavailable without
+the Unknown question mark, and hide routing content.
 
 Verification uses fake CLI executables on isolated PATHs and unmapped native hosts:
 

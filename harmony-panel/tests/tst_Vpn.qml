@@ -75,7 +75,7 @@ TestCase {
         verify(!f.menu.choosingExit);
     }
 
-    function test_advanced_preferences_pending_and_failure_are_confirmed_only() {
+    function test_advanced_preferences_shown_pending_and_failure_roll_back() {
         const f = fixture();
         const disclosure = findChild(f.menu, "tailscaleAdvanced");
         const details = findChild(f.menu, "tailscaleDetails");
@@ -84,10 +84,10 @@ TestCase {
         wait(50);
         mouseClick(findChild(f.menu, "acceptDns"));
         compare(f.controller.calls, [["accept-dns", false]]);
-        compare(findChild(f.menu, "acceptDns").value, true);
+        compare(findChild(f.menu, "acceptDns").value, false);
         f.controller.actionBusy = true;
         for (const name of ["acceptDns", "acceptRoutes", "allowLan", "tailscaleConnect"])
-            verify(!findChild(f.menu, name).enabled);
+            verify(findChild(f.menu, name).enabled);
         f.controller.actionBusy = false;
         f.controller.actionError = "Permission denied";
         compare(findChild(f.menu, "vpnError").text, "Permission denied");
@@ -144,6 +144,16 @@ TestCase {
         snap.canToggle = false;
         f.controller.snapshot = snap;
         compare(findChild(f.menu, "vpnSetup").text, "Complete Tailscale setup outside Harmony");
+    }
+
+    function test_status_words_and_code_precedence() {
+        const words = {connected: "Connected", disconnected: "Disconnected", connecting: "Connecting…",
+            "needs-login": "Signed out", "needs-approval": "Needs approval", "other-user": "In use by another user", "not-ready": "Unknown"};
+        for (const state of Object.keys(words)) compare(Vpn.statusWord(Tailscale.snapshot(state), ""), words[state]);
+        compare(Vpn.statusWord(Tailscale.snapshot(), "service-unavailable"), "Not running");
+        for (const code of Object.keys(Vpn.labels).filter(code => code !== "service-unavailable"))
+            compare(Vpn.statusWord(Tailscale.snapshot(), code), "Unknown");
+        compare(Vpn.statusWord(null, ""), "Unknown");
     }
 
     function test_account_chooser_and_no_address() {

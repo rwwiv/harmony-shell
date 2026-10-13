@@ -71,7 +71,7 @@ TestCase {
         const toggle = control(f, "exitNodeEnabled");
         mouseClick(toggle);
         compare(f.controller.calls, [["exit-node", ""]]);
-        compare(toggle.value, true);
+        compare(toggle.value, false);
         f.controller.actionError = "Disable failed";
         compare(toggle.value, true);
         const off = Tailscale.snapshot();
@@ -81,7 +81,7 @@ TestCase {
         compare(control(f, "exitNodeChooser").text, "Home gateway");
         mouseClick(toggle);
         compare(f.controller.calls[1], ["exit-node", "100.64.0.2"]);
-        compare(toggle.value, false);
+        compare(toggle.value, true);
         f.controller.actionError = "Enable failed";
         compare(toggle.value, false);
         f.controller.snapshot = Tailscale.snapshot();
@@ -131,7 +131,7 @@ TestCase {
         mouseClick(control(f, "exitNodeEnabled"));
         compare(f.controller.calls[1], ["exit-node", snap.exits[1].address]);
     }
-    function test_held_toggle_key_dispatches_once_and_pending_blocks_reentry() {
+    function test_held_toggle_key_dispatches_once_and_pending_accepts_latest_intent() {
         const f = fixture();
         const toggle = control(f, "exitNodeEnabled");
         toggle.forceActiveFocus(Qt.TabFocusReason);
@@ -140,7 +140,7 @@ TestCase {
         f.controller.actionBusy = true;
         keyRelease(Qt.Key_Return);
         keyClick(Qt.Key_Return);
-        compare(f.controller.calls.length, 1);
+        compare(f.controller.calls.length, 2);
         compare(toggle.value, true);
     }
     function test_unknown_missing_offline_reused_identity_pending_and_accounts_block_restore_data() {
@@ -168,11 +168,11 @@ TestCase {
         if (data.tag === "pending")
             f.controller.actionBusy = true;
         f.controller.exitSelection.toggle();
-        compare(f.controller.calls.length, 0);
+        compare(f.controller.calls.length, data.tag === "pending" ? 1 : 0);
         if (data.tag === "unknown") {
             compare(control(f, "exitNodeEnabled").value, null);
             compare(control(f, "exitNodeChooser").text, "Unknown");
-            verify(control(f, "vpnRoutingGroup").visible);
+            verify(!control(f, "vpnRoutingGroup").visible);
             verify(f.controller.exitSelection.selected !== null);
         }
     }
@@ -366,10 +366,12 @@ TestCase {
         f.controller.actionBusy = true;
         wait(0);
         list.choose(identity);
-        compare(f.controller.calls.length, 0);
+        compare(f.controller.calls.length, 1);
         f.controller.actionBusy = false;
+        f.menu.choosingExit = true;
+        wait(0);
         keyPress(Qt.Key_Return);
-        compare(f.controller.calls, [["exit-node", "100.64.0.2"]]);
+        compare(f.controller.calls, [["exit-node", "100.64.0.2"], ["exit-node", "100.64.0.2"]]);
         keyRelease(Qt.Key_Return);
     }
     function row(f, name) {
@@ -382,10 +384,10 @@ TestCase {
         const dns = control(f, "acceptDns");
         mouseClick(dns);
         compare(f.controller.calls, [["accept-dns", false]]);
-        compare(dns.value, true);
+        compare(dns.value, false);
         f.controller.actionBusy = true;
         mouseClick(dns);
-        compare(f.controller.calls.length, 1);
+        compare(f.controller.calls.length, 2);
         compare(control(f, "copyTailscaleIP"), null);
         compare(copySpy.count, 0);
         verify(control(f, "tailscaleAdvanced").enabled);
@@ -515,7 +517,7 @@ TestCase {
     function test_selector_overflow_keeps_its_cap_and_draws_no_ramp(data) {
         const f = fixture();
         const snapshot = Tailscale.snapshot();
-        for (let index = 3; index < 12; ++index) {
+        for (let index = 4; index < 12; ++index) {
             snapshot.exits.push({
                 id: "peek-node-" + index,
                 address: "100.64.0." + index,
@@ -534,6 +536,7 @@ TestCase {
         wait(50);
         const name = data.account ? "accountChooser" : "exitNodeChooser";
         mouseClick(control(f, name));
+        verify(data.account ? f.menu.choosingAccount : f.menu.choosingExit, "selector opens on its press");
         const list = row(f, name + "List");
         tryVerify(() => list.contentHeight > list.height);
         compare(list.height, 180);
@@ -692,7 +695,7 @@ TestCase {
         compare(control(f, "vpnIPv4").text, "Unknown");
         compare(control(f, "vpnIPv6").text, "Unknown");
         compare(control(f, "vpnTailnet").text, "Unavailable");
-        verify(control(f, "vpnRoutingGroup").visible);
+        verify(!control(f, "vpnRoutingGroup").visible);
         compare(f.controller.calls.length, 0);
     }
     function test_connection_details_expand_explicitly_collapse_without_gap_and_reset() {
@@ -992,7 +995,7 @@ TestCase {
         snap.exitNode = "";
         f.controller.snapshot = snap;
         f.controller.available = !data.unknown;
-        compare(control(f, "vpnRoutingGroup").visible, data.unknown);
+        compare(control(f, "vpnRoutingGroup").visible, false);
         compare(control(f, "tailscaleConnect").value, data.unknown ? null : false);
         mouseClick(control(f, "tailscaleDetails"));
         verify(f.menu.detailsExpanded);
@@ -1001,6 +1004,60 @@ TestCase {
         compare(control(f, "vpnStatus").text, data.unknown ? "Unknown" : "Disconnected");
         verify(!f.menu.advanced);
         compare(f.controller.calls.length, 0);
+    }
+
+    function test_routing_arrives_only_on_confirmation_and_disconnect_blocks() {
+        const f = fixture();
+        f.controller.snapshot = Tailscale.snapshot("disconnected");
+        verify(!control(f, "vpnRoutingGroup").visible);
+        mouseClick(control(f, "tailscaleConnect"));
+        compare(control(f, "tailscaleConnect").value, true);
+        compare(control(f, "vpnStatus").text, "Connecting…");
+        verify(!control(f, "vpnRoutingGroup").visible);
+        f.controller.snapshot = Tailscale.snapshot();
+        verify(control(f, "vpnRoutingGroup").visible);
+        mouseClick(control(f, "tailscaleConnect"));
+        f.controller.disconnecting = true;
+        compare(control(f, "vpnStatus").text, "Disconnecting…");
+        verify(control(f, "vpnRoutingGroup").visible);
+        verify(!control(f, "exitNodeEnabled").enabled);
+        verify(!control(f, "exitNodeChooser").enabled);
+        compare(control(f, "exitNodeEnabled").Accessible.description, "Disconnecting…");
+        f.controller.snapshot = Tailscale.snapshot("disconnected");
+        verify(!control(f, "vpnRoutingGroup").visible);
+    }
+    function test_only_unknown_switch_has_question_mark() {
+        const f = fixture();
+        for (const state of ["needs-login", "needs-approval", "other-user", "not-ready"]) {
+            const snapshot = Tailscale.snapshot(state);
+            snapshot.canToggle = false;
+            f.controller.snapshot = snapshot;
+            compare(control(f, "tailscaleConnect").value, state === "not-ready" ? null : false);
+            verify(!control(f, "tailscaleConnect").enabled);
+            verify(!control(f, "vpnRoutingGroup").visible);
+        }
+        f.controller.snapshot = Tailscale.snapshot();
+        f.controller.available = false;
+        f.controller.statusCode = "service-unavailable";
+        compare(control(f, "vpnStatus").text, "Not running");
+        compare(control(f, "tailscaleConnect").value, false);
+        verify(!control(f, "tailscaleConnect").enabled);
+        verify(!control(f, "vpnRoutingGroup").visible);
+    }
+    function test_account_mark_waits_for_own_dispatch_keeps_confirmed_text() {
+        const f = fixture();
+        f.menu.advanced = true;
+        f.controller.actionBusy = true;
+        f.controller.inFlight = {action: "accept-dns"};
+        f.controller.request("switch", "two");
+        const account = control(f, "accountChooser");
+        const mark = findChild(account, "accountChooserPendingMark");
+        verify(account.pending); verify(!account.inFlight);
+        verify(account.rows.every(row => row.enabled), "queued account can be changed or cancelled to confirmed account");
+        wait(250); verify(!mark.visible); compare(account.text, "demo@example.test");
+        f.controller.inFlight = {action: "switch"};
+        tryCompare(mark, "visible", true); compare(account.text, "demo@example.test");
+        verify(!findChild(control(f, "exitNodeChooser"), "exitNodeChooserPendingMark").visible);
     }
     function test_wrapped_bounds_and_corners_data() {
         return [

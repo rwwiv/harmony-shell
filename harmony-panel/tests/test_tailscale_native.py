@@ -1,5 +1,7 @@
-"""Production QML + Python controller with fake CLI, no visible windows or network writes."""
+"""Private native controller with fake CLI, plus stub lifecycle and diagnostic coverage."""
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -8,12 +10,56 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_vpn_monitor import fixture
-
-PANEL = Path(__file__).resolve().parents[1]
+from VpnStateProcessTests import run_controller_tests
+from test_vpn_monitor import FakeCLI, vpn, fixture, PANEL
 
 
 class TailscaleNativeTests(unittest.TestCase):
+    def test_backend_cli_sequence_and_failure_diagnostics_exclude_raw_secrets(self):
+        fake = FakeCLI()
+
+        def runner(argv, **kwargs):
+            if argv[1:] == ["set", "--accept-routes=true"]:
+                fake.calls.append(argv)
+                return subprocess.CompletedProcess(argv, 1, "", "access denied https://secret.invalid/login")
+            return fake(argv, **kwargs)
+
+        controller = vpn.Controller(runner)
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            for request_id, (action, value) in enumerate([
+                ("enabled", True), ("accept-dns", False), ("accept-routes", True), ("switch", "two")
+            ], 1):
+                controller.act({"action": action, "value": value, "profile": "one", "requestId": request_id})
+                if action == "accept-routes":
+                    self.assertEqual(controller.action_error, "permission-denied")
+                    self.assertFalse(controller.snapshot["acceptRoutes"])
+        self.assertEqual(controller.snapshot["profile"], "two")
+        self.assertEqual(controller.action_error, "")
+        writes = [call[1:] for call in fake.calls if call[1] in ("up", "down", "set") or call[1] == "switch" and call[2] != "--list"]
+        self.assertEqual(writes, [["up"], ["set", "--accept-dns=false"], ["set", "--accept-routes=true"], ["switch", "two"]])
+        self.assertNotIn("secret.invalid", errors.getvalue())
+        self.assertNotIn("secret.invalid", json.dumps(controller.snapshot))
+        self.assertEqual(json.loads(errors.getvalue()), {"operation": "set", "error": "permission-denied", "target": "accept-routes", "requestId": 3})
+
+    def test_stub_confirmed_pending_failure_and_account_lifecycle(self):
+        run_controller_tests('''
+    function test_confirmed_pending_failure_and_account_lifecycle() {
+        observe(Tailscale.snapshot("disconnected"));
+        controller.toggle(); compare(controller.enabled, false); compare(controller.shown, true);
+        compare(controller.statusWord, "Connecting…");
+        controller.request("accept-dns", false); compare(process.writes.length, 1);
+        settle(); compare(controller.enabled, true); compare(controller.snapshot.acceptDns, true);
+        compare(controller.inFlight.action, "accept-dns"); settle(); compare(controller.snapshot.acceptDns, false);
+        controller.request("accept-routes", true); settle("permission-denied");
+        compare(controller.snapshot.acceptRoutes, false); compare(controller.shownValue("accept-routes"), false);
+        verify(controller.errorText.includes("permission denied"));
+        controller.request("switch", "two"); compare(controller.actionError, ""); settle();
+        compare(controller.snapshot.profile, "two"); verify(!controller.actionBusy); compare(controller.errorText, "");
+        compare(process.writes.map(row => [row.action, row.value]), [["enabled", true], ["accept-dns", false], ["accept-routes", true], ["switch", "two"]]);
+    }
+''', 1)
+
     def test_confirmed_pending_failure_and_account_lifecycle(self):
         executable = shutil.which("quickshell")
         if not executable:
@@ -73,11 +119,11 @@ Scope {
             if (root.step === 0) {
                 root.check(controller.enabled === false && controller.canToggle, "configured stopped");
                 controller.toggle();
-                root.check(controller.actionBusy && controller.enabled === false, "pending is not optimistic");
-                controller.request("accept-dns", false); // must be ignored while busy
+                root.check(controller.actionBusy && controller.enabled === false && controller.shown === true, "pending keeps confirmation and shows intent");
+                controller.request("accept-dns", false); // latest setting intent queues while busy
+                root.check(controller.shownValue("accept-dns") === false && controller.snapshot.acceptDns, "queued DNS keeps confirmation and shows intent");
             } else if (root.step === 1) {
-                root.check(controller.enabled && controller.snapshot.acceptDns, "confirmed connect and serialization");
-                controller.request("accept-dns", false);
+                root.check(controller.enabled && !controller.snapshot.acceptDns, "confirmed connect and queued DNS serialization");
             } else if (root.step === 2) {
                 root.check(!controller.snapshot.acceptDns, "confirmed DNS");
                 controller.request("accept-routes", true);

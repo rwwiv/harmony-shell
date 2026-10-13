@@ -25,3 +25,28 @@ function view(snapshot) {
     return {connected: state === "connected", partial: state === "unavailable", title: labels[state], tailscale: labels[state], summary: "Tailscale: " + labels[state]};
 }
 function glyph(state) { return state.connected ? "󰒙" : state.partial ? "?" : "󰦜"; }
+function statusWord(snapshot, code) {
+    if (code === "service-unavailable") return "Not running";
+    if (code || !snapshot) return "Unknown";
+    return {connected: "Connected", disconnected: "Disconnected", connecting: "Connecting…",
+        "needs-login": "Signed out", "needs-approval": "Needs approval",
+        "other-user": "In use by another user", "not-ready": "Unknown"}[snapshot.tailscale] || "Unknown";
+}
+function confirmedValue(snapshot, action) {
+    if (!snapshot) return null;
+    if (action === "enabled") return snapshot.tailscale === "connected";
+    return snapshot[{"accept-dns": "acceptDns", "accept-routes": "acceptRoutes",
+        "exit-node-allow-lan-access": "allowLan", "exit-node": "exitNode", "switch": "profile"}[action]];
+}
+function requestError(snapshot, available, intent) {
+    if (!available || !snapshot) return "unavailable";
+    if (intent.profile !== snapshot.profile || intent.tailnet !== snapshot.tailnet) return "profile-changed";
+    const action = intent.action, value = intent.value;
+    if (action === "switch") return snapshot.accounts.some(row => row.id === value) ? "" : "invalid-request";
+    if (!snapshot.profile || !snapshot.canToggle) return "setup-required";
+    if (action === "enabled") return typeof value === "boolean" && ["connected", "disconnected"].includes(snapshot.tailscale) ? "" : "invalid-request";
+    if (action === "exit-node") return snapshot.tailscale === "connected" && typeof value === "string" && (!value || snapshot.exits.some(row => row.online && row.address === value && row.id === intent.identity)) ? "" : "invalid-request";
+    if (["accept-dns", "accept-routes", "exit-node-allow-lan-access"].includes(action) && typeof value === "boolean")
+        return action !== "exit-node-allow-lan-access" || snapshot.tailscale === "connected" && !!snapshot.exitNode ? "" : "invalid-request";
+    return "invalid-request";
+}

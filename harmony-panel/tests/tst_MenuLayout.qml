@@ -85,6 +85,12 @@ Item {
                 available: true,
                 actionBusy: false,
                 actionError: "",
+                pending: function () {
+                    return false;
+                },
+                shownValue: function (action) {
+                    return Vpn.confirmedValue(snapshot, action);
+                },
                 toggle: function () {},
                 request: function () {}
             };
