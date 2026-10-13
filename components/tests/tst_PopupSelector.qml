@@ -55,6 +55,20 @@ Item {
             compare(chosenSpy.count, 0);
         }
 
+        function test_motion_policy_reaches_pending_helper() {
+            const selector = makeSelector({
+                pending: true
+            });
+            const helpers = Array.from(selector.resources).filter(item => item instanceof Shared.PopupPending);
+            compare(helpers.length, 1);
+            compare(helpers[0].animationsEnabled, false);
+            selector.animationsEnabled = true;
+            compare(helpers[0].animationsEnabled, true);
+            selector.animationsEnabled = false;
+            compare(helpers[0].animationsEnabled, false);
+            tryCompare(selector.waitingMark, "visible", true, Style.pendingDelay * 2);
+        }
+
         function test_draft_and_request_keep_highlight_separate_data() {
             return [
                 {

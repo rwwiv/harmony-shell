@@ -254,6 +254,7 @@ Controls.Control {
     PopupPending {
         id: pendingHelper
 
+        animationsEnabled: root.animationsEnabled
         pending: root.pending
         inFlight: root.inFlight
     }
