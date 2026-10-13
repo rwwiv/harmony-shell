@@ -29,12 +29,17 @@ Rectangle {
         microphone: root.microphone
         dictationController: root.dictationController
         available: root.available
+        hasDefaultDevice: root.node !== null
         muted: root.muted
         ownFlip: root.controller.ownFlip ?? false
         volume: root.available ? root.node.audio.volume : 0
         devices: root.deviceRows
         streamRows: root.streamRows
-        errorText: root.actionError || root.streamError
+        pendingDevice: root.controller.pendingDevice ?? -1
+        deviceError: root.controller.deviceError ?? ""
+        muteError: root.controller.muteError ?? ""
+        mixerError: root.controller.mixerError ?? ""
+        streamError: root.streamError
         onStreamVolumeRequested: (streamId, volume) => root.streamVolumeRequested(streamId, volume)
         onMuteRequested: root.controller.toggleMute()
         onVolumeRequested: volume => root.controller.setVolume(volume)

@@ -525,10 +525,17 @@ and the Windows Wi-Fi quick-setting flow. KDE deliberately exposes richer connec
 inspection; minimal scope is Harmony's choice, not a universal desktop rule.
 Spacing and measurements remain Harmony-specific. Network settings uses Impala rather than
 adding a native settings surface in this pass.
-Audio uses one flat surface: header, current-device selector, mute/volume controls,
-then a local quiet Applications disclosure above unboxed stream controls and quiet
-terminal Mixer navigation. It has no repeated input/output subheading or inner
-card. Its existing body is preserved; Mixer remains directly accessible.
+Audio uses one flat surface: header with Mixer in its overflow, a request-mode
+PopupSelector labelled "Output device" or "Input device", then the mute/volume
+row. The label is attached at 4px; the row starts a new group at 16px.
+Applications and Dictation use PopupDisclosure. Applications reveals unboxed
+stream controls. Mute is named "Mute" with its pressed state and leading ink
+on the content edge. It has no repeated input/output subheading or inner card.
+With no devices the header says "Unavailable" once and dependent controls hide;
+with devices but no usable default only the field says "None" or "Unknown".
+Device, mute, stream and Mixer failures each sit beside their own subject and
+clear only on their own next request; Mixer failure appears under the header
+on the next opening. The bar retains its aggregate accessible error.
 Rounded sliders use the same 18×14px light pill thumb
 and live neutral track colors as switches, with a 4px track and filled neutral
 keyboard focus. Audio's main track and thumb blend to disabled ink on a mute
@@ -538,8 +545,10 @@ immediately. Application thumbs keep their existing light ink. Native mute has
 no confirmation, queue or deadline: popup and bar show the setter's echo, and
 only a setter that leaves the value unchanged produces a failure line.
 Disabled controls dim.
-The selector remains an item-only dropdown; persistent neutral inverse selection
-follows readback, independently of hover and keyboard navigation, without checkmarks.
+The selector's field retains the confirmed value while pending; its caret becomes
+static dots after the pending delay. Its list's checkmark follows readback,
+independently of hover and keyboard navigation, and choosing returns focus to
+the field. Shared keys do not wrap and Space chooses on release.
 System fonts also cover volume percentages. Each percentage sits in a column as
 wide as "100%" and starts where its slider ends, so the slider's end stays put
 as the value changes. This composition applies the same related-content

@@ -161,8 +161,8 @@ TestCase {
             {
                 tag: "audio",
                 component: audio,
-                propertyName: "errorText",
-                labelName: "errorMessage",
+                propertyName: "mixerError",
+                labelName: "mixerErrorMessage",
                 command: ""
             },
             {

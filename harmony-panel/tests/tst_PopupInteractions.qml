@@ -82,6 +82,18 @@ Item {
     }
 
     TestCase {
+        function audioSelector(menu) {
+            const selector = findChild(menu, "deviceSelector");
+            verify(selector !== null, "Audio's device field uses PopupSelector");
+            return selector;
+        }
+
+        function subjectError(menu, name) {
+            const error = findChild(menu, name + "Message");
+            verify(error !== null, name + " is the subject error object's name");
+            return error;
+        }
+
         function test_terminal_navigation_dispatches_once_data() {
             const cases = [];
             for (const input of ["pointer", "space", "return"]) {
@@ -147,8 +159,10 @@ Item {
         function test_dropdown_keyboard_outside_selection_and_errors() {
             const frame = createTemporaryObject(frameComponent, fixture);
             const menu = frame.menu;
+            const selector = audioSelector(menu);
             const dropdown = menu.deviceDropdown;
-            const button = findChild(menu, "deviceButton");
+            const button = selector.field;
+            const list = selector.choiceList;
             const spy = createTemporaryObject(spyComponent, fixture, {
                 "target": menu,
                 "signalName": "deviceRequested"
@@ -162,7 +176,7 @@ Item {
             compare(dropdown.popupType, Controls.Popup.Item);
             compare(frame.height, height);
             compare(menu.implicitHeight, baseHeight);
-            compare(frame.dropdownSurface, dropdown.background);
+            compare(frame.dropdownSurface, dropdown.surface);
             const surfaceTop = dropdown.background.mapToItem(frame, 0, 0).y;
             fuzzyCompare(surfaceTop, button.mapToItem(frame, 0, button.height).y + Style.smallSpacing, 0.5);
             // Item-only dropdown can cross the frame edge without being clipped.
@@ -191,24 +205,32 @@ Item {
             mouseClick(button);
             tryCompare(dropdown, "opened", true);
             keyClick(Qt.Key_Down);
-            compare(dropdown.contentItem.currentIndex, 1);
+            compare(list.currentIndex, 1);
             keyClick(Qt.Key_Tab);
-            compare(dropdown.contentItem.currentIndex, 2);
+            compare(list.currentIndex, 2);
             keyClick(Qt.Key_Backtab);
-            compare(dropdown.contentItem.currentIndex, 1);
+            compare(list.currentIndex, 1);
             keyClick(Qt.Key_Return);
             compare(spy.count, 1);
             compare(spy.signalArguments[0][0], 2);
             verify(!dropdown.visible);
             compare(frame.height, height);
-            verify(findChild(menu, "volumeSlider").activeFocus);
+            verify(button.activeFocus);
             verify(menu.devices[0].selected, "request must not optimistically update observed selection");
-            menu.errorText = "Device switch was not confirmed";
-            const error = findChild(menu, "errorMessage");
+            menu.pendingDevice = 2;
+            compare(selector.pending, true);
+            wait(Style.pendingDelay / 2);
+            verify(!selector.waitingMark.visible);
+            tryCompare(selector.waitingMark, "visible", true, Style.pendingDelay * 2);
+            compare(button.Accessible.description, "Pending");
+            menu.pendingDevice = -1;
+            verify(button.activeFocus);
+            menu.deviceError = "Device switch was not confirmed";
+            const error = subjectError(menu, "deviceError");
             verify(error.visible && error.readOnly && error.selectByMouse);
-            compare(error.text, menu.errorText);
+            compare(error.text, menu.deviceError);
             menu.reset();
-            compare(error.text, menu.errorText);
+            compare(error.text, menu.deviceError);
         }
 
         function test_headers_and_mute_states_data() {
@@ -217,7 +239,8 @@ Item {
                     "tag": "output",
                     "component": audio,
                     "props": {
-                        "available": true
+                        "available": true,
+                        "devices": [{"id": 1, "name": "Speakers", "selected": true}]
                     },
                     "title": "Volume"
                 },
@@ -226,7 +249,8 @@ Item {
                     "component": audio,
                     "props": {
                         "microphone": true,
-                        "available": true
+                        "available": true,
+                        "devices": [{"id": 1, "name": "Microphone", "selected": true}]
                     },
                     "title": "Microphone"
                 },
@@ -307,8 +331,10 @@ Item {
                 menu.muted = muted;
                 menu.forceActiveFocus();
                 tryCompare(mute.background, "color", "#00000000");
-                compare(mute.Accessible.name, muted ? "Unmute" : "Mute");
-                compare(mute.Accessible.checked, muted);
+                compare(mute.Accessible.name, "Mute");
+                compare(mute.Accessible.pressed, muted);
+                compare(mute.Accessible.checkable, false);
+                compare(mute.Accessible.checked, false);
                 compare(header.subtitle, "");
                 compare(header.loadedIcon.muted, muted);
                 mouseMove(mute, mute.width / 2, mute.height / 2);

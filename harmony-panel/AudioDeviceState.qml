@@ -13,7 +13,10 @@ Scope {
     readonly property real volume: available ? node.audio.volume : 0
     readonly property string deviceName: available ? AudioDevices.name(node) : (microphone ? "Input unavailable" : "Output unavailable")
     readonly property var deviceRows: pipewire.ready ? AudioDevices.rows(pipewire.nodes.values, microphone, node ? node.id : -1) : []
-    property string actionError: ""
+    property string deviceError: ""
+    property string muteError: ""
+    property string mixerError: ""
+    readonly property string actionError: deviceError || muteError || mixerError
     property bool ownFlip: false
     onMutedChanged: Qt.callLater(clearOwnFlip)
     onAvailableChanged: if (!available)
@@ -36,13 +39,13 @@ Scope {
     function toggleMute() {
         if (!available)
             return;
-        actionError = "";
+        muteError = "";
         const desired = !muted;
         ownFlip = true;
         node.audio.muted = desired;
         if (node.audio.muted !== desired) {
             ownFlip = false;
-            actionError = desired ? "Mute was not confirmed." : "Unmute was not confirmed.";
+            muteError = desired ? "Mute was not confirmed." : "Unmute was not confirmed.";
             console.warn("harmony-panel: mute write did not take; microphone:", microphone, "node:", node.id, "requested:", desired, "actual:", node.audio.muted);
         }
     }
@@ -59,18 +62,17 @@ Scope {
     function setVolume(value) {
         if (!available || !Number.isFinite(value))
             return;
-        actionError = "";
         node.audio.volume = Math.max(0, Math.min(1, value));
     }
 
     function selectDevice(deviceId) {
         const target = pipewire.nodes.values.find(candidate => candidate.id === deviceId && AudioDevices.selectable(candidate, microphone));
         if (!pipewire.ready || !target) {
-            actionError = "That device is no longer available.";
+            deviceError = "That device is no longer available.";
             console.warn("harmony-panel: device unavailable; microphone:", microphone, "id:", deviceId);
             return;
         }
-        actionError = "";
+        deviceError = "";
         switchDeadline.stop();
         pendingDevice = deviceId;
         if (microphone)
@@ -86,7 +88,7 @@ Scope {
     function openMixer() {
         if (mixerProcess.running)
             return;
-        actionError = "";
+        mixerError = "";
         mixerAttempted = true;
         mixerStarted = false;
         mixerProcess.command = ["timeout", "--kill-after=1s", "10s", "omarchy-launch-audio"].concat(microphone ? ["-v", "recording"] : []);
@@ -99,7 +101,7 @@ Scope {
         onTriggered: {
             if (root.pendingDevice < 0)
                 return;
-            root.actionError = "Device switch was not confirmed.";
+            root.deviceError = "Device switch was not confirmed.";
             console.warn("harmony-panel: switch unconfirmed; microphone:", root.microphone, "requested:", root.pendingDevice, "actual:", root.node ? root.node.id : -1);
             root.pendingDevice = -1;
         }
@@ -113,14 +115,14 @@ Scope {
         function onRunningChanged() {
             if (!root.mixerProcess.running && root.mixerAttempted && !root.mixerStarted) {
                 root.mixerAttempted = false;
-                root.actionError = "Could not open audio mixer.";
+                root.mixerError = "Could not open audio mixer.";
                 console.error("harmony-panel: mixer helper failed to start; microphone:", root.microphone);
             }
         }
         function onExited(exitCode, exitStatus) {
             root.mixerAttempted = false;
             if (exitCode !== 0 || exitStatus !== 0) {
-                root.actionError = "Could not open audio mixer.";
+                root.mixerError = "Could not open audio mixer.";
                 console.error("harmony-panel launch failed:", JSON.stringify(root.mixerProcess.command), "exitCode:", exitCode, "exitStatus:", exitStatus);
             }
         }

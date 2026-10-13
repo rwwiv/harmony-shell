@@ -131,7 +131,7 @@ TestCase {
         state.mixerProcess.running = false;
         state.mixerProcess.exited(124, 0);
         compare(second.actionError, "Could not open audio mixer.");
-        compare(secondMenu.errorText, second.actionError);
+        compare(secondMenu.mixerError, second.actionError);
         secondMenu.mixerRequested();
         compare(state.mixerProcess.launches, 2);
         compare(second.actionError, "");
@@ -348,6 +348,42 @@ TestCase {
             state.keyReadback(true);
             verify(!state.ownFlip);
             compare(state.node.audioControl.writes, []);
+        }
+    }
+
+    function test_error_fields_are_independent_and_action_error_reads_the_first() {
+        for (const microphone of [false, true]) {
+            const state = makeState(microphone);
+            const menu = makeMenu(makeButton(state));
+            state.selectDevice(-1);
+            state.node.audioControl.refuseWrites = true;
+            state.toggleMute();
+            state.openMixer();
+            state.mixerProcess.running = false;
+            state.mixerProcess.exited(1, 0);
+            compare(state.deviceError, "That device is no longer available.");
+            compare(state.muteError, "Mute was not confirmed.");
+            compare(state.mixerError, "Could not open audio mixer.");
+            compare(state.actionError, state.deviceError);
+            compare(menu.deviceError, state.deviceError);
+            compare(menu.muteError, state.muteError);
+            compare(menu.mixerError, state.mixerError);
+            state.setVolume(0.25);
+            compare(state.deviceError, "That device is no longer available.");
+            compare(state.muteError, "Mute was not confirmed.");
+            compare(state.mixerError, "Could not open audio mixer.");
+            state.selectDevice(state.node.id);
+            compare(state.deviceError, "");
+            compare(state.actionError, state.muteError);
+            compare(state.mixerError, "Could not open audio mixer.");
+            state.node.audioControl.refuseWrites = false;
+            state.toggleMute();
+            compare(state.muteError, "");
+            compare(state.actionError, state.mixerError);
+            state.openMixer();
+            compare(state.mixerError, "");
+            compare(state.actionError, "");
+            menu.destroy();
         }
     }
 }

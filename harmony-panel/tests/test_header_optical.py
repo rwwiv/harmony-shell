@@ -106,8 +106,9 @@ def render(directory, heavy=False, narrow=False):
             if family in ("speaker", "microphone"):
                 audio_state = state or "volume: 1"
                 rows.append(f'''AudioMenu {{ objectName: "{family}:{index}"; width: parent.width;
-                    property var header: contentItem.children[0]
-                    height: header.implicitHeight; clip: true; available: true;
+                    property var header: probe.headerFor(contentItem)
+                    height: header ? header.implicitHeight : 0; clip: true; available: true;
+                    devices: [{{id: 1, name: "Fixture", selected: true}}];
                     microphone: {str(family == "microphone").lower()}; {audio_state}
                 }}''')
                 continue
@@ -124,6 +125,14 @@ import "assets/icons" as Icons
 Scope {
  id: probe
  property var profileGeometry: []
+ function headerFor(item) {
+   if (item.objectName === "popupHeader") return item;
+   for (const child of item.children) {
+     const header = headerFor(child);
+     if (header) return header;
+   }
+   return null;
+ }
  function rememberGeometry() {
    profileGeometry.push(canvas.children.map(item => {
     const h = item.header || item;

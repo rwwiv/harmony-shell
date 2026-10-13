@@ -124,10 +124,10 @@ TestCase {
     function test_audio_error_wraps_inside_text_edges() {
         const menu = createTemporaryObject(audioComponent, tests, {
             width: 220,
-            errorText: "Could not change <device>. Choose another output and try again."
+            mixerError: "Could not change <device>. Choose another output and try again. ".repeat(2)
         });
         verify(menu);
-        const error = findChild(menu, "errorMessage");
+        const error = findChild(menu, "mixerErrorMessage");
         tryVerify(() => error.height > 30);
         const start = error.positionToRectangle(0);
         const end = error.positionToRectangle(error.text.length);
@@ -139,7 +139,7 @@ TestCase {
         verify(end.y > start.y);
         verify(bottom.x <= menu.width - 12);
         verify(error.mapToItem(menu, 0, error.height).y - bottom.y >= 6);
-        menu.errorText = "";
+        menu.mixerError = "";
         tryCompare(error, "visible", false);
     }
 

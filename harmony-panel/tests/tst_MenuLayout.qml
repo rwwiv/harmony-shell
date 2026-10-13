@@ -114,7 +114,7 @@ Item {
                     tag: "output",
                     component: audio,
                     props: audioProps,
-                    count: 3
+                    count: 2
                 },
                 {
                     tag: "input",
@@ -122,7 +122,7 @@ Item {
                     props: Object.assign({}, audioProps, {
                         microphone: true
                     }),
-                    count: 3
+                    count: 2
                 },
                 {
                     tag: "battery",
@@ -192,6 +192,20 @@ Item {
                 menu.closeDropdown();
                 return;
             }
+            if (data.tag === "output" || data.tag === "input") {
+                const selector = findChild(menu, "deviceSelector");
+                verify(selector instanceof Shared.PopupSelector);
+                const field = selector.field;
+                compare(selector.valueLabel.mapToItem(field, 0, 0).x, Style.popupCommandInset);
+                compare(field.height, Style.popupCommandHeight);
+                compare(field.background.radius, Style.popupPrimaryRadius * menu.cornerScale);
+                mouseMove(field, field.width / 2, field.height / 2);
+                tryCompare(field, "hovered", true);
+                tryCompare(field.background, "color", Shared.PopupStyle.buttonHover);
+                compare(selector.valueLabel.text, menu.deviceName);
+                verify(!selector.dropdown.visible);
+                mouseMove(fixture, 350, 750);
+            }
             tryVerify(() => actionRows(menu).filter(row => row.objectName !== "exitNodeChooser").length === data.count);
             const rows = actionRows(menu).filter(row => row.objectName !== "exitNodeChooser");
             menu.reset();
@@ -224,7 +238,7 @@ Item {
                 if (quiet)
                     tryCompare(row, "textColor", Shared.PopupStyle.quietHoverText);
                 compare(row.background.radius, row.circularHover ? row.background.width / 2 : row instanceof Shared.PopupDetailCommand ? Style.popupDetailRadius : command ? Style.popupPrimaryRadius : ["output", "input", "battery", "bluetooth", "vpn"].includes(data.tag) ? Style.popupInnerRadius : 0);
-                compare(row.background.border.width, command || row.grouped || row.compact ? 0 : 1);
+                compare(row.background.border.width, command || row.grouped || row.compact || row instanceof Shared.PopupDisclosure ? 0 : 1);
                 const trailing = row.contentItem.children[1];
                 if (quiet && trailing.active && trailing.item.color !== undefined)
                     compare(trailing.item.color, row.textColor, row.objectName + " trailing icon follows foreground");
@@ -236,7 +250,7 @@ Item {
                 } else if (command && row.horizontalAlignment === Text.AlignHCenter) {
                     fuzzyCompare(row.label.mapToItem(row, row.label.width / 2, 0).x, row.width / 2, 0.5);
                 } else {
-                    compare(row.label.mapToItem(row, 0, 0).x, 12);
+                    compare(row.label.mapToItem(row, 0, 0).x, row instanceof Shared.PopupDisclosure ? 0 : 12);
                 }
                 const last = trailing.active ? trailing : row.label;
                 const rightInset = row.width - last.mapToItem(row, last.width, 0).x;
@@ -248,6 +262,8 @@ Item {
                     verify(rightInset >= 0);
                 else if (row.circularHover)
                     compare(rightInset, 0);
+                else if (row instanceof Shared.PopupDisclosure)
+                    compare(rightInset, row.rightPadding);
                 else
                     compare(rightInset, 12);
                 if (trailing.active)
@@ -256,7 +272,7 @@ Item {
                     verify(row.height >= row.minimumTargetHeight);
                     verify(row.label.mapToItem(row, 0, 0).y >= row.paintVerticalInset);
                 } else if (!command) {
-                    compare(row.implicitWidth, row.contentItem.implicitWidth + 24);
+                    compare(row.implicitWidth, row.contentItem.implicitWidth + (row instanceof Shared.PopupDisclosure ? row.leftPadding + row.rightPadding : 24));
                 }
                 mouseClick(row, row.width / 2, row.height / 2);
                 if (row.circularHover)
@@ -270,7 +286,7 @@ Item {
                 mouseMove(fixture, 350, 750);
                 tryCompare(row, "hovered", false);
                 verify(!row.visualFocus);
-                const restingTransparent = row.grouped || row.compact || (command && row.flat);
+                const restingTransparent = row.grouped || row.compact || (command && row.flat) || row instanceof Shared.PopupDisclosure;
                 if (restingTransparent)
                     tryCompare(row.background, "color", "#00000000");
                 else
@@ -724,22 +740,24 @@ Item {
             const name = findChild(menu, "deviceNameLabel");
             const chevron = findChild(menu, "deviceChevron");
             verify(name.mapToItem(menu, name.width, 0).x + 8 <= chevron.mapToItem(menu, 0, 0).x);
-            const section = findChild(menu, "audioControls");
-            fuzzyCompare(name.mapToItem(section, 0, 0).x, section.leftPadding + 12, 0.5);
+            const section = findChild(menu, "audioDeviceControls");
+            const selector = findChild(menu, "deviceSelector");
+            fuzzyCompare(name.mapToItem(section, 0, 0).x, selector.field.leftPadding, 0.5);
             const mute = findChild(menu, "muteButton");
             const icon = mute.contentItem.children[0];
             compare(mute.width, 32);
             fuzzyCompare(icon.mapToItem(mute, icon.width / 2, icon.height / 2).x, mute.width / 2, 0.5);
             fuzzyCompare(icon.mapToItem(mute, icon.width / 2, icon.height / 2).y, mute.height / 2, 0.5);
-            fuzzyCompare(mute.mapToItem(section, 0, 0).x, section.leftPadding, 0.5);
+            fuzzyCompare(icon.mapToItem(menu, mute.artworkInkInset, 0).x, 0, 0.5);
             menu.deviceDropdown.open();
             tryCompare(menu.deviceDropdown, "opened", true);
-            const deviceChoice = findChild(menu.deviceDropdown.contentItem, "device-1");
+            const deviceChoice = menu.deviceList.itemAtIndex(1);
+            verify(deviceChoice !== null);
             const deviceCheck = findChild(deviceChoice, "selectionMark");
             const checkRight = deviceCheck.mapToItem(menu.deviceDropdown.contentItem, deviceCheck.width, 0).x;
             verify(checkRight <= menu.deviceDropdown.width);
             verify(checkRight >= menu.deviceDropdown.width - Style.innerInset);
-            fuzzyCompare(chevron.mapToItem(section, chevron.width / 2, 0).x, section.width - Style.popupTrailingActionWidth / 2, 0.5);
+            fuzzyCompare(chevron.mapToItem(selector.field.contentItem, chevron.width / 2, 0).x, selector.field.contentItem.width - chevron.width / 2, 0.5);
             const volumeLabel = findChild(menu, "volumeLabel");
             fuzzyCompare(volumeLabel.mapToItem(section, volumeLabel.width, 0).x, section.width, 0.5);
             const mixer = overflowAction(menu, "audioOverflow", "mixerButton");
@@ -875,7 +893,7 @@ Item {
                 {
                     tag: "audio",
                     component: audio,
-                    error: "errorMessage",
+                    error: "mixerErrorMessage",
                     props: {
                         available: true
                     }
@@ -900,7 +918,10 @@ Item {
         function test_all_popup_errors_wrap_and_reset_does_not_arm_actions(data) {
             const menu = createTemporaryObject(data.component, fixture, data.props);
             const message = "<b>Error</b>: " + "unbroken".repeat(60);
-            menu.errorText = message;
+            if (data.tag === "audio")
+                menu.mixerError = message;
+            else
+                menu.errorText = message;
             menu.width = 220;
             menu.font.family = "DejaVu Sans";
             menu.reset();

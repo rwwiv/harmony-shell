@@ -301,7 +301,7 @@ on the bar's glyphs (`pending: C5.13`).
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
 
-### H1. A handoff closes its popup `partial: C4.1b, C4.2k, C4.16b, C4.17a`
+### H1. A handoff closes its popup `partial: C4.2k, C4.16b, C4.17a`
 
 - *Rule:*
   - When a command hands off to another app or surface and the launch starts,
@@ -326,7 +326,7 @@ on the bar's glyphs (`pending: C5.13`).
   Connect is an ongoing control; neither closes. Reminder's Show reminders posts
   a notification, so it is news, not a handoff, and Reminder stays open.
 
-### 5. Selectors and disclosures never share a presentation `partial: C4.1b, C4.3b`
+### 5. Selectors and disclosures never share a presentation `partial: C4.3b`
 
 - *Rule:* a closed value selector is a filled field with its label above; it
   retains leading text and a trailing caret. Text followed by a chevron that
@@ -633,7 +633,7 @@ invent guarantees the API does not give.
   starts with no reply. Dictation's worker follows an optional group's presence
   instead, because its empty reading cannot say which fields exist.
 
-**Unavailable** `partial: C4.1b, C4.2k, C4.17a`
+**Unavailable** `partial: C4.2k, C4.17a`
 
 - *Rule:* said once, with dependent controls hidden. When the source names what
   is missing (zero adapters), say it once as a Quiet line where the missing
@@ -718,7 +718,7 @@ invent guarantees the API does not give.
   is inert, because Impala as launched refuses Enterprise setup.
 - *Counterexample:* a saved 802.1X network joins in place.
 
-**Failed, one channel per subject** `partial: C4.1b, C4.1c1`
+**Failed, one channel per subject** `partial: C4.1c1`
 
 - *Rule:* the confirmed value stays, with a failure line beside the subject. An
   optimistic control travels back to it on `m.state` (M2), so it never ends up
@@ -933,7 +933,7 @@ invent guarantees the API does not give.
   - Spacing is one of four relationships: attached, related, group or divided
     (Tokens). A label belongs to the control under it, so it names only that
     control: what follows a labelled control, unless it is a labelled peer of
-    the same set, starts a new group (`pending: C4.1b`).
+    the same set, starts a new group (`native`).
   - Heights follow the number of content lines and the minimum target, with no
     minimum height beyond what the content needs.
   - Compositions write no numbers, durations, delays or curves (M7).
@@ -1819,7 +1819,7 @@ secondary, failure is the error ink).
 
 Each example is the decided composition, tagged with how much of it is native.
 
-**Audio** `partial: C4.1b`. Keep the accepted composition: a flat
+**Audio** `native`. Keep the accepted composition: a flat
 information and control body with no redundant subheading or inner card.
 Header "Volume" with ⋮ holding "Mixer", a handoff that closes the popup. The
 output selector is a filled field labelled "Output device", a request bound to
@@ -1833,7 +1833,7 @@ ready the header says "Unavailable" and only ⋮ Mixer stays; with devices liste
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
-`partial: C4.1b, C4.1c1, C4.1c2, C4.1d, C4.1e, C4.1f`. The same AudioMenu in
+`partial: C4.1c1, C4.1c2, C4.1d, C4.1e, C4.1f`. The same AudioMenu in
 its input variant: "Microphone", "Input device" over its field, and the volume
 row a group below. A thin neutral live input
 level sits 4 below the thumb and is 3 tall, inside the row, so nothing moves;

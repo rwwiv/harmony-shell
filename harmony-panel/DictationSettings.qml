@@ -47,23 +47,16 @@ Column {
         closeDropdown()
     property string observedEngine: snapshot.engine
     onObservedEngineChanged: closeDropdown()
-    PopupActionRow {
+    PopupDisclosure {
         id: disclosure
         objectName: "dictationDisclosure"
         text: "Dictation"
-        compact: true
-        disclosure: true
+        iconProfile: root.iconProfile
+        iconFontFamily: root.iconFontFamily
         expanded: root.expanded
         animationsEnabled: root.animationsEnabled
-        cornerRadius: Style.popupInnerRadius * root.cornerScale
+        cornerScale: root.cornerScale
         onClicked: root.expanded = !root.expanded
-        trailingComponent: UtilityIcon {
-            objectName: "dictationChevron"
-            profile: root.iconProfile
-            fontFamily: root.iconFontFamily
-            kind: root.expanded ? "up" : "down"
-            color: disclosure.textColor
-        }
     }
     ExpandingSection {
         width: parent.width

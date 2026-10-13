@@ -816,14 +816,18 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
    scrolls within the available popup surface rather than extending off-screen.
   Outer padding remains 16px at both scroll endpoints; scrollbar gutters keep
   edge-aligned labels unobstructed.
-- The popover shows the current device, mute button, 0–100% volume slider, and
+- The popover shows a labelled device selector, mute button, 0-100% volume slider, and
   percentage. The percentage sits in a column as wide as "100%", starting where
   the slider ends, so the slider's end does not move as the value gains or loses
-  a digit. Device choices are collapsed each time it opens; click the device
-  row to open a floating dropdown in the same stable native host. The dropdown
+  a digit. "Output device" or "Input device" sits 4px above its field; the volume
+  row starts a new group 16px below it. Device choices are collapsed each time
+  it opens; click the field to open a floating dropdown in the same stable native host. The dropdown
   does not resize the base frame, flips above its trigger when needed, and scrolls
   within available space. Its input region joins the frame's region. Choosing a
-  device closes it; checkmarks continue to follow confirmed service readback.
+  device closes it and returns focus to the field; checkmarks continue to follow
+  confirmed service readback. A pending switch retains the old value and shows
+  static dots in the caret slot after 200ms. Shared selector keys do not wrap;
+  Space chooses on release, and Home/End reach the ends.
 - Escape closes an open dropdown first, then the main popover. Clicking outside
   the dropdown closes it; outside the main popup dismisses the main popup. Slider keyboard controls and
   Tab navigation use standard Qt controls.
@@ -838,8 +842,9 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   Mute keys retain their existing OSD readback: its handoff marks a flip yours
   only when it arrives before the native observation. A late mark moves nothing
   twice. This does not change the OSD's admission, timing or presentation.
-- **Applications** is a local quiet disclosure above unboxed per-application streams;
-  **Mixer** is always-visible quiet terminal navigation below the body.
+- **Applications** and **Dictation** use the shared disclosure form. Applications
+  reveals unboxed per-application streams; **Mixer** is in the header's
+  "More actions" menu and closes the popup before launch.
   Playback streams appear under volume, recording streams under microphone.
   Multiple streams remain independently controllable; long lists scroll.
   The section starts collapsed. Application-to-device routing remains deferred.
@@ -849,11 +854,19 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   corner role keeps its current square shape. `"square"` retains a 12px square thumb
   and 4px track; `"filled"` retains a 12px track without a separate thumb. All preserve the
   same hit area, keyboard controls, range, and audio behavior.
-- `?` means the service/default device is unavailable or not ready.
-- Mixer failures and unconfirmed device switches are logged, shown in the
-  popover and set as the button's accessible description; nothing is drawn on
-  hover. Device checkmarks follow the actual default, not a requested
-  preference. A switch still unconfirmed after two seconds reports an error.
+- With PipeWire not ready or no device listed, the header says "Unavailable"
+  once; the field, volume and Applications hide, while Mixer stays and Dictation
+  follows its own controller. With devices listed but no usable default, the
+  field stays, reading "None" for no default or "Unknown" for one not ready;
+  the volume row hides without a repeated header status.
+- The mute button is named "Mute" and exposes its pressed state, not a second
+  "Unmute" label or checked state. Its ink aligns with the content edge.
+- Device failures sit under the field, mute failures under the volume row,
+  stream failures under Applications' rows, and Mixer failures under the header
+  on the next opening. Each channel clears only on its own next request.
+  The bar's accessible description still reads the first device, mute or Mixer
+  error. Device checkmarks follow the actual default, not a requested preference.
+  A switch still unconfirmed after two seconds reports an error.
 
 The installed `omarchy-launch-audio` wrapper ignores arguments, so the
 microphone's preserved `-v recording` invocation currently opens the same

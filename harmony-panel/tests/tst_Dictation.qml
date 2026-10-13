@@ -132,7 +132,7 @@ TestCase {
         verify(menu);
         const disclosure = findChild(menu, "dictationDisclosure");
         verify(disclosure.visible);
-        const chevron = findChild(disclosure, "dictationChevron");
+        const chevron = findChild(disclosure, "disclosureChevron");
         verify(chevron);
         compare(chevron.kind, "down");
         compare(disclosure.Accessible.checked, false);
@@ -195,7 +195,11 @@ TestCase {
                 bottom: choiceOrigin.y + choice.height
             };
         }
-        compare(findChild(menu, "dictationSettings").height, 200);
+        const settings = findChild(menu, "dictationSettings");
+        const disclosure = findChild(menu, "dictationDisclosure");
+        verify(disclosure instanceof Shared.PopupDisclosure);
+        compare(disclosure.height, disclosure.implicitHeight);
+        compare(settings.mapToItem(menu, 0, settings.height).y, previous.bottom);
     }
     function test_all_dropdowns_render_visible_choice_labels() {
         const menu = createTemporaryObject(menuComponent, tests);
@@ -268,7 +272,7 @@ TestCase {
     function test_disclosure_inherits_audio_icon_profile() {
         const menu = createTemporaryObject(menuComponent, tests);
         menu.iconProfile = "waybar";
-        const chevron = findChild(menu, "dictationChevron");
+        const chevron = findChild(findChild(menu, "dictationDisclosure"), "disclosureChevron");
         compare(chevron.profile, menu.iconProfile);
         compare(chevron.fontFamily, menu.iconFontFamily);
     }

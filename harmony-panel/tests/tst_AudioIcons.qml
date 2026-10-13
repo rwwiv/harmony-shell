@@ -510,14 +510,17 @@ Rectangle {
             const deviceButton = childNamed(menu, "deviceButton");
             verify(deviceButton !== null);
             deviceButton.click();
-            tryVerify(() => childNamed(menu.deviceDropdown.contentItem, "device-7") !== null, 1000);
-            const chevron = childNamed(menu, "deviceChevron");
+            const selector = childNamed(menu, "deviceSelector");
+            tryVerify(() => selector.choiceList.itemAtIndex(0) !== null, 1000);
+            const chevron = selector.caretSlot.children[0];
             const muteIcon = childNamed(childNamed(menu, "muteIconLabel"), "audioGlyph");
-            const check = childNamed(childNamed(menu.deviceDropdown.contentItem, "device-7"), "deviceCheck");
+            const check = childNamed(selector.choiceList.itemAtIndex(0), "selectionMark");
             compare(chevron.text, AudioIcons.utility("up", data.profile));
-            compare(check.text, AudioIcons.utility("check", data.profile));
+            compare(check.text, "✓");
+            compare(check.font.family, selector.choiceList.itemAtIndex(0).font.family);
+            compare(check.opacity, 1);
             compare(muteIcon.text, AudioIcons.glyph(false, false, 0.5, data.profile));
-            for (const icon of [chevron, check, muteIcon]) {
+            for (const icon of [chevron, muteIcon]) {
                 compare(icon.fontFamily, data.family);
                 compare(JSON.stringify(icon.fontAxes), JSON.stringify(AudioIcons.axes(data.profile)));
             }
