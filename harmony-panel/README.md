@@ -1852,13 +1852,23 @@ Paused meetings also block writes and restart. Unsupported meeting output fails
 closed. The worker validates the CLI's text result against its runtime meeting-state
 file, because v1.1.0's meeting CLI alone treats unreadable/empty files as idle.
 
-Worker snapshots report settings failures separately as `settingsError`, retaining
-the legacy `error` codes until the controller migration. Record outcomes never
-clear a settings failure. `waitingFor` identifies dictation, meeting, or service
+Worker snapshots report settings failures separately as `settingsError`; the
+controller's settings feedback reads that channel, not recording outcomes.
+Legacy `error` codes remain for older controllers. `waitingFor` identifies dictation, meeting, or service
 gates, and `inFlight` retains batch keys through fenced restart recovery. Meetings
 keep the phase queued without intermediate applying snapshots. Activity detected
 between writes requeues the batch with any owed restart preserved; failed apply
 and failed disk readback clear queued intent so capability discovery can recover.
+
+The controller holds each field's prior readback through pending and in-flight
+snapshots. Peer fields report "Restarting dictation…" during writes and confirmation;
+a fenced restart blocks every field with its failure reason. Refused in-flight
+choices add no settings failure. Losing a pending or unsettled request leaves
+"Settings not confirmed." after recovery, until the next choice; requests never
+replay. Optional new worker fields default empty when an older worker is used.
+These controller readings are wired into the field presentation in C4.1d.
+Per-key request IDs preserve newer local choices through earlier acknowledgements;
+acknowledged refusals clear their holds, and worker loss clears all admissions.
 
 Writable keys follow the active engine: `whisper.model` and `whisper.language`, or
 `parakeet.model`, plus `audio.device` and `output.mode`. There is no

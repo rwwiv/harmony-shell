@@ -18,14 +18,25 @@ TestCase {
         property bool settingsAvailable: true
         property var snapshot: Dictation.empty()
         property var requests: []
+        property var held: ({})
+        property bool lostRequest: false
         property string feedback: Dictation.feedback(snapshot, true)
+        function shownValue(key) { return Dictation.shownValue(snapshot, held, key); }
+        function pendingFor(key) { return Dictation.pendingFor(snapshot, key); }
+        function blockedReason(key) { return Dictation.blockedReason(snapshot, key); }
         function select(key, value) {
+            lostRequest = false;
+            const decision = Dictation.selectDecision(snapshot, held, key, value);
+            if (!decision.send) return false;
+            if (decision.hold && !Object.prototype.hasOwnProperty.call(held, key))
+                held = Object.assign({}, held, { [key]: shownValue(key) });
             requests = requests.concat([
                 {
                     key: key,
                     value: value
                 }
             ]);
+            return true;
         }
     }
     Component {
@@ -75,6 +86,8 @@ TestCase {
         fake.snapshot = snapshot();
         fake.settingsAvailable = true;
         fake.requests = [];
+        fake.held = ({});
+        fake.lostRequest = false;
     }
     function test_parser_rejects_unapproved_keys_and_malformed_snapshots() {
         verify(Dictation.valid(fake.snapshot));
@@ -114,7 +127,8 @@ TestCase {
         verify(!findChild(menu, "dictationChoice1").visible);
         const model = findChild(menu, "dictationChoice0");
         model.activated(0);
-        compare(fake.requests[0].key, "parakeet.model");
+        compare(fake.requests.length, 0);
+        compare(Dictation.selectDecision(value, {}, "parakeet.model", value.configured["parakeet.model"]).reason, "unchanged");
         model.popup.open();
         tryCompare(model.popup, "visible", true);
         fake.snapshot = snapshot();
@@ -147,6 +161,8 @@ TestCase {
         verify(!feedback.visible);
         choice.activated(1);
         compare(fake.requests.length, 1);
+        compare(fake.shownValue("whisper.language"), "auto");
+        verify(!fake.shownValue("whisper.language").includes(" · Pending"));
         compare(fake.requests[0].key, "whisper.language");
         compare(fake.requests[0].value, "en");
         let value = snapshot();
@@ -155,6 +171,8 @@ TestCase {
         };
         value.phase = "queued";
         fake.snapshot = value;
+        verify(fake.pendingFor("whisper.language"));
+        compare(fake.shownValue("whisper.language"), "auto");
         compare(choice.displayText, "en · Pending");
         compare(choice.currentIndex, 1);
         verify(choice.Accessible.description.includes("Pending: en"));
@@ -168,6 +186,8 @@ TestCase {
         value.configured["whisper.language"] = "en";
         value.applied = value.configured;
         fake.snapshot = value;
+        fake.held = Dictation.pruneHeld(value, fake.held);
+        compare(fake.shownValue("whisper.language"), "en");
         verify(choice.Accessible.description.includes("Running value confirmed"));
         compare(feedback.text, "");
         compare(choice.displayText, "en");
@@ -251,7 +271,7 @@ TestCase {
         fake.snapshot = value;
         const feedback = findChild(menu, "dictationFeedback");
         verify(feedback.visible);
-        compare(feedback.text, "Configuration changed elsewhere. Select again to retry.");
+        compare(feedback.text, "Settings changed elsewhere. Choose again.");
         compare(choice.displayText, "USB · Pending");
         choice.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Space);
@@ -355,5 +375,153 @@ TestCase {
         verify(indicator.visible);
         fake.snapshot = snapshot();
         verify(!indicator.visible);
+    }
+    function test_optional_worker_fields_validate_and_normalize_for_rollback() {
+        let value = snapshot();
+        delete value.waitingFor;
+        delete value.inFlight;
+        delete value.settingsError;
+        verify(Dictation.valid(value));
+        const normalized = Dictation.normalize(value);
+        compare(normalized.waitingFor, "");
+        compare(normalized.inFlight, []);
+        compare(normalized.settingsError, "");
+        for (const waiting of ["", "dictation", "meeting", "service"]) {
+            value.waitingFor = waiting;
+            verify(Dictation.valid(value));
+        }
+        for (const entry of [{waitingFor: "unknown"}, {waitingFor: null}, {inFlight: {}},
+                {inFlight: ["parakeet.model"]}, {inFlight: ["audio.device", "audio.device"]},
+                {settingsError: null}, {settingsError: "Bad error"}]) {
+            verify(!Dictation.valid(Object.assign({}, snapshot(), entry)));
+        }
+        verify(Dictation.valid(Object.assign({}, snapshot(), {inFlight: ["audio.device"], settingsError: "config_conflict"})));
+    }
+    function test_select_decisions_retry_cancel_and_restart_lockout() {
+        const key = "whisper.language";
+        compare(Dictation.selectDecision(fake.snapshot, {}, key, "auto"), {send: false, hold: false, reason: "unchanged"});
+        compare(Dictation.selectDecision(fake.snapshot, {}, "bad", "auto").reason, "invalid");
+        compare(Dictation.selectDecision(fake.snapshot, {}, key, "bad").reason, "invalid");
+        verify(fake.select(key, "en"));
+        compare(fake.held[key], "auto");
+        let value = snapshot();
+        value.pending[key] = "en";
+        value.phase = "queued";
+        fake.snapshot = value;
+        verify(fake.pendingFor(key));
+        compare(Dictation.selectDecision(value, fake.held, key, "auto"), {send: true, hold: false, reason: ""});
+        verify(fake.select(key, "auto"));
+        compare(fake.requests[1], {key: key, value: "auto"});
+        value.inFlight = [key];
+        value.phase = "applying";
+        fake.snapshot = Object.assign({}, value);
+        compare(fake.blockedReason("audio.device"), "Restarting dictation…");
+        compare(fake.blockedReason(key), "");
+        verify(!fake.select("audio.device", "USB"));
+        verify(!fake.select(key, "auto"));
+        compare(Dictation.selectDecision(value, fake.held, key, "auto").reason, "in-flight");
+        compare(fake.requests.length, 2);
+        value.settingsError = "restart_unconfirmed";
+        compare(Dictation.blockedReason(value, key), "Dictation restart not confirmed yet.");
+        compare(Dictation.selectDecision(value, fake.held, key, "en").reason, "blocked");
+        value.inFlight = [];
+        value.settingsError = "config_conflict";
+        value.phase = "failed";
+        value.pending["audio.device"] = "USB";
+        fake.snapshot = Object.assign({}, value);
+        verify(!fake.pendingFor(key));
+        verify(fake.select(key, "auto"));
+        compare(fake.requests[2], {key: key, value: "auto"});
+        compare(fake.snapshot.pending["audio.device"], "USB");
+        compare(fake.held[key], "auto");
+    }
+    function test_hold_ends_only_when_neither_pending_nor_in_flight() {
+        const held = {"whisper.language": "auto", "audio.device": "default"};
+        let value = snapshot();
+        value.configured["whisper.language"] = "en";
+        value.pending["whisper.language"] = "en";
+        value.inFlight = ["audio.device"];
+        compare(Dictation.pruneHeld(value, held), held);
+        compare(Dictation.shownValue(value, held, "whisper.language"), "auto");
+        value.pending = ({});
+        const remaining = Dictation.pruneHeld(value, held);
+        compare(remaining, {"audio.device": "default"});
+        compare(Dictation.shownValue(value, remaining, "whisper.language"), "en");
+        value.inFlight = [];
+        value.error = "write_in_flight";
+        compare(Dictation.pruneHeld(value, remaining), {});
+        verify(!Dictation.pendingFor(value, "audio.device"));
+        compare(Dictation.settingsFeedback(value, false), "");
+        compare(Dictation.shownValue(value, {}, "missing"), "");
+    }
+    function test_admission_acknowledgements_preserve_newer_choices_and_cancels() {
+        const first = "whisper.language";
+        const second = "audio.device";
+        const held = {[first]: "auto", [second]: "default"};
+        const outstanding = {[first]: {id: 1, value: "en"}, [second]: {id: 2, value: "USB"}};
+        const value = snapshot();
+        value.id = 1;
+        value.pending[first] = "en";
+        let result = Dictation.reconcileAdmissions(value, outstanding);
+        compare(result.outstanding, {[second]: outstanding[second]});
+        compare(result.snapshot.pending, {[first]: "en", [second]: "USB"});
+        compare(Dictation.pruneHeld(result.snapshot, held), held);
+        // A newer choice of the same key, including cancellation to the held
+        // value, must not be retired by the first choice's acknowledgement.
+        for (const desired of ["en", "auto"]) {
+            result = Dictation.reconcileAdmissions(value, {[first]: {id: 3, value: desired}});
+            compare(result.snapshot.pending[first], desired);
+            compare(result.outstanding[first].id, 3);
+        }
+        // A refusal for id 2 clears its admission and hold, not a later id 3.
+        value.id = 2;
+        value.pending = ({});
+        value.inFlight = [first];
+        result = Dictation.reconcileAdmissions(value, {[first]: {id: 3, value: "auto"}, [second]: outstanding[second]});
+        compare(result.snapshot.pending, {[first]: "auto"});
+        compare(Dictation.pruneHeld(result.snapshot, held), {[first]: "auto"});
+        // Record requests also advance the cumulative acknowledgement ID.
+        value.id = 4;
+        value.inFlight = [];
+        result = Dictation.reconcileAdmissions(value, result.outstanding);
+        compare(result.outstanding, {});
+        compare(result.snapshot.pending, {});
+        compare(Dictation.pruneHeld(result.snapshot, held), {});
+    }
+    function test_settings_feedback_ignores_record_outcomes_and_retains_lost_request() {
+        let value = snapshot();
+        value.settingsError = "config_conflict";
+        for (const error of ["record_unconfirmed", ""]) {
+            value.error = error;
+            compare(Dictation.settingsFeedback(value, false), "Settings changed elsewhere. Choose again.");
+        }
+        value.settingsError = "";
+        value.error = "record_unconfirmed";
+        compare(Dictation.settingsFeedback(value, false), "");
+        compare(Dictation.settingsFeedback(value, true), "Settings not confirmed.");
+        compare(Dictation.errorLabel("command_failed"), "Settings not confirmed. Choose again to retry.");
+        fake.lostRequest = true;
+        verify(fake.select("whisper.language", "en"));
+        verify(!fake.lostRequest);
+    }
+    function test_value_labels_and_parakeet_language_follow_shown_model() {
+        const codes = ["auto", "en", "de", "es", "fr", "it", "pt", "nl", "ru", "ja", "ko", "zh"];
+        const labels = ["Automatic", "English", "German", "Spanish", "French", "Italian", "Portuguese", "Dutch", "Russian", "Japanese", "Korean", "Chinese"];
+        for (let i = 0; i < codes.length; ++i)
+            compare(Dictation.valueLabel("whisper.language", codes[i]), labels[i]);
+        compare(Dictation.valueLabel("whisper.language", "pl"), "pl");
+        compare(Dictation.valueLabel("whisper.language", "constructor"), "constructor");
+        compare(Dictation.valueLabel("whisper.language", "en,fr"), "English, French");
+        for (const pair of [["auto", "Automatic"], ["default", "System default"], ["type", "Type"], ["paste", "Paste"], ["clipboard", "Clipboard"], ["file", "File"], ["", "Unknown"], ["USB", "USB"]])
+            compare(Dictation.valueLabel("audio.device", pair[0]), pair[1]);
+        const value = snapshot();
+        for (const model of ["parakeet-unified-en-0.6b", "parakeet-tdt-0.6b-v2", "parakeet-tdt-0.6b-v2-int8"])
+            compare(Dictation.languageLabel(Object.assign({}, value, {configured: {"parakeet.model": model}})), "English");
+        for (const model of ["parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v3-int8"])
+            compare(Dictation.languageLabel(Object.assign({}, value, {configured: {"parakeet.model": model}})), "Automatic");
+        value.configured = {"parakeet.model": "custom"};
+        value.pending = {"parakeet.model": "parakeet-tdt-0.6b-v3"};
+        compare(Dictation.languageLabel(value), "Unknown");
+        compare(Dictation.languageLabel(value, {"parakeet.model": "parakeet-unified-en-0.6b"}), "English");
     }
 }

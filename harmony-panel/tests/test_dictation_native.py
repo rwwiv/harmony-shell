@@ -14,6 +14,253 @@ PANEL = Path(__file__).resolve().parents[1]
 
 
 class NativeTests(unittest.TestCase):
+    def test_delayed_first_ack_preserves_second_choice_until_confirmation(self):
+        with tempfile.TemporaryDirectory(prefix="dictation-admission-", dir=PANEL / "tests") as directory:
+            root = Path(directory)
+            for name in ("DictationState.qml", "Dictation.js"):
+                (root / name).symlink_to(PANEL / name)
+            initial = dict(version=1, engine="whisper", available=True, settingsAvailable=True,
+                           state="idle", elapsed=None, phase="idle", error="", settingsError="",
+                           waitingFor="", inFlight=[], pending={}, applied={}, id=0,
+                           configured={"whisper.model": "base.en", "whisper.language": "auto",
+                                       "audio.device": "default", "output.mode": "type"},
+                           choices={"whisper.model": ["base.en"], "whisper.language": ["auto", "en"],
+                                    "audio.device": ["default", "USB"], "output.mode": ["type"]})
+            (root / "fake.py").write_text('''import json,pathlib,sys
+root = pathlib.Path(__file__).parent
+snapshot = INITIAL
+def emit(): print(json.dumps(snapshot), flush=True)
+emit()
+for line in sys.stdin:
+    request = json.loads(line)
+    with (root / 'requests').open('a') as log: log.write(line)
+    ident = request['id']
+    if ident == 2:
+        snapshot.update(id=1, phase='queued', pending={'whisper.language': 'en'})
+        emit()
+    elif ident == 3:
+        snapshot['configured'].update({'whisper.language': 'en', 'audio.device': 'USB'})
+        snapshot.update(id=3, phase='applying', pending={'whisper.language': 'en', 'audio.device': 'USB'},
+                        inFlight=['whisper.language', 'audio.device'])
+        emit()
+    elif ident == 4:
+        snapshot.update(id=4, phase='idle', pending={}, inFlight=[])
+        emit()
+    elif ident == 6:
+        # Refuse id 5, while the panel still awaits admission of id 6.
+        snapshot.update(id=5, phase='applying', pending={}, inFlight=['audio.device'])
+        emit()
+'''.replace("INITIAL", repr(initial)))
+            command = json.dumps([sys.executable, "-B", str(root / "fake.py")])
+            (root / "shell.qml").write_text('''import QtQuick
+import Quickshell
+import "." as Panel
+Scope {
+    property int step: 0
+    Panel.DictationState { id: state; active: true; workerCommand: COMMAND }
+    Timer {
+        interval: 20; running: true; repeat: true
+        onTriggered: {
+            try {
+                if (!state.settingsAvailable) return;
+                if (step === 0) {
+                    if (!state.select("whisper.language", "en") || !state.select("audio.device", "USB"))
+                        throw new Error("Two choices rejected");
+                    step = 1;
+                } else if (step === 1 && state.snapshot.id === 1) {
+                    if (!state.pendingFor("whisper.language") || !state.pendingFor("audio.device")
+                            || state.shownValue("whisper.language") !== "auto"
+                            || state.shownValue("audio.device") !== "default"
+                            || state.outstanding["audio.device"].id !== 2
+                            || "whisper.language" in state.outstanding)
+                        throw new Error("First acknowledgement discarded second choice");
+                    state.record("toggle");
+                    step = 2;
+                } else if (step === 2 && state.snapshot.id === 3) {
+                    if (state.snapshot.configured["audio.device"] !== "USB"
+                            || state.snapshot.configured["whisper.language"] !== "en"
+                            || state.snapshot.phase !== "applying"
+                            || !state.pendingFor("audio.device") || !state.pendingFor("whisper.language")
+                            || state.shownValue("audio.device") !== "default"
+                            || state.shownValue("whisper.language") !== "auto"
+                            || Object.keys(state.outstanding).length)
+                        throw new Error("Applying readback leaked through held values");
+                    state.record("toggle");
+                    step = 3;
+                } else if (step === 3 && state.snapshot.id === 4) {
+                    if (state.shownValue("audio.device") !== "USB" || state.shownValue("whisper.language") !== "en"
+                            || state.pendingFor("audio.device") || state.pendingFor("whisper.language")
+                            || Object.keys(state.held).length)
+                        throw new Error("Confirmation did not release holds");
+                    if (!state.select("whisper.language", "auto") || !state.select("audio.device", "default"))
+                        throw new Error("Refusal race choices rejected");
+                    step = 4;
+                } else if (step === 4 && state.snapshot.id === 5) {
+                    if (state.pendingFor("whisper.language") || "whisper.language" in state.held
+                            || "whisper.language" in state.outstanding || state.settingsFeedback !== ""
+                            || !state.pendingFor("audio.device") || state.shownValue("audio.device") !== "USB"
+                            || state.outstanding["audio.device"].id !== 6)
+                        throw new Error("Refusal cleared unacknowledged peer or retained refused key");
+                    state.loseState();
+                    if (Object.keys(state.outstanding).length || Object.keys(state.held).length
+                            || Object.keys(state.snapshot.pending).length || !state.lostRequest)
+                        throw new Error("Loss retained outstanding admissions");
+                    console.log("DICTATION_ADMISSION_OK");
+                    Qt.quit();
+                }
+            } catch (error) {
+                console.error("DICTATION_ADMISSION_FAILED: " + error);
+                Qt.exit(1);
+            }
+        }
+    }
+    Timer { interval: 4000; running: true; onTriggered: { console.error("Fixture deadline"); Qt.exit(1); } }
+}
+'''.replace("COMMAND", command))
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            runtime_fd = os.open(runtime, os.O_RDONLY | os.O_DIRECTORY)
+            self.addCleanup(os.close, runtime_fd)
+            env = os.environ | {"QT_QPA_PLATFORM": "offscreen", "XDG_RUNTIME_DIR": f"/proc/self/fd/{runtime_fd}",
+                                "XDG_CACHE_HOME": str(root / "cache"), "XDG_STATE_HOME": str(root / "state")}
+            env.pop("WAYLAND_DISPLAY", None)
+            result = subprocess.run(["quickshell", "--path", directory], capture_output=True,
+                                    text=True, timeout=6, env=env, pass_fds=(runtime_fd,))
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("DICTATION_ADMISSION_OK", output)
+            self.assertNotRegex(output, r"(?:ReferenceError|TypeError|Error:|WARN)")
+            requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
+            self.assertEqual([request["id"] for request in requests], list(range(1, 7)))
+            self.assertEqual([(request["op"], request.get("key"), request.get("value")) for request in requests],
+                             [("set", "whisper.language", "en"), ("set", "audio.device", "USB"),
+                              ("toggle", None, None), ("toggle", None, None),
+                              ("set", "whisper.language", "auto"), ("set", "audio.device", "default")])
+
+    def test_second_key_refused_while_a_write_is_in_flight(self):
+        with tempfile.TemporaryDirectory(prefix="dictation-lockout-", dir=PANEL / "tests") as directory:
+            root = Path(directory)
+            for name in ("DictationState.qml", "Dictation.js"):
+                (root / name).symlink_to(PANEL / name)
+            # Real worker acceptance/refusal, with deterministic publication gates.
+            # No real backend, restart, or time-based apply runs in this fixture.
+            (root / "fake.py").write_text('''import json,pathlib,sys
+sys.path.insert(0, TESTS)
+from test_dictation_worker import Fake, worker
+root = pathlib.Path(__file__).parent
+owner = worker.Worker(Fake(), lambda value: print(json.dumps(value), flush=True), lambda *args: None)
+owner.tick()
+for line in sys.stdin:
+    request = json.loads(line)
+    with (root / 'requests').open('a') as log:
+        log.write(json.dumps(request) + '\\n')
+    if request['op'] == 'set':
+        try:
+            owner.accept(request)
+        except worker.Failure as failure:
+            if str(failure) != 'write_in_flight': raise
+            (root / 'refusal').write_text(str(failure))
+            owner.publish()
+        else:
+            owner.in_flight = [request['key']]
+            owner.phase = 'applying'
+            owner.publish()
+    else:
+        owner.in_flight = []
+        owner.pending = {}
+        owner.phase = 'idle'
+        owner.publish()
+        # Race: worker starts another write before panel sees its publication.
+        owner.in_flight = ['whisper.language']
+        owner.phase = 'applying'
+'''.replace("TESTS", repr(str(PANEL / "tests"))))
+            command = json.dumps([sys.executable, "-B", str(root / "fake.py")])
+            (root / "shell.qml").write_text('''import QtQuick
+import Quickshell
+import "." as Panel
+Scope {
+    property int step: 0
+    Panel.DictationState { id: state; active: true; workerCommand: COMMAND }
+    Timer {
+        interval: 20; running: true; repeat: true
+        onTriggered: {
+            try {
+                if (!state.settingsAvailable) return;
+                if (step === 0) {
+                    if (!state.select("whisper.language", "en") || !state.pendingFor("whisper.language")
+                            || state.shownValue("whisper.language") !== "auto")
+                        throw new Error("Press did not hold confirmed value and become pending");
+                    step = 1;
+                } else if (step === 1 && state.snapshot.phase === "applying") {
+                    if (state.blockedReason("audio.device") !== "Restarting dictation…"
+                            || state.select("audio.device", "USB")
+                            || state.select("whisper.language", "auto"))
+                        throw new Error("Applying write accepted own or peer choice");
+                    state.record("toggle");
+                    step = 2;
+                } else if (step === 2 && state.snapshot.phase === "idle") {
+                    if (!state.select("audio.device", "USB") || !state.pendingFor("audio.device")
+                            || state.held["audio.device"] !== "default")
+                        throw new Error("Race request was not pending at press");
+                    step = 3;
+                } else if (step === 3 && state.snapshot.phase === "applying") {
+                    if (state.pendingFor("audio.device") || "audio.device" in state.held
+                            || state.settingsFeedback !== "" || state.snapshot.settingsError !== ""
+                            || state.shownValue("audio.device") !== "default")
+                        throw new Error("Refusal retained hold, pending, or failure line");
+                    state.loseState();
+                    if (!state.lostRequest || Object.keys(state.held).length)
+                        throw new Error("Lost non-idle request not recorded or holds survived");
+                    step = 4;
+                    // Fixture-only restore of availability to ask for a fresh read.
+                    state.snapshot = Object.assign({}, state.snapshot, {available: true});
+                    state.record("toggle");
+                } else if (step === 4 && state.snapshot.phase === "idle") {
+                    if (state.settingsFeedback !== "Settings not confirmed.")
+                        throw new Error("Fresh snapshot cleared lost request");
+                    state.select("audio.device", "default");
+                    if (state.lostRequest) throw new Error("Next choice retained lost request");
+                    const fresh = state.snapshot;
+                    state.loseState();
+                    if (state.lostRequest) throw new Error("Idle loss invented lost request");
+                    state.snapshot = Object.assign({}, fresh, {pending: {"audio.device": "USB"}});
+                    state.held = {"audio.device": "default"};
+                    state.loseState();
+                    if (!state.lostRequest || Object.keys(state.held).length)
+                        throw new Error("Pending loss not recorded or holds survived");
+                    state.select("audio.device", "default");
+                    if (state.lostRequest) throw new Error("Choice after loss retained lost request");
+                    console.log("DICTATION_LOCKOUT_OK");
+                    Qt.quit();
+                }
+            } catch (error) {
+                console.error("DICTATION_LOCKOUT_FAILED: " + error);
+                Qt.exit(1);
+            }
+        }
+    }
+    Timer { interval: 4000; running: true; onTriggered: { console.error("Fixture deadline"); Qt.exit(1); } }
+}
+'''.replace("COMMAND", command))
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            runtime_fd = os.open(runtime, os.O_RDONLY | os.O_DIRECTORY)
+            self.addCleanup(os.close, runtime_fd)
+            env = os.environ | {"QT_QPA_PLATFORM": "offscreen", "XDG_RUNTIME_DIR": f"/proc/self/fd/{runtime_fd}",
+                                "XDG_CACHE_HOME": str(root / "cache"), "XDG_STATE_HOME": str(root / "state")}
+            env.pop("WAYLAND_DISPLAY", None)
+            result = subprocess.run(["quickshell", "--path", directory], capture_output=True,
+                                    text=True, timeout=6, env=env, pass_fds=(runtime_fd,))
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("DICTATION_LOCKOUT_OK", output)
+            self.assertNotRegex(output, r"(?:ReferenceError|TypeError|Error:|WARN)")
+            requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
+            self.assertEqual([(request["op"], request.get("key"), request.get("value")) for request in requests],
+                             [("set", "whisper.language", "en"), ("toggle", None, None),
+                              ("set", "audio.device", "USB"), ("toggle", None, None)])
+            self.assertEqual((root / "refusal").read_text(), "write_in_flight")
+
     def test_rapid_press_release_routes_before_streaming_confirmation(self):
         with tempfile.TemporaryDirectory(prefix="dictation-rapid-", dir=PANEL / "tests") as directory:
             root = Path(directory)

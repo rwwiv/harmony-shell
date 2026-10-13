@@ -14,9 +14,23 @@ Scope {
     property bool closing: false
     property bool interrupted: false
     property int requestId: 0
+    property var held: ({})
+    property var outstanding: ({})
+    property bool lostRequest: false
     readonly property bool available: active && started && !failedGeneration && snapshot.available
     readonly property bool settingsAvailable: available && snapshot.settingsAvailable
     readonly property string feedback: Dictation.feedback(snapshot, interrupted)
+    readonly property string settingsFeedback: Dictation.settingsFeedback(snapshot, lostRequest)
+
+    function shownValue(key) {
+        return Dictation.shownValue(snapshot, held, key);
+    }
+    function pendingFor(key) {
+        return Dictation.pendingFor(snapshot, key);
+    }
+    function blockedReason(key) {
+        return Dictation.blockedReason(snapshot, key);
+    }
 
     function send(operation, key, value) {
         if (!available || (operation === "set" && !settingsAvailable))
@@ -40,9 +54,33 @@ Scope {
         return ["start", "stop", "toggle"].includes(operation) && send(operation, "", "");
     }
     function select(key, value) {
-        return Dictation.engineKeys(snapshot.engine).includes(key) && (snapshot.choices[key] || []).includes(value) && send("set", key, value);
+        lostRequest = false;
+        const decision = Dictation.selectDecision(snapshot, held, key, value);
+        if (!decision.send || !send("set", key, value))
+            return false;
+        if (decision.hold && !Object.prototype.hasOwnProperty.call(held, key))
+            held = Object.assign({}, held, {
+                [key]: shownValue(key)
+            });
+        outstanding = Object.assign({}, outstanding, {
+            [key]: {
+                id: requestId,
+                value: value
+            }
+        });
+        snapshot = Object.assign({}, snapshot, {
+            pending: Object.assign({}, snapshot.pending, {
+                [key]: value
+            }),
+            settingsError: ""
+        });
+        return true;
     }
     function loseState() {
+        if (Object.keys(snapshot.pending).length || snapshot.phase !== "idle")
+            lostRequest = true;
+        held = ({});
+        outstanding = ({});
         if (["recording", "streaming", "transcribing"].includes(snapshot.state))
             interrupted = true;
         snapshot = Dictation.empty();
@@ -104,7 +142,10 @@ Scope {
                         root.interrupted = true;
                     else if (value.state === "idle" || value.state === "stopped")
                         root.interrupted = false;
-                    root.snapshot = value;
+                    const admitted = Dictation.reconcileAdmissions(Dictation.normalize(value), root.outstanding);
+                    root.outstanding = admitted.outstanding;
+                    root.snapshot = admitted.snapshot;
+                    root.held = Dictation.pruneHeld(root.snapshot, root.held);
                     deadline.restart();
                 } catch (_) {
                     root.invalidate();

@@ -7,17 +7,81 @@ function engineKeys(engine) {
 function fields(engine) {
     return engine === "parakeet" ? ["parakeet.model", "", "audio.device", "output.mode"] : keys;
 }
-function languageLabel(snapshot) {
-    const model = snapshot.pending["parakeet.model"] || snapshot.configured["parakeet.model"] || "";
+function languageLabel(snapshot, held) {
+    const model = shownValue(snapshot, held || {}, "parakeet.model");
     if (["parakeet-unified-en-0.6b", "parakeet-tdt-0.6b-v2", "parakeet-tdt-0.6b-v2-int8"].includes(model))
         return "English";
-    return "Automatic";
+    return ["parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v3-int8"].includes(model) ? "Automatic" : "Unknown";
+}
+const languageNames = {auto: "Automatic", en: "English", de: "German", es: "Spanish", fr: "French",
+    it: "Italian", pt: "Portuguese", nl: "Dutch", ru: "Russian", ja: "Japanese", ko: "Korean", zh: "Chinese"};
+function valueLabel(key, value) {
+    if (!value)
+        return "Unknown";
+    if (key === "whisper.language")
+        return value.split(",").map(code => Object.prototype.hasOwnProperty.call(languageNames, code) ? languageNames[code] : code).join(", ");
+    const labels = {auto: "Automatic", default: "System default", type: "Type", paste: "Paste",
+        clipboard: "Clipboard", file: "File"};
+    return Object.prototype.hasOwnProperty.call(labels, value) ? labels[value] : value;
+}
+function shownValue(snapshot, held, key) {
+    return Object.prototype.hasOwnProperty.call(held, key) ? held[key] : snapshot.configured[key] || "";
+}
+function pendingFor(snapshot, key) {
+    return Object.prototype.hasOwnProperty.call(snapshot.pending, key) && !snapshot.settingsError;
+}
+function blockedReason(snapshot, key) {
+    if (snapshot.settingsError === "restart_unconfirmed")
+        return errorLabel(snapshot.settingsError);
+    const batch = snapshot.inFlight || [];
+    return batch.length && !batch.includes(key) ? "Restarting dictation…" : "";
+}
+function pruneHeld(snapshot, held) {
+    const kept = {};
+    for (const key of Object.keys(held)) {
+        if (Object.prototype.hasOwnProperty.call(snapshot.pending, key) || (snapshot.inFlight || []).includes(key))
+            kept[key] = held[key];
+    }
+    return kept;
+}
+function selectDecision(snapshot, held, key, value) {
+    let reason = "";
+    if (!engineKeys(snapshot.engine).includes(key) || !(snapshot.choices[key] || []).includes(value))
+        reason = "invalid";
+    else if (blockedReason(snapshot, key))
+        reason = "blocked";
+    else if ((snapshot.inFlight || []).includes(key))
+        reason = "in-flight";
+    else if (value === shownValue(snapshot, held, key) && !snapshot.settingsError && !pendingFor(snapshot, key))
+        reason = "unchanged";
+    return {send: !reason, hold: !reason && value !== shownValue(snapshot, held, key), reason: reason};
+}
+function normalize(snapshot) {
+    return Object.assign({}, snapshot, {waitingFor: snapshot.waitingFor === undefined ? "" : snapshot.waitingFor,
+        inFlight: snapshot.inFlight === undefined ? [] : snapshot.inFlight,
+        settingsError: snapshot.settingsError === undefined ? "" : snapshot.settingsError});
+}
+function reconcileAdmissions(snapshot, outstanding) {
+    const pending = Object.assign({}, snapshot.pending);
+    const remaining = {};
+    for (const key of Object.keys(outstanding)) {
+        const request = outstanding[key];
+        if (snapshot.id < request.id && engineKeys(snapshot.engine).includes(key)) {
+            remaining[key] = request;
+            pending[key] = request.value;
+        }
+    }
+    return {snapshot: Object.assign({}, snapshot, {pending: pending}), outstanding: remaining};
+}
+function settingsFeedback(snapshot, lostRequest) {
+    return errorLabel(snapshot.settingsError) || (lostRequest ? "Settings not confirmed." : "");
 }
 const states = ["unknown", "idle", "recording", "streaming", "transcribing", "stopped"];
 
 function empty() {
     return {version: 1, engine: "", available: false, settingsAvailable: false, state: "unknown", elapsed: null,
-        configured: {}, applied: {}, pending: {}, choices: {}, phase: "idle", error: "", id: 0};
+        configured: {}, applied: {}, pending: {}, choices: {}, phase: "idle", error: "", id: 0,
+        waitingFor: "", inFlight: [], settingsError: ""};
 }
 
 function validText(value) {
@@ -40,6 +104,10 @@ function valid(value) {
         && (value.elapsed === null || Number.isInteger(value.elapsed) && value.elapsed >= 0)
         && ["idle", "queued", "applying", "confirming", "failed"].includes(value.phase)
         && typeof value.error === "string" && /^[a-z_]{0,64}$/.test(value.error)
+        && (value.waitingFor === undefined || ["", "dictation", "meeting", "service"].includes(value.waitingFor))
+        && (value.settingsError === undefined || typeof value.settingsError === "string" && /^[a-z_]{0,64}$/.test(value.settingsError))
+        && (value.inFlight === undefined || Array.isArray(value.inFlight) && value.inFlight.length <= allowed.length
+            && value.inFlight.every(key => allowed.includes(key)) && new Set(value.inFlight).size === value.inFlight.length)
         && Number.isInteger(value.id) && value.id >= 0 && value.id <= 2147483647
         && validMap(value.configured, false, allowed) && validMap(value.applied, false, allowed)
         && validMap(value.pending, false, allowed) && validMap(value.choices, true, allowed)
@@ -83,12 +151,12 @@ function errorLabel(code) {
     if (!code)
         return "";
     if (code === "config_conflict")
-        return "Configuration changed elsewhere. Select again to retry.";
+        return "Settings changed elsewhere. Choose again.";
     if (code === "activity_changed")
-        return "Dictation became active. Select again when idle.";
+        return "Settings not confirmed. Choose again to retry.";
     if (code === "restart_unconfirmed")
-        return "Restart not confirmed. Waiting for service recovery.";
-    if (code.startsWith("record_"))
-        return "Recording request not confirmed.";
-    return "Settings not confirmed. Select again to retry.";
+        return "Dictation restart not confirmed yet.";
+    if (code === "write_in_flight")
+        return "";
+    return "Settings not confirmed. Choose again to retry.";
 }
