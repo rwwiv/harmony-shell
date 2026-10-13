@@ -138,4 +138,24 @@ TestCase {
         compare(Streams.setVolume([current], true, playback, 1, -1), "");
         compare(current.audio.volume, 0);
     }
+
+    function test_recording_rows_exclude_only_peak_monitor_names() {
+        const ordinary = node(1, recording);
+        for (const name of ["node-name", "property-node-name", "application-name"]) {
+            const meter = node(2, recording);
+            if (name === "node-name")
+                meter.name = "quickshell-peak-monitor";
+            else if (name === "property-node-name")
+                meter.properties["node.name"] = "quickshell-peak-monitor";
+            else
+                meter.properties["application.name"] = "Quickshell Peak Detect";
+            const rows = Streams.rows([meter, ordinary], recording);
+            compare(rows.length, 1);
+            compare(rows[0].node, ordinary);
+            compare(rows[0].label, "Browser · Music");
+            compare(Streams.streams([meter, ordinary], recording).length, 2, "Discovery still tracks nodes");
+        }
+        ordinary.properties["application.name"] = "Quickshell";
+        compare(Streams.rows([ordinary], recording).length, 1, "Unrelated Quickshell capture stays");
+    }
 }

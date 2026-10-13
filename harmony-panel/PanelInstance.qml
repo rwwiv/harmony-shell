@@ -8,6 +8,7 @@ import "PopupPlacement.js" as PopupPlacement
 import "OsdPlacement.js" as OsdPlacement
 import "components/PanelStyle.js" as Style
 import "Bluetooth.js" as BluetoothView
+import "InputLevel.js" as InputLevel
 
 Scope {
     id: root
@@ -397,8 +398,15 @@ Scope {
                     root.services.networkActions.run(command);
                 }
             }
+            InputLevelMonitor {
+                id: inputLevelMonitor
+                node: root.services.audioInput.node
+                enabled: InputLevel.wanted(microphoneButton.popupActive, root.services.audioInput.available, root.services.audioInput.muted)
+            }
             AudioButton {
                 id: microphoneButton
+                inputLevel: inputLevelMonitor.level
+                inputLevelKnown: inputLevelMonitor.known
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 anyPopupOpen: root.coordinator.visible

@@ -1833,10 +1833,10 @@ ready the header says "Unavailable" and only ⋮ Mixer stays; with devices liste
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
-`partial: C4.1f`. The same AudioMenu in
+`native`. The same AudioMenu in
 its input variant: "Microphone", "Input device" over its field, and the volume
 row a group below. A thin neutral live input
-level sits 4 below the thumb and is 3 tall, inside the row, so nothing moves;
+level sits 2 below the thumb and is 2 tall, inside the row, so nothing moves;
 Harmony's own capture stream is filtered out of Applications. ⋮ Mixer opens
 wiremix on its Recording view. Dictation is the popup's last group, a quiet noun
 disclosure whose presence is decided at opening; its body holds recognition

@@ -22,6 +22,8 @@ Controls.Control {
     property bool muted: false
     property bool ownFlip: false
     property real volume: 0
+    property real inputLevel: 0
+    property bool inputLevelKnown: false
     property var devices: []
     property var streamRows: []
     property int pendingDevice: -1
@@ -291,6 +293,18 @@ Controls.Control {
                     animateMuted: root.ownFlip
                     Accessible.name: root.microphone ? "Microphone volume" : "Output volume"
                     onMoved: root.volumeRequested(value)
+                    Rectangle {
+                        objectName: "inputLevel"
+                        x: volumeSlider.background.x
+                        y: (Style.popupTrailingActionWidth + Style.popupThumbHeight) / 2 + 2
+                        width: volumeSlider.background.width * Math.max(0, Math.min(1, root.inputLevel))
+                        height: 2
+                        radius: height / 2
+                        color: PopupStyle.secondary
+                        visible: root.microphone && root.available && !root.muted && root.inputLevelKnown
+                        Accessible.role: Accessible.Indicator
+                        Accessible.name: "Input level"
+                    }
                 }
                 Controls.Label {
                     objectName: "volumeLabel"

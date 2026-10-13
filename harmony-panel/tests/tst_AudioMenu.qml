@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import ".." as Panel
 import "../AudioStreams.js" as Streams
+import "../InputLevel.js" as InputLevel
 import "../AudioIcons.js" as AudioIcons
 import "../components/PanelStyle.js" as Style
 import "../components"
@@ -17,6 +18,60 @@ TestCase {
 
     function init() {
         failOnWarning(/Binding loop detected/);
+    }
+
+    function test_input_level_fraction_and_wanted() {
+        // Native peak is cube-root amplitude: dBFS = 60 * log10(peak).
+        for (const sample of [{db: -60, fraction: 0}, {db: -20, fraction: 2 / 3}, {db: 0, fraction: 1}])
+            fuzzyCompare(InputLevel.fraction(Math.pow(10, sample.db / 60)), sample.fraction, 0.000001);
+        for (const peak of [0, -1, NaN])
+            compare(InputLevel.fraction(peak), 0);
+        compare(InputLevel.fraction(2), 1);
+        for (const popup of [false, true])
+            for (const available of [false, true])
+                for (const muted of [false, true])
+                    compare(InputLevel.wanted(popup, available, muted), popup && available && !muted);
+    }
+
+    function test_input_level_inside_row_jumps_and_hides() {
+        const menu = createTemporaryObject(menuComponent, fixture, {
+            available: true, microphone: true, devices: ordinaryDevices(),
+            inputLevelKnown: true, inputLevel: 0.5, width: 328
+        });
+        verify(waitForRendering(menu));
+        const row = childNamed(menu, "volumeRow");
+        const slider = childNamed(menu, "volumeSlider");
+        const meter = childNamed(menu, "inputLevel");
+        compare(row.height, Style.popupTrailingActionWidth);
+        compare(meter.height, 2);
+        compare(meter.radius, meter.height / 2);
+        compare(meter.mapToItem(row, 0, 0).y, 25);
+        compare(meter.mapToItem(row, 0, meter.height).y, 27);
+        compare(meter.y - (slider.handle.y + slider.handle.height), 2);
+        compare(meter.x, slider.background.x);
+        compare(meter.width, slider.background.width / 2);
+        compare(meter.color, PopupStyle.secondary);
+        compare(meter.Accessible.role, Accessible.Indicator);
+        compare(meter.Accessible.name, "Input level");
+        verify(!meter.activeFocusOnTab);
+        menu.inputLevel = 1;
+        compare(meter.width, slider.background.width, "Reading jumps on the update frame");
+        menu.inputLevel = 2;
+        compare(meter.width, slider.background.width);
+        menu.inputLevel = -1;
+        compare(meter.width, 0);
+        for (const property of ["muted", "available", "inputLevelKnown", "microphone"]) {
+            const initial = menu[property];
+            menu[property] = !initial;
+            verify(!meter.visible, property);
+            menu[property] = initial;
+            verify(meter.visible, property);
+        }
+        compare(row.height, Style.popupTrailingActionWidth);
+        const fresh = createTemporaryObject(menuComponent, fixture, {
+            available: true, microphone: true, devices: ordinaryDevices(), width: 328
+        });
+        verify(!childNamed(fresh, "inputLevel").visible, "Unknown before the first vector");
     }
     function cleanup() {
         PopupStyle.palette = PopupPalette.defaults();

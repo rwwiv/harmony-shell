@@ -868,6 +868,25 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   error. Device checkmarks follow the actual default, not a requested preference.
   A switch still unconfirmed after two seconds reports an error.
 
+Microphone shows a 2px Quiet input-level line inside the unchanged volume row,
+2px below the thumb. It captures only while that screen owns the open microphone
+popup, with an available unmuted source, and stops as closing begins. Before a
+peak vector arrives, or while muted/unavailable, the line stays hidden; values
+jump without animation. The meter's own stream is excluded from Applications.
+Input level is an accessible Indicator, never announced.
+
+`InputLevelMonitor.qml` wraps `PwNodePeakMonitor` with `node`, `enabled`, `peak`
+and `peaks`. A non-empty `peaksChanged` publication makes its level known; this
+means a vector was published, not a capture acknowledgement (paused streams can
+publish synthesized zeros). Disabling or changing node clears known state and
+level. Mapping is `clamp(1 + log10(peak), 0, 1)`, equivalent to a -60..0 dBFS
+range for the volume-compensated cube-root peak, not linear amplitude.
+[native-v0.3.1: /usr/lib/qt6/qml/Quickshell/Services/Pipewire/quickshell-service-pipewire.qmltypes:517-575;
+src/services/pipewire/peak.cpp:184-196,313-320,365-407; owner check V-m5]
+Real stream names, capture cleanup, CPU cost and Bluetooth profile behavior
+remain owner checks. A profile switch would require a Bluetooth-source exclusion
+in a follow-up, not an unverified claim of compatibility.
+
 The installed `omarchy-launch-audio` alias forwards arguments through `launch-audio`.
 A fresh microphone Mixer opens wiremix on Recording; output opens its default
 view. If wiremix is already open, the existing focus helper keeps its current tab.

@@ -50,6 +50,15 @@ class PopupAnimationTests(unittest.TestCase):
                 for path in PANEL.iterdir():
                     if path.suffix in {".qml", ".js"} and path.name != "shell.qml":
                         shutil.copy2(path, root / path.name)
+                # Synthetic audio nodes cannot load the native capture monitor.
+                (root / "InputLevelMonitor.qml").write_text('''import QtQuick
+QtObject {
+    property var node: null
+    property bool enabled: false
+    readonly property bool known: false
+    readonly property real level: 0
+}
+''')
             for name in ("PanelPopover.qml", "ConnectivityPopover.qml"):
                 source = (PANEL / name).read_text()
                 # Lifecycle uses an Item host and real Regions. Raster coverage

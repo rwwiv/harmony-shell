@@ -16,6 +16,8 @@ Rectangle {
     property real centerPitch: 0
     property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     property var streamRows: []
+    property real inputLevel: 0
+    property bool inputLevelKnown: false
     property var dictationController: null
     property string streamError: ""
     signal streamVolumeRequested(int streamId, real volume)
@@ -27,6 +29,8 @@ Rectangle {
         iconProfile: root.iconProfile
         iconFontFamily: root.iconFontFamily
         microphone: root.microphone
+        inputLevel: root.inputLevel
+        inputLevelKnown: root.inputLevelKnown
         dictationController: root.dictationController
         available: root.available
         hasDefaultDevice: root.node !== null

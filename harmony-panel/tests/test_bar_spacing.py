@@ -18,6 +18,7 @@ import Quickshell.Io
 import "." as Panel
 import "."
 import "components/PanelStyle.js" as Style
+import "InputLevel.js" as InputLevel
 import "assets/icons" as Icons
 Scope {
     id: root
@@ -157,10 +158,19 @@ def render_panel(root, setup="", width=800):
     config = root / "qml"
     config.mkdir()
     for path in panel.iterdir():
-        if path.name != "shell.qml" and (
+        if path.name not in ("shell.qml", "InputLevelMonitor.qml") and (
             path.suffix in (".qml", ".js") or path.name in ("components", "assets")
         ):
             (config / path.name).symlink_to(path)
+    # Synthetic JS audio nodes must never instantiate a native capture monitor.
+    (config / "InputLevelMonitor.qml").write_text('''import QtQuick
+QtObject {
+    property var node: null
+    property bool enabled: false
+    readonly property bool known: false
+    readonly property real level: 0
+}
+''')
     (config / "shell.qml").write_text(source)
     runtime = root / "runtime"
     runtime.mkdir(mode=0o700)

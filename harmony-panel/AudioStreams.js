@@ -6,6 +6,8 @@ function streams(nodes, streamType) {
 function rows(nodes, streamType) {
     const result = streams(nodes, streamType).filter(node => node.ready && node.audio).map(node => {
         const properties = node.properties || {};
+        if (node.name === "quickshell-peak-monitor" || properties["node.name"] === "quickshell-peak-monitor" || properties["application.name"] === "Quickshell Peak Detect")
+            return null;
         const name = properties["application.name"] || node.description || node.name || "Application";
         const media = properties["media.name"] || "";
         return {
@@ -17,7 +19,7 @@ function rows(nodes, streamType) {
             // array model on feedback and destroys the slider being manipulated.
             node: node
         };
-    });
+    }).filter(row => row !== null);
     // Keep separate streams, including same-app streams, independently controllable.
     const labels = result.map(row => row.label);
     for (const row of result) {
