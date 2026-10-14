@@ -11,6 +11,8 @@ Controls.Control {
     id: root
     property string harmonySymbol: Icons.IconStyle.heavy ? "dela" : "mochiy"
     property var dndEnabled: null
+    property bool dndOwnChange: false
+    property bool idleOwnChange: false
     property var inhibited: null
     property bool dndBusy: false
     property bool idleBusy: false
@@ -131,6 +133,7 @@ Controls.Control {
                     text: "Do not disturb"
                     modeEnabled: root.dndEnabled
                     busy: root.dndBusy
+                    ownChange: root.dndOwnChange
                     onClicked: root.dndToggleRequested()
                     iconComponent: DndIcon {
                         dndEnabled: root.dndEnabled
@@ -147,8 +150,13 @@ Controls.Control {
                     text: "Keep awake"
                     modeEnabled: root.inhibited
                     busy: root.idleBusy
+                    ownChange: root.idleOwnChange
                     Accessible.description: statusText + ". Keep awake inhibits idle actions that honor Wayland inhibitors. Manual suspend remains available."
-                    onClicked: root.idleToggleRequested()
+                    onClicked: {
+                        root.idleOwnChange = true;
+                        root.idleToggleRequested();
+                        root.idleOwnChange = false;
+                    }
                     iconComponent: IdleIcon {
                         inhibited: root.inhibited
                         animationsEnabled: root.animationsEnabled

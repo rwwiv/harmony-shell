@@ -173,10 +173,13 @@ TestCase {
     function test_toggle_disable_and_unknown_finish_in_flight_state_and_pointer() {
         const tile = createTemporaryObject(tileFactory, testCase);
         verify(waitForRendering(tile));
+        tile.ownChange = true;
         tile.modeEnabled = true;
+        tile.ownChange = false;
         tryVerify(() => tile.stateAmount > 0 && tile.stateAmount < 1);
         tile.busy = true;
-        compare(tile.stateAmount, 1);
+        verify(tile.enabled);
+        verify(tile.stateAmount > 0 && tile.stateAmount < 1);
         tile.modeEnabled = null;
         compare(tile.stateAmount, 0);
         tile.busy = false;

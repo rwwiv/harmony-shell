@@ -9,6 +9,8 @@ PopupActionRow {
     id: root
     property var modeEnabled: null
     property bool busy: false
+    property bool ownChange: false
+    readonly property bool travelEnabled: motionReady && animationsEnabled && enabled && modeEnabled !== null
     property Component iconComponent
     // Split controls share readback, base tone and one animation clock.
     property ControlsTile stateSource: null
@@ -24,24 +26,39 @@ PopupActionRow {
     readonly property bool inverted: modeEnabled === true
     readonly property color inactiveForeground: PopupStyle.foreground
     readonly property color activeForeground: usesAccent ? PopupStyle.palette.accent.foreground : accentEnabled ? PopupStyle.palette.surface.color : Style.surface
-    property real stateAmount: stateSource ? stateSource.stateAmount : inverted ? 1 : 0
-    Behavior on stateAmount {
-        enabled: !root.stateSource && root.motionReady && root.animationsEnabled && root.enabled && root.modeEnabled !== null
-        onEnabledChanged: if (!enabled) {
-            stateFade.complete();
-            root.stateAmount = Qt.binding(() => root.stateSource ? root.stateSource.stateAmount : root.inverted ? 1 : 0);
-        }
-        NumberAnimation {
-            id: stateFade
-            duration: Style.stateMotionDuration
-            easing.type: Easing.OutCubic
+    property real stateAmount: stateSource ? stateSource.stateAmount : 0
+    function updateState() {
+        if (stateSource)
+            return;
+        // Ownership is sampled for this value event only. Clearing the latch
+        // must not finish a blend; an unrelated observation stops it and jumps.
+        stateFade.stop();
+        if (ownChange && travelEnabled) {
+            stateFade.from = stateAmount;
+            stateFade.to = modeEnabled === true ? 1 : 0;
+            stateFade.start();
+        } else {
+            stateAmount = modeEnabled === true ? 1 : 0;
         }
     }
+    onModeEnabledChanged: updateState()
+    onTravelEnabledChanged: if (!travelEnabled && !stateSource) {
+        stateFade.stop();
+        stateAmount = modeEnabled === true ? 1 : 0;
+    }
+    Component.onCompleted: updateState()
+    NumberAnimation {
+        id: stateFade
+        target: root
+        property: "stateAmount"
+        duration: Style.stateMotionDuration
+        easing.type: Easing.OutCubic
+    }
     readonly property color foregroundColor: Colors.mix(inactiveForeground, activeForeground, stateAmount)
-    readonly property string statusText: busy ? "Changing…" : modeEnabled === null ? "Unavailable" : modeEnabled ? "On" : "Off"
-    implicitHeight: 48
+    readonly property string statusText: modeEnabled === null ? "Unknown" : modeEnabled ? "On" : "Off"
+    implicitHeight: contentItem.implicitHeight + 2 * Style.compactSpacing
     horizontalPadding: Style.compactSpacing
-    enabled: modeEnabled !== null && !busy
+    enabled: modeEnabled !== null
     Accessible.checkable: true
     Accessible.checked: inverted
     Accessible.description: statusText
@@ -80,13 +97,12 @@ PopupActionRow {
         }
     }
     contentItem: Item {
-        implicitHeight: 24
+        implicitHeight: Math.max(root.iconSize, label.implicitHeight) + Style.smallSpacing + stateWord.implicitHeight
         Item {
             id: icon
             objectName: "toggleIcon"
             width: root.iconSize
             height: root.iconSize
-            anchors.verticalCenter: parent.verticalCenter
             Loader {
                 readonly property Item loadedIcon: item as Item
                 anchors.centerIn: parent
@@ -95,15 +111,26 @@ PopupActionRow {
             }
         }
         Controls.Label {
+            id: label
             objectName: "toggleLabel"
             x: icon.width + root.iconSpacing
             width: parent.width - x
-            anchors.verticalCenter: parent.verticalCenter
+            y: (Math.max(root.iconSize, implicitHeight) - implicitHeight) / 2
             text: root.text
             textFormat: Text.PlainText
             font.pixelSize: root.textSize
             color: root.foregroundColor
             elide: Text.ElideRight
+        }
+        Controls.Label {
+            id: stateWord
+            objectName: "toggleStateWord"
+            y: Math.max(root.iconSize, label.implicitHeight) + Style.smallSpacing
+            width: parent.width
+            text: root.statusText
+            textFormat: Text.PlainText
+            font.pixelSize: Style.secondarySize
+            color: root.foregroundColor
         }
     }
 }

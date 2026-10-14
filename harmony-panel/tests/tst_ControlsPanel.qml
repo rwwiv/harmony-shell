@@ -3,6 +3,7 @@ import QtTest
 import ".."
 import "../components"
 import "../components/PopupPalette.js" as Palette
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: testCase
@@ -55,7 +56,7 @@ TestCase {
         wait(0);
         equalPaint(tile);
         tile.modeEnabled = true;
-        tryVerify(() => tile.mainButton.stateAmount > 0 && tile.mainButton.stateAmount < 1);
+        compare(tile.mainButton.stateAmount, 1);
         equalPaint(tile);
         const palette = Palette.defaults();
         palette.button.normal = "#24445c";
@@ -130,7 +131,7 @@ TestCase {
                 const main = tile.mainButton || tile;
                 const label = findChild(main, "toggleLabel");
                 compare(tile.width, (width - 8) / 2);
-                compare(tile.height, 48);
+                compare(tile.height, tile.mainButton ? 48 : tile.contentItem.implicitHeight + 2 * Style.compactSpacing);
                 verify(label.width >= label.implicitWidth, name + ": " + label.width + " < " + label.implicitWidth);
                 compare(main.cornerRadius, 4);
                 if (tile.detailsButton) {

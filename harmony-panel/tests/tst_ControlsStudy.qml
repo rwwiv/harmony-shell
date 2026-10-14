@@ -5,6 +5,7 @@ import "../CaptureRules.js" as CaptureRules
 import "../CaptureGlyphs.js" as CaptureGlyphs
 import QtQuick
 import QtTest
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: testCase
@@ -27,7 +28,7 @@ TestCase {
             const tile = findChild(menu, name);
             const label = findChild(tile, "toggleLabel");
             compare(tile.width, 160);
-            compare(tile.height, 44);
+            compare(tile.height, tile.contentItem.implicitHeight + 2 * Style.compactSpacing);
             compare(tile.cornerRadius, 6);
             compare(label.font.pixelSize, 15);
             verify(label.width >= label.implicitWidth);
@@ -57,10 +58,10 @@ TestCase {
         PopupStyle.palette = Object.assign({}, palette);
         compare(tile.activeFill, PopupStyle.foreground);
         menu.dndBusy = true;
-        verify(!tile.enabled);
+        verify(tile.enabled);
         compare(tile.inverted, true);
         mouseClick(tile);
-        compare(modeSpy.count, 1);
+        compare(modeSpy.count, 2);
         menu.cornerScale = 0;
         compare(tile.cornerRadius, 0);
     }

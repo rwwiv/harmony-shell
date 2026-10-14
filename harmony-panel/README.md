@@ -640,13 +640,15 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   and the application tray, plus connectivity with `panel.studyLayout: false`.
 - With `panel.studyLayout: false`, Controls opens **Quick settings** with
   **Bluetooth** and **Tailscale** split tiles first,
-  then **Do not disturb** and **Keep awake**. Each 48px tile uses proportional
-  artwork and a single-line label. Connectivity icons use 20px slots to leave
-  40px details targets; standalone toggles keep 24px slots. Confirmed enabled tiles invert,
-  including their details side, with one shared state-transition clock;
-    the header and bar share selectable font-independent 和 outlines. Unknown readings and pending DND actions disable their button;
-  errors appear below only when needed. Accessible state describes On, Off, or
-  unavailable without a redundant visible status line. Keep awake inhibits idle
+  then **Do not disturb** and **Keep awake**. Connectivity uses proportional
+  artwork and 20px icon slots with 40px details targets. Mode tiles use two
+  content-sized lines: icon/label, then On, Off or Unknown. Mode presses show the
+  latest intent while busy; another press inverts that shown value, not stale
+  readback. Unknown alone refuses mode presses. Your changes blend and failures
+  blend back; external observations jump. The header and bar share selectable
+  font-independent 和 outlines; the DND corner dot stays confirmed, not optimistic.
+  Errors appear below only when needed, naming the failed mode request.
+  Keep awake shows its API value with nothing to confirm and inhibits idle
   actions that honor Wayland inhibitors, not manual suspend. Controls supports
   whole-button pointer, keyboard, and accessible activation.
   Connectivity chevrons have independent hover/focus targets and remain enabled
@@ -659,7 +661,7 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
    Bluetooth main toggles one unambiguous, ready adapter. Tailscale main connects
    or disconnects a confirmed, configured profile. Unavailable main buttons stay
    disabled with an accessible reason; they never fall back to opening details.
-  Pending actions disable repeats and show a fixed-size progress mark; confirmed
+   Pending connectivity actions disable repeats and show a fixed-size progress mark; confirmed
    selection stays authoritative. Errors appear below the tiles; routine connection
      transitions stay on the tiles and in details. Tailscale health warnings appear
     below the connection status in details, separately from action errors.
@@ -1127,6 +1129,9 @@ Controls keeps the two-column layout and tray. Connectivity details inherit the
 main segment's active/inactive fill and foreground, including pending/unavailable
 base styling, while pointer feedback and actions remain independent. The popup
 uses 8px corners, tiles 4px, and the 18px title retains the 40px 和 artwork.
+Its mode tiles stay live during pending writes, display On/Off/Unknown under their
+icon/label row, and keep only the latest queued intent. A second press can retarget
+an ongoing blend; background observation changes never animate as your press.
 
 Controls shows "Recording", not elapsed time, with Stop only while recording is
 confirmed active. Unknown recording state blocks Record with its reason in the

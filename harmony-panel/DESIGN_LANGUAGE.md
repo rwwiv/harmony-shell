@@ -364,7 +364,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* tray app menus may contain check and radio state, because
   Harmony owns only their container.
 
-### 7. A closed state vocabulary `partial: C4.2a, C4.5b, C4.11g, C4.15`
+### 7. A closed state vocabulary `partial: C4.2a, C4.11g, C4.15`
 
 The UI presents useful state, not a backend health report (`native`). Routine
 observations stay quiet: no loading prose, dimming, flicker or layout shifts.
@@ -403,7 +403,7 @@ invent guarantees the API does not give.
   the chosen row's line reads "Joining…". It becomes Disconnect only once the
   device is connected.
 
-**Value** `partial: C4.2a, C4.5b, C4.11g`
+**Value** `partial: C4.2a, C4.11g`
 
 - *Rule:* a control shows confirmed state, including Off, and is never dimmed
   except in the unavailable form. The one exception is a two-state control you
@@ -1078,7 +1078,7 @@ invent guarantees the API does not give.
   runs. That is action safety owned by the handoff, not motion: nothing
   animates during it, and the opt-out never shortens it.
 
-### M2. Readings jump; your own two-state changes move their indicator `partial: C4.2a, C4.5b, C4.11g`
+### M2. Readings jump; your own two-state changes move their indicator `partial: C4.2a, C4.11g`
 
 - *Rule:*
   - **Readings jump:** a level, value, slider position, readout, count, text,
@@ -1894,7 +1894,7 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `partial: C4.5b, C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
+**Controls** `partial: C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
 Keep awake shows your requested value, with nothing to confirm. Failures and

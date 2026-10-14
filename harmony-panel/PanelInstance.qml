@@ -336,6 +336,8 @@ Scope {
                 bluetoothActionError: root.services.bluetoothActions.errorText
                 inhibited: root.services.idleState.enabled
                 dndEnabled: root.services.dndState.enabled
+                dndShown: root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown
+                dndOwnChange: root.services.dndState.ownChange === true
                 idleBusy: root.services.idleState.actionBusy
                 dndBusy: root.services.dndState.actionBusy
                 idleError: root.services.idleState.errorText

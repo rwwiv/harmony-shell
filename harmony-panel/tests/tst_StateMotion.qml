@@ -72,7 +72,11 @@ Rectangle {
             verify(waitForRendering(control));
             const width = control.width;
             const off = grabImage(control);
+            if (data.tag === "tile" || data.tag === "header")
+                control.ownChange = true;
             control[data.state] = true;
+            if (data.tag === "tile" || data.tag === "header")
+                control.ownChange = false;
             compare(control[data.state], true);
             compare(control[data.amount], 0);
             wait(35);
@@ -83,10 +87,14 @@ Rectangle {
             verify(!middle.equals(off));
             verify(!middle.equals(on));
             compare(control.width, width);
+            if (data.tag === "tile" || data.tag === "header")
+                control.ownChange = true;
             control[data.state] = false;
             wait(30);
             verify(control[data.amount] > 0 && control[data.amount] < 1);
             control[data.state] = true;
+            if (data.tag === "tile" || data.tag === "header")
+                control.ownChange = false;
             tryCompare(control, data.amount, 1);
             control.animationsEnabled = false;
             control[data.state] = false;

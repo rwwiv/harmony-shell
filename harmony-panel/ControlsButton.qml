@@ -8,6 +8,8 @@ ModuleButton {
     id: root
     property string harmonySymbol: Icons.IconStyle.heavy ? "dela" : "mochiy"
     property var dndEnabled: null
+    property var dndShown: dndEnabled
+    property bool dndOwnChange: false
     property var inhibited: null
     property bool dndBusy: false
     property bool idleBusy: false
@@ -54,7 +56,8 @@ ModuleButton {
         ControlsMenu {
             trayItems: root.trayItems
             trayMenuSourceComponent: root.trayMenuSourceComponent
-            dndEnabled: root.dndEnabled
+            dndEnabled: root.dndShown
+            dndOwnChange: root.dndOwnChange
             inhibited: root.inhibited
             dndBusy: root.dndBusy
             idleBusy: root.idleBusy
@@ -78,7 +81,8 @@ ModuleButton {
             bluetoothController: root.bluetoothController
             vpnController: root.vpnController
             bluetoothActionError: root.bluetoothActionError
-            dndEnabled: root.dndEnabled
+            dndEnabled: root.dndShown
+            dndOwnChange: root.dndOwnChange
             inhibited: root.inhibited
             dndBusy: root.dndBusy
             idleBusy: root.idleBusy

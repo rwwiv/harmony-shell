@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import ".."
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: testCase
@@ -38,7 +39,7 @@ TestCase {
         dndSpy.clear();
         idleSpy.clear();
         verify(!dnd.enabled && !idle.enabled);
-        compare(dnd.statusText, "Unavailable");
+        compare(dnd.statusText, "Unknown");
         menu.dndEnabled = false;
         menu.inhibited = true;
         verify(!dnd.inverted && idle.inverted);
@@ -49,14 +50,14 @@ TestCase {
         compare(menu.dndEnabled, false);
         compare(menu.inhibited, true);
         menu.dndBusy = true;
-        compare(dnd.statusText, "Changing…");
-        verify(!dnd.enabled && idle.enabled);
+        compare(dnd.statusText, "Off");
+        verify(dnd.enabled && idle.enabled);
         mouseClick(dnd);
-        compare(dndSpy.count, 1);
+        compare(dndSpy.count, 2);
         menu.dndBusy = false;
         dnd.forceActiveFocus();
         keyClick(Qt.Key_Space);
-        compare(dndSpy.count, 2);
+        compare(dndSpy.count, 3);
         menu.dndError = "Action failed";
         verify(findChild(menu, "dndError").text.indexOf("Action failed") !== -1);
         menu.idleError = "Read failed";
@@ -80,7 +81,7 @@ TestCase {
                 compare(button.height, 28);
                 compare(menu.implicitHeight, height);
                 compare(tile.width, (menu.width - 8) / 2);
-                compare(tile.height, 48);
+                compare(tile.height, tile.contentItem.implicitHeight + 2 * Style.compactSpacing);
                 verify(button.hint.indexOf("Do not disturb") !== -1);
                 verify(button.hint.indexOf("Keep awake") !== -1);
             }
@@ -172,12 +173,13 @@ TestCase {
         for (const name of ["dndToggle", "idleToggle"]) {
             const row = findChild(menu, name);
             const label = findChild(row, "toggleLabel");
-            const status = findChild(row, "toggleStatus");
+            const status = findChild(row, "toggleStateWord");
             const icon = findChild(row, "toggleIcon");
             compare(row.width, 148);
-            compare(row.height, 48);
+            compare(row.height, row.contentItem.implicitHeight + 2 * Style.compactSpacing);
             verify(label.width >= label.implicitWidth, "Label fits: " + name);
-            compare(status, null);
+            compare(status.text, data.value === null ? "Unknown" : data.value ? "On" : "Off");
+            verify(status.y >= Math.max(icon.height, label.height) + Style.smallSpacing);
             verify(label.x >= icon.x + icon.width + 8);
             verify(label.x + label.width <= row.contentItem.width);
             for (const item of [icon, label]) {
@@ -186,7 +188,7 @@ TestCase {
             }
             compare(row.Accessible.checked, data.value === true);
             verify(row.Accessible.checkable);
-            compare(row.enabled, data.value !== null && !data.busy);
+            compare(row.enabled, data.value !== null);
             compare(row.foregroundColor.toString(), data.value === true ? "#1c1917" : "#d1d4d1");
         }
         const dnd = findChild(menu, "dndToggle");
@@ -246,12 +248,12 @@ TestCase {
         compare(idleSpy.count, 1);
         menu.idleBusy = true;
         mouseClick(idle);
-        compare(idleSpy.count, 1);
+        compare(idleSpy.count, 2);
         compare(idle.inverted, true);
         menu.idleBusy = false;
         menu.inhibited = null;
         mouseClick(idle);
-        compare(idleSpy.count, 1);
+        compare(idleSpy.count, 2);
     }
     function test_readback_preserves_confirmed_state_without_actions() {
         const menu = createTemporaryObject(menuComponent, testCase, {

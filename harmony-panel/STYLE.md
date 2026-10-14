@@ -130,7 +130,12 @@ without pending/readback state. Unknown uses the question-mark BatteryIcon case.
 There is no Details disclosure or invented property. Profile availability and
 requests stay native; shared selector keyboard handling owns the dropdown.
 
-Controls retains two columns of 48px tiles and its tray. Bluetooth/VPN details
+Controls retains two columns and its tray. Mode tiles size to two content lines,
+icon/label then On/Off/Unknown. Pending writes do not disable mode presses; the
+latest intent owns shown state. Only your own changes and failure rollback blend,
+including mid-blend retargeting; observation flips jump. Keep awake stays the
+native no-confirmation case, and the DND corner dot keeps confirmed state.
+Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
 and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback
 and dispatch; details remains available when the main action is busy or unavailable.

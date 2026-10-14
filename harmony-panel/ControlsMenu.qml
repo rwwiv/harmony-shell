@@ -10,6 +10,8 @@ Controls.Control {
     property var dndEnabled: null
     property var inhibited: null
     property bool dndBusy: false
+    property bool dndOwnChange: false
+    property bool idleOwnChange: false
     property bool idleBusy: false
     property string dndError: ""
     property string idleError: ""
@@ -64,7 +66,6 @@ Controls.Control {
                 id: dnd
                 objectName: "dndToggle"
                 width: (parent.width - parent.spacing) / 2
-                implicitHeight: Style.popupModeHeight
                 cornerRadius: Style.popupPrimaryRadius * root.cornerScale
                 accentEnabled: true
                 textSize: Style.primarySize
@@ -73,6 +74,7 @@ Controls.Control {
                 text: "Do not disturb"
                 modeEnabled: root.dndEnabled
                 busy: root.dndBusy
+                ownChange: root.dndOwnChange
                 onClicked: root.dndToggleRequested()
                 iconComponent: DndIcon {
                     dndEnabled: root.dndEnabled
@@ -84,7 +86,6 @@ Controls.Control {
                 id: idle
                 objectName: "idleToggle"
                 width: (parent.width - parent.spacing) / 2
-                implicitHeight: Style.popupModeHeight
                 cornerRadius: Style.popupPrimaryRadius * root.cornerScale
                 accentEnabled: true
                 textSize: Style.primarySize
@@ -93,8 +94,13 @@ Controls.Control {
                 text: "Keep awake"
                 modeEnabled: root.inhibited
                 busy: root.idleBusy
+                ownChange: root.idleOwnChange
                 Accessible.description: statusText + ". Inhibits idle actions that honor Wayland inhibitors; manual suspend remains available."
-                onClicked: root.idleToggleRequested()
+                onClicked: {
+                    root.idleOwnChange = true;
+                    root.idleToggleRequested();
+                    root.idleOwnChange = false;
+                }
                 iconComponent: IdleIcon {
                     inhibited: root.inhibited
                     animationsEnabled: root.animationsEnabled
