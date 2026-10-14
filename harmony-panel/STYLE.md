@@ -149,6 +149,12 @@ icon/label then On/Off/Unknown. Pending writes do not disable mode presses; the
 latest intent owns shown state. Only your own changes and failure rollback blend,
 including mid-blend retargeting; observation flips jump. Keep awake stays the
 native no-confirmation case, and the DND corner dot keeps confirmed state.
+
+Tray art stays 20px in the rollback grid. The future popover's shared
+`trayArtSize` token is 16px; menu icons keep TrayItemIcon's implicit 12px size.
+TrayItemIcon requests its logical image size, leaving provider DPR scaling to
+Qt, with PreserveAspectFit, smooth sampling and mipmaps for the final GPU scale.
+
 Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
 and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback

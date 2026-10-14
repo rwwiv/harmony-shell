@@ -332,6 +332,10 @@ unit_command() {
             else
                 UNIT_CMD=("${QML_ENV[@]}")
             fi
+            if [[ $rel == harmony-panel/tests/tst_TrayItemIcon.qml ]]; then
+                # This fixture checks the logical-DPR contract in its QML source.
+                UNIT_CMD+=(QML_XHR_ALLOW_FILE_READ=1)
+            fi
             UNIT_CMD+=("$QT_BIN/qmltestrunner" -input "tests/$base")
             ;;
         py-panel | py-dmenu)

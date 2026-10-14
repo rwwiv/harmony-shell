@@ -640,6 +640,12 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   optical bounds. The clock stays screen-centered and hides on collision with either
   side group; Controls remains available. Control Center owns DND, idle inhibition,
   and the application tray, plus connectivity with `panel.studyLayout: false`.
+  TrayItemIcon keeps its 12px implicit menu size and the existing grid keeps 20px
+  art. The future popover uses the shared 16px `trayArtSize` token. Image requests
+  use logical dimensions; Qt applies provider DPR scaling. PreserveAspectFit,
+  smooth sampling and mipmaps retain aspect and improve final downscaling.
+  The TrayItemIcon source-contract fixture needs `QML_XHR_ALLOW_FILE_READ=1`;
+  the per-file runner enables it only for that fixture, never for the panel.
 - With `panel.studyLayout: false`, Controls opens **Quick settings** with
   **Bluetooth** and **Tailscale** split tiles first,
   then **Do not disturb** and **Keep awake**. Connectivity uses proportional

@@ -18,6 +18,8 @@ Item {
         sourceSize.width: width
         sourceSize.height: height
         fillMode: Image.PreserveAspectFit
+        smooth: true
+        mipmap: true
         visible: !root.fallback
     }
 

@@ -1641,7 +1641,7 @@ the light thumb and the neutral track palette; legacy square roles, launcher
 and OSD silhouettes, icon contours and semantic dots stay separate.
 
 The tray popover's sizes derive from one art size, `trayArtSize` 16, the bar's
-glyph box (`pending: C4.5d0`): the tile or station is the art plus 4 a side
+glyph box: the tile or station is the art plus 4 a side
 (24, `trayTileSize`), the cell the tile plus 8 (32, `trayCellPitch`) and the
 frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 `trayTileShade` 1.25, `trayTileHoverTint` 0.06, `trayDotOffset` 1 and
@@ -1738,7 +1738,7 @@ secondary, failure is the error ink).
 - **A switch that governs a selector's subject** (Tailscale's exit node): one
   consumer, so it stays a recipe.
 - **The empty collection:** rule 7, Empty.
-- **App-owned entries (the tray)** `pending: C4.5d0, C4.5d1, C4.5d2, C4.5d2b`:
+- **App-owned entries (the tray)** `pending: C4.5d1, C4.5d2, C4.5d2b`:
   - *The cell:* each app's entry is a cell holding the app's art and nothing
     else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
     no tint, opacity, filter, shadow or mask in any state. In the tray popover
@@ -1908,7 +1908,7 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `pending: C4.5d0, C4.5d1, C4.5d2, C4.5d2b, C4.5f, C5.12a, C5.12c`.
+**The tray** `pending: C4.5d1, C4.5d2, C4.5d2b, C4.5f, C5.12a, C5.12c`.
 A default-on bar module at the right group's leading end, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click

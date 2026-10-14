@@ -6,6 +6,8 @@ var barIconGap = 22;
 var barIconCenterPitch = 38;
 // Dense Harmony outlines balance adjacent 14px silhouettes; header sizing is separate.
 var barHarmonyInkHeight = 14;
+// The bar's glyph box: every tray app's art draws in it.
+var trayArtSize = 16;
 var barBatteryLabelGap = 6;
 var barCornerGap = 8;
 // Shared inset for both bar groups; the native host stays edge-to-edge.
