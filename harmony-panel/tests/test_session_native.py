@@ -21,7 +21,7 @@ class SessionNativeTests(unittest.TestCase):
             env = self.prepare(root)
             env |= {"QT_QPA_PLATFORM": "wayland", "WAYLAND_DISPLAY": str(Path(runtime) / display)}
             (root / "runtime" / "hypr").symlink_to(Path(runtime) / "hypr")
-            for name in ["SessionSurface.qml", "SessionFrame.qml", "SessionMenu.qml", "SessionIcon.qml", "SessionActionRow.qml"]:
+            for name in ["SessionSurface.qml", "SessionFrame.qml", "SessionMenu.qml", "SessionActionRow.qml", "CustomIcon.qml"]:
                 (root / name).symlink_to(PANEL / name)
             (root / "shell.qml").write_text('''import QtQuick
 import Quickshell

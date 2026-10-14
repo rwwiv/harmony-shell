@@ -14,6 +14,131 @@ TestCase {
         PopupStyle.palette = PopupColors.defaults();
     }
 
+    function test_session_entry_geometry_name_tooltip_and_tab_path() {
+        const recorder = createTemporaryObject(recordingFactory, testCase);
+        const capture = createTemporaryObject(captureFactory, testCase);
+        const menu = createTemporaryObject(menuFactory, testCase, {
+            recordingController: recorder, captureController: capture,
+            dndEnabled: false, inhibited: false
+        });
+        verify(waitForPolish(menu));
+        const row = findChild(menu, "controlsEntryRow");
+        const divider = findChild(menu, "controlsEntrySeparator");
+        const entry = findChild(menu, "sessionEntry");
+        const glyph = findChild(menu, "sessionEntryGlyph");
+        compare(findChild(menu, "controlsTraySeparator"), null);
+        compare(menu.contentItem.children.filter(child => child.visible && child.height === 1).length, 1);
+        compare(row.width, menu.width);
+        compare(divider.width, menu.width);
+        compare(divider.height, 1);
+        verify(divider.y > findChild(menu, "captureCommands").y);
+        compare(row.y, divider.y + divider.height + Style.spacing);
+        compare(row.height, 32);
+        compare(entry.width, 32);
+        compare(entry.height, 32);
+        fuzzyCompare(entry.x + entry.width - entry.inkInsetEnd, row.width, 0.00001);
+        fuzzyCompare(glyph.mapToItem(row, 14.75, 8).x, row.width, 0.00001);
+        compare(glyph.kind, "power");
+        compare(glyph.strokeWidth, 1.5);
+        compare(entry.Accessible.name, "Session");
+        compare(entry.Accessible.description, "Opens a dialog");
+        compare(entry.tooltip.text, "Session");
+        verify(entry.activeFocusOnTab);
+        findChild(menu, "dndToggle").forceActiveFocus(Qt.TabFocusReason);
+        for (const name of ["idleToggle", "captureCommand", "recordCommand", "sessionEntry"]) {
+            keyClick(Qt.Key_Tab);
+            tryCompare(findChild(menu, name), "activeFocus", true);
+        }
+        keyClick(Qt.Key_Backtab);
+        tryCompare(findChild(menu, "recordCommand"), "activeFocus", true);
+        // The retained tray has no decorative separator and does not move the entry off the tail.
+        menu.trayItems = [{id: "fixture", title: "Fixture", icon: "", status: 0}];
+        verify(waitForPolish(menu));
+        verify(divider.y >= findChild(menu, "controlsTrayGrid").y + findChild(menu, "controlsTrayGrid").height);
+        compare(row.y + row.height, menu.implicitHeight);
+        compare(menu.contentItem.children.filter(child => child.visible && child.height === 1).length, 1);
+    }
+
+    function test_session_tab_path_retains_tray_keyboard_activation_data() {
+        const rows = [];
+        for (const active of [false, true, null]) {
+            for (const populated of [false, true])
+                rows.push({tag: String(active) + "/" + (populated ? "tray" : "empty"), active: active, populated: populated});
+        }
+        return rows;
+    }
+
+    function test_session_tab_path_retains_tray_keyboard_activation(data) {
+        const recorder = createTemporaryObject(recordingFactory, testCase, {active: data.active});
+        const capture = createTemporaryObject(captureFactory, testCase);
+        const app = createTemporaryObject(trayAppFactory, testCase);
+        const menu = createTemporaryObject(menuFactory, testCase, {
+            recordingController: recorder, captureController: capture,
+            dndEnabled: false, inhibited: false, trayItems: data.populated ? [app] : []
+        });
+        verify(waitForPolish(menu));
+        sessionSpy.target = menu;
+        sessionSpy.clear();
+        captureSpy.target = menu;
+        captureSpy.clear();
+        const path = ["dndToggle", "idleToggle"];
+        if (data.active === true) {
+            path.push("stopRecordingCommand");
+        } else {
+            path.push("captureCommand");
+            if (data.active === false)
+                path.push("recordCommand");
+            else
+                verify(!findChild(menu, "recordCommand").enabled);
+        }
+        if (data.populated)
+            path.push("trayGridApp-0");
+        path.push("sessionEntry");
+        findChild(menu, path[0]).forceActiveFocus(Qt.TabFocusReason);
+        for (const name of path.slice(1)) {
+            keyClick(Qt.Key_Tab);
+            const target = findChild(menu, name);
+            tryCompare(target, "activeFocus", true, 500, path.join(" → "));
+            if (name === "trayGridApp-0") {
+                keyClick(Qt.Key_Return);
+                compare(app.activations, 1, "Tab reaches the retained tray and Enter activates its fake app once");
+                compare(sessionSpy.count, 0);
+            }
+        }
+        for (const name of path.slice(0, -1).reverse()) {
+            keyClick(Qt.Key_Backtab);
+            tryCompare(findChild(menu, name), "activeFocus", true, 500, "Reverse: " + path.join(" ← "));
+        }
+        keyClick(Qt.Key_Backtab);
+        tryCompare(findChild(menu, "sessionEntry"), "activeFocus", true);
+        keyClick(Qt.Key_Tab);
+        tryCompare(findChild(menu, "dndToggle"), "activeFocus", true);
+        compare(app.activations, data.populated ? 1 : 0);
+        compare(captureSpy.count, 0);
+        compare(recorder.stops, 0);
+        compare(sessionSpy.count, 0);
+    }
+
+    function test_session_entry_forwards_once_without_arming_a_command() {
+        const button = createTemporaryObject(buttonFactory, testCase, {desktopStudyEnabled: true});
+        const menu = button.menuComponent.createObject(testCase);
+        verify(menu);
+        sessionSpy.target = button;
+        sessionSpy.clear();
+        const entry = findChild(menu, "sessionEntry");
+        entry.forceActiveFocus(Qt.TabFocusReason);
+        keyPress(Qt.Key_Return);
+        compare(sessionSpy.count, 1);
+        keyRelease(Qt.Key_Return);
+        compare(sessionSpy.count, 1);
+        entry.forceActiveFocus(Qt.TabFocusReason);
+        keyPress(Qt.Key_Space);
+        compare(sessionSpy.count, 1);
+        keyRelease(Qt.Key_Space);
+        compare(sessionSpy.count, 2);
+        menu.destroy();
+    }
+
     function test_headerless_geometry_mode_readback_busy_and_accent() {
         const neutralPalette = JSON.parse(JSON.stringify(PopupColors.defaults()));
         neutralPalette.accent.enabled = false;
@@ -269,6 +394,23 @@ TestCase {
     }
 
     Component {
+        id: trayAppFactory
+
+        QtObject {
+            property string id: "fixture"
+            property string title: "Fixture"
+            property string icon: ""
+            property int status: 0
+            property bool onlyMenu: false
+            property int activations: 0
+
+            function activate() {
+                activations++;
+            }
+        }
+    }
+
+    Component {
         id: recordingFactory
 
         QtObject {
@@ -292,6 +434,11 @@ TestCase {
             property bool launchPending: false
             property string errorText: ""
         }
+    }
+
+    SignalSpy {
+        id: sessionSpy
+        signalName: "sessionRequested"
     }
 
     SignalSpy {

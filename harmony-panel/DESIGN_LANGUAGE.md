@@ -128,7 +128,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* Bluetooth's power governs the whole surface, so its switch
   and phrase stay in the header.
 
-### 2. Place by kind, then frequency `partial: C4.5c, C5.4`
+### 2. Place by kind, then frequency `partial: C5.4`
 
 - *Rule:*
   - Direct at rest: what the surface is opened to change, each subject's
@@ -191,7 +191,7 @@ on the bar's glyphs (`pending: C5.13`).
   are peers, so each is an ordinary Direct command at the column's full width,
   with no Priority.
 
-### 3a. One glyph per meaning `partial: C4.2n, C4.5c, C5.13`
+### 3a. One glyph per meaning `partial: C4.2n, C5.13`
 
 - *Rule:* when two places depict the same thing (a battery, Wi-Fi's signal, the
   microphone, a mute, Session's power, a state Harmony does not know), they draw
@@ -215,7 +215,7 @@ on the bar's glyphs (`pending: C5.13`).
   shield both stay: the art is the app's and is never redrawn.
 - *Native work:* the unknown "?", drawn four ways today, becomes DndIcon's path
   as CustomIcon kind `"unknown"` in every glyph's unknown form (C5.13); the power
-  glyph becomes one CustomIcon `"power"` path, and SessionIcon.qml goes (C4.5c);
+  glyph uses one CustomIcon `"power"` path, and the unused SessionIcon.qml is removed;
   Controls' Capture and Record take the Capture strip's corners and ring from
   CaptureGlyphs.js. PopupSwitch's "?" is the control's value text and
   stays. Three horizontal dots mean only the waiting mark (M11).
@@ -992,7 +992,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.5c, C4.5f, C4.6c, C4.18a, C4.18b, C5.5, C5.12a`
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.5f, C4.6c, C4.18a, C4.18b, C5.5, C5.12a`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -1894,7 +1894,7 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `partial: C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
+**Controls** `partial: C4.5e, C4.6c, C5.12b`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
 Keep awake shows your requested value, with nothing to confirm. Failures and

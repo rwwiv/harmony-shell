@@ -6,16 +6,19 @@ Item {
     property string kind: "microphone"
     property bool muted: false
     property color color: "#e0e0e0"
+    property real strokeWidth: kind === "microphone" || kind === "unknown" ? 1.25 : 1.5
+    readonly property real box: kind === "unknown" ? 18 : 16
     implicitWidth: 16
     implicitHeight: 16
     Accessible.ignored: true
 
     Shape {
+        objectName: "customIconShape"
         anchors.centerIn: parent
         anchors.verticalCenterOffset: root.kind === "microphone" ? 1 : 0
-        width: 16
-        height: 16
-        scale: Math.min(root.width, root.height) / 16
+        width: root.box
+        height: root.box
+        scale: Math.min(root.width, root.height) / root.box
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: "transparent"
@@ -28,18 +31,19 @@ Item {
             }
         }
         ShapePath {
+            objectName: "customIconStroke"
             strokeColor: root.color
-            strokeWidth: root.kind === "microphone" ? 1.25 : 1.5
+            strokeWidth: root.strokeWidth
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             fillColor: "transparent"
             PathSvg {
-                path: root.kind === "microphone" ? "M 4,8.5 A 4,3.5 0 0 0 12,8.5 M 8,12 V 14 M 6,14 H 10" : root.kind === "up" ? "M 3.5,10 L 8,5.5 L 12.5,10" : root.kind === "down" ? "M 3.5,6 L 8,10.5 L 12.5,6" : root.kind === "left" ? "M 10,3.5 L 5.5,8 L 10,12.5" : root.kind === "right" ? "M 6,3.5 L 10.5,8 L 6,12.5" : root.kind === "check" ? "M 3,8 L 6.5,11.5 L 13,5" : root.kind === "search" ? "M 1.7,7.3 A 5.6,5.6 0 1 1 12.9,7.3 A 5.6,5.6 0 1 1 1.7,7.3 Z M 14.3,14.3 L 11.262,11.262" : ""
+                path: root.kind === "microphone" ? "M 4,8.5 A 4,3.5 0 0 0 12,8.5 M 8,12 V 14 M 6,14 H 10" : root.kind === "up" ? "M 3.5,10 L 8,5.5 L 12.5,10" : root.kind === "down" ? "M 3.5,6 L 8,10.5 L 12.5,6" : root.kind === "left" ? "M 10,3.5 L 5.5,8 L 10,12.5" : root.kind === "right" ? "M 6,3.5 L 10.5,8 L 6,12.5" : root.kind === "check" ? "M 3,8 L 6.5,11.5 L 13,5" : root.kind === "search" ? "M 1.7,7.3 A 5.6,5.6 0 1 1 12.9,7.3 A 5.6,5.6 0 1 1 1.7,7.3 Z M 14.3,14.3 L 11.262,11.262" : root.kind === "power" ? "M8 1 V8 M4 3 A6 6 0 1 0 12 3" : root.kind === "unknown" ? "M 6.5,5 C 6.5,1.5 12,1.5 12,5 C 12,7 9,7 9,10 M 9,13.5 L 9,14" : ""
             }
         }
         ShapePath {
             strokeColor: root.kind === "microphone" && root.muted ? root.color : "transparent"
-            strokeWidth: 1.25
+            strokeWidth: root.strokeWidth
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
             startX: 2

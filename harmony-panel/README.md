@@ -413,9 +413,11 @@ bash -n ~/.local/bin/harmony-menu
 bindings. That route now opens a centered native Quickshell session menu on the
 focused monitor (first screen fallback). `harmony-menu session` is an alias.
 There is no session button in the bar. The surface is independent of bar
-visibility and geometry; opening it does not show a hidden bar. Its future UI
-entry point remains undecided. The root menu's System entry uses this same route;
-other root-menu behavior is unchanged.
+visibility and geometry; opening it does not show a hidden bar. Controls provides
+a trailing Session icon after the capture divider. Controls closes on that frame
+and Session opens on the same screen. The icon has its own Tab stop, "Session"
+tooltip/name, and an opens-dialog description. The root menu's System entry uses
+this same route; other root-menu behavior is unchanged.
 
 The default route sends one `session toggle` directly from Bash, without Python
 startup or a preliminary readiness call. The resident checks readiness before

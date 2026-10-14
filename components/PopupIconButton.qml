@@ -11,10 +11,12 @@ PopupDetailCommand {
     property string description: ""
     property bool tooltipSuppressed: false
     property Item tooltipHost: null
-    readonly property real inkInsetEnd: kind === "ellipsis" ? Style.popupEllipsisInkInset : Style.popupChevronInkInset
+    property Component iconComponent: null
+    property real iconInkInsetEnd: 0
+    readonly property real inkInsetEnd: iconComponent ? (width - artwork.width) / 2 + iconInkInsetEnd : kind === "ellipsis" ? Style.popupEllipsisInkInset : Style.popupChevronInkInset
     readonly property real inkInsetStart: inkInsetEnd
     readonly property alias tooltip: tooltip
-    readonly property Item glyphItem: label
+    readonly property Item glyphItem: iconComponent ? artwork.item as Item : label
 
     flat: true
     tier: "quiet"
@@ -30,6 +32,13 @@ PopupDetailCommand {
     text: glyph
     Accessible.name: name
     Accessible.description: description
+    Loader {
+        id: artwork
+        anchors.centerIn: parent
+        active: root.iconComponent !== null
+        sourceComponent: root.iconComponent
+    }
+    label.visible: iconComponent === null
     PopupTooltip {
         id: tooltip
 

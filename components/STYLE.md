@@ -393,6 +393,9 @@ left/right use the shared round-cap outline paths or the selected font profile.
   PopupTooltip shares the accessible name; `tooltipHost` overrides the overlay
   and `tooltipSuppressed` hides it while a menu is open. `inkInsetEnd` and
   `inkInsetStart` expose glyph-to-target clearance (ellipsis 14, chevrons 13).
+  Optional `iconComponent` replaces the text glyph; `iconInkInsetEnd` supplies
+  its internal ink clearance, added to the centered artwork's target clearance.
+  Defaults preserve text-glyph behavior. `glyphItem` exposes the active artwork.
   PopupSwitch exposes 6 for its track. Clusters offset targets by these insets
   to align visible ink, not target bounds, with the content edge.
 - `PopupOverflow`: PopupIconButton with header/row `variant`, `actions` and

@@ -189,9 +189,9 @@ Scope {
             left: true
             right: true
         }
-        margins {
-            left: 0
-        }
+        // Native margins default to zero; avoid a redundant grouped binding.
+        // [native-v0.3.1: quickshell-core.qmltypes:615-622; src/core/types.hpp:72-75;
+        // src/wayland/wlr_layershell/wlr_layershell.hpp:195; owner check unchanged bar placement]
         // qmllint enable uncreatable-type unqualified unresolved-type
         // Opposing anchors constrain the mapped host; this also sizes hidden hosts.
         // Content changes must never resize the native surface, even at endpoints.
@@ -327,6 +327,7 @@ Scope {
                 recordingController: root.services.recordingState || null
                 captureController: root.services.captureState || null
                 onCaptureRequested: mode => root.captureRequested(mode, root.screen)
+                onSessionRequested: root.services.requestSession(root.screen)
                 trayItems: root.services.trayItems || []
                 trayMenuSourceComponent: Component {
                     TrayMenuSource {}

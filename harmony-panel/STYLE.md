@@ -86,6 +86,13 @@ Capture/Record glyphs share the strip's 22px path table and retain a 1.5px strok
 when drawn at command size 16. Mode failures take a full-width, prefixed error
 line. Elsewhere an unavailable timer stays unavailable, not recorder process age.
 
+After capture, one divider introduces the entry row. Session is its trailing
+quiet icon, with power ink on the content edge, its own Tab stop and literal
+tooltip/name. It closes Controls immediately and opens Session on that screen.
+The power path is shared through CustomIcon: default 1.5 at the entry, 1.25 for
+Shut down. Other kinds retain their default weights and native boxes; the unused
+second SessionIcon drawing is removed. Bell and Set reminder arrive separately.
+
 Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`
 and `20261007-build-harmony-task-controls-with-explicit-display-ownership.md`.
 

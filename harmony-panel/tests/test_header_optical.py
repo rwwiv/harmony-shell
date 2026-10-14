@@ -79,7 +79,6 @@ FAMILIES = {
         "IdleIcon { inhibited: STATE }",
         ["true", "false", "null", 'false; inactiveStyle: "slashed"'],
     ),
-    "session": ("Session", 40, "SessionIcon {}", [""]),
 }
 
 

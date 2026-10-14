@@ -73,6 +73,15 @@ Scope {
         captureSurface.open(screen, mode);
         return true;
     }
+    function requestSession(screen) {
+        if (!Quickshell.screens.includes(screen)) {
+            console.warn("harmony-panel: Session handoff skipped, screen unavailable", screen ? screen.name : "");
+            return false;
+        }
+        popovers.dismiss();
+        sessionSurface.open(screen);
+        return true;
+    }
     readonly property alias bluetoothActions: bluetoothActions
     readonly property alias batteryActions: batteryActions
     readonly property alias networkActions: networkActions

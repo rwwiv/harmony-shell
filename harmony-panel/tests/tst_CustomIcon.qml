@@ -18,6 +18,17 @@ Rectangle {
         }
     }
     Component {
+        id: customComponent
+        CustomIcon {}
+    }
+    Component {
+        id: sessionRowComponent
+        SessionActionRow {
+            actionId: "session.shutdown"
+            text: "Shut down"
+        }
+    }
+    Component {
         id: utilityComponent
         UtilityIcon {
             x: 8
@@ -28,6 +39,47 @@ Rectangle {
     TestCase {
         name: "CustomIcon"
         when: windowShown
+
+        function test_shared_stroke_box_and_paths_data() {
+            return ["microphone", "unknown", "up", "down", "left", "right", "check", "search", "power"].map(kind => ({tag: kind, kind: kind}));
+        }
+
+        function test_shared_stroke_box_and_paths(data) {
+            const icon = createTemporaryObject(customComponent, fixture, {kind: data.kind});
+            const expectedBox = data.kind === "unknown" ? 18 : 16;
+            const expectedWeight = ["microphone", "unknown"].includes(data.kind) ? 1.25 : 1.5;
+            const shape = findChild(icon, "customIconShape");
+            const path = findChild(icon, "customIconStroke");
+            compare(icon.strokeWidth, expectedWeight);
+            compare(path.strokeWidth, expectedWeight);
+            compare(icon.box, expectedBox);
+            compare(shape.width, expectedBox);
+            compare(shape.height, expectedBox);
+            fuzzyCompare(shape.scale, 16 / expectedBox, 0.00001);
+            icon.width = 32;
+            icon.height = 24;
+            fuzzyCompare(shape.scale, 24 / expectedBox, 0.00001);
+            icon.strokeWidth = 2;
+            compare(path.strokeWidth, 2);
+            verify(waitForRendering(icon));
+            verify(brightest(grabImage(icon)) > 180, data.kind + " draws native Shape ink");
+        }
+
+        function test_shutdown_uses_shared_power_at_its_existing_weight() {
+            const icon = createTemporaryObject(customComponent, fixture, {kind: "power"});
+            const row = createTemporaryObject(sessionRowComponent, fixture);
+            const power = findChild(row, "sessionPowerGlyph");
+            verify(power.visible);
+            compare(power.kind, "power");
+            compare(power.strokeWidth, 1.25);
+            const path = findChild(power, "customIconStroke");
+            compare(path.pathElements[0].path, "M8 1 V8 M4 3 A6 6 0 1 0 12 3");
+            compare(path.pathElements[0].path, findChild(icon, "customIconStroke").pathElements[0].path);
+            for (const action of ["session.lock", "session.suspend", "session.logout", "session.restart"]){
+                row.actionId = action;
+                verify(!power.visible, action + " keeps its own existing glyph");
+            }
+        }
 
         function brightest(image) {
             let value = 0;

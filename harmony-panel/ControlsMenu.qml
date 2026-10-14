@@ -31,6 +31,7 @@ Controls.Control {
     signal dndToggleRequested
     signal idleToggleRequested
     signal captureRequested(string mode)
+    signal sessionRequested
     signal trayMenuRequested
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
@@ -215,13 +216,6 @@ Controls.Control {
             color: PopupStyle.error
             wrapMode: Text.Wrap
         }
-        Rectangle {
-            objectName: "controlsTraySeparator"
-            visible: tray.visibleItems.length > 0
-            width: parent.width
-            height: 1
-            color: PopupStyle.popupEdge
-        }
         TrayGrid {
             id: tray
             objectName: "controlsTrayGrid"
@@ -233,6 +227,38 @@ Controls.Control {
             cornerScale: root.cornerScale
             animationsEnabled: root.animationsEnabled
             onMenuRequested: root.trayMenuRequested()
+        }
+        Rectangle {
+            objectName: "controlsEntrySeparator"
+            width: parent.width
+            height: 1
+            color: PopupStyle.popupEdge
+        }
+        Item {
+            objectName: "controlsEntryRow"
+            width: parent.width
+            height: session.implicitHeight
+            PopupIconButton {
+                id: session
+                objectName: "sessionEntry"
+                x: parent.width - width + inkInsetEnd
+                name: "Session"
+                description: "Opens a dialog"
+                activeFocusOnTab: true
+                KeyNavigation.tab: dnd
+                animationsEnabled: root.animationsEnabled
+                tooltipHost: root.popupHost
+                iconInkInsetEnd: 1.25
+                iconComponent: CustomIcon {
+                    objectName: "sessionEntryGlyph"
+                    kind: "power"
+                    color: session.textColor
+                }
+                onClicked: {
+                    root.closeDropdown();
+                    root.sessionRequested();
+                }
+            }
         }
     }
 }
