@@ -851,7 +851,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C4.5d2, C5.5, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C5.5, C5.12c`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -923,7 +923,7 @@ invent guarantees the API does not give.
   as an item.
 - *Counterexample:* surfaces with a single group (Battery) need no heading.
 
-### 12. Geometry is owned, not written `partial: C4.5d2`
+### 12. Geometry is owned, not written
 
 - *Rule:*
   - Controls own their paint-to-hit-area offset, so placing one at a content
@@ -1337,7 +1337,7 @@ invent guarantees the API does not give.
 
 ## OSD-family rules
 
-### O1. Membership and material `partial: C4.5d2, C4.5d2b`
+### O1. Membership and material `partial: C4.5d2b`
 
 - *Rule:* a surface is an OSD-family member when it is screen-anchored, does not
   dim the screen, exists for a moment (one event, process, quick decision or
@@ -1359,7 +1359,7 @@ invent guarantees the API does not give.
   (`osdSolid` shaded down, on the bar's contact shadow) or, under
   `appearance.trayBacking` "well", one `osdSolid` well with a station per cell;
   the frame keeps no shadow, glow or halo, and the tiles' contact shadows are
-  the only shadow inside it (`pending: C4.5d2, C4.5d2b`).
+  the only shadow inside it (`pending: C4.5d2b`).
 
 ### O2. The class follows who started it and what comes next `native`
 
@@ -1605,7 +1605,7 @@ engine can generate that contract without a second parser or daemon. See
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, inset 1 in clipped lists, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset`, `focusRingInset` | `native` |
 | Scroll-edge fade | 16px popup ramp (none on a select), 20px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
-| Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `partial: C4.5d2` |
+| Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `native` |
 
 Priority, hover, press and the error ink are provisional until the palette
 pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
@@ -1645,8 +1645,7 @@ glyph box: the tile or station is the art plus 4 a side
 (24, `trayTileSize`), the cell the tile plus 8 (32, `trayCellPitch`) and the
 frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 `trayTileShade` 1.25, `trayTileHoverTint` 0.06, `trayDotOffset` 1 and
-`trayPopoverRadius` 16
-(`pending: C4.5d2`).
+`trayPopoverRadius` 16.
 
 ## Components, recipes and do not build
 
@@ -1738,7 +1737,7 @@ secondary, failure is the error ink).
 - **A switch that governs a selector's subject** (Tailscale's exit node): one
   consumer, so it stays a recipe.
 - **The empty collection:** rule 7, Empty.
-- **App-owned entries (the tray)** `pending: C4.5d2, C4.5d2b`:
+- **App-owned entries (the tray)** `pending: C4.5d2b`:
   - *The cell:* each app's entry is a cell holding the app's art and nothing
     else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
     no tint, opacity, filter, shadow or mask in any state. In the tray popover
@@ -1782,7 +1781,7 @@ secondary, failure is the error ink).
   - *Example:* Slack's cell holds the grey hash with Slack's own badge, and its
     tooltip reads "You have 5 notifications". *Counterexample:* a notification
     card's app art is not a cell: it annotates content the app sent.
-- **Tray menus have no header** `pending: C4.5d2, C4.5d2b`: an app's menu opened
+- **Tray menus have no header** `pending: C4.5d2b`: an app's menu opened
   from its cell has no Harmony header; its first row is the app's first item,
   or "Back · <label>" in a submenu. The cell's tile holds its hover face (the
   well's station its hover edge) while the menu is open, every tray tooltip
@@ -1908,7 +1907,7 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `pending: C4.5d2, C4.5d2b, C4.5f, C5.12a, C5.12c`.
+**The tray** `pending: C4.5d2b, C4.5f, C5.12a, C5.12c`.
 A default-on bar module at the right group's leading end, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click

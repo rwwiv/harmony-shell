@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml ControlsButton.qml ControlsIcon.qml HarmonySymbolIcon.qml ControlsMenu.qml LegacyControlsMenu.qml ControlsTile.qml ConnectivityTile.qml PanelInstance.qml tests/HarmonySymbolPreview.qml tests/ControlsPanelPreview.qml tests/tst_ControlsPanel.qml tests/tst_Controls.qml tests/tst_Connectivity.qml tests/tst_ControlsStudy.qml
+/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml ControlsButton.qml ControlsIcon.qml HarmonySymbolIcon.qml ControlsMenu.qml LegacyControlsMenu.qml ControlsTile.qml ConnectivityTile.qml PanelInstance.qml TrayCell.qml TrayStrip.qml TrayTile.qml tests/HarmonySymbolPreview.qml tests/ControlsPanelPreview.qml tests/tst_ControlsPanel.qml tests/tst_Controls.qml tests/tst_Connectivity.qml tests/tst_ControlsStudy.qml
 for test in ControlsPanel Controls ControlsStudy Connectivity; do
     env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input "tests/tst_${test}.qml"
 done

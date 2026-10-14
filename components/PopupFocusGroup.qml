@@ -9,11 +9,13 @@ Item {
     property list<Item> members
     property string axis: "vertical"
     property int columns: 1
+    property int layoutDirection: Qt.LeftToRight
     property bool wrap: false
     property bool onlyStop: false
     property int currentIndex: 0
     property var registrations: []
     readonly property Item currentMember: currentIndex >= 0 && currentIndex < members.length ? members[currentIndex] : null
+    signal navigationKey
 
     function available(index) {
         const member = members[index];
@@ -107,6 +109,7 @@ Item {
         if (!arrow && !tab && event.key !== Qt.Key_Home && event.key !== Qt.Key_End)
             return;
         event.accepted = true;
+        navigationKey();
         const backward = event.key === Qt.Key_Backtab || event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier);
         const reason = tab ? backward ? Qt.BacktabFocusReason : Qt.TabFocusReason : Qt.TabFocusReason;
         if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
@@ -123,13 +126,13 @@ Item {
             focusMember(1 - currentIndex, reason);
         } else if (axis === "grid") {
             const horizontal = event.key === Qt.Key_Left || event.key === Qt.Key_Right;
-            const forward = horizontal ? (event.key === Qt.Key_Right) !== LayoutMirroring.enabled : event.key === Qt.Key_Down;
+            const forward = horizontal ? (event.key === Qt.Key_Right) !== (LayoutMirroring.enabled !== (layoutDirection === Qt.RightToLeft)) : event.key === Qt.Key_Down;
             const delta = (forward ? 1 : -1) * (horizontal ? 1 : Math.max(1, columns));
             focusMember(currentIndex + delta, reason);
         } else if (axis === "vertical" && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
             step(event.key === Qt.Key_Down ? 1 : -1, reason);
         } else if (axis === "horizontal" && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
-            step((event.key === Qt.Key_Right) !== LayoutMirroring.enabled ? 1 : -1, reason);
+            step((event.key === Qt.Key_Right) !== (LayoutMirroring.enabled !== (layoutDirection === Qt.RightToLeft)) ? 1 : -1, reason);
         }
     }
 }

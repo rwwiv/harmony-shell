@@ -690,20 +690,43 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
    The default layout has no tiles or child card: Tailscale and Bluetooth open from
   their own bar entries, and the 和 hint omits their summaries.
 - Left-click a module to toggle its compact, anchored popover.
-- Control Center shows an application-icon grid beneath its toggles, separated by
-  a 1px inset divider with 12px space on each side. Both grid and divider hide when
-  empty. Seven columns fit the normal 328px content width, with 40px-high targets,
-  20px icons and 8px gaps. Registration order and distinct registrations remain
-  intact, including passive items and 1Password. Missing images use the tray glyph;
+- Control Center retains its application-icon grid until the separate tray module
+  lands. It hides when empty. Seven columns fit the normal 328px content width,
+  with 40px-high targets, 20px icons and 8px gaps. First-seen order and distinct
+  registrations remain intact, including passive items and 1Password. Missing
+  images reserve their art box without substitute artwork;
   accessible names fall back through title, tooltip title, ID, and a neutral name.
   Icons have no hover tooltip. Left-click, Space, Enter, or accessible activation
   activates the app, or opens its menu for menu-only items. Right-click, Menu, and
   Shift+F10 open the app menu in an item-only dropdown inside the existing host.
   Control Center stays visible; app menus neither replace it nor create a native
-  child. Long menus scroll. Escape closes the app menu first and returns focus to
+   child. App menus have no header, including in this retained grid. Long menus
+   scroll. Escape closes the app menu first and returns focus to
   its icon, preserving keyboard/pointer modality. Inventory changes, scrolling,
   connectivity navigation and root dismissal close the menu and release its DBus
   handles and input region immediately. The legacy TrayButton remains for fixtures.
+
+The staged tray popover content is not opened until the bar module lands. Its
+16px art sits on 24px lit tiles at a 32px right-to-left pitch, with 4px frame
+padding: 40×40 for one app, 232×40 for seven, 264×104 for twenty. Its frame uses
+the OSD material at 75%, squircle corners of radius 16 at every size and no frame
+shadow. Tile contact shadows stay at rest/hover and disappear on press/menu open.
+Missing art remains empty over the tile. App artwork is never tinted or moved.
+
+The strip keeps one keyboard stop, Left moving away from the module, Up/Down by
+row, Home/End and no wrap. Inventory slots freeze while the pointer uses the grid
+or an app menu is open; departures become empty gaps and arrivals wait. The last
+departure always empties it. Beyond nine rows, one capped scroll region carries
+edge fades and the shared scroll indicator. App menus are headerless, 328px wide,
+right-aligned at their cell's row band. Activation hands off; menu-only apps open
+their menu instead. Quickshell reports remote activation/menu errors only in its
+logs; the cell failure form covers QML exceptions, not remote confirmation.
+
+One tooltip carries the app's literal title/description and any failure line,
+clamped to the host column. Hover waits 750ms initially; moving between cells
+after it shows is an immediate warm handoff until the pointer leaves the grid.
+Keyboard focus shows it without a fade, except focus placed by opening or forced
+return, which stays quiet until focus moves. Press/blur/menu opening hide it.
 - Popovers inherit the nearest button or section's `popupAlignment` (`"left"`,
   `"center"`, or `"right"`), passed to `PanelPopover.horizontalAlignment`.
   The calendar centers below the centered clock; right-group popovers match the

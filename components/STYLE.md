@@ -322,7 +322,9 @@ selected fill and directional reveal; closed controls keep their existing geomet
   horizontal or grid, `columns`, `wrap` (false), and `onlyStop` (false). One peer
   at `currentIndex` is in the Tab chain; `currentMember` exposes it. Arrows and
   Home/End move focus without activation, passing keyboard focus reasons.
-  Horizontal/grid directions honor effective LayoutMirroring. Grids never wrap
+  Horizontal/grid directions honor effective LayoutMirroring and opt-in
+  `layoutDirection` (LeftToRight by default); `navigationKey()` reports accepted
+  navigation so a caller can leave quiet-focus mode. Grids never wrap
   and missing cells do nothing; two-member lists use every arrow. onlyStop walks
   peers with Tab/Shift+Tab instead of leaving. Invisible/disabled peers are
   skipped; callers keep Blocked peers enabled when they should remain focusable.
@@ -456,7 +458,11 @@ left/right use the shared round-cap outline paths or the selected font profile.
   shows immediately. Press, leave, blur and `suppressed` hide without an exit.
   Set `quietFocus` before forced focus; focus loss clears it. Hover still works
   under quiet focus. `animationsEnabled` changes only paint, never timing.
-  Second and failure lines and warm tray handoff remain deferred.
+  Optional `descriptionPlainText` and `failurePlainText` add wrapped literal lines,
+  with the failure in error ink. `warm` skips a new hover delay/fade within the
+  caller's grid; the owner resets it on grid leave. `immediate` exposes a current
+  cell failure without delay, still respecting press/suppression/availability.
+  Both default false; ordinary tooltip behavior remains unchanged.
 - `PopupPending`: nonvisual request timing with `pending` (false), `inFlight`
   (bound to `pending` by default), and read-only `marked`. The mark appears after
   `pendingDelay` from dispatch, never while queued, and clears on settlement.
@@ -558,6 +564,10 @@ left/right use the shared round-cap outline paths or the selected font profile.
   shadow. It paints only; native hosts reserve 8px clearance outside its bounds
   and exclude that clearance from input masks. Item menus reserve the same
   clearance when clamping to their host.
+  Opt-in `variant: "osd"` retains Rectangle geometry/input without its paint or
+  shadow; a CurveRenderer Shape draws the radius-16 squircle in osdSurface/osdEdge.
+  `Squircle.path(x, y, w, h, r)` clamps the corner to half the shorter side and
+  uses the shared fourth-power approximation. The normal variant stays `popup`.
 - `VolumeSlider`: Basic.Slider API, `appearance` (`square`, `filled`, or `rounded`),
   `cornerScale`, `foreground`, `muted`, `known` (true), and `animationsEnabled`.
   Range 0 to 1, step 0.01; consume `moved()` for requests.
@@ -579,6 +589,10 @@ left/right use the shared round-cap outline paths or the selected font profile.
 - `PanelPopupFrame`: `contentComponent`, `contentPadding`, read-only
   `loadedContent`/`menu`, `contentLoaded()` signal and `resetScroll()`.
   `popupHost` defaults to the frame parent and is injected into menus declaring it.
+  A menu's `frameVariant: "osd"` selects the content-sized frame with zero outer
+  padding; the menu owns its tray padding. Other menus keep the normal width,
+  padding and radius hook. Native hosts align the smaller frame without resizing
+  their own surface.
   `dropdownSurface` forwards the menu's visible floating surface for mask unions.
   Scrolling closes a menu's optional `closeDropdown()` so it cannot lose its anchor.
   Set height to bound the clipped, scrollable viewport.

@@ -54,6 +54,7 @@ QtObject {
 
     readonly property color popupSurface: translucent(palette.surface.color, palette.surface.opacity)
     readonly property color osdSurface: translucent(Qt.darker(palette.surface.color, Style.osdSurfaceDarkening), Style.osdSurfaceOpacity)
+    readonly property color osdSolid: translucent(Qt.darker(palette.surface.color, Style.osdSurfaceDarkening), 1)
     readonly property color sessionSurface: translucent(palette.surface.color, Style.sessionSurfaceOpacity)
     readonly property color listFill: translucent(palette.list.color, palette.list.opacity)
     readonly property color popupEdge: translucent(palette.edge.color, palette.edge.opacity)

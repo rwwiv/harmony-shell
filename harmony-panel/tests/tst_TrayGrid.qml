@@ -283,7 +283,7 @@ TestCase {
         const f = fixture([disabled, separator, action]);
         const list = open(f, true);
         compare(list.currentIndex, 2);
-        ignoreWarning("Tray menu action failed Fixture &Action Error: fixture menu failure");
+        ignoreWarning("Tray menu action failed fixture &Action Error: fixture menu failure");
         keyClick(Qt.Key_Return);
         verify(f.menu.errorText.indexOf("failed") >= 0);
         verify(f.grid.menuOpen);
@@ -586,19 +586,6 @@ TestCase {
         compare(list.currentIndex, 1);
         verify(list.highlightItem.visible);
     }
-    function test_status_title_has_no_fabricated_application_subtitle() {
-        const f = fixture([entry({children: [entry()]})]);
-        f.app.title = "Disconnected";
-        open(f, true);
-        const header = findChild(f.menu, "trayMenuHeader");
-        compare(header.title, "Disconnected");
-        compare(header.subtitle, "");
-        verify(!header.subtitleLabel.visible);
-        keyClick(Qt.Key_Right);
-        compare(header.title, "Disconnected");
-        verify(!header.subtitleLabel.visible);
-        verify(findChild(f.menu, "trayMenuBack").visible);
-    }
     function test_inventory_reorder_removal_destroy_and_stale_activation() {
         const f = fixture();
         open(f);
@@ -682,10 +669,10 @@ TestCase {
         compare(list.x, 0);
         compare(list.y, 0);
         compare(list.width, f.menu.width);
-        const header = findChild(f.menu, "trayMenuHeader");
-        compare(wrapper.y, header.height + Style.spacing);
-        compare(list.height, Math.min(360, list.contentHeight, f.menu.maximumHeight - header.height - Style.spacing));
-        compare(f.menu.implicitHeight, header.height + Style.spacing + list.height);
+        compare(findChild(f.menu, "trayMenuHeader"), null);
+        compare(wrapper.y, 0);
+        compare(list.height, Math.min(360, list.contentHeight, f.menu.maximumHeight));
+        compare(f.menu.implicitHeight, list.height);
         const bar = list.Controls.ScrollBar.vertical;
         compare(bar.parent, wrapper);
         compare(bar.x + bar.width, list.width);

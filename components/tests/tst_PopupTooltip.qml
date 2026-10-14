@@ -216,5 +216,61 @@ Item {
             compare(tooltip.parent, tooltip.host);
             compare(tooltip.opacity, 1);
         }
+
+        function test_plain_description_and_failure_lines_wrap_in_error_ink() {
+            const model = makeModel();
+            const tooltip = model.tooltip;
+            tooltip.descriptionPlainText = "<b>Application description</b> with enough words to wrap onto another line in the tooltip";
+            tooltip.failurePlainText = "Activation failed";
+            tooltip.immediate = true;
+            verify(tooltip.visible);
+            compare(tooltip.opacity, 1);
+            compare(tooltip.descriptionLabel.textFormat, Text.PlainText);
+            compare(tooltip.descriptionLabel.color, Shared.PopupStyle.secondary);
+            compare(tooltip.failureLabel.textFormat, Text.PlainText);
+            compare(tooltip.failureLabel.color, Shared.PopupStyle.error);
+            verify(waitForRendering(tooltip.contentItem));
+            verify(tooltip.descriptionLabel.lineCount > 1);
+            compare(tooltip.width, 280);
+            verify(tooltip.failureLabel.y >= tooltip.descriptionLabel.y + tooltip.descriptionLabel.height);
+            compare(tooltip.height, tooltip.label.height + tooltip.descriptionLabel.height + tooltip.failureLabel.height + 8);
+            tooltip.pressed = true;
+            verify(!tooltip.visible);
+            tooltip.pressed = false;
+            tooltip.suppressed = true;
+            verify(!tooltip.visible);
+        }
+
+        function test_warm_opt_in_skips_delay_and_fade_without_leaking_to_other_tooltips() {
+            const model = makeModel();
+            model.tooltip.warm = true;
+            mouseMove(model.target, 16, 16);
+            verify(model.tooltip.visible);
+            compare(model.tooltip.opacity, 1);
+            mouseMove(fixture, 490, 490);
+            verify(!model.tooltip.visible);
+            const other = createTemporaryObject(tooltipComponent, model.target, {
+                target: model.target,
+                host: model,
+                text: "Unrelated popup"
+            });
+            mouseMove(model.target, 16, 16);
+            verify(model.tooltip.visible);
+            verify(!other.warm && !other.visible);
+            other.suppressed = true;
+            model.tooltip.warm = false;
+            mouseMove(fixture, 490, 490);
+            mouseMove(model.target, 16, 16);
+            verify(!model.tooltip.visible);
+        }
+        function test_warm_keyboard_blur_still_hides_while_hovered() {
+            const model = makeModel();
+            model.tooltip.warm = true;
+            mouseMove(model.target, 16, 16);
+            showByKeyboard(model);
+            model.target.focus = false;
+            verify(model.target.hovered);
+            verify(!model.tooltip.visible);
+        }
     }
 }

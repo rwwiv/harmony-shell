@@ -127,7 +127,7 @@ Controls.Control {
                 entry.triggered();
             } catch (error) {
                 errorText = "Application menu action failed: " + Tray.label(entry.text);
-                console.warn("Tray menu action failed", Tray.title(selectedItem), entry.text, String(error));
+                console.warn("Tray menu action failed", selectedItem?.id || "", entry.text, String(error));
                 return;
             }
             root.dismissRequested();
@@ -149,12 +149,6 @@ Controls.Control {
     contentItem: Column {
         id: contents
         spacing: Style.spacing
-        PopupHeader {
-            id: header
-            objectName: "trayMenuHeader"
-            width: parent.width
-            title: Tray.title(root.selectedItem)
-        }
         PopupActionRow {
             id: backButton
             objectName: "trayMenuBack"
@@ -198,7 +192,7 @@ Controls.Control {
             }
             objectName: "trayMenuList"
             width: parent.width
-            implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - header.height - contents.spacing - (backButton.visible ? backButton.height + contents.spacing : 0) - (actionError.visible ? actionError.height + contents.spacing : 0)))
+            implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - (backButton.visible ? backButton.height + contents.spacing : 0) - (actionError.visible ? actionError.height + contents.spacing : 0)))
             clip: true
             model: root.entries
             // Only the clipped row content moves. Viewport, scrollbar, popup and

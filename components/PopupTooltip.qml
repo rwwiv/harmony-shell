@@ -12,6 +12,13 @@ Controls.Popup {
     property Item anchorItem: target
     property Item clampItem: host
     property string text: ""
+    property string descriptionPlainText: ""
+    property string failurePlainText: ""
+    // These opt-ins are scoped by the owning grid, never shared globally.
+    property bool warm: false
+    property bool immediate: false
+    property alias descriptionLabel: descriptionLabel
+    property alias failureLabel: failureLabel
     property bool textElided: false
     property bool hovered: (target as Templates.Control)?.hovered ?? false
     property bool pressed: (target as Templates.AbstractButton)?.down ?? false
@@ -54,7 +61,7 @@ Controls.Popup {
         hoverReady = false
     onKeyboardFocusChanged: {
         if (!keyboardFocus) {
-            dismissed = false;
+            dismissed = warm && hovered;
             hoverReady = false;
         } else if (!quietFocus) {
             dismissed = false;
@@ -66,8 +73,11 @@ Controls.Popup {
     Connections {
         target: root.target
         function onActiveFocusChanged() {
-            if (!root.target.activeFocus)
+            if (!root.target.activeFocus) {
                 root.quietFocus = false;
+                if (root.warm && root.hovered)
+                    root.dismissed = true;
+            }
         }
     }
     Connections {
@@ -117,7 +127,7 @@ Controls.Popup {
 
     parent: host
     popupType: Controls.Popup.Item
-    visible: host !== null && available && !dismissed && (hoverReady || (keyboardFocus && !quietFocus))
+    visible: host !== null && available && (immediate || !dismissed && (hoverReady || hovered && warm || (keyboardFocus && !quietFocus)))
     width: Math.min(implicitWidth, 280, clampRect.width)
     x: Math.max(clampRect.x, Math.min(anchorRect.x + (anchorRect.width - width) / 2, clampRect.x + clampRect.width - width))
     y: below ? belowY : aboveY
@@ -131,21 +141,51 @@ Controls.Popup {
     background: PopupSurface {
         radius: Style.popupInnerRadius * PopupStyle.cornerScale
     }
-    contentItem: Text {
-        id: label
-
-        text: root.text
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.family: Style.fontFamily
-        font.pixelSize: Style.quietSize
-        color: PopupStyle.foreground
+    contentItem: Item {
+        implicitWidth: Math.max(label.implicitWidth, descriptionLabel.visible ? descriptionLabel.implicitWidth : 0, failureLabel.visible ? failureLabel.implicitWidth : 0)
+        implicitHeight: lines.implicitHeight
+        Column {
+            id: lines
+            width: parent.width
+            Text {
+                id: label
+                width: parent.width
+                text: root.text
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Style.fontFamily
+                font.pixelSize: Style.quietSize
+                color: PopupStyle.foreground
+            }
+            Text {
+                id: descriptionLabel
+                width: parent.width
+                visible: text.length > 0
+                text: root.descriptionPlainText
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Style.fontFamily
+                font.pixelSize: Style.quietSize
+                color: PopupStyle.secondary
+            }
+            Text {
+                id: failureLabel
+                width: parent.width
+                visible: text.length > 0
+                text: root.failurePlainText
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Style.fontFamily
+                font.pixelSize: Style.quietSize
+                color: PopupStyle.error
+            }
+        }
     }
     Component.onCompleted: updatePosition()
     onAboutToShow: {
         updatePosition();
         entrance.stop();
-        opacity = animationsEnabled && !(keyboardFocus && !quietFocus) ? 0 : 1;
+        opacity = animationsEnabled && !warm && !immediate && !(keyboardFocus && !quietFocus) ? 0 : 1;
         if (opacity === 0)
             entrance.start();
     }

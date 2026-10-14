@@ -276,11 +276,11 @@ PanelWindow {
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
 
         opacity: root.presentationOpacity
-        x: root.shadowPadding
-        width: parent.width - root.shadowPadding * 2
+        x: root.shadowPadding + (root.horizontalAlignment === "right" ? parent.width - root.shadowPadding * 2 - width : root.horizontalAlignment === "center" ? (parent.width - root.shadowPadding * 2 - width) / 2 : 0)
+        width: frame.variant === "osd" ? Math.min(implicitWidth, parent.width - root.shadowPadding * 2) : parent.width - root.shadowPadding * 2
         height: Math.min(Math.max(0, root.height - root.shadowPadding * 2), implicitHeight)
         y: root.placement === "top" ? root.shadowPadding : root.height - height - root.shadowPadding
-        contentPadding: root.contentPadding
+        contentPadding: frame.variant === "osd" ? 0 : root.contentPadding
         contentComponent: root.contentComponent
         popupHost: root.contentItem
         onContentLoaded: {

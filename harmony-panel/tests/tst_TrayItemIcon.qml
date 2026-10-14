@@ -95,22 +95,19 @@ TestCase {
     function test_missing_source_is_a_readable_fallback_state() {
         const item = icon();
         const image = artwork(item);
-        const fallback = item.children[1];
         verify(item.fallback);
         compare(image.status, Image.Null);
         verify(!image.visible);
-        verify(fallback.visible);
-        compare(fallback.width, 12);
-        compare(fallback.height, 12);
-        verify(fallback.color.a > 0);
+        compare(item.children.length, 1);
+        compare(item.width, 12);
+        compare(item.height, 12);
 
         item.source = nonSquareSource();
         tryCompare(item, "fallback", false);
-        verify(!fallback.visible);
+        verify(image.visible);
         item.source = "";
         tryCompare(item, "fallback", true);
         verify(!image.visible);
-        verify(fallback.visible);
         compare(item.width, 12);
         compare(item.height, 12);
     }

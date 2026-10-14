@@ -177,6 +177,29 @@ Item {
             keyClick(Qt.Key_Down);
             compare(host.group.currentIndex, 0);
         }
+        function test_grid_layout_direction_rtl_without_mirroring() {
+            const host = build();
+            host.group.axis = "grid";
+            host.group.columns = 3;
+            host.group.layoutDirection = Qt.RightToLeft;
+            host.group.onlyStop = true;
+            host.group.focusMember(0, Qt.TabFocusReason);
+            keyClick(Qt.Key_Left);
+            compare(host.group.currentIndex, 1);
+            keyClick(Qt.Key_Down);
+            compare(host.group.currentIndex, 4);
+            keyClick(Qt.Key_Up);
+            compare(host.group.currentIndex, 1);
+            keyClick(Qt.Key_Right);
+            compare(host.group.currentIndex, 0);
+            keyClick(Qt.Key_Right);
+            compare(host.group.currentIndex, 0);
+            host.group.axis = "horizontal";
+            keyClick(Qt.Key_Left);
+            compare(host.group.currentIndex, 1);
+            keyClick(Qt.Key_Right);
+            compare(host.group.currentIndex, 0);
+        }
         function test_membership_restores_peer_focus_policy() {
             const host = build();
             host.group.focusMember(1, Qt.MouseFocusReason);

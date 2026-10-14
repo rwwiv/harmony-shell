@@ -23,9 +23,4 @@ Item {
         visible: !root.fallback
     }
 
-    TrayIcon {
-        anchors.fill: parent
-        visible: root.fallback
-    }
-
 }

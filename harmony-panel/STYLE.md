@@ -162,6 +162,21 @@ except the last departure always empties it. The legacy grid stays unfrozen and
 still closes its child menu on inventory changes. New text helpers preserve app
 text verbatim, prefer tooltipTitle over title/id, and keep attention wording once.
 
+The staged TrayStrip uses one right-to-left grid: 16px unfiltered art over a 24px
+lit tile in each 32px cell, with 4px frame padding and at most eight columns.
+The OSD-material frame paints a radius-16 squircle at every size, with an inset
+1px edge and no frame shadow. Its Rectangle retains geometry/input but no paint.
+Normal popup defaults are unchanged. The tile's radius-12 squircle has an opaque
+osdSolid gradient, edge band and contact shadow; hover/press/menu states affect
+only that paint. Keyboard focus owns the neutral ring; the attention dot stays
+at the art centre plus (9, -9), above both. Missing art reserves an empty box.
+
+Slots freeze under pointer use or an open menu; last departure always empties.
+Rows beyond nine share one capped scroll region, fade and indicator. App menus
+are headerless in all hosts, including the retained Controls grid. Shared tooltip
+extensions add literal description/failure lines, host-column clamping and warm
+grid handoff without changing ordinary tooltip defaults. No strip opens yet.
+
 Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
 and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback

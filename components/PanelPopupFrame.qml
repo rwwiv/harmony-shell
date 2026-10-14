@@ -9,7 +9,7 @@ import "PanelStyle.js" as Style
 // Pure visual frame, exercised offscreen without a layer-shell window.
 PopupSurface {
     id: root
-    property int contentPadding: Style.outerInset
+    property int contentPadding: variant === "osd" ? 0 : Style.outerInset
     property Component contentComponent
     // Native hosts supply a boolean. Independent menus retain their own setting.
     property var animationsEnabled: null
@@ -22,9 +22,10 @@ PopupSurface {
     readonly property Item loadedContent: content.item as Item
     readonly property var menu: content.item
     readonly property real feedbackGutter: menu && "frameFeedbackGutter" in menu ? Math.min(Style.popupQuietFeedbackOutset, Math.max(0, contentPadding - Style.popupFeedbackClearance)) : 0
-    radius: menu && "popupRadius" in menu ? menu.popupRadius : Style.popupOuterRadius * PopupStyle.cornerScale
+    variant: menu && "frameVariant" in menu ? menu.frameVariant : "popup"
+    radius: variant === "osd" ? 0 : menu && "popupRadius" in menu ? menu.popupRadius : Style.popupOuterRadius * PopupStyle.cornerScale
     signal contentLoaded
-    implicitWidth: Style.popupWidth
+    implicitWidth: variant === "osd" && loadedContent ? loadedContent.implicitWidth : Style.popupWidth
     implicitHeight: (loadedContent ? loadedContent.implicitHeight : 0) + contentPadding * 2
 
     // Follow actual focus transfers, as Network does, without acquiring focus.

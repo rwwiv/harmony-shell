@@ -80,6 +80,17 @@ var innerInset = 12;
 var spacing = 12;
 var compactSpacing = 8;
 var smallSpacing = 4;
+// Tray density follows the app art box, independently of the protected OSDs.
+var trayTileMargin = smallSpacing;
+var trayTileSize = trayArtSize + 2 * trayTileMargin;
+var trayCellPitch = trayTileSize + compactSpacing;
+var trayFramePadding = smallSpacing;
+var trayTileShade = 1.25;
+var trayTileHoverTint = 0.06;
+var trayDotOffset = 1;
+var trayPopoverRadius = 16;
+var osdCmdFill = Qt.rgba(224 / 255, 224 / 255, 224 / 255, 0.14);
+var osdCmdFillHi = Qt.rgba(224 / 255, 224 / 255, 224 / 255, 0.20);
 // Relationships; divided is the gap on each side of the divider.
 var spaceAttached = 4;
 var spaceRelated = 8;
