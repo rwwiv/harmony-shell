@@ -15,20 +15,6 @@ Rectangle {
         PanelPopupFrame {
             width: 360
             animationsEnabled: false
-            contentComponent: DndMenu {
-                dndEnabled: true
-            }
-        }
-        PanelPopupFrame {
-            width: 360
-            animationsEnabled: false
-            contentComponent: IdleMenu {
-                inhibited: false
-            }
-        }
-        PanelPopupFrame {
-            width: 360
-            animationsEnabled: false
             contentComponent: ReminderMenu {
                 controller: QtObject {
                     property bool busy: false

@@ -18,7 +18,10 @@ Scope {
     property string persistenceError: ""
     readonly property var enabled: persisted.initialized ? persisted.enabled : null
     readonly property bool actionBusy: pending && operation === "load" && !persisted.initialized
-    readonly property string errorText: persistenceError || daemon.errorText || (daemon.enabled === true ? "hypridle is stopped. Keep awake cannot restore idle handling; start hypridle.service manually when ready." : persisted.enabled && Quickshell.screens.length === 0 ? "No screen available for the idle inhibitor." : "")
+    readonly property bool daemonStopped: daemon.enabled === true
+    readonly property string errorText: persistenceError || daemon.errorText || (persisted.enabled && Quickshell.screens.length === 0 ? "No screen available for the idle inhibitor." : "")
+    onDaemonStoppedChanged: if (daemonStopped)
+        console.warn("harmony-panel: idle inhibition", "hypridle is stopped; lock and sleep won't run")
     onErrorTextChanged: {
         if (errorText)
             console.warn("harmony-panel: idle inhibition", errorText);

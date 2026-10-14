@@ -93,6 +93,13 @@ The power path is shared through CustomIcon: default 1.5 at the entry, 1.25 for
 Shut down. Other kinds retain their default weights and native boxes; the unused
 second SessionIcon drawing is removed. Bell and Set reminder arrive separately.
 
+DND and Keep awake have no separate popups. Their Controls tiles carry the
+behavior descriptions in both tooltips and accessibility. Degraded feedback is
+prefixed with its mode's name under the mode grid: stopped hypridle is independent of requested
+inhibition; failed DND sound synchronization persists only while DND reads On,
+until a clean write or an Off/Unknown reading. It has no duplicate one-shot error.
+The rollback layout retains both conditions through its existing error labels.
+
 Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`
 and `20261007-build-harmony-task-controls-with-explicit-display-ownership.md`.
 

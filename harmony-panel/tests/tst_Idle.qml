@@ -88,26 +88,9 @@ TestCase {
         compare(spy.count, 1);
     }
 
-    function test_menu_never_optimistically_changes_state() {
-        const menu = createTemporaryObject(menuComponent, testCase);
-        const action = findChild(menu, "idleToggle");
-        const header = findChild(menu, "idleHeader");
-        compare(header.title, "Keep awake");
-        compare(header.titleLabel.font.pixelSize, 18);
-        compare(menu.popupRadius, 8);
-        compare(action.background.radius, 4);
-        verify(!action.enabled);
-        menu.inhibited = false;
-        compare(action.text, "Inhibit idle lock and sleep");
-        spy.target = menu;
-        spy.clear();
-        mouseClick(action);
-        compare(spy.count, 1);
-        compare(menu.inhibited, false);
-        menu.inhibited = true;
-        compare(action.text, "Enable idle lock and sleep");
-        menu.busy = true;
-        verify(!action.enabled);
+    function test_bar_fixture_has_no_mode_popup() {
+        const button = createTemporaryObject(buttonComponent, testCase);
+        compare(button.menuComponent, null);
     }
 
     name: "Idle"
@@ -122,12 +105,6 @@ TestCase {
         IdleButton {
             animationsEnabled: false
         }
-    }
-
-    Component {
-        id: menuComponent
-
-        IdleMenu {}
     }
 
     Component {

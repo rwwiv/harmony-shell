@@ -339,6 +339,8 @@ Scope {
                 dndEnabled: root.services.dndState.enabled
                 dndShown: root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown
                 dndOwnChange: root.services.dndState.ownChange === true
+                soundSyncFailed: root.services.dndState.soundSyncFailed === true
+                daemonStopped: root.services.idleState.daemonStopped === true
                 idleBusy: root.services.idleState.actionBusy
                 dndBusy: root.services.dndState.actionBusy
                 idleError: root.services.idleState.errorText

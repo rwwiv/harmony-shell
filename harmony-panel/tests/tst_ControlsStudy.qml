@@ -14,6 +14,117 @@ TestCase {
         PopupStyle.palette = PopupColors.defaults();
     }
 
+    function test_mode_copy_and_degraded_conditions() {
+        const menu = createTemporaryObject(menuFactory, testCase, {dndEnabled: true, inhibited: true});
+        const dnd = findChild(menu, "dndToggle");
+        const idle = findChild(menu, "idleToggle");
+        compare(dnd.Accessible.description, "Hides notifications except notify-send's, and mutes notification sounds.");
+        compare(idle.Accessible.description, "Pauses automatic lock and sleep for apps that honor idle inhibitors. Manual sleep still works.");
+        for (const entry of [{name: "dndModeTooltip", tile: dnd}, {name: "idleModeTooltip", tile: idle}]) {
+            const tooltip = findChild(menu, entry.name);
+            compare(tooltip.text, entry.tile.Accessible.description);
+            verify(tooltip.eligible, "Explanatory copy is available even with an unelided tile label");
+        }
+        const degraded = findChild(menu, "modeDegraded");
+        verify(!degraded.visible, "Keep awake alone does not mean the daemon is stopped");
+        menu.daemonStopped = true;
+        compare(degraded.text, "Keep awake: hypridle is stopped; lock and sleep won't run");
+        verify(degraded.visible);
+        menu.inhibited = false;
+        compare(degraded.text, "Keep awake: hypridle is stopped; lock and sleep won't run");
+        menu.soundSyncFailed = true;
+        compare(degraded.text, "Keep awake: hypridle is stopped; lock and sleep won't run\nDo not disturb: Notification sounds not muted");
+        compare(degraded.width, menu.width);
+        compare(degraded.color, PopupStyle.error);
+        verify(waitForPolish(menu));
+        tryVerify(() => degraded.mapToItem(menu, 0, 0).y >= dnd.mapToItem(menu, 0, dnd.height).y);
+        verify(degraded.mapToItem(menu, 0, degraded.height).y <= findChild(menu, "captureCommands").mapToItem(menu, 0, 0).y);
+        menu.daemonStopped = false;
+        compare(degraded.text, "Do not disturb: Notification sounds not muted");
+        menu.soundSyncFailed = false;
+        verify(!degraded.visible);
+    }
+
+    function test_mode_degradation_is_defaulted_and_forwarded() {
+        const button = createTemporaryObject(buttonFactory, testCase, {desktopStudyEnabled: true});
+        const menu = button.menuComponent.createObject(testCase);
+        compare(menu.soundSyncFailed, false);
+        compare(menu.daemonStopped, false);
+        button.soundSyncFailed = true;
+        button.daemonStopped = true;
+        compare(menu.soundSyncFailed, true);
+        compare(menu.daemonStopped, true);
+        menu.destroy();
+    }
+
+    function test_mode_degradation_survives_layout_rollback_data() {
+        return [{tag: "legacy", study: false}, {tag: "study", study: true}];
+    }
+
+    function test_mode_degradation_survives_layout_rollback(data) {
+        const button = createTemporaryObject(buttonFactory, testCase, {
+            desktopStudyEnabled: data.study, soundSyncFailed: true, daemonStopped: true,
+            dndEnabled: true, inhibited: false
+        });
+        const menu = button.menuComponent.createObject(testCase);
+        verify(menu);
+        const degraded = data.study ? findChild(menu, "modeDegraded") : null;
+        const dndError = findChild(menu, data.study ? "controlsError" : "dndError");
+        const idleError = data.study ? dndError : findChild(menu, "idleError");
+        const warnings = "Keep awake: hypridle is stopped; lock and sleep won't run\nDo not disturb: Notification sounds not muted";
+        if (data.study) {
+            compare(degraded.text, warnings);
+            verify(degraded.visible);
+            verify(!dndError.visible);
+        } else {
+            compare(dndError.text, "Do not disturb: Notification sounds not muted");
+            compare(idleError.text, "Keep awake: hypridle is stopped; lock and sleep won't run");
+            verify(dndError.visible && idleError.visible);
+        }
+        button.soundSyncFailed = false;
+        if (data.study)
+            compare(degraded.text, "Keep awake: hypridle is stopped; lock and sleep won't run");
+        else
+            verify(!dndError.visible && idleError.visible);
+        button.soundSyncFailed = true;
+        button.daemonStopped = false;
+        if (data.study)
+            compare(degraded.text, "Do not disturb: Notification sounds not muted");
+        else
+            verify(dndError.visible && !idleError.visible);
+        button.daemonStopped = true;
+        button.dndError = "DND change not confirmed.";
+        button.idleError = "Keep awake intent could not be loaded.";
+        if (data.study) {
+            compare(degraded.text, warnings, "Physical conditions survive unrelated errors");
+            compare(dndError.text, "Do not disturb: DND change not confirmed.\nKeep awake: Keep awake intent could not be loaded.");
+        } else {
+            compare(dndError.text, "Do not disturb: DND change not confirmed.");
+            compare(idleError.text, "Keep awake: Keep awake intent could not be loaded.");
+        }
+        button.soundSyncFailed = false;
+        button.daemonStopped = false;
+        if (data.study)
+            verify(!degraded.visible);
+        verify(dndError.visible && idleError.visible, "Existing errors retain precedence and visibility");
+        button.dndError = "";
+        button.idleError = "";
+        verify(!dndError.visible && !idleError.visible);
+        button.soundSyncFailed = true;
+        button.daemonStopped = true;
+        if (data.study)
+            compare(degraded.text, warnings);
+        else
+            verify(dndError.visible && idleError.visible);
+        button.soundSyncFailed = false;
+        button.daemonStopped = false;
+        if (data.study)
+            verify(!degraded.visible);
+        else
+            verify(!dndError.visible && !idleError.visible);
+        menu.destroy();
+    }
+
     function test_session_entry_geometry_name_tooltip_and_tab_path() {
         const recorder = createTemporaryObject(recordingFactory, testCase);
         const capture = createTemporaryObject(captureFactory, testCase);

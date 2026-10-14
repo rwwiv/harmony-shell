@@ -45,7 +45,7 @@ Scope {
                 state.setEnabled(true);
                 step = 2;
             } else if (step === 2 && !state.busy) {
-                if (state.enabled !== true || state.errorText !== "Could not update notification sound muting.") throw new Error("Partial failure hidden");
+                if (state.enabled !== true || !state.soundSyncFailed || state.errorText || state.actionError) throw new Error("Partial failure missing or duplicated");
                 state.setEnabled(false);
                 step = 3;
             } else if (step === 3 && !state.busy) {
@@ -363,6 +363,103 @@ Scope {
             self.assertEqual(intent_requests, [["load"]])
             requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
             self.assertEqual([request["enabled"] for request in requests], [True, False])
+
+
+class DndSoundSyncOffscreenTests(unittest.TestCase):
+    """Class B: private offscreen controller, only a fake monitor is executed."""
+
+    def test_failure_latches_until_clean_write_off_or_unknown(self):
+        panel = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="dnd-sound-sync-", dir="/tmp/opencode") as directory:
+            root = Path(directory)
+            (root / "ToggleState.qml").symlink_to(panel / "ToggleState.qml")
+            (root / "toggle_monitor.py").write_text("""import json,sys,time
+def emit(enabled, request_id=0, action_error='', busy=False):
+    print(json.dumps(dict(enabled=enabled,error='',actionError=action_error,
+                          busy=busy,requestId=request_id)),flush=True)
+emit(False)
+for line in sys.stdin:
+    request = json.loads(line)
+    rid = request['requestId']
+    if rid == 1:
+        emit(True, rid, 'PipeWire DND metadata sync failed.')
+        # Clean ordinary reads, old settled acknowledgements, and even a busy
+        # observer with the matching ID cannot erase the failed write.
+        for ack, busy in [(0, False), (rid, False), (rid, True), (0, False)]:
+            time.sleep(.1)
+            emit(True, ack, busy=busy)
+    elif rid == 2:
+        emit(True, 1)
+        time.sleep(.1)
+        emit(True, rid, busy=True)
+        time.sleep(.2)
+        emit(True, rid)
+    elif rid in (3, 4):
+        error = 'Change failed: fixture. Change was not confirmed. ' if rid == 3 else ''
+        emit(True, rid, error + 'PipeWire DND metadata sync failed.')
+        time.sleep(.2)
+        emit(False if rid == 3 else None)
+    else:
+        raise RuntimeError('Unexpected replay or extra write')
+""")
+            (root / "shell.qml").write_text("""import QtQuick
+import Quickshell
+import "." as Panel
+Scope {
+    property int step: 0
+    property int ticks: 0
+    Panel.ToggleState { id: state }
+    Timer {
+        interval: 20; running: true; repeat: true
+        onTriggered: {
+            if (step === 0 && state.enabled === false) {
+                if (state.soundSyncFailed) throw new Error("Default not false");
+                state.setEnabled(true); step = 1;
+            } else if (step === 1 && !state.busy) {
+                if (!state.soundSyncFailed || state.actionError || state.errorText)
+                    throw new Error("Sync failure missing or duplicated");
+                if (++ticks === 35) { state.setEnabled(true); step = 2; }
+            } else if (step === 2) {
+                if (state.busy) {
+                    if (!state.soundSyncFailed) throw new Error("Busy or stale ack erased failure");
+                } else {
+                    if (state.soundSyncFailed) throw new Error("Clean write did not clear failure");
+                    state.setEnabled(true); step = 3;
+                }
+            } else if (step === 3 && !state.busy) {
+                if (!state.soundSyncFailed || state.actionError !== "Could not turn DND on.")
+                    throw new Error("Appended sync failure hid the other write error");
+                step = 4;
+            } else if (step === 4 && state.enabled === false) {
+                if (state.soundSyncFailed) throw new Error("Off did not clear failure");
+                state.setEnabled(true); step = 5;
+            } else if (step === 5 && !state.busy) {
+                if (!state.soundSyncFailed || state.actionError || state.errorText)
+                    throw new Error("Second sync failure missing or duplicated");
+                step = 6;
+            } else if (step === 6 && state.enabled === null) {
+                if (state.soundSyncFailed) throw new Error("Unknown did not clear failure");
+                console.log("DND_SOUND_SYNC_OK"); Qt.quit();
+            }
+        }
+    }
+}
+""")
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            environment = {key: value for key, value in os.environ.items()
+                           if key not in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+                           and not key.startswith("HARMONY_")}
+            environment.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="rhi",
+                               QSG_RHI_BACKEND="opengl", PYTHONDONTWRITEBYTECODE="1",
+                               XDG_RUNTIME_DIR=str(runtime), XDG_CACHE_HOME=str(root / "cache"),
+                               XDG_STATE_HOME=str(root / "state"))
+            result = subprocess.run(["quickshell", "--path", directory], check=False,
+                                    capture_output=True, text=True, timeout=8, env=environment)
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("DND_SOUND_SYNC_OK", output)
+            self.assertIn("Change failed: fixture. Change was not confirmed. PipeWire DND metadata sync failed.", output)
 
 
 if __name__ == "__main__":

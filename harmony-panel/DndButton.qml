@@ -17,11 +17,4 @@ ModuleButton {
         animationsEnabled: root.animationsEnabled
         color: root.foregroundColor
     }
-    menuComponent: DndMenu {
-        animationsEnabled: root.animationsEnabled
-        dndEnabled: root.dndEnabled
-        busy: root.busy
-        errorText: root.errorText
-        onToggleRequested: root.toggleRequested()
-    }
 }

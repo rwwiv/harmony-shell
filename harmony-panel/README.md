@@ -650,8 +650,17 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   blend back; external observations jump. The header and bar share selectable
   font-independent 和 outlines; the DND corner dot stays confirmed, not optimistic.
   Errors appear below only when needed, naming the failed mode request.
-  Keep awake shows its API value with nothing to confirm and inhibits idle
-  actions that honor Wayland inhibitors, not manual suspend. Controls supports
+   Keep awake shows its API value with nothing to confirm and inhibits idle
+   actions that honor Wayland inhibitors, not manual suspend. The mode popups
+   are retired. Controls' mode descriptions and tooltips read:
+   - Keep awake: "Pauses automatic lock and sleep for apps that honor idle inhibitors. Manual sleep still works."
+   - Do not disturb: "Hides notifications except notify-send's, and mutes notification sounds."
+   A stopped hypridle shows "hypridle is stopped; lock and sleep won't run" under
+   the grid, prefixed with Keep awake, independently of its intent. A failed PipeWire DND metadata
+   write while DND reads On shows "Notification sounds not muted" there until a
+   successful DND write or an Off/Unknown reading clears it, prefixed with Do not
+   disturb, not a second one-shot action error. Both conditions remain visible
+   through the rollback layout's existing error labels. Controls supports
   whole-button pointer, keyboard, and accessible activation.
   Connectivity chevrons have independent hover/focus targets and remain enabled
    while the main action is unavailable or pending. They open one adjacent child
@@ -1082,8 +1091,8 @@ The study remains a historical proposal; current policy lives here and in `STYLE
 `separator: bool` defaulting to `true`. It supplies a quiet terminal handoff with a
 tight inset divider, leading label and trailing chevron. Exact geometry belongs in
 `PanelStyle.js`, not inferred measurements from the sheets. Local commands remain
-attached to their subject. DND and Keep awake use compact title/corner alignment;
-the idle title is Keep awake. Battery and Controls layouts, Session confirmation,
+attached to their subject. DND and Keep awake have no separate popups; their
+descriptions and degraded-state feedback live in Controls. Battery and Controls layouts, Session confirmation,
 Calendar, Reminder and application-owned Tray semantics remain intact, without
 invented navigation. Backend ownership, request/lease/identity checks, cancellation,
 confirmation and diagnostic logs are unchanged.

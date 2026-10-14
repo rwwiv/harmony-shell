@@ -10,6 +10,7 @@ Scope {
     property var enabled: null
     property string errorText: ""
     property string actionError: ""
+    property bool soundSyncFailed: false
     property bool busy: false
     property bool received: false
     property bool started: false
@@ -60,6 +61,7 @@ Scope {
     }
     function fail() {
         enabled = null;
+        soundSyncFailed = false;
         publishShown(false);
         errorText = operation + " status unavailable.";
     }
@@ -110,8 +112,18 @@ Scope {
                     const acknowledged = value.requestId === root.requestId;
                     const owned = root.toggling && acknowledged;
                     root.enabled = value.enabled;
+                    const soundFailure = value.actionError.includes("PipeWire DND metadata sync failed.");
+                    const actionFailure = value.actionError.replace("PipeWire DND metadata sync failed.", "").trim();
+                    if (root.kind === "dnd" && value.enabled === true) {
+                        if (soundFailure)
+                            root.soundSyncFailed = true;
+                        else if (root.toggling && acknowledged && !value.busy && !value.error && !value.actionError)
+                            root.soundSyncFailed = false;
+                    } else {
+                        root.soundSyncFailed = false;
+                    }
                     if ((root.toggling && acknowledged) || value.actionError)
-                        root.actionError = !value.actionError ? "" : value.enabled === null ? root.operation + " change not confirmed." : value.actionError === "PipeWire DND metadata sync failed." ? "Could not update notification sound muting." : "Could not turn " + root.operation + (root.sentDesired ? " on." : " off.");
+                        root.actionError = !value.actionError ? "" : value.enabled === null ? root.operation + " change not confirmed." : root.kind === "dnd" && !actionFailure ? "" : "Could not turn " + root.operation + (root.sentDesired ? " on." : " off.");
                     root.errorText = value.error || value.enabled === null ? root.operation + " status unavailable." : root.actionError;
                     if (value.error)
                         console.error("harmony-panel: toggle status", root.operation, value.error);

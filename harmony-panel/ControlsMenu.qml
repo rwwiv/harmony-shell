@@ -11,6 +11,8 @@ Controls.Control {
     property var inhibited: null
     property bool dndBusy: false
     property bool dndOwnChange: false
+    property bool soundSyncFailed: false
+    property bool daemonStopped: false
     property bool idleOwnChange: false
     property bool idleBusy: false
     property string dndError: ""
@@ -76,6 +78,18 @@ Controls.Control {
                 modeEnabled: root.dndEnabled
                 busy: root.dndBusy
                 ownChange: root.dndOwnChange
+                Accessible.description: "Hides notifications except notify-send's, and mutes notification sounds."
+                PopupTooltip {
+                    objectName: "dndModeTooltip"
+                    target: dnd.contentItem
+                    anchorItem: dnd
+                    host: root.popupHost
+                    hovered: dnd.hovered
+                    pressed: dnd.down
+                    keyboardFocus: dnd.visualFocus
+                    text: dnd.Accessible.description
+                    animationsEnabled: root.animationsEnabled
+                }
                 onClicked: root.dndToggleRequested()
                 iconComponent: DndIcon {
                     dndEnabled: root.dndEnabled
@@ -96,7 +110,18 @@ Controls.Control {
                 modeEnabled: root.inhibited
                 busy: root.idleBusy
                 ownChange: root.idleOwnChange
-                Accessible.description: statusText + ". Inhibits idle actions that honor Wayland inhibitors; manual suspend remains available."
+                Accessible.description: "Pauses automatic lock and sleep for apps that honor idle inhibitors. Manual sleep still works."
+                PopupTooltip {
+                    objectName: "idleModeTooltip"
+                    target: idle.contentItem
+                    anchorItem: idle
+                    host: root.popupHost
+                    hovered: idle.hovered
+                    pressed: idle.down
+                    keyboardFocus: idle.visualFocus
+                    text: idle.Accessible.description
+                    animationsEnabled: root.animationsEnabled
+                }
                 onClicked: {
                     root.idleOwnChange = true;
                     root.idleToggleRequested();
@@ -108,6 +133,16 @@ Controls.Control {
                     color: idle.foregroundColor
                 }
             }
+        }
+        SelectableLabel {
+            objectName: "modeDegraded"
+            width: parent.width
+            visible: text.length > 0
+            text: [root.daemonStopped ? "Keep awake: hypridle is stopped; lock and sleep won't run" : "", root.soundSyncFailed ? "Do not disturb: Notification sounds not muted" : ""].filter(Boolean).join("\n")
+            textFormat: Text.PlainText
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.error
+            wrapMode: Text.Wrap
         }
         Row {
             objectName: "captureCommands"

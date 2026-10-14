@@ -17,11 +17,4 @@ ModuleButton {
         animationsEnabled: root.animationsEnabled
         color: root.foregroundColor
     }
-    menuComponent: IdleMenu {
-        animationsEnabled: root.animationsEnabled
-        inhibited: root.inhibited
-        busy: root.busy
-        errorText: root.errorText
-        onToggleRequested: root.toggleRequested()
-    }
 }

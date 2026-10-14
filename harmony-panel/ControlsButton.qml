@@ -10,6 +10,8 @@ ModuleButton {
     property var dndEnabled: null
     property var dndShown: dndEnabled
     property bool dndOwnChange: false
+    property bool soundSyncFailed: false
+    property bool daemonStopped: false
     property var inhibited: null
     property bool dndBusy: false
     property bool idleBusy: false
@@ -59,6 +61,8 @@ ModuleButton {
             trayMenuSourceComponent: root.trayMenuSourceComponent
             dndEnabled: root.dndShown
             dndOwnChange: root.dndOwnChange
+            soundSyncFailed: root.soundSyncFailed
+            daemonStopped: root.daemonStopped
             inhibited: root.inhibited
             dndBusy: root.dndBusy
             idleBusy: root.idleBusy
@@ -88,8 +92,8 @@ ModuleButton {
             inhibited: root.inhibited
             dndBusy: root.dndBusy
             idleBusy: root.idleBusy
-            dndError: root.dndError
-            idleError: root.idleError
+            dndError: root.dndError || (root.soundSyncFailed ? "Notification sounds not muted" : "")
+            idleError: root.idleError || (root.daemonStopped ? "hypridle is stopped; lock and sleep won't run" : "")
             animationsEnabled: root.animationsEnabled
             onDndToggleRequested: root.dndToggleRequested()
             onIdleToggleRequested: root.idleToggleRequested()

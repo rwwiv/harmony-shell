@@ -36,18 +36,6 @@ TestCase {
         }
     }
     Component {
-        id: dnd
-        DndMenu {
-            animationsEnabled: false
-        }
-    }
-    Component {
-        id: idle
-        IdleMenu {
-            animationsEnabled: false
-        }
-    }
-    Component {
         id: vpn
         VpnMenu {
             animationsEnabled: false
@@ -128,16 +116,6 @@ TestCase {
                 header: ""
             },
             {
-                tag: "dnd",
-                component: dnd,
-                header: "dndHeader"
-            },
-            {
-                tag: "idle",
-                component: idle,
-                header: "idleHeader"
-            },
-            {
                 tag: "vpn",
                 component: vpn,
                 header: "popupHeader"
@@ -184,20 +162,6 @@ TestCase {
                 component: controls,
                 propertyName: "dndError",
                 labelName: "controlsError",
-                command: ""
-            },
-            {
-                tag: "dnd",
-                component: dnd,
-                propertyName: "errorText",
-                labelName: "dndError",
-                command: ""
-            },
-            {
-                tag: "idle",
-                component: idle,
-                propertyName: "errorText",
-                labelName: "idleError",
                 command: ""
             }
         ];

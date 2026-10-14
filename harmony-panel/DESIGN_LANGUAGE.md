@@ -981,7 +981,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a closed selector cuts off on one line, because opening it
   shows the full names.
 
-### 14. A surface must earn its existence `partial: C4.5e`
+### 14. A surface must earn its existence
 
 - *Rule:* a surface needs its own entry point that you actually encounter, and
   at least one decision or reading its compact form cannot carry.
@@ -1894,7 +1894,7 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `partial: C4.5e, C4.6c, C5.12b`. Headerless.
+**Controls** `partial: C4.6c, C5.12b`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
 Keep awake shows your requested value, with nothing to confirm. Failures and

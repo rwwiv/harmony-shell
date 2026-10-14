@@ -26,4 +26,4 @@ harmony-panel/tests/tst_Calendar.qml            # real scrollbar fade waits
 harmony-panel/tests/test_dictation_layout.py    # duplicates test_bar_spacing, cut to one scenario
 harmony-panel/tests/test_idle_status.py         # idle_status.py has no caller
 harmony-panel/tests/test_dnd_status.py          # dnd_status.py has no caller
-harmony-panel/tests/tst_Dnd.qml                 # drives DndButton and DndMenu, unused
+harmony-panel/tests/tst_Dnd.qml                 # drives the retained DndButton bar fixture
