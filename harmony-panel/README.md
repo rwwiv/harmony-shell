@@ -558,47 +558,14 @@ accessible action handlers.
 Render the service-free right-corner preview with
 `python3 -B tests/render_corner_preview.py ~/Pictures/harmony-corner-indicators.png`.
 
-### Resize diagnostic
-
-`ResizeProbe.qml` exercises the production `PanelPopover`, `NetworkMenu`, and
-shared frame with synthetic data. It loads no status collectors, runs no actions,
-and requests no keyboard focus or focus grab. It uses the production popover
-namespace to inherit the same compositor rules. Run it manually, with the normal
-popup closed:
-
-```sh
-bash ~/.config/quickshell/harmony-panel/resize-probe.sh threaded
-```
-
-Click Details repeatedly while recording the probe. Ctrl+C stops it; it also
-stops after 90 seconds. The Wi-Fi controls button is intentionally inert. The
-launcher prints the private trace path under
-`${XDG_STATE_HOME:-~/.local/state}/harmony-panel/resize-probe/`. Traces contain
-Wayland buffer/viewport/configure traffic and requested/actual QML geometry.
-They are local diagnostic artifacts; remove them after analysis.
-
-For a separate render-loop comparison, run the same command with `basic`.
-The `fixed` mode uses the threaded render loop but keeps the native surface at
-the screen's available height. Only the shared visible frame resizes; an
-item-based input mask follows that frame. There is no native shrink at the end.
-This was the isolated comparison that eliminated the reported squash; production
-now also keeps its native host stable, with compositor-constrained available
-height and smooth interior disclosure animation. All modes use the same shared
-disclosure component. Check both visual distortion and click-through below the
-collapsed frame during the manual test.
-Production reserves 8px transparent shadow clearance around the 360px visible
-frame (376px native width). Placement still aligns the frame to its trigger;
-the input mask excludes shadow clearance. Frames and item menus use the
-[Quiet utility](../DESIGN.md) 96% surface and fine edge, with opaque text and
-inverse active states. The popover layer retains `no_anim = true`; its blur
-threshold is 0.5 so the faint shadow does not produce a blurred halo.
-None of these modes changes the running panel's environment or configuration. A hidden
-smoke check validates imports and expand/collapse geometry without mapping a
-window, but cannot establish whether a visible resize distorts a frame:
-
-```sh
-HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/harmony-panel/ResizeProbe.qml
-```
+Popovers keep their native hosts stable, with compositor-constrained available
+height and smooth interior disclosure animation. Production reserves 8px
+transparent shadow clearance around the 360px visible frame (376px native width).
+Placement still aligns the frame to its trigger; the input mask excludes shadow
+clearance. Frames and item menus use the [Quiet utility](../DESIGN.md) surface
+and fine edge, with opaque text and inverse active states. The popover layer
+retains `no_anim = true`; its blur threshold is 0.5 so the faint shadow does not
+produce a blurred halo.
 
 ### Controls and presentation
 
@@ -1755,6 +1722,10 @@ runner exits non-zero only for a failing test that file does not list and prints
 `NEW RED:`. A listed test that passes is printed as `NOW GREEN (remove from known-red.txt):`.
 `RUN_TESTS_TIMEOUT` sets the seconds allowed per file (default 300) and `RUN_TESTS_LOG_DIR`
 keeps every log in that directory; by default only failing files keep theirs, under `/tmp`.
+
+Panel lint supplies `-i components/qmldir` explicitly so Qt 6.12 recognizes
+`PopupStyle` as a singleton when its QML file is also a lint input. Use that
+option for focused shared-component lint too; no warning category is disabled.
 
 Focused offline regression checks (no live compositor or mapped surfaces):
 
