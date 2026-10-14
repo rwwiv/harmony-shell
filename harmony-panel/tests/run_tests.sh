@@ -347,10 +347,11 @@ unit_command() {
             ;;
         lint-panel)
             # The README lint line, plus the one file only check_battery_panel.sh lints.
+            # Explicit type input preserves PopupStyle's singleton declaration on Qt 6.12.
             mapfile -t files < <(cd "$PANEL_DIR" && printf '%s\n' *.qml components/*.qml tests/*.qml \
                 components/tests/*.qml)
             UNIT_CWD=$PANEL_DIR
-            UNIT_CMD=("$QT_BIN/qmllint" -W 0 -I "$QT_IMPORTS" "${files[@]}" BatteryPresentation.js)
+            UNIT_CMD=("$QT_BIN/qmllint" -W 0 -I "$QT_IMPORTS" -i components/qmldir "${files[@]}" BatteryPresentation.js)
             ;;
         lint-dmenu)
             UNIT_CWD=$ROOT_DIR/dmenu

@@ -34,14 +34,14 @@ Controls.Control {
     property real cornerScale: PopupStyle.cornerScale
     property string iconProfile: "ripple"
     property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
-    readonly property alias field: field
-    readonly property alias labelItem: labelItem
+    readonly property alias field: selectorField
+    readonly property alias labelItem: selectorLabel
     readonly property alias valueLabel: valueLabel
     readonly property alias caretSlot: caretSlot
     readonly property alias waitingMark: waitingMark
-    readonly property alias dropdown: dropdown
+    readonly property alias dropdown: selectorDropdown
     readonly property alias choiceList: options
-    readonly property Item dropdownSurface: dropdown.surface
+    readonly property Item dropdownSurface: selectorDropdown.surface
     property bool spacePressed: false
     property bool spaceRefused: false
     property int returnReason: Qt.OtherFocusReason
@@ -72,7 +72,7 @@ Controls.Control {
                 highlightedIdentity = null;
         }
         if (!model.length)
-            dropdown.close();
+            selectorDropdown.close();
     }
 
     function chooseHighlighted(reason) {
@@ -85,26 +85,26 @@ Controls.Control {
     function openList() {
         if (refusing || !enabled || !model.length)
             return;
-        dropdown.open();
+        selectorDropdown.open();
     }
 
     function closeDropdown(reason) {
         spacePressed = false;
         returnReason = reason === undefined ? Qt.OtherFocusReason : reason;
-        dropdown.close();
+        selectorDropdown.close();
         restoreFocus();
     }
 
     function restoreFocus() {
-        if (field.visible && field.enabled)
-            field.forceActiveFocus(returnReason);
+        if (selectorField.visible && selectorField.enabled)
+            selectorField.forceActiveFocus(returnReason);
         // Qt restores popup focus after dispatching the closing event, as in
         // BatteryMenu's existing closeWithFocus helper. Correct its modality
         // before the next rendered frame, without delaying logical focus.
         Qt.callLater(() => {
-            if (field.activeFocus && !dropdown.visible) {
+            if (selectorField.activeFocus && !selectorDropdown.visible) {
                 root.forceActiveFocus(root.returnReason);
-                field.forceActiveFocus(root.returnReason);
+                selectorField.forceActiveFocus(root.returnReason);
             }
         });
     }
@@ -133,7 +133,7 @@ Controls.Control {
         event.accepted = true;
         if (event.key === Qt.Key_Space && !event.isAutoRepeat)
             spaceRefused = refusing;
-        if (!dropdown.visible) {
+        if (!selectorDropdown.visible) {
             if (event.key === Qt.Key_Down || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 if (!event.isAutoRepeat)
                     openList();
@@ -179,31 +179,31 @@ Controls.Control {
     }
     function handleKeyRelease(event) {
         event.accepted = false;
-        if (event.key === Qt.Key_Space && (dropdown.visible || refusing || spaceRefused)) {
+        if (event.key === Qt.Key_Space && (selectorDropdown.visible || refusing || spaceRefused)) {
             event.accepted = true;
-            const chooseOnRelease = dropdown.visible && spacePressed && !event.isAutoRepeat;
+            const chooseOnRelease = selectorDropdown.visible && spacePressed && !event.isAutoRepeat;
             spacePressed = false;
             spaceRefused = false;
-            field.down = false;
+            selectorField.down = false;
             if (chooseOnRelease)
                 chooseHighlighted(Qt.TabFocusReason);
         }
     }
     Keys.onPressed: event => handleKeyPress(event)
     Keys.onReleased: event => handleKeyRelease(event)
-    onPendingChanged: if (pending && refusesWhilePending && dropdown.visible)
+    onPendingChanged: if (pending && refusesWhilePending && selectorDropdown.visible)
         closeDropdown(Qt.OtherFocusReason)
     onRefusingChanged: if (refusing) {
         spaceRefused = true;
         spacePressed = false;
-        field.down = false;
-        if (dropdown.visible)
+        selectorField.down = false;
+        if (selectorDropdown.visible)
             closeDropdown(Qt.OtherFocusReason);
     }
     onEnabledChanged: if (!enabled)
-        dropdown.close()
+        selectorDropdown.close()
 
-    implicitWidth: Math.max(labelItem.implicitWidth, field.implicitWidth)
+    implicitWidth: Math.max(selectorLabel.implicitWidth, selectorField.implicitWidth)
     implicitHeight: contents.implicitHeight
     padding: 0
     focusPolicy: Qt.NoFocus
@@ -212,9 +212,9 @@ Controls.Control {
     contentItem: Column {
         id: contents
 
-        spacing: labelItem.visible ? Style.spaceAttached : 0
+        spacing: selectorLabel.visible ? Style.spaceAttached : 0
         Text {
-            id: labelItem
+            id: selectorLabel
 
             width: parent.width
             visible: root.label.length > 0
@@ -227,7 +227,7 @@ Controls.Control {
             elide: Text.ElideNone
         }
         Controls.Button {
-            id: field
+            id: selectorField
 
             width: parent.width
             implicitHeight: Style.popupCommandHeight
@@ -241,10 +241,10 @@ Controls.Control {
             Accessible.name: root.accessibleName
             Accessible.description: root.blocked ? root.blockedReason : root.pendingDescription
             onClicked: if (!root.refusing)
-                dropdown.visible ? root.closeDropdown(Qt.MouseFocusReason) : root.openList()
+                selectorDropdown.visible ? root.closeDropdown(Qt.MouseFocusReason) : root.openList()
             TapHandler {
-                onPressedChanged: if (pressed && field.enabled)
-                    field.focusReason = Qt.MouseFocusReason
+                onPressedChanged: if (pressed && selectorField.enabled)
+                    selectorField.focusReason = Qt.MouseFocusReason
             }
             MouseArea {
                 anchors.fill: parent
@@ -255,14 +255,14 @@ Controls.Control {
                 id: pointerMotion
 
                 animationsEnabled: root.animationsEnabled
-                interactive: field.enabled && !root.refusing
-                visualFocus: field.visualFocus
-                hovered: field.hovered
-                pressed: field.down
+                interactive: selectorField.enabled && !root.refusing
+                visualFocus: selectorField.visualFocus
+                hovered: selectorField.hovered
+                pressed: selectorField.down
             }
             background: Rectangle {
                 radius: Style.popupPrimaryRadius * root.cornerScale
-                color: !field.enabled ? PopupStyle.buttonColor(false, false, false, false, PopupStyle.buttonFillOpacity) : root.pending ? PopupStyle.buttonFill : field.visualFocus ? PopupStyle.buttonFocus : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+                color: !selectorField.enabled ? PopupStyle.buttonColor(false, false, false, false, PopupStyle.buttonFillOpacity) : root.pending ? PopupStyle.buttonFill : selectorField.visualFocus ? PopupStyle.buttonFocus : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
             }
             contentItem: Item {
                 implicitWidth: valueLabel.implicitWidth + Style.compactSpacing + caretSlot.width
@@ -274,8 +274,8 @@ Controls.Control {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.displayText
                     textFormat: Text.PlainText
-                    font: field.font
-                    color: field.enabled && !(root.blockedPaintDelayed ? blockedHelper.marked : root.blocked) ? PopupStyle.foreground : PopupStyle.disabledText
+                    font: selectorField.font
+                    color: selectorField.enabled && !(root.blockedPaintDelayed ? blockedHelper.marked : root.blocked) ? PopupStyle.foreground : PopupStyle.disabledText
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -289,7 +289,7 @@ Controls.Control {
                     UtilityIcon {
                         anchors.fill: parent
                         visible: !root.reading && !pendingHelper.marked
-                        kind: dropdown.visible ? "up" : "down"
+                        kind: selectorDropdown.visible ? "up" : "down"
                         profile: root.iconProfile
                         fontFamily: root.iconFontFamily
                         color: valueLabel.color
@@ -318,22 +318,22 @@ Controls.Control {
         pending: root.blocked
     }
     Connections {
-        target: dropdown
+        target: selectorDropdown
         function onClosed() {
             root.restoreFocus();
         }
     }
     ChoiceDropdown {
-        id: dropdown
+        id: selectorDropdown
 
-        trigger: field
+        trigger: selectorField
         host: root.popupHost
         animationsEnabled: root.animationsEnabled
         cornerScale: root.cornerScale
         onOpened: {
             root.spacePressed = false;
-            root.returnReason = field.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
-            options.keyboardMode = field.visualFocus;
+            root.returnReason = selectorField.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
+            options.keyboardMode = selectorField.visualFocus;
             options.currentIndex = Math.max(0, Math.min(root.model.length - 1, root.currentIndex));
             root.highlightedIdentity = root.optionIdentity(options.currentIndex);
             options.positionViewAtIndex(options.currentIndex, ListView.Contain);

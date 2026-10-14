@@ -33,9 +33,9 @@ Controls.Button {
     })
     property real fillOpacity: PopupStyle.buttonFillOpacity
     property Component trailingComponent: null
-    readonly property alias pointerMotion: pointerMotion
+    readonly property alias pointerMotion: rowPointerMotion
     property alias label: label
-    readonly property color textColor: !enabled ? PopupStyle.disabledText : tonal ? PopupStyle.foreground : keyboardFocus ? PopupStyle.quietHoverText : pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+    readonly property color textColor: !enabled ? PopupStyle.disabledText : tonal ? PopupStyle.foreground : keyboardFocus ? PopupStyle.quietHoverText : rowPointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
 
     implicitHeight: Math.max(compact ? 24 : 36, contentItem.implicitHeight + topPadding + bottomPadding)
     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
@@ -67,7 +67,7 @@ Controls.Button {
     }
 
     PointerMotion {
-        id: pointerMotion
+        id: rowPointerMotion
         animationsEnabled: root.animationsEnabled && root.motionReady
         interactive: root.enabled
         visualFocus: root.keyboardFocus
@@ -86,7 +86,7 @@ Controls.Button {
         radius: root.circularHover ? width / 2 : root.cornerRadius
         border.width: root.enabled && root.keyboardFocus ? Math.max(1, root.borderWidth) : root.borderWidth
         border.color: root.enabled && root.keyboardFocus ? PopupStyle.foreground : Qt.tint(buttonBackground.color, Style.buttonEdge)
-        property color pointerFill: root.tonal ? pointerMotion.mix(PopupStyle.buttonColor(true, false, false, false, root.fillOpacity, root.nestedCommand), PopupStyle.buttonColor(true, false, false, true, root.fillOpacity, root.nestedCommand), PopupStyle.buttonColor(true, true, false, false, root.fillOpacity, root.nestedCommand)) : pointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
+        property color pointerFill: root.tonal ? rowPointerMotion.mix(PopupStyle.buttonColor(true, false, false, false, root.fillOpacity, root.nestedCommand), PopupStyle.buttonColor(true, false, false, true, root.fillOpacity, root.nestedCommand), PopupStyle.buttonColor(true, true, false, false, root.fillOpacity, root.nestedCommand)) : rowPointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
         // Quiet keyboard cues are immediate and subtler than the former hover fill.
         color: !root.enabled ? (root.tonal ? PopupStyle.buttonColor(false, false, false, false, root.fillOpacity) : "transparent") : root.keyboardFocus ? (root.tonal ? PopupStyle.buttonColor(true, root.down, true, root.hovered, Math.max(0.8, root.fillOpacity), root.nestedCommand) : PopupStyle.quietFocus) : pointerFill
     }

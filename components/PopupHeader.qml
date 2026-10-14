@@ -6,8 +6,8 @@ import QtQuick.Controls.Basic as Controls
 Controls.Control {
     id: root
 
-    property alias title: titleLabel.text
-    property alias subtitle: subtitleLabel.text
+    property alias title: headerTitleLabel.text
+    property alias subtitle: headerSubtitleLabel.text
     property bool titleMonospace: false
     property string navigation: ""
     property string backName: "Back"
@@ -16,13 +16,13 @@ Controls.Control {
     property string previousDescription: ""
     property string nextDescription: ""
     property string titleFitText: title
-    property alias status: subtitleLabel.text
+    property alias status: headerSubtitleLabel.text
     signal backRequested
     signal previousRequested
     signal nextRequested
     property real trailingLayoutHeight: cluster.height
-    property alias titleLabel: titleLabel
-    property alias subtitleLabel: subtitleLabel
+    property alias titleLabel: headerTitleLabel
+    property alias subtitleLabel: headerSubtitleLabel
     property Component iconComponent: null
     property Component trailingComponent: null
     property Component stateControlComponent: null
@@ -44,12 +44,12 @@ Controls.Control {
     property real iconOpticalGap: Style.popupHeaderOpticalGap
     property real subtitleSpacing: Style.compactSpacing
     readonly property real textOffset: navigation.length ? (navigation === "sequence" ? 2 : 1) * Style.popupTrailingActionWidth - Style.popupChevronInkInset + Style.compactSpacing : iconComponent ? (iconOpticalBounds.width > 0 ? iconOpticalBounds.width * iconLoader.scale + iconOpticalGap : iconSlotSize + iconTextSpacing) : 0
-    readonly property bool statusInline: subtitleLabel.visible && Math.ceil(fitMetrics.advanceWidth) + subtitleSpacing + Math.ceil(statusMetrics.advanceWidth) + subtitleLabel.leftPadding + subtitleLabel.rightPadding <= labels.width
+    readonly property bool statusInline: headerSubtitleLabel.visible && Math.ceil(fitMetrics.advanceWidth) + subtitleSpacing + Math.ceil(statusMetrics.advanceWidth) + headerSubtitleLabel.leftPadding + headerSubtitleLabel.rightPadding <= labels.width
 
     padding: 0
     horizontalPadding: 0
     leftPadding: 0
-    implicitWidth: Math.max(titleLabel.implicitWidth, subtitleLabel.implicitWidth) + textOffset + leftPadding + rightPadding + trailingSpace
+    implicitWidth: Math.max(headerTitleLabel.implicitWidth, headerSubtitleLabel.implicitWidth) + textOffset + leftPadding + rightPadding + trailingSpace
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
 
     contentItem: Item {
@@ -154,15 +154,15 @@ Controls.Control {
             x: root.textOffset
             width: Math.max(0, parent.width - x - root.trailingSpace)
             anchors.verticalCenter: parent.verticalCenter
-            implicitHeight: root.statusInline ? Math.max(titleLabel.implicitHeight, subtitleLabel.implicitHeight) : titleLabel.implicitHeight + (subtitleLabel.visible ? root.subtitleSpacing + subtitleLabel.implicitHeight : 0)
+            implicitHeight: root.statusInline ? Math.max(headerTitleLabel.implicitHeight, headerSubtitleLabel.implicitHeight) : headerTitleLabel.implicitHeight + (headerSubtitleLabel.visible ? root.subtitleSpacing + headerSubtitleLabel.implicitHeight : 0)
             TextMetrics {
                 id: titleMetrics
                 text: root.title
-                font: titleLabel.font
+                font: headerTitleLabel.font
             }
 
             SelectableLabel {
-                id: titleLabel
+                id: headerTitleLabel
 
                 width: root.statusInline ? Math.min(parent.width, Math.ceil(titleMetrics.advanceWidth)) : parent.width
                 y: root.statusInline ? (parent.implicitHeight - height) / 2 : 0
@@ -174,10 +174,10 @@ Controls.Control {
             }
 
             SelectableLabel {
-                id: subtitleLabel
+                id: headerSubtitleLabel
 
-                x: root.statusInline ? titleLabel.width + root.subtitleSpacing : 0
-                y: root.statusInline ? (parent.implicitHeight - height) / 2 : titleLabel.height + root.subtitleSpacing
+                x: root.statusInline ? headerTitleLabel.width + root.subtitleSpacing : 0
+                y: root.statusInline ? (parent.implicitHeight - height) / 2 : headerTitleLabel.height + root.subtitleSpacing
                 width: Math.max(0, parent.width - x)
                 visible: text.length > 0
                 textFormat: Text.PlainText
@@ -190,11 +190,11 @@ Controls.Control {
     TextMetrics {
         id: fitMetrics
         text: root.titleFitText
-        font: titleLabel.font
+        font: headerTitleLabel.font
     }
     TextMetrics {
         id: statusMetrics
         text: root.status
-        font: subtitleLabel.font
+        font: headerSubtitleLabel.font
     }
 }

@@ -40,10 +40,10 @@ Rectangle {
             easing.type: Easing.OutCubic
         }
     }
-    readonly property color inactiveForeground: pointerMotion.mix("#e0e0e0", "#ffffff", "#ffffff")
-    readonly property alias pointerMotion: pointerMotion
+    readonly property color inactiveForeground: modulePointerMotion.mix("#e0e0e0", "#ffffff", "#ffffff")
+    readonly property alias pointerMotion: modulePointerMotion
     Shared.PointerMotion {
-        id: pointerMotion
+        id: modulePointerMotion
         animationsEnabled: root.animationsEnabled
         interactive: root.enabled && !root.errorText
         hovered: root.hovered
@@ -97,7 +97,7 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.min(root.width, root.height)
         height: width
-        color: pointerMotion.mix("#e0e0e0", "#f2f2f2", "#f2f2f2")
+        color: modulePointerMotion.mix("#e0e0e0", "#f2f2f2", "#f2f2f2")
         opacity: root.stateAmount
     }
 
