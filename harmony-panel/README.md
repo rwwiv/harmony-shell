@@ -1110,10 +1110,12 @@ paths. Review output, microphone/mute, applications, and local failure feedback.
 Native focus, compositor appearance, device selection, and audio hardware remain
 user-run checks. Load changes yourself with `systemctl --user restart harmony-panel.service`.
 
-Battery uses a percentage/state header, a leading-aligned power-mode selector,
-and a compact, right-aligned Details disclosure. Expanded properties use the
-system font without an inner card. Group gaps are 20px; Details and its content
-are 12px apart. Profile requests and the existing dropdown workflow are unchanged.
+Battery uses a status-led shared header: percentage/state is the subject and an
+available estimate sits inline when it fits, otherwise at the title-text edge
+on a second line. Unknown state reads Battery / Unknown with the icon's question
+mark, never an empty zero-level case. Power mode is a Quiet label above the shared
+filled selector, showing the API value with no pending state or invented readback.
+Header-to-body spacing is the 16px group role. There is no Details disclosure.
 The preview uses OpenGL RHI so the charging artwork's shader mask renders.
 
 ```sh

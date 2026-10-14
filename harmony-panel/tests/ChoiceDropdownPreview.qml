@@ -131,7 +131,7 @@ Rectangle {
                 onTriggered: {
                     const menu = loader.item;
                     menu.popupHost = cell;
-                    const trigger = cell.kind === 0 ? root.named(menu, "deviceButton") : cell.kind === 1 ? root.named(menu, "powerModeToggle") : menu.fieldAt(0).selector;
+                    const trigger = cell.kind === 0 ? root.named(menu, "deviceButton") : cell.kind === 1 ? root.named(menu, "powerModeSelector").field : menu.fieldAt(0).selector;
                     const popup = cell.kind === 0 ? menu.deviceDropdown : cell.kind === 1 ? menu.profileDropdown : trigger.popup;
                     menu.y = 32 - trigger.mapToItem(menu, 0, 0).y;
                     root.isolateSource(menu, trigger);

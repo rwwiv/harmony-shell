@@ -1889,7 +1889,7 @@ not enable routing, restoring needs a fresh eligible node, and observed routing
 and account selection stay authoritative. Do not modify the external
 vpn-picker.
 
-**Battery** `partial: C4.4`. A status-led header: the charge reading, its state
+**Battery** `native`. A status-led header: the charge reading, its state
 and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.

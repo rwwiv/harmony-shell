@@ -309,45 +309,31 @@ Item {
         }
 
         function verifyBatteryActionGeometry(menu) {
-            const rows = actionRows(menu);
-            compare(rows.length, 1);
-            for (const row of rows) {
-                const detail = row instanceof Shared.PopupDetailCommand;
-                const trailing = findChild(row, "commandTrailing");
-                verify(trailing && trailing.active);
-                if (detail) {
-                    compare(row.x + row.width, menu.width);
-                    compare(row.width, Math.min(row.implicitWidth, menu.width));
-                    compare(row.height, Style.popupDetailTargetHeight);
-                    compare(row.background.height, Style.popupDetailPaintHeight);
-                    compare(row.background.radius, Style.popupDetailRadius);
-                    compare(row.font.pixelSize, Style.popupDetailTextSize);
-                    const left = row.label.mapToItem(row, 0, 0).x;
-                    const right = trailing.mapToItem(row, trailing.width, 0).x;
-                    fuzzyCompare((left + right) / 2, row.width / 2, 0.5);
-                } else {
-                    compare(row.width, menu.width);
-                    compare(row.height, Style.popupCommandHeight);
-                    compare(row.background.radius, Style.popupPrimaryRadius);
-                    compare(row.label.horizontalAlignment, Text.AlignLeft);
-                    compare(row.label.mapToItem(row, 0, 0).x, Style.popupCommandInset);
-                }
-                verify(row.label.mapToItem(row.background, 0, 0).y >= 0);
-                verify(row.label.mapToItem(row.background, 0, row.label.height).y <= row.background.height);
-                verify(row.label.contentWidth <= row.label.width + 1);
-                verify(row.label.mapToItem(row, row.label.width, 0).x + Style.compactSpacing <= trailing.mapToItem(row, 0, 0).x);
-                mouseMove(row, row.width / 2, row.height / 2);
-                tryCompare(row, "hovered", true);
-                tryCompare(row.background, "color", Shared.PopupStyle.buttonHover);
-                compare(row.background.border.width, 0);
-                mouseClick(row, row.width / 2, row.height / 2);
-                menu.closeDropdown();
-                mouseMove(fixture, 350, 750);
-                tryCompare(row, "hovered", false);
-                verify(!row.visualFocus);
-                tryCompare(row.background, "color", Shared.PopupStyle.buttonFill);
-                escapeFrom(row);
-            }
+            const selector = findChild(menu, "powerModeSelector");
+            verify(selector instanceof Shared.PopupSelector);
+            const row = selector.field;
+            const label = selector.valueLabel;
+            const trailing = selector.caretSlot;
+            compare(row.width, menu.width);
+            compare(row.height, Style.popupCommandHeight);
+            compare(row.background.radius, Style.popupPrimaryRadius);
+            compare(label.horizontalAlignment, Text.AlignLeft);
+            compare(label.mapToItem(row, 0, 0).x, Style.popupCommandInset);
+            verify(label.mapToItem(row.background, 0, 0).y >= 0);
+            verify(label.mapToItem(row.background, 0, label.height).y <= row.background.height);
+            verify(label.contentWidth <= label.width + 1);
+            verify(label.mapToItem(row, label.width, 0).x + Style.compactSpacing <= trailing.mapToItem(row, 0, 0).x);
+            mouseMove(row, row.width / 2, row.height / 2);
+            tryCompare(row, "hovered", true);
+            tryCompare(row.background, "color", Shared.PopupStyle.buttonHover);
+            compare(row.background.border.width, 1);
+            mouseClick(row, row.width / 2, row.height / 2);
+            menu.closeDropdown();
+            mouseMove(fixture, 350, 750);
+            tryCompare(row, "hovered", false);
+            verify(!row.visualFocus);
+            tryCompare(row.background, "color", Shared.PopupStyle.buttonFill);
+            escapeFrom(row);
         }
 
         function insideClip(item) {
@@ -649,11 +635,12 @@ Item {
             });
             verify(waitForRendering(menu));
             readable(menu);
-            for (const profile of menu.profiles) {
+            for (let index = 0; index < menu.profiles.length; index++) {
                 menu.profilesExpanded = true;
                 tryCompare(menu.profileDropdown, "opened", true);
                 tryCompare(menu.profileDropdown, "reveal", 1);
-                const choice = findChild(menu.profileDropdown.list.contentItem, "profile-" + profile);
+                const selector = findChild(menu, "powerModeSelector");
+                const choice = selector.choiceList.itemAtIndex(index);
                 compare(choice.height, 36);
                 const label = texts(choice)[0];
                 compare(label.font.pixelSize, 15);
@@ -666,7 +653,7 @@ Item {
                 choice.forceActiveFocus();
                 keyClick(Qt.Key_Escape);
                 verify(!menu.profilesExpanded);
-                escapeFrom(findChild(menu, "powerModeToggle"));
+                escapeFrom(selector.field);
             }
             verify(menu.implicitHeight + 100 <= 768);
             menu.reset();

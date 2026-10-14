@@ -119,12 +119,12 @@ Command and navigation labels never use trailing ellipses, including commands
 that open a picker, confirmation, or external tool. Use Pair device,
 Choose network, Network settings, Bluetooth settings, and Custom. See the shared [label rule](../components/STYLE.md#labels).
 
-Battery stays flat: percentage/state header, leading-aligned power-mode selector,
-then a compact, right-aligned Details disclosure. Group gaps are 20px, with 12px
-between Details and its unboxed, selectable properties. Power, ETA, capacity,
-and unrecognized paragraphs stay behind the initially collapsed disclosure.
-The header does not duplicate the selector's power-mode icon. Profile availability,
-requests, optimistic native state, and the existing dropdown workflow are unchanged.
+Battery stays flat: status-led shared header with percentage/state subject and
+estimate inline or at the title edge on a second line, then a label-above filled
+power-mode selector across the 16px group gap. It shows the API value directly,
+without pending/readback state. Unknown uses the question-mark BatteryIcon case.
+There is no Details disclosure or invented property. Profile availability and
+requests stay native; shared selector keyboard handling owns the dropdown.
 
 Controls retains two columns of 48px tiles and its tray. Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
@@ -565,7 +565,7 @@ wide as "100%" and starts where its slider ends, so the slider's end stays put
 as the value changes. This composition applies the same related-content
 grouping principles, not a literal GNOME/KDE layout. Shared components encode
 roles, not a requirement to add a card to every panel.
-Battery Details, Calendar, and Session retain their existing compositions.
+Calendar and Session retain their existing compositions.
 See the shared guide for reusable APIs and remaining legacy surfaces.
 
 ### Current feedback policy

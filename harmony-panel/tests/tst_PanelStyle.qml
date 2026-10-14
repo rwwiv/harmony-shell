@@ -463,7 +463,9 @@ Rectangle {
                 const menu = createTemporaryObject(entry[0], fixture, entry[1]);
                 verify(waitForRendering(menu));
                 for (const name of entry[2]) {
-                    const button = name === "device-1" ? findChild(menu.deviceDropdown.contentItem, name) : name === "profile-balanced" ? findChild(menu.profileDropdown.contentItem.contentItem, name) : findChild(menu, name);
+                    if (name === "profile-balanced")
+                        tryVerify(() => findChild(menu, "powerModeSelector").choiceList.itemAtIndex(0) !== null);
+                    const button = name === "device-1" ? findChild(menu.deviceDropdown.contentItem, name) : name === "profile-balanced" ? findChild(menu, "powerModeSelector").choiceList.itemAtIndex(0) : findChild(menu, name);
                     verify(button !== null, name);
                     if (button instanceof Shared.PopupCommand) {
                         verify(button.height >= 40, name);

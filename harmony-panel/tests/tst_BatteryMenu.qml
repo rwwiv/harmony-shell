@@ -5,6 +5,7 @@ import ".."
 import "../components"
 import "../components/PopupPalette.js" as PopupPalette
 import "../Battery.js" as Battery
+import "../components/PanelStyle.js" as Style
 
 Item {
     id: fixture
@@ -32,6 +33,102 @@ Item {
     TestCase {
         name: "BatteryMenu"
         when: windowShown
+        function selector(menu) {
+            return findChild(menu, "powerModeSelector");
+        }
+        function field(menu) {
+            return selector(menu).field;
+        }
+        function profileRow(menu, profile) {
+            return selector(menu).choiceList.itemAtIndex(menu.profiles.indexOf(profile));
+        }
+        function test_unavailable_header_keeps_unknown_art_not_zero_data() {
+            return [
+                {tag: "unready", state: Battery.view(null)},
+                {tag: "missing-level", state: Battery.view({ready: true, present: true, percentage: null, state: "Discharging", secondsToEmpty: 3600})}
+            ];
+        }
+        function test_unavailable_header_keeps_unknown_art_not_zero(data) {
+            const state = data.state;
+            const menu = createTemporaryObject(menuComponent, fixture, {
+                batteryState: state,
+                lines: state.lines,
+                iconProfile: "ripple"
+            });
+            verify(waitForRendering(menu));
+            const header = findChild(menu, "popupHeader");
+            compare(header.title, "Battery");
+            compare(header.status, "Unknown");
+            verify(findChild(header.loadedIcon, "batteryOutline").visible);
+            verify(findChild(header.loadedIcon, "batteryUnknown").visible);
+            verify(!findChild(header.loadedIcon, "batteryFill").visible);
+        }
+        function test_header_status_fit_and_group_gap() {
+            const menu = createTemporaryObject(menuComponent, fixture, {
+                lines: ["68% · Discharging", "2h 18m remaining"],
+                profiles: ["balanced"]
+            });
+            const header = findChild(menu, "popupHeader");
+            menu.width = 500;
+            verify(waitForRendering(menu));
+            verify(header.statusInline);
+            verify(header.subtitleLabel.mapToItem(menu, 0, 0).x > header.titleLabel.mapToItem(menu, 0, 0).x);
+            menu.width = 220;
+            verify(waitForRendering(menu));
+            verify(!header.statusInline);
+            compare(header.subtitleLabel.mapToItem(menu, 0, 0).x, header.titleLabel.mapToItem(menu, 0, 0).x);
+            verify(header.subtitleLabel.mapToItem(menu, 0, 0).y >= header.titleLabel.mapToItem(menu, 0, header.titleLabel.height).y);
+            compare(selector(menu).mapToItem(menu, 0, 0).y - header.mapToItem(menu, 0, header.height).y, Style.spaceGroup);
+        }
+        function test_profile_request_has_no_pending_or_invented_value() {
+            const menu = createTemporaryObject(menuComponent, fixture, {
+                profiles: ["balanced", "performance"],
+                activeProfile: "balanced"
+            });
+            const control = selector(menu);
+            const spy = createTemporaryObject(spyComponent, fixture, {
+                target: menu,
+                signalName: "profileRequested"
+            });
+            control.choose(1, Qt.MouseFocusReason);
+            compare(spy.count, 1);
+            compare(spy.signalArguments[0][0], "performance");
+            compare(control.displayText, "Balanced");
+            compare(control.currentIndex, 0);
+            verify(!control.pending);
+            wait(Style.pendingDelay * 2);
+            verify(!control.waitingMark.visible);
+            menu.activeProfile = "performance";
+            compare(control.displayText, "Performance");
+            compare(control.currentIndex, 1);
+            menu.activeProfile = "balanced";
+            compare(control.displayText, "Balanced");
+            compare(spy.count, 1);
+        }
+        function test_autorepeat_and_unarmed_space_never_choose() {
+            const menu = createTemporaryObject(menuComponent, fixture, {
+                profiles: ["balanced", "performance"],
+                activeProfile: "balanced"
+            });
+            const control = selector(menu);
+            const spy = createTemporaryObject(spyComponent, fixture, {
+                target: menu,
+                signalName: "profileRequested"
+            });
+            control.openList();
+            tryCompare(menu.profileDropdown, "opened", true);
+            for (const key of [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space])
+                control.handleKeyPress({key: key, isAutoRepeat: true, accepted: false});
+            control.handleKeyRelease({key: Qt.Key_Space, isAutoRepeat: false, accepted: false});
+            compare(spy.count, 0);
+            verify(menu.profilesExpanded);
+            control.navigate(1);
+            control.handleKeyPress({key: Qt.Key_Space, isAutoRepeat: false, accepted: false});
+            compare(spy.count, 0);
+            control.handleKeyRelease({key: Qt.Key_Space, isAutoRepeat: false, accepted: false});
+            compare(spy.count, 1);
+            compare(spy.signalArguments[0][0], "performance");
+        }
         function cleanup() {
             PopupStyle.palette = PopupPalette.defaults();
         }
@@ -43,21 +140,22 @@ Item {
             });
             verify(waitForRendering(menu));
             const header = findChild(menu, "popupHeader");
-            const selector = findChild(menu, "powerModeToggle");
+            const control = findChild(menu, "powerModeSelector");
+            const selector = control.field;
             compare(header.titleLabel.font.pixelSize, 18);
             verify(!header.titleLabel.font.bold);
             compare(header.titleLabel.font.family, selector.font.family);
             compare(header.loadedTrailing, null);
-            compare(selector.horizontalAlignment, Text.AlignLeft);
+            compare(control.valueLabel.horizontalAlignment, Text.AlignLeft);
             compare(selector.height, 40);
-            compare(selector.label.mapToItem(menu, 0, 0).x, 12);
+            compare(control.valueLabel.mapToItem(menu, 0, 0).x, 12);
             compare(findChild(menu, "batteryDetailsToggle"), null);
             compare(findChild(menu, "batteryProperties"), null);
             compare(header.title, "50% · Charging");
             compare(header.subtitle, "1h until full");
             compare(header.iconSize, 26);
-            compare(findChild(menu, "powerModeLabel").text, "Power mode");
-            compare(selector.text, "Balanced");
+            compare(control.labelItem.text, "Power mode");
+            compare(control.displayText, "Balanced");
             compare(selector.width, menu.width);
             compare(menu.popupRadius, 8);
             compare(selector.background.radius, 6);
@@ -123,22 +221,22 @@ Item {
                     ready: false
                 }
             ];
-            const subtitles = ["Charging", "Discharging", "Fully charged", "Plugged (Hold)", "Battery unavailable"];
+            const subtitles = ["Charging", "Discharging", "Fully charged", "Plugged (Hold)", "Battery"];
             for (let i = 0; i < states.length; i++) {
                 const view = Battery.view(states[i]);
                 menu.batteryState = view;
                 menu.lines = view.lines;
                 const header = findChild(menu, "popupHeader");
                 verify(header.title.includes(subtitles[i]));
-                compare(header.subtitle, "");
+                compare(header.subtitle, view.available ? "" : "Unknown");
                 compare(header.loadedIcon.charging, view.charging);
                 compare(header.loadedIcon.holding, view.holding);
                 compare(header.loadedIcon.available, view.available);
                 compare(String(header.loadedIcon.fillColor), view.fillColor.toLowerCase());
             }
-            compare(findChild(menu, "powerModeToggle").text, "—");
+            compare(selector(menu).displayText, "—");
             menu.activeProfile = "power-saver";
-            compare(findChild(menu, "powerModeToggle").text, "Power saver");
+            compare(selector(menu).displayText, "Power saver");
             compare(spy.count, 0);
         }
         function test_eta_is_identity_information_and_other_details_remain_available() {
@@ -157,8 +255,8 @@ Item {
             compare(menu.presentation.details.map(row => row.label), ["Power", "Capacity"]);
             compare(menu.presentation.paragraphs, ["Vendor: preserved"]);
             menu.lines = ["Battery unavailable"];
-            compare(header.title, "Battery unavailable");
-            compare(header.subtitle, "");
+            compare(header.title, "Battery");
+            compare(header.subtitle, "Unknown");
             compare(menu.presentation.estimate, "");
             compare(findChild(menu, "batteryDetailsToggle"), null);
         }
@@ -174,7 +272,7 @@ Item {
         function test_unavailable_profiles_have_no_error_banner() {
             const menu = createTemporaryObject(menuComponent, fixture);
             verify(!menu.profilesExpanded);
-            verify(!findChild(menu, "powerModeToggle").visible);
+            verify(!field(menu).visible);
             compare(findChild(menu, "profileStatus"), null);
         }
         function test_native_choices_are_available_without_loading_state() {
@@ -183,11 +281,11 @@ Item {
                 activeProfile: "balanced"
             });
             verify(!menu.profilesExpanded);
-            mouseClick(findChild(menu, "powerModeToggle"));
+            mouseClick(field(menu));
             tryCompare(menu.profileDropdown, "opened", true);
-            verify(findChild(menu, "profileList").visible);
-            verify(findChild(menu.profileDropdown.list.contentItem, "profile-balanced").selected);
-            verify(findChild(menu.profileDropdown.list.contentItem, "profile-performance").enabled);
+            verify(selector(menu).choiceList.visible);
+            verify(profileRow(menu, "balanced").selectionMarked);
+            verify(profileRow(menu, "performance").enabled);
             compare(findChild(menu, "profileStatus"), null);
         }
         function test_open_rows_share_quiet_selection_and_keyboard_treatment() {
@@ -196,11 +294,11 @@ Item {
                 activeProfile: "balanced",
                 popupHost: fixture
             });
-            const toggle = findChild(menu, "powerModeToggle");
+            const toggle = field(menu);
             mouseClick(toggle);
             tryCompare(menu.profileDropdown, "opened", true);
-            const list = findChild(menu, "profileList");
-            const rows = menu.profiles.map(id => findChild(list.contentItem, "profile-" + id));
+            const list = selector(menu).choiceList;
+            const rows = menu.profiles.map(id => profileRow(menu, id));
             compare(rows.map(row => row.text), ["Power saver", "Balanced", "Performance"]);
             compare(list.implicitHeight, 108);
             compare(menu.profileDropdown.topPadding, 8);
@@ -215,7 +313,7 @@ Item {
                 verify(row.selectionIndicator && row.selectionIndicatorTrailing);
                 compare(row.selectionMarked, i === 1);
                 compare(row.Accessible.checked, i === 1);
-                compare(row.Accessible.name, row.text + (i === 1 ? ", active" : ""));
+                compare(row.Accessible.name, row.text);
                 const check = findChild(row, "selectionMark");
                 verify(check.visible);
                 compare(check.opacity, i === 1 ? 1 : 0);
@@ -257,19 +355,19 @@ Item {
             });
             menu.profilesExpanded = true;
             tryCompare(menu.profileDropdown, "opened", true);
-            const list = findChild(menu, "profileList");
+            const list = selector(menu).choiceList;
             compare(list.count, 2);
             compare(list.implicitHeight, 72);
             for (const id of menu.profiles)
-                verify(!findChild(list.contentItem, "profile-" + id).selectionMarked);
+                verify(!profileRow(menu, id).selectionMarked);
             menu.activeProfile = "balanced";
             menu.profiles = ["power-saver", "balanced", "performance"];
             tryCompare(list, "count", 3);
-            verify(findChild(list.contentItem, "profile-balanced").selectionMarked);
+            verify(profileRow(menu, "balanced").selectionMarked);
             compare(list.implicitHeight, 108);
             menu.profiles = ["power-saver", "balanced"];
             tryCompare(list, "count", 2);
-            compare(findChild(list.contentItem, "profile-performance"), null);
+            compare(profileRow(menu, "performance"), null);
             compare(spy.count, 0);
         }
         function test_selection_follows_native_property_without_layout_changes() {
@@ -282,38 +380,38 @@ Item {
                 target: menu,
                 signalName: "profileRequested"
             });
-            mouseClick(findChild(menu, "powerModeToggle"));
+            mouseClick(field(menu));
             tryCompare(menu.profileDropdown, "opened", true);
-            const performance = findChild(menu.profileDropdown.list.contentItem, "profile-performance");
-            const balanced = findChild(menu.profileDropdown.list.contentItem, "profile-balanced");
+            const performance = profileRow(menu, "performance");
+            const balanced = profileRow(menu, "balanced");
             mouseClick(performance);
             compare(spy.count, 1);
             compare(spy.signalArguments[0][0], "performance");
-            verify(balanced.selected);
-            verify(!performance.selected);
+            verify(balanced.selectionMarked);
+            verify(!performance.selectionMarked);
             verify(!menu.profilesExpanded);
-            verify(findChild(menu, "powerModeToggle").activeFocus);
-            verify(!findChild(menu, "powerModeToggle").visualFocus);
+            verify(field(menu).activeFocus);
+            verify(!field(menu).visualFocus);
             const settledHeight = menu.implicitHeight;
             const settledColor = performance.label.color;
             menu.activeProfile = "performance";
-            verify(performance.selected);
-            verify(!balanced.selected);
+            verify(performance.selectionMarked);
+            verify(!balanced.selectionMarked);
             compare(menu.implicitHeight, settledHeight);
             compare(performance.label.color, settledColor);
-            compare(findChild(menu, "powerModeToggle").text, "Performance");
+            compare(selector(menu).displayText, "Performance");
             verify(waitForRendering(menu));
             compare(grabImage(menu).height, Math.ceil(menu.height));
             menu.profiles = ["balanced"];
             wait(0);
-            compare(findChild(menu.profileDropdown.list.contentItem, "profile-performance"), null);
+            compare(profileRow(menu, "performance"), null);
         }
         function test_escape_closes_dropdown_and_reset_starts_collapsed() {
             const menu = createTemporaryObject(menuComponent, fixture, {
                 profiles: ["power-saver", "balanced"],
                 activeProfile: "balanced"
             });
-            const toggle = findChild(menu, "powerModeToggle");
+            const toggle = field(menu);
             mouseClick(toggle);
             tryCompare(menu.profileDropdown, "opened", true);
             keyClick(Qt.Key_Escape);
@@ -367,10 +465,10 @@ Item {
             menu.profiles = [];
             verify(!menu.profilesExpanded);
             compare(menu.dropdownSurface, null);
-            menu.profileDropdown.list.chooseCurrent();
+            selector(menu).chooseHighlighted(Qt.TabFocusReason);
             compare(spy.count, 0);
         }
-        function test_selected_tint_and_right_check_follow_readback() {
+        function test_selected_tint_and_right_check_follow_api_value() {
             const menu = createTemporaryObject(menuComponent, fixture, {
                 profiles: ["balanced", "performance"],
                 activeProfile: "balanced",
@@ -378,14 +476,14 @@ Item {
             });
             menu.profilesExpanded = true;
             tryCompare(menu.profileDropdown, "opened", true);
-            const row = findChild(menu.profileDropdown.list.contentItem, "profile-performance");
+            const row = profileRow(menu, "performance");
             const check = findChild(row, "selectionMark");
             tryCompare(row, "motionReady", true);
             verify(check.visible);
             compare(check.opacity, 0);
             menu.activeProfile = "performance";
-            verify(row.selected);
-            compare(findChild(menu, "powerModeToggle").text, "Performance");
+            verify(row.selectionMarked);
+            compare(selector(menu).displayText, "Performance");
             fuzzyCompare(row.background.color.a, 1, 0.001);
             verify(row.Accessible.checked);
             compare(row.background.color, PopupStyle.selectedFill);
@@ -400,13 +498,13 @@ Item {
             });
             wait(0);
             const height = menu.implicitHeight;
-            const selector = findChild(menu, "powerModeToggle");
-            const selectorY = selector.mapToItem(menu, 0, 0).y;
-            mouseClick(findChild(menu, "powerModeToggle"));
+            const toggle = field(menu);
+            const selectorY = toggle.mapToItem(menu, 0, 0).y;
+            mouseClick(toggle);
             tryCompare(menu.profileDropdown, "opened", true);
             compare(menu.profileDropdown.host, fixture);
             compare(menu.implicitHeight, height);
-            compare(selector.mapToItem(menu, 0, 0).y, selectorY);
+            compare(toggle.mapToItem(menu, 0, 0).y, selectorY);
             verify(menu.dropdownSurface !== null);
             menu.closeDropdown();
             verify(!menu.profilesExpanded);
@@ -438,19 +536,20 @@ Item {
                 target: menu,
                 signalName: "profileRequested"
             });
-            const toggle = findChild(menu, "powerModeToggle");
+            const toggle = field(menu);
             toggle.forceActiveFocus(Qt.TabFocusReason);
             keyClick(Qt.Key_Down);
             tryCompare(menu.profileDropdown, "opened", true);
-            const list = findChild(menu, "profileList");
+            const list = selector(menu).choiceList;
             compare(list.currentIndex, 1);
             verify(list.activeFocus);
             keyClick(Qt.Key_Tab);
             compare(list.currentIndex, 2);
             keyClick(Qt.Key_Tab);
-            compare(list.currentIndex, 0);
-            keyClick(Qt.Key_Backtab);
             compare(list.currentIndex, 2);
+            keyClick(Qt.Key_Backtab);
+            compare(list.currentIndex, 1);
+            keyClick(Qt.Key_Down);
             keyClick(Qt.Key_Up);
             compare(list.currentIndex, 1);
             keyClick(Qt.Key_Down);
