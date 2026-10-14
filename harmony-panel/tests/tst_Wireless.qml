@@ -969,6 +969,8 @@ TestCase {
         keyClick(Qt.Key_Tab);
         const disconnect = findChild(controls, "wirelessDisconnect");
         verify(disconnect.activeFocus);
+        // Observe an explicitly requested frame, even if focus paint is idle.
+        Qt.callLater(() => controls.Window.window.update());
         verify(waitForRendering(controls));
         mouseClick(disconnect);
         compare(controller.requests.length, 1);
@@ -977,6 +979,7 @@ TestCase {
         mouseClick(findChild(controls, "wirelessForget-/network"));
         compare(controls.confirmation.action, "forget");
         compare(controller.requests.length, 1);
+        Qt.callLater(() => controls.Window.window.update());
         verify(waitForRendering(controls));
         mouseClick(findChild(controls, "wirelessCancelConfirmation"));
         verify(header.activeFocus);
