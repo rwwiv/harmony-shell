@@ -366,6 +366,8 @@ TestCase {
         }
         mouseMove(suite, 740, 1080);
         suite.forceActiveFocus();
+        // Request the frame after waitForRendering starts observing swaps.
+        Qt.callLater(() => frame.Window.window.update());
         verify(waitForRendering(frame));
         compare(saved.label.mapToItem(frame, 0, 0).x, name.mapToItem(frame, 0, 0).x);
         compare(saved.label.mapToItem(frame, 0, 0).x, frame.contentPadding);

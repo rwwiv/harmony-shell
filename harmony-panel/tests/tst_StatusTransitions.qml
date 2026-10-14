@@ -146,20 +146,25 @@ Rectangle {
             });
             const background = findChild(button, "inverseBackground");
             const width = button.width;
+            // Qt 6.12 recycles glyph nodes on color changes, which can change
+            // their antialiasing. Compare equal rendering histories, not a
+            // transitioned glyph against a freshly initialized text node.
+            const reference = createTemporaryObject(component, fixture, {
+                x: 80,
+                y: 24,
+                animationsEnabled: data.enabled
+            });
+            const referenceBackground = findChild(reference, "inverseBackground");
             verify(waitForRendering(button));
             for (const error of ["", "Read failed", ""]) {
-                button.errorText = error;
+                reference.errorText = error;
                 for (const state of [true, false, null, true]) {
-                    const props = {
-                        x: 80,
-                        y: 24,
-                        animationsEnabled: data.enabled,
-                        errorText: error
-                    };
-                    props[data.kind === "eye" ? "inhibited" : "dndEnabled"] = state;
-                    const reference = createTemporaryObject(component, fixture, props);
-                    verify(waitForRendering(reference));
+                    setState(reference, data.kind, state);
+                    tryCompare(referenceBackground, "opacity", state === true ? 1 : 0);
+                    tryCompare(reference.loadedContent, "color", state === true ? "#4a4a4a" : "#e0e0e0");
                     const expected = grabImage(reference);
+                    button.errorText = error;
+                    compare(button.loadedContent.visible, !error);
                     setState(button, data.kind, state);
                     compare(button.loadedContent.visible, !error);
                     if (!data.enabled)
@@ -169,7 +174,6 @@ Rectangle {
                     verifyStableImage(button, expected);
                     compare(button.width, width);
                     compare(button.width, button.opticalBounds.width + 22);
-                    reference.destroy();
                 }
             }
         }
