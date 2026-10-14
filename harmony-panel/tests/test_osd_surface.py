@@ -105,6 +105,8 @@ Scope {
                 root.step++;
                 if (root.step === 1) controller.shown = true;
                 else if (root.step === 2) {
+                    // Queue an event before replacing its namespace host in the
+                    // same turn; the destroyed view must not run a stale callback.
                     controller.snapshot = {kind: "brightness", level: 0.8, muted: false, text: ""};
                     root.animationsEnabled = true;
                 }
@@ -258,7 +260,12 @@ class OsdSurfaceTests(unittest.TestCase):
             )
             runtime = root / "runtime"
             runtime.mkdir(mode=0o700)
-            env = os.environ | {
+            env = {
+                key: value
+                for key, value in os.environ.items()
+                if not key.startswith("HARMONY_")
+                and key not in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+            } | {
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_QUICK_BACKEND": "rhi",
                 "QSG_RHI_BACKEND": "opengl",
@@ -267,13 +274,7 @@ class OsdSurfaceTests(unittest.TestCase):
                 "XDG_STATE_HOME": str(root / "state"),
                 "TEST_OUTPUT": str(root / "result.json"),
                 "TEST_IMAGE": str(root / "surface"),
-                "HARMONY_NATIVE_WIRELESS_CONTROLS": "1",
-                "HARMONY_PANEL_PRIMARY": "0",
-                "HARMONY_CALENDAR_EVENTS": "1",
-                "HARMONY_RESIZE_PROBE_HIDDEN": "0",
             }
-            env.pop("WAYLAND_DISPLAY", None)
-            env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
             try:
                 result = subprocess.run(
                     ["quickshell", "--path", str(config)],
@@ -302,9 +303,10 @@ class OsdSurfaceTests(unittest.TestCase):
                 paint_width = 300 * size_scale * boost
                 width = math.ceil(paint_width) + 48
                 paint_height = 44 * size_scale * boost
-                height = math.ceil(paint_height) + 48
+                reserved_height = math.ceil(51.92 * size_scale * boost)
+                height = reserved_height + 48
                 left = (800 - width) / 2
-                top = math.floor(240 * 0.8 - height / 2 + 0.5)
+                top = math.floor(240 * 0.8 - reserved_height / 2 + 0.5) - 24
                 self.assertEqual(sample["osdHeight"], height)
                 self.assertEqual(sample["paint"]["width"], width)
                 self.assertEqual(sample["paint"]["height"], height)
@@ -318,7 +320,7 @@ class OsdSurfaceTests(unittest.TestCase):
                 self.assertAlmostEqual(sample["view"]["x"], (width - paint_width) / 2)
                 # Compare mapped frame coordinates against the previous unpadded host.
                 old_width = math.ceil(paint_width)
-                old_height = math.ceil(paint_height)
+                old_height = reserved_height
                 old_top = math.floor(240 * 0.8 - old_height / 2 + 0.5)
                 self.assertAlmostEqual(
                     sample["osd"]["x"] + sample["paint"]["x"] + sample["view"]["x"],
@@ -328,7 +330,7 @@ class OsdSurfaceTests(unittest.TestCase):
                     sample["osd"]["y"] + sample["paint"]["y"] + sample["view"]["y"],
                     old_top + (old_height - paint_height) / 2,
                 )
-                radius = 8 * size_scale * boost
+                radius = paint_height / 2
                 self.assertAlmostEqual(sample["radius"], radius)
                 self.assertEqual(sample["borderWidth"], 1)
                 self.assertEqual(sample["host"]["height"], 38)
@@ -424,7 +426,9 @@ class OsdSurfaceTests(unittest.TestCase):
                             image.getpixel((int(paint_center_x), top - 1))[3], 0
                         )
                         self.assertIn(
-                            image.getpixel((int(paint_center_x), top + 24 + 2))[3],
+                            image.getpixel(
+                                (int(paint_center_x), math.ceil(paint_center_y - paint_height / 2) + 2)
+                            )[3],
                             (191, 192),
                         )
             if preview:
@@ -491,10 +495,10 @@ class OsdSurfaceTests(unittest.TestCase):
         self.assertIn("exclusionMode: ExclusionMode.Ignore", standalone)
         self.assertIn("WlrLayershell.layer: WlrLayer.Overlay", standalone)
         self.assertIn(
-            "implicitHeight: Math.ceil(Style.osdHeight * sizeScale)", standalone
+            "implicitHeight: Math.ceil(Math.max(Style.osdHeight, Style.osdMutedHeight) * sizeScale) + 2 * Style.osdSurfacePadding", standalone
         )
         self.assertIn(
-            "implicitWidth: Math.ceil(Style.osdWidth * sizeScale)", standalone
+            "implicitWidth: Math.ceil(Math.max(Style.osdWidth, Style.osdMutedWidth) * sizeScale) + 2 * Style.osdSurfacePadding", standalone
         )
         self.assertIn("sizeScale: root.sizeScale", standalone)
         self.assertIn(

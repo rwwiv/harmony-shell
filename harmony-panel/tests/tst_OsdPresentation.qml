@@ -36,7 +36,7 @@ TestCase {
         property real height: 1620
     }
     QtObject {
-        id: controller
+        id: fakeController
         property var targetScreen: null
         property bool shown: false
         property var snapshot: ({
@@ -48,13 +48,13 @@ TestCase {
     }
     Panel.OsdPresentationState {
         id: first
-        controller: controller
+        controller: fakeController
         screen: screenA
         available: true
     }
     Panel.OsdPresentationState {
         id: second
-        controller: controller
+        controller: fakeController
         screen: screenB
         available: true
     }
@@ -82,7 +82,7 @@ TestCase {
         }
     }
 
-    function test_rounded_surface_and_square_rollback_preserve_content_data() {
+    function test_pill_surface_ignores_popup_corner_setting_data() {
         return [
             {
                 tag: "baseline",
@@ -94,12 +94,12 @@ TestCase {
             }
         ];
     }
-    function test_rounded_surface_and_square_rollback_preserve_content(data) {
+    function test_pill_surface_ignores_popup_corner_setting(data) {
         const view = createTemporaryObject(surfaceComponent, test, {
             sizeScale: data.scale
         });
         verify(view !== null);
-        compare(view.radius, 8 * data.scale);
+        compare(view.radius, view.height / 2);
         compare(view.color, Shared.PopupStyle.osdSurface);
         compare(view.border.width, 1);
         compare(view.border.color, dmenuStyle.edge);
@@ -112,25 +112,20 @@ TestCase {
         const rounded = grabImage(test);
         compare(rounded.pixel(16, 8), rounded.pixel(0, 8));
         const geometry = Qt.rect(view.x, view.y, view.width, view.height);
-        view.cornerRadius = 0;
-        verify(waitForRendering(view));
+        Shared.PopupStyle.roundedCorners = false;
+        // The setting must not dirty OSD paint; grabImage reads the current frame.
         const square = grabImage(test);
-        compare(view.radius, 0);
+        compare(view.radius, view.height / 2);
         compare(Qt.rect(view.x, view.y, view.width, view.height), geometry);
-        verify(!Qt.colorEqual(square.pixel(16, 8), rounded.pixel(16, 8)));
-        // The complete artwork/track region remains pixel-identical.
-        for (let x = Math.ceil(view.x + 12 * data.scale); x < view.x + view.width - 12 * data.scale; x += 1) {
-            for (let y = view.y; y < view.y + view.height; y += 1)
-                compare(square.pixel(x, y), rounded.pixel(x, y));
-        }
+        verify(square.equals(rounded));
     }
 
     function init() {
         screenA.width = 1536;
         screenA.height = 960;
         presentation.sizeScale = Style.osdSizeScale;
-        controller.shown = false;
-        controller.targetScreen = null;
+        fakeController.shown = false;
+        fakeController.targetScreen = null;
         for (const state of [first, second]) {
             state.animationsEnabled = true;
             state.barVisible = true;
@@ -138,6 +133,7 @@ TestCase {
             state.available = true;
         }
         Shared.PopupStyle.palette = Palette.defaults();
+        Shared.PopupStyle.roundedCorners = true;
     }
     function test_launcher_edge_preserves_fill_and_content_data() {
         return [
@@ -169,13 +165,15 @@ TestCase {
         compare(Qt.rect(view.x, view.y, view.width, view.height), geometry);
         compare(view.color, surface);
         verify(!Qt.colorEqual(plain.pixel(Math.floor(view.width / 2), 0), outlined.pixel(Math.floor(view.width / 2), 0)));
-        for (let x = Math.ceil(12 * data.scale); x < view.width - 12 * data.scale; x++) {
+        // The complete rectangular interior, clear of the stadium's endcaps.
+        for (let x = Math.ceil(view.radius); x < view.width - view.radius; x++) {
             for (let y = 3; y < view.height - 3; y++)
                 compare(plain.pixel(x, y), outlined.pixel(x, y));
         }
     }
     function cleanup() {
         Shared.PopupStyle.palette = Palette.defaults();
+        Shared.PopupStyle.roundedCorners = true;
     }
     function ownerCount() {
         return Number(first.mapped) + Number(second.mapped);
@@ -335,30 +333,30 @@ TestCase {
     }
     function test_target_changes_and_comparison_gate() {
         compare(ownerCount(), 0);
-        controller.targetScreen = screenA;
+        fakeController.targetScreen = screenA;
         compare(ownerCount(), 0);
-        controller.shown = true;
+        fakeController.shown = true;
         verify(first.attached);
         compare(ownerCount(), 1);
-        controller.targetScreen = screenB;
+        fakeController.targetScreen = screenB;
         verify(!first.mapped);
         verify(second.attached);
         compare(ownerCount(), 1);
         second.available = false;
         compare(ownerCount(), 0);
-        controller.targetScreen = null;
+        fakeController.targetScreen = null;
         compare(ownerCount(), 0);
     }
     function test_placement_handoff_keeps_complete_content() {
-        controller.targetScreen = screenA;
-        controller.shown = true;
+        fakeController.targetScreen = screenA;
+        fakeController.shown = true;
         const view = presentation.children[0];
         const controls = findChild(view, "osdControls");
         for (const fullscreen of [true, false]) {
             first.fullscreen = fullscreen;
             compare(ownerCount(), 1);
             compare(first.standalone, fullscreen);
-            compare(view.y, 24);
+            compare(view.y, (presentation.height - view.height) / 2);
             compare(view.opacity, 1);
             compare(controls.opacity, 1);
         }
@@ -369,28 +367,28 @@ TestCase {
         compare(controls.opacity, 1);
     }
     function test_close_unmaps_without_qml_exit_delay_and_reopen_is_immediate() {
-        controller.targetScreen = screenA;
-        controller.shown = true;
+        fakeController.targetScreen = screenA;
+        fakeController.shown = true;
         verify(first.mapped);
-        controller.shown = false;
+        fakeController.shown = false;
         verify(!first.mapped);
         // The complete last paint remains available for Hyprland's exit image.
         compare(first.snapshot.level, 0.5);
         compare(presentation.children[0].opacity, 1);
-        compare(presentation.children[0].y, 24);
-        controller.shown = true;
+        compare(presentation.children[0].y, (presentation.height - presentation.children[0].height) / 2);
+        fakeController.shown = true;
         compare(ownerCount(), 1);
-        controller.targetScreen = null;
+        fakeController.targetScreen = null;
         compare(ownerCount(), 0);
     }
     function test_popup_palette_is_live_and_body_geometry_stays_fixed() {
         const view = presentation.children[0];
         compare(presentation.width, 348);
-        compare(presentation.height, 92);
+        compare(presentation.height, 100);
         compare(view.width, 300);
         compare(view.height, 44);
         fuzzyCompare(view.width / view.height, 300 / 44, 0.000001);
-        compare(view.radius, 8);
+        compare(view.radius, 22);
         compare(view.border.width, 1);
         compare(view.color, Shared.PopupStyle.osdSurface);
         compare(view.border.color, Shared.PopupStyle.osdEdge);
@@ -483,7 +481,7 @@ TestCase {
         presentation.sizeScale = data.scale;
         const view = presentation.children[0];
         compare(presentation.width, Math.ceil(300 * data.scale) + 48);
-        compare(presentation.height, Math.ceil(44 * data.scale) + 48);
+        compare(presentation.height, Math.ceil(51.92 * data.scale) + 48);
         fuzzyCompare(view.width, 300 * data.scale, 0.000001);
         fuzzyCompare(view.height, 44 * data.scale, 0.000001);
         fuzzyCompare(view.x + view.width / 2, presentation.width / 2, 0.000001);
@@ -511,7 +509,7 @@ TestCase {
                 first.fullscreen = fullscreen;
                 first.barVisible = !fullscreen;
                 compare(Placement.top(data.height, hostHeight), top);
-                compare(presentation.height, Math.ceil(view.height) + 48);
+                compare(presentation.height, Math.ceil(51.92 * data.scale) + 48);
             }
         }
     }
@@ -521,11 +519,11 @@ TestCase {
         screenA.width = 2880;
         screenA.height = 1620;
         compare(presentation.width, 348);
-        compare(presentation.height, 92);
+        compare(presentation.height, 100);
         screenA.width = 1536;
         compare(presentation.width, 348);
         compare(externalPresentation.width, 348);
-        compare(externalPresentation.height, 92);
+        compare(externalPresentation.height, 100);
         compare(Style.osdWidth, 300);
         compare(Style.osdHeight, 44);
         compare(Style.osdSizeScale, 1);

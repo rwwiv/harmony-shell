@@ -74,16 +74,14 @@ Rectangle {
 
     // Snapshot and presentation change together on a fresh show. Coalesce their
     // bindings before consuming the event, independent of notification order.
-    function syncEvent() {
-        syncShape(true);
-    }
-
-    onSnapshotChanged: Qt.callLater(syncEvent)
+    // Schedule the bound method, not a wrapper whose context can outlive the
+    // view when its host is replaced.
+    onSnapshotChanged: Qt.callLater(root.syncShape, true)
     onPresentedChanged: {
         if (!presented)
             syncShape(false);
         else
-            Qt.callLater(syncEvent);
+            Qt.callLater(root.syncShape, true);
     }
     onAnimationsEnabledChanged: syncShape(false)
     Component.onCompleted: {
