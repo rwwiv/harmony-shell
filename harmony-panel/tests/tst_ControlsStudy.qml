@@ -1,6 +1,8 @@
 import ".."
 import "../components"
 import "../components/PopupPalette.js" as PopupColors
+import "../CaptureRules.js" as CaptureRules
+import "../CaptureGlyphs.js" as CaptureGlyphs
 import QtQuick
 import QtTest
 
@@ -76,10 +78,18 @@ TestCase {
         captureSpy.target = menu;
         captureSpy.clear();
         recorder.active = null;
-        verify(!start.enabled && !screenshot.enabled && !stop.visible);
-        verify(start.text.includes("unknown"));
+        verify(!start.enabled && screenshot.enabled && !stop.visible);
+        compare(start.text, "Record");
+        verify(start.Accessible.name.includes("Recording status unknown"));
+        const unknown = findChild(menu, "recordingUnknown");
+        verify(unknown.visible);
+        compare(unknown.text, "Recording status unknown");
+        compare(unknown.width, menu.width);
         mouseClick(start);
         compare(captureSpy.count, 0);
+        screenshot.clicked();
+        compare(captureSpy.signalArguments[0][0], "screenshot");
+        captureSpy.clear();
         recorder.active = false;
         capture.busy = true;
         verify(!start.enabled);
@@ -96,7 +106,7 @@ TestCase {
         compare(findChild(menu, "captureCommands").height, 44);
         compare(findChild(menu, "recordingStatus").text, "Recording");
         recorder.elapsedSeconds = 42;
-        compare(findChild(menu, "recordingStatus").text, "Recording · 0:42");
+        compare(findChild(menu, "recordingStatus").text, "Recording");
         recorder.stopBusy = true;
         verify(!stop.enabled);
         stop.clicked();
@@ -108,6 +118,92 @@ TestCase {
         recorder.active = null;
         menu.stopRecording();
         compare(recorder.stops, 1);
+    }
+
+    function test_capture_guards_data() {
+        const rows = [];
+        for (const active of [false, null, true]) {
+            for (const mode of ["screenshot", "record", "text", "color", "invalid", ""]) {
+                for (const recordingBusy of [false, true]) {
+                    for (const captureBusy of [false, true]) {
+                        for (const launchPending of [false, true])
+                            rows.push({ tag: [mode, String(active), recordingBusy, captureBusy, launchPending].join("/"),
+                                mode: mode, active: active, recordingBusy: recordingBusy, captureBusy: captureBusy, launchPending: launchPending });
+                    }
+                }
+            }
+        }
+        return rows;
+    }
+
+    function test_capture_guards(data) {
+        const expected = !data.recordingBusy && !data.captureBusy && !data.launchPending
+            && (data.mode === "record" ? data.active === false : data.mode === "screenshot" && data.active !== true);
+        compare(CaptureRules.allowed(data.mode, data.active, data.recordingBusy, data.captureBusy, data.launchPending), expected);
+        const recorder = createTemporaryObject(recordingFactory, testCase, { active: data.active, stopBusy: data.recordingBusy });
+        const capture = createTemporaryObject(captureFactory, testCase, { busy: data.captureBusy, launchPending: data.launchPending });
+        const menu = createTemporaryObject(menuFactory, testCase, {
+            recordingController: recorder, captureController: capture
+        });
+        captureSpy.target = menu;
+        captureSpy.clear();
+        compare(menu.requestCapture(data.mode), expected);
+        compare(captureSpy.count, expected ? 1 : 0);
+        if (expected)
+            compare(captureSpy.signalArguments[0][0], data.mode);
+        compare(findChild(menu, "captureCommand").enabled, CaptureRules.allowed("screenshot", data.active, data.recordingBusy, data.captureBusy, data.launchPending));
+        compare(findChild(menu, "recordCommand").enabled, CaptureRules.allowed("record", data.active, data.recordingBusy, data.captureBusy, data.launchPending));
+    }
+
+    function test_glyphs_unknown_normalization_and_failure_lines() {
+        const recorder = createTemporaryObject(recordingFactory, testCase);
+        const capture = createTemporaryObject(captureFactory, testCase);
+        const menu = createTemporaryObject(menuFactory, testCase, { recordingController: recorder, captureController: capture });
+        verify(waitForPolish(menu));
+        verify(waitForRendering(menu));
+        for (const entry of [{ name: "captureCommandGlyph", kind: "corners" }, { name: "recordCommandGlyph", kind: "ring" }]) {
+            const glyph = findChild(menu, entry.name);
+            verify(glyph);
+            compare(glyph.paths, CaptureGlyphs.paths[entry.kind]);
+            verify(glyph.paths === CaptureGlyphs.paths[entry.kind]);
+            compare(glyph.size, 16);
+            fuzzyCompare(glyph.geometryScale, 16 / 22, 0.00001);
+            const path = findChild(glyph, "captureGlyphPath");
+            fuzzyCompare(path.strokeWidth * glyph.geometryScale, 1.5, 0.00001);
+            const image = grabImage(glyph.parent);
+            let inkPixels = 0;
+            for (let y = 0; y < image.height; ++y) {
+                for (let x = 0; x < image.width; ++x) {
+                    if (image.pixel(x, y) !== image.pixel(8, 8))
+                        inkPixels++;
+                }
+            }
+            verify(inkPixels > 16, entry.kind + " paints outline ink around its empty centre");
+            for (const size of [22, 32]) {
+                glyph.size = size;
+                fuzzyCompare(glyph.geometryScale, size / 22, 0.00001);
+                fuzzyCompare(path.strokeWidth * glyph.geometryScale, 1.5, 0.00001);
+            }
+            glyph.size = 16;
+        }
+        recorder.active = undefined;
+        compare(menu.recordingActive, null);
+        verify(findChild(menu, "captureCommand").enabled);
+        verify(!findChild(menu, "recordCommand").enabled);
+        recorder.active = false;
+        recorder.errorText = "Could not stop";
+        capture.errorText = "Could not start";
+        const error = findChild(menu, "captureError");
+        compare(error.text, "Capture: Could not start\nRecord: Could not stop");
+        compare(error.width, menu.width);
+        compare(error.color, PopupStyle.error);
+        verify(error.visible);
+        recorder.active = null;
+        compare(error.text, "Capture: Could not start");
+        capture.errorText = "";
+        verify(!error.visible);
+        menu.dndError = "Could not change";
+        compare(findChild(menu, "controlsError").color, PopupStyle.error);
     }
 
     function test_held_space_release_after_replacement_cannot_stop() {
@@ -192,6 +288,8 @@ TestCase {
 
         QtObject {
             property bool busy: false
+            property bool launchPending: false
+            property string errorText: ""
         }
     }
 

@@ -1128,6 +1128,15 @@ main segment's active/inactive fill and foreground, including pending/unavailabl
 base styling, while pointer feedback and actions remain independent. The popup
 uses 8px corners, tiles 4px, and the 18px title retains the 40px 和 artwork.
 
+Controls shows "Recording", not elapsed time, with Stop only while recording is
+confirmed active. Unknown recording state blocks Record with its reason in the
+accessible name and one "Recording status unknown" line; Capture remains available
+unless recording/capture work or a launch is already pending. Controls and the
+shell capture entry point share the same admission rules, including IPC/strip
+callers. Mode feedback spans the grid, prefixed by its mode name, with failures
+in error ink. Capture and Record use the strip's shared screenshot-corner and
+record-ring paths, with a fixed 1.5px stroke at their 16px command size.
+
 ```sh
 bash tests/check_controls_panel.sh
 python3 -B tests/render_popup_preview.py --panel controls-menu ~/Pictures/harmony-controls-preview.png

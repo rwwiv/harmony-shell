@@ -79,8 +79,12 @@ selector in the main body whenever the snapshot is current.
 Connected status sits beside the title with a centered dot; addresses are selectable
 and individually labelled, without an extra Copy button.
 
-Recording presents Stop only while confirmed active. An unavailable timer stays
-unavailable, not recorder process age.
+Controls shows "Recording" with Stop only while confirmed active, never elapsed
+time. Unknown blocks Record, not Capture, and has one reason line. Shared capture
+admission rejects busy/pending launches in Controls and the shell entry point.
+Capture/Record glyphs share the strip's 22px path table and retain a 1.5px stroke
+when drawn at command size 16. Mode failures take a full-width, prefixed error
+line. Elsewhere an unavailable timer stays unavailable, not recorder process age.
 
 Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`
 and `20261007-build-harmony-task-controls-with-explicit-display-ownership.md`.

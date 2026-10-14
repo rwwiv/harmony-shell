@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
+import "CaptureRules.js" as CaptureRules
 
 Controls.Control {
     id: root
@@ -21,9 +22,10 @@ Controls.Control {
     readonly property Item dropdownSurface: tray.dropdownSurface
     property var recordingController: null
     property var captureController: null
-    readonly property var recordingActive: recordingController ? recordingController.active : null
+    readonly property var recordingActive: recordingController && typeof recordingController.active === "boolean" ? recordingController.active : null
     readonly property bool recordingBusy: recordingController ? recordingController.stopBusy === true : false
     readonly property bool captureBusy: captureController ? captureController.busy === true : false
+    readonly property bool launchPending: captureController ? captureController.launchPending === true : false
     signal dndToggleRequested
     signal idleToggleRequested
     signal captureRequested(string mode)
@@ -42,20 +44,15 @@ Controls.Control {
         return tray.handleEscape();
     }
     function requestCapture(mode) {
-        if (recordingActive !== false || recordingBusy || captureBusy || !captureController)
-            return;
+        if (!captureController || !CaptureRules.allowed(mode, recordingActive, recordingBusy, captureBusy, launchPending))
+            return false;
         closeDropdown();
         captureRequested(mode);
+        return true;
     }
     function stopRecording() {
         if (recordingActive === true && !recordingBusy && recordingController)
             recordingController.stop();
-    }
-    function elapsedText() {
-        const seconds = recordingController ? recordingController.elapsedSeconds : null;
-        if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0)
-            return "Recording";
-        return "Recording · " + Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
     }
     contentItem: Column {
         id: contents
@@ -112,24 +109,45 @@ Controls.Control {
             spacing: Style.compactSpacing
             // Distinct objects prevent held start input from becoming Stop.
             PopupCommand {
+                id: captureCommand
                 objectName: "captureCommand"
                 width: (parent.width - parent.spacing) / 2
                 height: 44
                 visible: root.recordingActive !== true
-                enabled: root.recordingActive === false && !!root.captureController && !root.captureBusy && !root.recordingBusy
+                enabled: !!root.captureController && CaptureRules.allowed("screenshot", root.recordingActive, root.recordingBusy, root.captureBusy, root.launchPending)
                 text: "Capture"
+                trailingComponent: Item {
+                    implicitWidth: 16
+                    implicitHeight: 16
+                    CaptureGlyph {
+                        objectName: "captureCommandGlyph"
+                        kind: "corners"
+                        color: captureCommand.textColor
+                    }
+                }
                 paintRadius: Style.popupPrimaryRadius
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
                 onClicked: root.requestCapture("screenshot")
             }
             PopupCommand {
+                id: recordCommand
                 objectName: "recordCommand"
                 width: (parent.width - parent.spacing) / 2
                 height: 44
                 visible: root.recordingActive !== true
-                enabled: root.recordingActive === false && !!root.captureController && !root.captureBusy && !root.recordingBusy
-                text: root.recordingActive === false ? "Record" : "Record unknown"
+                enabled: !!root.captureController && CaptureRules.allowed("record", root.recordingActive, root.recordingBusy, root.captureBusy, root.launchPending)
+                text: "Record"
+                Accessible.name: root.recordingActive === null ? "Record, Recording status unknown" : "Record"
+                trailingComponent: Item {
+                    implicitWidth: 16
+                    implicitHeight: 16
+                    CaptureGlyph {
+                        objectName: "recordCommandGlyph"
+                        kind: "ring"
+                        color: recordCommand.textColor
+                    }
+                }
                 paintRadius: Style.popupPrimaryRadius
                 Accessible.description: root.recordingActive === false ? "Start recording selection" : "Recording status unknown"
                 cornerScale: root.cornerScale
@@ -142,7 +160,7 @@ Controls.Control {
                 height: 44
                 verticalAlignment: Text.AlignVCenter
                 visible: root.recordingActive === true
-                text: root.elapsedText()
+                text: "Recording"
                 font.pixelSize: Style.primarySize
                 color: PopupStyle.foreground
             }
@@ -161,13 +179,34 @@ Controls.Control {
             }
         }
         SelectableLabel {
+            objectName: "recordingUnknown"
+            visible: root.recordingActive === null
+            width: parent.width
+            text: "Recording status unknown"
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.secondary
+            wrapMode: Text.Wrap
+        }
+        SelectableLabel {
+            objectName: "captureError"
+            width: parent.width
+            readonly property string captureError: root.captureController ? root.captureController.errorText || "" : ""
+            readonly property string recordingError: root.recordingActive !== null && root.recordingController ? root.recordingController.errorText || "" : ""
+            visible: text.length > 0
+            text: [captureError ? "Capture: " + captureError : "", recordingError ? "Record: " + recordingError : ""].filter(Boolean).join("\n")
+            textFormat: Text.PlainText
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.error
+            wrapMode: Text.Wrap
+        }
+        SelectableLabel {
             visible: !!root.dndError || !!root.idleError
             objectName: "controlsError"
             width: parent.width
             text: [root.dndError ? "Do not disturb: " + root.dndError : "", root.idleError ? "Keep awake: " + root.idleError : ""].filter(Boolean).join("\n")
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.foreground
+            color: PopupStyle.error
             wrapMode: Text.Wrap
         }
         Rectangle {

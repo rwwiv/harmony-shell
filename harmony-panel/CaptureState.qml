@@ -8,6 +8,7 @@ Scope {
     property string errorText: ""
     property bool pending: false
     property bool started: false
+    property bool launchPending: false
     readonly property bool busy: pending || action.running
     property string helperPath: Quickshell.shellPath("capture_menu.py")
 

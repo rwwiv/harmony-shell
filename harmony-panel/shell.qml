@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "assets/icons" as Icons
 import "components"
+import "CaptureRules.js" as CaptureRules
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
@@ -65,8 +66,7 @@ Scope {
         workspace.activate();
     }
     function requestCapture(screen, mode) {
-        if (!["screenshot", "record"].includes(mode) || !Quickshell.screens.includes(screen)
-                || recordingState.active !== false || captureState.busy || captureSurface.launchPending)
+        if (!Quickshell.screens.includes(screen) || !CaptureRules.allowed(mode, recordingState.active, recordingState.stopBusy, captureState.busy, captureSurface.launchPending))
             return false;
         popovers.dismiss();
         sessionSurface.close();
@@ -202,6 +202,7 @@ Scope {
     }
     CaptureState {
         id: captureState
+        launchPending: captureSurface.launchPending
     }
     CaptureSurface {
         id: captureSurface

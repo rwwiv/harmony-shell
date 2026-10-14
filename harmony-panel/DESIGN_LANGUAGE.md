@@ -191,7 +191,7 @@ on the bar's glyphs (`pending: C5.13`).
   are peers, so each is an ordinary Direct command at the column's full width,
   with no Priority.
 
-### 3a. One glyph per meaning `partial: C4.2n, C4.5a, C4.5c, C5.13`
+### 3a. One glyph per meaning `partial: C4.2n, C4.5c, C5.13`
 
 - *Rule:* when two places depict the same thing (a battery, Wi-Fi's signal, the
   microphone, a mute, Session's power, a state Harmony does not know), they draw
@@ -217,7 +217,7 @@ on the bar's glyphs (`pending: C5.13`).
   as CustomIcon kind `"unknown"` in every glyph's unknown form (C5.13); the power
   glyph becomes one CustomIcon `"power"` path, and SessionIcon.qml goes (C4.5c);
   Controls' Capture and Record take the Capture strip's corners and ring from
-  CaptureGlyphs.js (C4.5a). PopupSwitch's "?" is the control's value text and
+  CaptureGlyphs.js. PopupSwitch's "?" is the control's value text and
   stays. Three horizontal dots mean only the waiting mark (M11).
 
 ### 3b. A level glyph draws its unreached part as an outline `partial: C4.17b, C5.13`
@@ -1894,7 +1894,7 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `partial: C4.5a, C4.5b, C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
+**Controls** `partial: C4.5b, C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
 Keep awake shows your requested value, with nothing to confirm. Failures and
