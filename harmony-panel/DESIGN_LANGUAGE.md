@@ -326,7 +326,7 @@ on the bar's glyphs (`pending: C5.13`).
   Connect is an ongoing control; neither closes. Reminder's Show reminders posts
   a notification, so it is news, not a handoff, and Reminder stays open.
 
-### 5. Selectors and disclosures never share a presentation `partial: C4.3b`
+### 5. Selectors and disclosures never share a presentation `native`
 
 - *Rule:* a closed value selector is a filled field with its label above; it
   retains leading text and a trailing caret. Text followed by a chevron that
@@ -651,7 +651,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Audio's header says "Unavailable", because a PipeWire that
   is not ready names nothing that is missing.
 
-**An unavailable control** `partial: C4.3b, C4.17a`
+**An unavailable control** `partial: C4.17a`
 
 - *Rule:* when a control's own source is current but a condition outside
   Harmony refuses its setting, the control stays in place in its unavailable
@@ -1028,7 +1028,7 @@ invent guarantees the API does not give.
   Reminder's bindings stay and are not muscle memory; Reminder is TBD for
   removal.
 
-### 16. Overflowing scroll edges fade, except in a select `partial: C4.3b`
+### 16. Overflowing scroll edges fade, except in a select `native`
 
 - *Rule:*
   - When a scroll region's content can scroll past its clip, it fades only the
@@ -1058,7 +1058,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a region whose rows flow over the popup's surface or the
   wallpaper (Bluetooth's list, Calendar's agenda, the frame's viewport) still
   fades. Tailscale's account and exit-node lists draw no ramp but keep their
-  180px cap, and peek once C4.3b swaps in PopupSelector.
+  shared row cap and half-row peek through PopupSelector.
 
 ## Motion rules
 
@@ -1871,16 +1871,18 @@ its row with "Paired. Could not connect." and Connect until you leave. The
 prompts are PopupCredentialPrompt's `pin`, `passkey`, `confirm-code` and
 `display` variants. "No devices found" shows once a search has ended.
 
-**Tailscale** `partial: C4.3b`. Header "Tailscale", the status phrase
+**Tailscale** `native`. Header "Tailscale", the status phrase
 with its dot, then the optimistic client switch with its ink on the edge. At most
-one explanation line, only while Signed out or Not running, pointing outside
-Harmony ("Sign in with the Tailscale app to connect."). The account and the exit
-node are filled selectors. The routing group appears only on confirmed
+one explanation line, only while Signed out, Not running, Needs approval or
+In use by another user, pointing outside Harmony without repeating the status.
+Account is a filled selector in the main body whenever the snapshot is current,
+absent only in Not running and Unknown. Exit node is a labelled filled field
+beside its routing switch. The routing group appears only on confirmed
 Connected and is Blocked with "Disconnecting…" until Off is confirmed. Connection
 details is a quiet disclosure, starting collapsed, holding the tailnet and
-selectable, labelled IPv4 and IPv6 without Copy; More options holds three
-switch rows (Local network access only while routing is on), and its relabel to
-"Preferences" awaits the owner's sign-off. A setting pressed during a write queues as your latest
+selectable, labelled IPv4 and IPv6 without Copy; Preferences holds three
+switch rows (Local network access only while routing is on), never Account.
+The relabel is plan-approved and open to veto. A setting pressed during a write queues as your latest
 intent. Tailscale remembers an explicitly chosen node per account across menu
 close and helper restart, not shell restart; choosing while routing is Off does
 not enable routing, restoring needs a fresh eligible node, and observed routing
@@ -2065,11 +2067,11 @@ Each stays out until its trigger reopens it.
   attention dot may cover a sliver of art (0.8 px^2 of Fleet's top-right dot)
   where it overlaps the box's corner; and the tile is a full squircle (radius
   12), not concentric with the frame's corner.
-- **Tailscale's "More options" as "Preferences".** An unnumbered relabel that
-  awaits the owner's sign-off (C4.3b); until then the disclosure keeps its
-  name.
 
 ### Decided, October 7 to 9
+
+Tailscale's "More options" becomes "Preferences" in C4.3b as written in the
+approved plan, open to veto. C4.3c restores the old name only on that veto.
 
 | Call | Subject | Decision |
 | --- | --- | --- |

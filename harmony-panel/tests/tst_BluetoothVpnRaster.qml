@@ -1,6 +1,7 @@
 import ".."
 import QtQuick
 import QtTest
+import "../components/PanelStyle.js" as Style
 import "TailscaleFixture.js" as Tailscale
 
 Rectangle {
@@ -350,6 +351,53 @@ Rectangle {
                 verify(current.red(16 + x, 14 + 7) >= 220, "outline remains full weight");
         }
 
+        function test_vpn_shared_header_keeps_family_union_and_native_artwork() {
+            const button = createTemporaryObject(vpn, fixture);
+            const controller = createTemporaryObject(vpnController, fixture);
+            const menu = createTemporaryObject(vpnMenu, fixture, {controller: controller});
+            const header = findChild(menu, "popupHeader");
+            const title = header.titleLabel;
+            const leading = menu.mapToItem(fixture, 0, 0).x;
+            let titleEdge = -1;
+            let union = null;
+            const images = [];
+            for (const state of ["connected", "disconnected", "unknown"]) {
+                const snapshot = state === "unknown" ? null : Tailscale.snapshot(state);
+                controller.snapshot = snapshot;
+                controller.available = snapshot !== null;
+                button.snapshot = snapshot;
+                verify(waitForRendering(menu));
+                const icon = header.loadedIcon;
+                const bar = button.loadedContent;
+                compare(icon.implicitWidth, bar.implicitWidth);
+                compare(icon.implicitHeight, bar.implicitHeight);
+                compare(icon.off, bar.off);
+                compare(icon.unknown, bar.unknown);
+                const bounds = icon.mapToItem(header, 0, 0, icon.implicitWidth, icon.implicitHeight);
+                fuzzyCompare(Math.max(bounds.width, bounds.height), Style.popupCompactHeaderIconSize, 0.01);
+                fuzzyCompare(icon.mapToItem(fixture, icon.headerOpticalBounds.x, 0).x, leading, 0.01);
+                if (union === null) {
+                    union = icon.headerOpticalBounds;
+                    titleEdge = title.mapToItem(fixture, 0, 0).x;
+                }
+                compare(icon.headerOpticalBounds, union);
+                compare(title.mapToItem(fixture, 0, 0).x, titleEdge);
+                verify(waitForRendering(header));
+                images.push(grabImage(fixture));
+            }
+            const inkWidth = Math.ceil(header.textOffset - header.iconOpticalGap);
+            const origin = header.mapToItem(fixture, 0, 0);
+            for (let pair = 0; pair < 2; ++pair) {
+                let changed = 0;
+                for (let y = 0; y < header.height; ++y)
+                    for (let x = 0; x < inkWidth; ++x)
+                        if (images[pair].pixel(origin.x + x, origin.y + y) !== images[pair + 1].pixel(origin.x + x, origin.y + y))
+                            ++changed;
+                verify(changed > 0, "Header artwork changes independently of its text and switch");
+            }
+            compare(controller.calls.length, 0);
+        }
+
         name: "BluetoothVpnRaster"
         when: windowShown
 
@@ -367,6 +415,22 @@ Rectangle {
                         "power": "on",
                         "connected": false
                     })
+            }
+        }
+
+        Component {
+            id: vpnController
+            VpnPanelFixture {}
+        }
+
+        Component {
+            id: vpnMenu
+            VpnMenu {
+                x: 64
+                y: 14
+                width: 328
+                animationsEnabled: false
+                iconProfile: "ripple"
             }
         }
 

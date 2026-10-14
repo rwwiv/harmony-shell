@@ -10,15 +10,21 @@ Controls.Control {
     property string label: ""
     property var model: []
     property string textRole: "label"
+    // Empty roles preserve index-based highlighting and admit every option.
+    property string identityRole: ""
+    property string optionEnabledRole: ""
+    property var highlightedIdentity: null
     property int currentIndex: 0
     property string displayText: optionText(currentIndex)
     property string commit: "draft"
     property bool pending: false
+    property bool refusesWhilePending: true
     property bool blocked: false
+    property bool blockedPaintDelayed: true
     property string blockedReason: ""
     property bool ready: true
     property bool reading: false
-    readonly property bool refusing: pending || blocked || !ready || reading
+    readonly property bool refusing: (pending && refusesWhilePending) || blocked || !ready || reading
     property bool inFlight: pending
     property string pendingText: ""
     property string pendingDescription: pending ? (pendingText || "Pending") : ""
@@ -45,6 +51,36 @@ Controls.Control {
         const row = model[index];
         return typeof row === "string" ? row : row ? String(row[textRole] ?? "") : "";
     }
+
+    function optionIdentity(index) {
+        const row = model[index];
+        return index >= 0 && index < model.length ? (identityRole.length ? row[identityRole] : index) : null;
+    }
+
+    function optionEnabled(index) {
+        return index >= 0 && index < model.length && (!optionEnabledRole.length || model[index][optionEnabledRole] === true);
+    }
+
+    function replaceModel() {
+        // A ListView reset may change currentIndex; only explicit navigation
+        // arms an identity again after it disappears from the current model.
+        const retained = highlightedIdentity;
+        options.model = model;
+        if (identityRole.length) {
+            options.currentIndex = retained === null ? -1 : model.findIndex(row => row[identityRole] === retained);
+            if (options.currentIndex < 0)
+                highlightedIdentity = null;
+        }
+        if (!model.length)
+            dropdown.close();
+    }
+
+    function chooseHighlighted(reason) {
+        const index = identityRole.length ? (highlightedIdentity === null ? -1 : model.findIndex(row => row[identityRole] === highlightedIdentity)) : options.currentIndex;
+        choose(index, reason);
+    }
+    onModelChanged: replaceModel()
+    Component.onCompleted: replaceModel()
 
     function openList() {
         if (refusing || !enabled || !model.length)
@@ -74,7 +110,7 @@ Controls.Control {
     }
 
     function choose(index, reason) {
-        if (refusing || !enabled || index < 0 || index >= model.length)
+        if (refusing || !enabled || !optionEnabled(index))
             return;
         if (commit === "draft")
             currentIndex = index;
@@ -87,6 +123,7 @@ Controls.Control {
             return;
         options.keyboardMode = true;
         options.currentIndex = Math.max(0, Math.min(model.length - 1, index));
+        highlightedIdentity = optionIdentity(options.currentIndex);
         options.positionViewAtIndex(options.currentIndex, ListView.Contain);
     }
 
@@ -127,7 +164,7 @@ Controls.Control {
         case Qt.Key_Return:
         case Qt.Key_Enter:
             if (!event.isAutoRepeat)
-                choose(options.currentIndex, Qt.TabFocusReason);
+                chooseHighlighted(Qt.TabFocusReason);
             break;
         case Qt.Key_Space:
             if (!event.isAutoRepeat)
@@ -149,12 +186,12 @@ Controls.Control {
             spaceRefused = false;
             field.down = false;
             if (chooseOnRelease)
-                choose(options.currentIndex, Qt.TabFocusReason);
+                chooseHighlighted(Qt.TabFocusReason);
         }
     }
     Keys.onPressed: event => handleKeyPress(event)
     Keys.onReleased: event => handleKeyRelease(event)
-    onPendingChanged: if (pending && dropdown.visible)
+    onPendingChanged: if (pending && refusesWhilePending && dropdown.visible)
         closeDropdown(Qt.OtherFocusReason)
     onRefusingChanged: if (refusing) {
         spaceRefused = true;
@@ -238,7 +275,7 @@ Controls.Control {
                     text: root.displayText
                     textFormat: Text.PlainText
                     font: field.font
-                    color: field.enabled && !blockedHelper.marked ? PopupStyle.foreground : PopupStyle.disabledText
+                    color: field.enabled && !(root.blockedPaintDelayed ? blockedHelper.marked : root.blocked) ? PopupStyle.foreground : PopupStyle.disabledText
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -298,6 +335,7 @@ Controls.Control {
             root.returnReason = field.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
             options.keyboardMode = field.visualFocus;
             options.currentIndex = Math.max(0, Math.min(root.model.length - 1, root.currentIndex));
+            root.highlightedIdentity = root.optionIdentity(options.currentIndex);
             options.positionViewAtIndex(options.currentIndex, ListView.Contain);
             options.forceActiveFocus(Qt.PopupFocusReason);
         }
@@ -306,16 +344,27 @@ Controls.Control {
             id: options
 
             choiceCount: root.model.length
-            model: root.model
             keyNavigationEnabled: false
             keyNavigationWraps: false
             Keys.forwardTo: [root]
+            TapHandler {
+                onPressedChanged: if (pressed)
+                    options.keyboardMode = false
+            }
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                view: options
+                TapHandler {
+                    onPressedChanged: if (pressed)
+                        options.keyboardMode = false
+                }
+            }
             delegate: PopupChoiceRow {
                 required property int index
 
                 Keys.forwardTo: [root]
                 width: options.width
                 text: root.optionText(index)
+                enabled: root.optionEnabled(index)
                 selectionMarked: index === root.currentIndex
                 keyboardHighlighted: options.keyboardMode && index === options.currentIndex
                 cornerScale: root.cornerScale

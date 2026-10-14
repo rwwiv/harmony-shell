@@ -410,10 +410,20 @@ left/right use the shared round-cap outline paths or the selected font profile.
   defaults to pending, and the delayed dots occupy the reserved caret slot.
   Override pendingDescription with empty text when accessibleName already
   carries the pending verb. Callers own failures and readback.
+  `refusesWhilePending` (true) can be false for a controller that queues latest
+  selector intent; pending paint/description/mark remain independent of admission.
+  `identityRole` (empty) opts into retaining keyboard targets by a stable model
+  key through resets/reordering. Disappearance clears the target; restoring that
+  key does not re-arm it until fresh navigation. Empty role keeps index behavior.
+  `optionEnabledRole` (empty) admits all rows by default; when configured, only
+  rows whose role is exactly true can activate by pointer, keyboard or choose().
   `blocked` (false) refuses from its first frame, keeps the field enabled and
   focusable, and dims value/caret ink after the pending delay; `blockedReason`
-  supplies its accessible description immediately. `ready` (true) can refuse
-  Unknown readings without disabled paint. `reading` (false) hides the caret and
+  supplies its accessible description immediately.
+  `blockedPaintDelayed` (true) can be false when the controller's progressive
+  reason appears from the press and its dependent content must dim immediately.
+  `ready` (true) can refuse Unknown readings without disabled paint.
+  `reading` (false) hides the caret and
   reports static text while preserving field/label geometry. All three forms
   refuse pointer and keyboard selection and close any open choice list.
   A refused Space press stays refused after state recovery, and refusal cancels
@@ -735,12 +745,12 @@ ownership safeguards below remain relevant; old layouts are not approved example
   initiating device. Bluetooth settings is always accessible and releases owned work before
   requesting the existing Bluetooth launcher. Controller-null menus retain selectable
   status data without pretending it is writable.
-- Tailscale groups its header and selectable tailnet/address details, with compact
-  Connect/Disconnect beside the title/status and Copy beside addresses. An inset
-  divider separates connection information from routing; selector captions align
-  with property labels and stay outside the selectable value. Local network access appears
-  only with an exit node. Leading-aligned compact More options reveals DNS and subnet-route switches
-  plus saved-account selection. Floating selectors replace nested expanding lists;
+- Tailscale uses PopupHeader with status/dot and the client switch on the ink edge.
+  Account is a filled selector in the main body, outside Preferences. Exit node
+  is a labelled filled field beside its routing switch. Connection details is a
+  quiet disclosure holding selectable addresses without Copy. Local network access
+  appears only with an exit node; Preferences holds DNS and subnet-route switches.
+  Floating selectors replace nested expanding lists;
   selection follows readback and offline exit nodes remain unselectable. This surface
   does not launch or modify the external vpn-picker.
 - Controls keeps two columns of 48px tiles and the tray. Connectivity details use

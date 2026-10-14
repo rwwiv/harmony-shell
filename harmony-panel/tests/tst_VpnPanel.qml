@@ -1,7 +1,9 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls.Basic as Controls
 import ".."
 import "../components"
+import "../components/PanelStyle.js" as Style
 import "TailscaleFixture.js" as Tailscale
 
 TestCase {
@@ -14,6 +16,10 @@ TestCase {
     Component {
         id: controllerFactory
         VpnPanelFixture {}
+    }
+    Component {
+        id: textMetricsFactory
+        TextMetrics {}
     }
     Component {
         id: menuFactory
@@ -64,7 +70,14 @@ TestCase {
         };
     }
     function control(f, name) {
+        const item = findChild(f.menu, name);
+        return item instanceof PopupSelector ? item.field : item;
+    }
+    function selector(f, name) {
         return findChild(f.menu, name);
+    }
+    function countNamed(item, name) {
+        return (item.objectName === name ? 1 : 0) + Array.from(item.children || []).reduce((count, child) => count + countNamed(child, name), 0);
     }
     function test_exit_toggle_retains_confirmed_choice_and_requires_readback() {
         const f = fixture();
@@ -78,7 +91,7 @@ TestCase {
         off.exitNode = "";
         f.controller.snapshot = off;
         compare(toggle.value, false);
-        compare(control(f, "exitNodeChooser").text, "Home gateway");
+        compare(selector(f, "exitNodeChooser").displayText, "Home gateway");
         mouseClick(toggle);
         compare(f.controller.calls[1], ["exit-node", "100.64.0.2"]);
         compare(toggle.value, true);
@@ -171,7 +184,7 @@ TestCase {
         compare(f.controller.calls.length, data.tag === "pending" ? 1 : 0);
         if (data.tag === "unknown") {
             compare(control(f, "exitNodeEnabled").value, null);
-            compare(control(f, "exitNodeChooser").text, "Unknown");
+            compare(selector(f, "exitNodeChooser").displayText, "Unknown");
             verify(!control(f, "vpnRoutingGroup").visible);
             verify(f.controller.exitSelection.selected !== null);
         }
@@ -192,11 +205,11 @@ TestCase {
         };
         verify(!control(f, "exitNodeEnabled").enabled);
         compare(controller.calls.length, 0);
-        compare(control(f, "exitNodeChooser").text, "Select a node");
+        compare(selector(f, "exitNodeChooser").displayText, "Select a node");
         controller.exitSelection.choose(snap.exits[0].address, snap.exits[0].id);
         compare(controller.calls.length, 0);
         compare(control(f, "exitNodeEnabled").value, false);
-        compare(control(f, "exitNodeChooser").text, "Home gateway");
+        compare(selector(f, "exitNodeChooser").displayText, "Home gateway");
         verify(control(f, "exitNodeEnabled").enabled);
         mouseClick(control(f, "exitNodeEnabled"));
         compare(controller.calls, [["exit-node", "100.64.0.2"]]);
@@ -222,10 +235,8 @@ TestCase {
         wait(0);
         if (data.account)
             keyClick(Qt.Key_Down);
-        else {
-            keyClick(Qt.Key_Up);
-            keyClick(Qt.Key_Down);
-        }
+        else
+            keyClick(Qt.Key_Home);
         const snap = Tailscale.snapshot();
         const target = data.account ? snap.accounts[1] : snap.exits[0];
         const expected = data.account ? ["switch", target.id] : ["exit-node", target.address];
@@ -269,33 +280,34 @@ TestCase {
         for (let i = 3; i < 12; ++i)
             snap.exits.push({
                 id: "node" + i,
-                address: "100.64.0." + i,
+                address: "100.64.0." + (i + 10),
                 label: "Gateway " + i,
                 online: true
             });
         f.controller.snapshot = snap;
-        f.menu.choosingExit = true;
+        verify(waitForRendering(f.menu));
+        mouseClick(control(f, "exitNodeChooser"));
         wait(50);
         const list = row(f, "exitNodeChooserList");
         keyClick(Qt.Key_Up);
         keyClick(Qt.Key_Down);
         keyClick(Qt.Key_Down);
-        verify(list.highlightItem.visible);
+        verify(list.keyboardMode);
         const pressedRow = row(f, "exitNode-node2");
         if (data.scrollbar)
             mousePress(row(f, "exitNodeChooserScrollBar"));
         else
             mousePress(pressedRow);
-        verify(!list.highlightItem.visible);
+        verify(!list.keyboardMode);
         if (data.scrollbar)
             mouseRelease(row(f, "exitNodeChooserScrollBar"));
         else
             mouseRelease(pressedRow);
         compare(f.controller.calls.length, 0);
         keyClick(Qt.Key_Down);
-        verify(list.highlightItem.visible);
+        verify(list.keyboardMode);
     }
-    function test_selector_activation_on_press_data() {
+    function test_selector_activation_uses_shared_press_or_space_release_data() {
         return [
             {
                 tag: "Return",
@@ -311,33 +323,34 @@ TestCase {
             }
         ];
     }
-    function test_selector_activation_on_press(data) {
+    function test_selector_activation_uses_shared_press_or_space_release(data) {
         const f = fixture();
         mouseClick(control(f, "exitNodeChooser"));
         wait(0);
         const list = row(f, "exitNodeChooserList");
-        verify(!list.highlightItem.visible);
-        keyClick(Qt.Key_Up);
-        keyClick(Qt.Key_Down);
+        verify(!list.keyboardMode);
+        keyClick(Qt.Key_Home);
         const repeated = {
+            key: data.key,
             accepted: false,
             isAutoRepeat: true
         };
-        list.chooseCurrent(repeated);
+        selector(f, "exitNodeChooser").handleKeyPress(repeated);
         verify(repeated.accepted);
         compare(f.controller.calls.length, 0);
         keyPress(data.key);
+        compare(f.controller.calls, data.key === Qt.Key_Space ? [] : [["exit-node", "100.64.0.2"]]);
+        compare(f.menu.choosingExit, data.key === Qt.Key_Space);
+        keyRelease(data.key);
         compare(f.controller.calls, [["exit-node", "100.64.0.2"]]);
         verify(!f.menu.choosingExit);
-        keyRelease(data.key);
         compare(f.controller.calls.length, 1);
     }
     function test_removed_identity_requires_navigation_even_when_restored() {
         const f = fixture();
         f.menu.choosingExit = true;
         wait(0);
-        keyClick(Qt.Key_Up);
-        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Home);
         const snap = Tailscale.snapshot();
         snap.exits.splice(0, 1);
         f.controller.snapshot = snap;
@@ -355,17 +368,17 @@ TestCase {
         const f = fixture();
         f.menu.choosingExit = true;
         wait(0);
-        keyClick(Qt.Key_Up);
-        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Home);
         const snap = Tailscale.snapshot();
         snap.exits.reverse();
         f.controller.snapshot = snap;
         wait(0);
         const list = row(f, "exitNodeChooserList");
-        const identity = list.highlightedIdentity;
+        const choice = selector(f, "exitNodeChooser");
+        const identity = choice.highlightedIdentity;
         f.controller.actionBusy = true;
         wait(0);
-        list.choose(identity);
+        choice.choose(choice.model.findIndex(row => row.identity === identity));
         compare(f.controller.calls.length, 1);
         f.controller.actionBusy = false;
         f.menu.choosingExit = true;
@@ -375,7 +388,36 @@ TestCase {
         keyRelease(Qt.Key_Return);
     }
     function row(f, name) {
-        return findChild(f.menu.popupHost, name);
+        const account = name.startsWith("accountChooser") || name.startsWith("tailscaleAccount-");
+        const choice = selector(f, account ? "accountChooser" : "exitNodeChooser");
+        if (name.endsWith("List"))
+            return choice.choiceList;
+        if (name.endsWith("ScrollBar"))
+            return choice.choiceList.Controls.ScrollBar.vertical;
+        const id = name.slice((account ? "tailscaleAccount-" : "exitNode-").length);
+        const index = choice.model.findIndex(row => (account ? row.value : row.id) === id);
+        return index < 0 ? null : choice.choiceList.itemAtIndex(index);
+    }
+    function test_exit_keyboard_identity_includes_address_and_restoration_does_not_rearm() {
+        const f = fixture();
+        mouseClick(control(f, "exitNodeChooser"));
+        keyClick(Qt.Key_Home);
+        const choice = selector(f, "exitNodeChooser");
+        const snapshot = Tailscale.snapshot();
+        snapshot.exits[0].address = "100.64.0.99";
+        f.controller.snapshot = snapshot;
+        wait(0);
+        compare(choice.highlightedIdentity, null);
+        keyClick(Qt.Key_Return);
+        compare(f.controller.calls.length, 0);
+        f.controller.snapshot = Tailscale.snapshot();
+        wait(0);
+        compare(choice.highlightedIdentity, null);
+        keyClick(Qt.Key_Return);
+        compare(f.controller.calls.length, 0);
+        keyClick(Qt.Key_Home);
+        keyClick(Qt.Key_Return);
+        compare(f.controller.calls, [["exit-node", "100.64.0.2"]]);
     }
     function test_readback_failure_unknown_and_busy() {
         const f = fixture();
@@ -415,8 +457,7 @@ TestCase {
         wait(0);
         const list = row(f, "exitNodeChooserList");
         verify(list !== null);
-        keyClick(Qt.Key_Up);
-        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Home);
         keyClick(Qt.Key_Return);
         compare(f.controller.calls, [["exit-node", "100.64.0.2"]]);
         compare(f.controller.snapshot.exitNode, "100.64.0.2");
@@ -539,7 +580,7 @@ TestCase {
         verify(data.account ? f.menu.choosingAccount : f.menu.choosingExit, "selector opens on its press");
         const list = row(f, name + "List");
         tryVerify(() => list.contentHeight > list.height);
-        compare(list.height, 180);
+        compare(list.height, Style.popupChoiceVisibleRows * Style.popupChoiceRowHeight);
         const bar = row(f, name + "ScrollBar");
         compare(list.layer.enabled, false);
         compare(findChild(f.menu.popupHost, "popupEdgeFadeEffect"), null);
@@ -589,12 +630,14 @@ TestCase {
         const actionBounds = action.mapToItem(header, 0, 0, action.width, action.height);
         const title = control(f, "vpnTitle");
         const icon = control(f, "vpnHeaderIcon");
-        fuzzyCompare(Math.max(icon.implicitWidth, icon.implicitHeight) * icon.scale, 26, 0.01);
+        const artwork = icon.mapToItem(header, 0, 0, icon.implicitWidth, icon.implicitHeight);
+        fuzzyCompare(Math.max(artwork.width, artwork.height), Style.popupCompactHeaderIconSize, 0.01);
         verify(actionBounds.x >= title.mapToItem(header, title.width, 0).x);
         compare(header.height, 32);
         compare(actionBounds.y, -6);
         verify(action.mapToItem(testCase, 0, 0).y >= 0);
-        compare(control(f, "vpnStatus").truncated, false);
+        verify(control(f, "vpnStatus").contentWidth <= control(f, "vpnStatus").width - control(f, "vpnStatus").leftPadding);
+        verify(control(f, "vpnStatus").contentHeight <= control(f, "vpnStatus").height);
         const connection = control(f, "vpnConnectionGroup");
         const divider = control(f, "vpnRoutingDivider");
         const routing = control(f, "vpnRoutingGroup");
@@ -606,11 +649,11 @@ TestCase {
         const leading = propertyLabel.mapToItem(f.menu, propertyLabel.leftPadding, 0).x;
         for (const name of ["exitNodeLabel", "accountLabel"]) {
             const label = control(f, name);
-            compare(label.mapToItem(f.menu, label.leftPadding, 0).x, leading);
+            compare(label.mapToItem(f.menu, 0, 0).x, leading);
         }
-        compare(control(f, "exitNodeChooser").text, "Home gateway");
+        compare(selector(f, "exitNodeChooser").displayText, "Home gateway");
         compare(control(f, "exitNodeChooser").Accessible.name, "Exit node: Home gateway");
-        compare(control(f, "accountChooser").text, "demo@example.test");
+        compare(selector(f, "accountChooser").displayText, "demo@example.test");
         compare(control(f, "accountChooser").Accessible.name, "Saved account: demo@example.test");
         compare(f.controller.calls.length, 0);
     }
@@ -773,8 +816,8 @@ TestCase {
         wait(40);
         const leading = frame.menu.mapToItem(frame, frame.menu.frameFeedbackGutter, 0).x;
         compare(leading, 16);
-        compare(trigger.leftPadding, 10);
-        compare(trigger.rightPadding, 10);
+        compare(trigger.leftPadding, 0);
+        compare(trigger.rightPadding, 0);
         compare(trigger.label.mapToItem(frame, 0, 0).x, leading);
         const tailnet = findChild(frame.menu, "vpnTailnet");
         compare(tailnet.mapToItem(frame, tailnet.leftPadding, 0).x, leading);
@@ -784,7 +827,7 @@ TestCase {
         verify(target.y >= 2 && target.y + target.height <= frame.height - 2);
         verify(trigger.height >= 32);
         const paint = trigger.background.mapToItem(frame, 0, 0, trigger.background.width, trigger.background.height);
-        compare(paint.x, leading - trigger.leftPadding + trigger.paintInsetX);
+        compare(paint.x, leading - Style.popupQuietPaintInsetX);
         verify(paint.x >= 2 && paint.x + paint.width <= frame.width - 2);
         verify(paint.y >= 2 && paint.y + paint.height <= frame.height - 2);
         verify(trigger.label.contentHeight <= trigger.label.height + 1);
@@ -806,10 +849,10 @@ TestCase {
             verify(first <= Math.ceil(paint.x) + 1, "Hover left edge painted inside frame margin: " + first);
             verify(last >= Math.floor(paint.x + paint.width) - 2, "Hover right edge painted: " + last);
             verify(first >= 2 && last <= frame.width - 3);
-            verify(leading - first >= 10, "Label has breathing room inside curved feedback");
+            verify(leading - first >= Style.popupQuietPaintInsetX, "Shared disclosure's inset surrounds aligned label");
             const expanded = frame.menu.detailsExpanded;
             mouseClick(frame, target.x + 1, target.y + target.height / 2);
-            compare(frame.menu.detailsExpanded, !expanded, "Extended target accepts pointer, not only its content column");
+            compare(frame.menu.detailsExpanded, !expanded, "Shared disclosure target accepts pointer");
             frame.menu.detailsExpanded = expanded;
         }
         const labelBounds = trigger.label.mapToItem(frame, 0, 0, trigger.label.width, trigger.label.height);
@@ -822,7 +865,7 @@ TestCase {
         verify(inkLeft >= leading && inkLeft <= leading + 2, "label ink left=" + inkLeft + " body=" + leading);
         const more = findChild(frame.menu, "tailscaleAdvanced");
         compare(more.label.mapToItem(frame, 0, 0).x, leading);
-        compare(more.leftPadding, 10);
+        compare(more.leftPadding, 0);
         compare(frame.menu.controller.calls.length, 0);
     }
     function test_disclosures_share_quiet_rest_and_padded_feedback() {
@@ -844,7 +887,7 @@ TestCase {
             compare(button.label.mapToItem(frame, 0, 0).x, leading);
             const paint = button.background.mapToItem(frame, 0, 0, button.background.width, button.background.height);
             compare(paint.x, details.background.mapToItem(frame, 0, 0).x);
-            verify(leading - paint.x >= 10);
+            compare(leading - paint.x, Style.popupQuietPaintInsetX);
             verify(paint.x >= 2 && paint.x + paint.width <= frame.width - 2);
             mouseMove(button, button.width / 2, button.height / 2);
             tryCompare(button, "hovered", true);
@@ -853,8 +896,8 @@ TestCase {
             mouseMove(testCase, 420, 800);
             button.forceActiveFocus(Qt.TabFocusReason);
             verify(button.visualFocus);
-            compare(button.background.border.width, 0);
-            verify(findChild(button, "popupFocusRing").visible);
+            compare(button.background.border.width, Math.max(1, button.borderWidth));
+            compare(button.background.border.color, PopupStyle.foreground);
             verify(!menu.detailsExpanded && !menu.advanced);
             compare(menu.controller.calls.length, 0);
         }
@@ -891,7 +934,7 @@ TestCase {
             compare(button.label.mapToItem(frame, 0, 0).x, leading);
             const paint = button.background.mapToItem(frame, 0, 0, button.background.width, button.background.height);
             verify(paint.x >= 2 && paint.x + paint.width <= frame.width - 2);
-            verify(leading - paint.x >= 10, name + " retains padded paint around aligned text");
+            compare(leading - paint.x, Style.popupQuietPaintInsetX, name + " retains shared paint around aligned text");
         }
         const more = findChild(menu, "tailscaleAdvanced");
         const target = more.mapToItem(frame, 0, 0, more.width, more.height);
@@ -939,7 +982,10 @@ TestCase {
         const trigger = findChild(menu, "tailscaleDetails");
         trigger.forceActiveFocus(Qt.OtherFocusReason);
         const viewport = findChild(frame, "popupViewport");
-        tryVerify(() => trigger.mapToItem(frame, 0, trigger.height).y <= frame.height - 16);
+        // Account's direct field increases the rest body. Scroll the actual
+        // disclosure into the viewport before testing its shared hit target.
+        viewport.contentY = trigger.mapToItem(viewport.contentItem, 0, 0).y - Style.spaceRelated;
+        tryVerify(() => trigger.mapToItem(frame, 0, trigger.height).y <= frame.height - frame.contentPadding);
         mouseMove(testCase, 420, 800);
         verify(waitForRendering(frame));
         const rest = grabImage(frame);
@@ -1021,10 +1067,38 @@ TestCase {
         compare(control(f, "vpnStatus").text, "Disconnecting…");
         verify(control(f, "vpnRoutingGroup").visible);
         verify(!control(f, "exitNodeEnabled").enabled);
-        verify(!control(f, "exitNodeChooser").enabled);
+        verify(selector(f, "exitNodeChooser").blocked);
+        verify(control(f, "exitNodeChooser").activeFocusOnTab);
+        compare(control(f, "exitNodeChooser").Accessible.description, "Disconnecting…");
         compare(control(f, "exitNodeEnabled").Accessible.description, "Disconnecting…");
         f.controller.snapshot = Tailscale.snapshot("disconnected");
         verify(!control(f, "vpnRoutingGroup").visible);
+    }
+    function test_disconnect_status_dims_selector_on_its_press_without_losing_tab_stop() {
+        const f = fixture();
+        const choice = selector(f, "exitNodeChooser");
+        mouseClick(control(f, "tailscaleConnect"));
+        f.controller.disconnecting = true;
+        compare(control(f, "vpnStatus").text, "Disconnecting…");
+        verify(choice.blocked && choice.field.enabled && choice.field.activeFocusOnTab);
+        compare(choice.field.Accessible.description, "Disconnecting…");
+        compare(choice.valueLabel.color, PopupStyle.disabledText);
+        mouseClick(choice.field);
+        verify(!f.menu.choosingExit);
+        compare(f.controller.calls, [["enabled", false]]);
+    }
+    function test_header_wrap_accounts_for_status_dot_padding() {
+        const f = fixture();
+        const header = control(f, "popupHeader");
+        const title = createTemporaryObject(textMetricsFactory, testCase, {font: header.titleLabel.font, text: header.title});
+        const status = createTemporaryObject(textMetricsFactory, testCase, {font: header.subtitleLabel.font, text: header.status});
+        f.menu.width = header.textOffset + header.trailingSpace + Math.ceil(title.advanceWidth) + header.subtitleSpacing + Math.ceil(status.advanceWidth) + header.subtitleLabel.leftPadding - 1;
+        verify(waitForRendering(f.menu));
+        verify(!header.statusInline, "The dot belongs to the status width, not a second line beside the title");
+        compare(header.subtitleLabel.x, 0);
+        compare(header.subtitleLabel.y, header.titleLabel.height + header.subtitleSpacing);
+        verify(header.subtitleLabel.contentWidth <= header.subtitleLabel.width - header.subtitleLabel.leftPadding);
+        compare(f.controller.calls.length, 0);
     }
     function test_only_unknown_switch_has_question_mark() {
         const f = fixture();
@@ -1050,14 +1124,130 @@ TestCase {
         f.controller.actionBusy = true;
         f.controller.inFlight = {action: "accept-dns"};
         f.controller.request("switch", "two");
-        const account = control(f, "accountChooser");
-        const mark = findChild(account, "accountChooserPendingMark");
+        const account = selector(f, "accountChooser");
+        const mark = account.waitingMark;
         verify(account.pending); verify(!account.inFlight);
-        verify(account.rows.every(row => row.enabled), "queued account can be changed or cancelled to confirmed account");
-        wait(250); verify(!mark.visible); compare(account.text, "demo@example.test");
+        verify(account.model.every(row => row.enabled), "queued account can be changed or cancelled to confirmed account");
+        wait(250); verify(!mark.visible); compare(account.displayText, "demo@example.test");
         f.controller.inFlight = {action: "switch"};
-        tryCompare(mark, "visible", true); compare(account.text, "demo@example.test");
-        verify(!findChild(control(f, "exitNodeChooser"), "exitNodeChooserPendingMark").visible);
+        tryCompare(mark, "visible", true); compare(account.displayText, "demo@example.test");
+        verify(!selector(f, "exitNodeChooser").waitingMark.visible);
+    }
+    function test_unavailable_states_have_one_exact_explanation_and_known_refused_switch_data() {
+        return [{tag: "signed-out", state: "needs-login", status: "Signed out", copy: "Sign in with the Tailscale app to connect."},
+                {tag: "not-running", state: "connected", status: "Not running", copy: "Start the tailscaled service to connect."},
+                {tag: "needs-approval", state: "needs-approval", status: "Needs approval", copy: "Approve this device in the Tailscale admin console."},
+                {tag: "other-user", state: "other-user", status: "In use by another user", copy: "Another user on this computer is signed in to Tailscale."}];
+    }
+    function test_unavailable_states_have_one_exact_explanation_and_known_refused_switch(data) {
+        const f = fixture();
+        const snap = Tailscale.snapshot(data.state);
+        snap.canToggle = false;
+        f.controller.snapshot = snap;
+        if (data.tag === "not-running") {
+            f.controller.available = false;
+            f.controller.statusCode = "service-unavailable";
+        }
+        compare(control(f, "vpnStatus").text, data.status);
+        const explanation = control(f, "vpnSetup");
+        verify(explanation.visible);
+        compare(explanation.text, data.copy);
+        compare(countNamed(f.menu, "vpnSetup"), 1);
+        const client = control(f, "tailscaleConnect");
+        verify(client.known && !client.enabled);
+        compare(client.value, false);
+        verify(!findChild(client, "switchUnknown").visible);
+        compare(findChild(client, "switchTrack").opacity, 0.5);
+        mouseClick(client);
+        client.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        keyClick(Qt.Key_Space);
+        compare(f.controller.calls.length, 0);
+    }
+    function test_account_is_direct_for_all_current_states_and_not_in_preferences_data() {
+        return ["Connected", "Disconnected", "Connecting…", "Disconnecting…", "Signed out", "Needs approval", "In use by another user", "Not running", "Unknown"].map(tag => ({tag: tag}));
+    }
+    function setStatus(f, status) {
+        const states = {"Connected": "connected", "Disconnected": "disconnected", "Signed out": "needs-login", "Needs approval": "needs-approval", "In use by another user": "other-user", "Unknown": "not-ready"};
+        f.controller.snapshot = Tailscale.snapshot(states[status] || "connected");
+        if (["Signed out", "Needs approval", "In use by another user", "Unknown"].includes(status)) {
+            const snap = JSON.parse(JSON.stringify(f.controller.snapshot));
+            snap.canToggle = false;
+            f.controller.snapshot = snap;
+        }
+        if (status === "Connecting…") {
+            f.controller.snapshot = Tailscale.snapshot("disconnected");
+            f.controller.request("enabled", true);
+        } else if (status === "Disconnecting…") {
+            f.controller.request("enabled", false);
+            f.controller.disconnecting = true;
+        } else if (status === "Not running") {
+            f.controller.available = false;
+            f.controller.statusCode = "service-unavailable";
+        }
+    }
+    function test_account_is_direct_for_all_current_states_and_not_in_preferences(data) {
+        const f = fixture();
+        setStatus(f, data.tag);
+        compare(control(f, "vpnStatus").text, data.tag);
+        const account = selector(f, "accountChooser");
+        const present = !["Not running", "Unknown"].includes(data.tag);
+        compare(account.visible, present);
+        verify(!f.menu.advanced);
+        let ancestor = account.parent;
+        const options = control(f, "vpnOptionsGroup");
+        while (ancestor) {
+            verify(ancestor !== options, "Account must remain outside Preferences");
+            ancestor = ancestor.parent;
+        }
+        f.menu.advanced = true;
+        compare(account.visible, present);
+        if (present) {
+            f.menu.advanced = false;
+            mouseClick(account.field);
+            verify(f.menu.choosingAccount, "Account opens without Preferences");
+            keyClick(Qt.Key_Escape);
+        }
+        if (!["Signed out", "Needs approval", "In use by another user", "Not running"].includes(data.tag)) {
+            compare(control(f, "vpnSetup").text, "");
+            verify(!control(f, "vpnSetup").visible);
+        }
+    }
+    function test_disclosures_are_shared_and_preferences_has_literal_name() {
+        const f = fixture();
+        const details = control(f, "tailscaleDetails");
+        const preferences = control(f, "tailscaleAdvanced");
+        verify(details instanceof PopupDisclosure);
+        verify(preferences instanceof PopupDisclosure);
+        compare(details.text, "Connection details");
+        compare(details.Accessible.name, "Connection details");
+        compare(preferences.text, "Preferences");
+        compare(preferences.Accessible.name, "Preferences");
+        compare(details.chevronKind, "down");
+        mouseClick(details);
+        compare(details.chevronKind, "up");
+        mouseClick(preferences);
+        compare(preferences.chevronKind, "up");
+        compare(f.controller.calls.length, 0);
+    }
+    function test_status_dot_accents_only_connected_data() {
+        return test_account_is_direct_for_all_current_states_and_not_in_preferences_data();
+    }
+    function test_status_dot_accents_only_connected(data) {
+        const f = fixture();
+        setStatus(f, data.tag);
+        const original = PopupStyle.palette;
+        try {
+            for (const enabled of [true, false]) {
+                const palette = JSON.parse(JSON.stringify(original));
+                palette.accent.enabled = enabled;
+                PopupStyle.palette = palette;
+                compare(control(f, "vpnStatusDot").color, enabled && data.tag === "Connected" ? Qt.color(PopupStyle.palette.accent.color) : PopupStyle.secondary);
+                compare(control(f, "vpnStatus").color, PopupStyle.secondary);
+            }
+        } finally {
+            PopupStyle.palette = original;
+        }
     }
     function test_wrapped_bounds_and_corners_data() {
         return [
@@ -1087,7 +1277,7 @@ TestCase {
             const item = control(f, name);
             item.font.pixelSize = 22;
             wait(0);
-            const label = item.label;
+            const label = name === "accountChooser" ? selector(f, name).valueLabel : item.label;
             const p = label.mapToItem(item, 0, 0);
             verify(p.x >= item.leftPadding);
             verify(p.x + label.width <= item.width - item.rightPadding + 0.1);
@@ -1096,7 +1286,11 @@ TestCase {
         f.menu.choosingExit = true;
         wait(50);
         const exitRow = row(f, "exitNode-node1");
-        verify(exitRow.height > 36);
+        compare(exitRow.height, Style.popupChoiceRowHeight);
+        compare(exitRow.label.wrapMode, Text.NoWrap);
+        compare(exitRow.label.elide, Text.ElideRight);
+        verify(exitRow.label.truncated);
+        compare(exitRow.text, selector(f, "exitNodeChooser").optionText(0));
         verify(exitRow.label.contentHeight <= exitRow.label.height + 1);
         const labelPosition = exitRow.label.mapToItem(exitRow, 0, 0);
         verify(labelPosition.x >= exitRow.leftPadding);

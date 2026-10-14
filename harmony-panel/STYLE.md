@@ -70,11 +70,12 @@ with a right-side checkmark. Accent-off uses neutral state roles. Overflow hover
 uses a circular fill without an additional cursor change. Focus remains distinct
 and never changes selection or dispatches an action.
 
-Tailscale routing separates chosen node from active routing: two-line Exit node/name
-with caret and a right-side switch centered across that group. Routing Off retains
+Tailscale routing separates chosen node from active routing: labelled Exit node
+field with a right-side routing switch. Routing Off retains
 the account-scoped choice in the root controller's memory, not a durable store.
 Confirmed client Off hides the routing group; connected-but-routing-Off keeps it.
-LAN access, DNS, subnet routes and account selection belong under More options.
+LAN access, DNS and subnet routes belong under Preferences; Account is a filled
+selector in the main body whenever the snapshot is current.
 Connected status sits beside the title with a centered dot; addresses are selectable
 and individually labelled, without an extra Copy button.
 
@@ -160,12 +161,12 @@ pairing prompts and confirmations remain attached to their device. Secondary dev
 actions retain confirmed Forget/Trust. Bluetooth settings stays accessible in either view and
 releases owned work before the existing external Bluetooth handoff.
 
-Tailscale groups its header and selectable tailnet/addresses together. Connect/Disconnect
-is a quiet compact header action; Copy stays beside addresses. An inset divider
-separates this group from routing. Exit node and Account use aligned field labels
-outside their value selectors, rather than command-like text prefixes. Local network access is a
-labeled switch shown only with an exit node. Leading-aligned compact More options reveals DNS and
-subnet-route switches plus the saved-account selector. Selector lists use the existing
+Tailscale uses PopupHeader with status/dot and the client switch's ink on the edge.
+Account is a filled selector in the main body; Exit node is a labelled filled
+field beside its routing switch. Connection details uses PopupDisclosure and
+holds selectable tailnet/addresses without Copy. Local network access is a
+labelled switch shown only with an exit node. Preferences reveals DNS and
+subnet-route switches, never the account selector. Selector lists use the existing
 floating host, not nested expanding sections; checked state follows backend readback.
 Opening selectors and copying remain available during unrelated operations. Setup
 and authentication remain external, and the separate vpn-picker is untouched.

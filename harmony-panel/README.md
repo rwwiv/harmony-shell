@@ -1142,11 +1142,11 @@ Off retains only header/power/settings; Unknown is distinct. On restores rows
 without scanning. Labels have no trailing ellipses. Pair device opens discovery
 with local pairing prompts; Bluetooth settings stays visible and hands off to the
 existing external controls after ownership cleanup.
-Tailscale places its centered status dot beside the title and keeps a compact
-Connect/Disconnect action. Individually labelled IPv4/IPv6 addresses remain
-selectable, without an extra Copy button. A divider separates them from the
-two-line Exit node/name selector and independent routing toggle.
-Leading-aligned More options reveals secondary
+Tailscale uses the shared header with status/dot and the client switch on the ink
+edge. Account is a filled selector in the main body; Exit node is a labelled
+filled field beside its routing toggle. Connection details holds individually
+labelled selectable IPv4/IPv6 addresses, without an extra Copy button.
+Preferences reveals secondary
 preferences without nested expanding lists. Both use the shared title, corner, and
 focus treatments; radio/VPN writes still follow confirmed backend state.
 
@@ -1548,8 +1548,10 @@ preference without enabling routing; enabling revalidates its identity. No prior
 choice requires explicit selection. Confirmed client Off hides the routing group;
 connected-but-routing-Off keeps it available.
 Local network access reflects the saved preference and appears only with an active
-exit node, under **More options**, alongside Tailscale DNS, accepting subnet routes, and explicit
-saved-account selection. Exit nodes and accounts use floating selectors, not expanding
+exit node, under **Preferences**, alongside Tailscale DNS and accepting subnet routes.
+Account is a filled selector in the main body whenever the snapshot is current,
+including Signed out, Needs approval and In use by another user. It is absent
+only in Not running and Unknown. Exit nodes and accounts use floating selectors, not expanding
 lists. Switching accounts changes the device's network connection.
 Selectors stay inside the native child host and join its input region; Escape closes
 a selector before the child. Keyboard targets survive observation refresh/reordering

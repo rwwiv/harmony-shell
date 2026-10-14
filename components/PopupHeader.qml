@@ -44,7 +44,7 @@ Controls.Control {
     property real iconOpticalGap: Style.popupHeaderOpticalGap
     property real subtitleSpacing: Style.compactSpacing
     readonly property real textOffset: navigation.length ? (navigation === "sequence" ? 2 : 1) * Style.popupTrailingActionWidth - Style.popupChevronInkInset + Style.compactSpacing : iconComponent ? (iconOpticalBounds.width > 0 ? iconOpticalBounds.width * iconLoader.scale + iconOpticalGap : iconSlotSize + iconTextSpacing) : 0
-    readonly property bool statusInline: subtitleLabel.visible && Math.ceil(fitMetrics.advanceWidth) + subtitleSpacing + Math.ceil(statusMetrics.advanceWidth) <= labels.width
+    readonly property bool statusInline: subtitleLabel.visible && Math.ceil(fitMetrics.advanceWidth) + subtitleSpacing + Math.ceil(statusMetrics.advanceWidth) + subtitleLabel.leftPadding + subtitleLabel.rightPadding <= labels.width
 
     padding: 0
     horizontalPadding: 0

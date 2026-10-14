@@ -66,7 +66,7 @@ Rectangle {
         id: options
         x: 384
         y: 16
-        caption: "More options"
+        caption: "Preferences"
         menu.advanced: true
     }
     Example {

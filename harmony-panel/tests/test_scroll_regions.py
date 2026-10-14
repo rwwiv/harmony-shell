@@ -26,10 +26,7 @@ ALLOWLIST: dict[str, str] = {
     "CaptureView.qml:choices": "select: Capture's content-sized mode chooser never fades",
     "ReminderMenu.qml:choices": "select: Reminder's content-sized duration chooser never fades",
     "PopupChoiceList.qml:root": (
-        "select: the list under Audio's devices, Battery's profiles, PopupChoice and PopupSelector"
-    ),
-    "VpnMenu.qml:list": (
-        "select: Tailscale's account and exit-node lists, which peek once C4.3b swaps in PopupSelector"
+        "select: the shared list under Audio, Battery, Tailscale, PopupChoice and PopupSelector"
     ),
 }
 

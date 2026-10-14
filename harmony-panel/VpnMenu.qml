@@ -16,9 +16,9 @@ Controls.Control {
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     property Item popupHost: Controls.Overlay.overlay
-    readonly property Item dropdownSurface: exitChoice.surface || accountChoice.surface
-    property alias choosingExit: exitChoice.opened
-    property alias choosingAccount: accountChoice.opened
+    readonly property Item dropdownSurface: exitChoice.dropdownSurface || accountChoice.dropdownSurface
+    property alias choosingExit: exitChoice.dropdown.visible
+    property alias choosingAccount: accountChoice.dropdown.visible
     property bool advanced: false
     property bool detailsExpanded: false
     onDetailsExpandedChanged: {
@@ -39,7 +39,7 @@ Controls.Control {
     readonly property var exitSelection: controller ? controller.exitSelection : null
     readonly property bool clientOff: !!snapshot && snapshot.canToggle && snapshot.tailscale === "disconnected"
     onClientOffChanged: if (clientOff && choosingExit) {
-        exitChoice.opened = false;
+        exitChoice.closeDropdown();
         root.forceActiveFocus(Qt.OtherFocusReason);
     }
     signal copyRequested(string value)
@@ -52,11 +52,11 @@ Controls.Control {
         if (healthWarning)
             console.warn("harmony-panel: Tailscale reports a health warning; check Tailscale diagnostics");
     }
-    onAdvancedChanged: if (!advanced)
-        accountChoice.opened = false
     function closeDropdown() {
-        exitChoice.opened = false;
-        accountChoice.opened = false;
+        if (choosingExit)
+            exitChoice.closeDropdown();
+        if (choosingAccount)
+            accountChoice.closeDropdown();
     }
     function reset() {
         closeDropdown();
@@ -69,169 +69,32 @@ Controls.Control {
             return false;
         const trigger = choosingExit ? exitChoice : accountChoice;
         closeDropdown();
-        trigger.forceActiveFocus(Qt.TabFocusReason);
+        trigger.field.forceActiveFocus(Qt.TabFocusReason);
         return true;
     }
     function selectedExit(row) {
         return !!snapshot && !!exitSelection && !!exitSelection.selected && row.id === exitSelection.selected.id && row.address === exitSelection.selected.address;
     }
 
-    component Choice: PopupCommand {
+    component Choice: PopupSelector {
         id: choice
-        required property var rows
-        property alias opened: dropdown.visible
-        readonly property Item surface: dropdown.surface
-        readonly property bool marked: choicePending.marked
-        signal chosen(var row)
+        commit: "request"
+        identityRole: "identity"
+        optionEnabledRole: "enabled"
+        refusesWhilePending: false
+        popupHost: root.popupHost
         Layout.fillWidth: true
-        horizontalAlignment: Text.AlignLeft
         animationsEnabled: root.animationsEnabled
         cornerScale: root.cornerScale
-        disclosure: true
-        expanded: opened
-        onClicked: opened = !opened
-        onRowsChanged: {
-            list.replaceRows();
-            if (!rows.length)
-                opened = false;
-        }
-        function identity(row) {
-            return choice === exitChoice ? "exit:" + row.id + ":" + row.value : "account:" + row.value;
-        }
-        PopupPending {
-            id: choicePending
-            animationsEnabled: root.animationsEnabled
-            pending: choice.pending
-            inFlight: choice.inFlight
-        }
-        trailingComponent: Item {
-            implicitWidth: 16
-            implicitHeight: 16
-            UtilityIcon {
-                visible: !choicePending.marked
-                profile: root.iconProfile
-                kind: choice.opened ? "up" : "down"
-            }
-            PopupWaitingMark {
-                objectName: choice.objectName + "PendingMark"
-                anchors.fill: parent
-                visible: choicePending.marked
-                color: choice.textColor
-            }
-        }
-        FloatingDropdown {
-            id: dropdown
-            trigger: choice
-            host: root.popupHost
-            font: root.font
-            animationsEnabled: root.animationsEnabled
-            background: PopupSurface {
-                radius: Style.popupOuterRadius * root.cornerScale
-            }
-            onOpened: {
-                if (choice === exitChoice)
-                    accountChoice.opened = false;
-                else
-                    exitChoice.opened = false;
-                list.currentIndex = Math.max(0, choice.rows.findIndex(row => row.selected));
-                list.rememberCurrent();
-                list.keyboardMode = choice.visualFocus;
-                list.positionViewAtIndex(list.currentIndex, ListView.Contain);
-                list.forceActiveFocus(Qt.PopupFocusReason);
-            }
-            contentItem: ListView {
-                id: list
-                // A select draws no ramp (rule 16); C4.3b swaps this list for PopupSelector, which peeks.
-                objectName: choice.objectName + "List"
-                implicitHeight: Math.min(contentHeight, 180)
-                clip: true
-                property var highlightedIdentity: null
-                property bool keyboardMode: false
-                Component.onCompleted: replaceRows()
-                boundsBehavior: Flickable.StopAtBounds
-                keyNavigationEnabled: false
-                keyNavigationWraps: true
-                highlightMoveDuration: 0
-                highlight: Rectangle {
-                    color: "transparent"
-                    visible: list.keyboardMode && list.currentIndex >= 0
-                }
-                // Passive observation covers disabled delegates and the scrollbar too.
-                TapHandler {
-                    onPressedChanged: if (pressed)
-                        list.keyboardMode = false
-                }
-                Keys.onReturnPressed: event => chooseCurrent(event)
-                Keys.onEnterPressed: event => chooseCurrent(event)
-                Keys.onSpacePressed: event => chooseCurrent(event)
-                Keys.onDownPressed: navigate(1)
-                Keys.onUpPressed: navigate(-1)
-                Keys.onTabPressed: navigate(1)
-                Keys.onBacktabPressed: navigate(-1)
-                function rememberCurrent() {
-                    const row = choice.rows[currentIndex];
-                    highlightedIdentity = row ? choice.identity(row) : null;
-                }
-                function replaceRows() {
-                    // A JS-array model reset changes currentIndex. Retain only identity,
-                    // never the reset index; disappearance requires explicit navigation.
-                    const retained = highlightedIdentity;
-                    model = choice.rows;
-                    currentIndex = choice.rows.findIndex(row => choice.identity(row) === retained);
-                    if (currentIndex < 0)
-                        highlightedIdentity = null;
-                }
-                function navigate(step) {
-                    keyboardMode = true;
-                    forceActiveFocus(Qt.TabFocusReason);
-                    if (!choice.rows.length)
-                        return;
-                    currentIndex = currentIndex < 0 ? (step > 0 ? 0 : choice.rows.length - 1) : (currentIndex + step + choice.rows.length) % choice.rows.length;
-                    rememberCurrent();
-                    positionViewAtIndex(currentIndex, ListView.Contain);
-                }
-                function chooseCurrent(event) {
-                    event.accepted = true;
-                    if (!event.isAutoRepeat)
-                        choose(highlightedIdentity);
-                }
-                function choose(identity) {
-                    const row = choice.rows.find(row => choice.identity(row) === identity);
-                    if (row && row.enabled) {
-                        choice.chosen(row);
-                        dropdown.close();
-                    }
-                }
-                Controls.ScrollBar.vertical: PopupScrollIndicator {
-                    view: list
-                    objectName: choice.objectName + "ScrollBar"
-                    TapHandler {
-                        onPressedChanged: if (pressed)
-                            list.keyboardMode = false
-                    }
-                }
-                delegate: PopupChoiceRow {
-                    required property var modelData
-                    objectName: modelData.name
-                    width: list.width
-                    cornerScale: root.cornerScale
-                    height: Math.max(Style.popupChoiceRowHeight, label.implicitHeight + topPadding + bottomPadding)
-                    label.wrapMode: Text.Wrap
-                    label.elide: Text.ElideNone
-                    keyboardHighlighted: list.keyboardMode && list.highlightedIdentity === choice.identity(modelData)
-                    animationsEnabled: root.animationsEnabled
-                    focusPolicy: Qt.NoFocus
-                    // ListView can focus a delegate while resetting its model.
-                    // Route keys through the retained identity, never that delegate.
-                    Keys.forwardTo: [list]
-                    text: modelData.label
-                    enabled: modelData.enabled
-                    selectionIndicator: true
-                    selectionMarked: modelData.selected
-                    onClicked: {
-                        list.choose(choice.identity(modelData));
-                    }
-                }
+        iconProfile: root.iconProfile
+        onVisibleChanged: if (!visible)
+            dropdown.close()
+        Connections {
+            target: choice.dropdown
+            function onOpened() {
+                const peer = choice === exitChoice ? accountChoice : exitChoice;
+                if (peer.dropdown.visible)
+                    peer.dropdown.close();
             }
         }
     }
@@ -252,6 +115,7 @@ Controls.Control {
         }
         PopupSwitch {
             objectName: preference.field
+            Layout.rightMargin: -inkInsetEnd
             animationsEnabled: root.animationsEnabled
             pending: !!root.controller && root.controller.pending(preference.action)
             value: root.snapshot ? root.controller.shownValue(preference.action) : null
@@ -268,70 +132,36 @@ Controls.Control {
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             spacing: Style.popupSectionSpacing
-            Item {
+            CompactPopupTitle {
+                id: header
                 objectName: "popupHeader"
                 width: parent.width
-                implicitHeight: 32
-                RowLayout {
-                    width: parent.width
-                    height: 44
+                title: "Tailscale"
+                status: root.statusWord
+                titleLabel.objectName: "vpnTitle"
+                subtitleLabel.objectName: "vpnStatus"
+                subtitleLabel.leftPadding: statusDot.width + Style.spaceAttached
+                Rectangle {
+                    id: statusDot
+                    parent: header.subtitleLabel
+                    objectName: "vpnStatusDot"
+                    // Retain the established status mark, independent of artwork.
+                    width: 5
+                    height: width
+                    radius: width / 2
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Style.smallSpacing
-                    Item {
-                        Layout.preferredWidth: headerIcon.headerOpticalBounds.width > 0 ? headerIcon.headerOpticalBounds.width * headerIcon.scale : Style.popupCompactHeaderIconSize
-                        Layout.preferredHeight: Style.popupCompactHeaderIconSize
-                        VpnIcon {
-                            id: headerIcon
-                            objectName: "vpnHeaderIcon"
-                            anchors.centerIn: parent
-                            scale: Style.popupCompactHeaderIconSize / Math.max(implicitWidth, implicitHeight)
-                            transform: Translate {
-                                x: headerIcon.headerOpticalBounds.width > 0 ? -headerIcon.x - headerIcon.width / 2 - (headerIcon.headerOpticalBounds.x - headerIcon.width / 2) * headerIcon.scale : 0
-                            }
-                            vpnState: root.vpnState
-                            iconProfile: root.iconProfile
-                            animationsEnabled: root.animationsEnabled
-                        }
-                    }
-                    SelectableLabel {
-                        objectName: "vpnTitle"
-                        text: "Tailscale"
-                        font.pixelSize: Style.popupCompactHeaderTextSize
+                    color: root.statusWord === "Connected" && PopupStyle.accentEnabled ? PopupStyle.palette.accent.color : PopupStyle.secondary
+                }
+                iconComponent: Component {
+                    VpnIcon {
+                        objectName: "vpnHeaderIcon"
+                        vpnState: root.vpnState
+                        iconProfile: root.iconProfile
                         color: PopupStyle.foreground
+                        animationsEnabled: root.animationsEnabled
                     }
-                    Item {
-                        id: statusGroup
-                        objectName: "vpnStatusGroup"
-                        implicitWidth: statusLabel.implicitWidth + 9
-                        implicitHeight: statusLabel.implicitHeight
-                        Layout.preferredWidth: implicitWidth
-                        Layout.maximumWidth: root.width / 2
-                        Row {
-                            anchors.fill: parent
-                            spacing: 4
-                            Rectangle {
-                                objectName: "vpnStatusDot"
-                                width: 5
-                                height: 5
-                                radius: width / 2
-                                anchors.verticalCenter: statusLabel.verticalCenter
-                                color: root.vpnState.connected && PopupStyle.accentEnabled ? PopupStyle.palette.accent.color : PopupStyle.secondary
-                            }
-                            Text {
-                                id: statusLabel
-                                objectName: "vpnStatus"
-                                width: parent.width - 9
-                                text: root.statusWord
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font.pixelSize: Style.secondarySize
-                                color: PopupStyle.secondary
-                            }
-                        }
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
+                }
+                stateControlComponent: Component {
                     PopupSwitch {
                         objectName: "tailscaleConnect"
                         animationsEnabled: root.animationsEnabled
@@ -346,12 +176,41 @@ Controls.Control {
             SelectableLabel {
                 objectName: "vpnSetup"
                 width: parent.width
-                visible: !!root.snapshot && !root.snapshot.canToggle
-                text: root.snapshot && ["connected", "disconnected"].includes(root.snapshot.tailscale) ? "Complete Tailscale setup outside Harmony" : root.vpnState.title
+                visible: !!text
+                text: ({
+                        "Signed out": "Sign in with the Tailscale app to connect.",
+                        "Not running": "Start the tailscaled service to connect.",
+                        "Needs approval": "Approve this device in the Tailscale admin console.",
+                        "In use by another user": "Another user on this computer is signed in to Tailscale."
+                    })[root.statusWord] || ""
                 font.pixelSize: Style.secondarySize
                 color: PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
+        }
+        Choice {
+            id: accountChoice
+            objectName: "accountChooser"
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
+            visible: !!root.snapshot && !["Not running", "Unknown"].includes(root.statusWord)
+            label: "Account"
+            pending: !!root.controller && root.controller.pending("switch")
+            inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "switch"
+            displayText: !root.snapshot ? "Unknown" : (root.snapshot.accounts.find(row => row.selected) || {}).label || "None"
+            accessibleName: "Saved account: " + displayText
+            enabled: model.length > 0
+            currentIndex: model.findIndex(row => row.selected)
+            field.Accessible.description: "Switching accounts changes this device's network connection"
+            labelItem.objectName: "accountLabel"
+            model: !root.snapshot ? [] : root.snapshot.accounts.map(row => ({
+                        identity: JSON.stringify(["account", row.id]),
+                        label: row.label + " · " + row.tailnet,
+                        value: row.id,
+                        selected: row.selected,
+                        enabled: root.accountWritable && (!row.selected || root.controller.pending("switch"))
+                    }))
+            onChosen: index => root.controller.request("switch", model[index].value)
         }
         Rectangle {
             objectName: "vpnRoutingDivider"
@@ -367,74 +226,42 @@ Controls.Control {
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             spacing: Style.smallSpacing
+            Text {
+                objectName: "exitNodeLabel"
+                width: parent.width
+                text: "Exit node"
+                font.pixelSize: Style.quietSize
+                color: PopupStyle.secondary
+            }
             RowLayout {
                 width: parent.width
                 spacing: Style.compactSpacing
                 Choice {
                     id: exitChoice
                     objectName: "exitNodeChooser"
-                    flat: true
                     pending: !!root.controller && root.controller.pending("exit-node")
                     inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "exit-node"
-                    refusesWhilePending: false
-                    leftPadding: 0
-                    rightPadding: Style.smallSpacing
-                    text: !root.snapshot ? "Unknown" : root.exitSelection && root.exitSelection.selected ? (root.exitSelection.target || root.exitSelection.selected).label : "Select a node"
-                    Accessible.name: "Exit node: " + text
-                    contentItem: Column {
-                        spacing: Style.smallSpacing
-                        SelectableLabel {
-                            id: exitLabel
-                            objectName: "exitNodeLabel"
-                            text: "Exit node"
-                            font.pixelSize: Style.secondarySize
-                            color: PopupStyle.secondary
-                        }
-                        Row {
-                            id: nameRow
-                            width: parent.width
-                            spacing: Style.smallSpacing
-                            Text {
-                                width: Math.min(implicitWidth, parent.width - exitCaret.width - parent.spacing)
-                                text: exitChoice.text
-                                textFormat: Text.PlainText
-                                font: exitChoice.font
-                                color: exitChoice.textColor
-                                wrapMode: Text.Wrap
-                            }
-                            UtilityIcon {
-                                id: exitCaret
-                                visible: !exitChoice.marked
-                                anchors.verticalCenter: parent.verticalCenter
-                                profile: root.iconProfile
-                                kind: exitChoice.opened ? "up" : "down"
-                                color: exitChoice.textColor
-                            }
-                            PopupWaitingMark {
-                                objectName: "exitNodeChooserPendingMark"
-                                visible: exitChoice.marked
-                                width: 16
-                                height: 16
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: exitChoice.textColor
-                            }
-                        }
-                    }
-                    rows: !root.snapshot ? [] : root.snapshot.exits.map(row => ({
-                                name: "exitNode-" + row.id,
+                    displayText: !root.snapshot ? "Unknown" : root.exitSelection && root.exitSelection.selected ? (root.exitSelection.target || root.exitSelection.selected).label : "Select a node"
+                    accessibleName: "Exit node: " + displayText
+                    currentIndex: model.findIndex(row => row.selected)
+                    model: !root.snapshot ? [] : root.snapshot.exits.map(row => ({
+                                identity: JSON.stringify(["exit", row.id, row.address]),
                                 id: row.id,
                                 label: row.label + (row.online ? "" : " · Offline"),
                                 value: row.address,
                                 selected: root.selectedExit(row),
                                 enabled: !!root.exitSelection && root.exitSelection.writable && row.online
                             }))
-                    enabled: rows.length > 0 && !root.disconnecting
-                    Accessible.description: root.disconnecting ? "Disconnecting…" : ""
-                    onChosen: row => root.exitSelection.choose(row.value, row.id)
+                    enabled: model.length > 0
+                    blocked: root.disconnecting
+                    blockedPaintDelayed: false
+                    blockedReason: root.disconnecting ? "Disconnecting…" : ""
+                    onChosen: index => root.exitSelection.choose(model[index].value, model[index].id)
                 }
                 PopupSwitch {
                     objectName: "exitNodeEnabled"
                     Layout.alignment: Qt.AlignVCenter
+                    Layout.rightMargin: -inkInsetEnd
                     animationsEnabled: root.animationsEnabled
                     pending: !!root.controller && root.controller.pending("exit-node")
                     value: root.exitSelection ? root.exitSelection.shownRouting : null
@@ -452,26 +279,18 @@ Controls.Control {
             objectName: "vpnDetailsGroup"
             width: parent.width
             spacing: Style.popupDisclosureSpacing
-            PopupDetailCommand {
+            PopupDisclosure {
                 id: detailsButton
                 objectName: "tailscaleDetails"
-                leftPadding: Style.popupDetailInset
-                rightPadding: Style.popupDetailInset
-                // Align text with the details; retain the padded target in the frame gutter.
-                x: root.frameFeedbackGutter - leftPadding
-                width: Math.min(implicitWidth, parent.width - 2 * root.frameFeedbackGutter + leftPadding)
+                x: root.frameFeedbackGutter
+                width: Math.min(implicitWidth, parent.width - 2 * root.frameFeedbackGutter)
                 text: "Connection details"
                 flat: true
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
-                disclosure: true
+                iconProfile: root.iconProfile
                 expanded: root.detailsExpanded
                 onClicked: root.detailsExpanded = !root.detailsExpanded
-                trailingComponent: UtilityIcon {
-                    profile: root.iconProfile
-                    kind: root.detailsExpanded ? "up" : "down"
-                    color: detailsButton.textColor
-                }
             }
             ExpandingSection {
                 id: detailsSection
@@ -538,26 +357,18 @@ Controls.Control {
             objectName: "vpnOptionsGroup"
             width: parent.width
             spacing: Style.compactSpacing
-            PopupDetailCommand {
+            PopupDisclosure {
                 id: advancedButton
                 objectName: "tailscaleAdvanced"
                 flat: true
-                leftPadding: Style.popupDetailInset
-                rightPadding: Style.popupDetailInset
-                // Keep the label on the shared content edge, not the pill edge.
-                x: root.frameFeedbackGutter - leftPadding
-                width: Math.min(implicitWidth, parent.width - 2 * root.frameFeedbackGutter + leftPadding)
-                text: "More options"
+                x: root.frameFeedbackGutter
+                width: Math.min(implicitWidth, parent.width - 2 * root.frameFeedbackGutter)
+                text: "Preferences"
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
-                disclosure: true
+                iconProfile: root.iconProfile
                 expanded: root.advanced
                 onClicked: root.advanced = !root.advanced
-                trailingComponent: UtilityIcon {
-                    profile: root.iconProfile
-                    kind: root.advanced ? "up" : "down"
-                    color: advancedButton.textColor
-                }
             }
             ExpandingSection {
                 x: root.frameFeedbackGutter
@@ -581,38 +392,6 @@ Controls.Control {
                     title: "Accept subnet routes"
                     field: "acceptRoutes"
                     action: "accept-routes"
-                }
-                RowLayout {
-                    width: parent.width
-                    spacing: Style.compactSpacing
-                    SelectableLabel {
-                        objectName: "accountLabel"
-                        Layout.leftMargin: 0
-                        Layout.preferredWidth: Math.min(92, parent.width * 0.35)
-                        text: "Account"
-                        font.pixelSize: Style.secondarySize
-                        color: PopupStyle.secondary
-                        wrapMode: Text.Wrap
-                    }
-                    Choice {
-                        id: accountChoice
-                        objectName: "accountChooser"
-                        pending: !!root.controller && root.controller.pending("switch")
-                        inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "switch"
-                        refusesWhilePending: false
-                        text: !root.snapshot ? "Unknown" : (root.snapshot.accounts.find(row => row.selected) || {}).label || "None"
-                        Accessible.name: "Saved account: " + text
-                        enabled: rows.length > 0
-                        Accessible.description: "Switching accounts changes this device's network connection"
-                        rows: !root.snapshot ? [] : root.snapshot.accounts.map(row => ({
-                                    name: "tailscaleAccount-" + row.id,
-                                    label: row.label + " · " + row.tailnet,
-                                    value: row.id,
-                                    selected: row.selected,
-                                    enabled: root.accountWritable && (!row.selected || root.controller.pending("switch"))
-                                }))
-                        onChosen: row => root.controller.request("switch", row.value)
-                    }
                 }
             }
         }

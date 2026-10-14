@@ -223,15 +223,15 @@ Item {
                 const command = row instanceof Shared.PopupCommand;
                 wait(0);
                 const contentLeft = row.label.mapToItem(menu, 0, 0).x;
-                if (row.text === "Details" || row.text === "More options") {
-                    if (row.text === "Details")
-                        compare(row.x + row.width, row.parent.width);
-                    else {
+                if (row.text === "Connection details" || row.text === "Preferences") {
+                    verify(row instanceof Shared.PopupDisclosure);
+                    if (row.text === "Preferences") {
                         const details = findChild(menu, "tailscaleDetails");
                         compare(row.label.mapToItem(menu, 0, 0).x, details.label.mapToItem(menu, 0, 0).x);
                     }
                     compare(row.width, Math.min(row.implicitWidth, row.parent.width));
-                    compare(row.label.horizontalAlignment, row.text === "More options" ? Text.AlignHCenter : Text.AlignLeft);
+                    compare(row.label.horizontalAlignment, Text.AlignLeft);
+                    compare(row.label.mapToItem(row, 0, 0).x, 0);
                 }
                 mouseMove(row, row.width / 2, row.height / 2);
                 tryCompare(row, "hovered", true);
@@ -285,9 +285,7 @@ Item {
                     menu.closeDropdown();
                 if (data.tag === "vpn")
                     menu.closeDropdown();
-                if (row.text === "Details")
-                    compare(row.x + row.width, row.parent.width);
-                else if (row.text === "More options")
+                if (row.text === "Connection details" || row.text === "Preferences")
                     compare(row.label.mapToItem(menu, 0, 0).x, contentLeft);
                 mouseMove(fixture, 350, 750);
                 tryCompare(row, "hovered", false);
@@ -845,7 +843,7 @@ Item {
             });
             verify(waitForRendering(menu));
             readable(menu);
-            compare(findChild(menu, "exitNodeChooser").label.font.pixelSize, 15);
+            compare(findChild(menu, "exitNodeChooser").valueLabel.font.pixelSize, 15);
         }
 
         function test_battery_details_preserve_observations_and_reset() {
@@ -952,7 +950,9 @@ Item {
                 const action = findChild(menu, "tailscaleAdvanced");
                 verify(!action.activeFocus);
                 compare(action.font.family, "DejaVu Sans");
-                compare(action.label.horizontalAlignment, Text.AlignHCenter);
+                verify(action instanceof Shared.PopupDisclosure);
+                compare(action.label.horizontalAlignment, Text.AlignLeft);
+                compare(action.label.mapToItem(action, 0, 0).x, 0);
                 compare(action.width, Math.min(action.implicitWidth, menu.width));
             }
             const error = findChild(menu, data.error);

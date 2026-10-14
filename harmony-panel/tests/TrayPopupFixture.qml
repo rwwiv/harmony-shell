@@ -231,7 +231,7 @@ TestCase {
         const menu = f.child.menu;
         const nativeSize = Qt.size(f.child.width, f.child.height);
         const selector = findChild(menu, "exitNodeChooser");
-        mouseClick(selector, selector.width / 2, selector.height / 2);
+        mouseClick(selector.field, selector.field.width / 2, selector.field.height / 2);
         tryCompare(menu, "choosingExit", true);
         verify(menu.dropdownSurface !== null);
         compare(f.child.mask.regions[0].item, menu.dropdownSurface);
@@ -241,7 +241,7 @@ TestCase {
         tryCompare(menu, "choosingExit", false);
         compare(f.child.mask.regions[0].item, null);
         verify(f.child.opened && f.popup.opened);
-        verify(selector.activeFocus);
+        verify(selector.field.activeFocus);
         keyClick(Qt.Key_Escape);
         verify(!f.child.opened);
         verify(f.popup.opened);

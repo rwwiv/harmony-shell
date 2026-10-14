@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtTest
+import QtQuick.Controls.Basic as Controls
 import ".." as Shared
 import "../PanelStyle.js" as Style
 
@@ -68,8 +69,41 @@ Item {
             verify(helpers.every(helper => !helper.animationsEnabled));
             tryCompare(selector.waitingMark, "visible", true, Style.pendingDelay * 2);
         }
+
+        function test_latest_intent_admission_is_opt_in_and_mark_waits_for_dispatch() {
+            const selector = makeSelector({
+                commit: "request",
+                pending: true,
+                inFlight: false,
+                refusesWhilePending: false
+            });
+            openSelector(selector);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            compare(chosenSpy.count, 1);
+            compare(selector.currentIndex, 0);
+            wait(Style.pendingDelay * 2);
+            verify(!selector.waitingMark.visible);
+            selector.inFlight = true;
+            tryCompare(selector.waitingMark, "visible", true, Style.pendingDelay * 2);
+            selector.field.forceActiveFocus(Qt.TabFocusReason);
+            keyClick(Qt.Key_Down);
+            verify(selector.dropdown.visible, "Latest-intent controller can accept another pending choice");
+            keyClick(Qt.Key_Return);
+            compare(chosenSpy.count, 2);
+            compare(selector.currentIndex, 0);
+            selector.refusesWhilePending = true;
+            selector.openList();
+            verify(!selector.dropdown.visible, "Default admission still refuses pending choices");
+            selector.refusesWhilePending = false;
+            selector.pending = false;
+            selector.openList();
+            selector.pending = true;
+            verify(selector.dropdown.visible, "A new pending request does not close an opted-in latest-intent selector");
+        }
         function test_blocked_refuses_immediately_dims_after_delay_and_stays_tab_stop() {
             const selector = makeSelector();
+            compare(selector.blockedPaintDelayed, true);
             compare(selector.blocked, false);
             compare(selector.ready, true);
             compare(selector.reading, false);
@@ -93,6 +127,25 @@ Item {
             selector.blocked = false;
             compare(selector.valueLabel.color, color);
             openSelector(selector);
+        }
+        function test_immediate_blocked_paint_is_opt_in_and_clears_on_recovery() {
+            const selector = makeSelector({blockedPaintDelayed: false});
+            selector.blockedReason = "Disconnecting…";
+            selector.blocked = true;
+            compare(selector.valueLabel.color, Shared.PopupStyle.disabledText);
+            compare(selector.field.Accessible.description, "Disconnecting…");
+            verify(selector.field.enabled && selector.field.activeFocusOnTab);
+            verify(!selector.waitingMark.visible);
+            selector.openList();
+            selector.choose(1);
+            compare(chosenSpy.count, 0);
+            verify(!selector.dropdown.visible);
+            selector.blocked = false;
+            compare(selector.valueLabel.color, Shared.PopupStyle.foreground);
+            openSelector(selector);
+            selector.pending = true;
+            verify(!selector.waitingMark.visible, "Blocked paint policy never shortens the pending-mark delay");
+            tryCompare(selector.waitingMark, "visible", true, Style.pendingDelay * 2);
         }
         function test_unknown_and_reading_refuse_without_geometry_or_paint_change() {
             const selector = makeSelector();
@@ -171,6 +224,107 @@ Item {
             compare(chosenSpy.count, 0);
             keyClick(Qt.Key_Space);
             verify(selector.dropdown.visible);
+        }
+
+        function identityOptions() {
+            return [{key: "a:100.64.0.1", label: "One", admitted: true},
+                    {key: "b:100.64.0.2", label: "Two", admitted: true},
+                    {key: "c:100.64.0.3", label: "Three", admitted: false}];
+        }
+
+        function test_identity_survives_reset_and_reorder_but_not_reused_route_data() {
+            return ["unchanged", "reordered", "renamed", "removed", "reused", "disabled"].map(tag => ({tag: tag}));
+        }
+
+        function test_identity_survives_reset_and_reorder_but_not_reused_route(data) {
+            const selector = makeSelector({model: identityOptions(), identityRole: "key", optionEnabledRole: "admitted", commit: "request"});
+            openSelector(selector);
+            keyClick(Qt.Key_Down);
+            const rows = identityOptions();
+            if (data.tag === "reordered") rows.reverse();
+            if (data.tag === "renamed") rows[1].label = "Renamed";
+            if (data.tag === "removed") rows.splice(1, 1);
+            if (data.tag === "reused") rows[1].key = "b:100.64.0.99";
+            if (data.tag === "disabled") rows[1].admitted = false;
+            selector.model = rows;
+            wait(0);
+            const lost = ["removed", "reused"].includes(data.tag);
+            compare(selector.choiceList.currentIndex, lost ? -1 : rows.findIndex(row => row.key === "b:100.64.0.2"));
+            keyClick(Qt.Key_Return);
+            compare(chosenSpy.count, lost || data.tag === "disabled" ? 0 : 1);
+            if (chosenSpy.count)
+                compare(selector.model[chosenSpy.signalArguments[0][0]].key, "b:100.64.0.2");
+            compare(selector.currentIndex, 0);
+        }
+
+        function test_disappeared_identity_cannot_rearm_on_restoration() {
+            const selector = makeSelector({model: identityOptions(), identityRole: "key", optionEnabledRole: "admitted"});
+            openSelector(selector);
+            keyClick(Qt.Key_Down);
+            selector.model = [identityOptions()[0]];
+            selector.model = identityOptions();
+            wait(0);
+            compare(selector.highlightedIdentity, null);
+            compare(selector.choiceList.currentIndex, -1);
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Space);
+            compare(chosenSpy.count, 0);
+            verify(selector.dropdown.visible);
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            compare(chosenSpy.count, 1);
+            compare(chosenSpy.signalArguments[0][0], 0);
+        }
+
+        function test_option_admission_refuses_keyboard_pointer_and_programmatic() {
+            const selector = makeSelector({model: identityOptions(), identityRole: "key", optionEnabledRole: "admitted"});
+            openSelector(selector);
+            wait(50);
+            keyClick(Qt.Key_End);
+            const disabled = selector.choiceList.itemAtIndex(2);
+            verify(disabled.visible && !disabled.enabled);
+            keyClick(Qt.Key_Return);
+            keyClick(Qt.Key_Space);
+            mouseClick(disabled);
+            selector.choose(2);
+            compare(chosenSpy.count, 0);
+            verify(selector.dropdown.visible);
+            selector.model = identityOptions().map(row => ({key: row.key, label: row.label, admitted: false}));
+            selector.choose(0);
+            compare(chosenSpy.count, 0);
+        }
+
+        function test_pointer_press_cancels_keyboard_cue_on_disabled_option_and_indicator_data() {
+            return [{tag: "disabled", indicator: false}, {tag: "indicator", indicator: true}];
+        }
+
+        function test_pointer_press_cancels_keyboard_cue_on_disabled_option_and_indicator(data) {
+            const rows = identityOptions();
+            for (let i = 3; i < 10; ++i) rows.push({key: String(i), label: "Option " + i, admitted: true});
+            const selector = makeSelector({model: rows, identityRole: "key", optionEnabledRole: "admitted"});
+            openSelector(selector);
+            keyClick(Qt.Key_Down);
+            verify(selector.choiceList.keyboardMode);
+            const target = data.indicator ? selector.choiceList.Controls.ScrollBar.vertical : selector.choiceList.itemAtIndex(2);
+            mousePress(target);
+            verify(!selector.choiceList.keyboardMode);
+            mouseRelease(target);
+            compare(chosenSpy.count, 0);
+            keyClick(Qt.Key_Down);
+            verify(selector.choiceList.keyboardMode);
+        }
+
+        function test_default_roles_keep_index_identity_and_all_options_enabled() {
+            const selector = makeSelector({model: identityOptions()});
+            compare(selector.identityRole, "");
+            compare(selector.optionEnabledRole, "");
+            openSelector(selector);
+            keyClick(Qt.Key_End);
+            selector.model = identityOptions();
+            verify(selector.optionEnabled(2));
+            selector.choose(2);
+            compare(chosenSpy.count, 1);
+            compare(chosenSpy.signalArguments[0][0], 2);
         }
 
         function test_draft_and_request_keep_highlight_separate_data() {

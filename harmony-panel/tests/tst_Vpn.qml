@@ -61,12 +61,12 @@ TestCase {
     function test_exit_choices_and_escape_stay_inside_menu() {
         const f = fixture();
         const button = findChild(f.menu, "exitNodeChooser");
-        mouseClick(button);
+        mouseClick(button.field);
         verify(f.menu.choosingExit);
         verify(f.menu.handleEscape());
-        verify(button.activeFocus);
+        verify(button.field.activeFocus);
         verify(!f.menu.handleEscape());
-        mouseClick(button);
+        mouseClick(button.field);
         wait(50);
         f.menu.closeDropdown();
         mouseClick(findChild(f.menu, "exitNodeEnabled"));
@@ -133,17 +133,21 @@ TestCase {
 
     function test_auth_and_setup_states_keep_recovery_context() {
         const f = fixture();
+        const explanations = {"needs-login": "Sign in with the Tailscale app to connect.",
+            "needs-approval": "Approve this device in the Tailscale admin console.",
+            "other-user": "Another user on this computer is signed in to Tailscale."};
         for (const state of ["needs-login", "needs-approval", "other-user"]) {
             const snap = Tailscale.snapshot(state);
             snap.canToggle = false;
             f.controller.snapshot = snap;
-            compare(findChild(f.menu, "vpnSetup").text, Vpn.labels[state]);
+            compare(findChild(f.menu, "vpnSetup").text, explanations[state]);
             verify(!findChild(f.menu, "tailscaleConnect").enabled);
         }
         const snap = Tailscale.snapshot("disconnected");
         snap.canToggle = false;
         f.controller.snapshot = snap;
-        compare(findChild(f.menu, "vpnSetup").text, "Complete Tailscale setup outside Harmony");
+        compare(findChild(f.menu, "vpnSetup").text, "");
+        verify(!findChild(f.menu, "vpnSetup").visible);
     }
 
     function test_status_words_and_code_precedence() {
@@ -160,10 +164,10 @@ TestCase {
         const f = fixture();
         f.menu.advanced = true;
         wait(50);
-        mouseClick(findChild(f.menu, "accountChooser"));
+        mouseClick(findChild(f.menu, "accountChooser").field);
         verify(f.menu.choosingAccount);
         verify(f.menu.handleEscape());
-        verify(findChild(f.menu, "accountChooser").activeFocus);
+        verify(findChild(f.menu, "accountChooser").field.activeFocus);
         const snap = Tailscale.snapshot();
         snap.ips = [];
         snap.exitNode = "";
@@ -176,14 +180,16 @@ TestCase {
         const f = fixture();
         f.menu.choosingExit = true;
         wait(50);
-        verify(!findChild(f.menu.popupHost, "exitNode-node2").enabled);
-        mouseClick(findChild(f.menu.popupHost, "exitNode-node1"));
+        const exits = findChild(f.menu, "exitNodeChooser");
+        verify(!exits.choiceList.itemAtIndex(1).enabled);
+        mouseClick(exits.choiceList.itemAtIndex(0));
         compare(f.controller.calls, [["exit-node", "100.64.0.2"]]);
         f.menu.advanced = true;
         f.menu.choosingAccount = true;
         wait(50);
-        verify(!findChild(f.menu.popupHost, "tailscaleAccount-one").enabled);
-        mouseClick(findChild(f.menu.popupHost, "tailscaleAccount-two"));
+        const accounts = findChild(f.menu, "accountChooser");
+        verify(!accounts.choiceList.itemAtIndex(0).enabled);
+        mouseClick(accounts.choiceList.itemAtIndex(1));
         compare(f.controller.calls[1], ["switch", "two"]);
         verify(!f.menu.choosingAccount);
         compare(f.controller.snapshot.profile, "one");
