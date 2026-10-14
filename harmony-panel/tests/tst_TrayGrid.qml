@@ -406,7 +406,7 @@ TestCase {
         mouseMove(back, 20, back.height / 2);
         tryCompare(back, "hovered", true);
         tryCompare(back.pointerMotion, "hoverAmount", 1);
-        compare(back.background.color.a, 0);
+        compare(back.background.color, PopupStyle.hoverFill);
         compare(back.textColor, PopupStyle.quietHoverText);
         compare(back.background.border.width, 0);
         mouseClick(back);
@@ -445,7 +445,7 @@ TestCase {
         verify(back.activeFocus);
         verify(back.visualFocus);
         compare(back.background.color, PopupStyle.quietFocus);
-        compare(back.background.border.width, 0);
+        compare(back.background.border.width, 1);
         keyClick(Qt.Key_Space);
         compare(f.menu.menuSource.depth, 0);
         wait(180);

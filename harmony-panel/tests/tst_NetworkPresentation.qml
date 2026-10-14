@@ -163,16 +163,16 @@ TestCase {
         label.font.pixelSize *= data.scale;
         metadata.font.pixelSize *= data.scale;
         verify(waitForRendering(row));
-        // Content stays aligned within the full hit target; quiet paint is inset.
+        // Quiet feedback reaches the row's horizontal edges, with vertical clearance.
         Geometry.inset(testCase, label, row, Style.innerInset, Style.compactSpacing);
         Geometry.inset(testCase, metadata, row, Style.innerInset, Style.compactSpacing);
         const paint = Geometry.bounds(row.background, row);
-        compare(paint.left, Style.popupQuietPaintInsetX);
-        compare(paint.right, row.width - Style.popupQuietPaintInsetX);
+        compare(paint.left, 0);
+        compare(paint.right, row.width);
         compare(paint.top, Style.popupQuietPaintInsetY);
         compare(paint.bottom, row.height - Style.popupQuietPaintInsetY);
-        Geometry.inset(testCase, label, row.background, Style.innerInset - Style.popupQuietPaintInsetX, Style.compactSpacing - Style.popupQuietPaintInsetY);
-        Geometry.inset(testCase, metadata, row.background, Style.innerInset - Style.popupQuietPaintInsetX, Style.compactSpacing - Style.popupQuietPaintInsetY);
+        Geometry.inset(testCase, label, row.background, Style.innerInset, Style.compactSpacing - Style.popupQuietPaintInsetY);
+        Geometry.inset(testCase, metadata, row.background, Style.innerInset, Style.compactSpacing - Style.popupQuietPaintInsetY);
         Geometry.gap(testCase, label, metadata, row, data.current ? Style.smallSpacing : 2, true);
         compare(label.mapToItem(frame, 0, 0).x, Style.outerInset + Style.innerInset);
         compare(label.elide, Text.ElideRight);
@@ -187,7 +187,7 @@ TestCase {
             const chevron = findChild(row, "wirelessEntryChevron");
             Geometry.gap(testCase, label, chevron, row, Style.compactSpacing, false);
             Geometry.inset(testCase, chevron, row, Style.innerInset, 0);
-            Geometry.inset(testCase, chevron, row.background, Style.innerInset - Style.popupQuietPaintInsetX, 0);
+            Geometry.inset(testCase, chevron, row.background, Style.innerInset, 0);
             row.forceActiveFocus(Qt.TabFocusReason);
             verify(row.visualFocus);
             const focusColor = String(row.background.color);
@@ -252,7 +252,13 @@ TestCase {
         const viewport = findChild(frame, "popupViewport");
         const first = findChild(frame, "wirelessEntry-/saved0");
         const last = findChild(frame, "wirelessEntry-/saved7");
-        Geometry.inset(testCase, viewport, frame, Style.outerInset, Style.outerInset);
+        const viewportBounds = Geometry.bounds(viewport, frame);
+        compare(viewportBounds.left, Style.popupFeedbackClearance);
+        compare(viewportBounds.right, frame.width - Style.popupFeedbackClearance);
+        compare(viewportBounds.top, Style.outerInset);
+        compare(viewportBounds.bottom, frame.height - Style.outerInset);
+        compare(frame.menu.mapToItem(frame, 0, 0).x, Style.outerInset);
+        compare(frame.menu.width, frame.width - 2 * Style.outerInset);
         verify(viewport.contentHeight > viewport.height);
         Geometry.inset(testCase, first, viewport, 0, 0);
         for (let i = 0; i < 20; i++)

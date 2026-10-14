@@ -41,11 +41,11 @@ class FileSearchUiTests(unittest.TestCase):
                 "except FileExistsError:\n"
                 "  with open(log, 'a') as stream: stream.write('OVERLAP ' + query + '\\n')\n"
                 "  descriptor = None\n"
-                "with open(log, 'a') as stream: stream.write(('calculate ' if calculator else 'start ') + query + '\\n')\n"
                 "def cleanup(*_):\n"
                 "  raise SystemExit\n"
                 "signal.signal(signal.SIGTERM, cleanup)\n"
                 "try:\n"
+                "  with open(log, 'a') as stream: stream.write(('calculate ' if calculator else 'start ') + query + '\\n')\n"
                 "  if query == 'slow': time.sleep(2)\n"
                 "  if query == 'bad': print('not json')\n"
                 "  elif calculator and query == 'not math': print(json.dumps({'status':'invalid', 'rows':[]}))\n"
@@ -121,12 +121,16 @@ class FileSearchUiTests(unittest.TestCase):
 
             self.assertEqual(self._ipc(root, environment, "configure", "true", "slow"), "ok")
             self._wait_for(lambda: self._state(root, environment)["busy"])
+            # Busy admits the process; the fake helper's start record proves
+            # it is running with cleanup installed before we cancel it.
+            self._wait_for(lambda: log.read_text(encoding="utf-8").splitlines() == ["start alpha", "start slow"])
             self.assertEqual(self._ipc(root, environment, "configure", "true", "alpha"), "ok")
             self._wait_for(lambda: self._state(root, environment)["status"] == "ok" and self._state(root, environment)["resultQuery"] == "alpha")
             self.assertEqual(self._state(root, environment)["rows"][0]["path"], "/fixture/alpha")
 
             self.assertEqual(self._ipc(root, environment, "configure", "true", "slow"), "ok")
             self._wait_for(lambda: self._state(root, environment)["busy"])
+            self._wait_for(lambda: log.read_text(encoding="utf-8").splitlines() == ["start alpha", "start slow", "start alpha", "start slow"])
             self.assertEqual(self._ipc(root, environment, "configure", "false", "slow"), "ok")
             self._wait_for(lambda: not self._state(root, environment)["busy"])
             hidden = self._state(root, environment)

@@ -348,34 +348,36 @@ Rectangle {
             compare(button.height, 36);
             compare(button.font.pixelSize, 15);
             compare(button.label.font.pixelSize, 15);
-            compare(button.background.color, Style.buttonFill);
+            compare(button.background.color, Shared.PopupStyle.buttonFill);
             compare(button.background.border.width, 1);
-            compare(button.background.radius, 0);
+            compare(button.background.radius, Style.popupInnerRadius * Shared.PopupStyle.cornerScale);
             mouseMove(button, 20, 20);
             tryCompare(button, "hovered", true);
-            compare(button.background.color, Style.buttonHover);
+            compare(button.background.color, Shared.PopupStyle.buttonHover);
             mousePress(button, 20, 20);
             verify(button.down);
-            compare(button.background.color, Style.buttonPressed);
+            compare(button.background.color, Shared.PopupStyle.buttonPressed);
             mouseRelease(button, 20, 20);
             mouseMove(fixture, 350, 750);
             tryCompare(button, "hovered", false);
             verify(!button.visualFocus, "mouse focus must not leave keyboard chrome");
-            compare(button.background.color, Style.buttonFill);
+            compare(button.background.color, Shared.PopupStyle.buttonFill);
             fixture.forceActiveFocus();
             button.forceActiveFocus(Qt.TabFocusReason);
             verify(button.activeFocus);
-            compare(button.background.color, Style.buttonFocus);
+            compare(button.background.color, Shared.PopupStyle.buttonFocus);
             keyPress(Qt.Key_Space);
             verify(button.down);
-            compare(button.background.color, Style.buttonPressed);
+            compare(button.background.color, Shared.PopupStyle.buttonPressed);
             compare(button.background.border.width, 1);
             keyRelease(Qt.Key_Space);
             button.enabled = false;
-            compare(button.background.color, Style.disabledFill);
-            compare(button.label.color, Style.disabledText);
-            verify(Style.buttonFill !== Style.buttonHover && Style.buttonHover !== Style.buttonPressed);
-            verify(Style.buttonFocus !== Style.buttonFill && Style.buttonFocus !== Style.buttonHover);
+            compare(button.background.color, Shared.PopupStyle.disabledFill);
+            compare(button.label.color, Shared.PopupStyle.disabledText);
+            verify(!Qt.colorEqual(Shared.PopupStyle.buttonFill, Shared.PopupStyle.buttonHover));
+            verify(!Qt.colorEqual(Shared.PopupStyle.buttonHover, Shared.PopupStyle.buttonPressed));
+            verify(!Qt.colorEqual(Shared.PopupStyle.buttonFocus, Shared.PopupStyle.buttonFill));
+            verify(!Qt.colorEqual(Shared.PopupStyle.buttonFocus, Shared.PopupStyle.buttonHover));
         }
 
         function test_default_is_quiet() {
@@ -412,7 +414,7 @@ Rectangle {
             compare(slider.handle.radius, 0);
             // Focus remains visible even at zero volume with no fill or thumb.
             slider.value = 0;
-            compare(slider.background.color, Style.buttonFocus);
+            compare(slider.background.color, Shared.PopupStyle.buttonFocus);
             slider.value = 1;
             fuzzyCompare(slider.handle.x + slider.handle.width, slider.width, 0.5);
         }
@@ -425,10 +427,10 @@ Rectangle {
             first.forceActiveFocus(Qt.TabFocusReason);
             keyClick(Qt.Key_Tab);
             verify(second.activeFocus);
-            compare(second.background.color, Style.buttonFocus);
+            compare(second.background.color, Shared.PopupStyle.buttonFocus);
             keyClick(Qt.Key_Backtab);
             verify(first.activeFocus);
-            compare(first.background.color, Style.buttonFocus);
+            compare(first.background.color, Shared.PopupStyle.buttonFocus);
             compare(first.background.border.width, 1);
         }
 
@@ -443,13 +445,12 @@ Rectangle {
                                 "selected": true
                             }
                         ],
-                        "devicesExpanded": true,
                         "advancedExpanded": true
                     },
                     ["deviceButton", "device-1", "muteButton", "advancedButton", "mixerButton"]], [batteryComponent,
                     {
                         "profiles": ["balanced"],
-                        "profilesExpanded": true
+                        "activeProfile": "balanced"
                     },
                     ["profile-balanced"]], [networkComponent,
                     {},
@@ -463,32 +464,71 @@ Rectangle {
                 const menu = createTemporaryObject(entry[0], fixture, entry[1]);
                 verify(waitForRendering(menu));
                 for (const name of entry[2]) {
-                    if (name === "profile-balanced")
-                        tryVerify(() => findChild(menu, "powerModeSelector").choiceList.itemAtIndex(0) !== null);
-                    const button = name === "device-1" ? findChild(menu.deviceDropdown.contentItem, name) : name === "profile-balanced" ? findChild(menu, "powerModeSelector").choiceList.itemAtIndex(0) : findChild(menu, name);
+                    let button;
+                    if (name === "device-1" || name === "profile-balanced") {
+                        const selector = findChild(menu, name === "device-1" ? "deviceSelector" : "powerModeSelector");
+                        selector.field.click();
+                        tryVerify(() => selector.choiceList.itemAtIndex(0) !== null);
+                        button = selector.choiceList.itemAtIndex(0);
+                    } else if (["mixerButton", "advancedAction", "detailsAction"].includes(name)) {
+                        const overflow = findChild(menu, entry[0] === audioComponent ? "audioOverflow" : entry[0] === networkComponent ? "networkOverflow" : "bluetoothOverflow");
+                        overflow.click();
+                        tryCompare(overflow, "opened", true);
+                        button = findChild(overflow.menuContent, name);
+                    } else {
+                        button = findChild(menu, name);
+                    }
                     verify(button !== null, name);
+                    if (name === "exitNodeChooser") {
+                        compare(button.field.height, Style.popupCommandHeight);
+                        compare(button.field.font.pixelSize, Style.contentSize);
+                        compare(button.field.leftPadding, Style.popupCommandInset);
+                        compare(button.field.rightPadding, Style.popupDetailInset);
+                        compare(button.field.background.border.width, 1);
+                        compare(button.field.background.radius, Style.popupPrimaryRadius * button.cornerScale);
+                        verify(!button.enabled, "no exit inventory cannot admit a selection");
+                        continue;
+                    }
+                    if (name === "device-1" || name === "profile-balanced") {
+                        compare(button.height, Style.popupChoiceRowHeight);
+                        verify(button.selectionMarked);
+                        compare(button.background.color, Shared.PopupStyle.selectedFill);
+                        compare(button.leftPadding, 12);
+                        compare(button.rightPadding, 12);
+                        const selector = findChild(menu, name === "device-1" ? "deviceSelector" : "powerModeSelector");
+                        selector.dropdown.close();
+                        menu.forceActiveFocus();
+                        continue;
+                    }
+                    if (name === "deviceButton") {
+                        compare(button.height, Style.popupCommandHeight);
+                        compare(button.font.pixelSize, Style.contentSize);
+                        compare(button.background.color, Shared.PopupStyle.buttonFill);
+                        compare(button.background.radius, Style.popupPrimaryRadius * Shared.PopupStyle.cornerScale);
+                        continue;
+                    }
                     if (button instanceof Shared.PopupCommand) {
                         verify(button.height >= 40, name);
                         compare(button.font.pixelSize, 15);
-                        compare(button.leftPadding, 12);
-                        compare(button.rightPadding, 12);
+                        compare(button.leftPadding, button.flat ? 0 : 12);
+                        compare(button.rightPadding, button.flat ? 0 : 12);
                         const separatorSpace = button instanceof Shared.PopupNavigation ? button.separatorSpace : 0;
                         compare(button.topPadding, 6 + separatorSpace);
                         compare(button.bottomPadding, 6);
                         compare(button.background.y, separatorSpace + (button.flat ? 4 : 0));
                         verify(button.height - separatorSpace >= 40, name + " navigation hit target");
-                        compare(button.background.color, button.flat ? "#00000000" : button.enabled ? Style.buttonFill : Style.disabledFill, name);
+                        compare(button.background.color, button.flat ? "#00000000" : button.enabled ? Shared.PopupStyle.buttonFill : Shared.PopupStyle.disabledFill, name);
                         compare(button.background.radius, 4);
                         continue;
                     }
-                    compare(button.height, button.compact ? 24 : 36, name);
+                    compare(button.height, name === "muteButton" ? Style.popupTrailingActionWidth : button.compact ? 24 : 36, name);
                     compare(button.font.pixelSize, button.compact ? 13 : 15, name);
                     compare(button.flat, true, name);
                     compare(button.leftPadding, button.rightPadding, name + " balanced horizontal padding");
-                    verify(button.leftPadding >= 4, name + " text/icon inset");
+                    compare(button.leftPadding, name === "advancedButton" ? 0 : name === "muteButton" ? Style.smallSpacing : 12, name + " role inset");
                     compare(button.topPadding, button.bottomPadding, name + " balanced vertical padding");
-                    compare(button.background.color, button.grouped || button.compact ? "#00000000" : Style.buttonFill, name);
-                    compare(button.background.border.width, button.grouped || button.compact ? 0 : 1, name);
+                    compare(button.background.color, button.tonal ? Shared.PopupStyle.buttonFill : "#00000000", name);
+                    compare(button.background.border.width, button.tonal ? 1 : 0, name);
                     compare(button.background.radius, name === "muteButton" || name === "advancedButton" || entry[0] === bluetoothComponent ? 4 : 0, name);
                 }
                 menu.destroy();

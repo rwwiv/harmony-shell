@@ -51,14 +51,14 @@ class PopupAnimationTests(unittest.TestCase):
                     if path.suffix in {".qml", ".js"} and path.name != "shell.qml":
                         shutil.copy2(path, root / path.name)
                 # Synthetic audio nodes cannot load the native capture monitor.
-                (root / "InputLevelMonitor.qml").write_text('''import QtQuick
+                (root / "InputLevelMonitor.qml").write_text("""import QtQuick
 QtObject {
     property var node: null
     property bool enabled: false
     readonly property bool known: false
     readonly property real level: 0
 }
-''')
+""")
             for name in ("PanelPopover.qml", "ConnectivityPopover.qml"):
                 source = (PANEL / name).read_text()
                 # Lifecycle uses an Item host and real Regions. Raster coverage
@@ -195,7 +195,8 @@ Item {
                     shutil.copy2(PANEL / "tests" / name, root / name)
                 target = root / "VpnPanelFixture.qml"
                 target.write_text(
-                    target.read_text().replace('import ".."', 'import "."')
+                    target.read_text()
+                    .replace('import ".."', 'import "."')
                     .replace('import "../Vpn.js"', 'import "Vpn.js"')
                 )
                 source = (PANEL / "PanelInstance.qml").read_text()
@@ -252,16 +253,18 @@ if not engine.rootObjects():
 sys.exit(app.exec())
 """)
             (root / "runtime").mkdir(mode=0o700)
-            env = os.environ | {
+            env = {
+                key: value
+                for key, value in os.environ.items()
+                if not key.startswith("HARMONY_")
+                and key not in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+            } | {
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_QUICK_BACKEND": "rhi",
                 "QSG_RHI_BACKEND": "opengl",
                 "XDG_RUNTIME_DIR": str(root / "runtime"),
                 "XDG_CACHE_HOME": str(root / "cache"),
-                "HARMONY_NATIVE_WIRELESS_CONTROLS": "1",
-                "HARMONY_PANEL_PRIMARY": "0",
-                "HARMONY_CALENDAR_EVENTS": "1",
-                "HARMONY_RESIZE_PROBE_HIDDEN": "0",
+                "PYTHONDONTWRITEBYTECODE": "1",
             }
             env.pop("WAYLAND_DISPLAY", None)
             env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)

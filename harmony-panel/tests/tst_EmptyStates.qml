@@ -42,17 +42,17 @@ TestCase {
             menu.actions.page = picking ? "nearby" : "overview";
             const feedback = findChild(menu, picking ? "networkFeedback" : "overviewFeedback");
             tryVerify(() => feedback.visible && feedback.height > feedback.font.pixelSize);
-            tryCompare(feedback, "width", menu.width - 24);
+            tryCompare(feedback, "width", menu.width);
             tryVerify(() => feedback.lineCount > 1);
-            compare(feedback.mapToItem(menu, 0, 0).x, 12);
-            compare(feedback.mapToItem(menu, feedback.width, 0).x, menu.width - 12);
+            compare(feedback.mapToItem(menu, 0, 0).x, 0);
+            compare(feedback.mapToItem(menu, feedback.width, 0).x, menu.width);
             verify(feedback.height >= feedback.contentHeight);
             compare(feedback.textFormat, Text.PlainText);
         }
         const empty = findChild(menu, "nearbyEmptyState");
         verify(empty.visible);
-        compare(empty.mapToItem(menu, 0, 0).x, 12);
-        compare(empty.mapToItem(menu, empty.width, 0).x, menu.width - 12);
+        compare(empty.mapToItem(menu, 0, 0).x, 0);
+        compare(empty.mapToItem(menu, empty.width, 0).x, menu.width);
         menu.errorText = "";
         tryCompare(findChild(menu, "networkFeedback"), "visible", false);
     }
@@ -81,8 +81,8 @@ TestCase {
         const top = label.mapToItem(menu, 0, 0);
         const bottom = label.mapToItem(menu, label.width, label.height);
         const disclosureBottom = disclosure.mapToItem(menu, 0, disclosure.height).y;
-        compare(top.x, 12);
-        compare(bottom.x, menu.width - 12);
+        compare(top.x, 0);
+        compare(bottom.x, menu.width);
         compare(top.y - empty.mapToItem(menu, 0, 0).y, 8);
         compare(empty.mapToItem(menu, 0, empty.height).y - bottom.y, 8);
         verify(top.y - disclosureBottom >= 12);
@@ -134,11 +134,11 @@ TestCase {
         const top = error.mapToItem(menu, start.x, start.y);
         const bottom = error.mapToItem(menu, end.x, end.y + end.height);
         compare(error.textFormat, Text.PlainText);
-        compare(top.x, 12);
-        verify(start.y >= 6);
+        compare(top.x, 0);
+        compare(start.y, 0);
         verify(end.y > start.y);
-        verify(bottom.x <= menu.width - 12);
-        verify(error.mapToItem(menu, 0, error.height).y - bottom.y >= 6);
+        verify(bottom.x <= menu.width);
+        fuzzyCompare(error.mapToItem(menu, 0, error.height).y, bottom.y, 1);
         menu.mixerError = "";
         tryCompare(error, "visible", false);
     }

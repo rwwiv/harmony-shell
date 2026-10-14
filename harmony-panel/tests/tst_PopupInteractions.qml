@@ -101,18 +101,21 @@ Item {
                     {
                         tag: "audio",
                         component: audio,
+                        overflow: "audioOverflow",
                         action: "mixerButton",
                         signal: "mixerRequested"
                     },
                     {
                         tag: "bluetooth",
                         component: bluetooth,
+                        overflow: "bluetoothOverflow",
                         action: "detailsAction",
                         signal: "actionRequested"
                     },
                     {
                         tag: "network",
                         component: network,
+                        overflow: "networkOverflow",
                         action: "advancedAction",
                         signal: "actionRequested"
                     }
@@ -129,7 +132,8 @@ Item {
             const menu = createTemporaryObject(data.component, fixture, {
                 animationsEnabled: false
             });
-            const action = findChild(menu, data.action);
+            const overflow = findChild(menu, data.overflow);
+            verify(overflow !== null);
             const spy = createTemporaryObject(spyComponent, fixture, {
                 target: menu,
                 signalName: data.signal
@@ -143,7 +147,12 @@ Item {
                 verify(menu.activeFocus);
                 keyClick(Qt.Key_Space);
                 compare(spy.count, activation - 1);
-                verify(action.height - action.separatorSpace >= Style.popupCommandHeight);
+                overflow.forceActiveFocus(Qt.TabFocusReason);
+                keyClick(Qt.Key_Return);
+                tryCompare(overflow, "opened", true);
+                const action = findChild(overflow.menuContent, data.action);
+                verify(action !== null);
+                verify(action.height >= Style.popupCommandHeight);
                 if (data.input === "pointer") {
                     const center = action.background.mapToItem(action, action.background.width / 2, action.background.height / 2);
                     mouseClick(action, center.x, center.y);
@@ -153,6 +162,7 @@ Item {
                     keyClick(data.input === "space" ? Qt.Key_Space : Qt.Key_Return);
                 }
                 compare(spy.count, activation);
+                verify(!overflow.opened, "handoff leaves the menu closed");
             }
         }
 
@@ -240,7 +250,13 @@ Item {
                     "component": audio,
                     "props": {
                         "available": true,
-                        "devices": [{"id": 1, "name": "Speakers", "selected": true}]
+                        "devices": [
+                            {
+                                "id": 1,
+                                "name": "Speakers",
+                                "selected": true
+                            }
+                        ]
                     },
                     "title": "Volume"
                 },
@@ -250,7 +266,13 @@ Item {
                     "props": {
                         "microphone": true,
                         "available": true,
-                        "devices": [{"id": 1, "name": "Microphone", "selected": true}]
+                        "devices": [
+                            {
+                                "id": 1,
+                                "name": "Microphone",
+                                "selected": true
+                            }
+                        ]
                     },
                     "title": "Microphone"
                 },
@@ -292,7 +314,7 @@ Item {
                 verify(!power.enabled);
                 compare(power.Accessible.description, "Unknown");
                 compare(findChild(menu, "adapterChoice"), null);
-                verify(findChild(menu, "advancedAction").visible);
+                verify(findChild(menu, "networkOverflow").visible);
                 compare(menu.iconProfile, "ripple");
                 return;
             }
@@ -340,7 +362,8 @@ Item {
                 mouseMove(mute, mute.width / 2, mute.height / 2);
                 tryCompare(mute, "hovered", true);
                 tryCompare(mute.background, "color", "#00000000");
-                tryCompare(mute.label, "color", Shared.PopupStyle.quietHoverText);
+                // Compare rendered 8-bit ink, not QColor's extended RGB representation.
+                tryVerify(() => String(mute.label.color) === String(Shared.PopupStyle.quietHoverText));
                 mouseMove(fixture, 395, 595);
                 mute.forceActiveFocus(Qt.TabFocusReason);
                 tryCompare(mute.background, "color", Shared.PopupStyle.quietFocus);
