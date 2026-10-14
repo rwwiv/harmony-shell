@@ -7,6 +7,7 @@ import "Tray.js" as Tray
 Item {
     id: root
     property var trayItem: null
+    property string backing: "tile"
     property bool animationsEnabled: true
     property bool menuOpen: false
     property bool keyboardMode: false
@@ -18,7 +19,8 @@ Item {
     readonly property bool hovered: pointer.containsMouse
     readonly property bool pressed: pointer.pressed
     readonly property bool visualFocus: activeFocus && keyboardMode
-    readonly property alias tile: tile
+    readonly property TrayTile tile: backing === "tile" ? paint.item as TrayTile : null
+    readonly property TrayStation station: backing === "well" ? paint.item as TrayStation : null
     readonly property alias art: art
     readonly property alias dot: dot
     signal activateRequested(bool keyboard)
@@ -41,19 +43,41 @@ Item {
         if (!hovered && !visualFocus)
             failure = "";
     }
-    TrayTile {
-        id: tile
-        objectName: "trayCellTile"
-        x: Style.trayTileMargin
-        y: Style.trayTileMargin
-        width: Style.trayTileSize
-        height: Style.trayTileSize
-        visible: root.trayItem !== null
-        hovered: root.hovered
-        pressed: root.pressed
-        menuOpen: root.menuOpen
-        visualFocus: root.visualFocus
-        animationsEnabled: root.animationsEnabled
+    Loader {
+        id: paint
+        objectName: "trayCellBacking"
+        sourceComponent: root.backing === "well" ? stationPaint : tilePaint
+    }
+    Component {
+        id: tilePaint
+        TrayTile {
+            objectName: "trayCellTile"
+            x: Style.trayTileMargin
+            y: Style.trayTileMargin
+            width: Style.trayTileSize
+            height: Style.trayTileSize
+            visible: root.trayItem !== null
+            hovered: root.hovered
+            pressed: root.pressed
+            menuOpen: root.menuOpen
+            visualFocus: root.visualFocus
+            animationsEnabled: root.animationsEnabled
+        }
+    }
+    Component {
+        id: stationPaint
+        TrayStation {
+            objectName: "trayCellStation"
+            width: root.width
+            height: root.height
+            visible: root.trayItem !== null
+            hovered: root.hovered
+            pressed: root.pressed
+            menuOpen: root.menuOpen
+            visualFocus: root.visualFocus
+            missingArt: art.fallback
+            animationsEnabled: root.animationsEnabled
+        }
     }
     TrayItemIcon {
         id: art

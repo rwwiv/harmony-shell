@@ -158,6 +158,46 @@ TestCase {
         }
         compare(Settings.parse('{"panel":{"unknown":true}}').error, "$.panel: unknown key (allowed: edgeInset, studyLayout, launcherButton)");
     }
+    function test_tray_backing_defaults_round_trips_and_rejects_whole_document() {
+        compare(Settings.defaults().appearance.trayBacking, "tile");
+        verify(Object.isFrozen(Settings.defaults().appearance));
+        for (const text of ["{}", '{"appearance":{}}']) {
+            const result = Settings.parse(text);
+            compare(result.error, undefined);
+            compare(result.snapshot.appearance.trayBacking, "tile");
+            verify(Object.isFrozen(result.snapshot.appearance));
+        }
+        for (const backing of ["tile", "well"]) {
+            const result = Settings.parse(JSON.stringify({
+                appearance: {
+                    trayBacking: backing
+                }
+            }));
+            compare(result.error, undefined);
+            compare(result.snapshot.appearance.trayBacking, backing);
+            verify(Object.isFrozen(result.snapshot));
+            verify(Object.isFrozen(result.snapshot.appearance));
+            compare(Settings.parse(JSON.stringify(result.snapshot)).snapshot.appearance.trayBacking, backing);
+        }
+        const lastValid = Settings.parse('{"appearance":{"trayBacking":"well"}}').snapshot;
+        for (const value of ["circle", "Tile", "", 1, null, true, [],
+            {}
+        ]) {
+            const invalid = Settings.parse(JSON.stringify({
+                panel: {
+                    edgeInset: 42
+                },
+                appearance: {
+                    trayBacking: value
+                }
+            }));
+            compare(invalid.error, "$.appearance.trayBacking: expected tile or well", JSON.stringify(value));
+            compare(invalid.snapshot, undefined);
+            compare(lastValid.appearance.trayBacking, "well");
+            verify(Object.isFrozen(lastValid.appearance));
+        }
+        verify(Settings.parse('{"appearance":{"unrelated":true}}').error.includes("unknown key"));
+    }
     function test_attention_override_round_trips_and_invalid_color_rejects() {
         compare(Settings.defaults().appearance.popup.attention.color, "#F07083");
         const input = {

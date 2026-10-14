@@ -46,6 +46,10 @@ Controls.Control {
     implicitWidth: columns * Style.trayCellPitch + 2 * Style.trayFramePadding
     implicitHeight: Math.min(9, rows) * Style.trayCellPitch + 2 * Style.trayFramePadding
     padding: 0
+    background: TrayWell {
+        objectName: "trayStripWell"
+        visible: root.backing === "well"
+    }
     Accessible.role: Accessible.Grouping
     Accessible.name: "Tray apps"
     Accessible.description: Tray.moduleDescription(items)
@@ -326,6 +330,7 @@ Controls.Control {
                         width: Style.trayCellPitch
                         height: Style.trayCellPitch
                         keyboardMode: root.keyboardMode
+                        backing: root.backing
                         animationsEnabled: root.animationsEnabled
                         menuOpen: root.menuOpen && root.selectedItem === trayItem
                         hitLeft: index % 8 === root.columns - 1 ? Style.trayFramePadding : 0

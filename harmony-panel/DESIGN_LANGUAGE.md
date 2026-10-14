@@ -1337,7 +1337,7 @@ invent guarantees the API does not give.
 
 ## OSD-family rules
 
-### O1. Membership and material `partial: C4.5d2b`
+### O1. Membership and material
 
 - *Rule:* a surface is an OSD-family member when it is screen-anchored, does not
   dim the screen, exists for a moment (one event, process, quick decision or
@@ -1359,7 +1359,7 @@ invent guarantees the API does not give.
   (`osdSolid` shaded down, on the bar's contact shadow) or, under
   `appearance.trayBacking` "well", one `osdSolid` well with a station per cell;
   the frame keeps no shadow, glow or halo, and the tiles' contact shadows are
-  the only shadow inside it (`pending: C4.5d2b`).
+  the only shadow inside it.
 
 ### O2. The class follows who started it and what comes next `native`
 
@@ -1611,7 +1611,7 @@ Priority, hover, press and the error ink are provisional until the palette
 pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
 `0.6c`), `panel.launcherButton` (`native`), `appearance.trayGlyph`,
 `"layers"` or `"circle"` (`pending: C5.12a`), `appearance.trayBacking`, `"tile"`
-or `"well"`, default `"tile"` (`pending: C4.5d2b, C5.12a`),
+or `"well"`, default `"tile"` (`pending: C5.12a`),
 `appearance.popup.attention.color`
 (`native`) and `network.captivePortalCheck`, default false
 (`pending: C4.17c`).
@@ -1737,7 +1737,7 @@ secondary, failure is the error ink).
 - **A switch that governs a selector's subject** (Tailscale's exit node): one
   consumer, so it stays a recipe.
 - **The empty collection:** rule 7, Empty.
-- **App-owned entries (the tray)** `pending: C4.5d2b`:
+- **App-owned entries (the tray)**:
   - *The cell:* each app's entry is a cell holding the app's art and nothing
     else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
     no tint, opacity, filter, shadow or mask in any state. In the tray popover
@@ -1781,7 +1781,7 @@ secondary, failure is the error ink).
   - *Example:* Slack's cell holds the grey hash with Slack's own badge, and its
     tooltip reads "You have 5 notifications". *Counterexample:* a notification
     card's app art is not a cell: it annotates content the app sent.
-- **Tray menus have no header** `pending: C4.5d2b`: an app's menu opened
+- **Tray menus have no header**: an app's menu opened
   from its cell has no Harmony header; its first row is the app's first item,
   or "Back · <label>" in a submenu. The cell's tile holds its hover face (the
   well's station its hover edge) while the menu is open, every tray tooltip
@@ -1907,7 +1907,7 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `pending: C4.5d2b, C4.5f, C5.12a, C5.12c`.
+**The tray** `pending: C4.5f, C5.12a, C5.12c`.
 A default-on bar module at the right group's leading end, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click

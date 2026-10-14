@@ -177,6 +177,15 @@ are headerless in all hosts, including the retained Controls grid. Shared toolti
 extensions add literal description/failure lines, host-column clamping and warm
 grid handoff without changing ordinary tooltip defaults. No strip opens yet.
 
+`appearance.trayBacking` validates tile/well only, defaulting to tile. The well
+paints opaque osdSolid at the frame's 4px inset with a radius-12 squircle and an
+inset 1px edge. Stations keep the same 32px cells and 16px art: their 24px outline
+at (4, 4) has radius 8, no rest paint except a missing-art edge, a high-chip hover
+edge and chip fill while pressed. Menu-open holds hover; the neutral keyboard
+ring follows the station outline. Translucent station tokens composite over the
+well without Qt.tint. Live backing changes preserve cells/focus and unload tile
+paint; the bar module's binding remains a later step.
+
 Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
 and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback

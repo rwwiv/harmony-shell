@@ -960,6 +960,7 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
   "appearance": {
     "roundedCorners": true,
     "heavy": false,
+    "trayBacking": "tile",
     "popup": {
       "text": {"foreground": "#D1D4D1", "secondary": "#B0B4AE"},
       "accent": {"enabled": true, "color": "#B77E64", "foreground": "#1C1917"}
@@ -980,6 +981,16 @@ magnifier named "Launcher" leads the right group's Harmony modules at the
 38px pitch and runs `harmony-launcher`, the same command as Super+Space.
 Existing modules keep their positions. Non-boolean values reject the document.
 Write the key only after this version loads; older versions reject it as unknown.
+
+`appearance.trayBacking` accepts `"tile"` (default) or `"well"`, case-sensitive.
+Other values reject the whole document with
+`$.appearance.trayBacking: expected tile or well`, retaining the last valid
+snapshot. The backing changes paint only: tile and well share cell bounds, art,
+attention dots, focus and actions. The well uses an opaque material with one
+station per cell; switching to it unloads tile paint and its contact shadow.
+The staged strip reads its `backing` property; the bar module will bind the setting
+when it lands. Write the key only after this version loads. Before rolling back
+to a version that lacks the key, remove it from settings.json too.
 
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
 seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings

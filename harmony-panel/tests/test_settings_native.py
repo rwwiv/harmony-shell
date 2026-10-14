@@ -197,7 +197,7 @@ class SettingsNativeTests(unittest.TestCase):
                 checks = 0
                 default_appearance = None
 
-                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False):
+                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False, tray_backing="tile"):
                     nonlocal identity, previous_tick, checks, default_appearance
                     expected = {
                         "dictation": {"enabled": dictation},
@@ -213,7 +213,7 @@ class SettingsNativeTests(unittest.TestCase):
                             result = json.loads(output.read_text())
                             if default_appearance is None:
                                 default_appearance = result["snapshot"]["appearance"]
-                            expected["appearance"] = {"popup": popup or default_appearance["popup"], "roundedCorners": rounded, "heavy": symbol == "dela"}
+                            expected["appearance"] = {"popup": popup or default_appearance["popup"], "roundedCorners": rounded, "heavy": symbol == "dela", "trayBacking": tray_backing}
                         except (FileNotFoundError, json.JSONDecodeError):
                             pass
                         if (
@@ -459,6 +459,18 @@ class SettingsNativeTests(unittest.TestCase):
                     settings.write_text('{"panel":{"edgeInset":12}}')
                     expect(defaults)
                     settings.write_text('{}')
+                    expect(defaults)
+                    for backing in ("well", "tile", "well"):
+                        replacement.write_text(json.dumps({"appearance": {"trayBacking": backing}}))
+                        replacement.replace(settings)
+                        expect(defaults, tray_backing=backing)
+                    for invalid in ("circle", "Tile", "", 1, None, True, [], {}):
+                        settings.write_text(json.dumps({"panel": {"edgeInset": 42}, "appearance": {"trayBacking": invalid}}))
+                        expect(defaults, "$.appearance.trayBacking: expected tile or well", tray_backing="well")
+                    settings.unlink()
+                    expect(defaults, "read failed", tray_backing="well")
+                    replacement.write_text('{"appearance":{}}')
+                    replacement.replace(settings)
                     expect(defaults)
                     print(
                         f"Live settings: {checks} snapshots, PID {process.pid}, stable identity {identity}"

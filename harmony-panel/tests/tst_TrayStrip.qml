@@ -560,4 +560,268 @@ TestCase {
         compare(findChild(cell, "trayTileShadow").opacity, 0);
         mouseRelease(cell, 16, 16);
     }
+    function test_well_geometry_and_live_switch_data() {
+        return [
+            { tag: "one", n: 1, w: 40, h: 40 },
+            { tag: "seven", n: 7, w: 232, h: 40 },
+            { tag: "eight", n: 8, w: 264, h: 40 },
+            { tag: "twelve", n: 12, w: 264, h: 72 },
+            { tag: "twenty", n: 20, w: 264, h: 104 }
+        ];
+    }
+    function test_well_geometry_and_live_switch(data) {
+        const f = make(data.n);
+        const cells = f.items.map((item, i) => f.strip.cellAt(i));
+        const points = cells.map(cell => cell.mapToItem(f.strip, 16, 16));
+        const art = cells.map(cell => cell.art);
+        const dots = cells.map(cell => cell.dot);
+        const targets = cells.map(cell => findChild(cell, "trayCellPointer"));
+        f.items[0].status = 2;
+        f.strip.keyboardMode = true;
+        f.strip.focusCell(0, true);
+        cells[0].failure = "Activation failed";
+        for (const backing of ["well", "tile", "well", "tile"]) {
+            f.strip.backing = backing;
+            verify(waitForRendering(f.host));
+            compare(f.frame.width, data.w);
+            compare(f.frame.height, data.h);
+            compare(f.strip.background.visible, backing === "well");
+            compare(f.strip.focusGroup.currentMember, cells[0]);
+            verify(cells[0].activeFocus && cells[0].visualFocus);
+            compare(cells[0].failure, "Activation failed");
+            compare(cells.filter(cell => cell.activeFocusOnTab).length, 1);
+            for (let i = 0; i < data.n; ++i) {
+                const cell = f.strip.cellAt(i);
+                compare(cell, cells[i]);
+                compare(cell.trayItem, f.items[i]);
+                compare(cell.art, art[i]);
+                compare(cell.dot, dots[i]);
+                compare(findChild(cell, "trayCellPointer"), targets[i]);
+                compare(cell.mapToItem(f.strip, 16, 16), points[i]);
+                compare(points[i].x, data.w - 20 - 32 * (i % 8));
+                compare(points[i].y, 20 + 32 * Math.floor(i / 8));
+                compare(cell.dot.x + 2.5, 25);
+                compare(cell.dot.y + 2.5, 7);
+                compare(cell.art.x, 8);
+                compare(cell.art.y, 8);
+                const loader = findChild(cell, "trayCellBacking");
+                compare(loader.status, Loader.Ready);
+                if (backing === "well") {
+                    compare(cell.tile, null);
+                    compare(loader.item, cell.station);
+                    compare(findChild(cell, "trayCellTile"), null);
+                    compare(findChild(cell, "trayTileShadow"), null);
+                    compare(findChild(cell, "trayTileShape"), null);
+                    compare(cell.station.fillPath, Squircle.path(4, 4, 24, 24, 8));
+                    compare(cell.station.edgePath, Squircle.path(4.5, 4.5, 23, 23, 7.5));
+                    compare(findChild(cell, "trayStationRing").visible, i === 0);
+                    const ring = findChild(cell, "trayStationRingPath");
+                    compare(ring.pathElements[0].path, cell.station.fillPath);
+                    compare(ring.strokeWidth, 2);
+                    compare(ring.strokeColor, Style.focusRingColor);
+                } else {
+                    compare(cell.station, null);
+                    compare(loader.item, cell.tile);
+                    compare(findChild(cell, "trayCellStation"), null);
+                    compare(findChild(cell, "trayTileRing").visible, i === 0);
+                }
+            }
+            compare(accepted.count, 0);
+            compare(requested.count, 0);
+            compare(f.items.reduce((n, item) => n + item.activations, 0), 0);
+        }
+    }
+    function test_well_opaque_rest_missing_art_edge_and_no_gradient_or_shadow() {
+        const f = make(1);
+        f.strip.backing = "well";
+        const cell = f.strip.cellAt(0);
+        const well = f.strip.background;
+        compare(well.width, 40);
+        compare(well.height, 40);
+        compare(well.radius, 12);
+        compare(well.preferredRendererType, Shape.CurveRenderer);
+        compare(well.fillPath, Squircle.path(4, 4, 32, 32, 12));
+        compare(well.edgePath, Squircle.path(4.5, 4.5, 31, 31, 11.5));
+        const fill = findChild(well, "trayWellFill");
+        const edge = findChild(well, "trayWellEdge");
+        compare(fill.fillColor, PopupStyle.osdSolid);
+        compare(fill.fillColor.a, 1);
+        compare(fill.fillGradient, null);
+        compare(edge.strokeColor, PopupStyle.osdEdge);
+        compare(edge.strokeWidth, 1);
+        compare(cell.station.fillColor, Qt.rgba(0, 0, 0, 0));
+        verify(cell.art.fallback);
+        verify(cell.station.missingArt);
+        compare(cell.station.strokeColor, PopupStyle.osdEdge);
+        compare(cell.art.children.length, 1);
+        verify(!cell.art.children[0].visible);
+        verify(!cell.dot.visible);
+        verify(waitForRendering(f.host));
+        const pixels = grabImage(f.host);
+        const origin = cell.mapToItem(f.host, 0, 0);
+        compare(pixels.alpha(origin.x + 16, origin.y + 16), 255);
+        compare(pixels.pixel(origin.x + 16, origin.y + 10), pixels.pixel(origin.x + 16, origin.y + 22));
+        compare(pixels.red(origin.x + 16, origin.y + 16), Math.round(255 * PopupStyle.osdSolid.r));
+        verify(pixels.red(origin.x + 16, origin.y + 4) > pixels.red(origin.x + 16, origin.y + 6), "missing art has an edge but no fallback dots");
+        cell.trayItem.icon = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>');
+        tryCompare(cell.art.children[0], "status", Image.Ready);
+        verify(!cell.station.missingArt);
+        compare(cell.station.strokeColor, Qt.rgba(0, 0, 0, 0));
+        const withArt = grabImage(f.host);
+        compare(withArt.red(origin.x + 16, origin.y + 4), Math.round(255 * PopupStyle.osdSolid.r));
+        compare(cell.art.opacity, 1);
+        compare(cell.art.layer.enabled, false);
+        compare(findChild(cell, "trayTileShadow"), null);
+    }
+    function test_well_hover_press_menu_and_live_switch_preserve_interaction() {
+        const f = make(1);
+        const cell = f.strip.cellAt(0);
+        f.items[0].onlyMenu = true;
+        f.items[0].menu = entry({ children: [entry()] });
+        mouseMove(cell, 16, 16);
+        cell.failure = "Activation failed";
+        for (const backing of ["well", "tile", "well"]) {
+            f.strip.backing = backing;
+            verify(cell.hovered);
+            compare(cell.failure, "Activation failed");
+            compare(accepted.count, 0);
+            compare(requested.count, 0);
+        }
+        compare(cell.station.fillColor, Qt.rgba(0, 0, 0, 0));
+        compare(cell.station.strokeColor, Style.osdCmdFillHi);
+        mousePress(cell, 16, 16);
+        verify(cell.pressed);
+        compare(cell.station.fillColor, Style.osdCmdFill);
+        compare(cell.station.strokeColor, Style.osdCmdFillHi);
+        f.strip.backing = "tile";
+        verify(cell.pressed);
+        compare(cell.tile.faceTop, Qt.tint(PopupStyle.osdSolid, Style.osdCmdFill));
+        f.strip.backing = "well";
+        compare(cell.station.fillColor, Style.osdCmdFill);
+        mouseRelease(cell, 16, 16);
+        verify(f.strip.menuOpen);
+        verify(!cell.pressed);
+        compare(cell.station.fillColor, Qt.rgba(0, 0, 0, 0));
+        compare(cell.station.strokeColor, Style.osdCmdFillHi);
+        compare(requested.count, 1);
+        const source = f.strip.menu.menuSource;
+        for (const backing of ["tile", "well"]) {
+            f.strip.backing = backing;
+            verify(f.strip.menuOpen);
+            compare(f.strip.selectedItem, f.items[0]);
+            compare(f.strip.menu.menuSource, source);
+            compare(requested.count, 1);
+        }
+        mouseMove(tests, 630, 710);
+        compare(cell.station.strokeColor, Style.osdCmdFillHi);
+        compare(cell.station.fillColor, Qt.rgba(0, 0, 0, 0));
+        f.strip.closed();
+        compare(cell.station.strokeColor, PopupStyle.osdEdge);
+        compare(accepted.count, 0);
+        compare(f.items[0].activations, 0);
+    }
+    function test_well_QML_failure_and_keyboard_actions_keep_same_routes() {
+        const f = make(1);
+        f.strip.backing = "well";
+        const cell = f.strip.cellAt(0);
+        f.strip.reset();
+        f.items[0].throwsQMLException = true;
+        ignoreWarning("Tray activation failed duplicate Error: fixture QML exception");
+        keyClick(Qt.Key_Return);
+        compare(cell.failure, "Activation failed");
+        verify(cell.tooltip.visible);
+        compare(accepted.count, 0);
+        f.strip.backing = "tile";
+        compare(cell.failure, "Activation failed");
+        f.strip.backing = "well";
+        f.items[0].throwsQMLException = false;
+        keyClick(Qt.Key_Space);
+        compare(accepted.count, 1);
+        compare(f.items[0].activations, 1);
+        ignoreWarning("Tray menu failed duplicate missing application menu");
+        keyClick(Qt.Key_Menu);
+        compare(cell.failure, "No application menu available");
+        verify(cell.tooltip.visible);
+        verify(!f.strip.menuOpen);
+        compare(accepted.count, 1);
+    }
+    function test_station_motion_optout_and_live_palette_are_immediate() {
+        const f = make(1);
+        f.strip.backing = "well";
+        const cell = f.strip.cellAt(0);
+        const original = PopupStyle.palette;
+        f.strip.animationsEnabled = true;
+        mouseMove(cell, 16, 16);
+        wait(20);
+        verify(cell.station.strokeColor !== Style.osdCmdFillHi);
+        f.strip.animationsEnabled = false;
+        compare(cell.station.strokeColor, Style.osdCmdFillHi);
+        compare(cell.station.fillColor, Qt.rgba(0, 0, 0, 0));
+        mouseMove(tests, 630, 710);
+        try {
+            f.strip.animationsEnabled = true;
+            PopupStyle.palette = Object.assign({}, original, { surface: Object.assign({}, original.surface, { color: "#665544" }), edge: Object.assign({}, original.edge, { color: "#ABCDEF" }) });
+            compare(findChild(f.strip.background, "trayWellFill").fillColor, PopupStyle.osdSolid);
+            compare(findChild(f.strip.background, "trayWellEdge").strokeColor, PopupStyle.osdEdge);
+            compare(cell.station.strokeColor, PopupStyle.osdEdge);
+            mouseMove(cell, 16, 16);
+            wait(100);
+            mousePress(cell, 16, 16);
+            wait(15);
+            verify(cell.station.fillColor !== Style.osdCmdFill);
+            f.strip.animationsEnabled = false;
+            compare(cell.station.fillColor, Style.osdCmdFill);
+            compare(cell.station.strokeColor, Style.osdCmdFillHi);
+            mouseRelease(cell, 16, 16);
+            compare(cell.station.fillColor, Qt.rgba(0, 0, 0, 0));
+        } finally {
+            PopupStyle.palette = original;
+        }
+    }
+    function test_well_scroll_background_stays_at_frame() {
+        const f = make(80);
+        f.strip.backing = "well";
+        const well = f.strip.background;
+        compare(well.height, 296);
+        compare(well.fillPath, Squircle.path(4, 4, 256, 288, 12));
+        const position = well.mapToItem(f.host, 0, 0);
+        for (const y of [0, 16, 32]) {
+            f.strip.viewport.contentY = y;
+            compare(well.mapToItem(f.host, 0, 0), position);
+            compare(well.height, 296);
+            compare(f.strip.edgeFade.fadeTop, y > 0);
+            compare(f.strip.edgeFade.fadeBottom, y < 32);
+        }
+        const cell = f.strip.cellAt(8);
+        const point = cell.mapToItem(f.strip, 16, 8);
+        mouseClick(f.strip, point.x, point.y);
+        compare(f.items[8].activations, 1);
+        compare(accepted.count, 1);
+    }
+    function test_well_fractional_hairlines_data() {
+        return [{tag: "quarter", offset: 0.25}, {tag: "half", offset: 0.5}];
+    }
+    function test_well_fractional_hairlines(data) {
+        const f = make(1);
+        f.strip.backing = "well";
+        f.frame.x += data.offset;
+        f.frame.y += data.offset;
+        const cell = f.strip.cellAt(0);
+        const well = f.strip.background;
+        compare(well.edgePath, Squircle.path(4.5, 4.5, 31, 31, 11.5));
+        compare(cell.station.edgePath, Squircle.path(4.5, 4.5, 23, 23, 7.5));
+        verify(waitForRendering(f.host));
+        const pixels = grabImage(f.host);
+        const origin = well.mapToItem(f.host, 0, 0);
+        compare(origin.x % 1, data.offset);
+        compare(origin.y % 1, data.offset);
+        const x = Math.floor(origin.x + 20);
+        const y = Math.floor(origin.y);
+        const solid = Math.round(255 * PopupStyle.osdSolid.r);
+        compare(pixels.alpha(x, y + 20), 255);
+        compare(pixels.red(x, y + 20), solid);
+        verify(Math.max(pixels.red(x, y + 4), pixels.red(x, y + 5)) > solid, "the well's inset hairline paints at fractional placement");
+        verify(Math.max(pixels.red(x, y + 8), pixels.red(x, y + 9)) > solid, "the missing-art station's inset hairline paints at fractional placement");
+        compare(pixels.red(x, y + 12), solid);
+    }
 }
