@@ -1240,7 +1240,7 @@ invent guarantees the API does not give.
 - *Counterexample:* mako slides every card in from the edge as though each
   arrival were navigation; under this rule news fades in place.
 
-### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.5d1, C4.16a, C4.17b, C5.3`
+### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.16a, C4.17b, C5.3`
 
 - *Rule:* when you open space at a spot (a disclosure, results growing under a
   query you typed), height and revealed opacity animate together on
@@ -1738,7 +1738,7 @@ secondary, failure is the error ink).
 - **A switch that governs a selector's subject** (Tailscale's exit node): one
   consumer, so it stays a recipe.
 - **The empty collection:** rule 7, Empty.
-- **App-owned entries (the tray)** `pending: C4.5d1, C4.5d2, C4.5d2b`:
+- **App-owned entries (the tray)** `pending: C4.5d2, C4.5d2b`:
   - *The cell:* each app's entry is a cell holding the app's art and nothing
     else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
     no tint, opacity, filter, shadow or mask in any state. In the tray popover
@@ -1908,7 +1908,7 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `pending: C4.5d1, C4.5d2, C4.5d2b, C4.5f, C5.12a, C5.12c`.
+**The tray** `pending: C4.5d2, C4.5d2b, C4.5f, C5.12a, C5.12c`.
 A default-on bar module at the right group's leading end, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click

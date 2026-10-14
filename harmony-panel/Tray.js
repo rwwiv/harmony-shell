@@ -14,6 +14,43 @@ function status(item) {
     return value === 0 ? "Passive" : value === 1 ? "Active" : value === 2 ? "Needs attention" : "Status unavailable";
 }
 
+function tooltip(item) {
+    return item ? item.tooltipTitle || item.title || item.id || "Unnamed application" : "Application unavailable";
+}
+
+function description(item) {
+    return item ? item.tooltipDescription || "" : "";
+}
+
+function accessibleDescription(item, failure) {
+    const menu = item && item.onlyMenu ? "Opens its menu" : "Press Menu or Shift+F10 for its menu";
+    return status(item) + ". " + menu + (failure ? ". " + failure : "");
+}
+
+function slots(previous, items, frozen) {
+    const current = visibleItems(items);
+    if (!current.length) return [];
+    // Only compare old handles with the current inventory; never read them.
+    const retained = (previous || []).map(item => current.indexOf(item) >= 0 ? item : null);
+    if (frozen) return retained;
+    const result = retained.filter(item => !!item);
+    for (const item of current) {
+        if (result.indexOf(item) < 0) result.push(item);
+    }
+    return result;
+}
+
+function attentionCount(items) {
+    return visibleItems(items).filter(item => item.status === 2).length;
+}
+
+function moduleDescription(items) {
+    const count = visibleItems(items).length;
+    const attention = attentionCount(items);
+    return count + (count === 1 ? " app" : " apps")
+        + (attention ? " · " + attention + (attention === 1 ? " needs attention" : " need attention") : "");
+}
+
 function label(text) {
     // D-Bus menu labels carry Qt-style mnemonic ampersands.
     return String(text || "").replace(/&&/g, "\u0000").replace(/&/g, "").replace(/\u0000/g, "&");

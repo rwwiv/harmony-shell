@@ -646,6 +646,11 @@ HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/
   smooth sampling and mipmaps retain aspect and improve final downscaling.
   The TrayItemIcon source-contract fixture needs `QML_XHR_ALLOW_FILE_READ=1`;
   the per-file runner enables it only for that fixture, never for the panel.
+  Inventory updates preserve surviving tray delegates by object identity, even
+  when apps share an id. Slots keep first-seen order, append arrivals and close
+  departure gaps. The legacy grid remains unfrozen and closes child menus on
+  changes. Future tooltip helpers prefer tooltipTitle, then title, id and
+  "Unnamed application", and retain app descriptions as literal text.
 - With `panel.studyLayout: false`, Controls opens **Quick settings** with
   **Bluetooth** and **Tailscale** split tiles first,
   then **Do not disturb** and **Keep awake**. Connectivity uses proportional

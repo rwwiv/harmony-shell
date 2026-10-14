@@ -17,7 +17,13 @@ Controls.Control {
     property string errorText: ""
     property bool keyboardMenu: false
     property bool restoreMenuFocus: true
-    readonly property var visibleItems: Tray.visibleItems(items)
+    readonly property bool frozen: false
+    readonly property var visibleItems: {
+        const result = [];
+        for (let i = 0; i < appRows.count; ++i)
+            result.push(appRows.get(i).trayItem);
+        return result;
+    }
     readonly property Item dropdownSurface: dropdown.surface
     readonly property alias menu: appMenu
     readonly property bool menuOpen: dropdown.visible
@@ -28,7 +34,44 @@ Controls.Control {
     visible: visibleItems.length > 0
     padding: 0
 
-    onVisibleItemsChanged: closeDropdown()
+    onItemsChanged: {
+        closeDropdown();
+        syncItems();
+    }
+    Component.onCompleted: syncItems()
+    ListModel {
+        id: appRows
+        dynamicRoles: true
+    }
+    function syncItems() {
+        const previous = [];
+        for (let i = 0; i < appRows.count; ++i)
+            previous.push(appRows.get(i).trayItem);
+        const next = Tray.slots(previous, items, frozen);
+        for (let i = appRows.count - 1; i >= 0; --i) {
+            if (next.indexOf(appRows.get(i).trayItem) < 0)
+                appRows.remove(i);
+        }
+        for (let i = 0; i < next.length; ++i) {
+            if (i < appRows.count && appRows.get(i).trayItem === next[i])
+                continue;
+            let found = -1;
+            for (let j = i + 1; j < appRows.count; ++j) {
+                if (appRows.get(j).trayItem === next[i]) {
+                    found = j;
+                    break;
+                }
+            }
+            if (found >= 0)
+                appRows.move(found, i, 1);
+            else
+                appRows.insert(i, {
+                    trayItem: next[i]
+                });
+        }
+        if (appRows.count > next.length)
+            appRows.remove(next.length, appRows.count - next.length);
+    }
     onSelectedItemChanged: {
         if (!selectedItem && dropdown.visible)
             closeDropdown();
@@ -103,10 +146,11 @@ Controls.Control {
             spacing: Style.compactSpacing
             Repeater {
                 id: apps
-                model: root.visibleItems
+                model: appRows
                 PopupActionRow {
                     id: app
-                    required property var modelData
+                    required property var trayItem
+                    readonly property var modelData: trayItem
                     required property int index
                     objectName: "trayGridApp-" + index
                     cornerRadius: Style.popupInnerRadius * root.cornerScale

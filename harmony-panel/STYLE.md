@@ -155,6 +155,13 @@ Tray art stays 20px in the rollback grid. The future popover's shared
 TrayItemIcon requests its logical image size, leaving provider DPR scaling to
 Qt, with PreserveAspectFit, smooth sampling and mipmaps for the final GPU scale.
 
+Tray slots use object identity, not the app's id. Surviving entries retain their
+first-seen order and delegates; arrivals append and departures close gaps. The
+pure reducer can hold empty departed slots and defer arrivals while frozen,
+except the last departure always empties it. The legacy grid stays unfrozen and
+still closes its child menu on inventory changes. New text helpers preserve app
+text verbatim, prefer tooltipTitle over title/id, and keep attention wording once.
+
 Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
 and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback
