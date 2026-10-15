@@ -59,21 +59,6 @@ Rectangle {
                 captureController: QtObject {
                     property bool busy: example.busy
                 }
-                // Local artwork only; these records have no activation or menu handles.
-                trayItems: [
-                    {
-                        id: "browser",
-                        title: "Browser fixture",
-                        icon: "file:///usr/share/icons/hicolor/scalable/apps/firefox.svg",
-                        status: 0
-                    },
-                    {
-                        id: "audio",
-                        title: "Audio fixture",
-                        icon: "file:///usr/share/icons/hicolor/scalable/apps/com.github.wwmm.easyeffects.svg",
-                        status: 0
-                    }
-                ]
             }
         }
     }

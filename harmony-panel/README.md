@@ -659,8 +659,10 @@ produce a blurred halo.
    The default layout has no tiles or child card: Tailscale and Bluetooth open from
   their own bar entries, and the 和 hint omits their summaries.
 - Left-click a module to toggle its compact, anchored popover.
-- Control Center temporarily retains its application-icon grid alongside the
-  bar module. It hides when empty. Seven columns fit the normal 328px content width,
+- Only legacy Controls (`panel.studyLayout: false`) retains its application-icon
+  grid alongside the bar module until 0.6c. Modern Controls has no tray entry,
+  divider or grid, regardless of registered apps. The legacy grid hides when empty.
+  Seven columns fit the normal 328px content width,
   with 40px-high targets, 20px icons and 8px gaps. First-seen order and distinct
   registrations remain intact, including passive items and 1Password. Missing
   images reserve their art box without substitute artwork;
@@ -1024,7 +1026,7 @@ python3 -B tests/render_popup_preview.py --panel heavy ~/Pictures/harmony-heavy-
 settings file enables it. Edit only `appearance.roundedCorners` to switch between
 square containers and 8px outer surfaces with 4px tiles, filled commands, and
 selectors. Save to apply live, without restarting. This includes Session,
-popup frames, dropdowns, and Controls/tray tiles. Compact detail commands use
+popup frames, dropdowns, and Controls tiles (including the legacy tray grid). Compact detail commands use
 14px pill corners when enabled. Rounded slider appearance retains 18×14px pill
 thumbs independently of container rounding; switches and other slider appearances
 keep their independent square geometry. OSD and launcher remain independent. Dimensions,
@@ -1166,10 +1168,13 @@ bash tests/check_battery_panel.sh
 python3 -B tests/render_popup_preview.py --panel battery ~/Pictures/harmony-battery-preview.png
 ```
 
-Controls keeps the two-column layout and tray. Connectivity details inherit the
+Controls keeps the two-column mode layout, then Capture/Record, one divider and
+the Session entry row. Tray inventory never changes its rest height or Tab path;
+the tray opens from its own bar module. Legacy connectivity details inherit the
 main segment's active/inactive fill and foreground, including pending/unavailable
-base styling, while pointer feedback and actions remain independent. The popup
-uses 8px corners, tiles 4px, and the 18px title retains the 40px 和 artwork.
+base styling, while pointer feedback and actions remain independent. Controls
+uses 8px corners and 4px tile corners; only legacy Controls has the 18px title
+and 40px 和 artwork.
 Its mode tiles stay live during pending writes, display On/Off/Unknown under their
 icon/label row, and keep only the latest queued intent. A second press can retarget
 an ongoing blend; background observation changes never animate as your press.
@@ -1833,7 +1838,7 @@ env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_tray_sou
 env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v
 ```
 
-Decision: `~/Developer/memory/decisions/20260930-harmony-tray-in-controls.md`.
+Decision: `~/Developer/memory/decisions/20261015-harmony-tray-in-bar-popover.md`.
 Qt 6.11's `qmlformat` rejects fixture declarations named `id` (native tray and
 audio-node properties), including the legacy tray fixture and `tst_AudioMenu.qml`.
 Production QML formats normally; these fixtures are verified by `qmllint` and the

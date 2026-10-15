@@ -1897,7 +1897,7 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `partial: C4.6c, C5.12b`. Headerless.
+**Controls** `partial: C4.6c`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
 Keep awake shows your requested value; logind lock acquisition is confirmed

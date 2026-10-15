@@ -57,8 +57,6 @@ ModuleButton {
     Component {
         id: studyMenu
         ControlsMenu {
-            trayItems: root.trayItems
-            trayMenuSourceComponent: root.trayMenuSourceComponent
             dndEnabled: root.dndShown
             dndOwnChange: root.dndOwnChange
             soundSyncFailed: root.soundSyncFailed

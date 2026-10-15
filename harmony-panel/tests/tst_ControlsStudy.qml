@@ -162,15 +162,13 @@ TestCase {
         }
         keyClick(Qt.Key_Backtab);
         tryCompare(findChild(menu, "recordCommand"), "activeFocus", true);
-        // The retained tray has no decorative separator and does not move the entry off the tail.
-        menu.trayItems = [{id: "fixture", title: "Fixture", icon: "", status: 0}];
-        verify(waitForPolish(menu));
-        verify(divider.y >= findChild(menu, "controlsTrayGrid").y + findChild(menu, "controlsTrayGrid").height);
+        compare(findChild(menu, "controlsTrayGrid"), null);
+        compare(divider.y, findChild(menu, "captureCommands").y + findChild(menu, "captureCommands").height + Style.spacing);
         compare(row.y + row.height, menu.implicitHeight);
         compare(menu.contentItem.children.filter(child => child.visible && child.height === 1).length, 1);
     }
 
-    function test_session_tab_path_retains_tray_keyboard_activation_data() {
+    function test_session_tab_path_is_independent_of_tray_inventory_data() {
         const rows = [];
         for (const active of [false, true, null]) {
             for (const populated of [false, true])
@@ -179,14 +177,17 @@ TestCase {
         return rows;
     }
 
-    function test_session_tab_path_retains_tray_keyboard_activation(data) {
+    function test_session_tab_path_is_independent_of_tray_inventory(data) {
         const recorder = createTemporaryObject(recordingFactory, testCase, {active: data.active});
         const capture = createTemporaryObject(captureFactory, testCase);
         const app = createTemporaryObject(trayAppFactory, testCase);
-        const menu = createTemporaryObject(menuFactory, testCase, {
+        const button = createTemporaryObject(buttonFactory, testCase, {
+            desktopStudyEnabled: true, trayItems: data.populated ? [app] : [],
             recordingController: recorder, captureController: capture,
-            dndEnabled: false, inhibited: false, trayItems: data.populated ? [app] : []
+            dndEnabled: false, inhibited: false
         });
+        const menu = button.menuComponent.createObject(testCase);
+        verify(menu);
         verify(waitForPolish(menu));
         sessionSpy.target = menu;
         sessionSpy.clear();
@@ -202,19 +203,20 @@ TestCase {
             else
                 verify(!findChild(menu, "recordCommand").enabled);
         }
-        if (data.populated)
-            path.push("trayGridApp-0");
+        compare(findChild(menu, "controlsTrayGrid"), null);
+        compare(findChild(menu, "controlsTraySeparator"), null);
+        compare(menu.trayItems, undefined);
+        compare(menu.trayMenuSourceComponent, undefined);
+        compare(menu.trayMenuRequested, undefined);
+        compare(menu.dropdownSurface, undefined);
+        compare(menu.closeDropdown, undefined);
+        compare(menu.handleEscape, undefined);
         path.push("sessionEntry");
         findChild(menu, path[0]).forceActiveFocus(Qt.TabFocusReason);
         for (const name of path.slice(1)) {
             keyClick(Qt.Key_Tab);
             const target = findChild(menu, name);
             tryCompare(target, "activeFocus", true, 500, path.join(" → "));
-            if (name === "trayGridApp-0") {
-                keyClick(Qt.Key_Return);
-                compare(app.activations, 1, "Tab reaches the retained tray and Enter activates its fake app once");
-                compare(sessionSpy.count, 0);
-            }
         }
         for (const name of path.slice(0, -1).reverse()) {
             keyClick(Qt.Key_Backtab);
@@ -224,10 +226,11 @@ TestCase {
         tryCompare(findChild(menu, "sessionEntry"), "activeFocus", true);
         keyClick(Qt.Key_Tab);
         tryCompare(findChild(menu, "dndToggle"), "activeFocus", true);
-        compare(app.activations, data.populated ? 1 : 0);
+        compare(app.activations, 0);
         compare(captureSpy.count, 0);
         compare(recorder.stops, 0);
         compare(sessionSpy.count, 0);
+        menu.destroy();
     }
 
     function test_session_entry_forwards_once_without_arming_a_command() {
@@ -458,17 +461,27 @@ TestCase {
         compare(recorder.stops, 0);
     }
 
-    function test_gate_retains_legacy_and_empty_tray_has_no_gap() {
+    function test_gate_retains_legacy_and_study_geometry_ignores_tray_changes() {
         const button = createTemporaryObject(buttonFactory, testCase);
+        button.recordingController = createTemporaryObject(recordingFactory, testCase);
+        button.dndEnabled = false;
+        button.inhibited = false;
         compare(button.desktopStudyEnabled, false);
         let menu = button.menuComponent.createObject(testCase);
         verify(findChild(menu, "controlsTitle"));
+        verify(findChild(menu, "controlsTrayGrid"));
         menu.destroy();
         button.desktopStudyEnabled = true;
         menu = button.menuComponent.createObject(testCase);
         compare(findChild(menu, "controlsTitle"), null);
+        verify(waitForPolish(menu));
         const emptyHeight = menu.implicitHeight;
-        menu.trayItems = [
+        const row = findChild(menu, "controlsEntryRow");
+        const session = findChild(menu, "sessionEntry");
+        const rowY = row.y;
+        const sessionX = session.x;
+        const sessionY = session.mapToItem(menu, 0, 0).y;
+        button.trayItems = [
             {
                 "id": "fixture",
                 "title": "Fixture",
@@ -476,11 +489,18 @@ TestCase {
                 "status": 0
             }
         ];
-        tryVerify(() => {
-            return menu.implicitHeight > emptyHeight;
-        });
-        menu.trayItems = [];
-        tryCompare(menu, "implicitHeight", emptyHeight);
+        verify(waitForPolish(menu));
+        compare(menu.implicitHeight, emptyHeight);
+        compare(row.y, rowY);
+        compare(session.x, sessionX);
+        compare(session.mapToItem(menu, 0, 0).y, sessionY);
+        compare(emptyHeight, findChild(menu, "dndToggle").height + 3 * Style.spacing + findChild(menu, "captureCommands").height + 1 + row.height);
+        button.trayItems = [];
+        verify(waitForPolish(menu));
+        compare(menu.implicitHeight, emptyHeight);
+        compare(row.y, rowY);
+        compare(session.x, sessionX);
+        compare(session.mapToItem(menu, 0, 0).y, sessionY);
         menu.destroy();
     }
 

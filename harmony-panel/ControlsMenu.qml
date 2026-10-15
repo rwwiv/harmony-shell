@@ -20,10 +20,7 @@ Controls.Control {
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
-    property var trayItems: []
-    property Component trayMenuSourceComponent
     property Item popupHost: null
-    readonly property Item dropdownSurface: tray.dropdownSurface
     property var recordingController: null
     property var captureController: null
     readonly property var recordingActive: recordingController && typeof recordingController.active === "boolean" ? recordingController.active : null
@@ -34,24 +31,15 @@ Controls.Control {
     signal idleToggleRequested
     signal captureRequested(string mode)
     signal sessionRequested
-    signal trayMenuRequested
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
     padding: 0
     function reset() {
-        tray.reset();
         root.forceActiveFocus();
-    }
-    function closeDropdown() {
-        tray.closeDropdown();
-    }
-    function handleEscape() {
-        return tray.handleEscape();
     }
     function requestCapture(mode) {
         if (!captureController || !CaptureRules.allowed(mode, recordingActive, recordingBusy, captureBusy, launchPending))
             return false;
-        closeDropdown();
         captureRequested(mode);
         return true;
     }
@@ -251,18 +239,6 @@ Controls.Control {
             color: PopupStyle.error
             wrapMode: Text.Wrap
         }
-        TrayGrid {
-            id: tray
-            objectName: "controlsTrayGrid"
-            width: parent.width
-            items: root.trayItems
-            menuSourceComponent: root.trayMenuSourceComponent
-            popupHost: root.popupHost
-            focusFallback: root
-            cornerScale: root.cornerScale
-            animationsEnabled: root.animationsEnabled
-            onMenuRequested: root.trayMenuRequested()
-        }
         Rectangle {
             objectName: "controlsEntrySeparator"
             width: parent.width
@@ -290,7 +266,6 @@ Controls.Control {
                     color: session.textColor
                 }
                 onClicked: {
-                    root.closeDropdown();
                     root.sessionRequested();
                 }
             }

@@ -144,13 +144,14 @@ without pending/readback state. Unknown uses the question-mark BatteryIcon case.
 There is no Details disclosure or invented property. Profile availability and
 requests stay native; shared selector keyboard handling owns the dropdown.
 
-Controls retains two columns and its tray. Mode tiles size to two content lines,
-icon/label then On/Off/Unknown. Pending writes do not disable mode presses; the
+Controls retains two columns, with no tray entry, divider or grid. Mode tiles
+size to two content lines, icon/label then On/Off/Unknown. Pending writes do not disable mode presses; the
 latest intent owns shown state. Only your own changes and failure rollback blend,
 including mid-blend retargeting; observation flips jump. Keep awake stays the
 native no-confirmation case, and the DND corner dot keeps confirmed state.
 
-Tray art stays 20px in the retained Controls grid. The tray popover's shared
+Tray art stays 20px in the legacy Controls grid behind `panel.studyLayout: false`
+until 0.6c. The tray popover's shared
 `trayArtSize` token is 16px; menu icons keep TrayItemIcon's implicit 12px size.
 TrayItemIcon requests its logical image size, leaving provider DPR scaling to
 Qt, with PreserveAspectFit, smooth sampling and mipmaps for the final GPU scale.
@@ -321,7 +322,8 @@ retain their existing families. See the central decision
 `20261006-align-header-icons-by-fixed-family-bounds.md`.
 Workspace selection retains its configurable default 80ms fade and disclosure
 interiors their 180ms InOutCubic height/opacity expansion. The unused legacy `TrayButton`
-retains its 200ms reveal; production tray icons live in TrayStrip and the retained Controls grid.
+retains its 200ms reveal; production tray icons live in TrayStrip and the legacy
+Controls grid, retained behind `panel.studyLayout: false` until 0.6c.
 Bluetooth off/blocked uses a 1.5px 45° slash with about 1px of
 transparent clearance cut into the rune on each side, never a background-colored mask.
 Muted audio uses a centered square backdrop sized to
@@ -580,9 +582,10 @@ their stronger focus treatment. Experimental blur is opt-in and
 independent of radius. Icon contours and semantic
 status/event dots are artwork, not corner-style targets. Existing square surfaces
 stay square in either mode. Tray menus share only the
-8px outer frame, including the Controls dropdown, which follows Controls' corner scale.
-Controls tray icon tiles use the same 4px inner corners and live corner scale as
-the other Controls tiles; 0 restores square corners. Application menu rows keep
+8px outer frame, including the legacy Controls dropdown, which follows its corner scale.
+Legacy Controls tray icon tiles use the same 4px inner corners and live corner scale as
+the other legacy tiles; 0 restores square corners. The modern tray lives only in
+the bar module's compact OSD-material popover. Application menu rows keep
 their existing geometry. Bar geometry and OSD sizing do not
 consume these role tokens. Commands use `popupCommandHeight = 40` and
 `popupCommandVerticalInset = 6`. Network uses `popupTaskSpacing = 24` around
