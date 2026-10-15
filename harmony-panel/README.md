@@ -692,6 +692,23 @@ the OSD material at 75%, squircle corners of radius 16 at every size and no fram
 shadow. Tile contact shadows stay at rest/hover and disappear on press/menu open.
 Missing art remains empty over the tile. App artwork is never tinted or moved.
 
+`harmony-menu tray` sends one `tray toggle` request with a two-second deadline
+and a one-second kill grace. Only an exact `true` reply exits 0; refusal, a
+missing panel, a malformed reply or timeout exits 2, without retry, service
+startup or Walker. It accepts no arguments and adds no binding.
+
+```sh
+quickshell ipc --path ~/.config/quickshell/harmony-panel call -- tray toggle
+```
+
+The route first closes an already-open tray popover on any screen. Otherwise it
+opens on the focused screen (first-screen fallback), anchored to its loaded
+module. Focus and the ring start on cell 1, with its tooltip quiet until focus
+moves. Another popover switches directly, replaying the entrance. No apps, a
+hidden bar, a missing host/module or a committed/busy capture refuses the open
+without closing Session, Capture or Reminder. An admitted open closes those
+three surfaces first. Both bar layouts use the same route.
+
 The strip keeps one keyboard stop, Left moving away from the module, Up/Down by
 row, Home/End and no wrap. Inventory slots freeze while the pointer uses the grid
 or an app menu is open; departures become empty gaps and arrivals wait. The last
@@ -1839,6 +1856,12 @@ env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_bar_spac
 ```
 
 Decision: `~/Developer/memory/decisions/20261015-harmony-tray-in-bar-popover.md`.
+The keyboard route and actual installed wrapper have isolated class B fixtures:
+run `test_tray_routing_native.py` and `test_tray_entry.py` under the isolation
+wrapper with `dbus-run-session`. The wrapper fixture uses fake-only PATH lookup.
+`tst_TrayStrip.qml` covers quiet first-cell focus and pointer reopening;
+`test_popup_animation.py` covers one-shot keyboard reset and close cancellation.
+Native compositor focus, monitor routing and V30 remain owner-run checks.
 Qt 6.11's `qmlformat` rejects fixture declarations named `id` (native tray and
 audio-node properties), including the legacy tray fixture and `tst_AudioMenu.qml`.
 Production QML formats normally; these fixtures are verified by `qmllint` and the

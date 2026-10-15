@@ -996,7 +996,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.5f, C4.6c, C4.18a, C4.18b, C5.5`
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.6c, C4.18a, C4.18b, C5.5`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -1912,7 +1912,7 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `partial: C4.5f, C5.12c`.
+**The tray** `partial: C5.12c`.
 A default-on bar module at the right group's leading end, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click
@@ -1923,7 +1923,8 @@ per row on a 32 pitch (232 × 40 for seven apps), filling right to left from
 under the module, each cell an app-owned entry on a 24 tile, or on a station
 in a well under `appearance.trayBacking`. Activation closes the popover; a
 menu-only app opens its menu.
-`tray toggle` and `harmony-menu tray` open it with focus on cell 1. With no app the
+`tray toggle` and `harmony-menu tray` open it with focus and its ring on cell 1,
+but no tooltip until focus moves. A second call closes it on any screen. With no app the
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
 

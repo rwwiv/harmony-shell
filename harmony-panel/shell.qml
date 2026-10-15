@@ -230,6 +230,16 @@ Scope {
         id: barVisibility
         coordinator: popovers
     }
+    TrayRouting {
+        coordinator: popovers
+        sessionSurface: sessionHost
+        captureSurface: captureHost
+        reminderHost: reminderSurface
+        screens: Quickshell.screens
+        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        trayItems: root.trayItems
+        barShown: barVisibility.shown
+    }
     OsdState {
         id: osd
         screens: Quickshell.screens

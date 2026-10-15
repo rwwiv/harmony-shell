@@ -155,14 +155,14 @@ Controls.Control {
         warm = false;
         closeDropdown();
     }
-    function reset() {
+    function reset(keyboard = false) {
         closeDropdown();
         warm = false;
         touchpad.stop();
         viewportItem.contentY = 0;
         for (let i = 0; i < apps.count; ++i)
             (apps.itemAt(i) as TrayCell).failure = "";
-        // PanelPopover's keyboard request can set keyboardMode before reset.
+        keyboardMode = keyboard;
         focusCell(visibleItems.findIndex(item => !!item), true);
     }
     function handleEscape() {
@@ -259,12 +259,7 @@ Controls.Control {
         columns: 8
         layoutDirection: Qt.RightToLeft
         onlyStop: true
-        onNavigationKey: {
-            root.keyboardMode = true;
-            const cell = root.cellAt(currentIndex);
-            if (cell)
-                cell.tooltip.quietFocus = false;
-        }
+        onNavigationKey: root.keyboardMode = true
         onCurrentMemberChanged: Qt.callLater(root.revealFocus)
     }
     function revealFocus() {

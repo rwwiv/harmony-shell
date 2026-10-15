@@ -54,6 +54,7 @@ Scope {
     readonly property alias bar: panel
     readonly property alias popup: sharedPopup
     readonly property alias childPopup: connectivityPopup
+    readonly property Item trayControl: content.loadedContent?.trayControl ?? null
     // Keep the hidden menu alive while its action handler finishes (notably Mixer).
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
@@ -113,6 +114,19 @@ Scope {
             controller: root.services.vpnState
             onCopyRequested: value => Quickshell.clipboardText = value
         }
+    }
+
+    function openTray(keyboard) {
+        const control = trayControl;
+        if (!control || !control.visible) {
+            sharedPopup.keyboardOpening = false;
+            return false;
+        }
+        sharedPopup.keyboardOpening = keyboard;
+        coordinator.toggle(root, control, "tray");
+        if (!sharedPopup.opened)
+            sharedPopup.keyboardOpening = false;
+        return sharedPopup.opened;
     }
 
     // Admit every bar so a cross-screen click reaches its module, too.
@@ -286,6 +300,7 @@ Scope {
         id: buttons
         Row {
             id: systemButtons
+            readonly property alias trayControl: trayButton
             property real centerPitch: Style.barIconCenterPitch
             readonly property string popupAlignment: "right"
             readonly property var trailingModule: children.filter(child => child.visible && child.width > 0).reduce((last, child) => !last || child.x + child.width > last.x + last.width ? child : last, null)

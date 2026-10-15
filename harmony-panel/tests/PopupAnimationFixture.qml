@@ -22,8 +22,10 @@ TestCase {
             property int closes: 0
             property bool lease: false
             property bool dropdown: false
-            function reset() {
+            property var resetArguments: []
+            function reset(keyboard) {
                 resets++;
+                resetArguments = resetArguments.concat([keyboard]);
                 lease = true;
             }
             function closed() {
@@ -38,6 +40,10 @@ TestCase {
     Component {
         id: controlsComponent
         ControlsMenu {}
+    }
+    Component {
+        id: noResetComponent
+        Item { implicitHeight: 120 }
     }
     Component {
         id: trayComponent
@@ -429,6 +435,47 @@ TestCase {
         compare(focusRequests.count, 1);
         f.popup.frameSubmitted();
         compare(focusRequests.count, 2);
+    }
+
+    function test_keyboard_opening_flag_reaches_reset_once() {
+        const f = fixture();
+        f.popup.keyboardOpening = true;
+        f.popup.open();
+        tryCompare(f.popup.menu, "resets", 1);
+        compare(f.popup.menu.resetArguments, [true]);
+        compare(f.popup.keyboardOpening, false);
+        f.popup.resetVisibleContent();
+        wait(0);
+        compare(f.popup.menu.resets, 1);
+        compare(f.popup.menu.resetArguments, [true]);
+        f.popup.close();
+        f.popup.open();
+        tryCompare(f.popup.menu, "resets", 2);
+        compare(f.popup.menu.resetArguments, [true, false]);
+        f.popup.close();
+        f.popup.keyboardOpening = true;
+        f.popup.open();
+        f.popup.close();
+        compare(f.popup.keyboardOpening, false);
+        wait(0);
+        compare(f.popup.menu.resets, 2);
+        f.popup.open();
+        tryCompare(f.popup.menu, "resets", 3);
+        compare(f.popup.menu.resetArguments, [true, false, false]);
+    }
+
+    function test_keyboard_flag_clears_without_reset_hook_and_on_repeated_close() {
+        const f = fixture();
+        f.popup.contentComponent = noResetComponent;
+        f.popup.keyboardOpening = true;
+        f.popup.open();
+        tryCompare(f.popup, "contentResetPending", false);
+        compare(f.popup.keyboardOpening, false);
+        f.popup.close();
+        f.popup.keyboardOpening = true;
+        f.popup.close();
+        compare(f.popup.keyboardOpening, false);
+        compare(f.popup.contentResetPending, false);
     }
 
     function test_late_frame_cannot_reacquire_closed_keyboard() {

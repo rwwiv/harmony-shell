@@ -37,6 +37,8 @@ PanelWindow {
     property bool mappingEnabled: true
     // Resource/input ownership ends at close; only pixels outlive logical openness.
     property bool opened: false
+    property bool keyboardOpening: false
+    property bool contentResetPending: false
     property bool retained: false
     property real presentationOpacity: 0
     readonly property real presentationOffset: animationsEnabled ? (placement === "top" ? -Style.popupMotionOffset : Style.popupMotionOffset) * (1 - presentationOpacity) : 0
@@ -81,6 +83,7 @@ PanelWindow {
     }
 
     function open() {
+        contentResetPending = true;
         updatePosition();
         fade.stop();
         const freshMapping = !retained;
@@ -123,6 +126,8 @@ PanelWindow {
     }
 
     function close() {
+        keyboardOpening = false;
+        contentResetPending = false;
         const wasOpened = opened;
         opened = false;
         if (childPopup)
@@ -143,16 +148,18 @@ PanelWindow {
     function resetVisibleContent() {
         // Opening defers reset so the root's active power-profile binding settles.
         // A retired popup must not refresh a menu after ownership transfers.
-        if (!opened)
+        if (!opened || !contentResetPending)
             return;
 
         resetContent();
     }
 
     function resetContent() {
+        contentResetPending = false;
         frame.resetScroll();
         if (menu && typeof menu.reset === "function")
-            menu.reset();
+            menu.reset(keyboardOpening);
+        keyboardOpening = false;
     }
 
     implicitWidth: Style.popupWidth + shadowPadding * 2

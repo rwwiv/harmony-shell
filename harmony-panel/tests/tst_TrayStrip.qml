@@ -273,8 +273,33 @@ TestCase {
         compare(f.items.filter((item, i) => f.strip.cellAt(i).activeFocusOnTab).length, 1);
         f.strip.reset();
         verify(f.strip.cellAt(0).activeFocus);
-        verify(f.strip.cellAt(0).visualFocus);
+        verify(!f.strip.cellAt(0).visualFocus);
         verify(!f.strip.cellAt(0).tooltip.visible);
+    }
+    function test_keyboard_reset_rings_first_cell_with_quiet_tooltip_until_navigation() {
+        const f = make(3);
+        f.strip.reset(true);
+        const first = f.strip.cellAt(0);
+        verify(first.activeFocus);
+        verify(first.visualFocus);
+        verify(first.tile.visualFocus);
+        compare(first.Accessible.name, f.items[0].tooltipTitle);
+        verify(first.tooltip.quietFocus);
+        verify(!first.tooltip.visible);
+        keyClick(Qt.Key_Right);
+        compare(f.strip.focusGroup.currentIndex, 0);
+        verify(!first.tooltip.visible);
+        keyClick(Qt.Key_Left);
+        const next = f.strip.cellAt(1);
+        verify(next.activeFocus);
+        verify(next.visualFocus);
+        verify(next.tooltip.visible);
+        compare(next.tooltip.opacity, 1);
+        verify(!first.tooltip.visible);
+        f.strip.reset(false);
+        verify(first.activeFocus);
+        verify(!first.visualFocus);
+        verify(!first.tooltip.visible);
     }
     function test_tooltip_two_lines_warm_handoff_host_clamp_and_press_hide() {
         const f = make(2);

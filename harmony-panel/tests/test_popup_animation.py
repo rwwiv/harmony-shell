@@ -20,7 +20,10 @@ class PopupAnimationTests(unittest.TestCase):
         self.run_fixture("PopupFocusFixture.qml", "FOCUS_RESULTS 4 0 0")
 
     def test_offscreen_popup_lifecycle(self):
-        self.run_fixture("PopupAnimationFixture.qml", "POPUP_RESULTS 21 0 0")
+        self.run_fixture("PopupAnimationFixture.qml", "POPUP_RESULTS 23 0 0")
+
+    def test_keyboard_opening_flag_reaches_reset_once(self):
+        self.run_fixture("PopupAnimationFixture.qml", "POPUP_RESULTS 23 0 0")
 
     def test_tray_dropdown_ownership_mask_and_connectivity_children(self):
         self.run_fixture("TrayPopupFixture.qml", "TRAY_POPUP_RESULTS 15 0 0")
@@ -46,6 +49,7 @@ class PopupAnimationTests(unittest.TestCase):
                 "TrayPopupFixture.qml",
                 "MotionPropagationFixture.qml",
                 "SessionFocusFixture.qml",
+                "TrayRoutingFixture.qml",
             ):
                 shutil.copytree(PANEL / "assets", root / "assets")
                 for path in PANEL.iterdir():
@@ -127,7 +131,7 @@ Item {
                     "    property real implicitWidth: 0\n    property real implicitHeight: 0\n    width: implicitWidth",
                 )
             (root / "FakePanelWindow.qml").write_text(window)
-            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml"):
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml"):
                 # Keep production bindings, loaders, menu factories and lifecycle;
                 # replace only platform surfaces/grabs, never connect to Wayland.
                 for name in (
@@ -180,7 +184,7 @@ Item {
                 PANEL / "tests" / fixture,
                 root / fixture,
             )
-            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml"):
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml"):
                 # Tooling sees the real source layout; staged inert hosts live
                 # beside this copied fixture inside its private virtual root.
                 target = root / fixture

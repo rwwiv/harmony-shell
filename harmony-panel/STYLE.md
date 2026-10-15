@@ -180,6 +180,22 @@ grid handoff without changing ordinary tooltip defaults.
 Deferred member/tooltip layout uses owned zero-delay timers, so switching modules
 discards pending work with the strip rather than calling into a retired Loader context.
 
+TrayRouting admits a loaded visible module before excluding Session, Capture and
+Reminder. An already-open tray closes globally before opening guards; retained
+exit paint is not open. Otherwise focused-screen selection (first fallback), bar
+visibility, registration and both capture handoff/busy guards govern admission.
+The host resolves its trigger through the loaded row's `trayControl` alias.
+Only `toggle()` is exposed by the nested IPC handler; injected objects stay on
+the routing object.
+
+PanelPopover consumes `keyboardOpening` once per opening, including direct
+module switches. Its deferred open/content-load resets coalesce behind
+`contentResetPending`; close clears both flags before any early return. The
+menu's reset hook receives the flag even when false, and consuming an opening
+without a hook also clears it. TrayStrip replaces its prior keyboard mode on
+reset, focuses the first live cell and keeps that initial tooltip quiet. Keyboard
+entry draws the ring immediately; pointer reopening clears it.
+
 TrayModuleButton occupies the leading 38px bar slot, before Launcher and 和, with
 the shared 28px hit height, foreground shadow and no fill or open-state paint.
 It is present only with registered apps and reads no layout key. Its name is
