@@ -2,15 +2,24 @@
 # Tiered test runner for the Harmony panel, components and dmenu suites.
 #
 #   bash harmony-panel/tests/run_tests.sh [fast|slow|gates|all|lint]
+#   bash harmony-panel/tests/run_tests.sh group <name>... [fast|slow|all]
+#   bash harmony-panel/tests/run_tests.sh groups
+#   bash harmony-panel/tests/run_tests.sh profile [<group>|<test file>]...
 #
-#   fast    lint, then every test file that tiers.txt does not list (default)
-#   slow    the test files listed in tiers.txt
-#   gates   the check_*_panel.sh panel gates; they re-run files that fast and slow cover
+#   fast    lint, then every test that tiers.txt does not list (default)
+#   slow    the tests tiers.txt lists: they wait for real frames, pixels or the clock
+#   gates   the check_*_panel.sh panel gates; they re-run tests that fast and slow cover
 #   lint    qmllint over the panel and dmenu QML, plus the Bluetooth qmlformat diff
-#   all     fast, slow and gates
+#   all     lint, every test file whole, then the gates
+#   group   the tests of the named groups of groups.txt, fast ones unless the last word
+#           says slow or all; the name lint adds the lint units
+#   groups  every group with its file count
+#   profile runs the named groups and test files (every file when none is named) whole, times
+#           each test, and prints the tests of 200 ms or more that tiers.txt does not list
 #
 # Every test file runs in its own process, one at a time, under the isolation wrapper
 # (no Wayland, Hyprland or HARMONY_* variables) with /usr/bin ahead of the mise shims.
+# A file that tiers.txt lists by test runs only the tests of the tier asked for.
 # Failing test names are compared with known-red.txt. The exit status is non-zero only
 # for names that file does not list (NEW RED); listed names that pass again are printed
 # as NOW GREEN so their lines can be removed.
@@ -25,10 +34,15 @@ TESTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 PANEL_DIR=$(dirname "$TESTS_DIR")
 ROOT_DIR=$(dirname "$PANEL_DIR")
 TIERS_FILE=$TESTS_DIR/tiers.txt
+GROUPS_FILE=$TESTS_DIR/groups.txt
 KNOWN_RED_FILE=$TESTS_DIR/known-red.txt
 QT_BIN=/usr/lib/qt6/bin
 QT_IMPORTS=/usr/lib/qt6/qml
 UNIT_TIMEOUT=${RUN_TESTS_TIMEOUT:-300}
+# A test of SLOW_MS or more belongs in tiers.txt, and a listed one under FAST_AGAIN_MS could
+# leave it (the thresholds the tiers.txt header gives).
+SLOW_MS=200
+FAST_AGAIN_MS=100
 
 QML_ENV=(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl)
 QML_SOFTWARE_ENV=(QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software)
@@ -42,12 +56,20 @@ FORMAT_CHECKED=(
 usage() {
     cat <<'EOF'
 usage: bash tests/run_tests.sh [fast|slow|gates|all|lint]
+       bash tests/run_tests.sh group <name>... [fast|slow|all]
+       bash tests/run_tests.sh groups
+       bash tests/run_tests.sh profile [<group>|<test file>]...
 
-  fast   lint, then every test file that tiers.txt does not list (default)
-  slow   the test files listed in tiers.txt
-  gates  the check_*_panel.sh panel gates (they re-run files that fast and slow cover)
-  lint   qmllint over the panel and dmenu QML, plus the Bluetooth qmlformat diff
-  all    fast, slow and gates
+  fast    lint, then every test that tiers.txt does not list (default)
+  slow    the tests tiers.txt lists: they wait for real frames, pixels or the clock
+  gates   the check_*_panel.sh panel gates (they re-run tests that fast and slow cover)
+  lint    qmllint over the panel and dmenu QML, plus the Bluetooth qmlformat diff
+  all     lint, every test file whole, then the gates
+  group   the tests of the named groups of tests/groups.txt, fast ones unless the last
+          word says slow or all; the name lint adds the lint units
+  groups  every group with its file count
+  profile runs the named groups and test files (every file when none is named) whole,
+          times each test, and prints the tests of 200 ms or more that tiers.txt does not list
 
 Prints NEW RED for failing tests that tests/known-red.txt does not list (exit status 1)
 and NOW GREEN for listed tests that pass.
@@ -208,12 +230,7 @@ counts_consistent() {
     return 0
 }
 
-# --- Tiers -----------------------------------------------------------------------
-
-# Entries of a list file: comments (# to end of line) and blank lines removed.
-list_entries() {
-    sed -e 's/[[:space:]]*#.*$//' -e 's/^[[:space:]]*//' -e '/^$/d' "$1"
-}
+# --- Groups and tiers --------------------------------------------------------------
 
 # Known-red names. Only whole-line comments are skipped, so a name may contain '#'.
 known_red_entries() {
@@ -239,29 +256,266 @@ suite_of() {
     esac
 }
 
-# Tests selected by a tier: slow is the tiers.txt entries, fast is everything else.
-tier_files() {
-    local tier=$1 all=$STATE_DIR/all-files slow=$STATE_DIR/slow-files
-    all_test_files >"$all"
-    list_entries "$TIERS_FILE" >"$slow"
-    if grep -x -F -v -f "$all" "$slow" | grep -q .; then
-        echo "run_tests.sh: tiers.txt lists files that are not tests:" >&2
-        grep -x -F -v -f "$all" "$slow" >&2
+# Reads groups.txt into GROUP_NAMES (its [sections], in file order) and the parallel arrays
+# GLOB_SECTION and GLOB_PATTERN (one element per path line).
+load_groups() {
+    local line section=
+    GROUP_NAMES=()
+    GLOB_SECTION=()
+    GLOB_PATTERN=()
+    while IFS= read -r line; do
+        line=${line%%#*}
+        line=${line//[[:space:]]/}
+        [[ -z $line ]] && continue
+        if [[ $line == \[*\] ]]; then
+            section=${line:1:${#line}-2}
+            GROUP_NAMES+=("$section")
+        elif [[ -z $section ]]; then
+            echo "run_tests.sh: groups.txt lists $line before any [group]" >&2
+            return 1
+        else
+            GLOB_SECTION+=("$section")
+            GLOB_PATTERN+=("$line")
+        fi
+    done <"$GROUPS_FILE"
+}
+
+# Sets GROUP to the group of a test file: the first section with a pattern that matches it,
+# or "ungrouped".
+group_of() {
+    local i
+    GROUP=ungrouped
+    for i in "${!GLOB_PATTERN[@]}"; do
+        # shellcheck disable=SC2053  # the unquoted pattern is the glob
+        if [[ $1 == ${GLOB_PATTERN[i]} ]]; then
+            GROUP=${GLOB_SECTION[i]}
+            return
+        fi
+    done
+}
+
+# Fails when a groups.txt pattern matches no test file or two groups claim one file, and
+# warns about test files that are in no group.
+check_groups() {
+    local rel i hits status=0
+    local -A used=()
+    local -a ungrouped=()
+    while IFS= read -r rel; do
+        hits=
+        for i in "${!GLOB_PATTERN[@]}"; do
+            # shellcheck disable=SC2053  # the unquoted pattern is the glob
+            if [[ $rel == ${GLOB_PATTERN[i]} ]]; then
+                used[$i]=1
+                [[ " $hits " == *" ${GLOB_SECTION[i]} "* ]] || hits+=" ${GLOB_SECTION[i]}"
+            fi
+        done
+        case $hits in
+            '') ungrouped+=("$rel") ;;
+            *' '*' '*)
+                echo "run_tests.sh: groups.txt puts $rel in more than one group:$hits" >&2
+                status=1
+                ;;
+        esac
+    done <"$STATE_DIR/all-files"
+    for i in "${!GLOB_PATTERN[@]}"; do
+        if [[ -z ${used[$i]:-} ]]; then
+            echo "run_tests.sh: groups.txt pattern matches no test file: [${GLOB_SECTION[i]}] ${GLOB_PATTERN[i]}" >&2
+            status=1
+        fi
+    done
+    if ((${#ungrouped[@]})); then
+        echo "run_tests.sh: in no group, add to groups.txt: ${ungrouped[*]}" >&2
+    fi
+    return "$status"
+}
+
+# Reads tiers.txt into SLOW_LISTED (the files it lists) and SLOW_TESTS (for each file, the
+# tests it names, space separated; empty when the whole file is listed).
+load_tiers() {
+    local line path='' name
+    declare -gA SLOW_LISTED=() SLOW_TESTS=()
+    while IFS= read -r line; do
+        line=${line%%#*}
+        name=${line//[[:space:]]/}
+        [[ -z $name ]] && continue
+        if [[ $line == [[:space:]]* ]]; then
+            if [[ -z $path ]]; then
+                echo "run_tests.sh: tiers.txt names the test $name before any file" >&2
+                return 1
+            fi
+            SLOW_TESTS[$path]+="$name "
+        else
+            path=$name
+            if [[ -n ${SLOW_LISTED[$path]:-} ]]; then
+                echo "run_tests.sh: tiers.txt lists $path twice" >&2
+                return 1
+            fi
+            SLOW_LISTED[$path]=1
+        fi
+    done <"$TIERS_FILE"
+}
+
+# Fails when tiers.txt lists a path that is not a test file.
+check_tiers() {
+    local path status=0
+    for path in "${!SLOW_LISTED[@]}"; do
+        if ! grep -q -x -F "$path" "$STATE_DIR/all-files"; then
+            ((status)) || echo "run_tests.sh: tiers.txt lists files that are not tests:" >&2
+            echo "$path" >&2
+            status=1
+        fi
+    done
+    return "$status"
+}
+
+# Sets SELECTED to what tier $2 (fast, slow or all) runs of the test file $1: "-" for
+# nothing, "" for the whole file, otherwise the names of the tests, space separated.
+select_tests() {
+    local rel=$1 tier=$2 defined unknown
+    SELECTED=
+    [[ $tier == all ]] && return 0
+    if [[ -z ${SLOW_LISTED[$rel]:-} ]]; then
+        [[ $tier == slow ]] && SELECTED=-
+        return 0
+    fi
+    if [[ -z ${SLOW_TESTS[$rel]:-} ]]; then
+        [[ $tier == fast ]] && SELECTED=-
+        return 0
+    fi
+    defined=$(static_names "$rel")
+    # shellcheck disable=SC2086  # test names hold no spaces or glob characters
+    unknown=$(printf '%s\n' ${SLOW_TESTS[$rel]} | grep -x -F -v -f <(printf '%s\n' "$defined") || true)
+    if [[ -n $unknown ]]; then
+        echo "run_tests.sh: tiers.txt names tests that $rel does not define:" >&2
+        echo "$unknown" >&2
         return 1
     fi
     if [[ $tier == slow ]]; then
-        grep -x -F -f "$slow" "$all"
+        SELECTED=${SLOW_TESTS[$rel]% }
     else
-        grep -x -F -v -f "$slow" "$all"
+        # shellcheck disable=SC2086
+        SELECTED=$(printf '%s\n' "$defined" | grep -x -F -v -f <(printf '%s\n' ${SLOW_TESTS[$rel]}) | paste -s -d ' ' -)
+        [[ -z $SELECTED ]] && SELECTED=-
     fi
+    return 0
 }
 
+# Adds the units of a tier (fast, slow or all) to PLAN: every test file, or the files of
+# the groups in WANT_GROUP when it has any.
 plan_tests() {
-    local rel files
-    files=$(tier_files "$1") || return 1
+    local tier=$1 rel
     while IFS= read -r rel; do
-        [[ -n $rel ]] && PLAN+=("$(suite_of "$rel")|$rel")
-    done <<<"$files"
+        if ((${#WANT_GROUP[@]})); then
+            group_of "$rel"
+            [[ -n ${WANT_GROUP[$GROUP]:-} ]] || continue
+        fi
+        select_tests "$rel" "$tier" || return 1
+        [[ $SELECTED == - ]] && continue
+        PLAN+=("$(suite_of "$rel")|$rel|$SELECTED")
+        # Some dmenu tests skip on the software backend, so they run on RHI as well.
+        [[ $rel == dmenu/tests/tst_*.qml ]] && PLAN+=("qml-dmenu-rhi|$rel|$SELECTED")
+    done <"$STATE_DIR/all-files"
+    return 0
+}
+
+# Plans the arguments of `group`: group names, then optionally fast, slow or all. The name
+# lint stands for the lint units.
+plan_group() {
+    local tier=fast name group known want_lint=0
+    local -a names=("$@")
+    if ((${#names[@]})); then
+        case ${names[-1]} in
+            fast | slow | all)
+                tier=${names[-1]}
+                unset 'names[-1]'
+                ;;
+        esac
+    fi
+    if ((${#names[@]} == 0)); then
+        echo "run_tests.sh: group needs a name; run: run_tests.sh groups" >&2
+        return 1
+    fi
+    for name in "${names[@]}"; do
+        if [[ $name == lint ]]; then
+            want_lint=1
+            continue
+        fi
+        known=0
+        for group in "${GROUP_NAMES[@]}"; do
+            [[ $group == "$name" ]] && known=1
+        done
+        if ((!known)); then
+            echo "run_tests.sh: no group named $name; the groups are: ${GROUP_NAMES[*]}" >&2
+            return 1
+        fi
+        WANT_GROUP[$name]=1
+    done
+    ((want_lint)) && plan_lint
+    if ((${#WANT_GROUP[@]})); then
+        plan_tests "$tier" || return 1
+    fi
+    return 0
+}
+
+# Prints each group with the number of its test files, and how many of them tiers.txt lists.
+list_groups() {
+    local rel name listed total
+    local -A files=() slow=()
+    while IFS= read -r rel; do
+        group_of "$rel"
+        files[$GROUP]=$((${files[$GROUP]:-0} + 1))
+        [[ -n ${SLOW_LISTED[$rel]:-} ]] && slow[$GROUP]=$((${slow[$GROUP]:-0} + 1))
+    done <"$STATE_DIR/all-files"
+    printf '%-12s %5s %s\n' group files "listed in tiers.txt"
+    for name in "${GROUP_NAMES[@]}" ungrouped; do
+        total=${files[$name]:-0}
+        listed=${slow[$name]:-0}
+        [[ $name == ungrouped && $total == 0 ]] && continue
+        printf '%-12s %5d %d\n' "$name" "$total" "$listed"
+    done
+}
+
+# Plans the arguments of `profile`: group names and test files (a path, or a file name), each
+# run whole; with none, every test file.
+plan_profile() {
+    local arg rel group found
+    PROFILE_DIR=$STATE_DIR/profile
+    PROFILE_FILE=$STATE_DIR/profile.tsv
+    mkdir -p "$PROFILE_DIR" || return 1
+    : >"$PROFILE_FILE"
+    if (($# == 0)); then
+        plan_tests all
+        return
+    fi
+    local -a picked=()
+    for arg in "$@"; do
+        found=0
+        for group in "${GROUP_NAMES[@]}"; do
+            if [[ $group == "$arg" ]]; then
+                WANT_GROUP[$arg]=1
+                found=1
+            fi
+        done
+        ((found)) && continue
+        while IFS= read -r rel; do
+            if [[ $rel == "$arg" || $rel == */"$arg" ]]; then
+                picked+=("$rel")
+                found=1
+            fi
+        done <"$STATE_DIR/all-files"
+        if ((!found)); then
+            echo "run_tests.sh: $arg is neither a group nor a test file; run: run_tests.sh groups" >&2
+            return 1
+        fi
+    done
+    if ((${#WANT_GROUP[@]})); then
+        plan_tests all || return 1
+    fi
+    for rel in "${picked[@]}"; do
+        group_of "$rel"
+        [[ -n ${WANT_GROUP[$GROUP]:-} ]] && continue
+        PLAN+=("$(suite_of "$rel")|$rel|")
+    done
     return 0
 }
 
@@ -300,7 +554,7 @@ preflight() {
             return 1
         fi
     done
-    for path in "$TIERS_FILE" "$KNOWN_RED_FILE"; do
+    for path in "$TIERS_FILE" "$GROUPS_FILE" "$KNOWN_RED_FILE"; do
         if [[ ! -r $path ]]; then
             echo "run_tests.sh: cannot read $path" >&2
             return 1
@@ -319,13 +573,14 @@ preflight() {
 }
 
 # Sets UNIT_ID (the name a failing unit without test names is reported under), UNIT_CWD
-# and UNIT_CMD for a plan entry.
+# and UNIT_CMD for a plan entry. $3 names the tests to run when it is not the whole file:
+# Suite::test for QML, module.Class.test for Python.
 unit_command() {
-    local suite=$1 rel=$2 base=${2##*/}
+    local suite=$1 rel=$2 funcs=${3:-} base=${2##*/} name
     local -a files
     UNIT_ID=$rel
     case $suite in
-        qml-panel | qml-components | qml-dmenu)
+        qml-panel | qml-components | qml-dmenu | qml-dmenu-rhi)
             UNIT_CWD=$ROOT_DIR/${rel%%/*}
             if [[ $suite == qml-dmenu ]]; then
                 UNIT_CMD=("${QML_SOFTWARE_ENV[@]}")
@@ -337,11 +592,20 @@ unit_command() {
                 UNIT_CMD+=(QML_XHR_ALLOW_FILE_READ=1)
             fi
             UNIT_CMD+=("$QT_BIN/qmltestrunner" -input "tests/$base")
+            # shellcheck disable=SC2206  # test names hold no spaces or glob characters
+            UNIT_CMD+=($funcs)
+            # qmltestrunner writes each test's duration in xml, beside the usual output.
+            [[ -n $PROFILE_DIR ]] && UNIT_CMD+=(-o "$PROFILE_DIR/${suite}_${base}.xml,xml" -o "-,txt")
             ;;
         py-panel | py-dmenu)
             UNIT_CWD=$ROOT_DIR/${rel%%/*}
             UNIT_CMD=(PYTHONDONTWRITEBYTECODE=1 dbus-run-session -- python3 -m unittest discover
                 -s tests -p "$base" -v)
+            # A pattern with a * is matched against the whole module.Class.test name.
+            for name in $funcs; do
+                UNIT_CMD+=(-k "*.${name#*.}")
+            done
+            [[ -n $PROFILE_DIR ]] && UNIT_CMD+=(--durations 0)
             ;;
         gate)
             UNIT_CWD=$PANEL_DIR
@@ -453,7 +717,7 @@ lint_unit_names() {
 # Classifies a finished unit (UNIT_STATE: ok, red, NEW or TIMEOUT) and records its names
 # for the final comparison.
 evaluate() {
-    local suite=$1 rel=$2 log=$3 rc=$4
+    local suite=$1 rel=$2 log=$3 rc=$4 funcs=${5:-}
     UNIT_NAMES=()
     UNIT_NOTE=
     UNIT_NEW=0
@@ -479,14 +743,19 @@ evaluate() {
     fi
 
     # Names seen passing, for NOW GREEN. unittest does not list passing tests, so a
-    # Python file that ran to its summary counts as every test it defines; that only
+    # Python file that ran to its summary counts as every test it ran; that only
     # matters for a file that has known-red tests. A gate runs only some rows of a test,
     # so it cannot show that a test function is green.
     case $suite in
         qml-*) qml_passed_names "$log" >>"$PASSED_FILE" ;;
         py-*)
             if grep -q "^$(basename "$rel" .py)\\." "$KNOWN_FILE" && grep -q '^Ran [0-9]* test' "$log"; then
-                static_names "$rel" >>"$PASSED_FILE"
+                if [[ -n $funcs ]]; then
+                    # shellcheck disable=SC2086  # test names hold no spaces or glob characters
+                    printf '%s\n' $funcs >>"$PASSED_FILE"
+                else
+                    static_names "$rel" >>"$PASSED_FILE"
+                fi
                 py_skipped_names "$log" >>"$SKIPPED_FILE"
             fi
             ;;
@@ -499,20 +768,30 @@ evaluate() {
 format_seconds() { printf '%d.%d' $(($1 / 1000)) $(($1 % 1000 / 100)); }
 
 run_unit() {
-    local entry=$1 index=$2 total=$3 suite rel log detail=
-    suite=${entry%%|*}
-    rel=${entry#*|}
-    unit_command "$suite" "$rel"
+    local entry=$1 index=$2 total=$3 suite rel funcs log detail=
+    IFS='|' read -r suite rel funcs <<<"$entry"
+    unit_command "$suite" "$rel" "$funcs"
     log=$LOG_DIR/${suite}_${rel##*/}
     log=${log//:/_}.log
     execute "$log"
-    evaluate "$suite" "$rel" "$log" "$RC"
+    evaluate "$suite" "$rel" "$log" "$RC" "$funcs"
+    [[ -n $PROFILE_DIR ]] && collect_durations "$suite" "$rel" "$log"
 
     if [[ -z ${SUITE_MS[$suite]:-} ]]; then
         SUITE_ORDER+=("$suite")
     fi
     SUITE_MS[$suite]=$((${SUITE_MS[$suite]:-0} + ELAPSED_MS))
     TOTAL_FILE_MS=$((TOTAL_FILE_MS + ELAPSED_MS))
+    case $suite in
+        lint-* | gate) ;;
+        *)
+            group_of "$rel"
+            if [[ -z ${GROUP_MS[$GROUP]:-} ]]; then
+                GROUP_ORDER+=("$GROUP")
+            fi
+            GROUP_MS[$GROUP]=$((${GROUP_MS[$GROUP]:-0} + ELAPSED_MS))
+            ;;
+    esac
 
     case $UNIT_STATE in
         red | NEW)
@@ -526,8 +805,122 @@ run_unit() {
     else
         detail+="  log: $log"
     fi
+    # A file that runs only some of its tests says how many.
+    [[ -n $funcs ]] && rel+=" ($(wc -w <<<"$funcs") tests)"
     printf '[%*d/%d] %-7s %6ss  %-14s %s%s\n' "${#total}" "$index" "$total" "$UNIT_STATE" \
         "$(format_seconds "$ELAPSED_MS")" "$suite" "$rel" "$detail"
+}
+
+# Appends "path<TAB>test<TAB>milliseconds" to the profile for each test of a finished unit
+# that did not skip, from the xml qmltestrunner wrote or from unittest's list of durations.
+collect_durations() {
+    local suite=$1 rel=$2 log=$3 xml
+    xml=$PROFILE_DIR/${suite}_${rel##*/}.xml
+    case $suite in
+        qml-*)
+            [[ -r $xml ]] || return 0
+            awk -v rel="$rel" '
+                /^  <TestFunction name="/ {
+                    name = $0
+                    sub(/^  <TestFunction name="/, "", name)
+                    sub(/".*$/, "", name)
+                    skipped = 0
+                    next
+                }
+                /^    <Incident type="skip"/ { skipped = 1 }
+                /^    <Duration msecs="/ && name != "" {
+                    ms = $0
+                    sub(/^    <Duration msecs="/, "", ms)
+                    sub(/".*$/, "", ms)
+                    if (!skipped && name ~ /::test_/) printf "%s\t%s\t%s\n", rel, name, ms
+                    next
+                }
+                /^  <\/TestFunction>/ { name = "" }
+            ' "$xml" >>"$PROFILE_FILE"
+            ;;
+        py-*)
+            awk -v rel="$rel" '
+                FILENAME == ARGV[1] { skipped[$0] = 1; next }
+                /^[0-9]+\.[0-9]+s +[A-Za-z0-9_]+ \([A-Za-z0-9_.]+\)/ {
+                    ms = $1
+                    sub(/s$/, "", ms)
+                    id = $0
+                    sub(/^[^(]*\(/, "", id)
+                    sub(/\).*$/, "", id)
+                    if (!(id in skipped)) printf "%s\t%s\t%.0f\n", rel, id, ms * 1000
+                }
+            ' <(py_skipped_names "$log") "$log" >>"$PROFILE_FILE"
+            ;;
+    esac
+}
+
+# Prints, as tiers.txt lines, the tests of SLOW_MS or more that tiers.txt does not list, and
+# the listed ones that took under FAST_AGAIN_MS. A file whose other tests add up to under
+# FAST_AGAIN_MS is suggested whole.
+profile_report() {
+    local rel name ms key path whole
+    local -A time_of=() add=() rest=() listed_ms=() count=()
+    local -a again_files=()
+    while IFS=$'\t' read -r rel name ms; do
+        ms=${ms%.*}
+        key=$rel$'\t'$name
+        # The dmenu QML files run on two backends: keep the slower run of each test.
+        if [[ -z ${time_of[$key]:-} || $ms -gt ${time_of[$key]} ]]; then
+            time_of[$key]=$ms
+        fi
+    done <"$PROFILE_FILE"
+    for key in "${!time_of[@]}"; do
+        rel=${key%%$'\t'*}
+        name=${key#*$'\t'}
+        ms=${time_of[$key]}
+        count[$rel]=$((${count[$rel]:-0} + 1))
+        if [[ -n ${SLOW_LISTED[$rel]:-} && -z ${SLOW_TESTS[$rel]:-} ]]; then
+            # The whole file is listed: only its slowest test says whether it could leave.
+            ((ms > ${listed_ms[$rel]:--1})) && listed_ms[$rel]=$ms
+        elif [[ " ${SLOW_TESTS[$rel]:-} " == *" $name "* ]]; then
+            ((ms < FAST_AGAIN_MS)) && again_files+=("$rel"$'\t'"$name"$'\t'"$ms")
+        elif ((ms >= SLOW_MS)); then
+            add[$rel]+="$name"$'\t'"$ms"$'\n'
+        else
+            rest[$rel]=$((${rest[$rel]:-0} + ms))
+        fi
+    done
+    echo
+    if ((${#add[@]} == 0)); then
+        echo "profile: every test of $SLOW_MS ms or more is listed in tiers.txt"
+    else
+        echo "tiers.txt: not listed, $SLOW_MS ms or more. Add these lines (a path alone lists the whole file):"
+        while IFS= read -r path; do
+            whole=0
+            if [[ -n ${SLOW_LISTED[$path]:-} ]]; then
+                printf '%s    # already listed: add the names under its line\n' "$path"
+            elif ((${rest[$path]:-0} < FAST_AGAIN_MS)); then
+                printf '%s    # whole file: its other tests take %d ms\n' "$path" "${rest[$path]:-0}"
+                whole=1
+            else
+                printf '%s\n' "$path"
+            fi
+            while IFS=$'\t' read -r name ms; do
+                [[ -z $name ]] && continue
+                # A file listed whole needs no names; they stay as comments to show why.
+                if ((whole)); then
+                    printf '    # %s    %d ms\n' "$name" "$ms"
+                else
+                    printf '    %s    # %d ms\n' "$name" "$ms"
+                fi
+            done < <(printf '%s' "${add[$path]}" | sort)
+        done < <(printf '%s\n' "${!add[@]}" | sort)
+    fi
+    for rel in "${!listed_ms[@]}"; do
+        ((${listed_ms[$rel]} < FAST_AGAIN_MS)) && again_files+=("$rel"$'\t'"(whole file)"$'\t'"${listed_ms[$rel]}")
+    done
+    if ((${#again_files[@]})); then
+        echo
+        echo "tiers.txt: listed, but the slowest test took under $FAST_AGAIN_MS ms. These could be fast:"
+        printf '%s\n' "${again_files[@]}" | sort | while IFS=$'\t' read -r rel name ms; do
+            printf '%s: %s (%d ms)\n' "$rel" "$name" "$ms"
+        done
+    fi
 }
 
 # --- Report ----------------------------------------------------------------------
@@ -536,7 +929,7 @@ run_unit() {
 report() {
     local failed=$STATE_DIR/failed.sorted passed=$STATE_DIR/passed.sorted
     local skipped=$STATE_DIR/skipped.sorted known=$KNOWN_FILE
-    local new green name suite failing_count new_count green_count times=
+    local new green name suite group failing_count new_count green_count times='' group_times=''
 
     csort <"$FAILED_FILE" >"$failed"
     csort <"$SKIPPED_FILE" >"$skipped"
@@ -555,8 +948,12 @@ report() {
     for suite in "${SUITE_ORDER[@]}"; do
         times+="$suite $(format_seconds "${SUITE_MS[$suite]}")s, "
     done
+    for group in "${GROUP_ORDER[@]}"; do
+        group_times+="$group $(format_seconds "${GROUP_MS[$group]}")s, "
+    done
     echo
     echo "time: ${times%, }"
+    [[ -n $group_times ]] && echo "groups: ${group_times%, }"
     printf 'total %ss, files %ss' "$(format_seconds $((RUN_END_MS - RUN_START_MS)))" \
         "$(format_seconds "$TOTAL_FILE_MS")"
     # Logs of passing files are removed, so there may be none to point to.
@@ -614,11 +1011,17 @@ start_run() {
     KNOWN_FILE=$STATE_DIR/known
     touch "$FAILED_FILE" "$PASSED_FILE" "$SKIPPED_FILE" "$LINT_RAN_FILE"
     known_red_entries "$KNOWN_RED_FILE" | csort >"$KNOWN_FILE"
-    declare -gA SUITE_MS=()
+    declare -gA SUITE_MS=() GROUP_MS=() WANT_GROUP=() SLOW_LISTED=() SLOW_TESTS=()
     SUITE_ORDER=()
+    GROUP_ORDER=()
+    GROUP_NAMES=()
+    GLOB_SECTION=()
+    GLOB_PATTERN=()
     TOTAL_FILE_MS=0
     CHILD=
     PLAN=()
+    PROFILE_DIR=
+    PROFILE_FILE=
 }
 
 run_plan() {
@@ -632,9 +1035,9 @@ run_plan() {
 }
 
 main() {
-    local command=${1:-fast}
+    local command=${1:-fast} status
     case $command in
-        fast | slow | gates | all | lint) ;;
+        fast | slow | gates | all | lint | group | groups | profile) ;;
         -h | --help | help)
             usage
             return 0
@@ -649,17 +1052,32 @@ main() {
     build_isolation
     start_run || return 2
     case $command in
+        fast | slow | all | group | groups | profile)
+            all_test_files >"$STATE_DIR/all-files"
+            load_groups && load_tiers && check_tiers && check_groups || return 2
+            ;;
+    esac
+    case $command in
         fast) plan_lint && plan_tests fast ;;
         slow) plan_tests slow ;;
         gates) plan_gates ;;
         lint) plan_lint ;;
-        all) plan_lint && plan_tests fast && plan_tests slow && plan_gates ;;
+        all) plan_lint && plan_tests all && plan_gates ;;
+        group) shift && plan_group "$@" ;;
+        profile) shift && plan_profile "$@" ;;
+        groups)
+            list_groups
+            return 0
+            ;;
     esac || return 2
 
     printf 'run_tests.sh %s: %d units, %s (%s), %d known-red names\n' "$command" "${#PLAN[@]}" \
         "$(command -v python3)" "$(python3 -V 2>&1)" "$(wc -l <"$KNOWN_FILE")"
     run_plan
     report
+    status=$?
+    [[ $command == profile ]] && profile_report
+    return "$status"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

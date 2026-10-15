@@ -12,11 +12,16 @@ file holds only the workflow.
 Use offline fixtures for verification; do not exercise real session, connectivity,
 power, recording, or idle actions. See `README.md` for test commands.
 
-`bash tests/run_tests.sh` is the default test loop: lint, then every test file outside
-`tests/tiers.txt`, one process per file, in about 170 s. `slow` runs the files in
-`tiers.txt` (about 317 s), `lint` the linters, `gates` the six `check_*_panel.sh` scripts,
-`all` everything. A failing test listed in `tests/known-red.txt` is tolerated; the exit status
-is non-zero only for a `NEW RED:` name, and a listed test that passes is printed as
+`bash tests/run_tests.sh` is the default test loop: lint, then every fast test, one process
+per test file, in about 75 s. `tests/tiers.txt` lists the slow tests, which wait for real
+frames, pixels or the clock; `slow` runs them (about 450 s), `lint` the linters, `gates` the six
+`check_*_panel.sh` scripts, `all` everything. While you work, run the area you are changing:
+`group lint <name>...` runs the linters and that area's fast tests in seconds (`groups` lists
+the names, from `tests/groups.txt`; end with `slow` or `all` for the rest of the area). A new
+test is fast until `tiers.txt` lists it, and a test file that no group claims is warned
+about: add it to `groups.txt`. A test of yours that takes 200 ms or more: `profile <file>` prints
+the lines to add to `tiers.txt`. A failing test listed in `tests/known-red.txt` is tolerated; the
+exit status is non-zero only for a `NEW RED:` name, and a listed test that passes is printed as
 `NOW GREEN (remove from known-red.txt):`.
 
 Before handing off a popup's presentation changes, run its focused gate

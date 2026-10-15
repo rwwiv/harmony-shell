@@ -1839,23 +1839,35 @@ Popovers retain their independent Overlay surfaces.
 
 ### Test runner
 
-`bash tests/run_tests.sh [fast|slow|gates|all|lint]`, from `harmony-panel`, runs the panel,
-`components` and `dmenu` suites. Each QML or Python file runs in its own process, one at a time,
-under the isolation wrapper (no `WAYLAND_DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE` or `HARMONY_*`)
-with `/usr/bin` ahead of the mise shims on `PATH`, and the runner prints the seconds each file took.
-The per-file commands below stay valid.
+`bash tests/run_tests.sh [fast|slow|gates|all|lint]`, `group <name>... [fast|slow|all]` and
+`profile [<group>|<file>]...`, from `harmony-panel`, run the panel, `components` and `dmenu` suites. Each QML or Python file runs in
+its own process, one at a time, under the isolation wrapper (no `WAYLAND_DISPLAY`,
+`HYPRLAND_INSTANCE_SIGNATURE` or `HARMONY_*`) with `/usr/bin` ahead of the mise shims on `PATH`,
+and the runner prints the seconds each file took and each group took. The per-file commands
+below stay valid. The dmenu QML files run on the software backend and again on RHI, because some
+of their tests skip on the software backend.
 
 | Command | Runs | Wall time |
 |---|---|---|
-| `fast` (default) | lint, then the 135 test files that `tests/tiers.txt` does not list | 170 s |
-| `slow` | the 26 files listed in `tests/tiers.txt` | 317 s |
+| `fast` (default) | lint, then every test that `tests/tiers.txt` does not list | 75 s |
+| `slow` | the tests listed in `tests/tiers.txt` | 450 s |
+| `group <name>... [fast\|slow\|all]` | the tests of those groups of `tests/groups.txt`: fast ones unless the last word says otherwise; the name `lint` adds the linters | 1 to 6 s per group, `components` 10 s |
+| `groups` | each group with its file count | 0 s |
+| `profile [<group>\|<file>]...` | those groups and files (every file when none is named), whole, timing each test, then the lines to add to `tests/tiers.txt` | the files' own time, 540 s for all |
 | `lint` | `qmllint` on the panel and dmenu QML, plus the Bluetooth `qmlformat` diff | 8 s |
 | `gates` | the six `tests/check_*_panel.sh` scripts, which re-run files that `fast` and `slow` cover | 98 s |
-| `all` | `fast`, `slow` and `gates` | 585 s (their sum) |
+| `all` | lint, every test file whole, then the gates | about 650 s |
 
-Times are wall clock on the development machine at a load average of 4 to 8. `tests/tiers.txt`
-lists the slow files with the reason for each; everything else is fast. The files at its end are
-kept until their deletion lands.
+Times are wall clock on the development machine at a load average of 3 to 4, measured October 15,
+2026. A test is slow when it waits for real frames, pixels or the clock: rendering, animation, a
+real timeout, a private Quickshell. `tests/tiers.txt` lists the slow tests by file when the whole
+file is slow and by test name (`Suite::test` for QML, `module.Class.test` for Python) otherwise;
+everything else is fast, so a new test is fast until it is listed: `profile <file>` prints the lines
+to add for tests of 200 ms or more, and the listed tests that now take under 100 ms (timings move
+with the machine's load, so leave a test near a threshold where it is). `tests/groups.txt` puts every
+test file in one area group, by glob, so a new `tst_AudioFoo.qml` joins `audio` without an edit;
+the runner warns about a file in no group and fails on a pattern that matches nothing. While
+working, run `bash tests/run_tests.sh group lint audio`; before committing, `group audio all`.
 
 `tests/known-red.txt` lists the failing tests that predate the runner, one name per line:
 `Suite::test` for QML, `module.Class.test` for Python, `lint:<file>: <warning>` for lint. The
