@@ -25,8 +25,8 @@ PanelWindow {
     property bool openingFramePending: false
     property bool mappedFrameSubmitted: false
     property int generation: 0
-    readonly property var menu: frame.menu
-    readonly property alias frame: frame
+    readonly property var menu: popupFrame.menu
+    readonly property alias frame: popupFrame
 
     signal dismissed
     signal keyboardFocusRequested
@@ -67,7 +67,7 @@ PanelWindow {
         const currentGeneration = ++generation;
         Qt.callLater(() => {
             if (opened && generation === currentGeneration) {
-                frame.resetScroll();
+                popupFrame.resetScroll();
                 if (menu && typeof menu.reset === "function")
                     menu.reset();
             }
@@ -82,7 +82,7 @@ PanelWindow {
         generation++;
         if (menu && typeof menu.closed === "function")
             menu.closed();
-        frame.closeTextContextMenu();
+        popupFrame.closeTextContextMenu();
         if (menu && typeof menu.closeDropdown === "function")
             menu.closeDropdown();
         animateOpacity(0, Style.popupMotionDuration);
@@ -136,21 +136,21 @@ PanelWindow {
 
     Binding {
         // Item popups are reparented into Controls' overlay, outside the frame.
-        target: frame.Controls.Overlay.overlay
+        target: popupFrame.Controls.Overlay.overlay
         property: "opacity"
         value: root.presentationOpacity
     }
     ShaderEffectSource {
         // Translate paint only; hideSource retains stationary source input.
         objectName: "framePresentation"
-        sourceItem: visible ? frame : null
+        sourceItem: visible ? popupFrame : null
         hideSource: visible
         visible: root.retained && root.presentationOpacity < 1
         opacity: root.presentationOpacity
-        x: frame.x - Style.popupShadowPadding
-        y: frame.y - Style.popupShadowPadding
-        width: frame.width + 2 * Style.popupShadowPadding
-        height: frame.height + 2 * Style.popupShadowPadding
+        x: popupFrame.x - Style.popupShadowPadding
+        y: popupFrame.y - Style.popupShadowPadding
+        width: popupFrame.width + 2 * Style.popupShadowPadding
+        height: popupFrame.height + 2 * Style.popupShadowPadding
         sourceRect: Qt.rect(-Style.popupShadowPadding, -Style.popupShadowPadding, width, height)
         smooth: true
         transform: Translate {
@@ -159,7 +159,7 @@ PanelWindow {
     }
     ShaderEffectSource {
         objectName: "overlayPresentation"
-        readonly property Item overlay: frame.Controls.Overlay.overlay
+        readonly property Item overlay: popupFrame.Controls.Overlay.overlay
         sourceItem: visible ? overlay : null
         hideSource: visible
         visible: root.retained && root.presentationOpacity < 1
@@ -173,7 +173,7 @@ PanelWindow {
         }
     }
     Connections {
-        target: frame.Window.window
+        target: popupFrame.Window.window
         function onFrameSwapped() {
             // Start only after the newly mapped transparent frame was submitted.
             root.frameSubmitted();
@@ -217,7 +217,7 @@ PanelWindow {
     }
 
     PanelPopupFrame {
-        id: frame
+        id: popupFrame
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
 

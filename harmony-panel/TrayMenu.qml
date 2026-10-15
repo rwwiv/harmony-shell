@@ -144,13 +144,13 @@ Controls.Control {
         id: sourceLoader
         active: root.sourceEnabled && root.selectedItem !== null
         sourceComponent: root.menuSourceComponent
-        onLoaded: item.menu = Qt.binding(() => root.selectedItem && root.selectedItem.hasMenu ? root.selectedItem.menu : null)
+        onLoaded: root.menuSource.menu = Qt.binding(() => root.selectedItem && root.selectedItem.hasMenu ? root.selectedItem.menu : null)
     }
     contentItem: Column {
         id: contents
         spacing: Style.spacing
         PopupHeader {
-            id: header
+            id: menuHeader
             objectName: "trayMenuHeader"
             width: parent.width
             title: Tray.title(root.selectedItem)
@@ -198,7 +198,7 @@ Controls.Control {
             }
             objectName: "trayMenuList"
             width: parent.width
-            implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - header.height - contents.spacing - (backButton.visible ? backButton.height + contents.spacing : 0) - (actionError.visible ? actionError.height + contents.spacing : 0)))
+            implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - menuHeader.height - contents.spacing - (backButton.visible ? backButton.height + contents.spacing : 0) - (actionError.visible ? actionError.height + contents.spacing : 0)))
             clip: true
             model: root.entries
             // Only the clipped row content moves. Viewport, scrollbar, popup and

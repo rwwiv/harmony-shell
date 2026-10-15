@@ -1723,9 +1723,15 @@ runner exits non-zero only for a failing test that file does not list and prints
 `RUN_TESTS_TIMEOUT` sets the seconds allowed per file (default 300) and `RUN_TESTS_LOG_DIR`
 keeps every log in that directory; by default only failing files keep theirs, under `/tmp`.
 
-Panel lint supplies `-i components/qmldir` explicitly so Qt 6.12 recognizes
-`PopupStyle` as a singleton when its QML file is also a lint input. Use that
-option for focused shared-component lint too; no warning category is disabled.
+Panel lint uses `python3 -B tests/qmllint.py -W 0 <files>` for focused checks
+and all six gates. It supplies the shared singleton qmldir and creates a
+temporary import tree from installed Quickshell metadata. Qt 6.12 resolves
+opaque forward declarations ahead of the core definitions for `Margins`,
+`PendingRegion`, `QuickshellScreenInfo`, and `UntypedObjectModel`; the helper
+removes only those duplicate stubs after verifying the concrete members exist.
+Installed files and runtime imports are unchanged, and the temporary tree is
+cleaned up on exit. No warning category is disabled. The helper's tests verify
+that unrelated opaque types survive and unknown members still fail strict lint.
 
 Focused offline regression checks (no live compositor or mapped surfaces):
 
@@ -1780,7 +1786,7 @@ Actual pointer routing/dismissal, live battery/network readings, and device
 actions require desktop verification.
 
 ```sh
-/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml *.qml components/*.qml tests/*.qml components/tests/*.qml
+python3 -B tests/qmllint.py -W 0 *.qml components/*.qml tests/*.qml components/tests/*.qml
 env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_header_optical.py -v
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input ../components/tests

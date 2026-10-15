@@ -49,23 +49,23 @@ Rectangle {
     readonly property alias scrollViewport: list
     // Start with DankListView's touchpad speed; keep tuning local to the picker.
     property real touchpadScrollScale: 3.5
-    property real mouseWheelStep: style.mouseWheelStep
-    property int mouseWheelAnimationDuration: style.mouseWheelAnimationDuration
+    property real mouseWheelStep: pickerStyle.mouseWheelStep
+    property int mouseWheelAnimationDuration: pickerStyle.mouseWheelAnimationDuration
     property alias query: search.text
-    property alias invertSelection: style.invertSelection
-    property alias cornerScale: style.cornerScale
+    property alias invertSelection: pickerStyle.invertSelection
+    property alias cornerScale: pickerStyle.cornerScale
     readonly property color baseColor: request.palette.base
-    readonly property color textColor: style.muted
+    readonly property color textColor: pickerStyle.muted
     readonly property color borderColor: request.palette.border
-    readonly property color selectedColor: style.selectionText
+    readonly property color selectedColor: pickerStyle.selectionText
     readonly property font textFont: Qt.font({
-        family: style.fontFamily,
-        pixelSize: style.primarySize,
-        bold: style.primaryBold
+        family: pickerStyle.fontFamily,
+        pixelSize: pickerStyle.primarySize,
+        bold: pickerStyle.primaryBold
     })
-    readonly property int rowHeight: Math.max(style.rowHeight, Math.ceil(metrics.height + detailMetrics.height) + style.detailSpacing + style.rowVerticalInset * 2)
-    readonly property int searchHeight: Math.max(style.searchHeight, Math.ceil(queryMetrics.height) + 20)
-    readonly property int expandedFixedHeight: searchHeight + style.footerHeight + (request.inputOnly ? 0 : style.resultInset * 2)
+    readonly property int rowHeight: Math.max(pickerStyle.rowHeight, Math.ceil(metrics.height + detailMetrics.height) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
+    readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + 20)
+    readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultInset * 2)
     readonly property real requestedListHeight: request.inputOnly || searchIdle ? 0 : Math.min(listHeightLimit, Math.max(request.minHeight, Math.max(1, results.length) * rowHeight))
     readonly property int fixedHeight: searchIdle ? searchHeight : expandedFixedHeight
     signal chosen(string text)
@@ -76,15 +76,15 @@ Rectangle {
 
     implicitWidth: request.width
     implicitHeight: fixedHeight + requestedListHeight
-    color: style.surface
-    radius: style.outerRadius
+    color: pickerStyle.surface
+    radius: pickerStyle.outerRadius
     border.width: 1
-    border.color: style.edge
+    border.color: pickerStyle.edge
     // The footer appears before the animated card reaches its expanded height.
     clip: true
 
     PickerStyle {
-        id: style
+        id: pickerStyle
         palette: root.request.palette
     }
 
@@ -265,8 +265,8 @@ Rectangle {
 
     FontMetrics {
         id: detailMetrics
-        font.family: style.technicalFontFamily
-        font.pixelSize: style.secondarySize
+        font.family: pickerStyle.technicalFontFamily
+        font.pixelSize: pickerStyle.secondarySize
     }
 
     Column {
@@ -283,10 +283,10 @@ Rectangle {
             Item {
                 objectName: "searchIcon"
                 opacity: 0.5
-                x: style.textInset
+                x: pickerStyle.textInset
                 anchors.verticalCenter: parent.verticalCenter
-                width: style.iconSize
-                height: style.iconSize
+                width: pickerStyle.iconSize
+                height: pickerStyle.iconSize
 
                 Rectangle {
                     x: 1.5
@@ -296,7 +296,7 @@ Rectangle {
                     radius: 7.5
                     color: "transparent"
                     border.width: 2.5
-                    border.color: style.secondary
+                    border.color: pickerStyle.secondary
                     antialiasing: true
                 }
                 Rectangle {
@@ -306,7 +306,7 @@ Rectangle {
                     height: 2.5
                     rotation: 45
                     transformOrigin: Item.Left
-                    color: style.secondary
+                    color: pickerStyle.secondary
                     antialiasing: true
                 }
             }
@@ -317,14 +317,14 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: style.labelInset
-                anchors.rightMargin: style.textInset
+                anchors.leftMargin: pickerStyle.labelInset
+                anchors.rightMargin: pickerStyle.textInset
                 height: Math.ceil(queryMetrics.height) + 4
                 verticalAlignment: TextInput.AlignVCenter
-                font.family: style.fontFamily
-                font.pixelSize: style.querySize
-                font.bold: style.primaryBold
-                color: style.foreground
+                font.family: pickerStyle.fontFamily
+                font.pixelSize: pickerStyle.querySize
+                font.bold: pickerStyle.primaryBold
+                color: pickerStyle.foreground
                 selectionColor: root.borderColor
                 selectedTextColor: root.baseColor
                 clip: true
@@ -355,7 +355,7 @@ Rectangle {
                     text: root.request.prompt
                     textFormat: Text.PlainText
                     font: search.font
-                    color: style.secondary
+                    color: pickerStyle.secondary
                     opacity: 0.5
                     elide: Text.ElideRight
                     Accessible.ignored: true
@@ -364,11 +364,11 @@ Rectangle {
 
             Rectangle {
                 anchors.bottom: parent.bottom
-                x: style.textInset
-                width: parent.width - style.textInset * 2
+                x: pickerStyle.textInset
+                width: parent.width - pickerStyle.textInset * 2
                 height: 1
                 visible: !root.searchIdle
-                color: style.separator
+                color: pickerStyle.separator
             }
         }
 
@@ -376,14 +376,14 @@ Rectangle {
             width: parent.width
             // Lay out against the committed window size, not the requested
             // size, so content and border shrink in the same rendered frame.
-            height: root.request.inputOnly || root.searchIdle ? 0 : Math.max(0, root.height - root.searchHeight - style.footerHeight)
+            height: root.request.inputOnly || root.searchIdle ? 0 : Math.max(0, root.height - root.searchHeight - pickerStyle.footerHeight)
             visible: !root.request.inputOnly && !root.searchIdle
 
             ListView {
                 id: list
                 objectName: "results"
                 anchors.fill: parent
-                anchors.margins: style.resultInset
+                anchors.margins: pickerStyle.resultInset
                 clip: true
                 model: root.results
                 currentIndex: root.selectedIndex
@@ -410,7 +410,7 @@ Rectangle {
                 layer.enabled: root.listEdgeFade && height > 0 && contentHeight > height && GraphicsInfo.api !== GraphicsInfo.Software
                 layer.effect: ListEdgeFade {
                     objectName: "listEdgeFade"
-                    fadeSize: style.listFadeSize
+                    fadeSize: pickerStyle.listFadeSize
                     fadeTop: list.contentY > list.originY + 0.5
                     fadeBottom: list.contentY < list.originY + list.contentHeight - list.height - 0.5
                 }
@@ -427,8 +427,8 @@ Rectangle {
                     readonly property bool selected: index === root.selectedIndex
                     width: list.width
                     height: root.rowHeight
-                    color: root.invertSelection ? (selected ? style.selection : "transparent") : pointerMotion.mix("transparent", style.selection, style.pressedSelection)
-                    radius: style.innerRadius
+                    color: root.invertSelection ? (selected ? pickerStyle.selection : "transparent") : pointerMotion.mix("transparent", pickerStyle.selection, pickerStyle.pressedSelection)
+                    radius: pickerStyle.innerRadius
                     Accessible.role: Accessible.ListItem
                     Accessible.name: modelData.text
                     Accessible.description: modelData.detail || ""
@@ -451,10 +451,10 @@ Rectangle {
                     Image {
                         id: appIcon
                         anchors.left: parent.left
-                        anchors.leftMargin: style.rowInset
+                        anchors.leftMargin: pickerStyle.rowInset
                         anchors.verticalCenter: parent.verticalCenter
-                        width: style.iconSize
-                        height: style.iconSize
+                        width: pickerStyle.iconSize
+                        height: pickerStyle.iconSize
                         sourceSize.width: width * Screen.devicePixelRatio
                         sourceSize.height: height * Screen.devicePixelRatio
                         fillMode: Image.PreserveAspectFit
@@ -469,16 +469,16 @@ Rectangle {
                         Accessible.ignored: true
                         text: "◇"
                         font: root.textFont
-                        color: row.selected && root.invertSelection ? style.selectionText : style.secondary
+                        color: row.selected && root.invertSelection ? pickerStyle.selectionText : pickerStyle.secondary
                     }
 
                     Column {
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.leftMargin: root.appsMode ? style.rowInset + style.iconSize + style.rowInset : style.rowInset
-                        anchors.rightMargin: style.rowInset
+                        anchors.leftMargin: root.appsMode ? pickerStyle.rowInset + pickerStyle.iconSize + pickerStyle.rowInset : pickerStyle.rowInset
+                        anchors.rightMargin: pickerStyle.rowInset
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: style.detailSpacing
+                        spacing: pickerStyle.detailSpacing
 
                         Text {
                             objectName: "resultLabel"
@@ -486,10 +486,10 @@ Rectangle {
                             width: parent.width
                             text: row.modelData.text
                             textFormat: Text.PlainText
-                            font.family: row.modelData.kind === "calculation" ? style.technicalFontFamily : style.fontFamily
-                            font.pixelSize: style.primarySize
-                            font.bold: style.primaryBold
-                            color: row.selected ? style.selectionText : style.muted
+                            font.family: row.modelData.kind === "calculation" ? pickerStyle.technicalFontFamily : pickerStyle.fontFamily
+                            font.pixelSize: pickerStyle.primarySize
+                            font.bold: pickerStyle.primaryBold
+                            color: row.selected ? pickerStyle.selectionText : pickerStyle.muted
                             elide: Text.ElideRight
                         }
 
@@ -500,9 +500,9 @@ Rectangle {
                             visible: !!row.modelData.detail
                             text: row.modelData.detail || ""
                             textFormat: Text.PlainText
-                            font.family: style.technicalFontFamily
-                            font.pixelSize: style.secondarySize
-                            color: row.selected ? style.selectionSecondary : style.secondary
+                            font.family: pickerStyle.technicalFontFamily
+                            font.pixelSize: pickerStyle.secondarySize
+                            color: row.selected ? pickerStyle.selectionSecondary : pickerStyle.secondary
                             elide: Text.ElideMiddle
                         }
                     }
@@ -518,13 +518,13 @@ Rectangle {
 
             Text {
                 anchors.centerIn: parent
-                width: Math.max(0, parent.width - style.textInset * 2)
+                width: Math.max(0, parent.width - pickerStyle.textInset * 2)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 visible: root.results.length === 0
                 text: root.calculationEnabled ? (root.calculationStatus === "searching" ? "Calculating…" : "Enter a valid expression") : root.appsMode && root.route.apps && !root.route.files && root.applications.length === 0 ? "No applications" : "No results"
                 font: root.textFont
-                color: style.secondary
+                color: pickerStyle.secondary
             }
         }
 
@@ -532,37 +532,37 @@ Rectangle {
             objectName: "footer"
             width: parent.width
             visible: !root.searchIdle
-            height: visible ? style.footerHeight : 0
+            height: visible ? pickerStyle.footerHeight : 0
             opacity: root.providerError ? 0.5 : 0.25
             Rectangle {
-                x: style.textInset
-                width: parent.width - style.textInset * 2
+                x: pickerStyle.textInset
+                width: parent.width - pickerStyle.textInset * 2
                 height: 1
                 color: root.borderColor
                 opacity: 0.3
             }
             Text {
                 objectName: "providerStatus"
-                x: style.textInset
+                x: pickerStyle.textInset
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, parent.width - style.textInset * 2 - (actionHint.visible ? actionHint.width + style.rowInset : 0))
+                width: Math.max(0, parent.width - pickerStyle.textInset * 2 - (actionHint.visible ? actionHint.width + pickerStyle.rowInset : 0))
                 elide: Text.ElideRight
                 text: root.calculationEnabled ? (root.providerStatus === "searching" ? "calculating…" : root.providerStatus === "unavailable" ? "calculator unavailable · check Numbat" : root.providerStatus === "timeout" ? "calculation timed out" : root.providerStatus === "error" ? "calculator failed · see launcher logs" : "esc cancel") : root.providerStatus === "searching" ? "searching files…" : root.providerStatus === "unavailable" ? "file search unavailable · start LocalSearch" : root.providerStatus === "timeout" ? "file search timed out" : root.providerStatus === "error" ? "file search failed · see launcher logs" : "esc cancel"
-                font.family: style.fontFamily
-                font.pixelSize: style.hintSize
-                color: root.providerError ? style.error : style.secondary
+                font.family: pickerStyle.fontFamily
+                font.pixelSize: pickerStyle.hintSize
+                color: root.providerError ? pickerStyle.error : pickerStyle.secondary
             }
             Text {
                 id: actionHint
                 objectName: "actionHint"
                 anchors.right: parent.right
-                anchors.rightMargin: style.textInset
+                anchors.rightMargin: pickerStyle.textInset
                 anchors.verticalCenter: parent.verticalCenter
                 visible: (root.request.inputOnly || root.results.length > 0) && parent.width >= 280
                 text: root.request.inputOnly ? "enter accept" : root.calculationEnabled ? "enter copy" : root.appsMode ? (root.results[root.selectedIndex] && root.results[root.selectedIndex].kind === "file" ? "enter open" : "enter launch") : "enter select"
-                font.family: style.technicalFontFamily
-                font.pixelSize: style.hintSize
-                color: style.secondary
+                font.family: pickerStyle.technicalFontFamily
+                font.pixelSize: pickerStyle.hintSize
+                color: pickerStyle.secondary
             }
         }
     }

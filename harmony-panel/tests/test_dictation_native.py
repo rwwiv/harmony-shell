@@ -575,8 +575,8 @@ Scope {
     id: root
     property int step: 0
     property int polls: 0
-    Panel.PanelSettings { id: settings; path: Quickshell.env("TEST_SETTINGS") }
-    FileView { id: settingsWriter; path: settings.path }
+    Panel.PanelSettings { id: panelSettings; path: Quickshell.env("TEST_SETTINGS") }
+    FileView { id: settingsWriter; path: panelSettings.path }
     Panel.DictationState { id: state; active: ACTIVE_BINDING; workerCommand: COMMAND }
     Panel.DictationRouting { id: routing; controller: state }
     Timer {

@@ -3,7 +3,7 @@
 import QtQuick
 import QtTest
 import Quickshell.Wayland
-import "."
+import ".."
 
 TestCase {
     id: testCase
@@ -16,10 +16,10 @@ TestCase {
         property int height: 600
     }
     PopupCoordinator {
-        id: coordinator
+        id: fixtureCoordinator
     }
     QtObject {
-        id: controller
+        id: fixtureController
         property bool busy: false
         property bool checking: false
         property string errorText: ""
@@ -54,34 +54,38 @@ TestCase {
     }
     SessionSurface {
         id: surface
-        controller: controller
-        coordinator: coordinator
+        controller: fixtureController
+        coordinator: fixtureCoordinator
     }
+    // The runner injects these fake-only APIs into the copied production
+    // surface/host. Keep the production lifecycle properties statically typed.
+    readonly property var inertSurface: surface
+    readonly property var inertWindow: surface.window
     function initTestCase() {
         // The inert Item host needs a visual parent; real PanelWindow owns one.
-        surface.window.parent = testCase;
+        inertWindow.parent = testCase;
     }
     function cleanup() {
         surface.close();
         surface.presentationEnabled = true;
-        controller.calls = 0;
-        controller.busy = false;
-        controller.accept = true;
-        controller.errorText = "";
+        fixtureController.calls = 0;
+        fixtureController.busy = false;
+        fixtureController.accept = true;
+        fixtureController.errorText = "";
     }
     function cleanupTestCase() {
         console.info("SESSION_FOCUS_RESULTS", qtest_results.passCount, qtest_results.failCount, qtest_results.skipCount);
     }
     function test_mapping_precedes_keyboard_and_grab_with_or_without_animation() {
-        const grab = surface.testGrab;
+        const grab = inertSurface.testGrab;
         for (const animated of [true, false]) {
             surface.animationsEnabled = animated;
             surface.open(screenStub);
             verify(surface.window.visible);
-            compare(surface.window.keyboardFocus, WlrKeyboardFocus.None);
+            compare(inertWindow.keyboardFocus, WlrKeyboardFocus.None);
             verify(!grab.active);
             surface.frameSubmitted();
-            compare(surface.window.keyboardFocus, WlrKeyboardFocus.OnDemand);
+            compare(inertWindow.keyboardFocus, WlrKeyboardFocus.OnDemand);
             verify(grab.active);
             compare(grab.windows.length, 1);
             compare(grab.windows[0], surface.window);
@@ -90,7 +94,7 @@ TestCase {
             surface.close();
             verify(!grab.active);
             verify(!surface.mappedFrameSubmitted);
-            compare(surface.window.keyboardFocus, WlrKeyboardFocus.None);
+            compare(inertWindow.keyboardFocus, WlrKeyboardFocus.None);
             surface.frameSubmitted();
             verify(!surface.mappedFrameSubmitted);
         }
@@ -101,58 +105,58 @@ TestCase {
         surface.frameSubmitted();
         verify(!surface.window.visible);
         verify(!surface.mappedFrameSubmitted);
-        verify(!surface.testGrab.active);
+        verify(!inertSurface.testGrab.active);
     }
     function test_confirmation_acceptance_closes_before_completion() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = surface.window.children[0].menu;
-        menu.choose(controller.rows[0]);
+        const menu = inertWindow.children[0].menu;
+        menu.choose(fixtureController.rows[0]);
         findChild(menu, "sessionConfirm").clicked();
-        compare(controller.calls, 1);
-        verify(controller.busy);
+        compare(fixtureController.calls, 1);
+        verify(fixtureController.busy);
         verify(!surface.shown);
         verify(!surface.window.visible);
     }
     function test_confirmation_rejection_keeps_error_and_host() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = surface.window.children[0].menu;
-        menu.choose(controller.rows[0]);
-        controller.accept = false;
+        const menu = inertWindow.children[0].menu;
+        menu.choose(fixtureController.rows[0]);
+        fixtureController.accept = false;
         findChild(menu, "sessionConfirm").clicked();
-        compare(controller.calls, 1);
+        compare(fixtureController.calls, 1);
         verify(surface.shown);
         compare(menu.pendingId, "");
-        compare(controller.errorText, "Restart could not be completed.");
+        compare(fixtureController.errorText, "Restart could not be completed.");
     }
     function test_confirmation_cancel_keeps_host_without_activation() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = surface.window.children[0].menu;
-        menu.choose(controller.rows[0]);
+        const menu = inertWindow.children[0].menu;
+        menu.choose(fixtureController.rows[0]);
         findChild(menu, "sessionCancel").clicked();
         verify(surface.shown);
         compare(menu.pendingId, "");
-        compare(controller.calls, 0);
+        compare(fixtureController.calls, 0);
     }
     function test_direct_action_waits_for_successful_completion() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = surface.window.children[0].menu;
-        menu.choose(controller.rows[1]);
-        compare(controller.calls, 1);
-        verify(controller.busy);
+        const menu = inertWindow.children[0].menu;
+        menu.choose(fixtureController.rows[1]);
+        compare(fixtureController.calls, 1);
+        verify(fixtureController.busy);
         verify(surface.shown);
-        controller.actionFinished(false);
+        fixtureController.actionFinished(false);
         verify(surface.shown);
-        controller.actionFinished(true);
+        fixtureController.actionFinished(true);
         verify(!surface.shown);
     }
     function test_grab_dismissal_closes_surface_and_reopen_needs_new_frame() {
         surface.open(screenStub);
         surface.frameSubmitted();
-        const grab = surface.testGrab;
+        const grab = inertSurface.testGrab;
         grab.cleared();
         verify(!surface.shown);
         verify(!surface.window.visible);

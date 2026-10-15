@@ -40,23 +40,23 @@ TestCase {
             spacing: 10
             Item {
                 id: wrapper
-                implicitWidth: view.implicitWidth
-                implicitHeight: view.implicitHeight
-                width: view.width
+                implicitWidth: columnViewport.implicitWidth
+                implicitHeight: columnViewport.implicitHeight
+                width: columnViewport.width
             }
             Flickable {
-                id: view
+                id: columnViewport
                 objectName: "columnViewport"
                 parent: wrapper
                 width: 100
                 implicitHeight: 100
                 contentHeight: 300
                 PopupEdgeFade {
-                    view: view
+                    view: columnViewport
                 }
                 Controls.ScrollBar.vertical: PopupScrollIndicator {
                     objectName: "columnIndicator"
-                    view: view
+                    view: columnViewport
                 }
             }
             Item {

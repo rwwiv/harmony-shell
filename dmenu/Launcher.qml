@@ -36,7 +36,7 @@ Scope {
 
     FileSearch {
         id: fileSearch
-        active: state.opened && !root.stopping && surface.card.fileSearchEnabled
+        active: launcherState.opened && !root.stopping && surface.card.fileSearchEnabled
         query: surface.card.effectiveQuery
         onBusyChanged: {
             if (!busy && root.stopping)
@@ -47,7 +47,7 @@ Scope {
     FileSearch {
         id: contentSearch
         content: true
-        active: root.contentSearchEnabled && state.opened && !root.stopping && surface.card.fileSearchEnabled
+        active: root.contentSearchEnabled && launcherState.opened && !root.stopping && surface.card.fileSearchEnabled
         query: surface.card.effectiveQuery
         onBusyChanged: {
             if (!busy && root.stopping)
@@ -57,7 +57,7 @@ Scope {
 
     CalculatorSearch {
         id: calculator
-        active: state.opened && !root.stopping && surface.card.calculationEnabled
+        active: launcherState.opened && !root.stopping && surface.card.calculationEnabled
         query: surface.card.effectiveQuery
         onBusyChanged: {
             if (!busy && root.stopping)
@@ -66,7 +66,7 @@ Scope {
     }
 
     LauncherState {
-        id: state
+        id: launcherState
         initialRequest: root.initialRequest
         onOpening: surface.card.resetForOpen()
         onOpenedChanged: {
@@ -81,12 +81,12 @@ Scope {
             return "ready";
         }
         function isOpen(): bool {
-            return state.opened;
+            return launcherState.opened;
         }
         function toggle(options: string): string {
             if (root.stopping)
                 return "stopping";
-            return state.toggle(options);
+            return launcherState.toggle(options);
         }
         function quit(): string {
             return root.stop();
@@ -100,7 +100,7 @@ Scope {
             console.error("qs-dmenu: selected desktop entry is no longer available:", desktopId);
             return;
         }
-        state.close();
+        launcherState.close();
         launchQueue.push({
             kind: "app",
             value: desktopId
@@ -109,9 +109,9 @@ Scope {
     }
 
     function chooseFile(path) {
-        if (stopping || !state.opened || !surface.card.fileSearchEnabled || !(SearchResults.hasCurrentFile(fileSearch, surface.card.effectiveQuery, path) || SearchResults.hasCurrentFile(contentSearch, surface.card.effectiveQuery, path)))
+        if (stopping || !launcherState.opened || !surface.card.fileSearchEnabled || !(SearchResults.hasCurrentFile(fileSearch, surface.card.effectiveQuery, path) || SearchResults.hasCurrentFile(contentSearch, surface.card.effectiveQuery, path)))
             return;
-        state.close();
+        launcherState.close();
         launchQueue.push({
             kind: "file",
             value: path
@@ -123,7 +123,7 @@ Scope {
         if (stopping || !surface.card.calculationEnabled || calculator.resultQuery !== surface.card.effectiveQuery || !calculator.rows.some(row => row.value === value))
             return;
         Quickshell.clipboardText = value;
-        state.close();
+        launcherState.close();
     }
 
     function startNextLaunch() {
@@ -160,7 +160,7 @@ Scope {
 
     function stop(): string {
         stopping = true;
-        state.close();
+        launcherState.close();
         if (launchQueue.length)
             console.warn("qs-dmenu: cancelling queued launches during shutdown:", launchQueue.length);
         launchQueue = [];
@@ -225,30 +225,30 @@ Scope {
     // qmllint disable uncreatable-type
     PanelWindow {
         id: window
-        visible: state.opened
+        visible: launcherState.opened
         WlrLayershell.namespace: "qs-dmenu"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: state.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: launcherState.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         implicitWidth: surface.implicitWidth
         implicitHeight: surface.windowHeight
         mask: Region {
-            item: state.opened ? surface.card : null
+            item: launcherState.opened ? surface.card : null
         }
 
         HyprlandFocusGrab {
             windows: [window]
-            active: state.opened
-            onCleared: state.close()
+            active: launcherState.opened
+            onCleared: launcherState.close()
         }
 
         LauncherSurface {
             id: surface
-            opened: state.opened
+            opened: launcherState.opened
             animationsEnabled: root.animationsEnabled
             scrollTrace: root.scrollTrace
-            request: state.request
+            request: launcherState.request
             applications: root.applications
             fileResults: SearchResults.combinedFiles(fileSearch, contentSearch, surface.card.effectiveQuery, root.fileIcon)
             fileResultQuery: surface.card.effectiveQuery
@@ -263,7 +263,7 @@ Scope {
             onAppChosen: desktopId => root.chooseApplication(desktopId)
             onFileChosen: path => root.chooseFile(path)
             onCalculationChosen: value => root.copyCalculation(value)
-            onCancelled: state.close()
+            onCancelled: launcherState.close()
         }
     }
     // qmllint enable uncreatable-type

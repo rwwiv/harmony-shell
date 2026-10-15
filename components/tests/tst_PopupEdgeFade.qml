@@ -22,7 +22,7 @@ Item {
         id: listFixture
 
         Flickable {
-            id: view
+            id: fixtureView
             width: 100
             height: 100
             contentWidth: width
@@ -36,34 +36,34 @@ Item {
             PopupEdgeFade {
                 id: edgeFade
                 objectName: "edgeFade"
-                view: view
+                view: fixtureView
             }
 
             Controls.ScrollBar.vertical: PopupScrollIndicator {
                 objectName: "indicator"
-                view: view
+                view: fixtureView
             }
 
             Repeater {
-                model: view.rowCount
+                model: fixtureView.rowCount
 
                 delegate: Rectangle {
                     id: row
                     required property int index
                     objectName: "row" + index
-                    width: view.width
+                    width: fixtureView.width
                     height: 30
                     y: index * height
                     color: "#3a7bd5"
 
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: view.clickedRow = row.index
+                        onClicked: fixtureView.clickedRow = row.index
                     }
 
                     HoverHandler {
                         onHoveredChanged: if (hovered)
-                            view.hoveredRow = row.index
+                            fixtureView.hoveredRow = row.index
                     }
                 }
             }

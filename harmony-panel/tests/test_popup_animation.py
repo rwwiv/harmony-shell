@@ -179,6 +179,15 @@ Item {
                 PANEL / "tests" / fixture,
                 root / fixture,
             )
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml"):
+                # Tooling sees the real source layout; staged inert hosts live
+                # beside this copied fixture inside its private virtual root.
+                target = root / fixture
+                target.write_text(
+                    target.read_text()
+                    .replace('import ".."', 'import "."')
+                    .replace('import "../components"', 'import "components"')
+                )
             if fixture == "PopupFocusFixture.qml":
                 source = (PANEL / "PanelInstance.qml").read_text()
                 method = re.search(

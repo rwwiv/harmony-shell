@@ -351,11 +351,11 @@ unit_command() {
             mapfile -t files < <(cd "$PANEL_DIR" && printf '%s\n' *.qml components/*.qml tests/*.qml \
                 components/tests/*.qml)
             UNIT_CWD=$PANEL_DIR
-            UNIT_CMD=("$QT_BIN/qmllint" -W 0 -I "$QT_IMPORTS" -i components/qmldir "${files[@]}" BatteryPresentation.js)
+            UNIT_CMD=(python3 -B "$TESTS_DIR/qmllint.py" -W 0 -I "$QT_IMPORTS" -i components/qmldir "${files[@]}" BatteryPresentation.js)
             ;;
         lint-dmenu)
             UNIT_CWD=$ROOT_DIR/dmenu
-            UNIT_CMD=("$QT_BIN/qmllint" -W 0 -I "$QT_IMPORTS" WheelTrace.qml PickerStyle.qml
+            UNIT_CMD=(python3 -B "$TESTS_DIR/qmllint.py" -W 0 -I "$QT_IMPORTS" WheelTrace.qml PickerStyle.qml
                 ListEdgeFade.qml TouchpadScrollController.qml Picker.qml PickerSurface.qml
                 LauncherSurface.qml shell.qml Launcher.qml LauncherState.qml QueryProvider.qml
                 FileSearch.qml CalculatorSearch.qml)
