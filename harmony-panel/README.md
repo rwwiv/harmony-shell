@@ -628,8 +628,9 @@ produce a blurred halo.
   blend back; external observations jump. The header and bar share selectable
   font-independent 和 outlines; the DND corner dot stays confirmed, not optimistic.
   Errors appear below only when needed, naming the failed mode request.
-   Keep awake shows its API value with nothing to confirm and inhibits idle
-   actions that honor Wayland inhibitors, not manual suspend. The mode popups
+   Keep awake shows requested intent while its logind idle-lock acquisition is
+   confirmed separately; acquisition failures show an error without rollback.
+   It inhibits idle actions that honor logind idle locks, not manual suspend. The mode popups
    are retired. Controls' mode descriptions and tooltips read:
    - Keep awake: "Pauses automatic lock and sleep for apps that honor idle inhibitors. Manual sleep still works."
    - Do not disturb: "Hides notifications except notify-send's, and mutes notification sounds."
@@ -1489,10 +1490,10 @@ behind the scan acknowledgement. The target is revalidated before dispatch;
 closing/leaving the view, cancelling, losing ownership, or losing the controller
 discards the queued choice. Scanning remains indicated above the network list.
 
-Keep awake uses one root-owned `Quickshell.Wayland.IdleInhibitor`, attached to a
-transparent, click-through 1×1 panel surface with no keyboard focus or reserved
-space. Its lifetime is independent of bar visibility and screen delegates; the
-host follows the first available screen. `PersistentProperties` retains requested
+Keep awake holds one logind `idle` inhibitor in `block` mode through a root-owned
+`idle_inhibit.py` process. It requires no window and is independent of bar
+visibility and screen delegates. It does not take a `sleep` lock, so manual
+suspend remains available. `PersistentProperties` retains requested
 state across QML reloads; `idle_intent.py` restores it across process restarts.
 The one-shot helper atomically saves private intent under
 `$XDG_RUNTIME_DIR/harmony-panel/`, keyed by boot ID and
@@ -1501,13 +1502,17 @@ Missing session identity and invalid startup storage surface as errors. Toggles
 apply immediately; saving is asynchronous and does not disable the button.
 Writes are serialized, with rapid clicks coalesced to the latest intent. Save
 failures are logged without rollback or visible errors. A crash before a save
-finishes can lose that change. No extra daemon or service is required.
+finishes can lose that change. The holder uses the existing PyGObject dependency;
+no extra daemon or service is required.
 The first persistence-aware reload saves existing in-memory intent if no file
 exists. Exiting the shell releases its inhibitor until the next successful
 startup restores intent; an expired idle timeout can fire during that gap.
-Quickshell 0.3.1 exposes no compositor-support or inhibition-confirmation
-property: the button represents requested inhibition, not an acknowledgement.
-The compositor must support `idle-inhibit-unstable-v1` and honor the host surface.
+The button represents requested inhibition. The holder acknowledges acquisition
+only after receiving logind's lock file descriptor. Acquisition is bounded;
+failure or loss of the system bus/logind shows an error and retries while Keep
+awake remains enabled. Turning it off or exiting the panel releases the lock;
+stdin EOF also releases it if the owning process disappears. The holder is not
+detached. Restart/reload gaps can still allow an expired idle action.
 
 The existing root-owned idle `toggle_monitor.py` is now observation-only: no panel
 action calls StartUnit/StopUnit. Hypridle's service state does not seed or replace
@@ -1521,14 +1526,14 @@ systemctl --user start hypridle.service
 ```
 
 The inspected `~/.config/hypr/hypridle.conf` has 300s lock and 600s suspend
-listeners, with neither `ignore_wayland_inhibit` nor listener `ignore_inhibit`
-enabled. Hypridle's defaults are expected to honor Wayland inhibition for both
-(the installed 0.1.8 binary has both keys, but the package ships no document of
-their defaults, so this was not checked).
-This does not block manual suspend, logind's separate policies, or listeners
-configured to ignore inhibitors. Actual idle suppression, including with the bar
+listeners, with neither `ignore_systemd_inhibit` nor listener `ignore_inhibit`
+enabled. Hypridle 0.1.8 observes logind's `BlockInhibited` property and honors an
+`idle` lock for both listeners by default.
+This does not block manual suspend, lid/power-key handling, or listeners
+configured to ignore inhibitors. Logind idle locks are system-wide, not scoped
+to one compositor session. Actual idle suppression, including with the bar
 hidden, still needs a user-run idle interval. External `idle-toggle` still stops
-or starts hypridle; it does not control this native inhibitor.
+or starts hypridle; it does not control this lock.
 
 DND uses a root-owned persistent `toggle_monitor.py` process shared by all
 screens. Python 3 and PyGObject/Gio are required for the observers.
@@ -1855,6 +1860,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_toggle_m
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_dnd_native.py -v
 # Idle legacy adoption, local toggles and persistent reload, no mapped surface or real services:
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_idle_native.py -v
+# Idle lock acquisition, release and retry with fake logind/private buses and headless QML:
+env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_idle_inhibit*.py' -v
 # With an existing Wayland connection, hidden cold-load/reload check:
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_popup_anchor.py -v
 # Read-only workspace subscription, hidden cold load and reload:

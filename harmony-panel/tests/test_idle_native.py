@@ -15,8 +15,12 @@ if not (PANEL / "IdleState.qml").exists():
 class IdleNativeTests(unittest.TestCase):
     def fixture(self, directory, helper=None):
         root = Path(directory)
-        for name in ("IdleState.qml", "ToggleState.qml", "idle_intent.py"):
+        for name in ("IdleState.qml", "IdleInhibition.qml", "ToggleState.qml", "idle_intent.py"):
             (root / name).symlink_to(PANEL / name)
+        (root / "idle_inhibit.py").write_text("""import json, sys
+print(json.dumps(dict(version=1, active=True)), flush=True)
+sys.stdin.read()
+""")
         (root / "toggle_monitor.py").write_text("""import json, pathlib, sys
 print(json.dumps(dict(enabled=False,error='',actionError='',busy=False,requestId=0)),flush=True)
 for line in sys.stdin:
@@ -278,6 +282,27 @@ print(json.dumps(dict(version=1,ok=True,found=True,enabled=False)))
                 console.log("FIXTURE_OK"); Qt.quit();
             """,
                 helper="fake_intent.py",
+            )
+
+    def test_lock_acquisition_failure_surfaces_without_rolling_back_intent(self):
+        with tempfile.TemporaryDirectory(
+            prefix="idle-native-", dir="/tmp/opencode"
+        ) as directory:
+            root, env = self.fixture(directory)
+            (root / "idle_inhibit.py").write_text("raise SystemExit(1)\n")
+            self.run_fixture(
+                root,
+                env,
+                """
+                if (step === 0 && state.enabled === false && !state.errorText) {
+                    state.setEnabled(true); step = 1;
+                } else if (step === 1 && state.errorText.includes("idle lock")) {
+                    if (state.enabled !== true) throw new Error("Lock failure rolled back intent");
+                    state.setEnabled(false); step = 2;
+                } else if (step === 2 && state.enabled === false && !state.errorText) {
+                    console.log("FIXTURE_OK"); Qt.quit();
+                }
+            """,
             )
 
     def test_timed_out_load_reports_error_without_assuming_off(self):

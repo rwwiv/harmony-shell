@@ -1,11 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 
 Scope {
     id: root
-    property QtObject inhibitorWindow: null
     property string intentHelper: "idle_intent.py"
     property int persistenceTimeoutMs: 3000
     property bool loaded: false
@@ -19,7 +17,7 @@ Scope {
     readonly property var enabled: persisted.initialized ? persisted.enabled : null
     readonly property bool actionBusy: pending && operation === "load" && !persisted.initialized
     readonly property bool daemonStopped: daemon.enabled === true
-    readonly property string errorText: persistenceError || daemon.errorText || (persisted.enabled && Quickshell.screens.length === 0 ? "No screen available for the idle inhibitor." : "")
+    readonly property string errorText: persistenceError || inhibition.errorText || daemon.errorText
     onDaemonStoppedChanged: if (daemonStopped)
         console.warn("harmony-panel: idle inhibition", "hypridle is stopped; lock and sleep won't run")
     onErrorTextChanged: {
@@ -154,8 +152,8 @@ Scope {
         kind: "idle"
         operation: "Idle daemon"
     }
-    IdleInhibitor {
+    IdleInhibition {
+        id: inhibition
         enabled: persisted.enabled
-        window: root.inhibitorWindow
     }
 }

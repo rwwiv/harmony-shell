@@ -151,7 +151,7 @@ Controls.Control {
                     modeEnabled: root.inhibited
                     busy: root.idleBusy
                     ownChange: root.idleOwnChange
-                    Accessible.description: statusText + ". Keep awake inhibits idle actions that honor Wayland inhibitors. Manual suspend remains available."
+                    Accessible.description: statusText + ". Keep awake inhibits idle actions that honor logind idle inhibitors. Manual suspend remains available."
                     onClicked: {
                         root.idleOwnChange = true;
                         root.idleToggleRequested();

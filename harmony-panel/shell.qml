@@ -155,27 +155,7 @@ Scope {
     }
     IdleState {
         id: idleState
-        inhibitorWindow: idleHost
     }
-    // Root-owned, independent of bar visibility and per-monitor delegates.
-    // Nonzero dimensions avoid compositor-dependent zero-size handling.
-    // qmllint disable uncreatable-type
-    PanelWindow {
-        id: idleHost
-        visible: idleState.enabled === true && Quickshell.screens.length > 0
-        screen: Quickshell.screens[0] ?? null
-        implicitWidth: 1
-        implicitHeight: 1
-        color: "transparent"
-        mask: Region {}
-        exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
-        focusable: false
-        anchors.top: true
-        anchors.left: true
-        WlrLayershell.namespace: "harmony-idle-inhibitor"
-    }
-    // qmllint enable uncreatable-type
     RecordingState {
         id: recordingService
     }
