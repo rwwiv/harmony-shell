@@ -24,7 +24,6 @@ NATIVE_SCROLLBAR = re.compile(r"\b(?:Controls\.)?ScrollBar\s*\{")
 # content-sized selects show every row unless their host clamps them.
 ALLOWLIST: dict[str, str] = {
     "CaptureView.qml:choices": "select: Capture's content-sized mode chooser never fades",
-    "ReminderMenu.qml:choices": "select: Reminder's content-sized duration chooser never fades",
     "PopupChoiceList.qml:root": (
         "select: the shared list under Audio, Battery, Tailscale, PopupChoice and PopupSelector"
     ),

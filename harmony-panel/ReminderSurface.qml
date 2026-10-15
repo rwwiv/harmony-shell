@@ -112,6 +112,9 @@ Scope {
             Region {
                 item: frame.menu.dropdownSurface
             }
+            Region {
+                item: frame.menu.overflowSurface
+            }
         }
     }
     // qmllint enable uncreatable-type

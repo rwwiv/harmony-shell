@@ -320,7 +320,9 @@ selected fill and directional reveal; closed controls keep their existing geomet
 
 - `PopupFocusGroup`: attach to ordered `members` (Items), `axis` vertical,
   horizontal or grid, `columns`, `wrap` (false), and `onlyStop` (false). One peer
-  at `currentIndex` is in the Tab chain; `currentMember` exposes it. Arrows and
+  at `currentIndex` is in the Tab chain by default; `tabWalk: true` keeps every
+  peer in the Tab chain for view-replacement confirmations. `currentMember`
+  exposes the current peer. Arrows and
   Home/End move focus without activation, passing keyboard focus reasons.
   Horizontal/grid directions honor effective LayoutMirroring and opt-in
   `layoutDirection` (LeftToRight by default); `navigationKey()` reports accepted

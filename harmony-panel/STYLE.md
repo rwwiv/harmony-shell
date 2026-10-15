@@ -452,6 +452,17 @@ ListViews carry no edge fade and reveal keyboard rows with `ListView.Contain`,
 without an inset. When FloatingDropdown clamps them to their host,
 PopupScrollIndicator shows while scrolling.
 
+Reminder uses CompactPopupTitle with PopupOverflow for Clear all reminders,
+PopupSelector in draft mode, and a leading Priority Set reminder paired with
+trailing Quiet Show reminders. Only the create command uses delayed pending
+paint and reserved “Setting…” width. Custom focuses its labelled minutes field;
+validation sits below that field. Label gaps use attached spacing, peers use
+related spacing, and form groups use group spacing. Clear all replaces the form
+while retaining its input height; the filled verb clears the just-closed menu
+item's bounds. Quiet Cancel receives focus, PopupFocusGroup lets arrows switch
+the pair and Tab walk both, and Escape returns to More actions. The surface's
+input mask includes both the selector and the overflow.
+
 ## Feedback and fallbacks
 
 Native OSD is a passive pill with a corner radius of half its height, based on 300×44 logical pixels at 2× display scale,

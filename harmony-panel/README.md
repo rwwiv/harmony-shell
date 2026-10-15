@@ -1753,20 +1753,29 @@ manual desktop checks. No compositor reload or real capture is part of the tests
 `harmony-menu reminder` and the existing `reminder-set` route open the same
 root-owned, focused-monitor reminder surface. Opening runs no helper. Duration
 presets offer 5 (default), 10, 15, 30 minutes, and 1 hour. Custom reveals
-the numeric minutes field. Arrow keys navigate the duration dropdown; Enter
-selects without creating a reminder. Escape closes the dropdown first.
+the labelled numeric minutes field and focuses it. The shared draft-mode
+selector is labelled “Remind me in”. Arrow keys navigate without wrapping;
+Enter chooses, and Space chooses on a fresh release, without creating a
+reminder. Escape closes the dropdown first.
 Whole positive minutes and an optional plain-text message create the existing
 `omarchy-reminder-*` transient systemd timer; the helper still delivers its
 confirmation and critical reminder notifications. Leading zeroes are decimal.
 The maximum duration comes from systemd's uint64 microsecond range, with room
 reserved for the current timestamp, rather than an application-specific limit.
 
-“Show reminders” explicitly invokes the existing notification list. Clear all
-requires “Clear all pending reminders?” with Cancel initially focused. Busy
+The shared Reminder header holds “More actions”, whose “Clear all reminders”
+replaces the form with “Clear all pending reminders?”. Quiet Cancel takes
+focus first, beside filled Clear all. Arrows switch the pair, Tab walks both,
+and Escape restores focus to More actions. The replaced form's input region
+stays reserved, and Clear all clears the just-closed menu item's bounds.
+Set reminder is Priority at the leading edge; Quiet “Show reminders” trails
+and explicitly invokes the existing notification list. Only Set reminder is
+pending during creation: it refuses another press and shows “Setting…” after
+the shared delay, without changing width. The draft remains editable. Busy
 operations cannot be submitted twice. A confirmed create closes the surface;
 failure or ambiguity keeps it open with the draft intact and “Reminder not
 confirmed. Use Show reminders to check before retrying.” Show and Clear all
-results stay in the surface. Escape or clicking outside closes it without
+results stay in the surface. Escape at the root or clicking outside closes it without
 cancelling an already dispatched operation. No bar
 icon or launcher search provider is added. The shared catalogue supplies labels,
 confirmation text, and action IDs.

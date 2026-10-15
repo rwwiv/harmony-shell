@@ -12,6 +12,7 @@ Item {
     property int layoutDirection: Qt.LeftToRight
     property bool wrap: false
     property bool onlyStop: false
+    property bool tabWalk: false
     property int currentIndex: 0
     property var registrations: []
     readonly property Item currentMember: currentIndex >= 0 && currentIndex < members.length ? members[currentIndex] : null
@@ -42,7 +43,7 @@ Item {
                 };
                 registrations.push(registration);
             }
-            member.activeFocusOnTab = i === currentIndex;
+            member.activeFocusOnTab = tabWalk || i === currentIndex;
             member.Keys.forwardTo = [root].concat(registration.forwarded);
         }
     }
@@ -76,6 +77,7 @@ Item {
         synchronize();
     }
     onCurrentIndexChanged: synchronize()
+    onTabWalkChanged: synchronize()
     Component.onCompleted: synchronize()
     Component.onDestruction: {
         for (const registration of registrations) {

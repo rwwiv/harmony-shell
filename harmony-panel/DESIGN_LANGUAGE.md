@@ -244,7 +244,7 @@ on the bar's glyphs (`pending: C5.13`).
   left for the next bar pass; a connected Wi-Fi with no strength reading keeps
   the full ripple, and the popup's details say "Signal Unknown".
 
-### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.6b, C4.7a, C4.17b, C5.4`
+### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.7a, C4.17b, C5.4`
 
 - *Rule:*
   - When an action needs confirming, confirm it at the scope of its
@@ -1928,7 +1928,7 @@ but no tooltip until focus moves. A second call closes it on any screen. With no
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
 
-**Reminder** `partial: C4.6b, C4.6c`. TBD for removal; its one visible
+**Reminder** `partial: C4.6c`. TBD for removal; its one visible
 way in is Set reminder in Controls. Header "Reminder" with ⋮ holding "Clear all
 reminders", whose confirmation replaces the form ("Clear all pending
 reminders?", Cancel focused, Clear all filled). "Remind me in" is a filled

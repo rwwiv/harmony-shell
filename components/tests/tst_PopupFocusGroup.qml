@@ -97,6 +97,23 @@ Item {
                 }
             ];
         }
+        function test_tab_walk_visits_peers_and_can_restore_roving_default() {
+            const host = build();
+            host.group.tabWalk = true;
+            host.before.forceActiveFocus(Qt.TabFocusReason);
+            for (const peer of host.peers) {
+                keyClick(Qt.Key_Tab);
+                verify(peer.activeFocus);
+            }
+            keyClick(Qt.Key_Tab);
+            verify(host.after.activeFocus);
+            keyClick(Qt.Key_Backtab);
+            verify(host.peers[4].activeFocus);
+            host.group.tabWalk = false;
+            compare(host.peers.filter(peer => peer.activeFocusOnTab).length, 1);
+            keyClick(Qt.Key_Backtab);
+            verify(host.before.activeFocus);
+        }
         function test_axis_home_end_and_no_wrap(data) {
             const host = build();
             host.group.axis = data.axis;

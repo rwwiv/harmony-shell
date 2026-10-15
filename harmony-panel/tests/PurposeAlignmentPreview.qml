@@ -18,6 +18,7 @@ Rectangle {
             contentComponent: ReminderMenu {
                 controller: QtObject {
                     property bool busy: false
+                    property string currentAction: ""
                     property string errorText: ""
                     property string successText: ""
                     function activate() {
