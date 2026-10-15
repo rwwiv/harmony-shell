@@ -10,6 +10,7 @@ TestCase {
     id: testCase
     name: "ProductionMotion"
     when: true
+    visible: true
     width: 1200
     height: 800
     QtObject {
@@ -30,6 +31,7 @@ TestCase {
     }
     QtObject {
         id: fixtureServices
+        property var trayItems: []
         property var settings: settingsStub
         property var clock: ({
                 date: new Date(2026, 8, 30)
@@ -195,6 +197,8 @@ TestCase {
     }
     function cleanup() {
         fixtureCoordinator.dismiss();
+        fixtureServices.trayItems = [];
+        fixtureServices.settings = settingsStub;
         settingsStub.snapshot = {
             panel: {
                 edgeInset: 12,
@@ -240,6 +244,75 @@ TestCase {
             compare(panel.childPopup.menu.animationsEnabled, flag);
             checkTree(panel.childPopup.menu, flag, []);
             fixtureCoordinator.dismiss();
+        }
+    }
+    function test_production_tray_live_settings_and_last_departure_cancel_retained_mapping() {
+        // Native windows are top-level; their inert Item replacements must not
+        // inherit Scope's invisibility when simulating a mapped frame.
+        const inertPopup = inertPanel.popup;
+        inertPopup.parent = testCase;
+        const tray = findChild(panel.bar, "panelTray");
+        for (const exiting of [false, true]) {
+            settingsStub.snapshot = {
+                panel: {
+                    edgeInset: 12,
+                    studyLayout: true
+                },
+                appearance: {
+                    trayGlyph: "layers",
+                    trayBacking: "tile"
+                }
+            };
+            fixtureServices.trayItems = [
+                {
+                    id: "fixture",
+                    title: "Fixture",
+                    icon: "",
+                    status: 0
+                }
+            ];
+            verify(tray.visible);
+            panel.animationsEnabled = true;
+            tray.activate();
+            compare(fixtureCoordinator.current, tray);
+            compare(panel.popup.triggerItem, tray);
+            compare(panel.popup.horizontalAlignment, "right");
+            compare(panel.popup.menu.backing, "tile");
+            panel.popup.frameSubmitted();
+            tryCompare(panel.popup, "presentationOpacity", 1);
+            const menu = panel.popup.menu;
+            const cell = menu.cellAt(0);
+            const position = cell.mapToItem(panel.popup.contentItem, 0, 0);
+            settingsStub.snapshot = {
+                panel: {
+                    edgeInset: 12,
+                    studyLayout: true
+                },
+                appearance: {
+                    trayGlyph: "circle",
+                    trayBacking: "well"
+                }
+            };
+            compare(tray.trayGlyph, "circle");
+            compare(menu.backing, "well");
+            compare(panel.popup.menu, menu);
+            compare(menu.cellAt(0), cell);
+            compare(cell.mapToItem(panel.popup.contentItem, 0, 0), position);
+            fixtureServices.settings = null;
+            compare(tray.trayGlyph, "layers");
+            compare(menu.backing, "tile");
+            compare(panel.popup.menu, menu);
+            compare(cell.mapToItem(panel.popup.contentItem, 0, 0), position);
+            fixtureServices.settings = settingsStub;
+            if (exiting) {
+                tray.activate();
+                verify(!panel.popup.opened && panel.popup.retained);
+                compare(fixtureCoordinator.current, null);
+            }
+            fixtureServices.trayItems = [];
+            verify(!tray.visible && !panel.popup.visible && !panel.popup.retained);
+            compare(panel.popup.presentationOpacity, 0);
+            compare(fixtureCoordinator.current, null);
         }
     }
     function test_outside_group_callback_closes_both_and_releases_input() {

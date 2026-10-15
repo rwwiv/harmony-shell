@@ -27,7 +27,8 @@ routing still require desktop verification. Stop it with Ctrl+C in that terminal
 The native host, half-opacity background, and input region span the screen with
 opposing horizontal anchors. Status icons stay right-aligned. The 和 Control Center
 trigger leads the right-aligned system icon group; the clock stays screen-centered and workspace
-buttons stay left-aligned. Tray icons live inside Control Center. Native and background widths stay stable through
+buttons stay left-aligned. Tray icons open from the leading bar module and remain
+in Control Center until its grid is retired. Native and background widths stay stable through
 content changes and animation endpoints. Popup palettes support live semantic
 configuration with Zenbones defaults and optional accent emphasis.
 
@@ -608,7 +609,7 @@ produce a blurred halo.
   side group; Controls remains available. Control Center owns DND, idle inhibition,
   and the application tray, plus connectivity with `panel.studyLayout: false`.
   TrayItemIcon keeps its 12px implicit menu size and the existing grid keeps 20px
-  art. The future popover uses the shared 16px `trayArtSize` token. Image requests
+  art. The tray popover uses the shared 16px `trayArtSize` token. Image requests
   use logical dimensions; Qt applies provider DPR scaling. PreserveAspectFit,
   smooth sampling and mipmaps retain aspect and improve final downscaling.
   The TrayItemIcon source-contract fixture needs `QML_XHR_ALLOW_FILE_READ=1`;
@@ -658,8 +659,8 @@ produce a blurred halo.
    The default layout has no tiles or child card: Tailscale and Bluetooth open from
   their own bar entries, and the 和 hint omits their summaries.
 - Left-click a module to toggle its compact, anchored popover.
-- Control Center retains its application-icon grid until the separate tray module
-  lands. It hides when empty. Seven columns fit the normal 328px content width,
+- Control Center temporarily retains its application-icon grid alongside the
+  bar module. It hides when empty. Seven columns fit the normal 328px content width,
   with 40px-high targets, 20px icons and 8px gaps. First-seen order and distinct
   registrations remain intact, including passive items and 1Password. Missing
   images reserve their art box without substitute artwork;
@@ -674,7 +675,15 @@ produce a blurred halo.
   connectivity navigation and root dismissal close the menu and release its DBus
   handles and input region immediately. The legacy TrayButton remains for fixtures.
 
-The staged tray popover content is not opened until the bar module lands. Its
+The default-on Tray module leads the right group, before Launcher (when enabled)
+and 和, under either layout. It is present only while an app is registered;
+arrivals and departures leave every other module in place. Its accessible name
+is "Tray", with "1 app" or "N apps" as its accessible-only hint. Click or
+right-click toggles its popover; hover never opens it, and an open popover adds
+no module paint. Pressing 和 switches to Controls with a new entrance. The last
+app's departure cancels mapping immediately, including during a retained exit.
+App activation closes the popover; menu-only apps keep it open for their menu.
+The frame's right edge aligns with the module slot's right edge. Its
 16px art sits on 24px lit tiles at a 32px right-to-left pitch, with 4px frame
 padding: 40×40 for one app, 232×40 for seven, 264×104 for twenty. Its frame uses
 the OSD material at 75%, squircle corners of radius 16 at every size and no frame
@@ -928,6 +937,7 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
   "appearance": {
     "roundedCorners": true,
     "heavy": false,
+    "trayGlyph": "layers",
     "trayBacking": "tile",
     "popup": {
       "text": {"foreground": "#D1D4D1", "secondary": "#B0B4AE"},
@@ -945,10 +955,17 @@ and popups follow their buttons without an additional inset. Omitted fields use
 the defaults shown above, so `{}` resets all options to defaults.
 
 `panel.launcherButton` is a live boolean, default `false`. When enabled, a
-magnifier named "Launcher" leads the right group's Harmony modules at the
+magnifier named "Launcher" sits before 和 and after Tray (when present) at the
 38px pitch and runs `harmony-launcher`, the same command as Super+Space.
 Existing modules keep their positions. Non-boolean values reject the document.
 Write the key only after this version loads; older versions reject it as unknown.
+
+`appearance.trayGlyph` accepts `"layers"` (default) or `"circle"`, case-sensitive.
+Other values reject the whole document with
+`$.appearance.trayGlyph: expected layers or circle`, retaining the last valid
+snapshot. A valid save swaps the glyph immediately, without reopening the popup.
+Heavy and fixture-only font profiles provide both forms. Write the key only
+after this version loads, and remove it before rollback to an older parser.
 
 `appearance.trayBacking` accepts `"tile"` (default) or `"well"`, case-sensitive.
 Other values reject the whole document with
@@ -956,8 +973,8 @@ Other values reject the whole document with
 snapshot. The backing changes paint only: tile and well share cell bounds, art,
 attention dots, focus and actions. The well uses an opaque material with one
 station per cell; switching to it unloads tile paint and its contact shadow.
-The staged strip reads its `backing` property; the bar module will bind the setting
-when it lands. Write the key only after this version loads. Before rolling back
+The bar module binds the strip's `backing` live, falling back to tile without a
+settings service. Write the key only after this version loads. Before rolling back
 to a version that lacks the key, remove it from settings.json too.
 
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the

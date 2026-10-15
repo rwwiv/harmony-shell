@@ -20,10 +20,10 @@ class PopupAnimationTests(unittest.TestCase):
         self.run_fixture("PopupFocusFixture.qml", "FOCUS_RESULTS 4 0 0")
 
     def test_offscreen_popup_lifecycle(self):
-        self.run_fixture("PopupAnimationFixture.qml", "POPUP_RESULTS 20 0 0")
+        self.run_fixture("PopupAnimationFixture.qml", "POPUP_RESULTS 21 0 0")
 
     def test_tray_dropdown_ownership_mask_and_connectivity_children(self):
-        self.run_fixture("TrayPopupFixture.qml", "TRAY_POPUP_RESULTS 14 0 0")
+        self.run_fixture("TrayPopupFixture.qml", "TRAY_POPUP_RESULTS 15 0 0")
 
     def test_native_window_popup_raster(self):
         self.run_fixture(
@@ -31,7 +31,7 @@ class PopupAnimationTests(unittest.TestCase):
         )
 
     def test_production_motion_propagation_and_action_surface_cleanup(self):
-        self.run_fixture("MotionPropagationFixture.qml", "MOTION_RESULTS 6 0 0")
+        self.run_fixture("MotionPropagationFixture.qml", "MOTION_RESULTS 7 0 0")
 
     def run_fixture(self, fixture, expected, native=False):
         with tempfile.TemporaryDirectory(
@@ -42,6 +42,7 @@ class PopupAnimationTests(unittest.TestCase):
             for name in ("PopupCoordinator.qml", "PopupPlacement.js"):
                 shutil.copy2(PANEL / name, root / name)
             if fixture in (
+                "PopupAnimationFixture.qml",
                 "TrayPopupFixture.qml",
                 "MotionPropagationFixture.qml",
                 "SessionFocusFixture.qml",

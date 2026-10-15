@@ -48,6 +48,21 @@ Rectangle {
     TestCase {
         name: "AudioIcons"
         when: windowShown
+        function test_tray_codepoints_cover_every_profile() {
+            const codes = {
+                waybar: [0xf09fe, 0xf0766],
+                material: [0xf09fe, 0xf0766],
+                fontawesome: [0xf09fe, 0xf10c],
+                tabler: [0xeb2d, 0xea6b],
+                symbols: [0xe53b, 0xef4a]
+            };
+            for (const profile of Object.keys(codes)) {
+                compare(AudioIcons.utility("layers", profile), String.fromCodePoint(codes[profile][0]));
+                compare(AudioIcons.utility("circle", profile), String.fromCodePoint(codes[profile][1]));
+                verify(AudioIcons.utility("layers", profile).length > 0);
+                verify(AudioIcons.utility("circle", profile).length > 0);
+            }
+        }
         function test_search_codepoints_cover_every_profile() {
             for (const profile of ["waybar", "material"])
                 compare(AudioIcons.utility("search", profile), String.fromCodePoint(0xf0349));

@@ -65,6 +65,17 @@ TestCase {
         }
     }
     Component {
+        id: trayModuleComponent
+        TrayModuleButton {
+            centerPitch: 38
+            items: [
+                {
+                    id: "fixture"
+                }
+            ]
+        }
+    }
+    Component {
         id: trayComponent
         TrayButton {}
     }
@@ -105,6 +116,10 @@ TestCase {
             {
                 tag: "launcher",
                 component: launcherComponent
+            },
+            {
+                tag: "tray-module",
+                component: trayModuleComponent
             }
         ];
     }
@@ -126,7 +141,7 @@ TestCase {
         mouseClick(button, button.width / 2, button.height / 2, Qt.MiddleButton);
         compare(primary.count, 4);
         mouseClick(button, button.width / 2, button.height / 2, Qt.RightButton);
-        compare(primary.count, 4, "Secondary action never opens popup");
+        compare(primary.count, data.tag === "tray-module" ? 5 : 4, "Only Tray maps secondary to its primary toggle");
         compare(audio.mutes, data.tag === "audio" ? 1 : 0);
         const beforeAccessible = primary.count;
         button.Accessible.pressAction();

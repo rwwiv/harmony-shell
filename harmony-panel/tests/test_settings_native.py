@@ -40,6 +40,12 @@ Scope {
         onIdleToggleRequested: root.symbolActions++
     }
     Loader { id: symbolMenu; visible: false; sourceComponent: symbolButton.menuComponent }
+    Panel.TrayModuleButton {
+        id: trayButton
+        visible: false
+        centerPitch: 38
+        trayGlyph: settings.snapshot.appearance.trayGlyph
+    }
     function named(item, name) {
         if (item.objectName === name) return item;
         for (const child of item.children || []) {
@@ -112,6 +118,7 @@ Scope {
             output.setText(JSON.stringify({
                 identity: root.identity, ticks: ++root.ticks,
                 snapshot: settings.snapshot, error: settings.errorText,
+                trayGlyph: trayButton.trayGlyph,
                 corners: {command: command.background.radius, osd: osd.radius},
                 osdHeight: osd.height,
                 symbols: {bar: named(symbolButton, "harmonySymbolIcon").symbol,
@@ -197,7 +204,7 @@ class SettingsNativeTests(unittest.TestCase):
                 checks = 0
                 default_appearance = None
 
-                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False, tray_backing="tile"):
+                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False, tray_backing="tile", tray_glyph="layers"):
                     nonlocal identity, previous_tick, checks, default_appearance
                     expected = {
                         "dictation": {"enabled": dictation},
@@ -213,7 +220,7 @@ class SettingsNativeTests(unittest.TestCase):
                             result = json.loads(output.read_text())
                             if default_appearance is None:
                                 default_appearance = result["snapshot"]["appearance"]
-                            expected["appearance"] = {"popup": popup or default_appearance["popup"], "roundedCorners": rounded, "heavy": symbol == "dela", "trayBacking": tray_backing}
+                            expected["appearance"] = {"popup": popup or default_appearance["popup"], "roundedCorners": rounded, "heavy": symbol == "dela", "trayBacking": tray_backing, "trayGlyph": tray_glyph}
                         except (FileNotFoundError, json.JSONDecodeError):
                             pass
                         if (
@@ -243,6 +250,7 @@ class SettingsNativeTests(unittest.TestCase):
                         identity = result["identity"]
                     self.assertEqual(result["identity"], identity, logs)
                     self.assertTrue(result["stable"], logs)
+                    self.assertEqual(result["trayGlyph"], tray_glyph, logs)
                     self.assertEqual(result["symbols"], {"bar": symbol, "header": symbol, "width": 38, "height": 28, "actions": 0}, logs)
                     self.assertEqual(result["corners"], {"command": 4 if rounded else 0, "osd": result["osdHeight"] / 2}, logs)
                     palette = expected["appearance"]["popup"]
@@ -470,6 +478,18 @@ class SettingsNativeTests(unittest.TestCase):
                     settings.unlink()
                     expect(defaults, "read failed", tray_backing="well")
                     replacement.write_text('{"appearance":{}}')
+                    replacement.replace(settings)
+                    expect(defaults)
+                    for glyph in ("circle", "layers", "circle"):
+                        replacement.write_text(json.dumps({"appearance": {"trayGlyph": glyph}}))
+                        replacement.replace(settings)
+                        expect(defaults, tray_glyph=glyph)
+                    for invalid in ("ring", "Layers", "", 1, None, True, [], {}):
+                        settings.write_text(json.dumps({"panel": {"edgeInset": 42}, "appearance": {"trayGlyph": invalid}}))
+                        expect(defaults, "$.appearance.trayGlyph: expected layers or circle", tray_glyph="circle")
+                    settings.unlink()
+                    expect(defaults, "read failed", tray_glyph="circle")
+                    replacement.write_text('{}')
                     replacement.replace(settings)
                     expect(defaults)
                     print(

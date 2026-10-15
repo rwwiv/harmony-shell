@@ -150,7 +150,7 @@ latest intent owns shown state. Only your own changes and failure rollback blend
 including mid-blend retargeting; observation flips jump. Keep awake stays the
 native no-confirmation case, and the DND corner dot keeps confirmed state.
 
-Tray art stays 20px in the rollback grid. The future popover's shared
+Tray art stays 20px in the retained Controls grid. The tray popover's shared
 `trayArtSize` token is 16px; menu icons keep TrayItemIcon's implicit 12px size.
 TrayItemIcon requests its logical image size, leaving provider DPR scaling to
 Qt, with PreserveAspectFit, smooth sampling and mipmaps for the final GPU scale.
@@ -162,7 +162,7 @@ except the last departure always empties it. The legacy grid stays unfrozen and
 still closes its child menu on inventory changes. New text helpers preserve app
 text verbatim, prefer tooltipTitle over title/id, and keep attention wording once.
 
-The staged TrayStrip uses one right-to-left grid: 16px unfiltered art over a 24px
+TrayStrip uses one right-to-left grid: 16px unfiltered art over a 24px
 lit tile in each 32px cell, with 4px frame padding and at most eight columns.
 The OSD-material frame paints a radius-16 squircle at every size, with an inset
 1px edge and no frame shadow. Its Rectangle retains geometry/input but no paint.
@@ -175,7 +175,18 @@ Slots freeze under pointer use or an open menu; last departure always empties.
 Rows beyond nine share one capped scroll region, fade and indicator. App menus
 are headerless in all hosts, including the retained Controls grid. Shared tooltip
 extensions add literal description/failure lines, host-column clamping and warm
-grid handoff without changing ordinary tooltip defaults. No strip opens yet.
+grid handoff without changing ordinary tooltip defaults.
+Deferred member/tooltip layout uses owned zero-delay timers, so switching modules
+discards pending work with the strip rather than calling into a retired Loader context.
+
+TrayModuleButton occupies the leading 38px bar slot, before Launcher and 和, with
+the shared 28px hit height, foreground shadow and no fill or open-state paint.
+It is present only with registered apps and reads no layout key. Its name is
+"Tray" and its accessible-only hint counts apps. Click and right-click toggle
+the right-aligned popover; hover does not. Last departure cancels mapping even
+during exit. Controls retains its grid for this intermediate revision.
+`appearance.trayGlyph` selects layers or circle (default layers) with immediate
+live switching, using shared CustomIcon paths, heavy contours or font glyphs.
 
 `appearance.trayBacking` validates tile/well only, defaulting to tile. The well
 paints opaque osdSolid at the frame's 4px inset with a radius-12 squircle and an
@@ -184,7 +195,7 @@ at (4, 4) has radius 8, no rest paint except a missing-art edge, a high-chip hov
 edge and chip fill while pressed. Menu-open holds hover; the neutral keyboard
 ring follows the station outline. Translucent station tokens composite over the
 well without Qt.tint. Live backing changes preserve cells/focus and unload tile
-paint; the bar module's binding remains a later step.
+paint; PanelInstance binds the setting live, defaulting to tile without settings.
 
 Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
@@ -310,7 +321,7 @@ retain their existing families. See the central decision
 `20261006-align-header-icons-by-fixed-family-bounds.md`.
 Workspace selection retains its configurable default 80ms fade and disclosure
 interiors their 180ms InOutCubic height/opacity expansion. The unused legacy `TrayButton`
-retains its 200ms reveal; production tray icons live in the Controls grid.
+retains its 200ms reveal; production tray icons live in TrayStrip and the retained Controls grid.
 Bluetooth off/blocked uses a 1.5px 45° slash with about 1px of
 transparent clearance cut into the rune on each side, never a background-colored mask.
 Muted audio uses a centered square backdrop sized to

@@ -36,6 +36,22 @@ TestCase {
         }
     }
     Component {
+        id: controlsComponent
+        ControlsMenu {}
+    }
+    Component {
+        id: trayComponent
+        TrayStrip {
+            items: [
+                {
+                    id: "fixture",
+                    icon: "",
+                    status: 0
+                }
+            ]
+        }
+    }
+    Component {
         id: fixtureComponent
         Item {
             id: fixture
@@ -161,6 +177,25 @@ TestCase {
         compare(f.child.presentationOpacity, 1);
         f.popup.open();
         compare(f.popup.presentationOpacity, 1);
+    }
+    function test_module_switch_rebinds_content_and_frame_variant_before_the_fade() {
+        const f = fixture();
+        f.popup.contentComponent = controlsComponent;
+        f.popup.open();
+        tryCompare(f.popup, "presentationOpacity", 1);
+        compare(f.popup.mask.item.variant, "popup");
+        for (const component of [trayComponent, controlsComponent]) {
+            f.popup.contentComponent = component;
+            f.popup.open();
+            const tray = component === trayComponent;
+            compare(f.popup.mask.item.variant, tray ? "osd" : "popup");
+            verify(tray ? f.popup.menu instanceof TrayStrip : f.popup.menu instanceof ControlsMenu);
+            compare(f.popup.loadedContent, f.popup.menu);
+            compare(f.popup.presentationOpacity, 0);
+            verify(f.popup.mappedFrameSubmitted);
+            tryVerify(() => f.popup.presentationOpacity > 0 && f.popup.presentationOpacity < 1);
+            tryCompare(f.popup, "presentationOpacity", 1);
+        }
     }
     function test_paint_motion_preserves_input_geometry_data() {
         return [

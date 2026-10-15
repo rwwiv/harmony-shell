@@ -70,6 +70,8 @@ function utility(name, profile) {
         left: 0xf0141,
         right: 0xf0142,
         check: 0xf012c,
+        layers: 0xf09fe,
+        circle: 0xf0766,
         search: 0xf0349
     };
     const awesome = {
@@ -78,6 +80,8 @@ function utility(name, profile) {
         left: 0xf053,
         right: 0xf054,
         check: 0xf00c,
+        layers: 0xf09fe,
+        circle: 0xf10c,
         search: 0xf002
     };
     const tabler = {
@@ -86,6 +90,8 @@ function utility(name, profile) {
         left: 0xea60,
         right: 0xea61,
         check: 0xea5e,
+        layers: 0xeb2d,
+        circle: 0xea6b,
         search: 0xeb1c
     };
     const symbols = {
@@ -94,6 +100,8 @@ function utility(name, profile) {
         left: 0xe314,
         right: 0xe315,
         check: 0xe668,
+        layers: 0xe53b,
+        circle: 0xef4a,
         search: 0xe8b6
     };
     const code = (profile === "tabler" ? tabler : profile === "symbols" ? symbols : profile === "fontawesome" ? awesome : material)[name];

@@ -36,7 +36,7 @@ Scope {
     QtObject {
         id: serviceData
         property var settings: ({snapshot: {panel: {launcherButton: false}}})
-        property var trayItems: [{id: "fixture", title: "Fixture", icon: "", status: 0}]
+        property var trayItems: []
         property var clock: ({date: new Date(2026, 8, 30, 12, 34)})
         property var dndState: ({enabled: true, actionBusy: false, errorText: ""})
         property var idleState: ({enabled: false, actionBusy: false, errorText: ""})
@@ -85,10 +85,9 @@ Scope {
         interval: 50; running: true
         onTriggered: {
             const row = named(canvas, "panelRightContent").item;
-            const names = ["panelLauncher", "panelControls", "vpn", "bluetooth", "network", "microphone", "speaker", "battery"];
-            row.children.forEach((child, i) => child.objectName = names[i]);
+            const names = ["panelTray", "panelLauncher", "panelControls", "vpn", "bluetooth", "network", "microphone", "speaker", "battery"];
             const modules = {};
-            row.children.forEach(child => modules[child.objectName] = child);
+            names.forEach(name => modules[name] = named(row, name));
             SETUP
         }
     }
@@ -224,6 +223,26 @@ def ink(image, start, end):
 
 
 class BarSpacingTests(unittest.TestCase):
+    def test_tray_presence_preserves_every_other_position_in_both_layouts(self):
+        for study in (True, False):
+            for launcher in (True, False):
+                setup = (f'root.desktopStudyEnabled = {str(study).lower()}; '
+                         'serviceData.settings = {snapshot: {panel: {launcherButton: '
+                         + str(launcher).lower() + '}}}; ')
+                with self.subTest(study=study, launcher=launcher):
+                    off, _ = self.render(setup, width=1536)
+                    on, _ = self.render(setup + 'services.trayItems = [{id: "fixture", status: 0}];', width=1536)
+                    self.assertEqual(on["modules"][1:], off["modules"])
+                    tray, following = on["modules"][:2]
+                    self.assertEqual(tray["name"], "panelTray")
+                    self.assertEqual(tray["width"], 38)
+                    self.assertEqual(tray["height"], 28)
+                    self.assertEqual(following["x"] + following["iconCenterX"] - tray["x"] - tray["iconCenterX"], 38)
+                    self.assertEqual(on["corner"], off["corner"])
+                    self.assertEqual(on["clock"], off["clock"])
+                    self.assertTrue(on["clock"]["visible"])
+                    self.assertGreaterEqual(tray["x"] - on["clock"]["x"] - on["clock"]["width"], 8)
+
     def test_launcher_opt_in_preserves_existing_positions_and_clock_clearance(self):
         off, _ = self.render(width=1536)
         on, _ = self.render(

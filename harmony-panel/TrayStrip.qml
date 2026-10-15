@@ -131,7 +131,7 @@ Controls.Control {
         for (let i = 0; i < apps.count; ++i)
             members.push(apps.itemAt(i));
         group.members = members;
-        Qt.callLater(refreshTooltips);
+        tooltipRefresh.restart();
     }
     function refreshTooltips() {
         for (let i = 0; i < apps.count; ++i)
@@ -222,7 +222,7 @@ Controls.Control {
         }
     }
     onItemsChanged: syncItems()
-    onWidthChanged: Qt.callLater(refreshTooltips)
+    onWidthChanged: tooltipRefresh.restart()
     onSelectedItemChanged: if (!selectedItem && menuOpen)
         closeDropdown()
     onFrozenChanged: {
@@ -230,6 +230,17 @@ Controls.Control {
             syncItems();
     }
     Component.onCompleted: syncItems()
+    // Owned timers drop deferred layout work when a module switch destroys us.
+    Timer {
+        id: tooltipRefresh
+        interval: 0
+        onTriggered: root.refreshTooltips()
+    }
+    Timer {
+        id: memberRefresh
+        interval: 0
+        onTriggered: root.refreshMembers()
+    }
     HoverHandler {
         id: hover
         margin: Style.scrollEdgeFadeSize
@@ -319,8 +330,8 @@ Controls.Control {
                 Repeater {
                     id: apps
                     model: appRows
-                    onItemAdded: Qt.callLater(root.refreshMembers)
-                    onItemRemoved: Qt.callLater(root.refreshMembers)
+                    onItemAdded: memberRefresh.restart()
+                    onItemRemoved: memberRefresh.restart()
                     TrayCell {
                         id: cell
                         required property int index

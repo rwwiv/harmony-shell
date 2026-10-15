@@ -6,7 +6,7 @@ function defaults() {
     return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, studyLayout: true, launcherButton: false}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayBacking: "tile", popup: Palette.defaults()})});
+    }), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", popup: Palette.defaults()})});
 }
 
 function keys(value, allowed, field) {
@@ -65,7 +65,7 @@ function parse(text) {
     const studyLayout = has(panel, "studyLayout") ? panel.studyLayout : fallback.panel.studyLayout;
     const launcherButton = has(panel, "launcherButton") ? panel.launcherButton : fallback.panel.launcherButton;
     const appearance = has(value, "appearance") ? value.appearance : {};
-    error = keys(appearance, ["roundedCorners", "heavy", "harmonySymbol", "trayBacking", "popup"], "$.appearance");
+    error = keys(appearance, ["roundedCorners", "heavy", "harmonySymbol", "trayGlyph", "trayBacking", "popup"], "$.appearance");
     if (error)
         return {error: error};
     if (has(appearance, "roundedCorners") && typeof appearance.roundedCorners !== "boolean")
@@ -76,6 +76,9 @@ function parse(text) {
     if (has(appearance, "trayBacking") && !["tile", "well"].includes(appearance.trayBacking))
         return {error: "$.appearance.trayBacking: expected tile or well"};
     const trayBacking = has(appearance, "trayBacking") ? appearance.trayBacking : fallback.appearance.trayBacking;
+    if (has(appearance, "trayGlyph") && !["layers", "circle"].includes(appearance.trayGlyph))
+        return {error: "$.appearance.trayGlyph: expected layers or circle"};
+    const trayGlyph = has(appearance, "trayGlyph") ? appearance.trayGlyph : fallback.appearance.trayGlyph;
     if (has(appearance, "heavy") && typeof appearance.heavy !== "boolean")
         return {error: "$.appearance.heavy: expected boolean"};
     // Accept the former selector at the input boundary, never in snapshots.
@@ -111,5 +114,5 @@ function parse(text) {
     return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, studyLayout: studyLayout, launcherButton: launcherButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayBacking: trayBacking, popup: Object.freeze(palette)})})};
+    }), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, popup: Object.freeze(palette)})})};
 }

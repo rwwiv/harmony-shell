@@ -16,6 +16,8 @@ const badgeRim = "M 2,3 H 20 V 5 H 4 V 13 H 20 V 15 H 2 Z";
 const holdRim = "M 2,3 H 19 V 5 H 4 V 13 H 20 V 15 H 2 Z";
 const terminal = "M 21,6 H 23 V 12 H 21 Z";
 const paths = {
+    "tray-layers": ["M 11,3 L 19,7 L 11,11 L 3,7 Z M 11,5 L 7,7 L 11,9 L 15,7 Z", "M 3,9 L 11,13 L 19,9 V 11 L 11,15 L 3,11 Z", "M 3,13 L 11,17 L 19,13 V 15 L 11,19 L 3,15 Z"],
+    "tray-circle": ["M 3,11 A 8,8 0 1 1 19,11 A 8,8 0 1 1 3,11 Z M 5,11 A 6,6 0 1 1 17,11 A 6,6 0 1 1 5,11 Z"],
     search: ["M 3,9.5 A 6.5,6.5 0 1 1 16,9.5 A 6.5,6.5 0 1 1 3,9.5 Z M 5,9.5 A 4.5,4.5 0 1 1 14,9.5 A 4.5,4.5 0 1 1 5,9.5 Z", "M 14.207,12.793 L 19.307,17.893 L 17.893,19.307 L 12.793,14.207 Z"],
     unknown: [unknown],
     error: ["M 9.5,4 H 12.5 L 12,12 H 10 Z M 9.5,14 H 12.5 V 17 H 9.5 Z"],

@@ -335,6 +335,9 @@ UtilityIcon, CustomIcon, GlyphIcon and AudioIcons.js are self-contained shared
 primitives; panel names are compatibility wrappers. Shared QML/JS imports stay
 inside components so panel and launcher symlinked URLs work equally. Utility
 left/right use the shared round-cap outline paths or the selected font profile.
+CustomIcon also owns the tray's layers and ring paths in the 16px box, at 1.5px
+stroke. AudioIcons.utility maps layers/circle for all font profiles, with Font
+Awesome borrowing Material Design's layers glyph from the same Nerd Font.
 
 - `PopupHeader`: Control API (including inherited `font`), `title`, `subtitle`,
   `titleMonospace` (default false), optional `iconComponent`, read-only `loadedIcon`,

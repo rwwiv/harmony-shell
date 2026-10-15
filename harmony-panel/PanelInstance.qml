@@ -300,6 +300,28 @@ Scope {
                 return Math.min(last.width - last.opticalBounds.x - last.opticalBounds.width, Math.max(0, (last.width - last.height) / 2));
             }
             spacing: 0
+            TrayModuleButton {
+                id: trayButton
+                objectName: "panelTray"
+                animationsEnabled: root.animationsEnabled
+                centerPitch: systemButtons.centerPitch
+                items: root.services.trayItems || []
+                trayGlyph: root.services.settings?.snapshot.appearance?.trayGlyph ?? "layers"
+                backing: root.services.settings?.snapshot.appearance?.trayBacking ?? "tile"
+                menuSourceComponent: Component {
+                    TrayMenuSource {}
+                }
+                anyPopupOpen: root.coordinator.visible
+                popupActive: root.ownsPopup && root.coordinator.current === trayButton && sharedPopup.opened
+                onPopupRequested: root.coordinator.toggle(root, trayButton, "tray", trayButton.closeRequested)
+                onClosePopupRequested: root.coordinator.dismiss(root)
+                onVisibleChanged: {
+                    if (!visible && root.selectedControl === trayButton) {
+                        root.coordinator.dismiss(root);
+                        sharedPopup.cancelMapping();
+                    }
+                }
+            }
             CommandRunner {
                 id: launcherActions
                 operation: "launcher"
@@ -361,6 +383,7 @@ Scope {
             }
             VpnButton {
                 id: vpnButton
+                objectName: "vpn"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 visible: root.desktopStudyEnabled || !controlsButton.connectivityEnabled
@@ -374,6 +397,7 @@ Scope {
             }
             BluetoothButton {
                 id: bluetoothButton
+                objectName: "bluetooth"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 controller: root.services.bluetoothWireless || null
@@ -390,6 +414,7 @@ Scope {
             }
             NetworkButton {
                 id: networkButton
+                objectName: "network"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 controller: root.services.wifiWireless || null
@@ -410,6 +435,7 @@ Scope {
             }
             AudioButton {
                 id: microphoneButton
+                objectName: "microphone"
                 inputLevel: inputLevelMonitor.level
                 inputLevelKnown: inputLevelMonitor.known
                 animationsEnabled: root.animationsEnabled
@@ -426,6 +452,7 @@ Scope {
             }
             AudioButton {
                 id: outputButton
+                objectName: "speaker"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 anyPopupOpen: root.coordinator.visible
@@ -439,6 +466,7 @@ Scope {
             }
             BatteryButton {
                 id: batteryButton
+                objectName: "battery"
                 pointerRightInset: cornerIndicators.recordingVisible && systemButtons.trailingModule === batteryButton ? Math.max(0, x + width - systemButtons.recordingHitStart) : 0
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch

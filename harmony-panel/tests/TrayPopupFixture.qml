@@ -30,6 +30,8 @@ TestCase {
             readonly property alias popup: sharedPopup
             readonly property alias child: connectivityPopup
             readonly property alias app: app
+            readonly property alias bluetooth: bluetoothDetails
+            property bool trayMode: true
             property int dndActions: 0
             QtObject {
                 id: app
@@ -39,6 +41,9 @@ TestCase {
                 property bool hasMenu: true
                 property var menu: ({})
                 property int status: 0
+                property bool onlyMenu: false
+                property int activations: 0
+                function activate() { activations++; }
             }
             FakePanelWindow {
                 id: bar
@@ -50,7 +55,27 @@ TestCase {
                 panelWindow: bar
                 placement: "top"
                 childPopup: connectivityPopup
-                contentComponent: LegacyControlsMenu {
+                contentComponent: fixture.trayMode ? trayContent : controlsContent
+            }
+            Component {
+                id: trayContent
+                TrayStrip {
+                    items: [app]
+                    onActivated: sharedPopup.close()
+                    onEmptied: sharedPopup.cancelMapping()
+                    menuSourceComponent: Component {
+                        Item {
+                            property var menu: null
+                            property var entries: []
+                            property int depth: 0
+                            property string heading: ""
+                        }
+                    }
+                }
+            }
+            Component {
+                id: controlsContent
+                LegacyControlsMenu {
                     dndEnabled: false
                     onDndToggleRequested: fixture.dndActions++
                     trayItems: [app]
@@ -87,13 +112,13 @@ TestCase {
             // PRODUCTION_MENU_CONNECTIONS
         }
     }
-    function fixture() {
-        const f = createTemporaryObject(fixtureComponent, tests);
+    function fixture(controls = false) {
+        const f = createTemporaryObject(fixtureComponent, tests, {trayMode: !controls});
         f.popup.open();
         tryCompare(f.popup, "presentationOpacity", 1);
         return f;
     }
-    function grid(f) { return findChild(f.popup.menu, "controlsTrayGrid"); }
+    function grid(f) { return f.trayMode ? f.popup.menu : findChild(f.popup.menu, "controlsTrayGrid"); }
     function openTray(f) {
         grid(f).openMenu(f.app, true);
         tryCompare(grid(f), "menuOpen", true);
@@ -122,15 +147,17 @@ TestCase {
         compare(Qt.size(f.popup.width, f.popup.height), nativeSize);
     }
     function test_tray_and_connectivity_navigation_keep_root_and_hosts() {
-        const f = fixture();
-        const menu = f.popup.menu;
+        const f = fixture(true);
         const nativeSize = Qt.size(f.popup.width, f.popup.height);
         f.popup.menu.openDetails("vpn");
         verify(f.child.opened);
+        f.trayMode = true;
+        const menu = f.popup.menu;
         openTray(f);
         verify(!f.child.opened);
         compare(f.popup.menu, menu);
-        f.popup.menu.openDetails("bluetooth");
+        grid(f).closeDropdown();
+        f.child.open(f.bluetooth, grid(f).cellAt(0));
         verify(f.child.opened);
         verify(!grid(f).menuOpen);
         compare(f.popup.mask.regions[0].item, null);
@@ -139,15 +166,15 @@ TestCase {
         compare(f.popup.menu, menu);
         compare(Qt.size(f.popup.width, f.popup.height), nativeSize);
     }
-    function test_inventory_change_releases_union_without_closing_controls() {
+    function test_last_departure_releases_union_and_unmaps_without_fade() {
         const f = fixture();
         openTray(f);
-        f.popup.menu.trayItems = [];
+        f.popup.menu.items = [];
         compare(f.popup.mask.regions[0].item, null);
         compare(grid(f).menu.menuSource, null);
-        verify(f.popup.opened);
-        f.popup.cancelMapping();
         verify(!f.popup.visible && !f.child.visible);
+        verify(!f.popup.opened);
+        compare(f.popup.presentationOpacity, 0);
     }
     function test_escape_closes_app_menu_before_control_center() {
         const f = fixture();
@@ -162,7 +189,7 @@ TestCase {
         compare(f.popup.keyboardFocus, WlrKeyboardFocus.None);
     }
     function test_parent_action_closes_child_without_consuming_click() {
-        const f = fixture();
+        const f = fixture(true);
         f.popup.menu.openDetails("vpn");
         tryCompare(f.child, "presentationOpacity", 1);
         const target = findChild(f.popup.menu, "dndToggle");
@@ -176,7 +203,7 @@ TestCase {
         compare(gate.height, 0);
     }
     function test_child_interior_keeps_group_open() {
-        const f = fixture();
+        const f = fixture(true);
         f.popup.menu.openDetails("vpn");
         tryCompare(f.child, "presentationOpacity", 1);
         const target = findChild(f.child.menu, "childAction");
@@ -192,7 +219,7 @@ TestCase {
         ];
     }
     function test_parent_background_closes_child(data) {
-        const f = fixture();
+        const f = fixture(true);
         f.popup.menu.openDetails("bluetooth");
         tryCompare(f.child, "presentationOpacity", 1);
         const frame = f.popup.mask.item;
@@ -202,7 +229,7 @@ TestCase {
         compare(f.dndActions, 0);
     }
     function test_chevron_click_opens_and_switches_child() {
-        const f = fixture();
+        const f = fixture(true);
         for (const tile of ["vpnTile", "bluetoothTile"]) {
             const target = findChild(f.popup.menu, tile).detailsButton;
             mouseClick(target, target.width / 2, target.height / 2);
@@ -212,7 +239,7 @@ TestCase {
         }
     }
     function test_escape_child_first_restores_origin_focus() {
-        const f = fixture();
+        const f = fixture(true);
         f.popup.menu.openDetails("vpn");
         tryCompare(f.child, "presentationOpacity", 1);
         f.child.frame.forceActiveFocus();
@@ -224,7 +251,7 @@ TestCase {
         verify(!f.popup.opened);
     }
     function test_vpn_dropdown_joins_child_mask_and_closes_before_child() {
-        const f = fixture();
+        const f = fixture(true);
         const trigger = findChild(f.popup.menu, "vpnTile").detailsButton;
         f.child.open(vpnMenuComponent, trigger);
         tryCompare(f.child, "presentationOpacity", 1);
@@ -248,7 +275,7 @@ TestCase {
         verify(trigger.activeFocus);
     }
     function test_root_close_releases_vpn_dropdown_before_retained_fade() {
-        const f = fixture();
+        const f = fixture(true);
         f.child.open(vpnMenuComponent, findChild(f.popup.menu, "vpnTile").detailsButton);
         tryCompare(f.child, "presentationOpacity", 1);
         f.child.menu.advanced = true;
@@ -263,5 +290,16 @@ TestCase {
         compare(bounds.width, 0);
         compare(bounds.height, 0);
         compare(f.child.keyboardFocus, WlrKeyboardFocus.None);
+    }
+    function test_activation_closes_strip_but_menu_only_keeps_it_open() {
+        const f = fixture();
+        f.app.onlyMenu = true;
+        grid(f).activate(f.app, true);
+        verify(f.popup.opened && grid(f).menuOpen);
+        compare(f.app.activations, 0);
+        f.app.onlyMenu = false;
+        grid(f).activate(f.app, true);
+        compare(f.app.activations, 1);
+        verify(!f.popup.opened && !grid(f).menuOpen);
     }
 }

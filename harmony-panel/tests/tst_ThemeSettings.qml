@@ -158,6 +158,35 @@ TestCase {
         }
         compare(Settings.parse('{"panel":{"unknown":true}}').error, "$.panel: unknown key (allowed: edgeInset, studyLayout, launcherButton)");
     }
+    function test_tray_glyph_defaults_round_trips_and_rejects_whole_document() {
+        compare(Settings.defaults().appearance.trayGlyph, "layers");
+        compare(Settings.parse("{}").snapshot.appearance.trayGlyph, "layers");
+        for (const glyph of ["layers", "circle"]) {
+            const result = Settings.parse(JSON.stringify({
+                appearance: {
+                    trayGlyph: glyph
+                }
+            }));
+            compare(result.error, undefined);
+            compare(result.snapshot.appearance.trayGlyph, glyph);
+            verify(Object.isFrozen(result.snapshot.appearance));
+            compare(Settings.parse(JSON.stringify(result.snapshot)).snapshot.appearance.trayGlyph, glyph);
+        }
+        for (const glyph of ["", "Layers", "ring", false, 1, null, [],
+            {}
+        ]) {
+            const result = Settings.parse(JSON.stringify({
+                panel: {
+                    edgeInset: 42
+                },
+                appearance: {
+                    trayGlyph: glyph
+                }
+            }));
+            compare(result.error, "$.appearance.trayGlyph: expected layers or circle");
+            compare(result.snapshot, undefined);
+        }
+    }
     function test_tray_backing_defaults_round_trips_and_rejects_whole_document() {
         compare(Settings.defaults().appearance.trayBacking, "tile");
         verify(Object.isFrozen(Settings.defaults().appearance));
