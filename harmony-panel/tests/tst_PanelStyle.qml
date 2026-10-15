@@ -141,7 +141,7 @@ Rectangle {
             }
             session.enabled = true;
             session.down = false;
-            session.fillOpacity = 1;
+            compare(Shared.PopupStyle.buttonFillOpacity, 0.4);
             compare(session.background.color, "#123456");
             Shared.PopupStyle.palette = PopupPalette.defaults();
             compare(session.background.color, Shared.PopupStyle.buttonFill);

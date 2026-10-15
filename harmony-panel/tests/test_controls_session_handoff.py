@@ -27,7 +27,7 @@ def balanced_block(source, start):
 
 def production_request_session():
     source = (PANEL / "shell.qml").read_text()
-    marker = "function requestSession(screen)"
+    marker = "function requestSession(screen, keyboard = false)"
     start = source.index(marker)
     return balanced_block(source, start)
 
@@ -56,7 +56,7 @@ function setScreens(value) { screens = value; }
     def test_controls_handoff_keeps_owner_screen_and_consumes_held_keys(self):
         request_session = production_request_session()
         panel_handoff = production_panel_handoff()
-        self.assertEqual(panel_handoff, "root.services.requestSession(root.screen)")
+        self.assertEqual(panel_handoff, "keyboard => root.services.requestSession(root.screen, keyboard)")
 
         fixture = r'''import QtQuick
 import QtTest
@@ -66,6 +66,7 @@ import "FakeQuickshell.js" as Quickshell
 TestCase {
     id: testCase
     name: "ControlsSessionHandoff"
+    visible: true
     when: windowShown
     width: 420
     height: 520
@@ -83,12 +84,15 @@ TestCase {
         id: sessionHost
         property bool shown: false
         property var screen: null
-        function open(target) {
+        property bool keyboardOpening: false
+        function open(target, keyboard = false) {
             testCase.events.push("open:" + target.name);
             screen = target;
+            keyboardOpening = keyboard;
             shown = true;
             actualSession.forceActiveFocus(Qt.OtherFocusReason);
-            testCase.find(actualSession, "session.lock").forceActiveFocus(Qt.OtherFocusReason);
+            actualSession.keyboardInput = keyboard;
+            testCase.find(actualSession, "session.lock").forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
         }
     }
     QtObject {
@@ -99,7 +103,7 @@ TestCase {
         property int activations: 0
         property var rows: [
             { id: "session.lock", text: "Lock", available: true, confirmation: "" },
-            { id: "session.suspend", text: "Suspend", available: false, confirmation: "" }
+            { id: "session.suspend", text: "Sleep", available: false, confirmation: "" }
         ]
         function refresh() {}
         function activate(id, confirmed) {
@@ -139,7 +143,9 @@ TestCase {
         return null;
     }
     function menuEntry() {
-        return find(nativeButton.menuComponent.createObject(testCase), "sessionEntry");
+        const menu = createTemporaryObject(nativeButton.menuComponent, testCase);
+        verify(waitForRendering(menu));
+        return find(menu, "sessionEntry");
     }
     function resetHandoff() {
         Quickshell.setScreens([ownerScreen, focusedFirstScreen]);
@@ -151,7 +157,7 @@ TestCase {
         actualSession = sessionFactory.createObject(testCase, { controller: controller });
         verify(actualSession);
     }
-    function requestSession(screen) REQUEST_SESSION
+    function requestSession(screen, keyboard = false) REQUEST_SESSION
 
     function test_invalid_screen_warns_and_does_not_open() {
         resetHandoff();
@@ -167,27 +173,52 @@ TestCase {
         keyPress(Qt.Key_Return);
         compare(events, ["dismiss", "open:owner"]);
         compare(sessionHost.screen, ownerScreen);
+        verify(sessionHost.keyboardOpening);
+        verify(find(actualSession, "session.lock").visualFocus);
+        verify(find(find(actualSession, "session.lock"), "popupFocusRing").visible);
         keyRelease(Qt.Key_Return);
         compare(controller.activations, 0);
         actualSession.choose(controller.rows[0]);
         compare(controller.activations, 1);
         actualSession.buttonKey({ key: Qt.Key_Return, isAutoRepeat: true, accepted: false });
         compare(controller.activations, 1);
-        entry.parent.destroy();
     }
 
     function test_space_handoff_release_cannot_activate_session_lock() {
         resetHandoff();
         const entry = menuEntry();
-        entry.forceActiveFocus(Qt.TabFocusReason);
+        entry.forceActiveFocus(Qt.MouseFocusReason);
         keyPress(Qt.Key_Space);
         compare(events, []);
         keyRelease(Qt.Key_Space);
         compare(events, ["dismiss", "open:owner"]);
+        verify(sessionHost.keyboardOpening);
+        verify(find(actualSession, "session.lock").visualFocus);
         compare(controller.activations, 0);
         actualSession.choose(controller.rows[0]);
         compare(controller.activations, 1);
-        entry.parent.destroy();
+    }
+
+    function test_pointer_handoff_clears_keyboard_modality_and_opens_owner_screen() {
+        resetHandoff();
+        const entry = menuEntry();
+        entry.forceActiveFocus(Qt.TabFocusReason);
+        mouseClick(entry);
+        compare(events, ["dismiss", "open:owner"]);
+        compare(sessionHost.screen, ownerScreen);
+        verify(!sessionHost.keyboardOpening);
+        const first = find(actualSession, "session.lock");
+        verify(first.activeFocus);
+        verify(!first.visualFocus);
+        verify(!find(first, "popupFocusRing").visible);
+        compare(controller.activations, 0);
+        resetHandoff();
+        entry.forceActiveFocus(Qt.MouseFocusReason);
+        keyClick(Qt.Key_Return);
+        compare(events, ["dismiss", "open:owner"]);
+        verify(sessionHost.keyboardOpening);
+        verify(find(actualSession, "session.lock").visualFocus);
+        compare(controller.activations, 0);
     }
 }
 '''.replace("REQUEST_SESSION", request_session).replace("PANEL_HANDOFF", panel_handoff)
@@ -215,7 +246,7 @@ TestCase {
             output = result.stdout + result.stderr
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("Session handoff skipped, screen unavailable", output)
-            self.assertRegex(output, r"Totals: \d+ passed, 0 failed")
+            self.assertIn("Totals: 6 passed, 0 failed", output)
             self.assertNotRegex(output, r"(?:RuntimeError|TypeError|ReferenceError|Cannot assign|is not a function)")
 
 

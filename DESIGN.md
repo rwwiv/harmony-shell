@@ -125,44 +125,23 @@ Zenbones Walker palette; automatic theme switching remains deferred rather than
 adding startup I/O for styling. The panel's native hosts stay fixed through
 content changes, and their existing no-animation compositor rule remains enabled.
 
-### Session actions: approved composition
+### Session actions
 
-Superseded by the Session example in the
-[Harmony design language](harmony-panel/DESIGN_LANGUAGE.md#worked-examples); kept
-as history. Its Lock and Log out group no longer matches the code.
+The [Harmony design language](harmony-panel/DESIGN_LANGUAGE.md#worked-examples)
+owns Session's composition. The headerless opaque 360px card has 20px margins
+and one full-width column of ordinary Direct commands: Lock, Sleep, a
+full-column divider, Log out, Restart, Shut down. Commands are 40px tall with
+8px peer gaps and 16px on either side of the divider. Shared outlined glyphs
+sit at inset 12 in a 24px lane; labels are leading-aligned at x 36.
 
-The Session popup establishes a pattern for a short set of related commands,
-not a replacement for every list, disclosure, or toggle in the desktop.
-
-- **Choose the actions before arranging them.** Remove unused entries rather
-  than retaining them for symmetry. Screensaver was removed; Lock remains a
-  useful alternative to its shortcut. The remaining actions have equal visual
-  weight because none warrants primary emphasis.
-- **Group by purpose, not equal counts.** Lock and Log out concern the session;
-  Sleep, Restart and Shut down concern the machine. Two and three entries are
-  intentional. Neither group needs a title or an extra enclosing card.
-- **Keep individual actions visibly actionable.** Each command has its own
-  square, warm filled button and quiet edge. Bare labels at these dimensions
-  felt disconnected; continuous filled groups did not provide the desired
-  separation between actions. These findings apply to this composition, not
-  to compact native menus in general.
-- **Use spacing to express hierarchy.** Separate the header from its actions
-  and leave more room between groups than between related buttons. Keep the
-  divider quiet and inset, and let wrapped text grow the action height.
-  Increasing section separation must not spread every row farther apart.
-- **Keep labels short and literal.** Use Lock, Log out, Sleep, Restart and
-  Shut down. Omit redundant "computer" suffixes and confirmation ellipses in
-  this dedicated menu. Confirmation behavior remains unchanged; wording is
-  not a substitute for safeguards.
-- **Separate material from content.** The outer surface provides a stable
-  reading background; button fills identify hit areas. Apply alpha to these
-  backgrounds, never to text or icon parents. Keep hover, pressed and keyboard
-  focus distinguishable without changing geometry. Reserve accent or inverse
-  treatments for meaning, not decoration.
-
-Preserve the existing system-font typography and keep the subtitle secondary.
-The warm palette, fine edges and translucency support this hierarchy; opacity
-adjustments alone did not resolve problems caused by spacing or composition.
+The rest card's centred top edge anchors confirmations and downward-growing
+failure lines. Confirmations retain the rest input rectangle, focus Cancel,
+and show the wrapping question above equal neutral-filled Cancel and verb,
+with no consequence line. If the verb cannot clear every old confirmable
+trigger, one platform double-click interval guards both commands. Navigation
+roves through the column, including Blocked peers; only keyboard input shows
+the focus ring. Pending commands retain full paint while their peers refuse
+presses immediately, dimming only with the delayed progressive verb.
 
 ### Command labels
 

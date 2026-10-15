@@ -31,7 +31,7 @@ Controls.Control {
     signal dndToggleRequested
     signal idleToggleRequested
     signal captureRequested(string mode)
-    signal sessionRequested
+    signal sessionRequested(bool keyboard)
     signal reminderRequested
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
@@ -283,9 +283,8 @@ Controls.Control {
                     kind: "power"
                     color: session.textColor
                 }
-                onClicked: {
-                    root.sessionRequested();
-                }
+                onKeyboardActivated: session.focusReason = Qt.TabFocusReason
+                onClicked: root.sessionRequested(session.visualFocus)
             }
         }
     }

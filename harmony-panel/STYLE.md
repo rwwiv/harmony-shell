@@ -54,7 +54,7 @@ capabilities remain independent of the visual changes.
 - Audio keeps mute unboxed and separates Applications content from its trigger and
   Mixer. Battery puts available remaining-time information with charge/state;
   additional properties retain a purposeful Details disclosure.
-- Session is headerless in its normal view: Lock/Sleep above Log out/Restart/Shut
+- Session is headerless in its normal view: one full-width Direct column, Lock/Sleep above Log out/Restart/Shut
   down. Filled commands, balanced insets and tighter confirmation spacing retain
   Cancel's initial focus and explicit activation safeguards. Its surface stays opaque.
 
@@ -702,33 +702,29 @@ no availability or write-result property. Do not add fake freshness/error states
 or another observer to simulate guarantees it does not expose. See the native
 power-profile decision and limitations in `README.md`.
 
-## Historical Session composition (superseded)
+## Session composition
 
-The following dimensions, title treatment and grouping describe the earlier
-Session build. Current Session is headerless in its normal view, uses equal 20px
-frame margins, and groups Lock/Sleep above Log out/Restart/Shut down. See the
-canonical guide; retain opaque material and confirmation safeguards.
+Session is headerless and opaque, with 20px margins and a 320px column. Its
+SessionActionRow wraps the ordinary Direct PopupCommand, retaining an opaque
+neutral fill independently of shared button opacity. All five commands use
+40px targets, 8px peer gaps, leading-aligned labels at x 36 and shared CustomIcon
+outlines at inset 12. The full-width divider takes 16px on either side. Hover
+and press brighten; keyboard focus uses PopupFocusRing, not an edge substitute.
 
-Session uses an opaque surface with shared palette RGB. Popover
-opacity changes do not affect it; content, edges, and shadows retain their shared
-treatment. OSD independently retains dmenu's 75% opacity.
+The centred rest card is 297px tall. Its top edge stays fixed through a
+confirmation or failure. The input region includes the current card, retained
+rest card during confirmation, and text menu. The question wraps at 18px bold;
+8px below it Cancel and the verb share equal neutral-filled 40px targets. Cancel
+takes focus first, Escape restores the trigger, and there is no consequence
+line. Clearance uses snapshots of all three triggers in scene coordinates; a
+layout that overlaps them guards gestures for the platform double-click
+interval, including across delayed scroll clamping and focus reveal.
 
-Session commands use full-content-width opaque, borderless filled buttons,
-distinct hover and neutral keyboard-focus fills, and darker pressed fill. Keyboard
-focus adds no outline. Button fills stay opaque independently of shared button opacity. Rows retain
-36px minimum hit targets with 8px gaps, grouped as Lock/Log out and
-Sleep/Restart/Shut down with a quiet inset divider. Unavailable
-commands remain visible and disabled. Confirmation Cancel and Confirm use the
-same filled button styling. The 18px bold title uses the shared title token while
-retaining Session's 52px text anchor, 40px artwork fit and 13px optical gap.
-Commands retain regular 15px leading-aligned text and live 4px corners. The 280px
-frame keeps its 248px content column and the shared live popup surface palette.
-Header-to-action spacing retains the original `2 * spacing` (24px); the group divider has
-`2 * compactSpacing` (16px) above and below, for 33px between groups.
-During Session confirmation, the question replaces the title and subtitle as a
-word-wrapped 18px bold heading beside the existing icon. Keep 24px below the header
-content before Cancel, followed by Confirm with the usual 8px gap. There is no
-separate prompt paragraph; Cancel retains initial focus.
+PopupFocusGroup owns the rest column's wrapping Up/Down and Tab navigation.
+Blocked commands remain enabled for focus but refuse activation. The pending
+command keeps full paint, changes its label after `pendingDelay`, and dims its
+peers only when that reason appears. Failure lines grow downward. Capability
+learning and detailed failure reporting remain separate from this presentation.
 
 ## Stable bar envelopes
 

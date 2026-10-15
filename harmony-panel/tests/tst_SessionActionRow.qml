@@ -3,6 +3,7 @@ import QtTest
 import ".."
 import "../components" as Shared
 import "../components/PanelStyle.js" as Style
+import "../components/PopupPalette.js" as Palette
 
 Rectangle {
     width: 360
@@ -14,7 +15,7 @@ Rectangle {
         x: 16
         y: 16
         width: 328
-        text: "Suspend"
+        text: "Sleep"
     }
     TestCase {
         name: "SessionActionRow"
@@ -24,8 +25,17 @@ Rectangle {
             mouseMove(parent, 350, 90);
             button.enabled = true;
             button.focus = false;
-            button.grouped = false;
-            button.fillOpacity = 1;
+            Shared.PopupStyle.palette = Palette.defaults();
+        }
+
+        function cleanup() {
+            Shared.PopupStyle.palette = Palette.defaults();
+        }
+
+        function setFillOpacity(opacity) {
+            const palette = JSON.parse(JSON.stringify(Palette.defaults()));
+            palette.button.opacity = opacity;
+            Shared.PopupStyle.palette = palette;
         }
 
         function test_command_states_preserve_opaque_content() {
@@ -36,7 +46,7 @@ Rectangle {
             compare(button.opacity, 1);
             compare(button.label.opacity, 1);
             compare(button.textColor.a, 1);
-            button.fillOpacity = 0.8;
+            setFillOpacity(0.8);
             mouseMove(button, button.width - 2, button.height / 2);
             tryCompare(button, "hovered", true);
             fuzzyCompare(background.color.a, 1, 0.005);
@@ -77,9 +87,9 @@ Rectangle {
             const background = button.background as Rectangle;
             compare(background.color.a, 1);
             compare(button.label.opacity, 1);
-            button.fillOpacity = 0.86;
+            setFillOpacity(0.86);
             fuzzyCompare(background.color.a, 1, 0.005, "Session fills ignore shared or explicit opacity");
-            button.fillOpacity = 1;
+            setFillOpacity(1);
             const idle = background.color;
             const idleHex = idle.toString();
             verify(contrast(button.textColor, idle) >= 4.5, "normal label contrast");
@@ -94,6 +104,7 @@ Rectangle {
             button.forceActiveFocus(Qt.TabFocusReason);
             verify(button.visualFocus);
             compare(background.border.width, 0, "focus retains borderless fill");
+            verify(findChild(button, "popupFocusRing").visible);
             compare(background.border.color, Qt.tint(background.color, Style.buttonEdge));
             compare(background.color, Shared.PopupStyle.buttonFocus);
             verify(contrast(button.textColor, background.color) >= 4.5, "focus contrast: " + contrast(button.textColor, background.color) + " " + button.textColor + " " + background.color);

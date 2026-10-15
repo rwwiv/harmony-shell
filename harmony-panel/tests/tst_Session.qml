@@ -14,6 +14,7 @@ TestCase {
     width: 400
     height: 600
     property int escapes: 0
+    readonly property var platformHints: Qt.styleHints
     Keys.onEscapePressed: escapes++
     QtObject {
         id: fake
@@ -21,6 +22,8 @@ TestCase {
         property bool checking: false
         property string errorText: ""
         property var calls: []
+        property bool omitSleep: false
+        property bool holdRequests: false
         property int refreshes: 0
         property var context: ({
                 commands: {
@@ -34,7 +37,7 @@ TestCase {
                     suspend: true
                 }
             })
-        readonly property var rows: Catalogue.all().filter(row => row.category === "Session").map(row => Catalogue.describe(row.id, context))
+        readonly property var rows: Catalogue.all().filter(row => row.category === "Session" && (!omitSleep || row.id !== "session.suspend")).map(row => Catalogue.describe(row.id, context))
         function refresh() {
             refreshes++;
         }
@@ -48,6 +51,7 @@ TestCase {
                     confirmed: confirmed
                 }
             ]);
+            busy = holdRequests;
             return true;
         }
     }
@@ -61,6 +65,9 @@ TestCase {
         fake.calls = [];
         fake.busy = false;
         fake.checking = false;
+        fake.errorText = "";
+        fake.omitSleep = false;
+        fake.holdRequests = false;
         escapes = 0;
     }
     function test_open_cancel_and_reopen_never_execute() {
@@ -119,16 +126,16 @@ TestCase {
         compare(findChild(menu, "session.screensaver"), null);
         for (const id of ids) {
             const row = findChild(menu, "session." + id);
-            verify(!row.grouped);
+            compare(row.tier, "direct");
             verify(row.background.color.a > 0);
             compare(row.background.border.width, 0);
             compare(row.parent.parent.color, undefined);
-            const upper = id === "lock" || id === "suspend";
-            fuzzyCompare(row.width, (menu.width - (upper ? 8 : 16)) / (upper ? 2 : 3), 0.01);
-            compare(row.height, upper ? 56 : 60);
+            compare(row.width, menu.width);
+            compare(row.height, Style.popupCommandHeight);
             compare(row.label.font.pixelSize, Style.primarySize);
             verify(!row.label.font.bold);
-            compare(row.label.horizontalAlignment, Text.AlignHCenter);
+            compare(row.label.horizontalAlignment, Text.AlignLeft);
+            compare(row.label.mapToItem(row, 0, 0).x, Style.innerInset + 24);
             compare(row.background.radius, 6 * PopupStyle.cornerScale);
             compare(row.background.width, row.width);
             compare(row.Accessible.name, row.text);
@@ -139,16 +146,18 @@ TestCase {
         const separator = findChild(menu, "sessionGroupSeparator");
         verify(separator.visible);
         compare(separator.height, 1);
-        compare(separator.mapToItem(menu, 0, 0).x - first.mapToItem(menu, 0, 0).x, 12);
-        compare(separator.width, menu.width - 24);
-        compare(separator.mapToItem(menu, 0, separator.height / 2).y, (first.mapToItem(menu, 0, first.height).y + logout.mapToItem(menu, 0, 0).y) / 2);
+        compare(separator.mapToItem(menu, 0, 0).x, 0);
+        compare(separator.width, menu.width);
+        compare(separator.mapToItem(menu, 0, separator.height / 2).y, (sleep.mapToItem(menu, 0, sleep.height).y + logout.mapToItem(menu, 0, 0).y) / 2);
         compare(separator.color, PopupStyle.popupEdge);
         fuzzyCompare(separator.color.a, 0.1, 0.005);
-        compare(sleep.mapToItem(menu, 0, 0).y, first.mapToItem(menu, 0, 0).y);
-        compare(logout.mapToItem(menu, 0, 0).y, shutdown.mapToItem(menu, 0, 0).y);
-        compare(separator.mapToItem(menu, 0, 0).y - first.mapToItem(menu, 0, first.height).y, 16);
+        compare(sleep.mapToItem(menu, 0, 0).y, Style.popupCommandHeight + Style.compactSpacing);
+        compare(logout.mapToItem(menu, 0, 0).y, 121);
+        compare(findChild(menu, "session.restart").mapToItem(menu, 0, 0).y, 169);
+        compare(shutdown.mapToItem(menu, 0, 0).y, 217);
+        compare(separator.mapToItem(menu, 0, 0).y - sleep.mapToItem(menu, 0, sleep.height).y, 16);
         compare(logout.mapToItem(menu, 0, 0).y - separator.mapToItem(menu, 0, separator.height).y, 16);
-        compare(shutdown.mapToItem(menu, 0, shutdown.height).y - first.mapToItem(menu, 0, 0).y, 149);
+        compare(shutdown.mapToItem(menu, 0, shutdown.height).y - first.mapToItem(menu, 0, 0).y, 257);
         mouseMove(first, first.width / 2, first.height / 2);
         tryCompare(first, "hovered", true);
         verify(first.background.color.a > 0);
@@ -156,13 +165,13 @@ TestCase {
         verify(findChild(menu, "session.logout").background.color.a > 0);
         verify(!findChild(menu, "session.logout").hovered);
         const listHeight = menu.implicitHeight;
-        compare(listHeight, 149);
+        compare(listHeight, 257);
         mouseClick(findChild(menu, "session.logout"));
         tryVerify(() => menu.implicitHeight < listHeight);
         verify(!separator.visible);
         for (const name of ["sessionCancel", "sessionConfirm"]) {
             const button = findChild(menu, name);
-            verify(!button.grouped);
+            compare(button.tier, "direct");
             verify(button.background.color.a > 0);
             compare(button.background.border.width, 0);
         }
@@ -189,7 +198,7 @@ TestCase {
         for (const row of fake.rows) {
             const button = findChild(menu, row.id);
             verify(button.visible);
-            verify(!button.enabled);
+            verify(button.enabled && button.blocked && button.refusesPresses);
             button.forceActiveFocus(Qt.TabFocusReason);
             keyClick(Qt.Key_Return);
             mouseClick(button);
@@ -289,7 +298,7 @@ TestCase {
         keyClick(Qt.Key_Space);
         compare(fake.calls.length, 1);
         compare(fake.calls[0].id, "session.restart");
-        verify(fake.calls[0].confirmed);
+        compare(fake.calls[0].confirmed, true);
     }
     function test_destructive_confirm_data() {
         return ["logout", "restart", "shutdown"].map(id => ({
@@ -341,7 +350,7 @@ TestCase {
         const row = fake.rows.find(row => row.id === data.id);
         menu.choose(row, Qt.TabFocusReason);
         if (data.long)
-            menu.confirmation = "Close all applications and restart the computer after saving your work in every open application?";
+            menu.confirmation = "Restart this computer after saving your work?";
         verify(waitForRendering(menu));
         compare(header.text, menu.confirmation);
         compare(header.Accessible.name, menu.confirmation);
@@ -349,7 +358,7 @@ TestCase {
         verify(header.font.bold);
         compare(header.wrapMode, Text.Wrap);
         if (data.long)
-            verify(header.lineCount > 1);
+            compare(header.lineCount, 2);
         else
             compare(header.lineCount, 1);
         const cancel = findChild(menu, "sessionCancel");
@@ -359,10 +368,15 @@ TestCase {
         compare(cancel.y, 0, "No separate prompt above Cancel");
         compare(cancel.width, 156);
         compare(confirm.width, 156);
-        compare(cancel.height, 44);
-        compare(confirm.height, 44);
+        compare(cancel.height, Style.popupCommandHeight);
+        compare(confirm.height, Style.popupCommandHeight);
         compare(confirm.x - cancel.x - cancel.width, 8);
         compare(confirm.text, row.text);
+        const verb = confirm.mapToItem(null, Qt.rect(0, 0, confirm.width, confirm.height));
+        compare(menu.confirmationTriggers.length, 3);
+        for (const trigger of menu.confirmationTriggers)
+            verify(verb.y + verb.height <= trigger.y, "verb clears each trigger in scene coordinates");
+        verify(!menu.confirmationGuarded);
         keyClick(Qt.Key_Escape);
         verify(!header.visible);
         verify(findChild(menu, data.id).visualFocus);
@@ -377,7 +391,7 @@ TestCase {
         keyClick(Qt.Key_Return);
         compare(fake.calls.length, 1);
         compare(fake.calls[0].id, data.id);
-        verify(fake.calls[0].confirmed);
+        compare(fake.calls[0].confirmed, true);
     }
     function test_direct_actions_keyboard_and_busy() {
         const menu = createTemporaryObject(menuComponent, testCase);
@@ -403,7 +417,125 @@ TestCase {
         fake.context = {};
         mouseClick(findChild(menu, "sessionConfirm"));
         compare(fake.calls.length, 0);
-        verify(!findChild(menu, "session.lock").enabled);
+        verify(findChild(menu, "session.lock").blocked);
         fake.context = previous;
+    }
+
+    function test_rest_focus_group_keeps_blocked_peers_and_ignores_cross_axis() {
+        const menu = createTemporaryObject(menuComponent, testCase);
+        const group = findChild(menu, "sessionFocusGroup");
+        compare(group.members, menu.actionButtons());
+        verify(group.onlyStop && group.wrap);
+        compare(group.axis, "vertical");
+        const first = findChild(menu, "session.lock");
+        first.forceActiveFocus(Qt.TabFocusReason);
+        for (const key of [Qt.Key_Left, Qt.Key_Right]) {
+            keyClick(key);
+            verify(first.activeFocus);
+        }
+        fake.checking = true;
+        keyClick(Qt.Key_Down);
+        const sleep = findChild(menu, "session.suspend");
+        verify(sleep.activeFocus && sleep.enabled && sleep.blocked);
+        for (const key of [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter])
+            keyClick(key);
+        mouseClick(sleep);
+        compare(fake.calls.length, 0);
+    }
+
+    function test_pending_data() {
+        return ["lock", "suspend"].map(id => ({tag: id, id: "session." + id}));
+    }
+    function test_pending(data) {
+        const menu = createTemporaryObject(menuComponent, testCase, {animationsEnabled: false});
+        fake.holdRequests = true;
+        const initiator = findChild(menu, data.id);
+        const peer = findChild(menu, data.id === "session.lock" ? "session.suspend" : "session.lock");
+        const normalFill = initiator.background.color;
+        const restHeight = menu.restHeight;
+        mouseClick(initiator);
+        verify(fake.busy);
+        compare(initiator.background.color, normalFill);
+        compare(initiator.label.text, data.id === "session.lock" ? "Lock" : "Sleep");
+        compare(initiator.Accessible.description, "Pending");
+        verify(!peer.blocked && peer.refusesPresses);
+        mouseClick(peer);
+        peer.forceActiveFocus(Qt.TabFocusReason);
+        for (const key of [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter])
+            keyClick(key);
+        compare(fake.calls.length, 1);
+        const verb = data.id === "session.lock" ? "Locking…" : "Going to sleep…";
+        tryCompare(initiator.label, "text", verb, Style.pendingDelay * 3);
+        verify(peer.blocked && peer.enabled);
+        compare(peer.label.color, PopupStyle.disabledText);
+        compare(peer.background.color, PopupStyle.buttonColor(false, false, false, false, 1));
+        compare(peer.Accessible.description, verb);
+        compare(initiator.background.color, normalFill);
+        compare(initiator.label.color, PopupStyle.foreground);
+        compare(menu.restHeight, restHeight);
+        menu.reset();
+        compare(initiator.label.text, verb, "reopen retains the delayed pending state");
+        verify(peer.blocked);
+        fake.busy = false;
+        compare(peer.blocked, false);
+        compare(initiator.label.text, data.id === "session.lock" ? "Lock" : "Sleep");
+        mouseClick(initiator);
+        peer.forceActiveFocus(Qt.TabFocusReason);
+        keyPress(Qt.Key_Space);
+        fake.busy = false;
+        keyRelease(Qt.Key_Space);
+        compare(fake.calls.length, 2, "a pending peer's refused key press cannot run after settlement");
+        wait(Style.pendingDelay + 20);
+        verify(!peer.blocked);
+        compare(initiator.label.text, data.id === "session.lock" ? "Lock" : "Sleep");
+        mouseClick(initiator);
+        mousePress(peer);
+        fake.busy = false;
+        mouseRelease(peer);
+        compare(fake.calls.length, 3, "a pending peer's refused pointer press cannot run after settlement");
+    }
+
+    function test_omitted_sleep_guard_holds_the_entire_gesture_data() {
+        const cases = [];
+        for (const name of ["sessionCancel", "sessionConfirm"])
+            for (const input of ["pointer", "space"])
+                cases.push({tag: name + "-" + input, name: name, input: input});
+        return cases;
+    }
+    function test_omitted_sleep_guard_holds_the_entire_gesture(data) {
+        fake.omitSleep = true;
+        const menu = createTemporaryObject(menuComponent, testCase, {animationsEnabled: false});
+        compare(menu.restHeight, 209);
+        menu.choose(fake.rows.find(row => row.id === "session.restart"));
+        verify(waitForRendering(menu));
+        verify(!menu.confirmationGuarded, "one-line question clears the omitted-Sleep layout");
+        menu.cancel();
+        const longRow = Object.assign({}, fake.rows.find(row => row.id === "session.restart"), {confirmation: "Restart this computer after saving your work?"});
+        menu.choose(longRow);
+        verify(waitForRendering(menu));
+        compare(findChild(menu, "sessionHeader").lineCount, 2);
+        verify(menu.confirmationGuarded);
+        const target = findChild(menu, data.name);
+        target.forceActiveFocus(Qt.TabFocusReason);
+        if (data.input === "pointer") {
+            mouseDoubleClickSequence(target, target.width / 2, target.height / 2, Qt.LeftButton, Qt.NoModifier, 1);
+            compare(fake.calls.length, 0);
+            compare(menu.pendingId, "session.restart");
+        }
+        if (data.input === "pointer")
+            mousePress(target);
+        else
+            keyPress(Qt.Key_Space);
+        wait(platformHints.mouseDoubleClickInterval + 30);
+        verify(!menu.confirmationGuarded);
+        if (data.input === "pointer")
+            mouseRelease(target);
+        else
+            keyRelease(Qt.Key_Space);
+        compare(menu.pendingId, "session.restart", "a guarded press cannot complete after expiry");
+        compare(fake.calls.length, 0);
+        target.clicked();
+        compare(menu.pendingId, "");
+        compare(fake.calls.length, data.name === "sessionConfirm" ? 1 : 0);
     }
 }

@@ -10,7 +10,7 @@ Rectangle {
     id: preview
     required property string settingsJson
     width: 752
-    height: 240
+    height: 360
     color: "#292929"
     Component.onCompleted: {
         const parsed = Settings.parse(settingsJson);

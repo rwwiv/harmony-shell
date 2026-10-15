@@ -244,7 +244,7 @@ on the bar's glyphs (`pending: C5.13`).
   left for the next bar pass; a connected Wi-Fi with no strength reading keeps
   the full ripple, and the popup's details say "Signal Unknown".
 
-### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.7a, C4.17b, C5.4`
+### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.17b, C5.4`
 
 - *Rule:*
   - When an action needs confirming, confirm it at the scope of its
@@ -267,8 +267,8 @@ on the bar's glyphs (`pending: C5.13`).
   (rule 9).
 - *Example:* Session's confirmation keeps the rest card's top edge and shrinks
   toward it, and its [Cancel][verb] pair sits above Log out, the first
-  confirmable trigger. Today the card re-centres and Confirm covers the top of
-  Shut down.
+  confirmable trigger. Constrained or scrolled layouts that cannot preserve
+  clearance take the platform double-click guard instead.
 - *Counterexample:* dismissing a live notification card asks nothing, because
   nothing is lost: the entry stays in the notification list.
 
@@ -768,7 +768,7 @@ invent guarantees the API does not give.
 - *Counterexample:* " · Offline" on every Calendar day heading restates the
   header's status, so it goes.
 
-### 8. Feedback never moves the next target `partial: C4.2l, C4.7a, C4.12a, C4.17b`
+### 8. Feedback never moves the next target `partial: C4.2l, C4.12a, C4.17b`
 
 - *Rule:*
   - A control reserves its widest state label.
@@ -1939,7 +1939,7 @@ trailing end. Only the commit is pending; success closes the surface, and an
 unconfirmed result keeps the draft with "Reminder not confirmed. Use Show
 reminders to check before retrying."
 
-**Session** `partial: C4.7a, C4.7b, C4.8`. Headerless, opaque, centred, 20px
+**Session** `partial: C4.7b, C4.8`. Headerless, opaque, centred at rest, 20px
 margins. One column of ordinary Direct commands at full width: Lock, Sleep, a
 divider spanning the column, Log out, Restart, Shut down, with outlined glyphs
 in one column and leading-aligned labels. The commands are one focus group, and

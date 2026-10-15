@@ -200,8 +200,8 @@ TestCase {
             compare(command.background.effectiveBlurMax, 2);
             compare(session.background.radius, rounded ? Style.popupPrimaryRadius : 0);
             compare(sessionFrame.menu.background.radius, rounded ? Style.popupPrimaryRadius : 0);
-            compare(session.fillOpacity, 1);
-            compare(session.borderWidth, 0);
+            compare(session.background.color.a, 1);
+            compare(session.background.border.width, 0);
             compare(sessionFrame.color, sessionColor);
             items.forEach((item, i) => compare(bounds(item), geometry[i]));
             compare(toggle.value, true);

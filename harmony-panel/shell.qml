@@ -73,13 +73,13 @@ Scope {
         captureHost.open(screen, mode);
         return true;
     }
-    function requestSession(screen) {
+    function requestSession(screen, keyboard = false) {
         if (!Quickshell.screens.includes(screen)) {
             console.warn("harmony-panel: Session handoff skipped, screen unavailable", screen ? screen.name : "");
             return false;
         }
         popovers.dismiss();
-        sessionHost.open(screen);
+        sessionHost.open(screen, keyboard);
         return true;
     }
     function requestReminder(screen) {

@@ -41,7 +41,7 @@ Rectangle {
         when: windowShown
 
         function test_shared_stroke_box_and_paths_data() {
-            return ["microphone", "unknown", "up", "down", "left", "right", "check", "search", "power"].map(kind => ({tag: kind, kind: kind}));
+            return ["microphone", "unknown", "up", "down", "left", "right", "check", "search", "power", "lock", "sleep", "logout", "restart"].map(kind => ({tag: kind, kind: kind}));
         }
 
         function test_shared_stroke_box_and_paths(data) {
@@ -52,6 +52,8 @@ Rectangle {
             const path = findChild(icon, "customIconStroke");
             compare(icon.strokeWidth, expectedWeight);
             compare(path.strokeWidth, expectedWeight);
+            compare(path.fillColor, Qt.color("transparent"));
+            verify(path.pathElements[0].path.length > 0);
             compare(icon.box, expectedBox);
             compare(shape.width, expectedBox);
             compare(shape.height, expectedBox);
@@ -75,9 +77,14 @@ Rectangle {
             const path = findChild(power, "customIconStroke");
             compare(path.pathElements[0].path, "M8 1 V8 M4 3 A6 6 0 1 0 12 3");
             compare(path.pathElements[0].path, findChild(icon, "customIconStroke").pathElements[0].path);
-            for (const action of ["session.lock", "session.suspend", "session.logout", "session.restart"]){
+            for (const action of ["session.lock", "session.suspend", "session.logout", "session.restart"]) {
                 row.actionId = action;
-                verify(!power.visible, action + " keeps its own existing glyph");
+                verify(power.visible, action + " uses the same CustomIcon instance");
+                compare(power.kind, action === "session.suspend" ? "sleep" : action.slice(8));
+                const stroke = findChild(power, "customIconStroke");
+                compare(stroke.strokeWidth, 1.25);
+                compare(stroke.fillColor, Qt.color("transparent"));
+                verify(stroke.pathElements[0].path.length > 0);
             }
         }
 

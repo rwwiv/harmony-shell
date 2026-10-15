@@ -21,7 +21,7 @@ IpcHandler {
         }
         const screen = screens.find(candidate => candidate.name === focusedScreen) || screens[0];
         coordinator.dismiss();
-        surface.open(screen);
+        surface.open(screen, true);
         return true;
     }
 }

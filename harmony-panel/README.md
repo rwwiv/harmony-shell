@@ -443,12 +443,13 @@ quickshell ipc --path ~/.config/quickshell/harmony-panel call -- session toggle
 Opening performs no capability probe or subprocess launch. Session actions are
 presented immediately; executable and suspend checks happen only after
 selection. The old menu-only `suspend-off` flag is not a
-platform capability. Up/Down and Tab/Shift+Tab cycle enabled actions; Home/End
+platform capability. Up/Down and Tab/Shift+Tab cycle the present actions, including
+Blocked commands; Home/End
 select the first/last action. Space
 or Enter activates controls. Log out, Restart, and Shut down require a second explicit
 confirmation, with Cancel initially focused. Pointer-opened confirmations retain
-focus without keyboard chrome; keyboard navigation shows the shared warm focus
-fill. Escape cancels confirmation and restores the initiating action first,
+focus without keyboard chrome; a keyboard opening or navigation shows the shared
+focus ring. Left/Right do nothing in the rest column. Escape cancels confirmation and restores the initiating action first,
 then closes the menu; outside click or repeating the shortcut dismisses it.
 Reopening clears confirmation. Opening a bar popup dismisses this surface and
 vice versa. Monitor removal dismisses a surface on that monitor.
@@ -458,19 +459,33 @@ and its single-window focus grab after the first submitted frame, matching the
 popover mapping policy. Closing releases both immediately. Offline tests cover
 this lifecycle; compositor focus acquisition still needs desktop verification.
 
-The five labels are Lock, Log out, Sleep, Restart, and Shut down, without ellipses.
-Lock and Sleep share the first row; Log out, Restart, and Shut down share the
-second. Each action is a separate opaque, borderless filled button with 6px
-corners (square when `appearance.roundedCorners` is off) and a 16px glyph:
-first-row buttons are at least 56px high with the glyph before the label, and
-second-row buttons at least 60px with the glyph above it. Buttons in a row share
-its width with 8px gaps, and the rows are 33px apart (16px on either side of the divider). A faint 1px divider using the popup
-edge color is centered in that gap, inset 12px from each button edge; confirmation
-hides it. Hover and keyboard focus remain button-local. There is no header at
-rest: the first row starts at the top of the content. Labels are regular 15px,
-centered with their glyph. A confirmation replaces both rows with its question in the shared
-18px bold wrapping title, 8px above two equal buttons at least 44px high, Cancel
-and the action's own label, with Cancel initially focused. Sleep dispatches the existing suspend action.
+The visual and focus order is Lock, Sleep, Log out, Restart, Shut down. Each is
+an ordinary Direct command, 40px tall at its normal label length, spanning the
+320px content column with 8px between peers. A full-width 1px popup-edge divider
+separates Sleep from Log out with 16px on either side. The content is 257px tall,
+the card 297px. Every command has an opaque neutral fill, 6px corners (square
+when rounding is off), and a shared CustomIcon outline at 16px and stroke 1.25.
+The glyph lane starts at inset 12; regular 15px leading-aligned labels start at
+x 36. Wrapped labels grow the rows without clipping. Hover and press brighten;
+keyboard focus draws the shared ring in the frame margin.
+
+The headerless rest card's centred top edge anchors every view. A confirmation
+replaces the column with its 18px bold wrapping question, then 8px below it two
+equal neutral-filled 40px commands, Cancel and the action's own label. Cancel
+is focused first; there is no consequence line. The input mask retains the
+rest rectangle, current rectangle and text menu, so the vacated area is inert.
+The verb clears the three confirmable triggers at normal size. If a wrapped
+question or constrained, scrolled host prevents clearance, both commands refuse
+gestures begun within one platform double-click interval, including a release
+after it expires. The guard reads `Qt.styleHints.mouseDoubleClickInterval`.
+[native-v0.3.1: /usr/lib/qt6/qml/QtQuick/plugins.qmltypes:21955; upstream source: none; V18, read and exercised offscreen]
+
+Lock and Sleep retain full paint while pending and refuse another press. After
+200ms they read "Locking…" or "Going to sleep…"; their peers refuse presses
+immediately but take Blocked paint and the progressive verb as their reason only
+after that delay. Blocked peers remain focusable. A failure line grows the card
+downward without moving the commands. Sleep still dispatches the existing
+suspend action; learned capability and detailed failure mapping are separate work.
 
 Session labels, argv, and confirmation prompts come from `ActionCatalogue.js`.
 One root controller serializes launches across all openings. The supervisor
@@ -485,7 +500,7 @@ until successful helper completion; failures stay visible and are logged.
 Successful helper exit does not prove that its detached power operation or lock
 succeeded, and already-dispatched actions cannot be rolled back by the menu.
 
-The centered 360px card, with 20px margins, inherits the live surface RGB, edge and shadow from bar
+The 360px card, with 20px margins and a centred rest placement, inherits the live surface RGB, edge and shadow from bar
 popovers (`appearance.popup`). Its surface and button fills stay opaque independently
 of popover and shared button opacity. Its one-pixel outer edge defaults to
 10% alpha; text remains opaque.

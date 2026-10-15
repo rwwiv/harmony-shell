@@ -31,7 +31,7 @@ ModuleButton {
     signal dndToggleRequested
     signal idleToggleRequested
     signal captureRequested(string mode)
-    signal sessionRequested
+    signal sessionRequested(bool keyboard)
     signal reminderRequested
     function status(value) {
         return value === null ? "unavailable" : value ? "on" : "off";
@@ -73,7 +73,7 @@ ModuleButton {
             onDndToggleRequested: root.dndToggleRequested()
             onIdleToggleRequested: root.idleToggleRequested()
             onCaptureRequested: mode => root.captureRequested(mode)
-            onSessionRequested: root.sessionRequested()
+            onSessionRequested: keyboard => root.sessionRequested(keyboard)
             onReminderRequested: root.reminderRequested()
         }
     }

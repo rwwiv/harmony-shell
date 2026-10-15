@@ -15,6 +15,7 @@ Scope {
     // Tests can load the actual host without mapping it or taking input.
     property bool presentationEnabled: true
     property bool mappedFrameSubmitted: false
+    property bool keyboardOpening: false
     readonly property alias window: sessionWindow
     SurfaceEntrance {
         id: entrance
@@ -24,20 +25,18 @@ Scope {
         animationsEnabled: root.animationsEnabled
     }
 
-    function open(screen) {
+    function open(screen, keyboard = false) {
         targetScreen = screen;
+        keyboardOpening = keyboard;
         frame.resetScroll();
         frame.menu.reset();
         shown = true;
-        Qt.callLater(() => {
-            if (root.shown)
-                frame.menu.forceActiveFocus();
-        });
     }
     function close() {
-        shown = false;
         frame.closeTextContextMenu();
         frame.menu.cancel();
+        frame.menu.focusRoot(Qt.OtherFocusReason);
+        shown = false;
     }
     function frameSubmitted() {
         if (!sessionWindow.visible || !shown || mappedFrameSubmitted)
@@ -45,6 +44,10 @@ Scope {
         // Match popovers: map without keyboard interactivity, then let the
         // single-window grab select this surface after its first frame.
         mappedFrameSubmitted = true;
+        frame.menu.keyboardInput = keyboardOpening;
+        const first = frame.menu.actionButtons()[0];
+        if (first)
+            first.forceActiveFocus(keyboardOpening ? Qt.TabFocusReason : Qt.OtherFocusReason);
     }
     Connections {
         target: frame.Window.window
@@ -102,9 +105,10 @@ Scope {
             id: frame
             animationsEnabled: root.animationsEnabled
             opacity: entrance.amount
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: restRegion.y
             width: Math.min(implicitWidth, Math.max(1, sessionWindow.width - 16))
-            height: Math.min(implicitHeight, Math.max(1, sessionWindow.height - 16))
+            height: Math.min(implicitHeight, Math.max(1, sessionWindow.height - y - 8))
             popupHost: sessionWindow.contentItem
             contentComponent: SessionMenu {
                 controller: root.controller
@@ -112,8 +116,19 @@ Scope {
             }
             Keys.onEscapePressed: root.close()
         }
+        Item {
+            id: restRegion
+            objectName: "sessionRestRegion"
+            x: frame.x
+            y: (sessionWindow.height - height) / 2
+            width: frame.width
+            height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.contentPadding, Math.max(1, sessionWindow.height - 16))
+        }
         mask: Region {
             item: frame
+            Region {
+                item: frame.menu && frame.menu.pendingId ? restRegion : null
+            }
             Region {
                 item: frame.textMenuSurface
             }

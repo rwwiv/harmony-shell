@@ -124,8 +124,8 @@ var popupFeedbackClearance = 2;
 var popupCompactHeaderBodySpacing = 6;
 var popupInventoryHeaderBodySpacing = 16;
 var sessionOuterInset = 20;
-var sessionCommandHeight = 56;
-var sessionPrimaryCommandHeight = 60;
+var sessionCommandHeight = popupCommandHeight;
+var sessionPrimaryCommandHeight = popupCommandHeight;
 // Quiet feedback uses frame margins without moving visible content.
 var popupQuietFeedbackOutset = 12;
 // Legacy inset remains available to independent consumers.

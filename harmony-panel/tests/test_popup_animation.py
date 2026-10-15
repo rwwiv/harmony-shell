@@ -14,7 +14,7 @@ PANEL = Path(__file__).resolve().parents[1]
 
 class PopupAnimationTests(unittest.TestCase):
     def test_session_focus_waits_for_mapping_and_releases_on_close(self):
-        self.run_fixture("SessionFocusFixture.qml", "SESSION_FOCUS_RESULTS 8 0 0")
+        self.run_fixture("SessionFocusFixture.qml", "SESSION_FOCUS_RESULTS 12 0 0")
 
     def test_focus_grab_request_order_and_membership(self):
         self.run_fixture("PopupFocusFixture.qml", "FOCUS_RESULTS 4 0 0")
@@ -177,8 +177,39 @@ Item {
                 (root / "FakeFocusGrab.qml").write_text(
                     "import QtQuick\nQtObject { property var windows: []; property bool active: false; signal cleared }"
                 )
+            if fixture == "SessionFocusFixture.qml":
+                source = (PANEL / "SessionRouting.qml").read_text()
+                (root / "SessionRouting.qml").write_text(
+                    source.replace("import Quickshell.Io", "import QtQml")
+                    .replace("IpcHandler {", "QtObject {")
+                    .replace('target: "session"', 'property string target: "session"')
+                )
+                (root / "FakeScope.qml").write_text(
+                    "import QtQml\nQtObject { default property list<QtObject> objects }"
+                )
+                window_path = root / "FakePanelWindow.qml"
+                window_path.write_text(
+                    window_path.read_text().replace("import Quickshell\n", "")
+                    .replace("property Region mask", "property TestRegion mask")
+                )
+                surface_path = root / "SessionSurface.qml"
+                source = surface_path.read_text()
+                for module in ("Quickshell", "Quickshell.Wayland", "Quickshell.Hyprland"):
+                    source = source.replace(f"import {module}\n", "")
+                surface_path.write_text(
+                    source.replace("Scope {", "FakeScope {")
+                    .replace("Region {", "TestRegion {")
+                    .replace("ExclusionMode.Ignore", "0")
+                    .replace("WlrKeyboardFocus.None", "0")
+                    .replace("WlrKeyboardFocus.OnDemand", "1")
+                    .replace("target: Quickshell", "target: fakeQuickshell")
+                    .replace("Quickshell.screens", "fakeQuickshell.screens")
+                    .replace("id: root\n", "id: root\n    property QtObject fakeQuickshell: QtObject { property var screens: [] }\n", 1)
+                )
             (root / "TestRegion.qml").write_text(
-                "import QtQuick\nItem { property Item item; property int intersection: 0 }"
+                "import QtQuick\nQtObject { default property list<QtObject> regions; property Item item; property int intersection: 0 }"
+                if fixture == "SessionFocusFixture.qml"
+                else "import QtQuick\nItem { property Item item; property int intersection: 0 }"
             )
             shutil.copy2(
                 PANEL / "tests" / fixture,
@@ -193,6 +224,12 @@ Item {
                     .replace('import ".."', 'import "."')
                     .replace('import "../components"', 'import "components"')
                 )
+                if fixture == "SessionFocusFixture.qml":
+                    target.write_text(
+                        target.read_text().replace("import Quickshell.Wayland\n", "")
+                        .replace("WlrKeyboardFocus.None", "0")
+                        .replace("WlrKeyboardFocus.OnDemand", "1")
+                    )
             if fixture == "PopupFocusFixture.qml":
                 source = (PANEL / "PanelInstance.qml").read_text()
                 method = re.search(
@@ -283,7 +320,9 @@ sys.exit(app.exec())
             env.pop("WAYLAND_DISPLAY", None)
             env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
             result = subprocess.run(
-                [sys.executable, str(root / "raster.py"), str(root / "shell.qml")]
+                ["/usr/lib/qt6/bin/qmltestrunner", "-input", str(root / fixture)]
+                if fixture == "SessionFocusFixture.qml"
+                else [sys.executable, str(root / "raster.py"), str(root / "shell.qml")]
                 if native
                 else ["quickshell", "--path", str(root)],
                 env=env,

@@ -1,55 +1,45 @@
 import QtQuick
-import QtQuick.Shapes
 import "components"
 import "components/PanelStyle.js" as Style
 
-PopupActionRow {
+PopupCommand {
     id: root
     property string actionId: ""
-    property bool stackedIcon: false
-    implicitHeight: Math.max(actionId ? (stackedIcon ? Style.sessionPrimaryCommandHeight : Style.sessionCommandHeight) : 36, label.implicitHeight + topPadding + bottomPadding + (actionId && stackedIcon ? 28 : 0))
-    fillOpacity: 1
-    borderWidth: 0
-    cornerRadius: Style.popupPrimaryRadius * PopupStyle.cornerScale
+    property bool blocked: false
+    property bool refusesPresses: false
+    readonly property string glyphKind: actionId === "session.suspend" ? "sleep" : actionId === "session.shutdown" ? "power" : actionId.slice(8)
+    paintRadius: Style.popupPrimaryRadius
+    activeFocusOnTab: true
+    horizontalAlignment: actionId ? Text.AlignLeft : Text.AlignHCenter
+    leftPadding: Style.innerInset + (actionId ? 24 : 0)
+    label.color: blocked ? PopupStyle.disabledText : textColor
+    Accessible.name: text
+    onKeyboardActivated: root.focusReason = Qt.TabFocusReason
     background: Rectangle {
-        radius: root.cornerRadius
+        radius: root.paintRadius * root.cornerScale
         border.width: 0
         border.color: Qt.tint(color, Style.buttonEdge)
-        color: !root.enabled || root.keyboardFocus ? PopupStyle.buttonColor(root.enabled, root.down, root.keyboardFocus, root.hovered, 1) : root.pointerMotion.mix(PopupStyle.buttonColor(true, false, false, false, 1), PopupStyle.buttonColor(true, false, false, true, 1), PopupStyle.buttonColor(true, true, false, false, 1))
-    }
-    label.horizontalAlignment: Text.AlignHCenter
-    label.anchors.verticalCenterOffset: actionId && stackedIcon ? 12 : 0
-    label.x: actionId && !stackedIcon ? 24 : 0
-    label.width: contentItem.width - (actionId && !stackedIcon ? 24 : 0)
-
-    Shape {
-        id: actionGlyph
-        parent: root.contentItem
-        visible: !!root.actionId && ["session.lock", "session.suspend", "session.logout", "session.restart"].includes(root.actionId)
-        width: 16
-        height: 16
-        x: root.stackedIcon ? (parent.width - width) / 2 : (parent.width - Math.min(root.label.implicitWidth, root.label.width) - 24) / 2
-        y: (parent.height - height) / 2 - (root.stackedIcon ? 10 : 0)
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: root.textColor
-            strokeWidth: 1.25
-            fillColor: root.actionId === "session.suspend" ? root.textColor : "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathSvg {
-                path: root.actionId === "session.lock" ? "M5 7 V4 A3 3 0 0 1 11 4 V7 M4 7 H12 V15 H4 Z" : root.actionId === "session.suspend" ? "M12 13 A6 6 0 0 1 5 2 A6 6 0 1 0 12 13 Z" : root.actionId === "session.logout" ? "M7 2 H2 V14 H7 M5 8 H14 M11 5 L14 8 L11 11" : root.actionId === "session.restart" ? "M2 7 A6 6 0 0 1 13 4 M2 2 V7 H7 M14 9 A6 6 0 0 1 3 12 M14 14 V9 H9" : ""
-            }
+        color: root.blocked || !root.enabled ? PopupStyle.buttonColor(false, false, false, false, 1) : root.pending ? PopupStyle.buttonColor(true, false, false, false, 1) : root.visualFocus ? PopupStyle.buttonColor(true, root.down, true, root.hovered, 1) : root.pointerMotion.mix(PopupStyle.buttonColor(true, false, false, false, 1), PopupStyle.buttonColor(true, false, false, true, 1), PopupStyle.buttonColor(true, true, false, false, 1))
+        PopupFocusRing {
+            active: root.enabled && root.visualFocus
+            targetRadius: root.paintRadius * root.cornerScale
         }
     }
     CustomIcon {
-        objectName: "sessionPowerGlyph"
+        objectName: root.glyphKind === "power" ? "sessionPowerGlyph" : "sessionActionGlyph"
         parent: root.contentItem
-        visible: !!root.actionId && !actionGlyph.visible
-        x: actionGlyph.x
-        y: actionGlyph.y
-        kind: "power"
+        visible: !!root.actionId
+        x: -24
+        y: (parent.height - height) / 2
+        width: 16
+        height: 16
+        kind: root.glyphKind
         strokeWidth: 1.25
-        color: root.textColor
+        color: root.label.color
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.refusesPresses || pressed
+        acceptedButtons: Qt.AllButtons
     }
 }

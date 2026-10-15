@@ -157,7 +157,8 @@ have crisp edges by default; optional blur is independent of corner radius.
   and `paintRadius` provide opt-in geometry without changing ordinary commands.
 - Approved purpose-specific desktop roles: `popupModeHeight = 44`, `popupPrimaryRadius = 6`,
   `popupDisclosureSpacing = 12`, `popupFooterSpacing = 16`, `popupDeviceHeight = 44`,
-  `sessionOuterInset = 20`, `sessionCommandHeight = 56`, `sessionPrimaryCommandHeight = 60`.
+  `sessionOuterInset = 20`; both session command-height aliases use
+  `popupCommandHeight = 40`.
   These are opt-in; `popupInnerRadius = 4` remains the ordinary control default.
 - `popupSectionInset = 12`, `popupSectionSpacing = 12`, `popupGroupSpacing = 16`,
   `popupActionSpacing = 20` between information/control groups and their commands.
