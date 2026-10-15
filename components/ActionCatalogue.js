@@ -43,7 +43,7 @@ var definitions = freeze([
     route("reminder.create", "Set reminder", "Reminders", "timer alarm minutes message", "workflow", "reminder.create"),
     route("reminder.list", "Show reminders", "Reminders", "timers alarms calendar upcoming", "panel", "reminders"),
     command("reminder.clear", "Clear all reminders", "Reminders", "timers alarms remove cancel", ["harmony-reminder", "clear"], {
-        confirmation: "Cancel all pending reminders?"
+        confirmation: "Clear all pending reminders?"
     }),
     route("share.clipboard", "Share clipboard", "Share", "localsend text send nearby", "workflow", "share.clipboard", {
         description: "Preview clipboard content before handing it to LocalSend."

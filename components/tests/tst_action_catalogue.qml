@@ -60,6 +60,15 @@ Item {
             compare(Catalogue.get("not.an.action"), null);
         }
 
+        function test_reminder_clear_question_names_the_confirming_verb() {
+            compare(Catalogue.get("reminder.clear").confirmation, "Clear all pending reminders?");
+            const request = Catalogue.prepare("reminder.clear", context(), false);
+            compare(request.ok, false);
+            compare(request.error, "confirmation-required");
+            compare(request.message, "Clear all pending reminders?");
+            verify(Catalogue.prepare("reminder.clear", context(), true).ok);
+        }
+
         function test_search_empty_query_returns_every_definition() {
             const definitions = Catalogue.all();
             const cases = [Catalogue.search("", context()), Catalogue.search("   ", context())];

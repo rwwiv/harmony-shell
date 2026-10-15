@@ -272,7 +272,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* dismissing a live notification card asks nothing, because
   nothing is lost: the entry stays in the notification list.
 
-### 4a. A single-task surface or sub-view ends when its task is confirmed `partial: C4.2m, C4.6a, C4.17b`
+### 4a. A single-task surface or sub-view ends when its task is confirmed `partial: C4.2m, C4.17b`
 
 - *Rule:*
   - When a surface's whole purpose is one decision (one Priority commit, or peer
@@ -825,7 +825,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a label sized to its current text moves the track's end when
   "99%" becomes "100%".
 
-### 9. Copy is a claim about state `partial: C4.2f, C4.6a, C4.7b, C4.11b`
+### 9. Copy is a claim about state `partial: C4.2f, C4.7b, C4.11b`
 
 - *Rule:* explain only consequences the control does not make obvious, only
   when the system guarantees them, and only at decision time or while degraded.
@@ -1928,7 +1928,7 @@ but no tooltip until focus moves. A second call closes it on any screen. With no
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
 
-**Reminder** `partial: C4.6a, C4.6b, C4.6c`. TBD for removal; its one visible
+**Reminder** `partial: C4.6b, C4.6c`. TBD for removal; its one visible
 way in is Set reminder in Controls. Header "Reminder" with ⋮ holding "Clear all
 reminders", whose confirmation replaces the form ("Clear all pending
 reminders?", Cancel focused, Clear all filled). "Remind me in" is a filled

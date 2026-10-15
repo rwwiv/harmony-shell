@@ -126,6 +126,7 @@ TestCase {
 
     function test_clear_requires_explicit_confirmation() {
         mouseClick(findChild(menu, "clearReminders"));
+        compare(menu.cancelButton.parent.children.filter(child => child.text === "Clear all pending reminders?").length, 1);
         compare(fake.calls.length, 0);
         verify(menu.cancelButton.activeFocus);
         mouseClick(findChild(menu, "confirmClearReminders"));

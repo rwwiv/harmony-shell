@@ -1762,9 +1762,12 @@ The maximum duration comes from systemd's uint64 microsecond range, with room
 reserved for the current timestamp, rather than an application-specific limit.
 
 “Show reminders” explicitly invokes the existing notification list. Clear all
-requires confirmation with Cancel initially focused. Busy operations cannot be
-submitted twice; errors and success appear in the surface. Escape or clicking
-outside closes it without cancelling an already dispatched operation. No bar
+requires “Clear all pending reminders?” with Cancel initially focused. Busy
+operations cannot be submitted twice. A confirmed create closes the surface;
+failure or ambiguity keeps it open with the draft intact and “Reminder not
+confirmed. Use Show reminders to check before retrying.” Show and Clear all
+results stay in the surface. Escape or clicking outside closes it without
+cancelling an already dispatched operation. No bar
 icon or launcher search provider is added. The shared catalogue supplies labels,
 confirmation text, and action IDs.
 

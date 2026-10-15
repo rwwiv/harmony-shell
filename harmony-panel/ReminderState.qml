@@ -52,7 +52,7 @@ Scope {
                 root.successText = root.currentAction === "reminder.create" ? "Reminder set." : root.currentAction === "reminder.clear" ? "Reminders cleared." : "Upcoming reminders sent to notifications.";
             } else {
                 if (!root.errorText)
-                    root.errorText = root.currentAction === "reminder.list" ? "Could not show upcoming reminders." : "Reminder change not confirmed. Check pending reminders before retrying.";
+                    root.errorText = root.currentAction === "reminder.list" ? "Could not show upcoming reminders." : "Reminder not confirmed. Use Show reminders to check before retrying.";
 
                 console.error("harmony-panel reminder: helper exited", root.currentAction, code, status);
             }

@@ -41,6 +41,13 @@ Scope {
         frame.menu.confirming = false;
     }
     Connections {
+        target: root.controller
+        function onActionFinished(success) {
+            if (success && root.controller.currentAction === "reminder.create")
+                root.close();
+        }
+    }
+    Connections {
         target: root.coordinator
         function onOwnerChanged() {
             if (root.coordinator.owner)
