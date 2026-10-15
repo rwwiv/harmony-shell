@@ -37,7 +37,7 @@ harmony-panel/tests/test_connectivity_native.py
 
 [vpn]
 harmony-panel/tests/tst_Vpn*.qml
-harmony-panel/tests/test_vpn_monitor.py
+harmony-panel/tests/test_vpn_*.py
 harmony-panel/tests/test_tailscale_native.py
 
 [battery]

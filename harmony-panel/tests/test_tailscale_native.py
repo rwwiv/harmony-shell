@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from VpnStateProcessTests import run_controller_tests
+from test_vpn_state_process import run_controller_tests
 from test_vpn_monitor import FakeCLI, vpn, fixture, PANEL
 
 
