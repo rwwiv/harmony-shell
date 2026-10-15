@@ -1,27 +1,333 @@
-# SLOW tier for run_tests.sh: one test file per line, relative to the directory that
-# holds harmony-panel, components and dmenu. Text after # is a comment. Every other
-# tst_*.qml and test_*.py file is in the FAST tier.
+# The slow tests, for run_tests.sh. Every test this file does not list is fast.
+#
+#   fast  runs the tests not listed here: a group's fast tests take seconds
+#   slow  runs the tests listed here: they wait for real frames, pixels or the clock
+#         (rendering, animation, a real timeout, a private Quickshell)
+#   all   runs every file whole
+#
+# A line is a path relative to the directory that holds harmony-panel, components and
+# dmenu. A path alone lists the whole file. A path followed by indented names lists only
+# those tests: Suite::test_name for QML, module.Class.test_name for Python.
+#
+# Listed on October 15, 2026 from a serial profile (Qt Quick Test per-test durations,
+# unittest --durations): every test that took 200 ms or more, and every file whose other
+# tests add up to under 100 ms. A new test is fast until it is listed here. To profile a
+# file: qmltestrunner -input tests/tst_X.qml -o /tmp/x.xml,xml (a Duration per
+# TestFunction), or python3 -m unittest discover -s tests -p test_x.py --durations 0.
 
-# Real-time waits, private quickshell launches or raster renders.
-dmenu/tests/test_touchpad.py                    # 31 wheel and momentum tests with real waits
-dmenu/tests/test_file_search_ui.py              # polls quickshell ipc every 25 ms
-harmony-panel/tests/test_bar_spacing.py         # 27 raster scenarios, one private shell each
-harmony-panel/tests/test_osd_edges.py           # 30 raster renders
-harmony-panel/tests/test_osd_surface.py         # 9 private shells
-harmony-panel/tests/test_popup_animation.py     # 5 private shells
-harmony-panel/tests/test_header_optical.py      # 4 raster renders
-harmony-panel/tests/test_battery_kernel_native.py  # 64 poll cycles
-harmony-panel/tests/test_toggle_monitor.py      # two tests wait the real job and method timeouts
-harmony-panel/tests/test_dictation_native.py    # worker restart waits
-harmony-panel/tests/test_reminder.py            # one test waits the real 5 s service timeout
-harmony-panel/tests/test_dnd_native.py          # real watchdog and reconnect timeouts
-harmony-panel/tests/test_session_entry.py       # real IPC timeouts
-harmony-panel/tests/tst_BluetoothPanel.qml      # settle waits in child()
-harmony-panel/tests/tst_BarIconBounds.qml       # 126 raster ink cases
-harmony-panel/tests/tst_TrayGrid.qml            # 56-click loop
-harmony-panel/tests/tst_StatusTransitions.qml   # image sampling loops
-harmony-panel/tests/tst_Calendar.qml            # real scrollbar fade waits
-
-# Pending deletion or a rewrite on a later branch. Kept here, not dropped, until then.
-harmony-panel/tests/test_dnd_status.py          # dnd_status.py has no caller
-harmony-panel/tests/tst_Dnd.qml                 # drives the retained DndButton bar fixture
+components/tests/tst_ChoiceDropdown.qml    # 2 of 10 tests slow, 1.3 s of 1.6 s
+    ChoiceDropdown::test_directional_reveal_and_close_optout    # 435 ms
+    ChoiceDropdown::test_scrolling_shows_the_indicator_and_still_draws_no_ramp    # 816 ms
+components/tests/tst_ContentEntrance.qml    # 2 of 4 tests slow, 1.1 s of 1.4 s
+    ContentEntrance::test_depth_direction_snapshot_mirror_settle_and_reduced_motion    # 478 ms
+    ContentEntrance::test_inactive_disabled_and_optout_cancel_without_delayed_revival    # 608 ms
+components/tests/tst_ExpandingSection.qml    # 2.5 s, 5 tests
+components/tests/tst_MotionContracts.qml    # 2 of 7 tests slow, 0.6 s of 0.7 s
+    MotionContracts::test_action_surface_waits_for_mapping_and_cancels_without_retention    # 355 ms
+    MotionContracts::test_dropdown_mid_enter_optout_and_close_are_synchronous    # 205 ms
+components/tests/tst_OpacityRoles.qml    # 1 of 3 tests slow, 0.4 s of 0.6 s
+    OpacityRoles::test_choice_reveal_has_no_compounded_content_fade    # 367 ms
+components/tests/tst_PopupCommands.qml    # 2 of 11 tests slow, 1.5 s of 1.9 s
+    PopupCommands::test_pending_refuses_pointer_and_keys_without_disabling    # 828 ms
+    PopupCommands::test_pending_tab_stop_fast_settle_and_queued_delay    # 659 ms
+components/tests/tst_PopupDisclosure.qml    # 0.6 s, 3 tests
+components/tests/tst_PopupFocus.qml    # 2 of 8 tests slow, 0.7 s of 1.4 s
+    PopupFocus::test_expansion_animation_keeps_focused_footer_visible    # 346 ms
+    PopupFocus::test_keyboard_transfer_stops_momentum_and_wheel_travel    # 317 ms
+components/tests/tst_PopupHeader.qml    # 0.4 s, 1 test
+components/tests/tst_PopupIconButton.qml    # 0.5 s, 2 tests
+components/tests/tst_PopupPatterns.qml    # 1 of 12 tests slow, 0.3 s of 0.6 s
+    PopupPatterns::test_rendered_rest_group_hover_contrast    # 281 ms
+components/tests/tst_PopupPending.qml    # 2.9 s, 4 tests
+components/tests/tst_PopupScroll.qml    # 4.2 s, 6 tests
+components/tests/tst_PopupSelector.qml    # 7 of 20 tests slow, 3.1 s of 3.7 s
+    PopupSelector::test_blocked_refuses_immediately_dims_after_delay_and_stays_tab_stop    # 349 ms
+    PopupSelector::test_fast_and_queued_requests    # 658 ms
+    PopupSelector::test_geometry_elision_and_reserved_caret    # 289 ms
+    PopupSelector::test_immediate_blocked_paint_is_opt_in_and_clears_on_recovery    # 268 ms
+    PopupSelector::test_latest_intent_admission_is_opt_in_and_mark_waits_for_dispatch    # 681 ms
+    PopupSelector::test_motion_policy_reaches_pending_helper    # 218 ms
+    PopupSelector::test_pending_keeps_value_full_paint_and_accessible_text    # 667 ms
+components/tests/tst_PopupSwitch.qml    # 1 of 10 tests slow, 0.3 s of 1.1 s
+    PopupSwitch::test_own_press_travels_and_failure_returns    # 318 ms
+components/tests/tst_PopupTooltip.qml    # 4 of 14 tests slow, 3.3 s of 3.6 s
+    PopupTooltip::test_hover_delay_and_fade    # 825 ms
+    PopupTooltip::test_keyboard_focus_finishes_running_hover_fade    # 826 ms
+    PopupTooltip::test_motion_optout_keeps_hover_delay    # 823 ms
+    PopupTooltip::test_quiet_focus_clears_on_loss_and_hover_still_works    # 825 ms
+components/tests/tst_PopupWaitingMark.qml    # 1.1 s, 2 tests
+components/tests/tst_QuietHighlights.qml    # 3 of 5 tests slow, 2.1 s of 2.3 s
+    QuietHighlights::test_hover_press_focus_and_outside_paint_activation    # 417 ms
+    QuietHighlights::test_pointer_transition_and_keyboard_takeover_are_immediate    # 278 ms
+    QuietHighlights::test_soft_paint_tuning_and_containment    # 1449 ms
+components/tests/tst_VolumeSlider.qml    # 1 of 5 tests slow, 0.2 s of 0.4 s
+    SharedVolumeSlider::test_muted_ink_blends_only_when_requested    # 210 ms
+dmenu/tests/test_calculator.py    # 3 of 15 tests slow, 1.9 s of 2.1 s
+    test_calculator.RealNumbatTests.test_dev_stdin_arithmetic_units_temperature_and_formatting    # 525 ms
+    test_calculator.RealNumbatTests.test_partials_nonfinite_currency_and_function_conversion_are_quiet    # 613 ms
+    test_calculator.RealNumbatTests.test_supported_default_math_calls    # 802 ms
+dmenu/tests/test_cli.py    # 2 of 31 tests slow, 0.9 s of 1.1 s
+    test_cli.PickerProcessTests.test_hangup_reaps_child_and_removes_invocation_files    # 331 ms
+    test_cli.ResidentLauncherIpcIntegrationTests.test_open_close_start_and_stop_keep_one_windowless_daemon    # 521 ms
+dmenu/tests/test_corner_settings.py    # 1.7 s, 1 test
+dmenu/tests/test_file_search_ui.py    # 11.6 s, 2 tests; polls quickshell ipc every 25 ms
+dmenu/tests/test_launch_handoff.py    # 1 of 4 tests slow, 0.4 s of 0.7 s
+    test_launch_handoff.LaunchHandoffTests.test_cancelling_handoff_reaps_helper_without_killing_started_application    # 365 ms
+dmenu/tests/test_touchpad.py    # 45.8 s, 1 test; 31 wheel and momentum tests with real waits
+dmenu/tests/tst_launchersurface.qml    # 1.1 s, 6 tests
+dmenu/tests/tst_picker.qml    # 3 of 44 tests slow, 1.8 s of 2.0 s
+    DmenuPicker::test_native_flick_is_cancelled    # 661 ms
+    DmenuPicker::test_native_wheel_moves_in_both_directions    # 727 ms
+    DmenuPicker::test_scrolling_under_stationary_pointer_keeps_keyboard_selection    # 363 ms
+dmenu/tests/tst_style.qml    # 3 of 20 tests slow, 0.8 s of 1.1 s
+    DmenuPickerStyle::test_keys_act_immediately_during_pointer_fade    # 231 ms
+    DmenuPickerStyle::test_pointer_motion_settles_immediately    # 330 ms
+    DmenuPickerStyle::test_release_activates_once_during_press_animation    # 216 ms
+harmony-panel/tests/test_audio_device_backend.py    # 2.0 s, 1 test
+harmony-panel/tests/test_bar_spacing.py    # 46.4 s, 8 tests; 27 raster scenarios, one private shell each
+harmony-panel/tests/test_battery_kernel_native.py    # 11.9 s, 8 tests; 64 poll cycles
+harmony-panel/tests/test_capture.py    # 2.8 s, 13 tests
+harmony-panel/tests/test_capture_keys.py    # 0.7 s, 1 test
+harmony-panel/tests/test_controls_reminder_handoff.py    # 0.7 s, 1 test
+harmony-panel/tests/test_controls_session_handoff.py    # 0.9 s, 1 test
+harmony-panel/tests/test_dictation_native.py    # 6 of 7 tests slow, 8.5 s of 8.7 s; worker restart waits
+    test_dictation_native.NativeTests.test_lightweight_cli_routes_to_private_fixture_only    # 228 ms
+    test_dictation_native.NativeTests.test_live_settings_gate_closes_worker_and_never_replays_after_crash_or_enable    # 6382 ms
+    test_dictation_native.NativeTests.test_parakeet_root_snapshot_renders_fixed_language_and_native_dropdowns    # 645 ms
+    test_dictation_native.NativeTests.test_rapid_press_release_routes_before_streaming_confirmation    # 573 ms
+    test_dictation_native.NativeTests.test_root_snapshot_renders_all_dropdowns_through_shared_module    # 483 ms
+    test_dictation_native.NativeTests.test_second_key_refused_while_a_write_is_in_flight    # 218 ms
+harmony-panel/tests/test_dictation_worker.py    # 2 of 59 tests slow, 0.7 s of 0.8 s
+    test_dictation_worker.SubprocessTests.test_fake_executable_config_contract_and_meeting_fail_closed    # 451 ms
+    test_dictation_worker.SubprocessTests.test_runner_timeout_and_output_limit_reap_fake_children    # 223 ms
+harmony-panel/tests/test_dnd_native.py    # 13.4 s, 5 tests; real watchdog and reconnect timeouts
+harmony-panel/tests/test_header_optical.py    # 4.7 s, 1 test; 4 raster renders
+harmony-panel/tests/test_idle_inhibition_native.py    # 5 of 6 tests slow, 3.2 s of 3.3 s
+    test_idle_inhibition_native.IdleInhibitionTests.test_disabled_does_not_start_holder    # 291 ms
+    test_idle_inhibition_native.IdleInhibitionTests.test_enabled_confirms_then_disabled_releases_holder    # 327 ms
+    test_idle_inhibition_native.IdleInhibitionTests.test_failed_holder_retries_and_confirms_without_mapping_window    # 227 ms
+    test_idle_inhibition_native.IdleInhibitionTests.test_rapid_disable_reenable_ignores_retiring_holder_acknowledgement    # 842 ms
+    test_idle_inhibition_native.IdleInhibitionTests.test_silent_holder_times_out_and_disable_cancels_retry    # 1523 ms
+harmony-panel/tests/test_idle_native.py    # 6 of 8 tests slow, 2.8 s of 3.1 s
+    test_idle_native.IdleNativeTests.test_crash_restores_intent_but_new_session_starts_off    # 393 ms
+    test_idle_native.IdleNativeTests.test_first_persistence_reload_migrates_existing_enabled_intent    # 283 ms
+    test_idle_native.IdleNativeTests.test_rapid_clicks_are_immediate_and_latest_intent_is_saved_last    # 464 ms
+    test_idle_native.IdleNativeTests.test_reload_preserves_intent_and_off_is_durable    # 424 ms
+    test_idle_native.IdleNativeTests.test_timed_out_load_reports_error_without_assuming_off    # 605 ms
+    test_idle_native.IdleNativeTests.test_timed_out_save_keeps_live_choice_and_ui_available    # 624 ms
+harmony-panel/tests/test_menu_settings.py    # 7 of 10 tests slow, 5.9 s of 6.1 s
+    test_menu_settings.MenuSettingsTests.test_audio_network_bluetooth_keep_existing_helpers    # 254 ms
+    test_menu_settings.MenuSettingsTests.test_bar_failure_and_missing_instance_surface_without_replay    # 441 ms
+    test_menu_settings.MenuSettingsTests.test_bar_timeout_kills_stuck_client_without_replay    # 3051 ms
+    test_menu_settings.MenuSettingsTests.test_editor_routes_use_exact_imported_lua_targets    # 499 ms
+    test_menu_settings.MenuSettingsTests.test_other_config_routes_preserve_existing_editor_and_restart_contract    # 983 ms
+    test_menu_settings.MenuSettingsTests.test_panel_settings_and_legacy_selection_never_restart    # 284 ms
+    test_menu_settings.MenuSettingsTests.test_setup_entries_follow_lua_files_not_stale_conf_files    # 360 ms
+harmony-panel/tests/test_osd_client.py    # 4 of 7 tests slow, 4.8 s of 5.2 s
+    test_osd_client.OsdClientTests.test_default_off_and_unavailable_preflight_preserve_legacy    # 411 ms
+    test_osd_client.OsdClientTests.test_feedback_failure_does_not_fail_completed_brightness    # 260 ms
+    test_osd_client.OsdClientTests.test_native_delta_precise_zero_and_mute_helpers    # 1873 ms
+    test_osd_client.OsdClientTests.test_no_fallback_after_dispatched_timeout_or_rejection    # 2299 ms
+harmony-panel/tests/test_osd_edges.py    # 23.2 s, 3 tests; 30 raster renders
+harmony-panel/tests/test_osd_fast.py    # 3 of 7 tests slow, 3.2 s of 3.8 s
+    test_osd_fast.OsdFastTests.test_brightness_write_never_replayed_on_missing_or_uncertain_feedback    # 242 ms
+    test_osd_fast.OsdFastTests.test_explicit_rejection_is_only_fallback_boundary    # 2750 ms
+    test_osd_fast.OsdFastTests.test_optout_and_argument_bounds    # 210 ms
+harmony-panel/tests/test_osd_hardware.py    # 0.5 s, 4 tests
+harmony-panel/tests/test_osd_native.py    # 1.9 s, 1 test
+harmony-panel/tests/test_osd_observer.py    # 13 of 19 tests slow, 7.1 s of 8.1 s
+    test_osd_observer.OsdObserverTests.test_admission_does_not_claim_success_before_delayed_read    # 464 ms
+    test_osd_observer.OsdObserverTests.test_burst_counts_every_delta_coalesces_reads_rejects_old_ticket    # 347 ms
+    test_osd_observer.OsdObserverTests.test_expired_feedback_does_not_drop_queued_delta_accumulator    # 1558 ms
+    test_osd_observer.OsdObserverTests.test_invalid_read_never_confirms    # 201 ms
+    test_osd_observer.OsdObserverTests.test_invalid_unavailable_and_removed_monitor_are_predispatch    # 339 ms
+    test_osd_observer.OsdObserverTests.test_overload_rejects_before_dispatch_and_preserves_all_admitted_writes    # 939 ms
+    test_osd_observer.OsdObserverTests.test_queued_old_device_writes_are_not_sent_to_replacement    # 569 ms
+    test_osd_observer.OsdObserverTests.test_screen_removal_discards_inflight_observation    # 245 ms
+    test_osd_observer.OsdObserverTests.test_shown_readback_calls_key_readback_once_with_muted_bool    # 299 ms
+    test_osd_observer.OsdObserverTests.test_slow_reader_is_bounded_without_display_or_replay    # 768 ms
+    test_osd_observer.OsdObserverTests.test_stale_confirmation_does_not_call_key_readback    # 304 ms
+    test_osd_observer.OsdObserverTests.test_superseded_feedback_does_not_cancel_admitted_writes    # 738 ms
+    test_osd_observer.OsdObserverTests.test_zero_only_observes_no_mutation    # 324 ms
+harmony-panel/tests/test_osd_surface.py    # 24.2 s, 8 tests; 9 private shells
+harmony-panel/tests/test_popup_animation.py    # 6 of 7 tests slow, 19.9 s of 20.1 s; 5 private shells
+    test_popup_animation.PopupAnimationTests.test_keyboard_opening_flag_reaches_reset_once    # 3927 ms
+    test_popup_animation.PopupAnimationTests.test_native_window_popup_raster    # 6034 ms
+    test_popup_animation.PopupAnimationTests.test_offscreen_popup_lifecycle    # 3637 ms
+    test_popup_animation.PopupAnimationTests.test_production_motion_propagation_and_action_surface_cleanup    # 2354 ms
+    test_popup_animation.PopupAnimationTests.test_session_focus_waits_for_mapping_and_releases_on_close    # 679 ms
+    test_popup_animation.PopupAnimationTests.test_tray_dropdown_ownership_mask_and_connectivity_children    # 3300 ms
+harmony-panel/tests/test_qmllint.py    # 0.4 s, 4 tests
+harmony-panel/tests/test_recording_native.py    # 2.2 s, 1 test
+harmony-panel/tests/test_reminder.py    # 1 of 11 tests slow, 5.0 s of 5.6 s; one test waits the real 5 s service timeout
+    test_reminder.ReminderTests.test_service_call_timeout_is_visible_without_success_notification    # 5027 ms
+harmony-panel/tests/test_reminder_native.py    # 2 of 3 tests slow, 1.2 s of 1.3 s
+    test_reminder_native.ReminderNativeTests.test_controller_confirmation_busy_success_failure_and_literal_argv    # 507 ms
+    test_reminder_native.ReminderNativeTests.test_surface_closes_only_for_confirmed_create_and_preserves_failed_draft    # 666 ms
+harmony-panel/tests/test_session_entry.py    # 1 of 8 tests slow, 6.1 s of 6.4 s; real IPC timeouts
+    test_session_entry.SessionEntryTests.test_timeout_and_pid_cancellation_reap_client_without_replay    # 6116 ms
+harmony-panel/tests/test_session_menu.py    # 1 of 16 tests slow, 0.4 s of 0.6 s
+    test_session_menu.SessionTests.test_launcher_deadline_survives_supervisor_kill    # 371 ms
+harmony-panel/tests/test_session_native.py    # 6.3 s, 9 tests
+harmony-panel/tests/test_tailscale_native.py    # 1 of 3 tests slow, 1.5 s of 1.7 s
+    test_tailscale_native.TailscaleNativeTests.test_confirmed_pending_failure_and_account_lifecycle    # 1486 ms
+harmony-panel/tests/test_theme_settings.py    # 0.7 s, 1 test
+harmony-panel/tests/test_toggle_monitor.py    # 5 of 17 tests slow, 15.1 s of 15.6 s; two tests wait the real job and method timeouts
+    test_toggle_monitor.PrivateBusTests.test_bus_disconnect_reconnect_and_stdin_eof_cleanup    # 1117 ms
+    test_toggle_monitor.PrivateBusTests.test_dnd_events_actions_partial_failure_persistence_and_retry    # 397 ms
+    test_toggle_monitor.PrivateBusTests.test_job_timeout_and_sigterm_while_waiting_are_bounded    # 10182 ms
+    test_toggle_monitor.PrivateBusTests.test_method_timeout_recovers_and_malformed_input_keeps_process_alive    # 3186 ms
+    test_toggle_monitor.PrivateBusTests.test_owner_loss_unknown_then_new_owner_recovers_without_activation    # 223 ms
+harmony-panel/tests/test_toggle_state_backend.py    # 1.6 s, 1 test
+harmony-panel/tests/test_tray_entry.py    # 2.1 s, 4 tests
+harmony-panel/tests/test_tray_routing_native.py    # 1.8 s, 1 test
+harmony-panel/tests/test_tray_source.py    # 0.8 s, 1 test
+harmony-panel/tests/test_vpn_monitor.py    # 0.6 s, 16 tests
+harmony-panel/tests/test_wireless_native.py    # 1 of 3 tests slow, 0.2 s of 0.5 s
+    test_wireless_native.WirelessNativeTests.test_inline_prompt_survives_missing_entry_and_popup_lease_transfer    # 242 ms
+harmony-panel/tests/tst_AudioIcons.qml    # 2.1 s, 8 tests
+harmony-panel/tests/tst_AudioMenu.qml    # 8 of 28 tests slow, 5.9 s of 6.9 s
+    AudioMenu::test_advanced_collapse_reopen_preserves_live_slider_and_focus    # 448 ms
+    AudioMenu::test_font_mute_and_level_changes_keep_target_and_track_geometry    # 2442 ms
+    AudioMenu::test_mute_track_blends_own_flips_and_jumps_external_flips    # 298 ms
+    AudioMenu::test_muted_volume_preserves_state_and_explicit_requests    # 234 ms
+    AudioMenu::test_stream_feedback_preserves_slider_focus_and_drag    # 605 ms
+    AudioMenu::test_stream_readout_columns_hold_every_row_track_end_at_every_value    # 903 ms
+    AudioMenu::test_visible_content_shares_horizontal_insets    # 259 ms
+    AudioMenu::test_volume_readout_column_holds_the_track_end_at_every_value    # 718 ms
+harmony-panel/tests/tst_BarIconBounds.qml    # 19.6 s, 7 tests; 126 raster ink cases
+harmony-panel/tests/tst_BarShadows.qml    # 2 of 4 tests slow, 2.5 s of 2.7 s
+    BarShadows::test_audio_mute_and_dynamic_unknown    # 605 ms
+    BarShadows::test_native_foreground_on_black    # 1870 ms
+harmony-panel/tests/tst_BatteryButton.qml    # 3 of 10 tests slow, 2.4 s of 2.9 s
+    BatteryButton::test_kernel_mapping_retains_bar_and_header_levels    # 1228 ms
+    BatteryButton::test_power_states_preserve_readings_and_header_geometry    # 564 ms
+    BatteryButton::test_rendered_icon_clears_percentage    # 599 ms
+harmony-panel/tests/tst_BatteryIcon.qml    # 3 of 7 tests slow, 1.6 s of 1.9 s
+    BatteryIcon::test_charging_terminal_bolt_overlaps_unchanged_outline_and_keeps_level    # 355 ms
+    BatteryIcon::test_hold_badge_and_halo_rendered_bounds_and_transparency    # 203 ms
+    BatteryIcon::test_power_states    # 1070 ms
+harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
+    BatteryMenu::test_frame_surface_and_scroll_close_integration    # 242 ms
+    BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
+harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
+harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_back_clears_pin_and_advanced_single_clean_handoff    # 279 ms
+    BluetoothPanel::test_busy_navigation_and_back_modality    # 323 ms
+    BluetoothPanel::test_compact_primary_keyboard    # 325 ms
+    BluetoothPanel::test_confirmed_off_is_compact_unknown_is_not_off    # 220 ms
+    BluetoothPanel::test_discovery_task_motion_and_prompt_cancel_are_independent    # 286 ms
+    BluetoothPanel::test_footer_grouping    # 756 ms
+    BluetoothPanel::test_forget_requires_local_confirmation    # 248 ms
+    BluetoothPanel::test_framed_device_overflow_ink_and_circle_keep_content_lane    # 704 ms
+    BluetoothPanel::test_framed_saved_hover_has_unclipped_balanced_padding    # 2381 ms
+    BluetoothPanel::test_geometry    # 1087 ms
+    BluetoothPanel::test_large_inventory_bounded_scroll_and_separate_targets    # 511 ms
+    BluetoothPanel::test_loss_clears_secrets    # 783 ms
+    BluetoothPanel::test_overview_plain_rows_and_explicit_operations    # 362 ms
+    BluetoothPanel::test_pair_and_device_pills_own_compact_paint_not_identity    # 226 ms
+    BluetoothPanel::test_pair_command_keyboard    # 422 ms
+    BluetoothPanel::test_pairing_preserves_full_width_inline_prompt    # 218 ms
+    BluetoothPanel::test_pin_identity_refresh_reorder_and_response    # 309 ms
+    BluetoothPanel::test_power_off_leaves_discovery_and_clears_prompt    # 242 ms
+    BluetoothPanel::test_prompt_cancel_restores_visible_inline_pair    # 226 ms
+    BluetoothPanel::test_unknown_disables_writes_without_stale_status    # 314 ms
+harmony-panel/tests/tst_BluetoothVpnRaster.qml    # 4 of 7 tests slow, 1.8 s of 2.0 s
+    BluetoothVpnRaster::test_bluetooth_bar_header_state_and_slash_parity    # 480 ms
+    BluetoothVpnRaster::test_bluetooth_deferred_startup    # 583 ms
+    BluetoothVpnRaster::test_native_raster    # 501 ms
+    BluetoothVpnRaster::test_vpn_shared_header_keeps_family_union_and_native_artwork    # 213 ms
+harmony-panel/tests/tst_Calendar.qml    # 5 of 19 tests slow, 7.3 s of 7.8 s; real scrollbar fade waits
+    Calendar::test_agenda_sticky_sections_wheel_and_reset    # 240 ms
+    Calendar::test_day_sections_gaps_empty_status_and_single_layer_fill    # 2283 ms
+    Calendar::test_height_cap_keeps_month_and_footer_visible    # 293 ms
+    Calendar::test_scrollbar_pixels_controller_fade_interrupt_drag_and_keyboard    # 4280 ms
+    Calendar::test_wrapped_titles_all_day_rows_and_day_heading_changes    # 250 ms
+harmony-panel/tests/tst_Connectivity.qml    # 1 of 9 tests slow, 0.2 s of 0.6 s
+    Connectivity::test_connectivity_errors_preserve_bar_artwork_and_accessible_status    # 241 ms
+harmony-panel/tests/tst_Controls.qml    # 1 of 7 tests slow, 5.0 s of 5.3 s
+    Controls::test_live_symbol_drives_bar_and_header_without_geometry_or_actions    # 5030 ms
+harmony-panel/tests/tst_ControlsPanel.qml    # 1 of 4 tests slow, 0.3 s of 0.5 s
+    ControlsPanel::test_symbol_header_paints_open_counter_and_recolors    # 320 ms
+harmony-panel/tests/tst_ControlsStudy.qml    # 1 of 14 tests slow, 0.8 s of 1.1 s
+    ControlsStudy::test_capture_guards    # 819 ms
+harmony-panel/tests/tst_CornerIndicators.qml    # 2 of 10 tests slow, 0.7 s of 1.0 s
+    CornerIndicators::test_actual_percentage_boundary    # 295 ms
+    CornerIndicators::test_combinations    # 394 ms
+harmony-panel/tests/tst_CustomIcon.qml    # 3 of 6 tests slow, 1.1 s of 1.2 s
+    CustomIcon::test_native_utilities_keep_profile_glyphs    # 431 ms
+    CustomIcon::test_shared_stroke_box_and_paths    # 426 ms
+    CustomIcon::test_utility_custom_shapes_render_without_fonts    # 211 ms
+harmony-panel/tests/tst_Dictation.qml    # 4 of 24 tests slow, 1.5 s of 2.1 s
+    Dictation::test_all_dropdowns_render_visible_choice_labels    # 318 ms
+    Dictation::test_batch_pending_peers_block_after_delay_and_fence_blocks_all    # 315 ms
+    Dictation::test_queued_behind_write_mark_starts_on_settling_frame    # 531 ms
+    Dictation::test_settings_autoqueue_and_readback_remain_distinct    # 293 ms
+harmony-panel/tests/tst_GlyphIcon.qml    # 1 of 5 tests slow, 0.5 s of 0.7 s
+    GlyphIcon::test_audio_states_render_and_center    # 482 ms
+harmony-panel/tests/tst_HeaderAlignment.qml    # 1 of 5 tests slow, 0.2 s of 0.5 s
+    HeaderAlignment::test_header_ink_and_frame_share_content_insets    # 234 ms
+harmony-panel/tests/tst_HeavyFamily.qml    # 1 of 5 tests slow, 0.4 s of 0.7 s
+    HeavyFamily::test_badge_cutout_rails_and_plug_clearance    # 434 ms
+harmony-panel/tests/tst_Idle.qml    # 0.4 s, 5 tests
+harmony-panel/tests/tst_LauncherButton.qml    # 0.5 s, 2 tests
+harmony-panel/tests/tst_MenuLayout.qml    # 3 of 10 tests slow, 1.1 s of 1.7 s
+    MenuLayout::test_audio_expanded_lists_fit_and_scroll_with_compact_controls    # 318 ms
+    MenuLayout::test_frame_padding_and_scroll_endpoints    # 418 ms
+    MenuLayout::test_profiles_fit_with_selection_and_error    # 327 ms
+harmony-panel/tests/tst_NetworkPanel.qml    # 2 of 44 tests slow, 0.5 s of 3.5 s
+    NetworkPanel::test_failed_observations_clear_details_and_recover_without_dispatch    # 266 ms
+    NetworkPanel::test_task_and_prompt_motion_keeps_immediate_cancellation    # 254 ms
+harmony-panel/tests/tst_NetworkPresentation.qml    # 1.6 s, 3 tests
+harmony-panel/tests/tst_Osd.qml    # 1.5 s, 28 tests
+harmony-panel/tests/tst_OsdPresentation.qml    # 0.6 s, 11 tests
+harmony-panel/tests/tst_PanelStyle.qml    # 1 of 8 tests slow, 1.0 s of 1.2 s
+    PanelStyle::test_exact_session_palette    # 969 ms
+harmony-panel/tests/tst_PopupInteractions.qml    # 1.5 s, 3 tests
+harmony-panel/tests/tst_Reminder.qml    # 1 of 20 tests slow, 0.3 s of 1.1 s
+    Reminder::test_only_commit_pending_delayed_reserved_width_and_never_replays    # 279 ms
+harmony-panel/tests/tst_Session.qml    # 2 of 18 tests slow, 2.9 s of 3.5 s
+    Session::test_omitted_sleep_guard_holds_the_entire_gesture    # 1898 ms
+    Session::test_pending    # 960 ms
+harmony-panel/tests/tst_SolidStatusIcons.qml    # 1 of 4 tests slow, 3.9 s of 4.2 s
+    SolidStatusIcons::test_raster    # 3874 ms
+harmony-panel/tests/tst_SpeakerIcon.qml    # 1.9 s, 1 test
+harmony-panel/tests/tst_StateMotion.qml    # 1.3 s, 1 test
+harmony-panel/tests/tst_StatusTransitions.qml    # 26.3 s, 3 tests; image sampling loops
+harmony-panel/tests/tst_Tray.qml    # 2 of 16 tests slow, 1.1 s of 2.1 s
+    Tray::test_expander_moves_left_revealing_fixed_icons_at_each_phase_and_reversal    # 639 ms
+    Tray::test_reveal_reverses_without_scaling_or_overshoot    # 464 ms
+harmony-panel/tests/tst_TrayGrid.qml    # 5 of 23 tests slow, 9.0 s of 10.8 s; 56-click loop
+    TrayGrid::test_back_tab_focus_and_keyboard_activation_stay_visible    # 425 ms
+    TrayGrid::test_icon_tile_radius_live_scale_preserves_geometry_and_targets    # 5373 ms
+    TrayGrid::test_pointer_submenu_back_stays_neutral_after_model_updates    # 1466 ms
+    TrayGrid::test_submenu_motion_cancels_on_update_close_hide_reset_loss_and_optout    # 1473 ms
+    TrayGrid::test_submenu_motion_waits_for_rows_and_ignores_failed_navigation    # 296 ms
+harmony-panel/tests/tst_TrayModule.qml    # 1 of 5 tests slow, 0.4 s of 0.6 s
+    TrayModule::test_live_glyph_and_all_sets    # 410 ms
+harmony-panel/tests/tst_TrayStrip.qml    # 5 of 23 tests slow, 2.2 s of 3.6 s
+    TrayStrip::test_eighty_apps_edge_fade_scroll_indicator_and_click_inside_ramp    # 204 ms
+    TrayStrip::test_geometry    # 219 ms
+    TrayStrip::test_tooltip_two_lines_warm_handoff_host_clamp_and_press_hide    # 836 ms
+    TrayStrip::test_well_geometry_and_live_switch    # 703 ms
+    TrayStrip::test_well_scroll_background_stays_at_frame    # 202 ms
+harmony-panel/tests/tst_VpnPanel.qml    # 7 of 40 tests slow, 3.2 s of 5.0 s
+    VpnPanel::test_account_is_direct_for_all_current_states_and_not_in_preferences    # 213 ms
+    VpnPanel::test_account_mark_waits_for_own_dispatch_keeps_confirmed_text    # 520 ms
+    VpnPanel::test_framed_details_content_alignment_and_target_clearance    # 1241 ms
+    VpnPanel::test_framed_visible_edges_ignore_disclosure_paint    # 228 ms
+    VpnPanel::test_pointer_press_clears_dropdown_keyboard_highlight    # 228 ms
+    VpnPanel::test_refresh_retains_keyboard_identity    # 578 ms
+    VpnPanel::test_selector_overflow_keeps_its_cap_and_draws_no_ramp    # 238 ms
+harmony-panel/tests/tst_Wireless.qml    # 5 of 47 tests slow, 6.7 s of 9.1 s
+    Wireless::test_disclosures_animate_and_settle_closed    # 330 ms
+    Wireless::test_discovery_prompt_survives_refresh_and_missing_target    # 622 ms
+    Wireless::test_submenu_return_focus_tracks_input_method    # 203 ms
+    Wireless::test_tonal_commands_keep_edges_through_details_busy_error_and_confirmation    # 5086 ms
+    Wireless::test_wifi_choice_activation    # 427 ms
+harmony-panel/tests/tst_Workspaces.qml    # 5 of 9 tests slow, 1.5 s of 1.7 s
+    Workspaces::test_fade_progress_reversal_and_disable    # 325 ms
+    Workspaces::test_slide_fill_renders_above_surface    # 316 ms
+    Workspaces::test_slide_model_changes_unknown_and_monitor_independence    # 377 ms
+    Workspaces::test_slide_progress_reversal_stationary_labels_and_modes    # 203 ms
+    Workspaces::test_zero_duration_settles_in_flight    # 275 ms
