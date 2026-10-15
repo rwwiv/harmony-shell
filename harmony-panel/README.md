@@ -1863,7 +1863,8 @@ Times are wall clock on the development machine at a load average of 3 to 4, mea
 real timeout, a private Quickshell. `tests/tiers.txt` lists the slow tests by file when the whole
 file is slow and by test name (`Suite::test` for QML, `module.Class.test` for Python) otherwise;
 everything else is fast, so a new test is fast until it is listed: `profile <file>` prints the lines
-to add for tests of 200 ms or more, and the listed tests that now take under 100 ms. `tests/groups.txt` puts every
+to add for tests of 200 ms or more, and the listed tests that now take under 100 ms (timings move
+with the machine's load, so leave a test near a threshold where it is). `tests/groups.txt` puts every
 test file in one area group, by glob, so a new `tst_AudioFoo.qml` joins `audio` without an edit;
 the runner warns about a file in no group and fails on a pattern that matches nothing. While
 working, run `bash tests/run_tests.sh group lint audio`; before committing, `group audio all`.
