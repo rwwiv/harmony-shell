@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
 import "CaptureRules.js" as CaptureRules
+import "components/ActionCatalogue.js" as Actions
 
 Controls.Control {
     id: root
@@ -31,6 +32,7 @@ Controls.Control {
     signal idleToggleRequested
     signal captureRequested(string mode)
     signal sessionRequested
+    signal reminderRequested
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
     padding: 0
@@ -249,6 +251,22 @@ Controls.Control {
             objectName: "controlsEntryRow"
             width: parent.width
             height: session.implicitHeight
+            PopupCommand {
+                objectName: "reminderEntry"
+                text: Actions.get("reminder.create").label
+                tier: "quiet"
+                width: contentItem.implicitWidth
+                height: parent.height
+                minimumTargetHeight: parent.height
+                horizontalAlignment: Text.AlignLeft
+                Accessible.role: Accessible.Button
+                Accessible.name: text
+                Accessible.description: "Opens a dialog"
+                activeFocusOnTab: true
+                cornerScale: root.cornerScale
+                animationsEnabled: root.animationsEnabled
+                onClicked: root.reminderRequested()
+            }
             PopupIconButton {
                 id: session
                 objectName: "sessionEntry"

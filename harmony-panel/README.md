@@ -1186,7 +1186,13 @@ python3 -B tests/render_popup_preview.py --panel battery ~/Pictures/harmony-batt
 ```
 
 Controls keeps the two-column mode layout, then Capture/Record, one divider and
-the Session entry row. Tray inventory never changes its rest height or Tab path;
+the entry row: Quiet Set reminder leading and the Session icon trailing. Each
+has its own Tab stop after Record, Set reminder before Session; both announce a
+dialog. Set reminder uses the catalogue label with no tooltip or chevron, its
+text on the content edge and hover feedback outdented 12. Either entry closes
+Controls on that frame and opens its surface on Controls' screen. Session keeps
+its position. The notification bell is not added yet.
+Tray inventory never changes its rest height or Tab path;
 the tray opens from its own bar module. Legacy connectivity details inherit the
 main segment's active/inactive fill and foreground, including pending/unavailable
 base styling, while pointer feedback and actions remain independent. Controls
@@ -1751,8 +1757,11 @@ manual desktop checks. No compositor reload or real capture is part of the tests
 ## Native reminders
 
 `harmony-menu reminder` and the existing `reminder-set` route open the same
-root-owned, focused-monitor reminder surface. Opening runs no helper. Duration
-presets offer 5 (default), 10, 15, 30 minutes, and 1 hour. Custom reveals
+root-owned reminder surface on the focused screen. Controls' leading Quiet
+Set reminder entry opens that same surface on Controls' screen, closing Controls
+on that frame. It is Reminder's only visible Harmony entry; existing keyboard
+routes stay. Reminder is TBD for removal (owner call 7). Opening runs no helper.
+Duration presets offer 5 (default), 10, 15, 30 minutes, and 1 hour. Custom reveals
 the labelled numeric minutes field and focuses it. The shared draft-mode
 selector is labelled “Remind me in”. Arrow keys navigate without wrapping;
 Enter chooses, and Space chooses on a fresh release, without creating a

@@ -365,6 +365,7 @@ Scope {
                 captureController: root.services.captureState || null
                 onCaptureRequested: mode => root.captureRequested(mode, root.screen)
                 onSessionRequested: root.services.requestSession(root.screen)
+                onReminderRequested: root.services.requestReminder(root.screen)
                 trayItems: root.services.trayItems || []
                 trayMenuSourceComponent: Component {
                     TrayMenuSource {}

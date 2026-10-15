@@ -13,8 +13,17 @@ IpcHandler {
     }
 
     function open(): bool {
+        return openOnScreen(screens.find(candidate => candidate.name === focusedScreen) || screens[0]);
+    }
+
+    function openOnScreen(screen): bool {
         if (!ready())
             return false;
+
+        if (!screens.includes(screen)) {
+            console.warn("harmony-panel: Reminder handoff skipped, screen unavailable", screen ? screen.name : "");
+            return false;
+        }
 
         if (surface.shown)
             return true;
@@ -26,9 +35,7 @@ IpcHandler {
         coordinator.dismiss();
         sessionSurface.close();
         captureSurface.close();
-        surface.open(screens.find(candidate => {
-            return candidate.name === focusedScreen;
-        }) || screens[0]);
+        surface.open(screen);
         return true;
     }
 

@@ -32,6 +32,7 @@ ModuleButton {
     signal idleToggleRequested
     signal captureRequested(string mode)
     signal sessionRequested
+    signal reminderRequested
     function status(value) {
         return value === null ? "unavailable" : value ? "on" : "off";
     }
@@ -73,6 +74,7 @@ ModuleButton {
             onIdleToggleRequested: root.idleToggleRequested()
             onCaptureRequested: mode => root.captureRequested(mode)
             onSessionRequested: root.sessionRequested()
+            onReminderRequested: root.reminderRequested()
         }
     }
     Component {

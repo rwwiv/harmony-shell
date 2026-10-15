@@ -6,6 +6,7 @@ import "../CaptureGlyphs.js" as CaptureGlyphs
 import QtQuick
 import QtTest
 import "../components/PanelStyle.js" as Style
+import "../components/ActionCatalogue.js" as Actions
 
 TestCase {
     id: testCase
@@ -156,12 +157,12 @@ TestCase {
         compare(entry.tooltip.text, "Session");
         verify(entry.activeFocusOnTab);
         findChild(menu, "dndToggle").forceActiveFocus(Qt.TabFocusReason);
-        for (const name of ["idleToggle", "captureCommand", "recordCommand", "sessionEntry"]) {
+        for (const name of ["idleToggle", "captureCommand", "recordCommand", "reminderEntry", "sessionEntry"]) {
             keyClick(Qt.Key_Tab);
             tryCompare(findChild(menu, name), "activeFocus", true);
         }
         keyClick(Qt.Key_Backtab);
-        tryCompare(findChild(menu, "recordCommand"), "activeFocus", true);
+        tryCompare(findChild(menu, "reminderEntry"), "activeFocus", true);
         compare(findChild(menu, "controlsTrayGrid"), null);
         compare(divider.y, findChild(menu, "captureCommands").y + findChild(menu, "captureCommands").height + Style.spacing);
         compare(row.y + row.height, menu.implicitHeight);
@@ -211,7 +212,7 @@ TestCase {
         compare(menu.dropdownSurface, undefined);
         compare(menu.closeDropdown, undefined);
         compare(menu.handleEscape, undefined);
-        path.push("sessionEntry");
+        path.push("reminderEntry", "sessionEntry");
         findChild(menu, path[0]).forceActiveFocus(Qt.TabFocusReason);
         for (const name of path.slice(1)) {
             keyClick(Qt.Key_Tab);
@@ -250,6 +251,67 @@ TestCase {
         compare(sessionSpy.count, 1);
         keyRelease(Qt.Key_Space);
         compare(sessionSpy.count, 2);
+        menu.destroy();
+    }
+
+    function test_reminder_entry_catalogue_geometry_accessibility_and_feedback() {
+        const menu = createTemporaryObject(menuFactory, testCase);
+        verify(waitForPolish(menu));
+        const row = findChild(menu, "controlsEntryRow");
+        const entry = findChild(menu, "reminderEntry");
+        const session = findChild(menu, "sessionEntry");
+        compare(entry.text, Actions.get("reminder.create").label);
+        compare(entry.Accessible.name, "Set reminder");
+        compare(entry.Accessible.role, Accessible.Button);
+        compare(entry.Accessible.description, "Opens a dialog");
+        verify(entry.activeFocusOnTab);
+        compare(entry.tier, "quiet");
+        compare(entry.disclosure, false);
+        compare(entry.trailingComponent, null);
+        compare(findChild(entry, "popupTooltip"), null);
+        compare(entry.tooltip, undefined);
+        compare(entry.x, 0);
+        compare(entry.y, 0);
+        compare(entry.height, row.height);
+        compare(entry.label.mapToItem(row, 0, 0).x, 0);
+        compare(entry.paintInsetX, -Style.popupQuietFeedbackOutset);
+        compare(entry.background.x, -12);
+        verify(entry.x + entry.width < session.x);
+        const sessionX = session.x;
+        const sessionY = session.mapToItem(menu, 0, 0).y;
+        entry.visible = false;
+        verify(waitForPolish(menu));
+        compare(session.x, sessionX);
+        compare(session.mapToItem(menu, 0, 0).y, sessionY);
+        entry.visible = true;
+        mouseMove(entry, entry.width / 2, entry.height / 2);
+        tryCompare(entry, "hovered", true);
+        compare(entry.background.color, PopupStyle.hoverFill);
+        mousePress(entry);
+        compare(entry.background.color, PopupStyle.buttonPressed);
+        mouseRelease(entry);
+    }
+
+    function test_reminder_entry_forwards_once_per_activation_data() {
+        return [{tag: "pointer", key: 0}, {tag: "return", key: Qt.Key_Return}, {tag: "space", key: Qt.Key_Space}];
+    }
+
+    function test_reminder_entry_forwards_once_per_activation(data) {
+        const button = createTemporaryObject(buttonFactory, testCase, {desktopStudyEnabled: true, animationsEnabled: false});
+        const menu = button.menuComponent.createObject(testCase);
+        verify(menu);
+        reminderSpy.target = button;
+        reminderSpy.clear();
+        const entry = findChild(menu, "reminderEntry");
+        if (data.key) {
+            entry.forceActiveFocus(Qt.TabFocusReason);
+            keyPress(data.key);
+            compare(reminderSpy.count, data.key === Qt.Key_Return ? 1 : 0);
+            keyRelease(data.key);
+        } else {
+            mouseClick(entry);
+        }
+        compare(reminderSpy.count, 1);
         menu.destroy();
     }
 
@@ -570,6 +632,11 @@ TestCase {
     SignalSpy {
         id: sessionSpy
         signalName: "sessionRequested"
+    }
+
+    SignalSpy {
+        id: reminderSpy
+        signalName: "reminderRequested"
     }
 
     SignalSpy {

@@ -252,8 +252,19 @@ Scope {
             route.focusedScreen = "gone";
             route.open();
             if (surface.selected !== "left") throw new Error("Fallback failed");
+            surface.shown = false;
+            const dismissals = coordinator.dismissals;
+            if (route.openOnScreen({name: "gone"}) || coordinator.dismissals !== dismissals) throw new Error("Stale screen accepted");
+            route.focusedScreen = "left";
+            if (!route.openOnScreen(route.screens[1]) || surface.selected !== "right") throw new Error("Explicit screen ignored");
+            const opens = surface.opens;
+            if (!route.openOnScreen(route.screens[0]) || surface.opens !== opens || surface.selected !== "right") throw new Error("Explicit reopen reset draft");
+            surface.shown = false;
+            capture.controller = {busy: true};
+            if (route.openOnScreen(route.screens[0]) || surface.opens !== opens) throw new Error("Busy capture interrupted");
+            capture.controller = {busy: false};
             route.screens = [];
-            if (route.ready() || route.open()) throw new Error("Headless open accepted");
+            if (route.ready() || route.open() || route.openOnScreen({name: "left"})) throw new Error("Headless open accepted");
             console.log("REMINDER_OK"); Qt.quit();
         }
     }

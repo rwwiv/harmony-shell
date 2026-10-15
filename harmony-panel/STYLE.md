@@ -91,7 +91,11 @@ quiet icon, with power ink on the content edge, its own Tab stop and literal
 tooltip/name. It closes Controls immediately and opens Session on that screen.
 The power path is shared through CustomIcon: default 1.5 at the entry, 1.25 for
 Shut down. Other kinds retain their default weights and native boxes; the unused
-second SessionIcon drawing is removed. Bell and Set reminder arrive separately.
+second SessionIcon drawing is removed. Set reminder leads as a catalogue-labelled
+Quiet text command, ink on the content edge and feedback outdented 12, without a
+tooltip or chevron. It has its own Tab stop after Record, announces a dialog,
+closes Controls on that frame and opens Reminder on the host screen. Session's
+position stays fixed. The bell arrives separately.
 
 DND and Keep awake have no separate popups. Their Controls tiles carry the
 behavior descriptions in both tooltips and accessibility. Degraded feedback is

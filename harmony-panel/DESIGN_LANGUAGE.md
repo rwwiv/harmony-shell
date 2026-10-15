@@ -996,7 +996,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.6c, C4.18a, C4.18b, C5.5`
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.18a, C4.18b, C5.5`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -1897,7 +1897,7 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `partial: C4.6c`. Headerless.
+**Controls** `native`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
 Keep awake shows your requested value; logind lock acquisition is confirmed
@@ -1928,7 +1928,7 @@ but no tooltip until focus moves. A second call closes it on any screen. With no
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
 
-**Reminder** `partial: C4.6c`. TBD for removal; its one visible
+**Reminder** `native`. TBD for removal; its one visible
 way in is Set reminder in Controls. Header "Reminder" with ⋮ holding "Clear all
 reminders", whose confirmation replaces the form ("Clear all pending
 reminders?", Cancel focused, Clear all filled). "Remind me in" is a filled

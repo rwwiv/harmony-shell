@@ -82,6 +82,9 @@ Scope {
         sessionHost.open(screen);
         return true;
     }
+    function requestReminder(screen) {
+        return reminderRouting.openOnScreen(screen);
+    }
     readonly property alias bluetoothActions: bluetoothActions
     readonly property alias batteryActions: batteryActions
     readonly property alias networkActions: networkActions
@@ -219,6 +222,7 @@ Scope {
         captureSurface: captureHost
     }
     ReminderRouting {
+        id: reminderRouting
         coordinator: popovers
         surface: reminderSurface
         sessionSurface: sessionHost
