@@ -11,9 +11,10 @@
 #
 # Listed on October 15, 2026 from a serial profile (Qt Quick Test per-test durations,
 # unittest --durations): every test that took 200 ms or more, and every file whose other
-# tests add up to under 100 ms. A new test is fast until it is listed here. To profile a
-# file: qmltestrunner -input tests/tst_X.qml -o /tmp/x.xml,xml (a Duration per
-# TestFunction), or python3 -m unittest discover -s tests -p test_x.py --durations 0.
+# tests add up to under 100 ms. A new test is fast until it is listed here: run
+# `bash tests/run_tests.sh profile <test file>`, which times each test and prints the lines
+# to add, and the listed tests that now take under 100 ms. With no argument it profiles
+# every file (about 9 minutes); its thresholds are SLOW_MS and FAST_AGAIN_MS in run_tests.sh.
 
 
 components/tests/tst_ChoiceDropdown.qml    # 2 of 10 tests slow, 1.3 s of 1.6 s
@@ -63,14 +64,20 @@ components/tests/tst_QuietHighlights.qml    # 3 of 5 tests slow, 2.1 s of 2.3 s
     QuietHighlights::test_soft_paint_tuning_and_containment    # 1449 ms
 components/tests/tst_VolumeSlider.qml    # 1 of 5 tests slow, 0.2 s of 0.4 s
     SharedVolumeSlider::test_muted_ink_blends_only_when_requested    # 210 ms
-dmenu/tests/test_calculator.py    # 3 of 15 tests slow, 1.9 s of 2.1 s
+dmenu/tests/test_calculator.py    # 4 tests slow
     test_calculator.RealNumbatTests.test_dev_stdin_arithmetic_units_temperature_and_formatting    # 525 ms
+    test_calculator.RealNumbatTests.test_parenthesized_unit_conversion_targets    # 249 ms
     test_calculator.RealNumbatTests.test_partials_nonfinite_currency_and_function_conversion_are_quiet    # 613 ms
     test_calculator.RealNumbatTests.test_supported_default_math_calls    # 802 ms
 dmenu/tests/test_cli.py    # 2 of 31 tests slow, 0.9 s of 1.1 s
     test_cli.PickerProcessTests.test_hangup_reaps_child_and_removes_invocation_files    # 331 ms
     test_cli.ResidentLauncherIpcIntegrationTests.test_open_close_start_and_stop_keep_one_windowless_daemon    # 521 ms
 dmenu/tests/test_corner_settings.py    # 1.7 s, 1 test
+dmenu/tests/test_file_search.py    # 4 tests slow
+    test_file_search.InMemoryQueryTests.test_all_roots_filter_before_limit_and_exclude_siblings_repos_builds    # 330 ms
+    test_file_search.InMemoryQueryTests.test_content_duplicate_document_resources_return_one_file    # 303 ms
+    test_file_search.InMemoryQueryTests.test_content_literals_and_column_scope_on_installed_fts_engine    # 300 ms
+    test_file_search.InMemoryQueryTests.test_content_scope_before_limit_availability_folders_and_stable_order    # 344 ms
 dmenu/tests/test_file_search_ui.py    # 11.6 s, 2 tests; polls quickshell ipc every 25 ms
 dmenu/tests/test_launch_handoff.py    # 1 of 4 tests slow, 0.4 s of 0.7 s
     test_launch_handoff.LaunchHandoffTests.test_cancelling_handoff_reaps_helper_without_killing_started_application    # 365 ms
@@ -80,8 +87,9 @@ dmenu/tests/tst_picker.qml    # 3 of 44 tests slow, 1.8 s of 2.0 s
     DmenuPicker::test_native_flick_is_cancelled    # 661 ms
     DmenuPicker::test_native_wheel_moves_in_both_directions    # 727 ms
     DmenuPicker::test_scrolling_under_stationary_pointer_keeps_keyboard_selection    # 363 ms
-dmenu/tests/tst_style.qml    # 3 of 20 tests slow, 0.8 s of 1.1 s
+dmenu/tests/tst_style.qml    # 4 tests slow
     DmenuPickerStyle::test_keys_act_immediately_during_pointer_fade    # 231 ms
+    DmenuPickerStyle::test_pointer_fill_animates_but_selection_and_text_are_immediate    # 477 ms
     DmenuPickerStyle::test_pointer_motion_settles_immediately    # 330 ms
     DmenuPickerStyle::test_release_activates_once_during_press_animation    # 216 ms
 harmony-panel/tests/test_audio_device_backend.py    # 2.0 s, 1 test
@@ -103,6 +111,8 @@ harmony-panel/tests/test_dictation_worker.py    # 2 of 59 tests slow, 0.7 s of 0
     test_dictation_worker.SubprocessTests.test_runner_timeout_and_output_limit_reap_fake_children    # 223 ms
 harmony-panel/tests/test_dnd_native.py    # 13.4 s, 5 tests; real watchdog and reconnect timeouts
 harmony-panel/tests/test_header_optical.py    # 4.7 s, 1 test; 4 raster renders
+harmony-panel/tests/test_idle_inhibit_dbus.py    # 1 tests slow
+    test_idle_inhibit_dbus.IdleInhibitPrivateBusTests.test_logind_owner_disappearance_fails_and_releases_lock    # 280 ms
 harmony-panel/tests/test_idle_inhibition_native.py    # 5 of 6 tests slow, 3.2 s of 3.3 s
     test_idle_inhibition_native.IdleInhibitionTests.test_disabled_does_not_start_holder    # 291 ms
     test_idle_inhibition_native.IdleInhibitionTests.test_enabled_confirms_then_disabled_releases_holder    # 327 ms
@@ -124,11 +134,12 @@ harmony-panel/tests/test_menu_settings.py    # 7 of 10 tests slow, 5.9 s of 6.1 
     test_menu_settings.MenuSettingsTests.test_other_config_routes_preserve_existing_editor_and_restart_contract    # 983 ms
     test_menu_settings.MenuSettingsTests.test_panel_settings_and_legacy_selection_never_restart    # 284 ms
     test_menu_settings.MenuSettingsTests.test_setup_entries_follow_lua_files_not_stale_conf_files    # 360 ms
-harmony-panel/tests/test_osd_client.py    # 4 of 7 tests slow, 4.8 s of 5.2 s
+harmony-panel/tests/test_osd_client.py    # 5 tests slow
     test_osd_client.OsdClientTests.test_default_off_and_unavailable_preflight_preserve_legacy    # 411 ms
     test_osd_client.OsdClientTests.test_feedback_failure_does_not_fail_completed_brightness    # 260 ms
     test_osd_client.OsdClientTests.test_native_delta_precise_zero_and_mute_helpers    # 1873 ms
     test_osd_client.OsdClientTests.test_no_fallback_after_dispatched_timeout_or_rejection    # 2299 ms
+    test_osd_client.OsdClientTests.test_zero_brightness_and_allowlisted_icon    # 244 ms
 harmony-panel/tests/test_osd_edges.py    # 23.2 s, 3 tests; 30 raster renders
 harmony-panel/tests/test_osd_fast.py    # 3 of 7 tests slow, 3.2 s of 3.8 s
     test_osd_fast.OsdFastTests.test_brightness_write_never_replayed_on_missing_or_uncertain_feedback    # 242 ms
@@ -136,9 +147,10 @@ harmony-panel/tests/test_osd_fast.py    # 3 of 7 tests slow, 3.2 s of 3.8 s
     test_osd_fast.OsdFastTests.test_optout_and_argument_bounds    # 210 ms
 harmony-panel/tests/test_osd_hardware.py    # 0.5 s, 4 tests
 harmony-panel/tests/test_osd_native.py    # 1.9 s, 1 test
-harmony-panel/tests/test_osd_observer.py    # 13 of 19 tests slow, 7.1 s of 8.1 s
+harmony-panel/tests/test_osd_observer.py    # 14 tests slow
     test_osd_observer.OsdObserverTests.test_admission_does_not_claim_success_before_delayed_read    # 464 ms
     test_osd_observer.OsdObserverTests.test_burst_counts_every_delta_coalesces_reads_rejects_old_ticket    # 347 ms
+    test_osd_observer.OsdObserverTests.test_display_supersedes_inflight_audio_without_another_write    # 358 ms
     test_osd_observer.OsdObserverTests.test_expired_feedback_does_not_drop_queued_delta_accumulator    # 1558 ms
     test_osd_observer.OsdObserverTests.test_invalid_read_never_confirms    # 201 ms
     test_osd_observer.OsdObserverTests.test_invalid_unavailable_and_removed_monitor_are_predispatch    # 339 ms
@@ -170,8 +182,9 @@ harmony-panel/tests/test_session_entry.py    # 1 of 8 tests slow, 6.1 s of 6.4 s
 harmony-panel/tests/test_session_menu.py    # 1 of 16 tests slow, 0.4 s of 0.6 s
     test_session_menu.SessionTests.test_launcher_deadline_survives_supervisor_kill    # 371 ms
 harmony-panel/tests/test_session_native.py    # 6.3 s, 9 tests
-harmony-panel/tests/test_tailscale_native.py    # 1 of 3 tests slow, 1.5 s of 1.7 s
+harmony-panel/tests/test_tailscale_native.py    # 2 tests slow
     test_tailscale_native.TailscaleNativeTests.test_confirmed_pending_failure_and_account_lifecycle    # 1486 ms
+    test_tailscale_native.TailscaleNativeTests.test_stub_confirmed_pending_failure_and_account_lifecycle    # 270 ms
 harmony-panel/tests/test_theme_settings.py    # 0.7 s, 1 test
 harmony-panel/tests/test_toggle_monitor.py    # 5 of 17 tests slow, 15.1 s of 15.6 s; two tests wait the real job and method timeouts
     test_toggle_monitor.PrivateBusTests.test_bus_disconnect_reconnect_and_stdin_eof_cleanup    # 1117 ms
@@ -183,9 +196,9 @@ harmony-panel/tests/test_toggle_state_backend.py    # 1.6 s, 1 test
 harmony-panel/tests/test_tray_entry.py    # 2.1 s, 4 tests
 harmony-panel/tests/test_tray_routing_native.py    # 1.8 s, 1 test
 harmony-panel/tests/test_tray_source.py    # 0.8 s, 1 test
-harmony-panel/tests/test_vpn_controller.py    # whole file; its slowest test takes 360 to 520 ms and the others under 60 ms
+harmony-panel/tests/test_vpn_controller.py    # whole file; slowest test_real_process_fake_path_serializes_json_lines 360 to 520 ms; the other tests take under 60 ms
 harmony-panel/tests/test_vpn_monitor.py    # 0.6 s, 16 tests
-harmony-panel/tests/test_vpn_state_process.py    # whole file; 5.5 s, 2 tests
+harmony-panel/tests/test_vpn_state_process.py    # whole file; 5.5 s, 2 tests; renamed from VpnStateProcessTests.py, which no runner ran
 harmony-panel/tests/test_wireless_native.py    # 1 of 3 tests slow, 0.2 s of 0.5 s
     test_wireless_native.WirelessNativeTests.test_inline_prompt_survives_missing_entry_and_popup_lease_transfer    # 242 ms
 harmony-panel/tests/tst_AudioIcons.qml    # 2.1 s, 8 tests

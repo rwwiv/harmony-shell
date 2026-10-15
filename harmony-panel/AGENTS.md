@@ -19,7 +19,8 @@ frames, pixels or the clock; `slow` runs them (about 450 s), `lint` the linters,
 `group lint <name>...` runs the linters and that area's fast tests in seconds (`groups` lists
 the names, from `tests/groups.txt`; end with `slow` or `all` for the rest of the area). A new
 test is fast until `tiers.txt` lists it, and a test file that no group claims is warned
-about: add it to `groups.txt`. A failing test listed in `tests/known-red.txt` is tolerated; the
+about: add it to `groups.txt`. A test of yours that takes 200 ms or more: `profile <file>` prints
+the lines to add to `tiers.txt`. A failing test listed in `tests/known-red.txt` is tolerated; the
 exit status is non-zero only for a `NEW RED:` name, and a listed test that passes is printed as
 `NOW GREEN (remove from known-red.txt):`.
 

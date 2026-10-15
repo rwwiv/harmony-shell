@@ -1839,8 +1839,8 @@ Popovers retain their independent Overlay surfaces.
 
 ### Test runner
 
-`bash tests/run_tests.sh [fast|slow|gates|all|lint]` and `group <name>... [fast|slow|all]`, from
-`harmony-panel`, run the panel, `components` and `dmenu` suites. Each QML or Python file runs in
+`bash tests/run_tests.sh [fast|slow|gates|all|lint]`, `group <name>... [fast|slow|all]` and
+`profile [<group>|<file>]...`, from `harmony-panel`, run the panel, `components` and `dmenu` suites. Each QML or Python file runs in
 its own process, one at a time, under the isolation wrapper (no `WAYLAND_DISPLAY`,
 `HYPRLAND_INSTANCE_SIGNATURE` or `HARMONY_*`) with `/usr/bin` ahead of the mise shims on `PATH`,
 and the runner prints the seconds each file took and each group took. The per-file commands
@@ -1853,6 +1853,7 @@ of their tests skip on the software backend.
 | `slow` | the tests listed in `tests/tiers.txt` | 450 s |
 | `group <name>... [fast\|slow\|all]` | the tests of those groups of `tests/groups.txt`: fast ones unless the last word says otherwise; the name `lint` adds the linters | 1 to 6 s per group, `components` 10 s |
 | `groups` | each group with its file count | 0 s |
+| `profile [<group>\|<file>]...` | those groups and files (every file when none is named), whole, timing each test, then the lines to add to `tests/tiers.txt` | the files' own time, 540 s for all |
 | `lint` | `qmllint` on the panel and dmenu QML, plus the Bluetooth `qmlformat` diff | 8 s |
 | `gates` | the six `tests/check_*_panel.sh` scripts, which re-run files that `fast` and `slow` cover | 98 s |
 | `all` | lint, every test file whole, then the gates | about 650 s |
@@ -1861,7 +1862,8 @@ Times are wall clock on the development machine at a load average of 3 to 4, mea
 2026. A test is slow when it waits for real frames, pixels or the clock: rendering, animation, a
 real timeout, a private Quickshell. `tests/tiers.txt` lists the slow tests by file when the whole
 file is slow and by test name (`Suite::test` for QML, `module.Class.test` for Python) otherwise;
-everything else is fast, so a new test is fast until it is listed. `tests/groups.txt` puts every
+everything else is fast, so a new test is fast until it is listed: `profile <file>` prints the lines
+to add for tests of 200 ms or more, and the listed tests that now take under 100 ms. `tests/groups.txt` puts every
 test file in one area group, by glob, so a new `tst_AudioFoo.qml` joins `audio` without an edit;
 the runner warns about a file in no group and fails on a pattern that matches nothing. While
 working, run `bash tests/run_tests.sh group lint audio`; before committing, `group audio all`.
