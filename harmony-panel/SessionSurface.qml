@@ -3,7 +3,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import "components"
 
 Scope {
     id: root
@@ -16,18 +15,11 @@ Scope {
     property bool presentationEnabled: true
     property bool mappedFrameSubmitted: false
     property bool keyboardOpening: false
-    readonly property alias window: sessionWindow
+    readonly property var window: host.item
     Binding {
         target: root.controller
         property: "surfaceOpen"
-        value: sessionWindow.visible && root.mappedFrameSubmitted
-    }
-    SurfaceEntrance {
-        id: entrance
-        targetWindow: frame.Window.window
-        opened: root.shown
-        mappingEnabled: root.presentationEnabled
-        animationsEnabled: root.animationsEnabled
+        value: root.window !== null && root.window.visible && root.mappedFrameSubmitted
     }
 
     function open(screen, keyboard = false) {
@@ -45,7 +37,7 @@ Scope {
         controller.dismiss();
     }
     function frameSubmitted() {
-        if (!sessionWindow.visible || !shown || mappedFrameSubmitted)
+        if (!window || !window.visible || !shown || mappedFrameSubmitted)
             return;
         // Match popovers: map without keyboard interactivity, then let the
         // single-window grab select this surface after its first frame.
@@ -85,8 +77,8 @@ Scope {
     // A stable transparent host avoids native resize during confirmation.
     // Only the centered frame receives pointer input.
     // qmllint disable uncreatable-type
-    PanelWindow {
-        id: sessionWindow
+    component Host: PanelWindow {
+        property string surfaceNamespace: "harmony-session"
         visible: root.shown && root.presentationEnabled
         screen: root.targetScreen
         implicitWidth: screen ? screen.width : 800
@@ -94,7 +86,7 @@ Scope {
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
-        WlrLayershell.namespace: "harmony-session"
+        WlrLayershell.namespace: surfaceNamespace
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         onVisibleChanged: {
@@ -107,29 +99,6 @@ Scope {
             left: true
             right: true
         }
-        SessionFrame {
-            id: frame
-            animationsEnabled: root.animationsEnabled
-            opacity: entrance.amount
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: restRegion.y
-            width: Math.min(implicitWidth, Math.max(1, sessionWindow.width - 16))
-            height: Math.min(implicitHeight, Math.max(1, sessionWindow.height - y - 8))
-            popupHost: sessionWindow.contentItem
-            contentComponent: SessionMenu {
-                controller: root.controller
-                onConfirmationAccepted: root.close()
-            }
-            Keys.onEscapePressed: root.close()
-        }
-        Item {
-            id: restRegion
-            objectName: "sessionRestRegion"
-            x: frame.x
-            y: (sessionWindow.height - height) / 2
-            width: frame.width
-            height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.contentPadding, Math.max(1, sessionWindow.height - 16))
-        }
         mask: Region {
             item: frame
             Region {
@@ -141,9 +110,50 @@ Scope {
         }
     }
     // qmllint enable uncreatable-type
+    Loader {
+        id: host
+        sourceComponent: root.animationsEnabled ? animatedHost : staticHost
+        onItemChanged: root.mappedFrameSubmitted = false
+        Component {
+            id: animatedHost
+            Host {}
+        }
+        Component {
+            id: staticHost
+            Host {
+                surfaceNamespace: "harmony-session-static"
+            }
+        }
+    }
+    // Keep menu state while replacing only the platform host.
+    SessionFrame {
+        id: frame
+        objectName: "sessionFrame"
+        parent: root.window ? root.window.contentItem : null
+        animationsEnabled: root.animationsEnabled
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        y: restRegion.y
+        width: Math.min(implicitWidth, Math.max(1, (root.window ? root.window.width : 800) - 16))
+        height: Math.min(implicitHeight, Math.max(1, (root.window ? root.window.height : 600) - y - 8))
+        popupHost: root.window ? root.window.contentItem : null
+        contentComponent: SessionMenu {
+            controller: root.controller
+            onConfirmationAccepted: root.close()
+        }
+        Keys.onEscapePressed: root.close()
+    }
+    Item {
+        id: restRegion
+        parent: root.window ? root.window.contentItem : null
+        objectName: "sessionRestRegion"
+        x: frame.x
+        y: ((root.window ? root.window.height : 600) - height) / 2
+        width: frame.width
+        height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.contentPadding, Math.max(1, (root.window ? root.window.height : 600) - 16))
+    }
     HyprlandFocusGrab {
-        windows: [sessionWindow]
-        active: sessionWindow.visible && root.mappedFrameSubmitted
+        windows: root.window ? [root.window] : []
+        active: root.window !== null && root.window.visible && root.mappedFrameSubmitted
         onCleared: root.close()
     }
 }

@@ -1148,7 +1148,7 @@ invent guarantees the API does not give.
   from the bar: it happens once per open, focus is already live, and the travel
   says where it came from.
 
-### M4. One owner per appearance `partial: C4.8`
+### M4. One owner per appearance `native`
 
 - *Rule:* when a whole surface maps or unmaps, exactly one layer animates it.
   The compositor owns it (`animation = "fade"`, no QML opacity) when the surface
@@ -1163,8 +1163,8 @@ invent guarantees the API does not give.
 - *Example:* harmony-osd and qs-dmenu fade in Hyprland with no QML opacity;
   harmony-panel-popover is `no_anim` because QML travels it from the bar.
 - *Counterexample:* harmony-capture is stationary yet `no_anim`, because a
-  compositor fade-out would end up in the capture. Session and Reminder fade
-  twice today and drop their SurfaceEntrance.
+  compositor fade-out would end up in the capture. Session and Reminder have
+  no QML surface entrance; V2 still checks the compositor's dim fade.
 
 ### M5. Motion names its origin `native`
 
@@ -1324,7 +1324,7 @@ invent guarantees the API does not give.
 - *Counterexample:* the OSD is passive, so the pointer never pauses its hold; a
   news card takes pointer input, so its hold does pause.
 
-### M14. The opt-out finishes motion without losing meaning, from one source `partial: C4.8`
+### M14. The opt-out finishes motion without losing meaning, from one source `native`
 
 - *Rule:* when reduced motion is on, every decorative animation completes to its
   target on that frame and dispatches nothing. Travel becomes 0,
@@ -1939,7 +1939,7 @@ trailing end. Only the commit is pending; success closes the surface, and an
 unconfirmed result keeps the draft with "Reminder not confirmed. Use Show
 reminders to check before retrying."
 
-**Session** `partial: C4.8`. Headerless, opaque, centred at rest, 20px
+**Session** `native`. Headerless, opaque, centred at rest, 20px
 margins. One column of ordinary Direct commands at full width: Lock, Sleep, a
 divider spanning the column, Log out, Restart, Shut down, with outlined glyphs
 in one column and leading-aligned labels. The commands are one focus group, and

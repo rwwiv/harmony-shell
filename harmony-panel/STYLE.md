@@ -438,12 +438,21 @@ with exact file/text exceptions for the legacy tray fixture and the protected
 OSD's 1200ms hold. It checks neither
 easing curves nor non-motion timers.
 
-Independent Session, Reminder, and Capture surfaces fade in for 100ms after the
-first mapped frame. Their centered/bottom-edge geometry stays stationary; unlike
-bar-anchored popovers, they add no translation or shader capture. They unmap
-immediately on dismissal or action handoff, retaining existing input ownership.
+Session and Reminder have no QML surface fade. Their host namespaces select the
+compositor's fade, or `harmony-session-static` and `harmony-reminder-static` for
+the process-local opt-out. Only the host is recreated, preserving the frame,
+menu state and input masks. Layer-shell namespaces cannot change after connection.
+[native-v0.3.1: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:58-63; src/wayland/wlr_layershell/wlr_layershell.hpp:104-108, read, not run; V2, compositor dim fade not checked live]
+Capture alone retains its 100ms QML entrance after the first mapped frame and no
+exit fade. All three keep stationary geometry, without popover travel or shader
+capture, and request immediate unmapping on dismissal or action handoff.
 Capture's 120ms handoff and mapped-surface check are action-safety timing, not
-animation. A pending entrance cannot revive a closed surface.
+animation. Its native ElapsedTimer measures the minimum grace; an early QML
+Timer wakeup rearms only the remaining duration before dispatch. QML Timer uses
+the animation clock, which is not a minimum elapsed-time guarantee in the tested
+offscreen vsync configuration.
+[native-v0.3.1: /usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes:508-521; src/core/elapsedtimer.hpp:12-44; Qt 6.12 src/qmlmeta/types/qqmltimer.cpp:247-257,299-316 and src/quick/scenegraph/qsgcontext.cpp:154-181, read and run offscreen, C4.8-investigation/RESULTS.md; live Wayland handoff remains owner verification]
+A pending entrance cannot revive a closed surface.
 
 Calendar selection, known inverse state, and existing selection marks use 120ms
 visual feedback. Partial tray checks stay immediate. Slider pointer colors animate,

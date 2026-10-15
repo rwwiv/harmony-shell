@@ -14,7 +14,7 @@ PANEL = Path(__file__).resolve().parents[1]
 
 class PopupAnimationTests(unittest.TestCase):
     def test_session_focus_waits_for_mapping_and_releases_on_close(self):
-        self.run_fixture("SessionFocusFixture.qml", "SESSION_FOCUS_RESULTS 12 0 0")
+        self.run_fixture("SessionFocusFixture.qml", "SESSION_FOCUS_RESULTS 13 0 0")
 
     def test_focus_grab_request_order_and_membership(self):
         self.run_fixture("PopupFocusFixture.qml", "FOCUS_RESULTS 4 0 0")
@@ -34,7 +34,7 @@ class PopupAnimationTests(unittest.TestCase):
         )
 
     def test_production_motion_propagation_and_action_surface_cleanup(self):
-        self.run_fixture("MotionPropagationFixture.qml", "MOTION_RESULTS 7 0 0")
+        self.run_fixture("MotionPropagationFixture.qml", "MOTION_RESULTS 8 0 0")
 
     def run_fixture(self, fixture, expected, native=False):
         with tempfile.TemporaryDirectory(
@@ -144,6 +144,10 @@ Item {
                     source = (root / name).read_text()
                     source = source.replace("PanelWindow {", "FakePanelWindow {")
                     source = source.replace("HyprlandFocusGrab {", "FakeFocusGrab {")
+                    if name in ("SessionSurface.qml", "ReminderSurface.qml"):
+                        source = source.replace(
+                            "WlrLayershell.namespace:", "property string layerNamespace:"
+                        )
                     source = re.sub(r"\banchors \{", "windowAnchors {", source)
                     source = source.replace(
                         "anchors.top: true", "windowAnchors.top: true"

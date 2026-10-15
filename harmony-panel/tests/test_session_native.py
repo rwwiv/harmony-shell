@@ -71,7 +71,7 @@ Scope {
             surface.open(Quickshell.screens[0]);
             if (!surface.shown || surface.window.visible || fake.refreshes !== 1)
                 throw new Error("Surface readiness or hidden gate failed");
-            const frame = surface.window.contentItem.children[0];
+            const frame = surface.window.contentItem.children.find(item => item.objectName === "sessionFrame");
             if (Math.abs(frame.x + frame.width / 2 - surface.window.width / 2) > 1 ||
                 Math.abs(frame.y + frame.height / 2 - surface.window.height / 2) > 1)
                 throw new Error("Session frame not centered");

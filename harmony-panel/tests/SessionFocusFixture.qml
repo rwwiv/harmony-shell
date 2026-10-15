@@ -79,9 +79,10 @@ TestCase {
     // surface/host. Keep the production lifecycle properties statically typed.
     readonly property var inertSurface: surface
     readonly property var inertWindow: surface.window
-    function initTestCase() {
-        // The inert Item host needs a visual parent; real PanelWindow owns one.
-        inertWindow.parent = testCase;
+    Binding {
+        target: testCase.inertWindow
+        property: "parent"
+        value: testCase
     }
     function cleanup() {
         surface.close();
@@ -126,10 +127,38 @@ TestCase {
         verify(!surface.mappedFrameSubmitted);
         verify(!inertSurface.testGrab.active);
     }
+    function test_opt_out_recreates_only_host_and_requires_a_fresh_mapped_frame() {
+        surface.animationsEnabled = true;
+        surface.open(screenStub, true);
+        surface.frameSubmitted();
+        const frame = findChild(surface, "sessionFrame");
+        const menu = frame.menu;
+        menu.choose(fixtureController.rows[0]);
+        for (const animated of [false, true]) {
+            const oldWindow = surface.window;
+            surface.animationsEnabled = animated;
+            verify(surface.window !== oldWindow);
+            compare(inertWindow.layerNamespace, animated ? "harmony-session" : "harmony-session-static");
+            verify(surface.shown && inertWindow.visible);
+            compare(findChild(surface, "sessionFrame"), frame);
+            compare(frame.parent, inertWindow.contentItem);
+            compare(frame.opacity, 1);
+            compare(menu.pendingId, "session.restart");
+            verify(!surface.mappedFrameSubmitted);
+            verify(!inertSurface.testGrab.active);
+            compare(inertWindow.keyboardFocus, WlrKeyboardFocus.None);
+            compare(inertWindow.mask.item, frame);
+            surface.frameSubmitted();
+            verify(inertSurface.testGrab.active);
+            compare(inertSurface.testGrab.windows[0], inertWindow);
+            compare(inertWindow.keyboardFocus, WlrKeyboardFocus.OnDemand);
+            compare(fixtureController.calls, 0);
+        }
+    }
     function test_confirmation_acceptance_closes_before_completion() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = inertWindow.children[0].menu;
+        const menu = findChild(surface, "sessionFrame").menu;
         menu.choose(fixtureController.rows[0]);
         findChild(menu, "sessionConfirm").clicked();
         compare(fixtureController.calls, 1);
@@ -140,7 +169,7 @@ TestCase {
     function test_confirmation_rejection_keeps_error_and_host() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = inertWindow.children[0].menu;
+        const menu = findChild(surface, "sessionFrame").menu;
         menu.choose(fixtureController.rows[0]);
         fixtureController.accept = false;
         findChild(menu, "sessionConfirm").clicked();
@@ -152,7 +181,7 @@ TestCase {
     function test_confirmation_cancel_keeps_host_without_activation() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = inertWindow.children[0].menu;
+        const menu = findChild(surface, "sessionFrame").menu;
         menu.choose(fixtureController.rows[0]);
         findChild(menu, "sessionCancel").clicked();
         verify(surface.shown);
@@ -162,7 +191,7 @@ TestCase {
     function test_direct_action_waits_for_successful_completion() {
         surface.presentationEnabled = false;
         surface.open(screenStub);
-        const menu = inertWindow.children[0].menu;
+        const menu = findChild(surface, "sessionFrame").menu;
         menu.choose(fixtureController.rows[1]);
         compare(fixtureController.calls, 1);
         verify(fixtureController.busy);
@@ -191,7 +220,7 @@ TestCase {
         for (const keyboard of [true, false, true, false]) {
             surface.open(screenStub, keyboard);
             surface.frameSubmitted();
-            const menu = inertWindow.children[0].menu;
+            const menu = findChild(surface, "sessionFrame").menu;
             const first = findChild(menu, "session.lock");
             verify(first.activeFocus);
             compare(first.visualFocus, keyboard);
@@ -215,7 +244,7 @@ TestCase {
         verify(routing.toggle());
         verify(surface.keyboardOpening);
         surface.frameSubmitted();
-        const first = findChild(inertWindow.children[0].menu, "session.lock");
+        const first = findChild(findChild(surface, "sessionFrame").menu, "session.lock");
         verify(first.activeFocus && first.visualFocus);
         verify(findChild(first, "popupFocusRing").visible);
         verify(routing.toggle());
@@ -227,7 +256,7 @@ TestCase {
         surface.animationsEnabled = false;
         surface.open(screenStub, false);
         surface.frameSubmitted();
-        const frame = inertWindow.children[0];
+        const frame = findChild(surface, "sessionFrame");
         const menu = frame.menu;
         const rest = findChild(inertWindow, "sessionRestRegion");
         compare(frame.height, 297);
@@ -268,7 +297,7 @@ TestCase {
         surface.animationsEnabled = false;
         surface.open(screenStub, true);
         surface.frameSubmitted();
-        const frame = inertWindow.children[0];
+        const frame = findChild(surface, "sessionFrame");
         const menu = frame.menu;
         const viewport = findChild(frame, "popupViewport");
         const shutdown = findChild(menu, "session.shutdown");

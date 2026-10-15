@@ -15,14 +15,7 @@ Scope {
     property bool shown: false
     property var targetScreen: null
     property bool presentationEnabled: true
-    readonly property alias window: window
-    SurfaceEntrance {
-        id: entrance
-        targetWindow: frame.Window.window
-        opened: root.shown
-        mappingEnabled: root.presentationEnabled
-        animationsEnabled: root.animationsEnabled
-    }
+    readonly property var window: host.item
 
     function open(screen) {
         targetScreen = screen;
@@ -76,14 +69,14 @@ Scope {
         }
     }
     // qmllint disable uncreatable-type
-    PanelWindow {
-        id: window
+    component Host: PanelWindow {
+        property string surfaceNamespace: "harmony-reminder"
         visible: root.shown && root.presentationEnabled
         screen: root.targetScreen
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
-        WlrLayershell.namespace: "harmony-reminder"
+        WlrLayershell.namespace: surfaceNamespace
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         anchors {
@@ -91,21 +84,6 @@ Scope {
             bottom: true
             left: true
             right: true
-        }
-        PanelPopupFrame {
-            id: frame
-            animationsEnabled: root.animationsEnabled
-            opacity: entrance.amount
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, Math.max(1, window.width - 16))
-            height: Math.min(implicitHeight, Math.max(1, window.height - 16))
-            popupHost: window.contentItem
-            contentComponent: ReminderMenu {
-                controller: root.controller
-                popupHost: window.contentItem
-                onDismissed: root.close()
-            }
-            Keys.onEscapePressed: root.close()
         }
         mask: Region {
             item: frame
@@ -118,9 +96,40 @@ Scope {
         }
     }
     // qmllint enable uncreatable-type
+    Loader {
+        id: host
+        sourceComponent: root.animationsEnabled ? animatedHost : staticHost
+        Component {
+            id: animatedHost
+            Host {}
+        }
+        Component {
+            id: staticHost
+            Host {
+                surfaceNamespace: "harmony-reminder-static"
+            }
+        }
+    }
+    // Preserve duration, message and confirmation when only the host changes.
+    PanelPopupFrame {
+        id: frame
+        objectName: "reminderFrame"
+        parent: root.window ? root.window.contentItem : null
+        animationsEnabled: root.animationsEnabled
+        anchors.centerIn: parent
+        width: Math.min(implicitWidth, Math.max(1, (root.window ? root.window.width : 800) - 16))
+        height: Math.min(implicitHeight, Math.max(1, (root.window ? root.window.height : 600) - 16))
+        popupHost: root.window ? root.window.contentItem : null
+        contentComponent: ReminderMenu {
+            controller: root.controller
+            popupHost: root.window ? root.window.contentItem : null
+            onDismissed: root.close()
+        }
+        Keys.onEscapePressed: root.close()
+    }
     HyprlandFocusGrab {
-        windows: [window]
-        active: window.visible
+        windows: root.window ? [root.window] : []
+        active: root.window !== null && root.window.visible
         onCleared: root.close()
     }
 }

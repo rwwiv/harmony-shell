@@ -3,6 +3,7 @@
 // qmllint disable import unused-imports unqualified
 import QtQuick
 import QtTest
+import Quickshell
 import ".."
 import "../components"
 
@@ -13,6 +14,9 @@ TestCase {
     visible: true
     width: 1200
     height: 800
+    ElapsedTimer {
+        id: captureClock
+    }
     QtObject {
         id: screenStub
         property int width: 1200
@@ -143,6 +147,7 @@ TestCase {
         property var rows: []
         property int calls: 0
         property double calledAt: 0
+        property double calledAfterMs: 0
         signal actionFinished(bool success)
         function refresh() {
             errorText = "";
@@ -153,6 +158,7 @@ TestCase {
         function activate() {
             calls++;
             calledAt = Date.now();
+            calledAfterMs = captureClock.elapsedMs();
             return true;
         }
     }
@@ -193,6 +199,9 @@ TestCase {
         }
         if (item.data && typeof item.data !== "function" && typeof item.data.length === "number")
             for (const child of item.data)
+                count += checkTree(child, expected, visited);
+        if (item.children)
+            for (const child of item.children)
                 count += checkTree(child, expected, visited);
         for (const key of ["contentItem", "background", "loadedContent", "menu"])
             if (key in item)
@@ -388,7 +397,8 @@ TestCase {
                 surface.open(screenStub);
                 wait(0);
                 verify(surface.shown);
-                verify(checkTree(surface.window.contentItem, flag, []) > 2);
+                const count = checkTree(surface.window.contentItem, flag, []);
+                verify(count > 2, String(surface) + " motion nodes: " + count);
                 surface.animationsEnabled = false;
                 checkTree(surface.window.contentItem, false, []);
                 surface.close();
@@ -403,12 +413,14 @@ TestCase {
         capture.animationsEnabled = true;
         capture.open(screenStub);
         const started = Date.now();
+        captureClock.restart();
         capture.select("screenshot", false, false);
         verify(!capture.shown);
         verify(!capture.window.visible);
         compare(fixtureController.calls, 0);
         tryCompare(fixtureController, "calls", 1);
         verify(fixtureController.calledAt - started >= 120);
+        verify(fixtureController.calledAfterMs >= 120);
         verify(!capture.launchPending);
         capture.open(screenStub);
         capture.select("record", false, false);
@@ -421,5 +433,33 @@ TestCase {
         capture.open(screenStub); // pending handoff must not reopen the surface
         verify(!capture.shown);
         capture.close();
+    }
+    function test_reminder_opt_out_preserves_inputs_confirmation_and_masks() {
+        reminder.animationsEnabled = true;
+        reminder.open(screenStub);
+        const frame = reminder.window.contentItem.children.find(item => item.objectName === "reminderFrame");
+        const menu = frame.menu;
+        menu.selectedDuration = 2;
+        menu.minutesInput.text = "37";
+        menu.messageInput.text = "Keep this message";
+        menu.confirming = true;
+        for (const animated of [false, true]) {
+            const oldWindow = reminder.window;
+            reminder.animationsEnabled = animated;
+            verify(reminder.window !== oldWindow);
+            compare(reminder.window.layerNamespace, animated ? "harmony-reminder" : "harmony-reminder-static");
+            verify(reminder.shown && reminder.window.visible);
+            compare(reminder.window.contentItem.children.find(item => item.objectName === "reminderFrame"), frame);
+            compare(frame.parent, reminder.window.contentItem);
+            compare(frame.opacity, 1);
+            compare(menu.selectedDuration, 2);
+            compare(menu.minutesInput.text, "37");
+            compare(menu.messageInput.text, "Keep this message");
+            verify(menu.confirming);
+            compare(reminder.window.mask.item, frame);
+            compare(fixtureController.calls, 0);
+        }
+        reminder.close();
+        verify(!reminder.window.visible);
     }
 }

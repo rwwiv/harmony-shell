@@ -61,14 +61,26 @@ Scope {
         // Release the whole overlay before capture or a utility picker starts.
         // The compositor layer rule disables fade-out; allow presentation grace.
         Qt.callLater(() => {
-            if (root.selection)
+            if (root.selection) {
+                handoffClock.restart();
+                handoff.interval = 120;
                 handoff.start();
+            }
         });
+    }
+    ElapsedTimer {
+        id: handoffClock
     }
     Timer {
         id: handoff
         interval: 120
         onTriggered: {
+            const remaining = 120 - handoffClock.elapsedMs();
+            if (remaining > 0) {
+                handoff.interval = remaining;
+                handoff.start();
+                return;
+            }
             if (window.visible) {
                 console.error("harmony-panel capture: refused mapped-surface handoff");
                 root.selection = null;
