@@ -484,8 +484,13 @@ Lock and Sleep retain full paint while pending and refuse another press. After
 200ms they read "Locking…" or "Going to sleep…"; their peers refuse presses
 immediately but take Blocked paint and the progressive verb as their reason only
 after that delay. Blocked peers remain focusable. A failure line grows the card
-downward without moving the commands. Sleep still dispatches the existing
-suspend action; learned capability and detailed failure mapping are separate work.
+downward without moving the commands. Structured helper reasons distinguish a
+missing command, timeout, unsupported Sleep, an unreadable capability and an
+inhibitor. Unsupported Sleep stays in the failed opening, then is omitted from
+subsequent openings (a 249px rest card). Temporary inhibitor blocks are not
+learned. Errors clear on dismissal and opening. A confirmed command's failure,
+or a Lock/Sleep failure while closed, posts a persistent normal-urgency Harmony
+notification through `timeout 2s notify-send`; it never reopens Session.
 
 Session labels, argv, and confirmation prompts come from `ActionCatalogue.js`.
 One root controller serializes launches across all openings. The supervisor

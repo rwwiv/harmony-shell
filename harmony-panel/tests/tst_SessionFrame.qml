@@ -24,7 +24,6 @@ Item {
     QtObject {
         id: fake
         property bool busy: false
-        property bool checking: false
         property string errorText: ""
         property int calls: 0
         readonly property var context: ({

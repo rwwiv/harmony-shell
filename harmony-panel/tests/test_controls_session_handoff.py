@@ -98,7 +98,6 @@ TestCase {
     QtObject {
         id: controller
         property bool busy: false
-        property bool checking: false
         property string errorText: ""
         property int activations: 0
         property var rows: [

@@ -71,7 +71,7 @@ Controls.Control {
         forceActiveFocus(reason);
     }
     function choose(row, reason = Qt.OtherFocusReason) {
-        if (!row.available || controller.busy || controller.checking)
+        if (!row.available || controller.busy)
             return;
         if (row.confirmation) {
             confirmationTriggers = actionButtons().filter(button => button.modelData.confirmation).map(button => button.mapToItem(null, Qt.rect(0, 0, button.width, button.height)));
@@ -138,7 +138,7 @@ Controls.Control {
             event.accepted = true;
             return;
         }
-        if (activationKey && (confirmationGuarded || !pendingId && (controller.busy || controller.checking))) {
+        if (activationKey && (confirmationGuarded || !pendingId && controller.busy)) {
             event.accepted = true;
             return;
         }
@@ -292,8 +292,8 @@ Controls.Control {
                                 objectName: modelData.id
                                 text: pending && busyPaint.marked ? root.progressiveVerb : modelData.text
                                 pending: root.controller.busy && root.activeId === actionId
-                                blocked: !modelData.available || root.controller.checking || root.controller.busy && busyPaint.marked && !pending
-                                refusesPresses: !modelData.available || root.controller.checking || root.controller.busy
+                                blocked: !modelData.available || root.controller.busy && busyPaint.marked && !pending
+                                refusesPresses: !modelData.available || root.controller.busy
                                 Accessible.description: pending && !busyPaint.marked ? "Pending" : root.controller.busy && busyPaint.marked ? root.progressiveVerb : modelData.unavailableReason || (modelData.confirmation ? "Asks to confirm" : "")
                                 onClicked: root.choose(modelData, root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason)
                                 // Resolve modality before the inherited Return handler dispatches.
@@ -329,12 +329,12 @@ Controls.Control {
                 width: (parent.width - parent.spacing) / 2
                 height: Math.max(Style.popupCommandHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
                 text: root.controller.rows.find(row => row.id === root.pendingId)?.text || "Confirm"
-                enabled: !root.controller.busy && !root.controller.checking
+                enabled: !root.controller.busy
                 refusesPresses: root.confirmationGuarded
                 Keys.forwardTo: [root]
                 onClicked: {
                     const id = root.pendingId;
-                    if (!id || root.controller.busy || root.controller.checking || root.confirmationGuarded)
+                    if (!id || root.controller.busy || root.confirmationGuarded)
                         return;
                     root.cancel(root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
                     if (root.controller.activate(id, true)) {
@@ -345,6 +345,7 @@ Controls.Control {
             }
         }
         SelectableLabel {
+            objectName: "sessionFailure"
             width: parent.width
             visible: !!root.controller.errorText
             text: root.controller.errorText

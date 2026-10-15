@@ -17,6 +17,11 @@ Scope {
     property bool mappedFrameSubmitted: false
     property bool keyboardOpening: false
     readonly property alias window: sessionWindow
+    Binding {
+        target: root.controller
+        property: "surfaceOpen"
+        value: sessionWindow.visible && root.mappedFrameSubmitted
+    }
     SurfaceEntrance {
         id: entrance
         targetWindow: frame.Window.window
@@ -37,6 +42,7 @@ Scope {
         frame.menu.cancel();
         frame.menu.focusRoot(Qt.OtherFocusReason);
         shown = false;
+        controller.dismiss();
     }
     function frameSubmitted() {
         if (!sessionWindow.visible || !shown || mappedFrameSubmitted)

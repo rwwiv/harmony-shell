@@ -137,7 +137,7 @@ TestCase {
     QtObject {
         id: fixtureController
         property bool busy: false
-        property bool checking: false
+        property bool surfaceOpen: false
         property string errorText: ""
         property string successText: ""
         property var rows: []
@@ -145,6 +145,10 @@ TestCase {
         property double calledAt: 0
         signal actionFinished(bool success)
         function refresh() {
+            errorText = "";
+        }
+        function dismiss() {
+            errorText = "";
         }
         function activate() {
             calls++;

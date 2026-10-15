@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -9,6 +10,13 @@ import subprocess
 import sys
 import tempfile
 import time
+
+
+class SessionError(RuntimeError):
+    def __init__(self, code, detail, message=None):
+        super().__init__(detail if message is None else message)
+        self.code = code
+        self.detail = detail
 
 
 def suspend_available():
@@ -19,14 +27,21 @@ def suspend_available():
     )
     if result.returncode:
         raise RuntimeError("Could not read logind suspend capability")
-    return result.stdout.strip() in ('s "yes"', 's "challenge"')
+    answer = result.stdout.strip()
+    if not answer.startswith('s "') or not answer.endswith('"'):
+        raise RuntimeError("Invalid logind suspend capability")
+    answer = answer[3:-1]
+    if answer not in ("yes", "challenge", "no", "na", "inhibited",
+                      "inhibitor-blocked", "challenge-inhibitor-blocked"):
+        raise RuntimeError("Unknown logind suspend capability")
+    return answer
 
 
 def probe(commands):
     context = {"commands": {name: shutil.which(name) is not None for name in commands},
                "features": {}}
     try:
-        context["features"]["suspend"] = suspend_available()
+        context["features"]["suspend"] = suspend_available() not in ("no", "na")
         error = ""
     except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
         error = str(exc)
@@ -37,9 +52,16 @@ def execute(argv, needs_suspend=False, timeout=10):
     if not argv or not all(isinstance(arg, str) and arg for arg in argv):
         raise ValueError("Invalid session command")
     if not shutil.which(argv[0]):
-        raise RuntimeError("Command unavailable: " + argv[0])
-    if needs_suspend and not suspend_available():
-        raise RuntimeError("Suspend is unavailable")
+        raise SessionError("command-missing", argv[0], "Command unavailable: " + argv[0])
+    if needs_suspend:
+        try:
+            answer = suspend_available()
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            raise SessionError("suspend-check-failed", str(exc)) from exc
+        if answer in ("no", "na"):
+            raise SessionError("suspend-unsupported", answer)
+        if answer in ("inhibited", "inhibitor-blocked", "challenge-inhibitor-blocked"):
+            raise SessionError("suspend-blocked", answer)
     # Detached descendants must not hold a PIPE open after launcher completion.
     # The helper, not this process, owns successfully launched desktop windows.
     with tempfile.TemporaryFile() as output:
@@ -71,11 +93,18 @@ def execute(argv, needs_suspend=False, timeout=10):
                 code = child.wait(timeout=timeout + 2)
             except (subprocess.TimeoutExpired, InterruptedError):
                 stop()
-                raise RuntimeError("Session launcher timed out or was interrupted") from None
+                raise SessionError("timeout", "Session launcher timed out or was interrupted") from None
             if code:
                 output.seek(0)
                 detail = output.read(4096).decode(errors="replace").strip()
-                raise RuntimeError(f"{argv[0]} exited {code}" + (": " + detail if detail else ""))
+                message = f"{argv[0]} exited {code}"
+                if code in (124, 137):
+                    raise SessionError("timeout", message, message + (": " + detail if detail else ""))
+                if needs_suspend:
+                    inhibitor = re.search(r'inhibited by "([^"]+)".*reason is "([^"]*)"', detail, re.DOTALL)
+                    if inhibitor:
+                        raise SessionError("suspend-inhibited", f"{inhibitor[1]}: {inhibitor[2]}")
+                raise SessionError("exit", message, message + (": " + detail if detail else ""))
         finally:
             signal.signal(signal.SIGTERM, previous)
 
@@ -117,7 +146,12 @@ def main():
         else:
             raise ValueError("Unknown session-menu mode")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-        print("harmony-panel session: " + str(exc), file=sys.stderr, flush=True)
+        if len(sys.argv) > 1 and sys.argv[1] == "run":
+            code = exc.code if isinstance(exc, SessionError) else "exit"
+            detail = exc.detail if isinstance(exc, SessionError) else str(exc)
+            print(json.dumps({"code": code, "detail": detail}), file=sys.stderr, flush=True)
+        else:
+            print("harmony-panel session: " + str(exc), file=sys.stderr, flush=True)
         return 1
     return 0
 

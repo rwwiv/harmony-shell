@@ -723,8 +723,11 @@ interval, including across delayed scroll clamping and focus reveal.
 PopupFocusGroup owns the rest column's wrapping Up/Down and Tab navigation.
 Blocked commands remain enabled for focus but refuse activation. The pending
 command keeps full paint, changes its label after `pendingDelay`, and dims its
-peers only when that reason appears. Failure lines grow downward. Capability
-learning and detailed failure reporting remain separate from this presentation.
+peers only when that reason appears. Failure lines grow downward and clear on
+dismissal and opening. A learned unsupported Sleep is omitted only on subsequent
+openings, leaving a 249px rest card; inhibitor blocks never change presence.
+Reason codes map through pure Session.js copy. Closed-surface and confirmed
+failures become persistent news, never a reopened surface.
 
 ## Stable bar envelopes
 

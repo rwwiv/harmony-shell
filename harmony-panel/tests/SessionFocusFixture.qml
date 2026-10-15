@@ -24,7 +24,7 @@ TestCase {
     QtObject {
         id: fixtureController
         property bool busy: false
-        property bool checking: false
+        property bool surfaceOpen: false
         property string errorText: ""
         property var rows: [
             {
@@ -48,6 +48,10 @@ TestCase {
         property bool accept: true
         signal actionFinished(bool success)
         function refresh() {
+            errorText = "";
+        }
+        function dismiss() {
+            errorText = "";
         }
         function activate() {
             calls++;

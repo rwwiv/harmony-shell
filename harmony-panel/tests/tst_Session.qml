@@ -5,6 +5,7 @@ import ".."
 import "../components"
 import "../components/PanelStyle.js" as Style
 import "../components/ActionCatalogue.js" as Catalogue
+import "../Session.js" as Session
 
 TestCase {
     id: testCase
@@ -19,10 +20,10 @@ TestCase {
     QtObject {
         id: fake
         property bool busy: false
-        property bool checking: false
         property string errorText: ""
         property var calls: []
         property bool omitSleep: false
+        property bool unsupportedSleep: false
         property bool holdRequests: false
         property int refreshes: 0
         property var context: ({
@@ -40,6 +41,12 @@ TestCase {
         readonly property var rows: Catalogue.all().filter(row => row.category === "Session" && (!omitSleep || row.id !== "session.suspend")).map(row => Catalogue.describe(row.id, context))
         function refresh() {
             refreshes++;
+            errorText = "";
+            omitSleep = unsupportedSleep;
+        }
+        function fail(id, code, detail) {
+            unsupportedSleep = Session.learnUnsupported(unsupportedSleep, id, code);
+            errorText = Session.failure(id, code, detail);
         }
         function activate(id, confirmed) {
             const plan = Catalogue.prepare(id, context, confirmed);
@@ -64,9 +71,9 @@ TestCase {
     function init() {
         fake.calls = [];
         fake.busy = false;
-        fake.checking = false;
         fake.errorText = "";
         fake.omitSleep = false;
+        fake.unsupportedSleep = false;
         fake.holdRequests = false;
         escapes = 0;
     }
@@ -179,7 +186,7 @@ TestCase {
         tryCompare(menu, "implicitHeight", listHeight);
         verify(separator.visible);
     }
-    function test_tab_order_and_checking_block_activation() {
+    function test_tab_order_and_busy_block_activation() {
         const menu = createTemporaryObject(menuComponent, testCase);
         const first = findChild(menu, "session.lock");
         first.forceActiveFocus(Qt.TabFocusReason);
@@ -194,11 +201,11 @@ TestCase {
         keyClick(Qt.Key_Return);
         compare(menu.pendingId, "session.restart");
         keyClick(Qt.Key_Escape);
-        fake.checking = true;
+        fake.busy = true;
         for (const row of fake.rows) {
             const button = findChild(menu, row.id);
             verify(button.visible);
-            verify(button.enabled && button.blocked && button.refusesPresses);
+            verify(button.enabled && button.refusesPresses);
             button.forceActiveFocus(Qt.TabFocusReason);
             keyClick(Qt.Key_Return);
             mouseClick(button);
@@ -433,7 +440,9 @@ TestCase {
             keyClick(key);
             verify(first.activeFocus);
         }
-        fake.checking = true;
+        const previous = fake.context;
+        fake.context = {};
+        findChild(menu, "session.lock").forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Down);
         const sleep = findChild(menu, "session.suspend");
         verify(sleep.activeFocus && sleep.enabled && sleep.blocked);
@@ -441,6 +450,70 @@ TestCase {
             keyClick(key);
         mouseClick(sleep);
         compare(fake.calls.length, 0);
+        fake.context = previous;
+    }
+
+    function test_failure_lines_data() {
+        return [
+            ["lock", "command-missing", "system-lock", "Lock isn't available: system-lock not found."],
+            ["lock", "exit", "system-lock exited 1", "Lock didn't start."],
+            ["lock", "timeout", "", "Lock timed out."],
+            ["suspend", "suspend-unsupported", "no", "Sleep isn't supported on this computer."],
+            ["suspend", "suspend-blocked", "inhibited", "Sleep is currently unavailable."],
+            ["suspend", "suspend-check-failed", "offline", "Couldn't check whether this computer can sleep."],
+            ["suspend", "suspend-inhibited", "Editor: unsaved work", "Sleep blocked by Editor: unsaved work."],
+            ["suspend", "suspend-inhibited", "", "Sleep didn't start."],
+            ["suspend", "exit", "systemctl exited 1", "Sleep didn't start."],
+            ["suspend", "command-missing", "systemctl", "Sleep didn't start."],
+            ["suspend", "timeout", "", "Sleep timed out."],
+            ["lock", "", "unstructured", "Lock could not be completed."],
+            ["suspend", "", "unstructured", "Sleep could not be completed."],
+            ["logout", "exit", "system-logout exited 1", "Log out could not be completed."],
+            ["restart", "timeout", "system-reboot exited 124", "Restart could not be completed."],
+            ["shutdown", "command-missing", "system-shutdown", "Shut down could not be completed."]
+        ].map((row, index) => ({tag: String(index), id: "session." + row[0], code: row[1], detail: row[2], expected: row[3]}));
+    }
+    function test_failure_lines(data) {
+        compare(Session.failure(data.id, data.code, data.detail), data.expected);
+    }
+    function test_notice_argv_data() {
+        return [
+            {tag: "lock", label: "Lock", code: "timeout", detail: "", body: "Lock timed out."},
+            {tag: "sleep", label: "Sleep", code: "suspend-inhibited", detail: "Editor: unsaved work", body: "Sleep blocked by Editor: unsaved work."},
+            {tag: "logout", label: "Log out", code: "exit", detail: "system-logout exited 1", body: "system-logout exited 1"},
+            {tag: "literal", label: "Restart", code: "exit", detail: "$(false); 'quoted'", body: "$(false); 'quoted'"},
+            {tag: "generic", label: "Shut down", code: "", detail: "", body: "Shut down could not be completed."}
+        ];
+    }
+    function test_notice_argv(data) {
+        compare(Session.notice(data.label, data.code, data.detail), ["timeout", "2s", "notify-send", "--app-name=Harmony", "--urgency=normal", "--expire-time=0", data.label + " failed", data.body]);
+    }
+    function test_failure_placement_and_next_open_presence() {
+        const menu = createTemporaryObject(menuComponent, testCase, {width: 320, animationsEnabled: false});
+        menu.reset();
+        const lockY = findChild(menu, "session.lock").mapToItem(menu, 0, 0).y;
+        const restHeight = menu.restHeight;
+        fake.fail("session.suspend", "suspend-unsupported", "no");
+        const error = findChild(menu, "sessionFailure");
+        verify(error.visible);
+        tryVerify(() => error.mapToItem(menu, 0, 0).y === restHeight + 8);
+        compare(findChild(menu, "session.lock").mapToItem(menu, 0, 0).y, lockY);
+        verify(findChild(menu, "session.suspend") !== null);
+        menu.reset();
+        compare(fake.errorText, "");
+        compare(findChild(menu, "session.suspend"), null);
+        tryVerify(() => menu.restHeight + 2 * Style.sessionOuterInset === 249);
+        fake.unsupportedSleep = false;
+        menu.reset();
+        for (const code of ["suspend-blocked", "suspend-inhibited", "suspend-check-failed", "exit", "timeout"]) {
+            fake.fail("session.suspend", code, "Editor: unsaved work");
+            menu.reset();
+            compare(fake.errorText, "");
+            verify(!fake.unsupportedSleep);
+            verify(findChild(menu, "session.suspend") !== null);
+        }
+        verify(!Session.learnUnsupported(false, "session.lock", "suspend-unsupported"));
+        verify(Session.learnUnsupported(true, "session.suspend", "suspend-blocked"));
     }
 
     function test_pending_data() {

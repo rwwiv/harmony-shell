@@ -22,7 +22,6 @@ Rectangle {
     QtObject {
         id: fake
         property bool busy: false
-        property bool checking: false
         property string errorText: ""
         readonly property var context: ({
                 commands: {

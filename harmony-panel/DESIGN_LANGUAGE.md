@@ -691,7 +691,7 @@ invent guarantees the API does not give.
   in the heading's trailing slot, because the day is the item. The tray popover
   never says "No apps": with no app, the tray module goes.
 
-**Unsupported, and an optional group's presence** `partial: C4.7b`
+**Unsupported, and an optional group's presence** `native`
 
 - *Rule:* an unsupported control is omitted. When an optional group depends on a
   capability, whether it shows is decided when the surface opens. A loss while
@@ -825,7 +825,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a label sized to its current text moves the track's end when
   "99%" becomes "100%".
 
-### 9. Copy is a claim about state `partial: C4.2f, C4.7b, C4.11b`
+### 9. Copy is a claim about state `partial: C4.2f, C4.11b`
 
 - *Rule:* explain only consequences the control does not make obvious, only
   when the system guarantees them, and only at decision time or while degraded.
@@ -1939,7 +1939,7 @@ trailing end. Only the commit is pending; success closes the surface, and an
 unconfirmed result keeps the draft with "Reminder not confirmed. Use Show
 reminders to check before retrying."
 
-**Session** `partial: C4.7b, C4.8`. Headerless, opaque, centred at rest, 20px
+**Session** `partial: C4.8`. Headerless, opaque, centred at rest, 20px
 margins. One column of ordinary Direct commands at full width: Lock, Sleep, a
 divider spanning the column, Log out, Restart, Shut down, with outlined glyphs
 in one column and leading-aligned labels. The commands are one focus group, and
@@ -1948,7 +1948,7 @@ surface ("Restart?", Cancel focused, equal filled targets), shrinking toward the
 rest card's top edge so the verb clears Log out; there is no consequence line.
 A pending command reads "Locking…" after the delay with its peers Blocked; a
 failure line, mapped from a reason code, grows the card downward and clears on
-the next opening. Confirming closes Session at admission. The compositor alone
+dismissal. A fresh opening has no stale error. Confirming closes Session at admission. The compositor alone
 fades it.
 
 **Calendar** `pending: C4.16a`. The approved composition stays: header, six-week
