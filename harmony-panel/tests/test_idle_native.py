@@ -15,8 +15,12 @@ if not (PANEL / "IdleState.qml").exists():
 class IdleNativeTests(unittest.TestCase):
     def fixture(self, directory, helper=None):
         root = Path(directory)
-        for name in ("IdleState.qml", "ToggleState.qml", "idle_intent.py"):
+        for name in ("IdleState.qml", "IdleInhibition.qml", "ToggleState.qml", "idle_intent.py"):
             (root / name).symlink_to(PANEL / name)
+        (root / "idle_inhibit.py").write_text("""import json, sys
+print(json.dumps(dict(version=1, active=True)), flush=True)
+sys.stdin.read()
+""")
         (root / "toggle_monitor.py").write_text("""import json, pathlib, sys
 print(json.dumps(dict(enabled=False,error='',actionError='',busy=False,requestId=0)),flush=True)
 for line in sys.stdin:

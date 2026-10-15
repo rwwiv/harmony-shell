@@ -558,13 +558,17 @@ invent guarantees the API does not give.
   and native already removes it only on confirmed Off.
 - *Counterexample:* Battery's power mode has no confirmation to wait for: when
   an API applies your choice locally and offers no confirmation (Battery's power
-  mode, Keep awake, Audio's mute), the control shows the API's value, is never
+  mode, Audio's mute), the control shows the API's value, is never
   Pending and never travels back. This is the owner-accepted no-confirmation
   case, not the optimistic request rule. Audio's popup and bar bind the same
   native setter echo. Each mute press writes its inverse once, without a queue,
   replay or deadline. A setter that leaves the value unchanged reports "Mute
   was not confirmed." or "Unmute was not confirmed."; a later server disagreement
   is an external flip, with no failure line.
+- Keep awake's tile and bar dot show requested intent immediately, without
+  Pending or rollback. Its separate logind idle-lock holder confirms FD
+  acquisition and reports acquisition/lifetime failures through the mode error
+  line while retrying. Intent is not proof of effective idle suppression.
 
 **Blocked** `native`
 
@@ -1895,7 +1899,8 @@ Details and no invented properties; with no battery, the bar module is hidden.
 **Controls** `partial: C4.5a, C4.5b, C4.5c, C4.5e, C4.6c, C5.12b`. Headerless.
 Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
 ([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
-Keep awake shows your requested value, with nothing to confirm. Failures and
+Keep awake shows your requested value; logind lock acquisition is confirmed
+separately, and failure is reported without rolling intent back. Failures and
 degraded conditions take one full-width line under the grid, prefixed with the
 mode's name ("Do not disturb: notification sounds not muted"). Then a group
 below, Capture | Record as equal Direct commands with the Capture strip's
