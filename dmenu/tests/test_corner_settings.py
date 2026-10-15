@@ -77,7 +77,7 @@ Scope {
         interval: 40; running: true; repeat: true
         onTriggered: output.setText(JSON.stringify({ticks: ++root.ticks,
             radii: [picker.card.radius, launcher.card.radius], error: settings.errorText,
-            sharedRadii: [choice.background.radius, choice.popup.background.radius, command.background.radius],
+            sharedRadii: [choice.background.radius, choice.popup.inputSurface.radius, command.background.radius],
             rounded: settings.snapshot.appearance.roundedCorners,
             localRounded: Shared.PopupStyle.roundedCorners,
             stable: root.original[0] === picker && root.original[1] === launcher}))
@@ -92,9 +92,16 @@ Scope {
                 settings_path.write_text('{"appearance":{"roundedCorners":false}}')
                 settings_path.chmod(0o444)
                 output = root / "result.json"
-                env = os.environ | {
+                env = {
+                    key: value
+                    for key, value in os.environ.items()
+                    if not key.startswith("HARMONY_")
+                    and key not in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+                } | {
                     "QT_QPA_PLATFORM": "offscreen",
-                    "QT_QUICK_BACKEND": "software",
+                    "QT_QUICK_BACKEND": "rhi",
+                    "QSG_RHI_BACKEND": "opengl",
+                    "PYTHONDONTWRITEBYTECODE": "1",
                     "XDG_RUNTIME_DIR": str(runtime),
                     "XDG_CONFIG_HOME": str(root / "config"),
                     "XDG_CACHE_HOME": str(root / "cache"),
@@ -147,7 +154,7 @@ Scope {
                             result.get("ticks", 0), previous_tick + 2, logs
                         )
                         self.assertEqual(result.get("radii"), [8, 8], logs)
-                        self.assertEqual(result.get("sharedRadii"), [4, 4, 4], logs)
+                        self.assertEqual(result.get("sharedRadii"), [4, 8, 4], logs)
                         self.assertEqual(result.get("rounded"), rounded, logs)
                         self.assertTrue(result.get("localRounded"), logs)
                         self.assertEqual(settings_path.read_bytes(), contents)

@@ -259,6 +259,7 @@ Rectangle {
         }
         function test_osd_mute_track_and_surface_are_independent() {
             const item = createTemporaryObject(osd, stage, {
+                animationsEnabled: false,
                 snapshot: {
                     kind: "input",
                     muted: true,
@@ -271,7 +272,7 @@ Rectangle {
                 Icons.IconStyle.heavy = heavy;
                 compare(Qt.size(item.width, item.height), bounds);
                 compare(item.color, surface);
-                fuzzyCompare(item.color.a, 0.6, 0.001);
+                fuzzyCompare(item.color.a, 0.75, 0.001);
                 compare(findChild(item, "osdFill").width, 0);
                 const paint = findChild(findChild(item, "osdAudioIcon"), "heavyIcon");
                 compare(paint.visible, heavy);

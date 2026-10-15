@@ -26,8 +26,8 @@ AbstractButton {
     function settle() {
         fillAnimation.stop();
         textAnimation.stop();
-        background.color = fillColor;
-        text.color = foregroundColor;
+        workspaceBackground.color = fillColor;
+        workspaceText.color = foregroundColor;
     }
     onFadingChanged: if (ready)
         settle()
@@ -39,7 +39,7 @@ AbstractButton {
             fillAnimation.to = fillColor;
             fillAnimation.start();
         } else
-            background.color = fillColor;
+            workspaceBackground.color = fillColor;
     }
     onForegroundColorChanged: {
         textAnimation.stop();
@@ -47,7 +47,7 @@ AbstractButton {
             textAnimation.to = foregroundColor;
             textAnimation.start();
         } else
-            text.color = foregroundColor;
+            workspaceText.color = foregroundColor;
     }
     implicitWidth: Math.ceil(Math.max(normalMetrics.width, boldMetrics.width, 8)) + 16
     implicitHeight: 28
@@ -63,13 +63,13 @@ AbstractButton {
     }
     ColorAnimation {
         id: fillAnimation
-        target: root.background
+        target: workspaceBackground
         property: "color"
         duration: root.animationDuration
     }
     ColorAnimation {
         id: textAnimation
-        target: text
+        target: workspaceText
         property: "color"
         duration: root.animationDuration
     }
@@ -87,6 +87,7 @@ AbstractButton {
         font.bold: true
     }
     background: Rectangle {
+        id: workspaceBackground
         color: "transparent"
         border.width: root.visualFocus || root.urgent ? 1 : 0
         border.color: root.urgent ? "#e4c49e" : root.current ? "#4a4a4a" : root.foregroundColor
@@ -96,11 +97,11 @@ AbstractButton {
         clip: root.sliding
         Shared.BarForegroundShadow {
             objectName: "workspaceShadow"
-            source: text
+            source: workspaceText
             visible: root.shadowEnabled
         }
         Text {
-            id: text
+            id: workspaceText
             objectName: "workspaceLabel"
             anchors.centerIn: parent
             width: Math.ceil(Math.max(normalMetrics.width, boldMetrics.width, 8))
@@ -120,12 +121,12 @@ AbstractButton {
             height: parent.height
             clip: true
             Text {
-                x: text.x - inverseClip.x
-                y: text.y
-                width: text.width
+                x: workspaceText.x - inverseClip.x
+                y: workspaceText.y
+                width: workspaceText.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.label
-                font: text.font
+                font: workspaceText.font
                 color: "#4a4a4a"
             }
         }

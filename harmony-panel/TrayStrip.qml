@@ -34,7 +34,7 @@ Controls.Control {
     readonly property alias scrollIndicator: indicator
     readonly property Item tooltipSurface: {
         for (let i = 0; i < apps.count; ++i) {
-            const cell = apps.itemAt(i);
+            const cell = apps.itemAt(i) as TrayCell;
             if (cell && cell.tooltip.visible)
                 return cell.tooltip.background;
         }
@@ -55,7 +55,7 @@ Controls.Control {
     Accessible.description: Tray.moduleDescription(items)
 
     function cellAt(index) {
-        return apps.itemAt(index);
+        return apps.itemAt(index) as TrayCell;
     }
     function current(item) {
         return item !== null && Tray.visibleItems(items).indexOf(item) >= 0;
@@ -64,7 +64,7 @@ Controls.Control {
         if (synchronizing)
             return;
         synchronizing = true;
-        const focused = group.currentMember;
+        const focused = group.currentMember as TrayCell;
         const focusedItem = focused ? focused.trayItem : null;
         const quietFocus = focused ? focused.tooltip.quietFocus : true;
         const focusedIndex = group.currentIndex;
@@ -325,7 +325,7 @@ Controls.Control {
                         id: cell
                         required property int index
                         required trayItem
-                        property alias tooltip: cellTip
+                        tooltip: cellTip
                         objectName: "trayStripCell-" + index
                         width: Style.trayCellPitch
                         height: Style.trayCellPitch

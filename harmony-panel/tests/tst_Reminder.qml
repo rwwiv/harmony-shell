@@ -24,13 +24,13 @@ TestCase {
     function cleanup() {
         menu.closeDropdown();
         menu.popupHost = test;
-        menu.durationDropdown.contentItem.model = menu.durations;
+        (menu.durationDropdown.contentItem as ListView).model = menu.durations;
     }
 
     function test_durations_content_sized_and_host_clamped_without_layer() {
         keyClick(Qt.Key_Return);
         tryCompare(menu.durationDropdown, "visible", true);
-        const choices = menu.durationDropdown.contentItem;
+        const choices = menu.durationDropdown.contentItem as ListView;
         const rowHeight = Style.popupChoiceRowHeight;
         tryCompare(choices, "height", menu.durations.length * rowHeight);
         verify(choices.clip);
@@ -99,7 +99,7 @@ TestCase {
     }
 
     function test_few_durations_fit_exactly(data) {
-        const choices = menu.durationDropdown.contentItem;
+        const choices = menu.durationDropdown.contentItem as ListView;
         choices.model = menu.durations.slice(0, data.count);
         keyClick(Qt.Key_Return);
         tryCompare(menu.durationDropdown, "visible", true);

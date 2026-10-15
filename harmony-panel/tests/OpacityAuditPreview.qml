@@ -17,6 +17,6 @@ Item {
         Component.onCompleted: setSource(root.previewSource, {
             settingsJson: root.settingsJson
         })
-        onLoaded: item.color = "transparent"
+        onLoaded: (item as Rectangle).color = "transparent"
     }
 }

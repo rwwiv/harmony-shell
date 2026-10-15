@@ -12,30 +12,37 @@ TestCase {
     Component {
         id: factory
         Item {
-            property alias controller: state
-            property alias tile: tile
-            property alias controls: controls
-            ToggleState { id: state }
+            property alias controller: toggleController
+            property alias tile: modeTile
+            property alias controls: controlsButton
+            ToggleState {
+                id: toggleController
+            }
             ControlsButton {
-                id: controls
-                dndEnabled: state.enabled
-                dndShown: state.shown
-                dndOwnChange: state.ownChange
+                id: controlsButton
+                dndEnabled: toggleController.enabled
+                dndShown: toggleController.shown
+                dndOwnChange: toggleController.ownChange
             }
             ControlsTile {
-                id: tile
+                id: modeTile
                 width: 160
                 text: "Do not disturb"
-                modeEnabled: state.shown
-                ownChange: state.ownChange
-                busy: state.pending
-                onClicked: state.refresh(true)
+                modeEnabled: toggleController.shown
+                ownChange: toggleController.ownChange
+                busy: toggleController.pending
+                onClicked: toggleController.refresh(true)
             }
         }
     }
     function snapshot(process, enabled, requestId, actionError, busy) {
-        process.stdout.read(JSON.stringify({enabled: enabled, requestId: requestId,
-            actionError: actionError || "", error: "", busy: busy || false}));
+        process.stdout.read(JSON.stringify({
+            enabled: enabled,
+            requestId: requestId,
+            actionError: actionError || "",
+            error: "",
+            busy: busy || false
+        }));
     }
     function setup() {
         const host = createTemporaryObject(factory, testCase);
@@ -44,7 +51,12 @@ TestCase {
         verify(host.controller.started);
         snapshot(process, false, 0);
         verify(waitForRendering(host.tile));
-        return {host: host, process: process, state: host.controller, tile: host.tile};
+        return {
+            host: host,
+            process: process,
+            state: host.controller,
+            tile: host.tile
+        };
     }
     function test_two_presses_one_replay_no_settlement_motion() {
         const f = setup();
@@ -153,7 +165,9 @@ TestCase {
             snapshot(f.process, false, 1);
             compare(tile.stateAmount, 0);
             const idle = findChild(menu, "idleToggle");
-            menu.idleToggleRequested.connect(() => { menu.inhibited = !menu.inhibited; });
+            menu.idleToggleRequested.connect(() => {
+                menu.inhibited = !menu.inhibited;
+            });
             mouseClick(idle);
             compare(menu.inhibited, true);
             wait(35);

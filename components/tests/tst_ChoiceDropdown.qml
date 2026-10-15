@@ -28,21 +28,21 @@ TestCase {
             property var choices: ["One", "Two", "Three", "Four"]
             property int selectedIndex: 0
             property real cornerScale: 1
-            property alias popup: popup
+            property alias popup: choicePopup
             signal chosen(int index)
-            onClicked: popup.open()
+            onClicked: choicePopup.open()
             Shared.ChoiceDropdown {
-                id: popup
+                id: choicePopup
                 trigger: button
                 host: tests
                 animationsEnabled: false
                 cornerScale: button.cornerScale
                 onOpened: {
-                    list.currentIndex = button.selectedIndex;
-                    list.forceActiveFocus(Qt.PopupFocusReason);
+                    choiceOptions.currentIndex = button.selectedIndex;
+                    choiceOptions.forceActiveFocus(Qt.PopupFocusReason);
                 }
                 list: Shared.PopupChoiceList {
-                    id: list
+                    id: choiceOptions
                     choiceCount: button.choices.length
                     model: button.choices
                     keyNavigationEnabled: true
@@ -52,20 +52,20 @@ TestCase {
                     }
                     Keys.onReturnPressed: {
                         button.chosen(currentIndex);
-                        popup.close();
+                        choicePopup.close();
                     }
                     delegate: Shared.PopupChoiceRow {
                         required property int index
                         required property var modelData
-                        width: list.width
+                        width: choiceOptions.width
                         cornerScale: button.cornerScale
                         animationsEnabled: false
                         text: typeof modelData === "string" ? modelData : modelData.label
                         selectionMarked: index === button.selectedIndex
-                        keyboardHighlighted: list.keyboardMode && index === list.currentIndex
+                        keyboardHighlighted: choiceOptions.keyboardMode && index === choiceOptions.currentIndex
                         onClicked: {
                             button.chosen(index);
-                            popup.close();
+                            choicePopup.close();
                         }
                     }
                 }

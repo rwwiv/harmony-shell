@@ -5,7 +5,7 @@ import Quickshell.Io
 BluetoothPowerControl {
     id: root
     property var wirelessController: null
-    transportBusy: power.running || (!!wirelessController && (!wirelessController.ready || wirelessController.busy))
+    transportBusy: powerProcess.running || (!!wirelessController && (!wirelessController.ready || wirelessController.busy))
 
     // No ready/daemon-owner property exists in the native 0.3.1 API. An empty
     // model cannot distinguish startup, a missing controller, or a stopped daemon.
@@ -39,11 +39,11 @@ BluetoothPowerControl {
             root.requestFinished("");
             return;
         }
-        power.command = ["timeout", "--kill-after=1s", "4s", "python3", "-B", Quickshell.shellPath("bluetooth_power.py"), adapter, powered ? "on" : "off"];
-        power.running = true;
+        powerProcess.command = ["timeout", "--kill-after=1s", "4s", "python3", "-B", Quickshell.shellPath("bluetooth_power.py"), adapter, powered ? "on" : "off"];
+        powerProcess.running = true;
     }
     property Process power: Process {
-        id: power
+        id: powerProcess
         property bool started: false
         onStarted: started = true
         onRunningChanged: {

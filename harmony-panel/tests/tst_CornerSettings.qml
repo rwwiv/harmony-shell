@@ -188,8 +188,8 @@ TestCase {
             compare(dropdown.background.radius, rounded ? 8 : 0);
             compare(choice.background.radius, rounded ? 4 : 0);
             compare(sessionFrame.radius, rounded ? 8 : 0);
-            compare(switchTrack.radius, 0);
-            compare(switchThumb.radius, 0);
+            compare(switchTrack.radius, 9);
+            compare(switchThumb.radius, 7);
             compare(slider.background.radius, 2);
             compare(slider.handle.radius, 7);
             compare(findChild(slider, "sliderFocus").radius, 4);

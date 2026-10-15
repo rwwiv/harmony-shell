@@ -80,7 +80,7 @@ TestCase {
         function dismiss() { testCase.events.push("dismiss"); }
     }
     QtObject {
-        id: sessionSurface
+        id: sessionHost
         property bool shown: false
         property var screen: null
         function open(target) {
@@ -144,8 +144,8 @@ TestCase {
     function resetHandoff() {
         Quickshell.setScreens([ownerScreen, focusedFirstScreen]);
         events = [];
-        sessionSurface.shown = false;
-        sessionSurface.screen = null;
+        sessionHost.shown = false;
+        sessionHost.screen = null;
         controller.activations = 0;
         if (actualSession) actualSession.destroy();
         actualSession = sessionFactory.createObject(testCase, { controller: controller });
@@ -157,7 +157,7 @@ TestCase {
         resetHandoff();
         verify(!requestSession(missingScreen));
         compare(events, []);
-        verify(!sessionSurface.shown);
+        verify(!sessionHost.shown);
     }
 
     function test_return_handoff_dismisses_then_opens_owner_screen() {
@@ -166,7 +166,7 @@ TestCase {
         entry.forceActiveFocus(Qt.TabFocusReason);
         keyPress(Qt.Key_Return);
         compare(events, ["dismiss", "open:owner"]);
-        compare(sessionSurface.screen, ownerScreen);
+        compare(sessionHost.screen, ownerScreen);
         keyRelease(Qt.Key_Return);
         compare(controller.activations, 0);
         actualSession.choose(controller.rows[0]);

@@ -5,8 +5,8 @@ import "../components"
 Item {
     id: fixture
     width: 360
-    height: panel.implicitHeight + 32
-    property alias panel: panel
+    height: menuPanel.implicitHeight + 32
+    property alias panel: menuPanel
     property alias backend: backend
     property int handoffs: 0
     property bool cleanHandoff: false
@@ -124,10 +124,10 @@ Item {
     }
     PopupSurface {
         anchors.fill: parent
-        radius: panel.popupRadius
+        radius: menuPanel.popupRadius
     }
     BluetoothMenu {
-        id: panel
+        id: menuPanel
         x: 16
         y: 16
         width: parent.width - 32
@@ -136,7 +136,7 @@ Item {
         iconProfile: "ripple"
         bluetoothState: ({
                 available: backend.ready,
-                power: panel.actions.observedPower === true ? "on" : panel.actions.observedPower === false ? "off" : "unknown",
+                power: menuPanel.actions.observedPower === true ? "on" : menuPanel.actions.observedPower === false ? "off" : "unknown",
                 connected: backend.snapshot.entries.some(e => e.connected),
                 status: "On",
                 devices: []

@@ -28,30 +28,30 @@ Scope {
     readonly property alias vpnState: vpnState
     readonly property alias dndState: dndState
     readonly property alias idleState: idleState
-    readonly property alias recordingState: recordingState
-    readonly property alias captureState: captureState
+    readonly property alias recordingState: recordingService
+    readonly property alias captureState: captureService
     readonly property bool primaryPanel: Quickshell.env("HARMONY_PANEL_PRIMARY") === "1"
     readonly property alias clock: clock
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
-    readonly property alias settings: settings
+    readonly property alias settings: panelSettings
     // Each PanelInstance applies the layout; log each change once, not per screen.
-    readonly property bool studyLayout: settings.snapshot.panel.studyLayout
+    readonly property bool studyLayout: panelSettings.snapshot.panel.studyLayout
     onStudyLayoutChanged: console.info("harmony-panel: layout studyLayout=" + studyLayout)
     Binding {
         target: Icons.IconStyle
         property: "heavy"
-        value: settings.snapshot.appearance.heavy
+        value: panelSettings.snapshot.appearance.heavy
     }
     Binding {
         target: PopupStyle
         property: "roundedCorners"
-        value: settings.snapshot.appearance.roundedCorners
+        value: panelSettings.snapshot.appearance.roundedCorners
     }
     Binding {
         target: PopupStyle
         property: "palette"
-        value: settings.snapshot.appearance.popup
+        value: panelSettings.snapshot.appearance.popup
     }
     readonly property var trayItems: SystemTray.items.values
     readonly property var workspaces: Hyprland.workspaces.values
@@ -66,11 +66,11 @@ Scope {
         workspace.activate();
     }
     function requestCapture(screen, mode) {
-        if (!Quickshell.screens.includes(screen) || !CaptureRules.allowed(mode, recordingState.active, recordingState.stopBusy, captureState.busy, captureSurface.launchPending))
+        if (!Quickshell.screens.includes(screen) || !CaptureRules.allowed(mode, recordingService.active, recordingService.stopBusy, captureService.busy, captureHost.launchPending))
             return false;
         popovers.dismiss();
-        sessionSurface.close();
-        captureSurface.open(screen, mode);
+        sessionHost.close();
+        captureHost.open(screen, mode);
         return true;
     }
     function requestSession(screen) {
@@ -79,7 +79,7 @@ Scope {
             return false;
         }
         popovers.dismiss();
-        sessionSurface.open(screen);
+        sessionHost.open(screen);
         return true;
     }
     readonly property alias bluetoothActions: bluetoothActions
@@ -102,13 +102,13 @@ Scope {
     }
     DictationState {
         id: dictationService
-        active: settings.snapshot.dictation.enabled
+        active: panelSettings.snapshot.dictation.enabled
     }
     DictationRouting {
         controller: dictationService
     }
     PanelSettings {
-        id: settings
+        id: panelSettings
     }
     AudioStreamState {
         id: audioStreams
@@ -177,7 +177,7 @@ Scope {
     }
     // qmllint enable uncreatable-type
     RecordingState {
-        id: recordingState
+        id: recordingService
     }
     CommandRunner {
         id: bluetoothActions
@@ -199,31 +199,31 @@ Scope {
     }
     SessionRouting {
         coordinator: popovers
-        surface: sessionSurface
+        surface: sessionHost
         screens: Quickshell.screens
         focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     }
     SessionSurface {
-        id: sessionSurface
+        id: sessionHost
         animationsEnabled: root.animationsEnabled
         controller: sessionState
         coordinator: popovers
     }
     CaptureState {
-        id: captureState
-        launchPending: captureSurface.launchPending
+        id: captureService
+        launchPending: captureHost.launchPending
     }
     CaptureSurface {
-        id: captureSurface
+        id: captureHost
         animationsEnabled: root.animationsEnabled
-        controller: captureState
+        controller: captureService
         coordinator: popovers
-        sessionSurface: sessionSurface
+        sessionSurface: sessionHost
     }
     CaptureRouting {
         coordinator: popovers
-        surface: captureSurface
-        sessionSurface: sessionSurface
+        surface: captureHost
+        sessionSurface: sessionHost
         screens: Quickshell.screens
         focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     }
@@ -235,14 +235,14 @@ Scope {
         animationsEnabled: root.animationsEnabled
         controller: reminderState
         coordinator: popovers
-        sessionSurface: sessionSurface
-        captureSurface: captureSurface
+        sessionSurface: sessionHost
+        captureSurface: captureHost
     }
     ReminderRouting {
         coordinator: popovers
         surface: reminderSurface
-        sessionSurface: sessionSurface
-        captureSurface: captureSurface
+        sessionSurface: sessionHost
+        captureSurface: captureHost
         screens: Quickshell.screens
         focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     }

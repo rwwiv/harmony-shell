@@ -14,10 +14,10 @@ Item {
     property bool keyboardMenu: false
     property string errorText: ""
     readonly property var visibleItems: Tray.visibleItems(items)
-    readonly property alias expander: expander
+    readonly property alias expander: expanderButton
     readonly property real drawerWidth: drawer.width
-    readonly property rect layoutBounds: expander.layoutBounds
-    readonly property rect opticalBounds: Qt.rect(expander.opticalBounds.x, expander.opticalBounds.y, width - expander.width + expander.opticalBounds.width, expander.opticalBounds.height)
+    readonly property rect layoutBounds: expanderButton.layoutBounds
+    readonly property rect opticalBounds: Qt.rect(expanderButton.opticalBounds.x, expanderButton.opticalBounds.y, width - expanderButton.width + expanderButton.opticalBounds.width, expanderButton.opticalBounds.height)
     property Component menuComponent: TrayMenu {
         selectedItem: root.selectedItem
         animationsEnabled: root.animationsEnabled
@@ -27,7 +27,7 @@ Item {
     }
     signal menuRequested
     signal closePopupRequested
-    implicitWidth: drawer.width + expander.implicitWidth
+    implicitWidth: drawer.width + expanderButton.implicitWidth
     implicitHeight: 28
     visible: visibleItems.length > 0
     onVisibleItemsChanged: {
@@ -41,7 +41,7 @@ Item {
         if (!expanded) {
             closePopupRequested();
             if (apps.children.some(child => child.activeFocus))
-                expander.forceActiveFocus(Qt.TabFocusReason);
+                expanderButton.forceActiveFocus(Qt.TabFocusReason);
         }
     }
     function openMenu(item, trigger, keyboard = false) {
@@ -79,7 +79,7 @@ Item {
     Item {
         id: drawer
         objectName: "inlineTrayDrawer"
-        x: expander.width
+        x: expanderButton.width
         width: root.expanded ? apps.implicitWidth : 0
         height: root.height
         clip: true
@@ -147,7 +147,7 @@ Item {
         }
     }
     ModuleButton {
-        id: expander
+        id: expanderButton
         objectName: "trayExpander"
         anyPopupOpen: root.anyPopupOpen
         animationsEnabled: root.animationsEnabled
@@ -164,7 +164,7 @@ Item {
         Keys.onSpacePressed: root.expanded = !root.expanded
         Keys.onReturnPressed: root.expanded = !root.expanded
         contentComponent: TrayIcon {
-            color: expander.foregroundColor
+            color: expanderButton.foregroundColor
         }
     }
 }

@@ -15,7 +15,7 @@ Scope {
     // Tests can load the actual host without mapping it or taking input.
     property bool presentationEnabled: true
     property bool mappedFrameSubmitted: false
-    readonly property alias window: window
+    readonly property alias window: sessionWindow
     SurfaceEntrance {
         id: entrance
         targetWindow: frame.Window.window
@@ -40,7 +40,7 @@ Scope {
         frame.menu.cancel();
     }
     function frameSubmitted() {
-        if (!window.visible || !shown || mappedFrameSubmitted)
+        if (!sessionWindow.visible || !shown || mappedFrameSubmitted)
             return;
         // Match popovers: map without keyboard interactivity, then let the
         // single-window grab select this surface after its first frame.
@@ -77,7 +77,7 @@ Scope {
     // Only the centered frame receives pointer input.
     // qmllint disable uncreatable-type
     PanelWindow {
-        id: window
+        id: sessionWindow
         visible: root.shown && root.presentationEnabled
         screen: root.targetScreen
         implicitWidth: screen ? screen.width : 800
@@ -103,9 +103,9 @@ Scope {
             animationsEnabled: root.animationsEnabled
             opacity: entrance.amount
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, Math.max(1, window.width - 16))
-            height: Math.min(implicitHeight, Math.max(1, window.height - 16))
-            popupHost: window.contentItem
+            width: Math.min(implicitWidth, Math.max(1, sessionWindow.width - 16))
+            height: Math.min(implicitHeight, Math.max(1, sessionWindow.height - 16))
+            popupHost: sessionWindow.contentItem
             contentComponent: SessionMenu {
                 controller: root.controller
                 onConfirmationAccepted: root.close()
@@ -121,8 +121,8 @@ Scope {
     }
     // qmllint enable uncreatable-type
     HyprlandFocusGrab {
-        windows: [window]
-        active: window.visible && root.mappedFrameSubmitted
+        windows: [sessionWindow]
+        active: sessionWindow.visible && root.mappedFrameSubmitted
         onCleared: root.close()
     }
 }

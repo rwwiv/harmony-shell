@@ -5,8 +5,8 @@ import "../components"
 Item {
     id: fixture
     width: 360
-    height: panel.implicitHeight + 32
-    property alias panel: panel
+    height: menuPanel.implicitHeight + 32
+    property alias panel: menuPanel
     property alias backend: backend
     QtObject {
         id: backend
@@ -124,10 +124,10 @@ Item {
     }
     PopupSurface {
         anchors.fill: parent
-        radius: panel.popupRadius
+        radius: menuPanel.popupRadius
     }
     NetworkMenu {
-        id: panel
+        id: menuPanel
         x: 16
         y: 16
         width: parent.width - 32

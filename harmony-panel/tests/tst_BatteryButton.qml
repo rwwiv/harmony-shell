@@ -137,7 +137,8 @@ Rectangle {
                 verify(icon.Accessible.ignored);
                 verify(findChild(icon, "batteryPlug").Accessible.ignored);
                 compare(menu.lines[1], "8.5 W · Discharging");
-                compare(header.subtitle, "Discharging");
+                compare(header.title, "37% · Discharging");
+                compare(header.status, "");
                 for (const state of [
                     {
                         ready: true,

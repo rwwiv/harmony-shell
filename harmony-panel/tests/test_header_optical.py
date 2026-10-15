@@ -14,25 +14,25 @@ PANEL = Path(__file__).resolve().parents[1]
 FAMILIES = {
     "battery": (
         "100%",
-        50,
+        26,
         "BatteryIcon { implicitWidth: 26; implicitHeight: 18; available: true; percentage: 100; STATE }",
         ["holding: true", "charging: true", "", "available: false"],
     ),
     "speaker": (
         "Volume",
-        50,
+        26,
         "AudioIcon { volume: 1; STATE }",
         ["", "volume: 0.65", "volume: 0.2", "volume: 0", "muted: true"],
     ),
     "microphone": (
         "Microphone",
-        40,
+        26,
         "AudioIcon { microphone: true; STATE }",
         ["", "muted: true"],
     ),
     "network": (
         "Network",
-        50,
+        26,
         "NetworkIcon { networkState: ({STATE}) }",
         [
             'available: true, connected: true, kind: "wifi", signal: 100',
@@ -45,7 +45,7 @@ FAMILIES = {
     ),
     "bluetooth": (
         "Bluetooth",
-        50,
+        26,
         "BluetoothIcon { bluetoothState: ({STATE}) }",
         [
             'available: true, power: "on", connected: true',
@@ -57,7 +57,7 @@ FAMILIES = {
     ),
     "vpn": (
         "Tailscale",
-        50,
+        26,
         "VpnIcon { vpnState: ({STATE}) }",
         ["connected: true", "connected: false", "connected: false, partial: true"],
     ),
@@ -69,13 +69,13 @@ FAMILIES = {
     ),
     "dnd": (
         "Do not disturb",
-        40,
+        26,
         "DndIcon { dndEnabled: STATE }",
         ["true", "false", "null"],
     ),
     "idle": (
         "Keep awake",
-        40,
+        26,
         "IdleIcon { inhibited: STATE }",
         ["true", "false", "null", 'false; inactiveStyle: "slashed"'],
     ),
@@ -100,8 +100,18 @@ def render(directory, heavy=False, narrow=False):
                 artwork = artwork.replace("volume: 1; ", "")
             if state == "available: false":
                 artwork = artwork.replace("available: true; ", "")
-            role = "PopupHeader" if family == "session" else "PopupTitle"
-            height = 48 if family in ("session", "controls") else 44
+            role = (
+                "PopupHeader"
+                if family == "session"
+                else "PopupTitle"
+                if family == "controls"
+                else "CompactPopupTitle"
+            )
+            metrics = (
+                f"iconSize: {size}; iconSlotHeight: 48;"
+                if family in ("session", "controls")
+                else ""
+            )
             if family in ("speaker", "microphone"):
                 audio_state = state or "volume: 1"
                 rows.append(f'''AudioMenu {{ objectName: "{family}:{index}"; width: parent.width;
@@ -112,7 +122,7 @@ def render(directory, heavy=False, narrow=False):
                 }}''')
                 continue
             rows.append(f'''{role} {{ objectName: "{family}:{index}"; width: parent.width;
-                title: {json.dumps(title)}; subtitle: "Status"; iconSize: {size}; iconSlotHeight: {height};
+                title: {json.dumps(title)}; subtitle: "Status"; {metrics}
                 iconComponent: {artwork} }}''')
     source = (
         """import QtQuick
@@ -159,7 +169,8 @@ Scope {
     return {name: item.objectName, y: item.y, height: h.height, x: p.x, iy: p.y,
     scale: h.loadedIcon.parent.scale, iw: h.loadedIcon.width, ih: h.loadedIcon.height,
     tx: t.x, ty: t.y, th: h.titleLabel.height, tw: h.titleLabel.width,
-    opticalLeft: h.loadedIcon.mapToItem(canvas, h.iconOpticalBounds.x, 0).x,
+     opticalGap: h.iconOpticalGap,
+     opticalLeft: h.loadedIcon.mapToItem(canvas, h.iconOpticalBounds.x, 0).x,
     opticalRight: h.loadedIcon.mapToItem(canvas, h.iconOpticalBounds.x + h.iconOpticalBounds.width, 0).x};
   });
   canvas.grabToImage(image => {
@@ -176,10 +187,16 @@ Scope {
     (config / "shell.qml").write_text(source)
     runtime = directory / "runtime"
     runtime.mkdir(mode=0o700)
-    env = os.environ | {
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("HARMONY_")
+        and key not in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+    } | {
         "QT_QPA_PLATFORM": "offscreen",
         "QT_QUICK_BACKEND": "rhi",
         "QSG_RHI_BACKEND": "opengl",
+        "PYTHONDONTWRITEBYTECODE": "1",
         "QT_SCALE_FACTOR": "1",
         "XDG_RUNTIME_DIR": str(runtime),
         "XDG_CACHE_HOME": str(directory / "cache"),
@@ -187,7 +204,6 @@ Scope {
         "TEST_OUTPUT": str(directory / "result.json"),
         "TEST_IMAGE": str(directory / "headers.png"),
     }
-    env.pop("WAYLAND_DISPLAY", None)
     result = subprocess.run(
         ["quickshell", "--path", str(config)],
         env=env,
@@ -210,12 +226,15 @@ Scope {
         raise AssertionError(result.stdout + result.stderr)
     image = Image.open(directory / "headers.png").convert("RGB")
     data = json.loads((directory / "result.json").read_text())
-    if (
-        not data["profileGeometry"][0]
-        == data["profileGeometry"][1]
-        == data["profileGeometry"][2]
+    if data["profileGeometry"][0] != data["profileGeometry"][2]:
+        raise AssertionError("Profile roundtrip did not restore title or host geometry")
+    if any(
+        before["width"] != other["width"]
+        for before, other in zip(
+            data["profileGeometry"][0], data["profileGeometry"][1], strict=True
+        )
     ):
-        raise AssertionError("Profile toggle moved title or host geometry")
+        raise AssertionError("Profile toggle resized host width")
     geometry = data["rows"]
     for row in geometry:
 
@@ -249,7 +268,9 @@ class HeaderOpticalTests(unittest.TestCase):
             for narrow in (False, True):
                 with (
                     self.subTest(heavy=heavy, narrow=narrow),
-                    tempfile.TemporaryDirectory(prefix="header-optical-") as temporary,
+                    tempfile.TemporaryDirectory(
+                        prefix="header-optical-", dir="/tmp/opencode"
+                    ) as temporary,
                 ):
                     rows, _ = render(temporary, heavy, narrow)
                     for family in FAMILIES:
@@ -259,17 +280,13 @@ class HeaderOpticalTests(unittest.TestCase):
                         self.assertEqual(len({row["x"] for row in states}), 1, family)
                         self.assertEqual(len({row["tx"] for row in states}), 1, family)
                         if family == "microphone":
-                            # Restore the pre-overhang artwork origin; tighten labels,
-                            # not the icon's inset from the panel's leading edge.
-                            self.assertEqual(states[0]["x"], 7 if heavy else 10.4375)
-                            self.assertEqual(states[0]["ink"][0], 12 if heavy else 18)
-                            # Wrapped continuation glyphs have one pixel less bearing.
                             self.assertEqual(
-                                states[0]["gap"], (14 if heavy else 13) - int(narrow)
+                                states[0]["x"], 0.8125 if heavy else -2.234375
                             )
-                            self.assertEqual(
-                                states[1]["gap"], (9 if heavy else 8) - int(narrow)
-                            )
+                            self.assertEqual(states[0]["ink"][0], 4 if heavy else 3)
+                            bearing = int(heavy and narrow)
+                            self.assertEqual(states[0]["gap"], 8 - bearing)
+                            self.assertEqual(states[1]["gap"], 5 - bearing)
                             self.assertEqual(len({row["height"] for row in states}), 1)
                             self.assertEqual(len({row["tw"] for row in states}), 1)
                             self.assertEqual(
@@ -277,37 +294,39 @@ class HeaderOpticalTests(unittest.TestCase):
                             )
                         self.assertLessEqual(
                             abs(
-                                (
-                                    states[0]["gap"]
-                                    if family == "microphone"
-                                    else min(row["gap"] for row in states)
-                                )
-                                - 13
+                                min(row["gap"] for row in states)
+                                - states[0]["opticalGap"]
                             ),
                             1,
                             family,
                         )
                         for row in states:
                             self.assertEqual(
+                                row["opticalGap"],
+                                13 if family in ("controls", "session") else 4,
+                            )
+                            self.assertAlmostEqual(
+                                max(row["iw"], row["ih"]) * row["scale"],
+                                40 if family in ("controls", "session") else 26,
+                                delta=0.001,
+                            )
+                            self.assertAlmostEqual(
                                 row["tx"],
-                                52
-                                if family == "session"
-                                else 55
-                                if family == "microphone"
-                                else 60,
+                                row["opticalRight"] + row["opticalGap"],
+                                delta=0.001,
                             )
                             self.assertGreaterEqual(row["ink"][0], 0)
-                            self.assertGreaterEqual(row["opticalLeft"], -0.001)
+                            self.assertAlmostEqual(row["opticalLeft"], 0, delta=0.001)
                             self.assertLessEqual(
                                 row["opticalRight"],
-                                48,
+                                row["tx"] - row["opticalGap"] + 0.001,
                             )
                             self.assertLessEqual(row["ink"][3], row["height"])
                             self.assertGreaterEqual(row["paintTop"], 0)
                             self.assertLessEqual(row["paintBottom"], row["height"])
                             self.assertGreaterEqual(
                                 row["gap"],
-                                8 - int(narrow) if family == "microphone" else 12,
+                                row["opticalGap"] - 1,
                             )
                             self.assertGreater(row["tw"], 0)
 

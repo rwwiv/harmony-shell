@@ -104,7 +104,7 @@ Column {
             id: fields
             model: ["Model", "Language", "Input", "Output"]
             delegate: Item {
-                id: field
+                id: settingsField
                 required property int index
                 required property string modelData
                 readonly property string key: Dictation.fields(root.fieldEngine)[index]
@@ -117,31 +117,31 @@ Column {
                 height: choice.implicitHeight + groupInset
                 PopupSelector {
                     id: choice
-                    objectName: "dictationChoice" + field.index
-                    y: field.groupInset
+                    objectName: "dictationChoice" + settingsField.index
+                    y: settingsField.groupInset
                     width: parent.width
-                    label: field.modelData
-                    labelItem.objectName: "dictationLabel" + field.index
-                    model: field.values.map(value => ({
-                                label: Dictation.valueLabel(field.key, value)
+                    label: settingsField.modelData
+                    labelItem.objectName: "dictationLabel" + settingsField.index
+                    model: settingsField.values.map(value => ({
+                                label: Dictation.valueLabel(settingsField.key, value)
                             }))
-                    currentIndex: field.values.indexOf(field.selected)
-                    displayText: !root.available ? "Unknown" : field.key ? Dictation.valueLabel(field.key, field.selected) : Dictation.languageLabel(root.snapshot, root.controller.held)
+                    currentIndex: settingsField.values.indexOf(settingsField.selected)
+                    displayText: !root.available ? "Unknown" : settingsField.key ? Dictation.valueLabel(settingsField.key, settingsField.selected) : Dictation.languageLabel(root.snapshot, root.controller.held)
                     commit: "request"
                     ready: root.available
-                    reading: !field.key || (root.available && field.values.every(value => value === root.snapshot.configured[field.key]))
-                    pending: root.available && !!field.key && root.controller.pendingFor(field.key)
-                    inFlight: pending && (!(root.snapshot.inFlight || []).length || root.snapshot.inFlight.includes(field.key))
-                    blocked: root.workerAvailable && root.controller.blockedReason(field.key).length > 0
-                    blockedReason: blocked ? root.controller.blockedReason(field.key) : ""
-                    pendingDescription: pending ? "Pending: " + Dictation.valueLabel(field.key, root.snapshot.pending[field.key]) : ""
-                    accessibleName: "Dictation " + field.modelData + ": " + displayText
+                    reading: !settingsField.key || (root.available && settingsField.values.every(value => value === root.snapshot.configured[settingsField.key]))
+                    pending: root.available && !!settingsField.key && root.controller.pendingFor(settingsField.key)
+                    inFlight: pending && (!(root.snapshot.inFlight || []).length || root.snapshot.inFlight.includes(settingsField.key))
+                    blocked: root.workerAvailable && root.controller.blockedReason(settingsField.key).length > 0
+                    blockedReason: blocked ? root.controller.blockedReason(settingsField.key) : ""
+                    pendingDescription: pending ? "Pending: " + Dictation.valueLabel(settingsField.key, root.snapshot.pending[settingsField.key]) : ""
+                    accessibleName: "Dictation " + settingsField.modelData + ": " + displayText
                     popupHost: root.popupHost
                     iconProfile: root.iconProfile
                     iconFontFamily: root.iconFontFamily
                     cornerScale: root.cornerScale
                     animationsEnabled: root.animationsEnabled
-                    onChosen: index => root.controller.select(field.key, field.values[index])
+                    onChosen: index => root.controller.select(settingsField.key, settingsField.values[index])
                 }
                 Connections {
                     target: choice.dropdown

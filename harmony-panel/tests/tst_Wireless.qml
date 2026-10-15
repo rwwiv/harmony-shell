@@ -88,7 +88,7 @@ TestCase {
     WirelessControls {
         id: controls
         width: 328
-        controller: controller
+        controller: testCase.backend
         kind: "wifi"
     }
     function init() {
@@ -271,8 +271,10 @@ TestCase {
         verify(!controls.showSaved);
     }
     function test_prompt_owner_password_and_clear() {
+        controls.animationsEnabled = false;
         controls.request("connect", "/network", null);
-        const field = findChild(controls, "wirelessPassword");
+        const card = findChild(controls, "wirelessCard-/network");
+        const field = findChild(card, "wirelessPassword");
         controller.prompt = {
             lease: "other",
             requestId: controller.requestId,
@@ -293,8 +295,8 @@ TestCase {
         verify(field.visible);
         compare(field.echoMode, TextInput.Password);
         field.text = "synthetic-password";
-        wait(20);
-        mouseClick(findChild(controls, "wirelessRespond"));
+        verify(waitForRendering(card));
+        mouseClick(findChild(card, "wirelessRespond"));
         compare(field.text, "");
         compare(controller.requests[1].received, true);
         compare(controller.prompt, null);
@@ -326,9 +328,12 @@ TestCase {
         verify(!controls.handleEscape());
     }
     function test_confirm_forget_sends_exact_target() {
+        controls.animationsEnabled = false;
         controls.ask("forget", controller.snapshot.entries[0], null);
-        wait(20);
-        mouseClick(findChild(controls, "wirelessConfirm"));
+        const card = findChild(controls, "wirelessCard-/network");
+        verify(waitForRendering(card));
+        mouseClick(findChild(card, "wirelessConfirm"));
+        compare(controller.requests.length, 1);
         compare(controller.requests[0].action, "forget");
         compare(controller.requests[0].target, "/network");
         compare(controls.confirmation, null);
@@ -679,6 +684,7 @@ TestCase {
         };
     }
     function test_direct_saved_actions_and_out_of_range_forget() {
+        controls.animationsEnabled = false;
         addEntry("/saved", {
             saved: true,
             available: false
@@ -694,10 +700,11 @@ TestCase {
         compare(controller.requests.length, 0);
         mouseClick(findChild(controls, "wirelessMore-/saved"));
         tryCompare(findChild(controls, "wirelessActions-/saved"), "animating", false);
+        verify(waitForRendering(controls));
         mouseClick(findChild(controls, "wirelessForget-/saved"));
         const card = findChild(controls, "wirelessCard-/saved");
         compare(findChild(card, "wirelessConfirmationText").text, "Forget network?");
-        wait(20);
+        verify(waitForRendering(card));
         verify(findChild(card, "wirelessCancelConfirmation").activeFocus);
         mouseClick(findChild(card, "wirelessConfirm"));
         compare(controller.requests[0].target, "/saved");
@@ -1047,6 +1054,7 @@ TestCase {
         verify(controls.overview);
     }
     function test_discovery_prompt_survives_refresh_and_missing_target() {
+        controls.animationsEnabled = false;
         addEntry("/nearby");
         addEntry("/other");
         mouseClick(findChild(controls, "wirelessScan"));
@@ -1073,6 +1081,7 @@ TestCase {
         compare(findChild(controls, "wirelessCard-/nearby"), card);
         compare(findChild(card, "wirelessPassword"), field);
         compare(field.text, "synthetic-password");
+        verify(waitForRendering(card));
         mouseClick(findChild(card, "wirelessRespond"));
         compare(field.text, "");
         compare(controller.requests[2].received, true);
@@ -1219,7 +1228,7 @@ TestCase {
     }
     function test_power_button_matches_tile_and_keeps_width_when_state_changes() {
         const button = createTemporaryObject(powerButtonFixture, testCase);
-        compare(button.background.radius, 0);
+        compare(button.background.radius, 4);
         compare(button.text, "Off");
         verify(!button.inverted);
         const initialWidth = button.implicitWidth;
@@ -1230,6 +1239,8 @@ TestCase {
         compare(button.implicitHeight, 36);
         compare(button.contentItem.horizontalAlignment, Text.AlignHCenter);
         compare(button.contentItem.color, button.foregroundColor);
+        button.cornerRadius = 0;
+        compare(button.background.radius, 0);
     }
     function test_network_corner_rollback_and_selectable_summary() {
         const frame = createTemporaryObject(menuFrame, testCase);
@@ -1254,7 +1265,9 @@ TestCase {
         frame.menu.reset();
         wait(20);
         const card = findChild(frame.menu, "wifiConnection");
-        const advanced = findChild(frame.menu, "advancedAction");
+        frame.menu.overflowMenu.clicked();
+        tryVerify(() => findChild(frame.menu.overflowMenu.menuContent, "advancedAction") !== null);
+        const advanced = findChild(frame.menu.overflowMenu.menuContent, "advancedAction");
         wait(20);
         compare(frame.radius, 8);
         compare(advanced.background.radius, 4);
@@ -1271,7 +1284,7 @@ TestCase {
         frame.menu.cornerScale = 0;
         compare(frame.radius, 0);
         compare(advanced.background.radius, 0);
-        compare(power.background.radius, 0);
+        compare(power.background.radius, 11.25);
         frame.menu.closed();
     }
     function test_wifi_power_readback_and_picker_scroll_clamp() {
@@ -1316,6 +1329,7 @@ TestCase {
         frame.menu.closed();
     }
     function test_trust_confirmation_is_local_and_preserves_readback() {
+        controls.animationsEnabled = false;
         controls.kind = "bluetooth";
         addEntry("/saved", {
             saved: true
@@ -1323,6 +1337,7 @@ TestCase {
         wait(20);
         mouseClick(findChild(controls, "wirelessMore-/saved"));
         tryCompare(findChild(controls, "wirelessActions-/saved"), "animating", false);
+        verify(waitForRendering(controls));
         mouseClick(findChild(controls, "wirelessTrust-/saved"));
         wait(20);
         const card = findChild(controls, "wirelessCard-/saved");

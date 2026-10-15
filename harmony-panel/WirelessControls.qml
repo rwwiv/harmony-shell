@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Templates as Templates
 import "components"
 import "components/PanelStyle.js" as Style
 
@@ -214,7 +215,7 @@ Column {
         if (actionable && cancelRequested && operationAnchor && operationAnchor.visible && operationAnchor.enabled) {
             operationAnchor.forceActiveFocus(cancellationFocusReason);
             if (flatBluetooth && "focusReason" in operationAnchor)
-                operationAnchor.focusReason = cancellationFocusReason;
+                (operationAnchor as Templates.Control).focusReason = cancellationFocusReason;
             operationAnchor = null;
         }
     }

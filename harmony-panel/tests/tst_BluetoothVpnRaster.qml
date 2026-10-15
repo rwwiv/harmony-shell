@@ -1,6 +1,7 @@
 import ".."
 import QtQuick
 import QtTest
+import "../components" as Shared
 import "../components/PanelStyle.js" as Style
 import "TailscaleFixture.js" as Tailscale
 
@@ -195,7 +196,8 @@ Rectangle {
             const button = createTemporaryObject(bluetooth, fixture);
             const menu = createTemporaryObject(button.menuComponent, fixture, {
                 "x": 64,
-                "y": 14
+                "y": 14,
+                "width": 328
             });
             const header = findChild(menu, "popupHeader");
             verify(header);
@@ -212,6 +214,7 @@ Rectangle {
                 verify(waitForRendering(button));
                 const barIcon = button.loadedContent;
                 const headerIcon = header.loadedIcon;
+                compare(headerIcon.color, Shared.PopupStyle.foreground);
                 compare(barIcon.bluetoothState.power, state);
                 compare(headerIcon.bluetoothState.power, state);
                 compare(barIcon.off, headerIcon.off);
@@ -219,8 +222,13 @@ Rectangle {
                 if (barIcon.off) {
                     for (const icon of [barIcon, headerIcon]) {
                         for (let i = 3; i < 13; i++) {
-                            const p = icon.mapToItem(fixture, 2 + i + 0.5, 1 + i + 0.5);
-                            verify(shaded.red(Math.floor(p.x), Math.floor(p.y)) >= 220, state + " bar/header slash stays solid at " + i);
+                            const p = icon.mapToItem(fixture, 2 + i, 1 + i);
+                            const x = Math.floor(p.x), y = Math.floor(p.y);
+                            // The 26px fit places native centres between pixels.
+                            const red = Math.max(shaded.red(x, y), shaded.red(x + 1, y), shaded.red(x, y + 1), shaded.red(x + 1, y + 1));
+                            // Header ink follows the semantic popup palette;
+                            // the bar keeps its independent #e0e0e0 ink.
+                            verify(red >= Math.round(icon.color.r * 255) - 4, state + " bar/header slash stays solid at " + i);
                         }
                     }
                 }
@@ -354,7 +362,9 @@ Rectangle {
         function test_vpn_shared_header_keeps_family_union_and_native_artwork() {
             const button = createTemporaryObject(vpn, fixture);
             const controller = createTemporaryObject(vpnController, fixture);
-            const menu = createTemporaryObject(vpnMenu, fixture, {controller: controller});
+            const menu = createTemporaryObject(vpnMenu, fixture, {
+                controller: controller
+            });
             const header = findChild(menu, "popupHeader");
             const title = header.titleLabel;
             const leading = menu.mapToItem(fixture, 0, 0).x;

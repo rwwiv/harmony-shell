@@ -7,6 +7,7 @@ import "Tray.js" as Tray
 Item {
     id: root
     property var trayItem: null
+    property PopupTooltip tooltip: null
     property string backing: "tile"
     property bool animationsEnabled: true
     property bool menuOpen: false

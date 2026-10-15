@@ -144,7 +144,7 @@ Controls.Control {
         id: sourceLoader
         active: root.sourceEnabled && root.selectedItem !== null
         sourceComponent: root.menuSourceComponent
-        onLoaded: item.menu = Qt.binding(() => root.selectedItem && root.selectedItem.hasMenu ? root.selectedItem.menu : null)
+        onLoaded: root.menuSource.menu = Qt.binding(() => root.selectedItem && root.selectedItem.hasMenu ? root.selectedItem.menu : null)
     }
     contentItem: Column {
         id: contents

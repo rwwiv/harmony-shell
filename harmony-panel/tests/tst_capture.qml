@@ -21,12 +21,12 @@ TestCase {
     function cleanup() {
         view.closeDropdown();
         view.popupHost = test;
-        view.actionDropdown.contentItem.model = view.candidates;
+        (view.actionDropdown.contentItem as ListView).model = view.candidates;
     }
 
     function test_candidates_content_sized_and_host_clamped_without_layer() {
         openDropdown();
-        const choices = view.actionDropdown.contentItem;
+        const choices = view.actionDropdown.contentItem as ListView;
         const rowHeight = Style.popupChoiceRowHeight;
         tryCompare(choices, "height", view.candidates.length * rowHeight);
         verify(choices.clip);
@@ -94,7 +94,7 @@ TestCase {
     }
 
     function test_few_candidates_fit_exactly(data) {
-        const choices = view.actionDropdown.contentItem;
+        const choices = view.actionDropdown.contentItem as ListView;
         choices.model = view.candidates.slice(0, data.count);
         openDropdown();
         tryCompare(choices, "count", data.count);
@@ -139,13 +139,16 @@ TestCase {
     }
 
     function test_return_enter_guard_data() {
-        return [{
-            "tag": "Return",
-            "key": Qt.Key_Return
-        }, {
-            "tag": "Enter",
-            "key": Qt.Key_Enter
-        }];
+        return [
+            {
+                "tag": "Return",
+                "key": Qt.Key_Return
+            },
+            {
+                "tag": "Enter",
+                "key": Qt.Key_Enter
+            }
+        ];
     }
 
     function test_return_enter_guard(data) {
@@ -274,13 +277,16 @@ TestCase {
     }
 
     function test_escape_cancel_data() {
-        return [{
-            "tag": "closed",
-            "popup": false
-        }, {
-            "tag": "open",
-            "popup": true
-        }];
+        return [
+            {
+                "tag": "closed",
+                "popup": false
+            },
+            {
+                "tag": "open",
+                "popup": true
+            }
+        ];
     }
 
     function test_escape_cancel(data) {
@@ -375,5 +381,4 @@ TestCase {
         target: view
         signalName: "dismissed"
     }
-
 }

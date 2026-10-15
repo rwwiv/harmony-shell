@@ -25,8 +25,8 @@ Controls.Button {
     property bool ringInset: false
     property Component trailingComponent: null
     property alias label: label
-    readonly property color textColor: !enabled ? PopupStyle.disabledText : pending || !quiet || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
-    readonly property alias pointerMotion: pointerMotion
+    readonly property color textColor: !enabled ? PopupStyle.disabledText : pending || !quiet || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : commandPointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+    readonly property alias pointerMotion: commandPointerMotion
     // Navigation reserves divider space before the paint-only inset.
     property real backgroundTopInset: 0
     // Feedback owns breathing room; content padding must not move flat labels.
@@ -98,7 +98,7 @@ Controls.Button {
         text: root.pendingText
     }
     PointerMotion {
-        id: pointerMotion
+        id: commandPointerMotion
         animationsEnabled: root.animationsEnabled
         interactive: root.enabled && !(root.pending && root.refusesWhilePending)
         visualFocus: root.visualFocus || root.checked
@@ -120,7 +120,7 @@ Controls.Button {
             inset: root.ringInset
             targetRadius: root.circularHover ? root.background.width / 2 : root.paintRadius * root.cornerScale
         }
-        color: root.pending ? (root.quiet && !root.checked ? "transparent" : root.tier === "priority" ? PopupStyle.translucent(PopupStyle.priorityFill, PopupStyle.buttonFillOpacity) : PopupStyle.buttonColor(root.enabled, false, root.checked, false, PopupStyle.buttonFillOpacity)) : root.tier === "priority" ? (root.enabled ? PopupStyle.translucent(pointerMotion.mix(PopupStyle.priorityFill, PopupStyle.priorityHover, PopupStyle.priorityPressed), PopupStyle.buttonFillOpacity) : PopupStyle.disabledFill) : root.quiet && !root.enabled ? "transparent" : root.quiet && !root.checked ? (root.visualFocus ? PopupStyle.quietFocus : pointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)) : !root.enabled || root.visualFocus || root.checked ? PopupStyle.buttonColor(root.enabled, root.down, root.visualFocus || root.checked, root.hovered, root.visualFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity) : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+        color: root.pending ? (root.quiet && !root.checked ? "transparent" : root.tier === "priority" ? PopupStyle.translucent(PopupStyle.priorityFill, PopupStyle.buttonFillOpacity) : PopupStyle.buttonColor(root.enabled, false, root.checked, false, PopupStyle.buttonFillOpacity)) : root.tier === "priority" ? (root.enabled ? PopupStyle.translucent(commandPointerMotion.mix(PopupStyle.priorityFill, PopupStyle.priorityHover, PopupStyle.priorityPressed), PopupStyle.buttonFillOpacity) : PopupStyle.disabledFill) : root.quiet && !root.enabled ? "transparent" : root.quiet && !root.checked ? (root.visualFocus ? PopupStyle.quietFocus : commandPointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)) : !root.enabled || root.visualFocus || root.checked ? PopupStyle.buttonColor(root.enabled, root.down, root.visualFocus || root.checked, root.hovered, root.visualFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity) : commandPointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
     }
     contentItem: Item {
         id: contents

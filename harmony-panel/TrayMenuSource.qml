@@ -40,6 +40,6 @@ Item {
         active: root.selectedEntry !== null
         // Resolve lazily: a declarative self-instantiation is rejected by QML.
         source: Qt.resolvedUrl("TrayMenuSource.qml")
-        onLoaded: item.menu = Qt.binding(() => root.selectedEntry)
+        onLoaded: root.nested.menu = Qt.binding(() => root.selectedEntry)
     }
 }

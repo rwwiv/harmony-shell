@@ -138,10 +138,12 @@ TestCase {
         tryCompare(host, "presentationOpacity", 1);
         wait(30);
         function checkEdge(item) {
-            const point = item.mapToItem(host.contentItem, item.width / 2, 0);
+            // The 1px outer edge is lower-alpha than the material. Sample
+            // from its first interior row, keeping the exact travel assertion.
+            const point = item.mapToItem(host.contentItem, item.width / 2, 1);
             host.presentationOpacity = 0.5;
             wait(30);
-            compare(item.mapToItem(host.contentItem, item.width / 2, 0), point);
+            compare(item.mapToItem(host.contentItem, item.width / 2, 1), point);
             let edge = null;
             for (let dy = -6; dy <= 6; dy++) {
                 if (PixelProbe.alpha(host, Math.round(point.x), Math.round(point.y) + dy) > 120) {
@@ -149,21 +151,26 @@ TestCase {
                     break;
                 }
             }
-            console.info("POPUP_RASTER_OFFSET", data.tag, item === host.menu ? "frame" : "overlay", edge, data.offset);
+            console.info("POPUP_RASTER_OFFSET", data.tag, item === host.mask.item ? "frame" : "overlay", edge, data.offset);
             compare(edge, data.offset, "Paint edge moves while source coordinates stay fixed");
             host.presentationOpacity = 1;
             wait(30);
         }
-        checkEdge(host.menu);
+        // Probe the enclosing painted material, not the inset menu content:
+        // that content's edge is already covered by the frame's own fill.
+        checkEdge(host.mask.item);
         // A bottom popup's flipped dropdown overlaps the frame. Remove the
         // fixture's underlying fill so the overlay edge has an isolated raster.
-        const frameColor = host.mask.item.color;
+        // Copy the value; QML value-type references otherwise follow the write
+        // to transparent and leave later data rows with no enclosing material.
+        const color = host.mask.item.color;
+        const frameColor = Qt.rgba(color.r, color.g, color.b, color.a);
         host.mask.item.color = "transparent";
         host.menu.color = "transparent";
         host.menu.dropdown.open();
         wait(150);
         const placement = host.menu.dropdown.triggerPosition;
-        checkEdge(host.menu.dropdown.contentItem);
+        checkEdge(host.menu.dropdown.background);
         compare(host.menu.dropdown.triggerPosition, placement);
         host.mask.item.color = frameColor;
         host.menu.color = "white";

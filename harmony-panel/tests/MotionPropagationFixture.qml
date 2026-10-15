@@ -3,8 +3,8 @@
 // qmllint disable import unused-imports unqualified
 import QtQuick
 import QtTest
-import "."
-import "components"
+import ".."
+import "../components"
 
 TestCase {
     id: testCase
@@ -29,7 +29,7 @@ TestCase {
             })
     }
     QtObject {
-        id: services
+        id: fixtureServices
         property var settings: settingsStub
         property var clock: ({
                 date: new Date(2026, 8, 30)
@@ -120,19 +120,20 @@ TestCase {
             })
     }
     PopupCoordinator {
-        id: coordinator
+        id: fixtureCoordinator
     }
     PanelInstance {
         id: panel
         screen: screenStub
-        services: services
-        coordinator: coordinator
+        services: fixtureServices
+        coordinator: fixtureCoordinator
         animationsEnabled: false
         // Motion coverage must not instantiate the live compositor singleton.
         osdFullscreen: false
     }
+    readonly property var inertPanel: panel
     QtObject {
-        id: controller
+        id: fixtureController
         property bool busy: false
         property bool checking: false
         property string errorText: ""
@@ -151,21 +152,21 @@ TestCase {
     }
     SessionSurface {
         id: session
-        controller: controller
-        coordinator: coordinator
+        controller: fixtureController
+        coordinator: fixtureCoordinator
         animationsEnabled: false
     }
     CaptureSurface {
         id: capture
-        controller: controller
-        coordinator: coordinator
+        controller: fixtureController
+        coordinator: fixtureCoordinator
         sessionSurface: session
         animationsEnabled: false
     }
     ReminderSurface {
         id: reminder
-        controller: controller
-        coordinator: coordinator
+        controller: fixtureController
+        coordinator: fixtureCoordinator
         sessionSurface: session
         captureSurface: capture
         animationsEnabled: false
@@ -193,7 +194,7 @@ TestCase {
         return count;
     }
     function cleanup() {
-        coordinator.dismiss();
+        fixtureCoordinator.dismiss();
         settingsStub.snapshot = {
             panel: {
                 edgeInset: 12,
@@ -204,7 +205,7 @@ TestCase {
         capture.close();
         reminder.close();
         panel.animationsEnabled = false;
-        controller.calls = 0;
+        fixtureController.calls = 0;
     }
     function cleanupTestCase() {
         console.info("MOTION_RESULTS", qtest_results.passCount, qtest_results.failCount, qtest_results.skipCount);
@@ -233,20 +234,20 @@ TestCase {
                 }
             }
             const controls = findChild(row, "panelControls");
-            coordinator.toggle(panel, controls, "controls", false);
+            fixtureCoordinator.toggle(panel, controls, "controls", false);
             panel.popup.menu.detailsRequested("tailscale", controls);
             tryVerify(() => panel.childPopup.menu !== null);
             compare(panel.childPopup.menu.animationsEnabled, flag);
             checkTree(panel.childPopup.menu, flag, []);
-            coordinator.dismiss();
+            fixtureCoordinator.dismiss();
         }
     }
     function test_outside_group_callback_closes_both_and_releases_input() {
         const controls = findChild(panel.bar, "panelControls");
-        coordinator.toggle(panel, controls, "controls", false);
+        fixtureCoordinator.toggle(panel, controls, "controls", false);
         panel.popup.menu.openDetails("vpn");
         verify(panel.popup.opened && panel.childPopup.opened);
-        const grab = panel.testGrab;
+        const grab = inertPanel.testGrab;
         verify(grab.active);
         verify(grab.windows.includes(panel.popup));
         verify(grab.windows.includes(panel.childPopup));
@@ -255,7 +256,7 @@ TestCase {
         grab.cleared();
         verify(!panel.popup.opened && !panel.childPopup.opened);
         verify(!grab.active);
-        compare(coordinator.owner, null);
+        compare(fixtureCoordinator.owner, null);
         for (const popup of [panel.popup, panel.childPopup]) {
             verify(!popup.contentItem.enabled);
             const gate = popup.mask.regions[popup.mask.regions.length - 1];
@@ -271,7 +272,7 @@ TestCase {
         verify(connectivity.every(item => !item.visible));
         verify(controls.connectivityStatus !== "");
         for (const study of [true, false]) {
-            coordinator.toggle(panel, controls, "controls", false);
+            fixtureCoordinator.toggle(panel, controls, "controls", false);
             tryVerify(() => panel.popup.menu !== null);
             verify(panel.popup.opened);
             verify(panel.popup.menu instanceof (study ? LegacyControlsMenu : ControlsMenu));
@@ -293,14 +294,14 @@ TestCase {
             // the dismissal first.
             compare(openedAtSwap, [false, false, false]);
             verify(!panel.popup.opened);
-            compare(coordinator.owner, null);
+            compare(fixtureCoordinator.owner, null);
             compare(panel.desktopStudyEnabled, study);
             verify(connectivity.every(item => item.visible === study));
             compare(controls.connectivityEnabled, !study);
             compare(controls.connectivityStatus === "", study);
-            coordinator.toggle(panel, controls, "controls", false);
+            fixtureCoordinator.toggle(panel, controls, "controls", false);
             tryVerify(() => panel.popup.menu instanceof (study ? ControlsMenu : LegacyControlsMenu));
-            coordinator.dismiss();
+            fixtureCoordinator.dismiss();
         }
     }
     function test_independent_surfaces_propagate_and_cancel_pending_entrance() {
@@ -317,7 +318,7 @@ TestCase {
                 verify(!surface.window.visible);
                 wait(130);
                 verify(!surface.window.visible);
-                compare(controller.calls, 0);
+                compare(fixtureController.calls, 0);
             }
         }
     }
@@ -328,15 +329,15 @@ TestCase {
         capture.select("screenshot", false, false);
         verify(!capture.shown);
         verify(!capture.window.visible);
-        compare(controller.calls, 0);
-        tryCompare(controller, "calls", 1);
-        verify(controller.calledAt - started >= 120);
+        compare(fixtureController.calls, 0);
+        tryCompare(fixtureController, "calls", 1);
+        verify(fixtureController.calledAt - started >= 120);
         verify(!capture.launchPending);
         capture.open(screenStub);
         capture.select("record", false, false);
         capture.close();
         wait(160);
-        compare(controller.calls, 1);
+        compare(fixtureController.calls, 1);
         verify(!capture.launchPending);
         capture.open(screenStub);
         capture.select("screenshot", false, false);

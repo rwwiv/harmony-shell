@@ -560,47 +560,14 @@ accessible action handlers.
 Render the service-free right-corner preview with
 `python3 -B tests/render_corner_preview.py ~/Pictures/harmony-corner-indicators.png`.
 
-### Resize diagnostic
-
-`ResizeProbe.qml` exercises the production `PanelPopover`, `NetworkMenu`, and
-shared frame with synthetic data. It loads no status collectors, runs no actions,
-and requests no keyboard focus or focus grab. It uses the production popover
-namespace to inherit the same compositor rules. Run it manually, with the normal
-popup closed:
-
-```sh
-bash ~/.config/quickshell/harmony-panel/resize-probe.sh threaded
-```
-
-Click Details repeatedly while recording the probe. Ctrl+C stops it; it also
-stops after 90 seconds. The Wi-Fi controls button is intentionally inert. The
-launcher prints the private trace path under
-`${XDG_STATE_HOME:-~/.local/state}/harmony-panel/resize-probe/`. Traces contain
-Wayland buffer/viewport/configure traffic and requested/actual QML geometry.
-They are local diagnostic artifacts; remove them after analysis.
-
-For a separate render-loop comparison, run the same command with `basic`.
-The `fixed` mode uses the threaded render loop but keeps the native surface at
-the screen's available height. Only the shared visible frame resizes; an
-item-based input mask follows that frame. There is no native shrink at the end.
-This was the isolated comparison that eliminated the reported squash; production
-now also keeps its native host stable, with compositor-constrained available
-height and smooth interior disclosure animation. All modes use the same shared
-disclosure component. Check both visual distortion and click-through below the
-collapsed frame during the manual test.
-Production reserves 8px transparent shadow clearance around the 360px visible
-frame (376px native width). Placement still aligns the frame to its trigger;
-the input mask excludes shadow clearance. Frames and item menus use the
-[Quiet utility](../DESIGN.md) 96% surface and fine edge, with opaque text and
-inverse active states. The popover layer retains `no_anim = true`; its blur
-threshold is 0.5 so the faint shadow does not produce a blurred halo.
-None of these modes changes the running panel's environment or configuration. A hidden
-smoke check validates imports and expand/collapse geometry without mapping a
-window, but cannot establish whether a visible resize distorts a frame:
-
-```sh
-HARMONY_RESIZE_PROBE_HIDDEN=1 timeout 5s quickshell --path ~/.config/quickshell/harmony-panel/ResizeProbe.qml
-```
+Popovers keep their native hosts stable, with compositor-constrained available
+height and smooth interior disclosure animation. Production reserves 8px
+transparent shadow clearance around the 360px visible frame (376px native width).
+Placement still aligns the frame to its trigger; the input mask excludes shadow
+clearance. Frames and item menus use the [Quiet utility](../DESIGN.md) surface
+and fine edge, with opaque text and inverse active states. The popover layer
+retains `no_anim = true`; its blur threshold is 0.5 so the faint shadow does not
+produce a blurred halo.
 
 ### Controls and presentation
 
@@ -1812,6 +1779,16 @@ runner exits non-zero only for a failing test that file does not list and prints
 `RUN_TESTS_TIMEOUT` sets the seconds allowed per file (default 300) and `RUN_TESTS_LOG_DIR`
 keeps every log in that directory; by default only failing files keep theirs, under `/tmp`.
 
+Panel lint uses `python3 -B tests/qmllint.py -W 0 <files>` for focused checks
+and all six gates. It supplies the shared singleton qmldir and creates a
+temporary import tree from installed Quickshell metadata. Qt 6.12 resolves
+opaque forward declarations ahead of the core definitions for `Margins`,
+`PendingRegion`, `QuickshellScreenInfo`, and `UntypedObjectModel`; the helper
+removes only those duplicate stubs after verifying the concrete members exist.
+Installed files and runtime imports are unchanged, and the temporary tree is
+cleaned up on exit. No warning category is disabled. The helper's tests verify
+that unrelated opaque types survive and unknown members still fail strict lint.
+
 Focused offline regression checks (no live compositor or mapped surfaces):
 
 ```sh
@@ -1865,7 +1842,7 @@ Actual pointer routing/dismissal, live battery/network readings, and device
 actions require desktop verification.
 
 ```sh
-/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml *.qml components/*.qml tests/*.qml components/tests/*.qml
+python3 -B tests/qmllint.py -W 0 *.qml components/*.qml tests/*.qml components/tests/*.qml
 env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_header_optical.py -v
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input ../components/tests

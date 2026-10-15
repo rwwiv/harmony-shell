@@ -42,15 +42,15 @@ TestCase {
         }
     }
     Panel.OsdState {
-        id: state
+        id: osdState
         audioOutput: device
         audioInput: device
         duration: 180
     }
     Panel.OsdMotion {
         id: motion
-        opened: state.shown
-        snapshot: state.snapshot
+        opened: osdState.shown
+        snapshot: osdState.snapshot
     }
     Component {
         id: viewComponent
@@ -110,7 +110,8 @@ TestCase {
             compare(icon.height, 22);
             fuzzyCompare(icon.width * icon.scale, 24.2, 0.000001);
             fuzzyCompare(icon.x + 11 - 11 * icon.scale, 13.2, 0.000001);
-            fuzzyCompare(icon.y + 11, view.height / 2, 0.000001);
+            const lift = name === "osdAudioIcon" && data.kind === "input" ? Style.osdMicrophoneOpticalLift * icon.scale : 0;
+            fuzzyCompare(icon.y + 11, view.height / 2 - lift, 0.000001);
         }
         const message = findChild(view, "osdMessage");
         verify(!message.visible);
@@ -141,7 +142,9 @@ TestCase {
         ];
     }
     function test_mute_only_empties_audio_fill(data) {
-        const view = createTemporaryObject(viewComponent, test);
+        const view = createTemporaryObject(viewComponent, test, {
+            animationsEnabled: false
+        });
         const track = findChild(view, "osdTrack");
         const fill = findChild(view, "osdFill");
         for (const muted of [false, true, false]) {
@@ -152,9 +155,13 @@ TestCase {
                 text: ""
             };
             view.snapshot = snapshot;
+            tryCompare(view, "muteAmount", data.audio && muted ? 1 : 0);
             verify(view.hasLevel);
             verify(track.visible);
             fuzzyCompare(fill.width, data.audio && muted ? 0 : track.width * 0.65, 0.000001);
+            compare(view.width, data.audio && muted ? Style.osdMutedWidth : Style.osdWidth);
+            compare(view.height, data.audio && muted ? Style.osdMutedHeight : Style.osdHeight);
+            compare(track.opacity, data.audio && muted ? 0 : 1);
             compare(snapshot.level, 0.65);
             compare(view.snapshot.level, 0.65);
         }
@@ -207,9 +214,9 @@ TestCase {
         fuzzyCompare(findChild(view, "osdTrack").width, 232.35, 0.000001);
     }
     function init() {
-        state.dismiss();
-        state.screens = [];
-        state.screens = [
+        osdState.dismiss();
+        osdState.screens = [];
+        osdState.screens = [
             {
                 name: "A"
             },
@@ -217,8 +224,8 @@ TestCase {
                 name: "B"
             }
         ];
-        state.focusedScreen = "B";
-        state.audioInput = device;
+        osdState.focusedScreen = "B";
+        osdState.audioInput = device;
         device.available = true;
         device.node = {
             id: 1
@@ -236,24 +243,24 @@ TestCase {
         motion.animationsEnabled = false;
     }
     function test_startup_and_passive_changes_stay_quiet() {
-        verify(!state.shown);
+        verify(!osdState.shown);
         device.volume = 0.2;
         device.muted = true;
-        verify(!state.shown);
+        verify(!osdState.shown);
         compare(device.writes, 0);
     }
     function test_native_delta_and_zero_presentation_only() {
         verify(showAudio("output", 5));
-        compare(state.snapshot.level, 0.55);
-        compare(state.targetScreen.name, "B");
+        compare(osdState.snapshot.level, 0.55);
+        compare(osdState.targetScreen.name, "B");
         compare(device.writes, 1);
         device.volume = 0;
         device.muted = true;
         verify(showAudio("input", 0));
         compare(device.writes, 1);
-        compare(state.snapshot.level, 0);
-        verify(state.snapshot.muted);
-        compare(state.snapshot.kind, "input");
+        compare(osdState.snapshot.level, 0);
+        verify(osdState.snapshot.muted);
+        compare(osdState.snapshot.kind, "input");
         verify(showAudio("output", -100));
         compare(device.volume, 0);
         verify(showAudio("output", 100));
@@ -261,40 +268,40 @@ TestCase {
     }
     function test_unavailable_and_failed_readback_never_claim_success() {
         device.available = false;
-        verify(!state.audio("output", 5, ""));
-        verify(!state.shown);
+        verify(!osdState.audio("output", 5, ""));
+        verify(!osdState.shown);
         device.available = true;
         device.accept = false;
-        verify(state.audio("output", 5, ""));
-        verify(!state.shown);
-        verify(state.audio("output", 5, ""));
+        verify(osdState.audio("output", 5, ""));
+        verify(!osdState.shown);
+        verify(osdState.audio("output", 5, ""));
         compare(Math.round(device.requested * 100), 60);
         device.volume = 0.6;
-        verify(!state.shown);
-        compare(state.confirm(state.pending.serial, 0.6, false), "shown");
-        verify(state.shown);
-        compare(state.snapshot.level, 0.6);
-        state.dismiss();
-        verify(state.audio("output", 5, ""));
+        verify(!osdState.shown);
+        compare(osdState.confirm(osdState.pending.serial, 0.6, false), "shown");
+        verify(osdState.shown);
+        compare(osdState.snapshot.level, 0.6);
+        osdState.dismiss();
+        verify(osdState.audio("output", 5, ""));
         wait(750);
-        compare(state.pending, null);
-        verify(!state.shown);
+        compare(osdState.pending, null);
+        verify(!osdState.shown);
     }
 
     function showAudio(direction, delta) {
-        const ticket = state.audio(direction, delta, "");
-        return ticket && state.confirm(ticket, device.volume, device.muted) === "shown";
+        const ticket = osdState.audio(direction, delta, "");
+        return ticket && osdState.confirm(ticket, device.volume, device.muted) === "shown";
     }
 
     function test_optimistic_assignment_and_stale_confirm_stay_quiet() {
-        const first = state.audio("output", 5, "");
-        verify(!state.shown);
+        const first = osdState.audio("output", 5, "");
+        verify(!osdState.shown);
         compare(device.volume, 0.55);
-        compare(state.confirm(first, 0.5, false), "pending");
-        const second = state.audio("output", 5, "");
-        compare(state.confirm(first, 0.55, false), "stale");
-        verify(!state.shown);
-        compare(state.confirm(second, 0.6, false), "shown");
+        compare(osdState.confirm(first, 0.5, false), "pending");
+        const second = osdState.audio("output", 5, "");
+        compare(osdState.confirm(first, 0.55, false), "stale");
+        verify(!osdState.shown);
+        compare(osdState.confirm(second, 0.6, false), "shown");
     }
     function test_unbalanced_channels_compare_wpctl_channel_zero_not_average() {
         device.node = {
@@ -303,123 +310,123 @@ TestCase {
                 volumes: [0.4, 0.6]
             }
         };
-        const ticket = state.audio("output", 5, "");
+        const ticket = osdState.audio("output", 5, "");
         compare(device.requested, 0.55);
         // wpctl reports channel zero: 0.4 * (0.55 / 0.5) = 0.44.
-        compare(state.confirm(ticket, 0.55, false), "pending");
-        compare(state.confirm(ticket, 0.44, false), "shown");
-        compare(state.snapshot.level, 0.44);
+        compare(osdState.confirm(ticket, 0.55, false), "pending");
+        compare(osdState.confirm(ticket, 0.44, false), "shown");
+        compare(osdState.snapshot.level, 0.44);
         device.node = {
             id: 1
         };
     }
     function test_interleaved_feedback_keeps_every_unobserved_delta() {
         device.accept = false;
-        state.audio("output", 5, "");
-        state.present("keyboard", 0.3, "", "");
-        state.audio("input", 1, "");
-        state.audio("output", 5, "");
+        osdState.audio("output", 5, "");
+        osdState.present("keyboard", 0.3, "", "");
+        osdState.audio("input", 1, "");
+        osdState.audio("output", 5, "");
         compare(device.writes, 3);
         compare(Math.round(device.requested * 100), 60);
-        compare(state.confirm(state.pending.serial, 0.6, false), "shown");
+        compare(osdState.confirm(osdState.pending.serial, 0.6, false), "shown");
     }
     function test_screen_selection_and_removal() {
-        state.present("keyboard", 0, "", "");
-        compare(state.targetScreen.name, "B");
-        state.focusedScreen = "A";
-        compare(state.targetScreen.name, "B");
-        state.present("brightness", 1, "", "");
-        compare(state.targetScreen.name, "A");
-        state.focusedScreen = "unknown";
-        state.present("brightness", 0.2, "", "");
-        compare(state.targetScreen.name, "A");
-        verify(!state.present("brightness", 1, "", "removed"));
-        state.screens = [state.screens[1]];
-        verify(!state.shown);
+        osdState.present("keyboard", 0, "", "");
+        compare(osdState.targetScreen.name, "B");
+        osdState.focusedScreen = "A";
+        compare(osdState.targetScreen.name, "B");
+        osdState.present("brightness", 1, "", "");
+        compare(osdState.targetScreen.name, "A");
+        osdState.focusedScreen = "unknown";
+        osdState.present("brightness", 0.2, "", "");
+        compare(osdState.targetScreen.name, "A");
+        verify(!osdState.present("brightness", 1, "", "removed"));
+        osdState.screens = [osdState.screens[1]];
+        verify(!osdState.shown);
         verify(!motion.mapped);
-        verify(!state.audio("output", 1, "removed"));
+        verify(!osdState.audio("output", 1, "removed"));
     }
     function test_stale_audio_does_not_replace_new_event() {
         device.accept = false;
-        state.audio("output", 5, "");
-        state.present("keyboard", 0.3, "", "");
+        osdState.audio("output", 5, "");
+        osdState.present("keyboard", 0.3, "", "");
         device.volume = 0.55;
-        compare(state.snapshot.kind, "keyboard");
-        compare(state.snapshot.level, 0.3);
+        compare(osdState.snapshot.kind, "keyboard");
+        compare(osdState.snapshot.level, 0.3);
     }
     function test_external_ticket_displays_each_live_volume_change_in_order() {
-        const ticket = state.audio("output", 5, "", true);
+        const ticket = osdState.audio("output", 5, "", true);
         verify(ticket);
-        const pending = state.pending;
-        const sequence = state.sequence;
+        const pending = osdState.pending;
+        const sequence = osdState.sequence;
         verify(pending.externalWrite);
-        verify(!state.shown);
+        verify(!osdState.shown);
         for (const level of [0.55, 0.6, 0.65]) {
             device.volume = level;
-            verify(state.shown);
-            compare(state.snapshot.kind, "output");
-            compare(state.snapshot.level, level);
-            compare(state.snapshot.muted, false);
-            compare(state.snapshot.text, "");
-            compare(state.targetScreen.name, "B");
-            verify(state.pending === pending);
-            verify(state.outputTarget === pending);
+            verify(osdState.shown);
+            compare(osdState.snapshot.kind, "output");
+            compare(osdState.snapshot.level, level);
+            compare(osdState.snapshot.muted, false);
+            compare(osdState.snapshot.text, "");
+            compare(osdState.targetScreen.name, "B");
+            verify(osdState.pending === pending);
+            verify(osdState.outputTarget === pending);
             compare(pending.serial, ticket);
             verify(!pending.writeCompleted);
-            compare(state.sequence, sequence);
+            compare(osdState.sequence, sequence);
         }
         // The resident, not the native setter, owns the write.
         compare(device.writes, 0);
         // The queue has not drained yet, so the readback is not due.
-        compare(state.confirm(ticket, 0.65, false), "pending");
-        state.externalWriteFinished(pending);
-        compare(state.confirm(ticket, 0.65, false), "shown");
-        compare(state.snapshot.level, 0.65);
-        compare(state.pending, null);
+        compare(osdState.confirm(ticket, 0.65, false), "pending");
+        osdState.externalWriteFinished(pending);
+        compare(osdState.confirm(ticket, 0.65, false), "shown");
+        compare(osdState.snapshot.level, 0.65);
+        compare(osdState.pending, null);
     }
     function test_burst_of_admissions_shows_every_reported_step_in_order() {
         const reported = [];
         const shown = [];
         for (let step = 1; step <= 20; step++) {
-            verify(state.audio("output", 1, "", true));
+            verify(osdState.audio("output", 1, "", true));
             // The node applies half of each requested percent.
             device.volume = 0.5 + step * 0.005;
             reported.push(device.volume);
-            shown.push(state.snapshot.level);
+            shown.push(osdState.snapshot.level);
         }
-        verify(state.shown);
+        verify(osdState.shown);
         compare(shown.length, 20);
         for (let index = 0; index < 20; index++)
             compare(shown[index], reported[index], "step " + (index + 1));
         compare(device.writes, 0);
         // The request (70%) is never what is shown (60%).
-        compare(Math.round(state.pending.expected * 100), 70);
-        compare(Math.round(state.snapshot.level * 100), 60);
+        compare(Math.round(osdState.pending.expected * 100), 70);
+        compare(Math.round(osdState.snapshot.level * 100), 60);
     }
     function test_live_change_without_a_ticket_stays_quiet() {
-        compare(state.pending, null);
-        const before = state.snapshot;
+        compare(osdState.pending, null);
+        const before = osdState.snapshot;
         device.volume = 0.7;
         device.muted = true;
-        verify(!state.shown);
-        verify(state.snapshot === before);
+        verify(!osdState.shown);
+        verify(osdState.snapshot === before);
         compare(device.writes, 0);
     }
     function test_native_ticket_never_displays_from_live_change_until_confirm() {
         // The native setter assigns the node's volume before any server report.
-        const ticket = state.audio("output", 5, "");
+        const ticket = osdState.audio("output", 5, "");
         verify(ticket);
-        verify(!state.pending.externalWrite);
+        verify(!osdState.pending.externalWrite);
         compare(device.writes, 1);
         compare(device.volume, 0.55);
-        verify(!state.shown);
+        verify(!osdState.shown);
         device.volume = 0.6;
         device.muted = true;
-        verify(!state.shown);
-        compare(state.confirm(ticket, 0.55, false), "shown");
-        verify(state.shown);
-        compare(state.snapshot.level, 0.55);
-        compare(state.snapshot.muted, false);
+        verify(!osdState.shown);
+        compare(osdState.confirm(ticket, 0.55, false), "shown");
+        verify(osdState.shown);
+        compare(osdState.snapshot.level, 0.55);
+        compare(osdState.snapshot.muted, false);
     }
     function test_other_direction_service_change_is_ignored_data() {
         return [
@@ -436,31 +443,31 @@ TestCase {
         ];
     }
     function test_other_direction_service_change_is_ignored(data) {
-        state.audioInput = microphone;
+        osdState.audioInput = microphone;
         const services = {
             input: microphone,
             output: device
         };
-        verify(state.audio(data.ticket, 5, "", true));
+        verify(osdState.audio(data.ticket, 5, "", true));
         services[data.other].volume = 0.9;
         services[data.other].muted = true;
-        verify(!state.shown);
+        verify(!osdState.shown);
         // The ticket's own service is live, so the silence above is not vacuous.
         services[data.ticket].volume = 0.55;
-        verify(state.shown);
-        compare(state.snapshot.kind, data.ticket);
-        compare(state.snapshot.level, 0.55);
-        compare(state.snapshot.muted, false);
+        verify(osdState.shown);
+        compare(osdState.snapshot.kind, data.ticket);
+        compare(osdState.snapshot.level, 0.55);
+        compare(osdState.snapshot.muted, false);
     }
     function test_observe_audio_shows_nothing_for_the_other_direction() {
-        verify(state.audio("output", 5, "", true));
+        verify(osdState.audio("output", 5, "", true));
         // One fake backs both directions here, so only the ticket's kind decides.
-        state.observeAudio("input");
-        verify(!state.shown);
-        state.observeAudio("output");
-        verify(state.shown);
-        compare(state.snapshot.kind, "output");
-        compare(state.snapshot.level, 0.5);
+        osdState.observeAudio("input");
+        verify(!osdState.shown);
+        osdState.observeAudio("output");
+        verify(osdState.shown);
+        compare(osdState.snapshot.kind, "output");
+        compare(osdState.snapshot.level, 0.5);
     }
     function test_live_change_after_confirm_or_cancel_shows_nothing_data() {
         return [
@@ -473,36 +480,36 @@ TestCase {
         ];
     }
     function test_live_change_after_confirm_or_cancel_shows_nothing(data) {
-        const ticket = state.audio("output", 5, "", true);
+        const ticket = osdState.audio("output", 5, "", true);
         device.volume = 0.55;
-        verify(state.shown);
+        verify(osdState.shown);
         if (data.tag === "confirm") {
-            state.externalWriteFinished(state.pending);
-            compare(state.confirm(ticket, 0.55, false), "shown");
+            osdState.externalWriteFinished(osdState.pending);
+            compare(osdState.confirm(ticket, 0.55, false), "shown");
         } else {
-            state.cancelAudio(ticket);
+            osdState.cancelAudio(ticket);
         }
-        compare(state.pending, null);
-        state.dismiss();
-        const before = state.snapshot;
+        compare(osdState.pending, null);
+        osdState.dismiss();
+        const before = osdState.snapshot;
         device.volume = 0.6;
         device.muted = true;
-        verify(!state.shown);
-        verify(state.snapshot === before);
+        verify(!osdState.shown);
+        verify(osdState.snapshot === before);
     }
     function test_live_mute_follows_the_service() {
-        verify(state.audio("output", 5, "", true));
-        verify(!state.shown);
+        verify(osdState.audio("output", 5, "", true));
+        verify(!osdState.shown);
         device.muted = true;
-        verify(state.shown);
-        compare(state.snapshot.muted, true);
-        compare(state.snapshot.level, 0.5);
+        verify(osdState.shown);
+        compare(osdState.snapshot.muted, true);
+        compare(osdState.snapshot.level, 0.5);
         device.volume = 0.55;
-        compare(state.snapshot.muted, true);
-        compare(state.snapshot.level, 0.55);
+        compare(osdState.snapshot.muted, true);
+        compare(osdState.snapshot.level, 0.55);
         device.muted = false;
-        compare(state.snapshot.muted, false);
-        compare(state.snapshot.level, 0.55);
+        compare(osdState.snapshot.muted, false);
+        compare(osdState.snapshot.level, 0.55);
     }
     function test_changed_node_or_unavailable_service_shows_nothing_data() {
         return [
@@ -515,8 +522,8 @@ TestCase {
         ];
     }
     function test_changed_node_or_unavailable_service_shows_nothing(data) {
-        verify(state.audio("output", 5, "", true));
-        const ticket = state.pending;
+        verify(osdState.audio("output", 5, "", true));
+        const ticket = osdState.pending;
         if (data.tag === "node-changed")
             device.node = {
                 id: 2
@@ -525,60 +532,60 @@ TestCase {
             device.available = false;
         // checkAudio() already cancelled the ticket. Restore it so that only
         // observeAudio's own checks stand between the change and the display.
-        compare(state.pending, null);
-        state.pending = ticket;
-        state.observeAudio("output");
-        verify(!state.shown);
+        compare(osdState.pending, null);
+        osdState.pending = ticket;
+        osdState.observeAudio("output");
+        verify(!osdState.shown);
         device.volume = 0.6;
-        verify(!state.shown);
-        compare(state.pending, null);
+        verify(!osdState.shown);
+        compare(osdState.pending, null);
     }
     function test_non_finite_live_volume_shows_nothing() {
-        verify(state.audio("output", 5, "", true));
+        verify(osdState.audio("output", 5, "", true));
         device.volume = NaN;
-        verify(!state.shown);
+        verify(!osdState.shown);
         device.volume = 0.55;
-        verify(state.shown);
-        compare(state.snapshot.level, 0.55);
+        verify(osdState.shown);
+        compare(osdState.snapshot.level, 0.55);
     }
     function test_read_only_external_ticket_does_not_display_live() {
-        const ticket = state.audio("output", 0, "", true);
+        const ticket = osdState.audio("output", 0, "", true);
         verify(ticket);
-        verify(state.pending.readOnly);
+        verify(osdState.pending.readOnly);
         device.volume = 0.6;
         device.muted = true;
-        verify(!state.shown);
+        verify(!osdState.shown);
         // The readback stays the only source for a presentation-only ticket.
-        compare(state.confirm(ticket, 0.6, true), "shown");
-        compare(state.snapshot.level, 0.6);
-        compare(state.snapshot.muted, true);
+        compare(osdState.confirm(ticket, 0.6, true), "shown");
+        compare(osdState.snapshot.level, 0.6);
+        compare(osdState.snapshot.muted, true);
     }
     function test_repeat_restarts_inactivity() {
-        state.present("keyboard", 0.1, "", "");
+        osdState.present("keyboard", 0.1, "", "");
         wait(120);
-        state.present("keyboard", 0.2, "", "");
+        osdState.present("keyboard", 0.2, "", "");
         wait(120);
-        verify(state.shown);
-        compare(state.snapshot.level, 0.2);
-        tryCompare(state, "shown", false, 200);
+        verify(osdState.shown);
+        compare(osdState.snapshot.level, 0.2);
+        tryCompare(osdState, "shown", false, 200);
         verify(!motion.mapped);
     }
     function test_expiry_and_dismiss_unmap_immediately_for_compositor_fade() {
         motion.animationsEnabled = true;
-        state.present("brightness", 0.5, "", "");
+        osdState.present("brightness", 0.5, "", "");
         verify(motion.mapped);
         compare(motion.amount, 1);
-        state.dismiss();
+        osdState.dismiss();
         verify(!motion.mapped);
-        state.present("brightness", 0.6, "", "");
+        osdState.present("brightness", 0.6, "", "");
         motion.animationsEnabled = false;
         compare(motion.amount, 1);
-        state.dismiss();
+        osdState.dismiss();
         compare(motion.amount, 0);
         verify(!motion.mapped);
         motion.animationsEnabled = true;
-        state.present("brightness", 0.5, "", "");
-        tryCompare(state, "shown", false, 300);
+        osdState.present("brightness", 0.5, "", "");
+        tryCompare(osdState, "shown", false, 300);
         verify(!motion.mapped);
         compare(motion.snapshot.level, 0.5);
     }
@@ -661,12 +668,12 @@ TestCase {
         compare(Placement.fullscreen("A", [monitor], [active], active), false);
     }
     function test_custom_validation() {
-        verify(state.present("keyboard", 0, "", ""));
-        compare(state.snapshot.level, 0);
-        verify(!state.present("execute", 0, "", ""));
-        verify(!state.present("brightness", NaN, "", ""));
-        verify(!state.present("brightness", 2, "", ""));
-        verify(state.present("touchpad", -1, "Touchpad disabled", ""));
-        compare(state.snapshot.text, "Touchpad disabled");
+        verify(osdState.present("keyboard", 0, "", ""));
+        compare(osdState.snapshot.level, 0);
+        verify(!osdState.present("execute", 0, "", ""));
+        verify(!osdState.present("brightness", NaN, "", ""));
+        verify(!osdState.present("brightness", 2, "", ""));
+        verify(osdState.present("touchpad", -1, "Touchpad disabled", ""));
+        compare(osdState.snapshot.text, "Touchpad disabled");
     }
 }

@@ -25,6 +25,7 @@ class LaunchFeedbackTests(unittest.TestCase):
             var stopping = false, handoffActive = false, launchQueue = [];
             var applications = [{desktopId: 'fixture.Editor'}];
             var state = {opened: true, close() { this.opened = false; events.push('close'); }};
+            var launcherState = state;
             var launch = {desktopId: '', targetKind: 'app', startedSuccessfully: false,
                 set running(value) {
                     if (value) { attempts.push(this.command); events.push(state.opened ? 'focused-launch' : 'released-launch'); }
