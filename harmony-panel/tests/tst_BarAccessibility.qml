@@ -95,6 +95,20 @@ TestCase {
         primary.clear();
         secondary.clear();
     }
+    function test_controls_missed_count_is_accessible_only_and_requires_ready() {
+        const button = createTemporaryObject(controlsComponent, tests, {connectivityEnabled: false});
+        const original = button.Accessible.description;
+        compare(button.missedNotifications, 0);
+        for (const state of [{ready: true, unseen: 4}, {ready: false, unseen: 4}, {ready: true, unseen: 0}]) {
+            button.notificationController = state;
+            const missed = state.ready && state.unseen > 0;
+            compare(button.Accessible.name, "Controls");
+            compare(button.Accessible.description, original + (missed ? " · 4 missed notifications" : ""));
+            compare(findChild(button, "attentionDot").visible, missed);
+        }
+        button.notificationController = null;
+        compare(button.Accessible.description, original);
+    }
     function test_activation_data() {
         return [
             {

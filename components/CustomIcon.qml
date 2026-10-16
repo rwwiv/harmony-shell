@@ -7,12 +7,13 @@ Item {
     property bool muted: false
     property color color: "#e0e0e0"
     property real strokeWidth: kind === "microphone" || kind === "unknown" ? 1.25 : 1.5
-    readonly property real box: kind === "unknown" ? 18 : 16
+    readonly property real box: kind === "bell" ? 24 : kind === "unknown" ? 18 : 16
     implicitWidth: 16
     implicitHeight: 16
     Accessible.ignored: true
 
     readonly property var sessionPaths: ({
+            bell: "M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
             lock: "M5 7 V4 A3 3 0 0 1 11 4 V7 M4 7 H12 V15 H4 Z",
             sleep: "M12 13 A6 6 0 0 1 5 2 A6 6 0 1 0 12 13 Z",
             logout: "M7 2 H2 V14 H7 M5 8 H14 M11 5 L14 8 L11 11",
@@ -40,7 +41,7 @@ Item {
         ShapePath {
             objectName: "customIconStroke"
             strokeColor: root.color
-            strokeWidth: root.strokeWidth
+            strokeWidth: root.kind === "bell" ? root.strokeWidth / (Math.min(root.width, root.height) / root.box || 1) : root.strokeWidth
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             fillColor: "transparent"

@@ -15,6 +15,77 @@ TestCase {
         PopupStyle.palette = PopupColors.defaults();
     }
 
+    function test_bell_readiness_count_geometry_tab_and_handoff_data() {
+        return [{tag: "absent", ready: false}, {tag: "present", ready: true}];
+    }
+
+    function test_bell_readiness_count_geometry_tab_and_handoff(data) {
+        const controller = createTemporaryObject(notificationsFactory, testCase, {ready: data.ready, unseen: 3});
+        const button = createTemporaryObject(buttonFactory, testCase, {
+            desktopStudyEnabled: true, notificationController: controller,
+            dndEnabled: false, inhibited: false,
+            recordingController: createTemporaryObject(recordingFactory, testCase),
+            captureController: createTemporaryObject(captureFactory, testCase)
+        });
+        const menu = button.menuComponent.createObject(testCase);
+        verify(menu);
+        verify(waitForPolish(menu));
+        const bell = findChild(menu, "notificationsEntry");
+        const session = findChild(menu, "sessionEntry");
+        const row = findChild(menu, "controlsEntryRow");
+        const geometry = [menu.implicitHeight, row.y, session.x, session.y];
+        compare(bell.visible, data.ready);
+        compare(bell.Accessible.name, "Notifications");
+        compare(bell.tooltip.text, "Notifications");
+        compare(bell.Accessible.description, (data.ready ? 3 : 0) + " missed");
+        compare(findChild(menu, "attentionDot").visible, data.ready);
+        if (data.ready) {
+            compare(bell.width, Style.popupTrailingActionWidth);
+            compare(bell.x + bell.width + Style.spaceRelated, session.x);
+            verify(findChild(menu, "reminderEntry").x + findChild(menu, "reminderEntry").width < bell.x);
+            const badge = findChild(menu, "bellAttention");
+            const dot = findChild(badge, "attentionDot");
+            const halo = findChild(badge, "attentionHalo").children[0];
+            const glyph = findChild(menu, "notificationsEntryGlyph");
+            for (const scale of [1, 1.33, 2]) {
+                badge.scale = scale;
+                const center = dot.mapToItem(menu, 2.5, 2.5);
+                compare(center, halo.mapToItem(menu, 3.1, 3.1));
+                compare(center, glyph.mapToItem(menu, 21 * 16 / 24 + 0.75, 2 * 16 / 24 - 0.75));
+                compare(dot.width, 5);
+                fuzzyCompare((halo.width - dot.width) / 2, 0.6, 0.000001);
+            }
+            badge.scale = 1;
+        }
+        const path = ["dndToggle", "idleToggle", "captureCommand", "recordCommand", "reminderEntry"];
+        if (data.ready)
+            path.push("notificationsEntry");
+        path.push("sessionEntry", "dndToggle");
+        findChild(menu, path[0]).forceActiveFocus(Qt.TabFocusReason);
+        for (const name of path.slice(1)) {
+            keyClick(Qt.Key_Tab);
+            tryCompare(findChild(menu, name), "activeFocus", true, 1000, name);
+        }
+        if (data.ready) {
+            notificationsSpy.target = button;
+            notificationsSpy.clear();
+            bell.forceActiveFocus(Qt.TabFocusReason);
+            keyClick(Qt.Key_Return);
+            compare(notificationsSpy.count, 1);
+            compare(notificationsSpy.signalArguments[0][0], true);
+            mouseClick(bell);
+            compare(notificationsSpy.count, 2);
+            compare(notificationsSpy.signalArguments[1][0], false);
+            controller.unseen = 0;
+            compare(bell.Accessible.description, "0 missed");
+            verify(!findChild(menu, "attentionDot").visible);
+        }
+        controller.ready = !data.ready;
+        verify(waitForPolish(menu));
+        compare([menu.implicitHeight, row.y, session.x, session.y], geometry);
+        menu.destroy();
+    }
+
     function test_mode_copy_and_degraded_conditions() {
         const menu = createTemporaryObject(menuFactory, testCase, {dndEnabled: true, inhibited: true});
         const dnd = findChild(menu, "dndToggle");
@@ -571,6 +642,19 @@ TestCase {
     when: windowShown
     width: 420
     height: 520
+
+    Component {
+        id: notificationsFactory
+        QtObject {
+            property bool ready: true
+            property int unseen: 0
+        }
+    }
+
+    SignalSpy {
+        id: notificationsSpy
+        signalName: "notificationsRequested"
+    }
 
     Component {
         id: menuFactory

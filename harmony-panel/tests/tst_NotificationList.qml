@@ -52,6 +52,7 @@ Item {
         property var controller
         property var content
         property string contentSource
+        property string routingSource
         SignalSpy {
             id: closes
             target: test.content || null
@@ -63,12 +64,45 @@ Item {
             request.open("GET", Qt.resolvedUrl("../NotificationListSurface.qml"), false);
             request.send();
             const source = request.responseText;
+            routingSource = source.slice(source.indexOf("    function toggle("), source.indexOf("    Connections {")).replace(/Quickshell\./g, "platform.").replace(/Hyprland\./g, "compositor.");
             const start = source.indexOf("    component Content: FocusScope {");
             verify(start > 0);
             contentSource = 'pragma ComponentBehavior: Bound\nimport QtQuick\nimport QtQuick.Controls.Basic as Controls\nimport ".."\nimport "../components"\nimport "../components/PanelStyle.js" as Style\nimport "../Notifications.js" as Rules\nItem { property alias content: content\n' + source.slice(start, source.lastIndexOf("}")) + '\nContent { id: content; x: 100; y: 40; height: 320; animationsEnabled: false; controller: parent.controller }\nproperty var controller: null\n}';
         }
         function value(key, live = false) {
             return {key: key, received: new Date(2026, 9, 16, 12, key).getTime(), summary: "Message " + key, body: "", members: live ? [true] : [], actions: [], hints: {}, image: "", count: 1, missed: false, urgency: 1, expireTimeout: 5000};
+        }
+        function test_history_toggle_explicit_screen_and_ipc_defaults_share_open_close() {
+            const route = createTemporaryQmlObject('import QtQuick\nItem {\n'
+                + 'property bool shown: false; property var targetScreen: null\n'
+                + 'property var platform: ({screens: [{name: "first"}, {name: "focused"}, {name: "controls"}]})\n'
+                + 'property var compositor: ({focusedMonitor: {name: "focused"}})\n'
+                + 'property var controller: ({ready: true, listOpen: false})\n'
+                + 'property var opens: []; property int closes: 0; property int dismisses: 0; property int cancels: 0; property int yields: 0\n'
+                + 'property var window: ({viewContent: {open: keyboard => opens = opens.concat([{screen: targetScreen.name, keyboard: keyboard}]), close: () => closes++}})\n'
+                + 'property var coordinator: ({dismiss: () => dismisses++, hosts: [{popup: {cancelMapping: () => cancels++}, childPopup: {cancelMapping: () => cancels++}}]})\n'
+                + 'property var services: ({notificationSurfaces: [{close: () => yields++}]})\n'
+                + routingSource + '\n}', fixture, Qt.resolvedUrl("NotificationHistoryFixture.qml").toString());
+            verify(route);
+            route.toggle(route.platform.screens[2], false);
+            verify(route.shown && route.controller.listOpen);
+            compare(route.opens, [{screen: "controls", keyboard: false}]);
+            compare(route.dismisses, 1);
+            compare(route.cancels, 2);
+            compare(route.yields, 1);
+            route.toggle();
+            verify(!route.shown && !route.controller.listOpen);
+            route.toggle();
+            compare(route.opens[1], {screen: "focused", keyboard: true});
+            route.close();
+            route.compositor = {focusedMonitor: null};
+            route.toggle();
+            compare(route.opens[2], {screen: "first", keyboard: true});
+            route.close();
+            route.controller = {ready: false, listOpen: false};
+            route.toggle(route.platform.screens[2], true);
+            verify(!route.shown);
+            compare(route.opens.length, 3);
         }
         function init() {
             controller = createTemporaryObject(controllerFactory, fixture);

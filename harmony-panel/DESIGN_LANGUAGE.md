@@ -54,7 +54,7 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 The bar's order is the study layout's, selected by `panel.studyLayout` (default
 true); `false` restores the legacy Controls and the five-module bar as a
 rollback until 0.6c retires the key. The owner-approved bar additions are the
-unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
+unseen dot on 和 (`native`), the launcher module, off by default
 (`native`), the tray module at the right group's leading end and its
 attention dot (`native`), the urgent workspace's accessible
 name (`native`), the recording dot reading the attention role and drawing
@@ -855,7 +855,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C5.5`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `native`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -996,7 +996,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.18a, C4.18b, C5.5`
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.18a, C4.18b`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -2000,7 +2000,7 @@ fragment only while true, and an options row ([Desktop audio][switch]
 filled attention-red disc with "Stop recording", never the default target. A
 helper failure reopens the strip with its mode and one fragment.
 
-**Notifications** `partial: C5.4, C5.5`. A Harmony notification
+**Notifications** `native`. A Harmony notification
 server behind `~/.config/harmony-panel/native-notifications`, replacing mako only
 when the owner switches. Cards are news members in the news corner: no app name,
 timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not

@@ -24,6 +24,9 @@ Controls.Control {
     property Item popupHost: null
     property var recordingController: null
     property var captureController: null
+    property var notificationController: null
+    readonly property bool notificationsReady: notificationController?.ready === true
+    readonly property int missedNotifications: notificationsReady ? notificationController.unseen : 0
     readonly property var recordingActive: recordingController && typeof recordingController.active === "boolean" ? recordingController.active : null
     readonly property bool recordingBusy: recordingController ? recordingController.stopBusy === true : false
     readonly property bool captureBusy: captureController ? captureController.busy === true : false
@@ -33,6 +36,7 @@ Controls.Control {
     signal captureRequested(string mode)
     signal sessionRequested(bool keyboard)
     signal reminderRequested
+    signal notificationsRequested(bool keyboard)
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
     padding: 0
@@ -266,6 +270,31 @@ Controls.Control {
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
                 onClicked: root.reminderRequested()
+            }
+            PopupIconButton {
+                id: notifications
+                objectName: "notificationsEntry"
+                x: session.x - width - Style.spaceRelated
+                visible: root.notificationsReady
+                name: "Notifications"
+                description: root.missedNotifications + " missed"
+                activeFocusOnTab: true
+                animationsEnabled: root.animationsEnabled
+                tooltipHost: root.popupHost
+                iconComponent: BarAttentionDot {
+                    objectName: "bellAttention"
+                    implicitWidth: 16
+                    implicitHeight: 16
+                    inkBox: Qt.rect(1.25, 2 * 16 / 24 - 0.75, 13.5, 20 * 16 / 24 + 1.5)
+                    active: root.missedNotifications > 0
+                    CustomIcon {
+                        objectName: "notificationsEntryGlyph"
+                        kind: "bell"
+                        color: notifications.textColor
+                    }
+                }
+                onKeyboardActivated: notifications.focusReason = Qt.TabFocusReason
+                onClicked: root.notificationsRequested(notifications.visualFocus)
             }
             PopupIconButton {
                 id: session

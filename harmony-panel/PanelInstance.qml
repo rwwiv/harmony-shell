@@ -373,6 +373,8 @@ Scope {
                 desktopStudyEnabled: root.desktopStudyEnabled
                 recordingController: root.services.recordingState || null
                 captureController: root.services.captureState || null
+                notificationController: root.services.notificationState || null
+                onNotificationsRequested: keyboard => root.services.notificationList?.toggle(root.screen, keyboard)
                 onCaptureRequested: mode => root.captureRequested(mode, root.screen)
                 onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
                 onReminderRequested: root.services.requestReminder(root.screen)

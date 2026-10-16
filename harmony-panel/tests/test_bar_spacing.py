@@ -26,6 +26,7 @@ Scope {
     Panel.PopupCoordinator { id: globalCoordinator }
     property var coordinator: globalCoordinator
     property var services: serviceData
+    property var screen: ({name: "controls-screen"})
     property bool ownsPopup: false
     // Production's default (panel.studyLayout absent); one render sets false.
     property bool desktopStudyEnabled: true
@@ -44,6 +45,9 @@ Scope {
         property var bluetoothState: ({snapshot: null})
         property var captureState: null
         property var recordingState: null
+        property var notificationState: null
+        property var notificationCalls: []
+        property var notificationList: ({toggle: (screen, keyboard) => notificationCalls = notificationCalls.concat([{screen: screen.name, keyboard: keyboard}])})
         property var networkState: ({snapshot: {available: true, connected: true, kind: "ethernet", signal: 100}})
         property var batteryState: ({snapshot: {ready: true, present: true, percentage: 1, state: "FullyCharged", onBattery: false, holdSnapshot: {known: true, holding: true}}})
         property var bluetoothActions: ({errorText: ""})
@@ -105,6 +109,9 @@ Scope {
                     pointerRightInset: item.pointerRightInset};
             };
             const result = {width: canvas.width, height: canvas.height,
+                notificationCalls: serviceData.notificationCalls,
+                controlsHint: named(row, "panelControls").hint,
+                controlsAttention: named(row, "controlsAttention").active,
                 modules: visible.map(geometry), label: geometry(named(canvas, "batteryPercentage")),
                 batteryIcon: geometry(named(canvas, "batteryIcon")),
                 backdrops: visible.filter(c => c.objectName === "microphone" || c.objectName === "speaker").map(c => geometry(named(c, "muteBackdrop"))),
@@ -370,10 +377,26 @@ class BarSpacingTests(unittest.TestCase):
         controls, clock = modules[0], result["clock"]
         self.assertTrue(controls["visible"] and clock["visible"])
 
+    def test_controls_notification_plumbing_routes_same_screen_and_modality(self):
+        result, _ = self.render(
+            'services.notificationState = {ready: true, unseen: 5}; '
+            'modules.panelControls.notificationsRequested(false); '
+            'modules.panelControls.notificationsRequested(true);'
+        )
+        self.assertEqual(result["notificationCalls"], [
+            {"screen": "controls-screen", "keyboard": False},
+            {"screen": "controls-screen", "keyboard": True},
+        ])
+        self.assertTrue(result["controlsAttention"])
+        self.assertTrue(result["controlsHint"].endswith(" · 5 missed notifications"))
+
     def test_states_hidden_modules_reordering_and_corner_clearance(self):
         baseline, baseline_image = self.render()
         original = {m["name"]: m for m in baseline["modules"]}
         scenarios = {
+            "controls-attention": 'services.notificationState = {ready: true, unseen: 5};',
+            "controls-attention-dela": 'modules.panelControls.harmonySymbol = "dela"; modules.panelControls.notificationController = {ready: true, unseen: 5};',
+            "controls-attention-heavy": 'Icons.IconStyle.heavy = true; modules.panelControls.notificationController = {ready: true, unseen: 5};',
             "heavy": "Icons.IconStyle.heavy = true;",
             "heavy-roundtrip": "Icons.IconStyle.heavy = true; Icons.IconStyle.heavy = false;",
             "heavy-muted": "Icons.IconStyle.heavy = true; modules.microphone.controller = Object.assign({}, services.audioInput, {muted: true}); modules.speaker.controller = Object.assign({}, services.audioOutput, {muted: true});",
@@ -462,6 +485,9 @@ class BarSpacingTests(unittest.TestCase):
                             original[module["name"]]["layoutBounds"]["width"],
                         )
                 if name in {
+                    "controls-attention",
+                    "controls-attention-dela",
+                    "controls-attention-heavy",
                     "symbol-dela",
                     "symbol-roundtrip",
                     "low",

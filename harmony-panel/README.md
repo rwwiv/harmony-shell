@@ -837,7 +837,12 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
    Bar foreground icons and text inherit Waybar's black 40% shadow, offset 1px
    downward with an approximately 2px blur. Inverse states disable it. Button
    backgrounds, popup/header content, and third-party tray images have no added
-   shadow. Controls has no status badge. DND and Keep awake each show a separate
+    shadow. Controls carries a 5px attention dot at the top-right of its 23 by 14
+    ink box while the notification backend is ready and its missed count is positive.
+    The shared BarAttentionDot supplies the 0.6px alpha-mask halo; the existing
+    foreground shadow includes the dot. Only accessible text carries the count,
+    as " · N missed notifications". Layout, hit area and 38px pitch are unchanged.
+    DND and Keep awake each show a separate
     purple or green circle in the screen's right padding when confirmed on; unknown
     states do not activate them. They cluster with the recording indicator.
 - The bar owns one shared `PanelPopover` surface. Clicking another module switches its
@@ -1222,7 +1227,14 @@ has its own Tab stop after Record, Set reminder before Session; both announce a
 dialog. Set reminder uses the catalogue label with no tooltip or chevron, its
 text on the content edge and hover feedback outdented 12. Either entry closes
 Controls on that frame and opens its surface on Controls' screen. Session keeps
-its position. The notification bell is not added yet.
+its position. While the notification backend is ready, a quiet Notifications bell
+sits before Session, with its own Tab stop and "N missed" accessible description
+(including "0 missed" for an empty count). Its 5px attention dot and 0.6px halo
+reuse BarAttentionDot. The shared CustomIcon bell uses revisions.html's two 24-box
+paths with an absolute 1.5px stroke. Activation calls the same history-surface
+toggle as `notifications history`, closes Controls and opens the list on Controls'
+screen, preserving keyboard/pointer modality. IPC without a screen keeps its
+focused-screen fallback. Neither entry derives counts from transient cards.
 Tray inventory never changes its rest height or Tab path;
 the tray opens from its own bar module. Legacy connectivity details inherit the
 main segment's active/inactive fill and foreground, including pending/unavailable
@@ -1736,7 +1748,8 @@ layer-shell remain owner verification.
 
 `NotificationListSurface.qml` owns a second per-screen Overlay host. IPC uses
 the focused screen (first-screen fallback); `notificationList.open(screen,
-keyboard)` is the same-screen handoff endpoint for the future Controls bell.
+keyboard)` is the same-screen handoff endpoint used by Controls' bell through
+`toggle(screen, keyboard)`; parameterless history IPC keeps focused-screen selection.
 It excludes popovers, Session, Reminder and Capture. Opening pauses every live
 hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.

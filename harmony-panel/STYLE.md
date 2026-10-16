@@ -219,6 +219,16 @@ BarIconSlot foreground shadow; mapped glyph and layout bounds remain unchanged.
 Status changes jump, including while open; no glyph placement, slot bounds, hit
 area or pitch changes.
 
+ControlsButton reuses BarAttentionDot with a 23 by 14 ink box centred inside its
+unchanged 23 by 18 layout envelope, and the same 4px paint-capture margin. The
+dot and accessible-only missed count require a ready notification backend and
+unseen > 0. ControlsMenu's Notifications entry uses the same helper on CustomIcon's
+bell, whose two 24-box revision paths scale their geometry but keep a 1.5px
+absolute stroke. The entry is absent when not ready; Session's position stays fixed.
+The corner cluster is unchanged. Native checks remain for the symbol's clear
+top-right in both fonts, halo/shadow appearance and red legibility over light,
+warm wallpaper; offline bounds tests do not establish those checks.
+
 `appearance.trayBacking` validates tile/well only, defaulting to tile. The well
 paints opaque osdSolid at the frame's 4px inset with a radius-12 squircle and an
 inset 1px edge. Stations keep the same 32px cells and 16px art: their 24px outline
@@ -307,7 +317,8 @@ charging bolt and hold plug are mutually exclusive; the battery's charging bolt
 and hold plug stay neutral; the bar's attention marks are red (rule 10).
 The attention red (#F07083 by default, the palette's `attention` role) is the
 bar's attention hue. It marks only something Harmony knows needs you: a live
-recording, an app's declared attention on the tray module. The urgent workspace's
+recording, an app's declared attention on the tray module, missed notifications
+on the Controls glyph and bell. The urgent workspace's
 outline stays amber, the one other hue that says something needs you.
 The original outline geometry stays intact outside that halo.
 All states reserve the same 26px canvas. Percentage stays beside the icon.

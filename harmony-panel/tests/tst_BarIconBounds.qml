@@ -8,8 +8,20 @@ Rectangle {
     id: fixture
 
     width: 420
-    height: 64
+    height: 180
     color: "black"
+
+    Component {
+        id: controlsAttentionFactory
+        ControlsButton {
+            x: 40
+            y: 10
+            centerPitch: 38
+            shadowEnabled: false
+            animationsEnabled: false
+            transformOrigin: Item.TopLeft
+        }
+    }
 
     Component {
         id: audio
@@ -138,6 +150,62 @@ Rectangle {
     }
 
     TestCase {
+        function test_controls_attention_mapped_ink_and_paint_only_data() {
+            const rows = [];
+            for (const symbol of ["mochiy", "dela"])
+                for (const profile of ["ripple", "waybar"])
+                    for (const scale of [1, 1.33, 2])
+                        rows.push({tag: symbol + "/" + profile + "/" + scale, symbol: symbol, profile: profile, scale: scale});
+            return rows;
+        }
+
+        function test_controls_attention_mapped_ink_and_paint_only(data) {
+            const button = createTemporaryObject(controlsAttentionFactory, fixture, {
+                harmonySymbol: data.symbol, iconProfile: data.profile, scale: data.scale
+            });
+            const badge = findChild(button, "controlsAttention");
+            const dot = findChild(button, "attentionDot");
+            const mask = findChild(button, "attentionHalo").children[0];
+            const glyph = findChild(button, "harmonySymbolIcon");
+            const boundsBefore = button.layoutBounds;
+            const mappedInk = glyph.mapToItem(button, glyph.inkBounds.x, glyph.inkBounds.y);
+            verify(glyph.inkBounds.width <= 23);
+            fuzzyCompare(glyph.inkBounds.height, 14, 0.00001);
+            compare(badge.inkBox, Qt.rect(4, 6, 23, 14));
+            const center = dot.mapToItem(button, 2.5, 2.5);
+            compare(center.x, button.layoutBounds.x + 23);
+            compare(center.y, button.layoutBounds.y + 2);
+            compare(mask.mapToItem(button, 3.1, 3.1), center);
+            verify(center.x + 3.1 < button.width, "halo fits unchanged pitch");
+            verify(waitForRendering(button));
+            const plain = grabImage(fixture);
+            button.notificationController = {ready: true, unseen: 5};
+            verify(waitForRendering(button));
+            const marked = grabImage(fixture);
+            const paintCenter = dot.mapToItem(fixture, 2.5, 2.5);
+            const inkOrigin = glyph.mapToItem(fixture, glyph.inkBounds.x, glyph.inkBounds.y);
+            let changed = 0;
+            for (let y = 0; y < marked.height; ++y)
+                for (let x = 0; x < marked.width; ++x)
+                    if (marked.pixel(x, y) !== plain.pixel(x, y)) {
+                        changed++;
+                        // The shared helper switches the glyph to a 4x layer,
+                        // so its antialiased edges are resampled as well.
+                        const inInk = x + 1 >= inkOrigin.x && x < inkOrigin.x + glyph.inkBounds.width * data.scale
+                            && y + 1 >= inkOrigin.y && y < inkOrigin.y + glyph.inkBounds.height * data.scale;
+                        const inBadge = Math.hypot(x + 0.5 - paintCenter.x, y + 0.5 - paintCenter.y) <= 3.1 * data.scale + 1;
+                        verify(inInk || inBadge, "paint stays within the mapped glyph and badge/halo bounds");
+                    }
+            verify(changed >= 8, "mapped dot paints actual pixels");
+            compare(button.layoutBounds, boundsBefore);
+            compare(button.width, 38);
+            compare(button.height, 28);
+            compare(glyph.mapToItem(button, glyph.inkBounds.x, glyph.inkBounds.y), mappedInk);
+            button.notificationController = null;
+            verify(waitForRendering(button));
+            verify(grabImage(fixture).equals(plain), "clearing restores exact glyph paint");
+        }
+
         // Qt 6.11.2, offscreen OpenGL RHI, DPR 1, JetBrainsMono Nerd Font.
         // Ink is red > 32 on black. Entries are on/off heights in physical pixels.
         // Before:             VPN   BT    Wi-Fi Ethernet Mic   Speaker Battery

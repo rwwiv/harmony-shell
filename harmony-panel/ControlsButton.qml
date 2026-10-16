@@ -21,6 +21,9 @@ ModuleButton {
     property bool desktopStudyEnabled: false
     property var recordingController: null
     property var captureController: null
+    property var notificationController: null
+    readonly property bool notificationsReady: notificationController?.ready === true
+    readonly property int missedNotifications: notificationsReady ? notificationController.unseen : 0
     property var trayItems: []
     property Component trayMenuSourceComponent
     property var bluetoothController: null
@@ -33,10 +36,11 @@ ModuleButton {
     signal captureRequested(string mode)
     signal sessionRequested(bool keyboard)
     signal reminderRequested
+    signal notificationsRequested(bool keyboard)
     function status(value) {
         return value === null ? "unavailable" : value ? "on" : "off";
     }
-    hint: "Controls · Do not disturb " + status(dndEnabled) + " · Keep awake " + status(inhibited) + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (connectivityStatus ? " · " + connectivityStatus : "")
+    hint: "Controls · Do not disturb " + status(dndEnabled) + " · Keep awake " + status(inhibited) + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (connectivityStatus ? " · " + connectivityStatus : "") + (missedNotifications > 0 ? " · " + missedNotifications + " missed notifications" : "")
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: "Controls"
@@ -50,9 +54,20 @@ ModuleButton {
         color: "transparent"
         border.color: root.foregroundColor
     }
-    contentComponent: ControlsIcon {
-        harmonySymbol: root.harmonySymbol
-        color: root.foregroundColor
+    contentComponent: BarAttentionDot {
+        objectName: "controlsAttention"
+        implicitWidth: 31
+        implicitHeight: 26
+        readonly property rect layoutBounds: Qt.rect(4, 4, 23, 18)
+        readonly property rect opticalBounds: layoutBounds
+        inkBox: Qt.rect(4, 6, 23, 14)
+        active: root.missedNotifications > 0
+        ControlsIcon {
+            x: 4
+            y: 4
+            harmonySymbol: root.harmonySymbol
+            color: root.foregroundColor
+        }
     }
     menuComponent: desktopStudyEnabled ? studyMenu : legacyMenu
     Component {
@@ -69,12 +84,14 @@ ModuleButton {
             idleError: root.idleError
             recordingController: root.recordingController
             captureController: root.captureController
+            notificationController: root.notificationController
             animationsEnabled: root.animationsEnabled
             onDndToggleRequested: root.dndToggleRequested()
             onIdleToggleRequested: root.idleToggleRequested()
             onCaptureRequested: mode => root.captureRequested(mode)
             onSessionRequested: keyboard => root.sessionRequested(keyboard)
             onReminderRequested: root.reminderRequested()
+            onNotificationsRequested: keyboard => root.notificationsRequested(keyboard)
         }
     }
     Component {

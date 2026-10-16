@@ -27,12 +27,12 @@ Scope {
             coordinator.notificationList = null;
     }
 
-    function toggle() {
+    function toggle(screen = null, keyboard = true) {
         if (shown) {
             close();
             return;
         }
-        open(Quickshell.screens.find(screen => screen.name === (Hyprland.focusedMonitor?.name || "")) || Quickshell.screens[0], true);
+        open(screen || Quickshell.screens.find(candidate => candidate.name === (Hyprland.focusedMonitor?.name || "")) || Quickshell.screens[0], keyboard);
     }
     function open(screen, keyboard = false) {
         if (!controller?.ready || !Quickshell.screens.includes(screen))

@@ -40,6 +40,34 @@ Rectangle {
         name: "CustomIcon"
         when: windowShown
 
+        function test_bell_uses_revision_paths_and_absolute_stroke_at_each_size() {
+            const icon = createTemporaryObject(customComponent, fixture, {kind: "bell", x: 8, y: 8});
+            const shape = findChild(icon, "customIconShape");
+            const stroke = findChild(icon, "customIconStroke");
+            compare(icon.box, 24);
+            compare(stroke.pathElements[0].path, "M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326");
+            for (const size of [16, 24, 32]) {
+                icon.width = icon.height = size;
+                fuzzyCompare(shape.scale, size / 24, 0.000001);
+                fuzzyCompare(stroke.strokeWidth * shape.scale, 1.5, 0.000001);
+                verify(waitForRendering(icon));
+                const image = grabImage(icon);
+                verify(brightest(image) > 180, "bell draws real outline ink at " + size);
+                let left = size, right = -1, top = size, bottom = -1;
+                for (let y = 0; y < size; ++y)
+                    for (let x = 0; x < size; ++x)
+                        if (image.red(x, y) > 32) {
+                            left = Math.min(left, x); right = Math.max(right, x);
+                            top = Math.min(top, y); bottom = Math.max(bottom, y);
+                        }
+                verify(left >= Math.floor(3 * size / 24 - 0.75));
+                verify(right <= Math.ceil(21 * size / 24 + 0.75));
+                verify(top >= Math.floor(2 * size / 24 - 0.75));
+                verify(bottom <= Math.ceil(22 * size / 24 + 0.75));
+                verify(right - left > size / 2 && bottom - top > size / 2);
+            }
+        }
+
         function test_shared_stroke_box_and_paths_data() {
             return ["microphone", "unknown", "up", "down", "left", "right", "check", "search", "power", "lock", "sleep", "logout", "restart"].map(kind => ({tag: kind, kind: kind}));
         }

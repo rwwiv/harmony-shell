@@ -139,6 +139,33 @@ Rectangle {
             compare(button.height, 28);
         }
 
+        function test_controls_attention_dot_shares_foreground_shadow_without_bounds_growth() {
+            const button = createTemporaryObject(controlsComponent, fixture, {
+                x: 60, y: 40, centerPitch: 38,
+                notificationController: {ready: true, unseen: 2}
+            });
+            const dot = findChild(button, "attentionDot");
+            const center = dot.mapToItem(fixture, 2.5, 2.5);
+            const bounds = button.layoutBounds;
+            const shaded = image(button);
+            button.shadowEnabled = false;
+            const plain = image(button);
+            button.notificationController = null;
+            const inactivePlain = image(button);
+            button.shadowEnabled = true;
+            const inactiveShadow = image(button);
+            let active = 0, inactive = 0;
+            for (let y = Math.floor(center.y) - 2; y <= Math.floor(center.y) + 6; ++y)
+                for (let x = Math.ceil(center.x + 3); x <= Math.ceil(center.x + 5); ++x) {
+                    active += plain.red(x, y) - shaded.red(x, y);
+                    inactive += inactivePlain.red(x, y) - inactiveShadow.red(x, y);
+                }
+            verify(active > inactive + 5, "badge shares the slot shadow outside its fill");
+            compare(button.layoutBounds, bounds);
+            compare(button.width, 38);
+            compare(button.height, 28);
+        }
+
         function test_audio_mute_and_dynamic_unknown() {
             const button = createTemporaryObject(audioComponent, fixture, {
                 x: 20,
