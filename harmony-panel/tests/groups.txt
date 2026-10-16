@@ -66,6 +66,7 @@ harmony-panel/tests/tst_NotificationCard.qml
 harmony-panel/tests/tst_NotificationStack.qml
 harmony-panel/tests/tst_NotificationList.qml
 harmony-panel/tests/test_notifications_native.py
+harmony-panel/tests/test_notification_menu.py
 
 [session]
 harmony-panel/tests/tst_Session*.qml

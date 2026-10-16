@@ -759,6 +759,16 @@ openings, leaving a 249px rest card; inhibitor blocks never change presence.
 Reason codes map through pure Session.js copy. Closed-surface and confirmed
 failures become persistent news, never a reopened surface.
 
+## Notification menu routing (Phase 0)
+
+`harmony-menu notifications dismiss|dismiss-all|invoke|restore|history` and
+`harmony-menu dnd toggle` route by the HOME enable file. Arguments are validated
+before user extensions; valid routes retain normal extension sourcing. Native
+calls require `true` and exit 0, never retry or fall back, and fail with exit 2.
+Both command routes use a 2s foreground timeout and 1s kill deadline. Legacy
+commands preserve mako's status; history is unavailable with exit 2 and no call.
+These wrappers do not perform Phase 1, rewire bindings or synchronize DND sound.
+
 ## Live notification cards
 
 NotificationCard is service-free paint and pointer handling. BandRegistry owns

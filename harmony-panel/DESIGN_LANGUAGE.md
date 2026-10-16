@@ -2009,6 +2009,12 @@ else is held, listed and counted missed. The notification list is a summoned
 surface opened by the bell or `notifications history`; the unseen dot on 和 and
 the bell clears on its first mapped frame.
 
+Phase 0 adds `harmony-menu notifications dismiss|dismiss-all|invoke|restore|history`
+and `harmony-menu dnd toggle`, routed by the HOME enable file. Without it,
+commands use mako and history reports unavailable. Native failure never retries,
+falls back or starts the panel. The owner-run switch and C5.6b bindings remain
+separate; these wrappers alone do not change notification ownership.
+
 The flagged backend tracks native objects, coalesces repeat entries, keeps
 read-only snapshots across QML reloads, and restarts holds on observable
 replacements. Accepted native limit (owner, October 16): an identical known-ID

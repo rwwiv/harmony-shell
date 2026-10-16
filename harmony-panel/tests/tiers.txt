@@ -200,6 +200,8 @@ harmony-panel/tests/test_tailscale_native.py    # 2 tests slow
     test_tailscale_native.TailscaleNativeTests.test_confirmed_pending_failure_and_account_lifecycle    # 1486 ms
     test_tailscale_native.TailscaleNativeTests.test_stub_confirmed_pending_failure_and_account_lifecycle    # 270 ms
 harmony-panel/tests/test_theme_settings.py    # 0.7 s, 1 test
+harmony-panel/tests/test_notification_menu.py
+    test_notification_menu.NotificationMenuTests.test_native_bad_ack_and_failures_never_retry_fallback_or_cold_start    # 289 ms
 harmony-panel/tests/test_notifications_native.py
     test_notifications_native.NotificationsNativeTests.test_absent_flag_does_not_claim_name_or_read_metadata
     test_notifications_native.NotificationsNativeTests.test_capabilities_replace_signals_caption_unknown_id_and_sender_close

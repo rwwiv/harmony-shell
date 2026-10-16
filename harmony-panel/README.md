@@ -1658,8 +1658,8 @@ Existing external CLI helpers and their Waybar behavior are unchanged.
 
 Only the primary panel loads `NotificationState.qml`, and only when a startup
 check finds `$XDG_CONFIG_HOME/harmony-panel/native-notifications` (falling back
-to `~/.config`). Leave that file absent: the list and the mako switch remain
-later stages. Flagged primary panels now supply live cards. There is no
+to `~/.config`). Leave that file absent: the mako switch remains owner-run.
+Flagged primary panels now supply live cards and the list. There is no
 comparison-panel rehearsal switch. Without the file, Mako/ToggleState are unchanged.
 
 The server advertises body markup, actions, images and the three extra hints,
@@ -1702,6 +1702,23 @@ screen hosts never control the backend clock or list state. `notifications dismi
 `group notifications all` for the full private-bus suite, and `fast` then `slow`
 for shell/PanelInstance changes. Real `notify-send --wait` runs only inside the
 private-bus fixture; that fixture also removes inherited AppImage library paths.
+
+Phase 0 menu wrappers are available as `harmony-menu notifications
+dismiss|dismiss-all|invoke|restore|history` and `harmony-menu dnd toggle`.
+They validate exactly two arguments before sourcing menu extensions. The first
+argument is case-insensitive; verbs are lowercase. The wrapper checks
+`~/.config/harmony-panel/native-notifications`, independent of `XDG_CONFIG_HOME`.
+With that file it sends one IPC call to `~/.config/quickshell/harmony-panel`,
+mapping `dismiss-all` to `dismissAll`. Only exit 0 with reply `true` succeeds;
+other replies, failures and timeouts report exit 2 without retry, mako fallback
+or panel cold start. Calls use a 2s foreground timeout with a 1s kill deadline.
+Without the file it runs bounded `makoctl` commands, preserving their exit status:
+`dismiss`, `dismiss --all`, `invoke`, `restore`, or `mode -t do-not-disturb`.
+`history` instead reports unavailable with exit 2 and no mako command. This does
+not switch notification ownership, rewire bindings or add DND sound writes.
+The Phase 1 switch remains the owner's; C5.6b rewiring is not implemented here.
+`test_notification_menu.py` exercises the actual wrapper only with a temporary
+HOME, private config/runtime directories and fake command boundaries.
 
 `NotificationSurface.qml` declares an Overlay host for each primary-panel screen,
 with namespace `harmony-notifications`, Ignore exclusion, no exclusive-zone
