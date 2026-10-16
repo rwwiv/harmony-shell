@@ -1440,14 +1440,15 @@ invent guarantees the API does not give.
   it; Voxtype shrinks to its transcribing pill around a shared centre.
 - *Counterexample:* zero volume is a reading, so it keeps the strip.
 
-### O7. Lifetime follows the source `partial: C5.2, C5.3`
+### O7. Lifetime follows the source `partial: C5.3`
 
 - *Rule:* an event holds `hold.osd` after the latest event, restarts on each and
   replaces itself in place. A process shows exactly while live, and stale live
   data clears after `stale.live`. A decision lives until commit, dismissal or an
   outside press. News lives as the sender declares: critical or a timeout of 0
   until dismissed; otherwise a positive timeout wins; otherwise 5000ms.
-  `transient` keeps it out of the notification list and the unseen count, and
+  `transient` leaves the notification list once it ends and never counts as
+  unseen; it is listed while live, and
   `resident` keeps it after an action.
 - *Owner:* the component owns timers; the sender owns urgency, timeout and the
   two hints.
@@ -1558,7 +1559,7 @@ them, and the opt-out never touches them.
 | `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `native` |
 | `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `native` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
-| `hold.news` | the sender's tags (O7) | | `pending: C5.2` |
+| `hold.news` | the sender's tags (O7) | Notifications.js, NotificationState.qml | `native` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
 | `f.scroll` | touchpad 1:1 × speed with momentum; popup wheel steps of 48px, instant; launcher wheel 84px glide | TouchpadScrollController.qml | `native` |
 | `f.swipe` | projected end = offset + 0.4s × velocity; commit past half the card | | `pending: C5.3` |
@@ -1992,7 +1993,7 @@ fragment only while true, and an options row ([Desktop audio][switch]
 filled attention-red disc with "Stop recording", never the default target. A
 helper failure reopens the strip with its mode and one fragment.
 
-**Notifications** `pending: C5.2, C5.3, C5.4, C5.5`. A Harmony notification
+**Notifications** `partial: C5.3, C5.4, C5.5`. A Harmony notification
 server behind `~/.config/harmony-panel/native-notifications`, replacing mako only
 when the owner switches. Cards are news members in the news corner: no app name,
 timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not
@@ -2000,6 +2001,16 @@ disturb keeps the owner's semantics: only `notify-send` cards show, everything
 else is held, listed and counted missed. The notification list is a summoned
 surface opened by the bell or `notifications history`; the unseen dot on 和 and
 the bell clears on its first mapped frame.
+
+The flagged backend tracks native objects, coalesces repeat entries, keeps
+read-only snapshots across QML reloads, and restarts holds on observable
+replacements. Accepted native limit (owner, October 16): an identical known-ID
+replacement with no property changes keeps its deadline. Action-caption-only
+replacements do update and restart the hold through each action's `textChanged`.
+No replacement observer, polling reconstruction or caption workaround is built.
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Services/Notifications/quickshell-service-notifications.qmltypes:194-214,242-250;
+src/services/notifications/server.cpp:177-205, notification.cpp:58-63,197;
+private-bus test_notifications_native.py; compositor and activation behavior not verified]
 
 ## Deferrals
 

@@ -60,6 +60,10 @@ harmony-panel/tests/test_recording_*.py
 harmony-panel/tests/test_capture*.py
 harmony-panel/tests/test_toggle_*.py
 
+[notifications]
+harmony-panel/tests/tst_Notifications.qml
+harmony-panel/tests/test_notifications_native.py
+
 [session]
 harmony-panel/tests/tst_Session*.qml
 harmony-panel/tests/test_session_*.py

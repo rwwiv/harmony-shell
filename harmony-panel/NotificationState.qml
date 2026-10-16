@@ -1,0 +1,391 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQml.Models
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Notifications
+import "Notifications.js" as Rules
+
+Scope {
+    id: root
+    required property var dndState
+    required property var memory
+    property bool ready: false
+    property var entries: []
+    readonly property var listEntries: entries
+    readonly property int unseen: listEntries.filter(entry => !entry.transient && entry.missed).length
+    // The next stages supply drawn identities. No backend admission claims pixels.
+    property var drawnIds: []
+    property bool listOpen: false
+    property bool frozen: false
+    property bool yielded: false
+    property var fullscreen: null
+    property var restored: null
+    property double restoredRemaining: 0
+    property double restoredClock: 0
+    property var observers: ({})
+    property bool memoryRestored: false
+    property var reloadLive: ({})
+
+    function restoreMemory() {
+        if (memoryRestored)
+            return;
+        entries = JSON.parse(memory.snapshotsJson);
+        reloadLive = JSON.parse(memory.liveJson);
+        memoryRestored = true;
+    }
+
+    function snapshot(notification) {
+        return {
+            appName: notification.appName,
+            appIcon: notification.appIcon,
+            desktopEntry: notification.desktopEntry,
+            summary: notification.summary,
+            body: notification.body,
+            safeBody: Rules.safeBody(notification.body),
+            plainBody: Rules.plainBody(notification.body),
+            image: notification.image,
+            urgency: notification.urgency,
+            expireTimeout: notification.expireTimeout,
+            transient: notification.transient,
+            resident: notification.resident,
+            hints: notification.hints,
+            actions: notification.actions.map(action => ({
+                        identifier: action.identifier,
+                        text: action.text
+                    }))
+        };
+    }
+    function publish() {
+        entries = entries.slice();
+        // Persistent data contains no service objects or stale action authority.
+        memory.snapshotsJson = JSON.stringify(entries.filter(entry => !entry.members.length).slice(0, 50));
+        const live = {};
+        for (const entry of entries.filter(value => value.members.length)) {
+            for (const member of entry.members)
+                live[member.id] = {
+                    key: entry.key,
+                    received: entry.received,
+                    count: entry.count,
+                    missed: entry.missed,
+                    wasDrawn: entry.wasDrawn,
+                    remaining: entry.remaining
+                };
+        }
+        memory.liveJson = JSON.stringify(live);
+    }
+    function refreshTraits(entry) {
+        entry.transient = entry.members.every(member => member.transient);
+        entry.urgency = Math.max(...entry.members.map(member => member.urgency));
+        // Coalescing must not turn a sticky sender into a timed notification.
+        if (entry.members.some(member => member.expireTimeout === 0))
+            entry.expireTimeout = 0;
+    }
+    function arrive(notification) {
+        restoreMemory();
+        notification.tracked = true;
+        if (observers[notification.id])
+            return;
+        observers[notification.id] = observer.createObject(root, {
+            notification: notification
+        });
+        const value = snapshot(notification);
+        const previous = reloadLive[notification.id];
+        const tag = Rules.replacementKey(value);
+        let entry = entries.find(candidate => candidate.members.length && tag && Rules.replacementKey(candidate) === tag);
+        if (entry) {
+            const old = entry.members.slice();
+            // Synchronous old-close callbacks must always see this slot as live.
+            Object.assign(entry, value, {
+                members: [notification]
+            });
+            for (const member of old)
+                member.expire();
+        } else {
+            entry = entries.find(candidate => candidate.members.length && Rules.coalescingKey(candidate) === Rules.coalescingKey(value));
+            if (entry) {
+                entry.members.push(notification);
+                Object.assign(entry, value);
+                entry.count = previous ? Math.max(entry.count, previous.count) : entry.count + 1;
+            } else {
+                entry = Object.assign(value, {
+                    key: previous ? previous.key : notification.id,
+                    received: previous ? previous.received : Date.now(),
+                    count: previous ? previous.count : 1,
+                    members: [notification],
+                    wasDrawn: previous ? previous.wasDrawn : false,
+                    missed: previous ? previous.missed : false,
+                    lastGeneration: notification.lastGeneration,
+                    keepSnapshot: false,
+                    counting: false
+                });
+                entries.push(entry);
+                entries.sort((a, b) => b.received - a.received);
+            }
+        }
+        refreshTraits(entry);
+        entry.remaining = previous ? previous.remaining : Rules.lifetime(entry.urgency, entry.expireTimeout);
+        entry.clock = holdClock.elapsedMs();
+        entry.missed = entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled, fullscreen));
+        publish();
+    }
+    function update(notification) {
+        const entry = entries.find(candidate => candidate.members.includes(notification));
+        if (!entry)
+            return;
+        Object.assign(entry, snapshot(notification));
+        refreshTraits(entry);
+        entry.remaining = Rules.lifetime(entry.urgency, entry.expireTimeout);
+        entry.clock = holdClock.elapsedMs();
+        publish();
+    }
+    function closed(notification, reason) {
+        const entry = entries.find(candidate => candidate.members.includes(notification));
+        if (entry) {
+            entry.members = entry.members.filter(member => member !== notification);
+            if (!notification.transient && reason !== NotificationCloseReason.CloseRequested && !entry.removeOnClose) {
+                entry.keepSnapshot = true;
+                entry.closedSnapshot = snapshot(notification);
+            }
+            if (entry.members.length) {
+                // One sender ending must not orphan the other coalesced objects.
+                const wasSticky = Rules.lifetime(entry.urgency, entry.expireTimeout) === 0;
+                Object.assign(entry, snapshot(entry.members[entry.members.length - 1]));
+                refreshTraits(entry);
+                if (wasSticky) {
+                    entry.remaining = Rules.lifetime(entry.urgency, entry.expireTimeout);
+                    entry.clock = holdClock.elapsedMs();
+                }
+            } else if (!entry.keepSnapshot || entry.removeOnClose) {
+                entries = entries.filter(candidate => candidate !== entry);
+            } else {
+                Object.assign(entry, entry.closedSnapshot);
+                entry.closedSnapshot = null;
+                entry.actions = [];
+                entry.hints = {};
+                entry.image = entry.image.startsWith("file:") ? entry.image : "";
+            }
+        }
+        const watcher = observers[notification.id];
+        delete observers[notification.id];
+        if (watcher)
+            watcher.destroy();
+        // Closing a replaced tag's old objects must not publish an empty slot.
+        publish();
+        const snapshots = entries.filter(candidate => !candidate.members.length);
+        if (snapshots.length > 50) {
+            entries = entries.filter(candidate => candidate.members.length || snapshots.indexOf(candidate) < 50);
+            publish();
+        }
+    }
+    function tick() {
+        restoreMemory();
+        const now = holdClock.elapsedMs();
+        for (const entry of entries.slice()) {
+            if (!entry.members.length)
+                continue;
+            const elapsed = Math.max(0, now - entry.clock);
+            entry.clock = now;
+            const drawn = drawnIds.includes(entry.key);
+            const hidden = Rules.held(entry, dndState.enabled, fullscreen);
+            if (drawn) {
+                entry.wasDrawn = true;
+                entry.missed = false;
+            } else if (Rules.missed(entry, entry.wasDrawn, hidden)) {
+                entry.missed = true;
+            }
+            const counting = Rules.countsHold(entry, listOpen, drawn, frozen, yielded, hidden);
+            if (entry.remaining > 0) {
+                if (counting && !entry.counting && entry.paused)
+                    entry.remaining = Rules.resume(entry.remaining);
+                if (counting)
+                    entry.remaining = Math.max(0, entry.remaining - elapsed);
+                else if (entry.counting)
+                    entry.paused = true;
+                if (counting && entry.remaining === 0) {
+                    for (const member of entry.members.slice())
+                        member.expire();
+                }
+            }
+            entry.counting = counting;
+        }
+        if (restored && restoredRemaining > 0 && !listOpen && !frozen && !yielded) {
+            restoredRemaining -= Math.max(0, now - restoredClock);
+            if (restoredRemaining <= 0)
+                restored = null;
+        }
+        restoredClock = now;
+        publish();
+    }
+    function drawnLive() {
+        return entries.filter(entry => entry.members.length && drawnIds.includes(entry.key));
+    }
+    function dismissEntry(entry, fromList = false) {
+        if (!entry || !entries.includes(entry))
+            return false;
+        entry.removeOnClose = fromList;
+        if (!entry.members.length) {
+            entries = entries.filter(candidate => candidate !== entry);
+            publish();
+        } else {
+            for (const member of entry.members.slice())
+                member.dismiss();
+        }
+        return true;
+    }
+    function invokeEntry(entry, identifier = "default") {
+        if (!entry || !entries.includes(entry) || !entry.members.length)
+            return false;
+        const notification = entry.members[entry.members.length - 1];
+        const action = notification.actions.find(candidate => candidate.identifier === identifier);
+        if (!action)
+            return false;
+        entry.removeOnClose = !notification.resident;
+        const peers = notification.resident ? [] : entry.members.filter(member => member !== notification && !member.resident);
+        action.invoke();
+        for (const peer of peers)
+            peer.dismiss();
+        if (entry.members.length)
+            entry.removeOnClose = false;
+        return true;
+    }
+    function restore() {
+        if (listOpen)
+            return false;
+        const entry = entries.find(candidate => !candidate.members.length);
+        if (!entry)
+            return false;
+        restored = entry;
+        restoredClock = holdClock.elapsedMs();
+        restoredRemaining = Rules.lifetime(entry.urgency, entry.expireTimeout) === 0 ? 0 : 5000;
+        return true;
+    }
+    function listMapped() {
+        for (const entry of entries) {
+            entry.missed = false;
+            entry.wasDrawn = true;
+        }
+        publish();
+    }
+    ElapsedTimer {
+        id: holdClock
+    }
+    NotificationServer {
+        keepOnReload: true
+        persistenceSupported: false
+        bodySupported: true
+        bodyMarkupSupported: true
+        bodyHyperlinksSupported: false
+        bodyImagesSupported: false
+        actionsSupported: true
+        actionIconsSupported: false
+        imageSupported: true
+        inlineReplySupported: false
+        extraHints: ["x-canonical-private-synchronous", "x-dunst-stack-tag", "value"]
+        onNotification: notification => root.arrive(notification)
+    }
+    Component {
+        id: observer
+        Scope {
+            id: watch
+            required property Notification notification
+            function changed() {
+                Qt.callLater(refresh);
+            }
+            function refresh() {
+                if (notification && notification.tracked)
+                    root.update(notification);
+            }
+            Instantiator {
+                model: watch.notification ? watch.notification.actions : []
+                delegate: Connections {
+                    required property var modelData
+                    target: modelData
+                    function onTextChanged() {
+                        watch.changed();
+                    }
+                }
+            }
+            Connections {
+                target: watch.notification
+                function onSummaryChanged() {
+                    watch.changed();
+                }
+                function onBodyChanged() {
+                    watch.changed();
+                }
+                function onAppNameChanged() {
+                    watch.changed();
+                }
+                function onAppIconChanged() {
+                    watch.changed();
+                }
+                function onDesktopEntryChanged() {
+                    watch.changed();
+                }
+                function onImageChanged() {
+                    watch.changed();
+                }
+                function onUrgencyChanged() {
+                    watch.changed();
+                }
+                function onExpireTimeoutChanged() {
+                    watch.changed();
+                }
+                function onActionsChanged() {
+                    watch.changed();
+                }
+                function onHintsChanged() {
+                    watch.changed();
+                }
+                function onTransientChanged() {
+                    watch.changed();
+                }
+                function onResidentChanged() {
+                    watch.changed();
+                }
+                function onClosed(reason) {
+                    root.closed(watch.notification, reason);
+                }
+            }
+        }
+    }
+    Timer {
+        interval: 50
+        running: true
+        repeat: true
+        onTriggered: root.tick()
+    }
+    // GetConnectionUnixProcessID accepts a well-known name without activation.
+    Process {
+        id: owner
+        command: ["timeout", "--kill-after=1s", "3s", "gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method", "org.freedesktop.DBus.GetConnectionUnixProcessID", "org.freedesktop.Notifications"]
+        property bool matched: false
+        onStarted: matched = false
+        stdout: SplitParser {
+            onRead: line => {
+                const match = /^\(uint32 (\d+),\)$/.exec(line.trim());
+                owner.matched = match !== null && Number(match[1]) === Quickshell.processId;
+            }
+        }
+        stderr: SplitParser {
+            onRead: line => console.warn("harmony-panel notifications: owner probe", line.slice(0, 1024))
+        }
+        // qmllint disable signal-handler-parameters
+        onExited: (code, status) => root.ready = code === 0 && status === 0 && matched
+        // qmllint enable signal-handler-parameters
+        onRunningChanged: if (!running && !matched) {
+            root.ready = false;
+            console.warn("harmony-panel notifications: owner probe did not confirm this process");
+        }
+    }
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!owner.running)
+            owner.running = true
+    }
+}

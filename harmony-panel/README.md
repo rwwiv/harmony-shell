@@ -219,8 +219,13 @@ height, independent of bar visibility and fullscreen state. The OSD uses
 ordinary application-background blur (`ignore_alpha = 0`); the OSD-only xray
 trial has been removed.
 Its empty input region,
-`WlrKeyboardFocus.None`, `focusable: false`, Ignore exclusion and zero exclusive
-zone make it passive. It never opens, copies, reveals or reserves space for a bar
+`WlrKeyboardFocus.None` and `focusable: false` make it passive. `OsdSurface.qml`
+also declares Ignore exclusion followed by `exclusiveZone: 0`; the native setter
+resets the exclusion mode to Normal, so the final mode depends on binding
+application order (not checked live).
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/quickshell-wayland.qmltypes;
+src/wayland/wlr_layershell/wlr_layershell.hpp:147-153; owner compositor check outstanding]
+It never opens, copies, reveals or reserves space for a bar
 and never participates in popup coordination or focus grabs. The rounded
 surface uses `PopupStyle.osdSurface`, with the launcher's 1px edge and no shadow or title.
 Its RGB follows the live popup palette, darkened by `1.18` to remove the
@@ -1600,7 +1605,7 @@ to one compositor session. Actual idle suppression, including with the bar
 hidden, still needs a user-run idle interval. External `idle-toggle` still stops
 or starts hypridle; it does not control this lock.
 
-DND uses a root-owned persistent `toggle_monitor.py` process shared by all
+DND without the native-notifications flag uses a root-owned persistent `toggle_monitor.py` process shared by all
 screens. Python 3 and PyGObject/Gio are required for the observers.
 JSON-lines stdin carries explicit boolean desired states; stdout carries confirmed
 state, status/action errors, busy state, and request acknowledgements. QML retains
@@ -1630,6 +1635,54 @@ explicit actions show progress. Action errors persist through observer updates
 until another action is attempted. Unknown state disables writes. Panel actions
 do not call shell toggle helpers, send their notifications, or signal Waybar.
 Existing external CLI helpers and their Waybar behavior are unchanged.
+
+### Staged native notifications backend
+
+Only the primary panel loads `NotificationState.qml`, and only when a startup
+check finds `$XDG_CONFIG_HOME/harmony-panel/native-notifications` (falling back
+to `~/.config`). Leave that file absent: live cards, the list and the mako switch
+are later stages, not enabled by this backend implementation. There is no
+comparison-panel rehearsal switch. Without the file, Mako/ToggleState are unchanged.
+
+The server advertises body markup, actions, images and the three extra hints,
+but not persistence, hyperlinks, body images, action icons or inline replies.
+Body preparation preserves only b, i, u, br and entities. Critical or timeout 0
+means until dismissed, positive timeouts are raw milliseconds, otherwise 5000ms.
+Transient entries are listed while live, removed when they end, and never count
+as missed. Resident entries stay live after invoking an action. Coalescing and
+tag replacement retain one slot; an individual sender closing never orphans
+another coalesced live object. Read-only snapshots have no action authority,
+are capped at 50, survive QML reloads and disappear on process restart. Content
+is never logged or written to disk.
+
+Known-ID replacements use notification property signals and individual action
+`textChanged` signals. Captions update in 0.3.2. Accepted native limit (owner,
+October 16): an identical replacement with no observable change keeps its existing
+hold, rather than restarting it. Unknown replacement IDs receive fresh IDs.
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Services/Notifications/quickshell-service-notifications.qmltypes:194-214,242-250,287-415;
+src/services/notifications/notification.cpp:45-63,99-239, server.cpp:64-97,177-205;
+verified on a private bus, not live compositor or activation-token behavior]
+
+Under this flag, `NotificationDndState.qml` keeps `1` or `0` in
+`$XDG_RUNTIME_DIR/harmony-panel/dnd`. With a kept file it never queries metadata
+at startup. With no file it seeds from a read-only, bounded `dnd-metadata get`;
+failure leaves DND Off and creates no file. An explicit change commits the file
+before `dnd-metadata set true|false`, with one metadata operation in flight and
+only the latest queued choice. A late seed cannot overwrite explicit intent.
+Failed writes retain the chosen state and report the existing sound-degradation
+line; the next successful write clears the failure. There is no passive repair
+after a PipeWire/WirePlumber restart or an earlier run's failed write.
+
+Typed IPC targets `notifications` and `dnd` acknowledge admitted actions and
+defer mutation to the next event-loop turn. `ready` confirms this process owns
+the private/session-bus notification name, not merely that the name has an owner.
+`history` returns false until the list host is supplied in C5.4; no invisible list
+opens. Tests inject drawn identities, not UI cards. `notifications dismiss`,
+`dismissAll` and `invoke` never act on snapshots. Run
+`bash tests/run_tests.sh group lint notifications controls` while working,
+`group notifications all` for the full private-bus suite, and `fast` then `slow`
+for shell/PanelInstance changes. Real `notify-send --wait` runs only inside the
+private-bus fixture; that fixture also removes inherited AppImage library paths.
 
 Bluetooth's bar status still observes Quickshell's native BlueZ state. The main
 Controls tile targets only the sole ready adapter, through the shared native

@@ -9,6 +9,7 @@ this module does not connect to services. External CLI helpers remain independen
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -486,8 +487,27 @@ class Monitor:
 
 
 def main():
+    arguments = sys.argv[1:]
+    if arguments in (["dnd-metadata", "get"], ["dnd-metadata", "set", "true"],
+                     ["dnd-metadata", "set", "false"]):
+        try:
+            if arguments[1] == "set":
+                sync_metadata(arguments[2] == "true")
+            else:
+                result = subprocess.run(["pw-metadata", "-n", "default", "0", "dnd-mode"],
+                                        check=True, capture_output=True, timeout=3, text=True)
+                values = re.findall(r"^update: id:0 key:'dnd-mode' value:'([^']*)' type:.*$",
+                                    result.stdout, re.MULTILINE)
+                print(json.dumps({"enabled": bool(values and values[-1] == "true")}), flush=True)
+        except Exception as error:
+            detail = getattr(error, "stderr", None)
+            if isinstance(detail, bytes):
+                detail = detail.decode(errors="replace")
+            print("pw-metadata: " + (detail.strip()[:1024] if detail else str(error)), file=sys.stderr)
+            return 1
+        return 0
     if sys.argv[1:] not in (["dnd"], ["idle"]):
-        print("Usage: toggle_monitor.py dnd|idle", file=sys.stderr)
+        print("Usage: toggle_monitor.py dnd|idle | dnd-metadata get | dnd-metadata set true|false", file=sys.stderr)
         return 2
     try:
         import gi

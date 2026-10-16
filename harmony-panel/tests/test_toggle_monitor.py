@@ -18,6 +18,70 @@ bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
 
 
+class MetadataTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="dnd-metadata-", dir="/tmp/opencode")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.fake = self.root / "pw-metadata"
+        self.fake.write_text("#!/usr/bin/python3\nimport json,pathlib,sys,time\n"
+                             "p=pathlib.Path(__file__).parent\n"
+                             "(p/'calls').write_text(json.dumps(sys.argv[1:]))\n"
+                             "time.sleep(float((p/'delay').read_text()) if (p/'delay').exists() else 0)\n"
+                             "print((p/'output').read_text() if (p/'output').exists() else '')\n"
+                             "print('fixture failure',file=sys.stderr)\n"
+                             "sys.exit(1 if (p/'fail').exists() else 0)\n")
+        self.fake.chmod(0o700)
+
+    def run_helper(self, *args):
+        return subprocess.run([os.sys.executable, "-B", str(PANEL / "toggle_monitor.py"), *args],
+                              env=os.environ | {"PATH": str(self.root)}, capture_output=True,
+                              text=True, timeout=5)
+
+    def test_dnd_metadata_get_reports_true_only_for_the_string_true(self):
+        for key, value, expected in [("dnd-mode", "true", True), ("dnd-mode", "false", False),
+                                     ("dnd-mode", "yes", False), ("other", "true", False),
+                                     (None, None, False)]:
+            (self.root / "output").write_text(
+                f"update: id:0 key:'{key}' value:'{value}' type:'(null)'" if key else 'Found "default" metadata')
+            result = self.run_helper("dnd-metadata", "get")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {"enabled": expected})
+
+    def test_dnd_metadata_get_failure_exits_1_with_stderr_and_no_json(self):
+        for failure in ["fail", "delay", "missing"]:
+            with self.subTest(failure=failure):
+                if failure == "missing":
+                    self.fake.unlink()
+                else:
+                    (self.root / failure).write_text("4" if failure == "delay" else "")
+                result = self.run_helper("dnd-metadata", "get")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("pw-metadata:", result.stderr)
+                if failure != "missing":
+                    (self.root / failure).unlink()
+
+    def test_dnd_metadata_set_runs_the_exact_argv(self):
+        for value in ["true", "false"]:
+            result = self.run_helper("dnd-metadata", "set", value)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads((self.root / "calls").read_text()),
+                             ["-n", "default", "0", "dnd-mode", value])
+        (self.root / "fail").touch()
+        result = self.run_helper("dnd-metadata", "set", "true")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("pw-metadata: fixture failure", result.stderr)
+
+    def test_dnd_metadata_rejects_other_arguments_before_running_anything(self):
+        for args in [("dnd-metadata", "set", "maybe"), ("dnd-metadata", "get", "extra"),
+                     ("dnd-metadata",), ("set",), ()]:
+            result = self.run_helper(*args)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stderr.strip(), "Usage: toggle_monitor.py dnd|idle | dnd-metadata get | dnd-metadata set true|false")
+            self.assertFalse((self.root / "calls").exists())
+
+
 class BackendTests(unittest.TestCase):
     def test_dnd_preserves_other_modes_and_sets_desired_state_idempotently(self):
         modes = ["default", "presentation", "not-do-not-disturb"]

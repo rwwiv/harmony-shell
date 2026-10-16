@@ -6,6 +6,7 @@ import "components"
 import "CaptureRules.js" as CaptureRules
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Wayland
@@ -26,7 +27,10 @@ Scope {
     readonly property var wifiWireless: nativeWireless ? wifiWirelessService : null
     readonly property bool nativeWireless: Quickshell.env("HARMONY_NATIVE_WIRELESS_CONTROLS") !== "0"
     readonly property alias vpnState: vpnState
-    readonly property alias dndState: dndState
+    readonly property var dndState: dndLoader.item
+    readonly property var notificationState: notificationsLoader.item
+    property bool notificationCheckDone: !primaryPanel
+    property bool nativeNotifications: false
     readonly property alias idleState: idleState
     readonly property alias recordingState: recordingService
     readonly property alias captureState: captureService
@@ -153,8 +157,57 @@ Scope {
     VpnState {
         id: vpnState
     }
-    DndState {
-        id: dndState
+    PersistentProperties {
+        id: notificationMemory
+        reloadableId: "harmonyNotifications"
+        property string snapshotsJson: "[]"
+        property string liveJson: "{}"
+    }
+    FileView {
+        id: notificationFlag
+        path: root.primaryPanel ? (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony-panel/native-notifications" : ""
+        printErrors: false
+        preload: false
+        blockLoading: true
+        Component.onCompleted: if (root.primaryPanel)
+            notificationFlag.text()
+        onLoaded: {
+            root.nativeNotifications = true;
+            root.notificationCheckDone = true;
+        }
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound)
+                console.warn("harmony-panel notifications: startup flag read failed", FileViewError.toString(error));
+            root.notificationCheckDone = true;
+        }
+    }
+    Loader {
+        id: dndLoader
+        active: root.notificationCheckDone
+        sourceComponent: root.nativeNotifications ? nativeDnd : makoDnd
+    }
+    Component {
+        id: makoDnd
+        DndState {}
+    }
+    Component {
+        id: nativeDnd
+        NotificationDndState {}
+    }
+    Loader {
+        id: notificationsLoader
+        active: root.primaryPanel && root.nativeNotifications && root.dndState !== null
+        sourceComponent: Component {
+            NotificationState {
+                id: notifications
+                dndState: root.dndState
+                memory: notificationMemory
+                NotificationRouting {
+                    controller: notifications
+                    dndState: root.dndState
+                }
+            }
+        }
     }
     IdleState {
         id: idleState

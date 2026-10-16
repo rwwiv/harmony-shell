@@ -374,23 +374,25 @@ Scope {
                 vpnController: root.services.vpnState
                 bluetoothActionError: root.services.bluetoothActions.errorText
                 inhibited: root.services.idleState.enabled
-                dndEnabled: root.services.dndState.enabled
-                dndShown: root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown
-                dndOwnChange: root.services.dndState.ownChange === true
-                soundSyncFailed: root.services.dndState.soundSyncFailed === true
+                dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
+                dndShown: root.services.dndState ? (root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown) : null
+                dndOwnChange: root.services.dndState ? root.services.dndState.ownChange === true : false
+                soundSyncFailed: root.services.dndState ? root.services.dndState.soundSyncFailed === true : false
                 daemonStopped: root.services.idleState.daemonStopped === true
                 idleBusy: root.services.idleState.actionBusy
-                dndBusy: root.services.dndState.actionBusy
+                dndBusy: root.services.dndState ? root.services.dndState.actionBusy : false
                 idleError: root.services.idleState.errorText
-                dndError: root.services.dndState.errorText
+                dndError: root.services.dndState ? root.services.dndState.errorText : ""
                 anyPopupOpen: root.coordinator.visible
                 onPopupRequested: {
                     root.services.idleState.refresh(false);
-                    root.services.dndState.refresh(false);
+                    if (root.services.dndState)
+                        root.services.dndState.refresh(false);
                     root.coordinator.toggle(root, controlsButton, "controls", controlsButton.closeRequested);
                 }
                 popupActive: root.ownsPopup && root.coordinator.current === controlsButton && sharedPopup.opened
-                onDndToggleRequested: root.services.dndState.refresh(true)
+                onDndToggleRequested: if (root.services.dndState)
+                    root.services.dndState.refresh(true)
                 onIdleToggleRequested: root.services.idleState.refresh(true)
                 onVisibleChanged: {
                     if (!visible && root.coordinator.current === controlsButton)
