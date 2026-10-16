@@ -1897,27 +1897,49 @@ period. Their detached interactive applications are not subject to this deadline
 
 ## Capture action menu
 
-`harmony-menu capture` opens a square translucent menu flush with the bottom edge
-of the focused display. Its content fades in inside a clipped transparent host.
+`harmony-menu capture` opens an OSD-material strip in stage slot 1 on the
+focused display, falling back to the first screen. The main strip is centred at
+0.8 times the host height minus 55.96 times its size boost, with an 8px clamp.
+Status and audio options stack upward without moving the main command row.
+Placement, blur and focus timing remain owner checks (V21), not offscreen proof;
+in particular, the final interaction of Ignore exclusion and `exclusiveZone: 0`
+has not been verified on the compositor (native audit N40).
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:58-71;
+src/wayland/wlr_layershell/wlr_layershell.hpp:147-153;
+read, not run; owner V21]
 Opening is idempotent and never starts or stops a recording.
 The existing capture shortcut still uses this route; no new binding is installed.
 Set `HARMONY_CAPTURE_PILL=0` for the previous Walker submenu (including its legacy
 recording-toggle behavior).
 
-The dropdown offers Screenshot, Screen recording, Text extraction, and Color.
-The last chosen action is restored on every open, including across panel restarts,
+Screenshot, Record, Extract text and Pick color are four peer commands. Real
+pointer movement changes the current command, and a click commits it. Left and
+Right wrap; Home and End reach the ends. The reading names what Enter runs.
+Enter, Return or Space commits only on a fresh press, never autorepeat or a key
+held from the opener. Escape dismisses. The peers form one roving Tab stop;
+Tab and Shift+Tab reach the audio switches, whose Enter and Space only toggle.
+
+The last committed action is restored on every open, including across panel restarts,
 from `${XDG_STATE_HOME:-$HOME/.local/state}/harmony-panel/capture.ini`.
-Missing or invalid actions fall back to Screenshot. OK initially has keyboard focus.
-Click or Space opens the dropdown; Down
-also opens it from the focused action. Arrow keys choose candidates; Enter in
-the dropdown selects without executing. With the dropdown closed, **OK** or
-Enter submits. Escape cancels, including while the dropdown is open.
-Desktop audio and microphone toggles appear inline only for recording and reset
-off on every open. Recording uses the `--start-only` helper option,
+Missing or invalid actions fall back to Screenshot. Choosing a command or opening
+with an explicit mode writes no cache; only committing writes capture.ini.
+`capture openWith` accepts exactly `screenshot` or `record`; other strings return
+false and open nothing. The existing no-argument `capture open` is unchanged.
+Neither API starts or stops anything, and repeated opens leave the command alone.
+Audio switches appear above the strip while Record is current, idle and known.
+Both are Off on every fresh open, never persisted, and survive failure reopens.
+Recording uses the `--start-only` helper option,
 which refuses an active recording or another pending start without stopping it.
 Default CLI toggle/stop routes, 120 FPS default, and webcam options remain available.
 
-The menu and dropdown share one native surface; its input mask includes both.
+The live Record slot is an attention-red disc named Stop recording. Stop is never
+the opening default, whether Record was requested or cached. A stop unmaps on
+the press; reopening during its request keeps the live form, refuses Record,
+and shows three static foreground dots after the pending delay. Its reading is
+Saving recording. Unknown recording status blocks only Record and states the
+reason above the strip; the opening command falls back to Screenshot.
+
+The painted rows and their gaps share one input column.
 The surface unmaps before launching any
 helper, followed by a 120ms event-loop handoff and a visible-state check.
 The launcher then polls read-only compositor layer state within a two-second
@@ -1928,7 +1950,15 @@ the translucent menu.
 Native compositor presentation still needs live verification. Interactive
 helpers have a ten-minute deadline plus a one-second termination grace period.
 Successful recorders run in a separate session and outlive this supervisor.
-Helper failures reopen the menu with an error and are logged. Helpers retain
+Helper failures reopen with the same command and draft, using Screenshot failed,
+Recording didn't start, No text found (helper exit 3), Text extraction failed, or
+Color pick failed. Handoff refusal and controller rejection reopen with
+Capture didn't start. Raw stderr is logged only, never displayed. Fragments clear
+on the next commit or dismissal; fresh opens show no stale failure. Notification
+paint stays suppressed continuously from unmap through helper exit.
+The helper exit-3 propagation, result cards and ALT+PRINT changes belong to the
+owner-gated C5.1b follow-up; direct bindings and outside helpers are unchanged here.
+Helpers retain
 their existing capture/edit/clipboard behavior and cancellation conventions.
 Start-only recording waits at most 30 seconds for output; a still-running
 recorder is reported and left intact, never killed by that startup deadline.
@@ -1945,7 +1975,7 @@ service-start/readiness recovery. Failed or timed-out IPC is not blindly replaye
 The cold path sends one explicit `capture open` after readiness, never a toggle.
 
 ```sh
-# User-run only: opens the menu; OK or Enter hands off to the original picker.
+# User-run only: opens the strip; a peer click or Enter hands off to the picker.
 harmony-menu capture
 # Fake helpers and offscreen controller/IPC, no capture or desktop input:
 env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_capture.py -v

@@ -16,6 +16,13 @@ function top(screenHeight, surfaceHeight) {
         Math.round(screenHeight * centerY - surfaceHeight / 2)));
 }
 
+function slot(screenHeight, surfaceHeight, sizeScale, stripHeight) {
+    var available = Math.max(0, screenHeight - surfaceHeight);
+    var inset = Math.min(8, Math.floor(available / 2));
+    return Math.max(inset, Math.min(available - inset,
+        Math.round(screenHeight * centerY - 55.96 * sizeScale - stripHeight / 2) - (surfaceHeight - stripHeight)));
+}
+
 function fullscreen(screenName, monitors, toplevels, active) {
     var monitor = monitors.find(candidate => candidate.name === screenName);
     if (!monitor || !monitor.activeWorkspace)

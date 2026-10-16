@@ -480,11 +480,21 @@ visual feedback. Partial tray checks stay immediate. Slider pointer colors anima
 but slider values, thumb positions, readouts, text, and status artwork do not.
 Functional scroll momentum remains independent; popups use one shared indicator
 with a 450ms hold (`t.scrollHold`), hiding at once without a fade.
-Capture's mode picker and Reminder's duration picker use the shared choice
-row-height token, showing exactly their rows with no cap or peek. Their clipped
-ListViews carry no edge fade and reveal keyboard rows with `ListView.Contain`,
-without an inset. When FloatingDropdown clamps them to their host,
+Reminder's duration picker uses the shared choice row-height token, showing
+exactly its rows with no cap or peek. Its clipped ListView carries no edge fade
+and reveals keyboard rows with `ListView.Contain`, without an inset.
+When FloatingDropdown clamps it to its host,
 PopupScrollIndicator shows while scrolling.
+
+Capture has no mode dropdown. Its four roving peers use the OSD command tokens,
+with a fixed-width main strip reserving the widest phrase in the system font.
+Status and scaled PopupSwitch drafts grow upward; the main row stays anchored in
+stage slot 1. Fresh opens reset audio Off; failure reopens keep both draft values.
+Record reads confirmed state: live is an attention-red disc, unknown is blocked,
+and a pending stop replaces the disc with static foreground dots after 200ms.
+The cache changes only on commit. Handoff refusal and controller rejection reopen
+with a fragment; helper stderr remains log-only. The existing monotonic 120ms
+guard and mapped-window refusal are unchanged.
 
 Reminder uses CompactPopupTitle with PopupOverflow for Clear all reminders,
 PopupSelector in draft mode, and a leading Priority Set reminder paired with

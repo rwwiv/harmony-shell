@@ -25,6 +25,7 @@ class CaptureTests(unittest.TestCase):
             for name in (
                 "CapturePreferences.qml",
                 "CaptureView.qml",
+                "CaptureGlyphs.js",
                 "CaptureActionRow.qml",
                 "components",
             ):
@@ -38,10 +39,6 @@ Scope {
     Panel.CaptureView {
         id: view
         cachedMode: preferences.action
-        onCachedModeChanged: {
-            preferences.action = cachedMode;
-            preferences.sync();
-        }
     }
     Timer {
         interval: 50; running: true
@@ -49,7 +46,7 @@ Scope {
             view.reset();
             if (view.mode !== Quickshell.env("EXPECTED_ACTION")) throw new Error("Wrong restored action: " + view.mode);
             if (view.desktopAudio || view.microphoneAudio) throw new Error("Restored audio");
-            if (Quickshell.env("SAVE_ACTION")) view.cachedMode = Quickshell.env("SAVE_ACTION");
+            if (Quickshell.env("SAVE_ACTION")) preferences.committed(Quickshell.env("SAVE_ACTION"));
             console.log("CAPTURE_PREFERENCES_OK"); Qt.quit();
         }
     }
@@ -458,6 +455,8 @@ Scope {
             root = Path(directory)
             for name in (
                 "CaptureView.qml",
+                "CaptureGlyphs.js",
+                "OsdPlacement.js",
                 "CaptureActionRow.qml",
                 "CapturePreferences.qml",
                 "components",
@@ -466,6 +465,9 @@ Scope {
             # Replace native display/focus edges, retaining production open,
             # selection, timer, controller and failure-recovery logic unchanged.
             surface_source = (PANEL / "CaptureSurface.qml").read_text()
+            surface_source = surface_source.replace(
+                "id: root", "id: root\n    property bool testForceMapped: false\n    readonly property alias testView: view\n    readonly property string testCachedAction: preferences.action", 1
+            )
 
             def replace_block(source, marker, replacement):
                 start = source.index(marker)
@@ -480,12 +482,12 @@ Scope {
             surface_source = replace_block(
                 surface_source,
                 "PanelWindow {",
-                """Item {
+                """QtObject {
                 id: window
                 property var screen: root.targetScreen
-                readonly property var contentItem: this
-                visible: root.shown && root.presentationEnabled
-                CaptureView { id: view; cachedMode: preferences.action }
+                readonly property var contentItem: captureView
+                property bool visible: root.testForceMapped || root.shown && root.presentationEnabled
+                property Item captureView: CaptureView { id: view; cachedMode: preferences.action }
             }""",
             )
             surface_source = replace_block(
@@ -507,8 +509,17 @@ Scope {
         id: controller
         property bool busy: false
         property string errorText: ""
+        property string failure: "failed"
+        property int calls: 0
+        property bool reject: true
         signal actionFinished(bool success)
-        function activate(mode, desktop, microphone) { return false; }
+        function activate(mode, desktop, microphone) {
+            calls++;
+            if (!surface.launchPending) throw new Error("Notification suppression gap before activate");
+            if (reject) return false;
+            busy = true;
+            return true;
+        }
     }
     QtObject { id: coordinator; property var owner: null; function dismiss() {} }
     QtObject { id: session; property bool shown: false; function close() {} }
@@ -520,21 +531,53 @@ Scope {
         presentationEnabled: false
         animationsEnabled: false
     }
+    Connections {
+        target: surface
+        function onLaunchPendingChanged() {
+            if (root.step === 4 && !surface.launchPending && !controller.busy) throw new Error("News suppression dropped before helper exit");
+        }
+    }
     Timer {
         interval: 30; running: true; repeat: true
         onTriggered: {
             if (root.step === 0) {
                 surface.open(Quickshell.screens[0], "record");
                 if (surface.selectedMode !== "record") throw new Error("Explicit mode lost on open");
-                surface.select("record", false, false);
+                if (surface.testCachedAction !== "text") throw new Error("Open wrote mode cache");
+                surface.testView.desktopAudio = true;
+                surface.testView.microphoneAudio = true;
+                surface.select("record", true, true);
+                if (surface.testCachedAction !== "record") throw new Error("Commit did not write mode cache");
                 root.step = 1;
             } else if (root.step === 1 && surface.shown && !surface.launchPending) {
                 if (surface.selectedMode !== "record") throw new Error("Rejected handoff restored unrelated cache");
+                if (surface.handoffError !== "Capture didn't start") throw new Error("Wrong rejection fragment");
+                if (!surface.testView.desktopAudio || !surface.testView.microphoneAudio) throw new Error("Rejection erased draft");
                 surface.close();
                 controller.actionFinished(false);
                 root.step = 2;
             } else if (root.step === 2) {
                 if (!surface.shown || surface.selectedMode !== "record") throw new Error("Failed handoff restored unrelated cache");
+                if (surface.presentedFailure !== "failed") throw new Error("Helper failure fragment lost");
+                if (!surface.testView.desktopAudio || !surface.testView.microphoneAudio) throw new Error("Failure erased draft");
+                surface.testForceMapped = true;
+                surface.select("record", true, true);
+                root.step = 3;
+            } else if (root.step === 3 && surface.shown && !surface.launchPending) {
+                if (controller.calls !== 1) throw new Error("Mapped surface dispatched helper");
+                if (surface.handoffError !== "Capture didn't start") throw new Error("Mapped refusal not reopened");
+                surface.testForceMapped = false;
+                surface.close();
+                surface.open(Quickshell.screens[0], "record");
+                if (surface.testView.desktopAudio || surface.testView.microphoneAudio || surface.handoffError || surface.presentedFailure) throw new Error("Fresh open retained draft or failure");
+                controller.reject = false;
+                root.step = 4;
+                surface.select("record", false, false);
+            } else if (root.step === 4 && controller.busy) {
+                if (surface.launchPending || surface.shown) throw new Error("Successful handoff did not release selection");
+                root.step = 5;
+                controller.busy = false;
+                controller.actionFinished(true);
                 console.log("CAPTURE_RETRY_OK"); Qt.quit();
             }
         }
@@ -575,7 +618,7 @@ Scope {
                 (root / name).symlink_to(PANEL / name)
             (root / "runtime").mkdir(mode=0o700)
             (root / "capture_menu.py").write_text(
-                'import sys,time\nassert sys.argv[1:] == ["run", "record", "false", "false"], sys.argv\ntime.sleep(.1)\nprint("fake capture failure",file=sys.stderr)\nsys.exit(7)\n'
+                'import sys,time\nfrom pathlib import Path\nassert sys.argv[1:] == ["run", "record", "false", "false"], sys.argv\nmarker=Path(__file__).with_suffix(".count")\ncount=int(marker.read_text()) if marker.exists() else 0\nmarker.write_text(str(count+1))\ntime.sleep(.1)\nprint("fake capture failure",file=sys.stderr)\nsys.exit(3 if count == 1 else 7)\n'
             )
             (root / "shell.qml").write_text("""import QtQuick
 import Quickshell
@@ -591,7 +634,9 @@ Scope {
         property var controller: state
         property bool shown: false
         property bool launchPending: false
-        function open(screen) { shown = true; }
+        property string mode: ""
+        property var openedScreen: null
+        function open(screen, requestedMode = "") { openedScreen = screen; mode = requestedMode; shown = true; }
         function close() { shown = false; }
     }
     Panel.CaptureRouting { id: route; coordinator: coordinator; surface: surface; sessionSurface: session; screens: Quickshell.screens }
@@ -599,25 +644,54 @@ Scope {
         interval: 30; running: true; repeat: true
         onTriggered: {
             if (root.step === 0) {
+                route.screens = [{name: "first"}, {name: "focused"}];
+                route.focusedScreen = "focused";
+                for (const invalid of ["text", "", "Record", "color", "record ", "stop"]) {
+                    if (route.openWith(invalid) || surface.shown) throw new Error("Invalid mode opened");
+                }
+                for (const mode of ["screenshot", "record"]) {
+                    if (!route.openWith(mode) || surface.mode !== mode || surface.openedScreen.name !== "focused") throw new Error("Explicit mode or focused screen lost");
+                    route.openWith(mode === "record" ? "screenshot" : "record");
+                    if (surface.mode !== mode) throw new Error("Repeated explicit open changed command");
+                    surface.close();
+                }
+                route.focusedScreen = "absent";
+                route.openWith("record");
+                if (surface.openedScreen.name !== "first") throw new Error("No first-screen fallback");
+                surface.close();
+                route.screens = [];
+                if (route.openWith("record") || route.open()) throw new Error("Not-ready open admitted");
+                route.screens = Quickshell.screens;
                 if (!route.open() || !surface.shown || state.busy) throw new Error("Open must only present UI");
+                if (surface.mode !== "") throw new Error("Old open gained a mode");
                 route.open();
                 if (!surface.shown) throw new Error("Repeated open toggled closed");
                 surface.close();
                 surface.launchPending = true;
                 route.open();
+                route.openWith("record");
                 if (surface.shown) throw new Error("Reopened during handoff");
                 surface.launchPending = false;
                 if (!state.activate("record", false, false)) throw new Error("Capture rejected");
                 route.open();
+                route.openWith("screenshot");
                 if (surface.shown) throw new Error("Reopened during capture");
                 root.step = 1;
             } else if (root.step === 1 && state.busy) {
                 if (state.activate("record", true, true)) throw new Error("Duplicate capture accepted");
                 root.step = 2;
             } else if (root.step === 2 && !state.busy) {
-                if (!state.errorText.includes("fake capture failure")) throw new Error("Error not presented");
+                if (state.failure !== "failed") throw new Error("Wrong failure classification");
+                if (state.errorText.includes("fake capture failure")) throw new Error("Raw stderr exposed");
                 surface.close();
                 if (state.activate("stop", false, false)) throw new Error("Stop accepted");
+                if (!state.activate("record", false, false) || state.failure !== "") throw new Error("Activation did not clear failure");
+                root.step = 3;
+            } else if (root.step === 3 && !state.busy) {
+                if (state.failure !== "noText") throw new Error("Exit 3 not classified as noText");
+                if (!state.activate("record", false, false) || state.failure !== "") throw new Error("Next activation did not clear noText");
+                root.step = 4;
+            } else if (root.step === 4 && !state.busy) {
                 console.log("CAPTURE_NATIVE_OK"); Qt.quit();
             }
         }

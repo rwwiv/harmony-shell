@@ -309,6 +309,8 @@ harmony-panel/tests/tst_ControlsPanel.qml    # 1 of 4 tests slow, 0.3 s of 0.5 s
     ControlsPanel::test_symbol_header_paints_open_counter_and_recolors    # 320 ms
 harmony-panel/tests/tst_ControlsStudy.qml    # 1 of 14 tests slow, 0.8 s of 1.1 s
     ControlsStudy::test_capture_guards    # 819 ms
+harmony-panel/tests/tst_capture.qml    # profile C5.1a: other tests 41 ms
+    CaptureView::test_waiting_mark_delayed_static_foreground    # 230 ms
 harmony-panel/tests/tst_CornerIndicators.qml    # 2 of 10 tests slow, 0.7 s of 1.0 s
     CornerIndicators::test_actual_percentage_boundary    # 295 ms
     CornerIndicators::test_combinations    # 394 ms

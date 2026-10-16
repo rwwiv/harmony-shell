@@ -155,6 +155,10 @@ have crisp edges by default; optional blur is independent of corner radius.
   `popupDetailRadius = 14`, `popupDetailInset = 10`, `popupDetailTextSize = 14`.
   `PopupCommand.minimumTargetHeight`, `paintVerticalInset` (-1 means automatic),
   and `paintRadius` provide opt-in geometry without changing ordinary commands.
+- Capture uses `osdCommandSize = popupDetailTargetHeight * osdScale` (35.2),
+  `osdCommandInset = (osdHeight - osdCommandSize) / 2` (4.4), and
+  `osdCommandGlyphSize = 22 * osdScale` (24.2), all multiplied by its size boost.
+  These opt-in tokens do not change tray, launcher or regular OSD geometry.
 - Approved purpose-specific desktop roles: `popupModeHeight = 44`, `popupPrimaryRadius = 6`,
   `popupDisclosureSpacing = 12`, `popupFooterSpacing = 16`, `popupDeviceHeight = 44`,
   `sessionOuterInset = 20`; both session command-height aliases use

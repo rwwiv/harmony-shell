@@ -1053,9 +1053,9 @@ invent guarantees the API does not give.
   fallback, over ListEdgeFade's mask; a region's file owns its Flickable.
   PopupChoiceList owns a select's cap and peek, so Audio's device list,
   Battery's profile list, PopupChoice and PopupSelector inherit both. Content-sized
-  selects have no cap or peek: Capture's modes show all four rows of 36, and
-  Reminder's durations show exactly their rows. Both draw no edge fade; if
-  FloatingDropdown clamps them to their host, they scroll with PopupScrollIndicator
+  selects have no cap or peek: Reminder's durations show exactly their rows,
+  with no edge fade; if FloatingDropdown clamps them to their host,
+  they scroll with PopupScrollIndicator
   and reveal keyboard rows with `ListView.Contain`, without an inset.
 - *Example:* Audio's device list with twenty devices is 126px tall, three rows
   and half of the fourth, with no layer wherever it is scrolled.
@@ -1072,7 +1072,11 @@ invent guarantees the API does not give.
   dismiss, invoke), apply it on that frame. Focus, input mask, ownership,
   dispatch, readback, close reasons, timers and text never wait for an
   animation. Only pixels may outlive a close, never input. Keyboard focus is
-  granted on the first mapped frame, which is also when an entrance starts.
+  requested once the first mapped frame has been submitted, which is also when
+  an entrance starts, and the compositor decides when it takes effect.
+  [native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:67-71;
+  src/wayland/wlr_layershell/surface.cpp:185-206,243-244;
+  read, not run; FD01, owner focus timing check V21]
 - *Owner:* the component owns a paint amount from 0 to 1 and nothing else; the
   caller owns logical state, focus and resource lifetime.
 - *Example:* PanelPopover's close closes its dropdowns and text menu, disables
@@ -1401,7 +1405,7 @@ invent guarantees the API does not give.
 - *Counterexample:* mako cards take clicks but reach the keyboard only through
   bindings, and news keeps exactly that split.
 
-### O4. Place by class `partial: C5.1a`
+### O4. Place by class `native`
 
 - *Rule:* an event takes the OSD anchor (centred, its centre at 0.8 of the
   screen height). A decision takes the stage, a stack of slots above the anchor
@@ -1464,7 +1468,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a short sender timeout wins even below Harmony's default,
   and only a pointer pause can lengthen it.
 
-### O8. One reading, no chrome, neutral ink `partial: C5.1a`
+### O8. One reading, no chrome, neutral ink `native`
 
 - *Rule:* a member's content is [artwork] then [one reading]: a level mark where
   a level exists, otherwise text, or one row of peer commands. It never has a
@@ -1992,7 +1996,7 @@ its draft through the join. A confirmed join returns to the overview with focus
 on Choose network. Arrivals and re-sorts freeze while the pointer is in the
 list.
 
-**Capture** `pending: C5.1a, C5.1b`. A decision-class member in stage slot 1:
+**Capture** `partial: C5.1b`. A decision-class member in stage slot 1:
 one strip with four peer commands (Screenshot, Record, Extract text, Pick
 colour) and a reading naming what Enter runs. A status row above it carries one
 fragment only while true, and an options row ([Desktop audio][switch]

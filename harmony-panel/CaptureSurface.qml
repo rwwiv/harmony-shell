@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "components"
+import "components/PanelStyle.js" as Style
+import "OsdPlacement.js" as Placement
 
 Scope {
     id: root
@@ -11,6 +13,9 @@ Scope {
     required property var controller
     required property var coordinator
     required property var sessionSurface
+    property var recording: null
+    property string handoffError: ""
+    property string presentedFailure: ""
     property bool shown: false
     property var targetScreen: null
     property string requestedMode: ""
@@ -38,11 +43,13 @@ Scope {
             return;
         targetScreen = screen;
         requestedMode = mode;
+        handoffError = "";
+        presentedFailure = "";
         resetView();
         shown = true;
         Qt.callLater(() => {
             if (root.shown)
-                root.resetView();
+                view.focusCurrent();
         });
     }
     function close() {
@@ -55,6 +62,9 @@ Scope {
         if (controller.busy || launchPending)
             return;
         requestedMode = mode;
+        preferences.committed(mode);
+        handoffError = "";
+        presentedFailure = "";
         selection = [mode, desktop, microphone];
         view.closeDropdown();
         shown = false;
@@ -71,6 +81,15 @@ Scope {
     ElapsedTimer {
         id: handoffClock
     }
+    function reopen(fragment = "") {
+        selection = null;
+        handoffError = fragment;
+        shown = true;
+        Qt.callLater(() => {
+            if (root.shown)
+                view.focusCurrent();
+        });
+    }
     Timer {
         id: handoff
         interval: 120
@@ -83,15 +102,16 @@ Scope {
             }
             if (window.visible) {
                 console.error("harmony-panel capture: refused mapped-surface handoff");
-                root.selection = null;
-                root.controller.errorText = "Capture could not release its surface. Try again.";
+                root.reopen("Capture didn't start");
                 return;
             }
             const request = root.selection;
-            root.selection = null;
             if (!root.controller.activate(...request)) {
-                root.controller.errorText = "Capture request could not start. Try again.";
-                root.open(root.targetScreen, root.requestedMode);
+                console.error("harmony-panel capture: controller rejected request", request[0]);
+                root.reopen("Capture didn't start");
+            } else {
+                // Keep news suppressed until activate has established busy.
+                root.selection = null;
             }
         }
     }
@@ -101,7 +121,8 @@ Scope {
             if (!success && root.targetScreen && Quickshell.screens.includes(root.targetScreen)) {
                 root.coordinator.dismiss();
                 root.sessionSurface.close();
-                root.open(root.targetScreen, root.requestedMode);
+                root.presentedFailure = root.controller.failure;
+                root.reopen();
             }
         }
     }
@@ -155,26 +176,29 @@ Scope {
                 animationsEnabled: root.animationsEnabled
                 opacity: entrance.amount
                 cachedMode: preferences.action
-                onCachedModeChanged: {
-                    preferences.action = cachedMode;
-                    preferences.sync();
-                }
+                recording: root.recording
+                sizeScale: Style.osdSizeScale * Placement.sizeBoost(window.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(implicitWidth, host.width)
                 height: implicitHeight
-                y: host.height - height
+                y: Placement.slot(host.height, height, sizeScale, stripHeight)
                 popupHost: window.contentItem
-                errorText: root.controller.errorText
+                errorText: root.handoffError
+                failure: root.presentedFailure
                 busy: root.controller.busy || root.launchPending
                 onCommitted: (mode, desktop, microphone) => root.select(mode, desktop, microphone)
+                onStopRequested: {
+                    if (root.recording && root.recording.active === true && !root.recording.stopBusy) {
+                        preferences.committed("record");
+                        root.shown = false;
+                        root.recording.stop();
+                    }
+                }
                 onDismissed: root.close()
             }
         }
         mask: Region {
             item: view
-            Region {
-                item: view.dropdownSurface
-            }
         }
     }
     // qmllint enable uncreatable-type

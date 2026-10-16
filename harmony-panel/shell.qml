@@ -261,6 +261,7 @@ Scope {
     }
     CaptureSurface {
         id: captureHost
+        recording: recordingService
         animationsEnabled: root.animationsEnabled
         controller: captureService
         coordinator: popovers

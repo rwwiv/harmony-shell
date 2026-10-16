@@ -87,7 +87,7 @@ Item {{
                     QTest.keyPress(view, key)
                     self.assertEqual(root.property("commits"), 0)
                     self.assertEqual(
-                        view.activeFocusItem().objectName(), "capture.commit"
+                        view.activeFocusItem().objectName(), "capture.command.record"
                     )
                     for _ in range(3):
                         event = QKeyEvent(

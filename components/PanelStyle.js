@@ -103,6 +103,10 @@ var popupCommandInset = 12;
 var popupCommandVerticalInset = 6;
 // Approved compact details and purpose-specific study roles, not global radii.
 var popupDetailTargetHeight = 32;
+// Capture's concentric command circles, independent of the tray's art sizing.
+var osdCommandSize = popupDetailTargetHeight * osdScale;
+var osdCommandInset = (osdHeight - osdCommandSize) / 2;
+var osdCommandGlyphSize = 22 * osdScale;
 var popupDetailPaintHeight = 28;
 var popupDetailRadius = 14;
 var popupDetailInset = 10;

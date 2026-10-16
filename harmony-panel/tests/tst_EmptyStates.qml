@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import ".." as Panel
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: tests
@@ -143,15 +144,16 @@ TestCase {
         tryCompare(error, "visible", false);
     }
 
-    function test_capture_error_uses_control_text_inset() {
+    function test_capture_fragment_uses_osd_reading_insets() {
         const menu = createTemporaryObject(captureComponent, tests, {
-            errorText: "Could not save the capture. Choose another destination and try again."
+            errorText: "Capture didn't start"
         });
         verify(menu);
         const error = findChild(menu, "capture.error");
-        tryVerify(() => error.height > 20);
-        compare(error.mapToItem(menu, 0, 0).x, 28);
-        compare(error.mapToItem(menu, error.width, 0).x, menu.width - 28);
+        const status = findChild(menu, "capture.status");
+        compare(error.x, (Style.innerInset * Style.osdScale + Style.osdCommandGlyphSize + Style.compactSpacing) * menu.sizeScale);
+        compare(error.x + error.width, status.width - menu.readingInset);
+        verify(status.y + status.height < menu.mainY);
         verify(error.height >= error.contentHeight);
         compare(error.textFormat, Text.PlainText);
     }

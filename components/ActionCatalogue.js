@@ -34,8 +34,8 @@ var definitions = freeze([
     command("capture.screenshot", "Take screenshot", "Capture", "screen region window image clipboard", ["capture-screenshot"]),
     command("capture.text", "Extract text from screen", "Capture", "ocr screenshot copy clipboard", ["capture-text-extraction"]),
     command("capture.color", "Pick color", "Capture", "eyedropper colour hex clipboard", ["hyprpicker", "-a"]),
-    route("capture.record", "Record screen", "Capture", "video audio microphone webcam", "workflow", "recording", {
-        description: "Choose capture area, audio, and webcam before starting."
+    route("capture.record", "Record screen", "Capture", "video audio microphone", "workflow", "recording", {
+        description: "Choose capture area and audio before starting."
     }),
     command("capture.stop", "Stop screen recording", "Capture", "video finish save recording", ["capture-screenrecording", "--stop-recording"], {
         stateKey: "recording", stateRequired: true, requiredState: true

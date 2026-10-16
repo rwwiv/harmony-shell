@@ -26,5 +26,18 @@ IpcHandler {
         return true;
     }
 
+    function openWith(mode: string): bool {
+        if (!["screenshot", "record"].includes(mode) || !ready())
+            return false;
+        if (surface.shown || surface.launchPending || surface.controller.busy)
+            return true;
+        coordinator.dismiss();
+        sessionSurface.close();
+        surface.open(screens.find(candidate => {
+            return candidate.name === focusedScreen;
+        }) || screens[0], mode);
+        return true;
+    }
+
     target: "capture"
 }

@@ -109,6 +109,8 @@ Item {
 
             const recording = Catalogue.search("record", available);
             compare(recording[0].id, "capture.record");
+            verify(!recording[0].description.includes("webcam"));
+            verify(!Catalogue.definitions.find(action => action.id === "capture.record").keywords.includes("webcam"));
             verify(recording.some(row => row.id === "capture.stop"));
         }
 

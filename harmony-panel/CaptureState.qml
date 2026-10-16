@@ -6,6 +6,7 @@ Scope {
     id: root
 
     property string errorText: ""
+    property string failure: ""
     property bool pending: false
     property bool started: false
     property bool launchPending: false
@@ -19,6 +20,7 @@ Scope {
             return false;
 
         errorText = "";
+        failure = "";
         pending = true;
         started = false;
         action.command = ["python3", "-B", helperPath, "run", mode, desktop ? "true" : "false", microphone ? "true" : "false"];
@@ -36,6 +38,7 @@ Scope {
             if (!running && root.pending && !root.started) {
                 root.pending = false;
                 root.errorText = "Could not start capture helper.";
+                root.failure = "failed";
                 console.error("harmony-panel capture: failed to start helper");
                 root.actionFinished(false);
             }
@@ -44,6 +47,7 @@ Scope {
         onExited: (code, status) => {
             root.pending = false;
             const success = code === 0 && status === 0;
+            root.failure = success ? "" : code === 3 ? "noText" : "failed";
             if (!success) {
                 if (!root.errorText)
                     root.errorText = "Capture cancelled or failed; see panel logs.";
@@ -59,7 +63,6 @@ Scope {
 
         stderr: SplitParser {
             onRead: line => {
-                root.errorText = line.slice(0, 4096);
                 console.error(line);
             }
         }

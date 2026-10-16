@@ -23,7 +23,6 @@ NATIVE_SCROLLBAR = re.compile(r"\b(?:Controls\.)?ScrollBar\s*\{")
 # and lets controls behind it show through. Capped selects peek half a row;
 # content-sized selects show every row unless their host clamps them.
 ALLOWLIST: dict[str, str] = {
-    "CaptureView.qml:choices": "select: Capture's content-sized mode chooser never fades",
     "PopupChoiceList.qml:root": (
         "select: the shared list under Audio, Battery, Tailscale, PopupChoice and PopupSelector"
     ),
