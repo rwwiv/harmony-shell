@@ -204,6 +204,13 @@ Item {
         if (updating)
             return;
         updating = true;
+        try {
+            reconcileSlots();
+        } finally {
+            updating = false;
+        }
+    }
+    function reconcileSlots() {
         chooseScreen();
         shownKeys = shownKeys.filter(key => live.some(entry => entry.key === key));
         if (!controller || !selected) {

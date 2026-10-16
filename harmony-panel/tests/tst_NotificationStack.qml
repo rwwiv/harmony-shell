@@ -102,6 +102,38 @@ Item {
         function add(key, extra) {
             controller.entries = [entry(key, extra)].concat(controller.entries);
         }
+        function test_refresh_exception_releases_guard_and_later_arrival_recovers() {
+            add(1);
+            const incumbent = stack.slots[0].card;
+            const screens = stack.screens;
+            // Install the failing collaborator without invoking its change handler.
+            stack.updating = true;
+            stack.screens = {
+                length: 1,
+                includes: function () {
+                    throw new Error("screen lookup failed");
+                }
+            };
+            stack.updating = false;
+            let failure = "";
+            try {
+                stack.refresh();
+            } catch (error) {
+                failure = String(error);
+            }
+            const guardedAfterFailure = stack.updating;
+            // Restore the collaborator, preserving the guard state under test.
+            stack.updating = true;
+            stack.screens = screens;
+            stack.updating = guardedAfterFailure;
+            compare(failure, "Error: screen lookup failed");
+            verify(!stack.updating);
+            add(2);
+            compare(stack.slots.map(slot => slot.key).join(","), "2,1");
+            compare(controller.drawnIds.join(","), "2,1");
+            compare(stack.slots[1].card, incumbent);
+            verify(!stack.updating);
+        }
         function test_oversized_newcomer_preserves_fitting_timed_incumbents_data() {
             return [
                 {
