@@ -17,7 +17,10 @@ Scope {
         value: true
     }
     readonly property var initialRequest: JSON.parse(Quickshell.env("QS_LAUNCHER_REQUEST"))
-    readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => Icons.resolve(icon, name => Quickshell.iconPath(name, true), initialRequest.looseIcons || {}))
+    readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => Icons.resolve(icon, name => Quickshell.iconPath(name, true), initialRequest.looseIcons || {}), exclusions.ids)
+    LauncherExclusions {
+        id: exclusions
+    }
     property var launchQueue: []
     property bool handoffActive: false
     property bool stopping: false
