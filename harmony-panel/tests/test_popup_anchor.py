@@ -617,7 +617,7 @@ Scope {
                     && host.bar.margins.right === 0 && host.bar.margins.top === 0
                     && host.bar.margins.left === 0
                     && host.bar.anchors.top && host.bar.anchors.left && host.bar.anchors.right && !host.bar.anchors.bottom
-                    && host.bar.WlrLayershell.layer === WlrLayer.Bottom
+                    && host.bar.WlrLayershell.layer === (host.osdFullscreen ? WlrLayer.Bottom : WlrLayer.Top)
                     && host.bar.exclusionMode === ExclusionMode.Normal
                     && host.bar.exclusiveZone === 0 && host.services === fakeServices
                     && host.popup.placement === "top" && host.popup.anchors.top && host.popup.anchors.bottom

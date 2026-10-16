@@ -14,9 +14,9 @@ A full-width, 38-logical-pixel-high bar appears directly below
 Waybar on every Quickshell screen, with no outer gap or horizontal frame padding.
 This temporary comparison layout reserves no desktop space. Normal
 exclusion respects Waybar's existing reservation without hardcoding its height;
-the Bottom layer sits below application windows. Fullscreen stacking remains
-compositor-dependent; no workspace-based
-visibility policy is applied. Each screen owns its bar,
+the Top layer sits above ordinary application windows. Fullscreen state switches
+the bar to Bottom so showing it cannot cover an existing fullscreen window;
+unknown fullscreen placement also uses Bottom. Each screen owns its bar,
 same-screen popup and focus grab; collectors and command runners
 are shared at the shell root. Only one popup group (root plus optional connectivity
 child) is open globally: switching
@@ -209,7 +209,10 @@ legacy routing. Rollback is `rm ~/.config/harmony-panel/native-osd`; the origina
 wrappers and Lua file are also saved under
 `~/.local/state/harmony-panel/osd-migration-20260930-2230/`.
 
-Bars stay permanently on Bottom with a fixed 38px native surface and input region.
+Bars use Top normally and Bottom during fullscreen, with a fixed 38px native
+surface and input region. Unlike Bottom, Top avoids invalidating Hyprland's
+background blur cache on every bar commit during normal desktop use. Bottom
+keeps remapped bars below existing fullscreen windows on Hyprland 0.56.2.
 Primary bars reserve 38px; comparison bars reserve nothing and do not admit native
 feedback. Clock, workspaces, indicators and popover placement use the same height.
 
@@ -295,7 +298,7 @@ compositor-atomic.
 
 `tests/test_osd_surface.py` renders the production bar contents in an offscreen
 Quickshell floating host with the OSD paint adapted into the same capture canvas,
-asserting fixed bar geometry, permanent Bottom, passive Overlay contracts,
+asserting fixed bar geometry, fullscreen-dependent layering, passive Overlay contracts,
 placement, immediate unmapping and the entire extension alpha field. It does not prove
 Wayland blur, fades or pointer routing. `tests/tst_OsdPresentation.qml` covers
 ownership, unmapping, stationary content and live palette changes. User verification
@@ -2041,7 +2044,8 @@ timer delivery remain manual checks. Tests create no real timer or notification.
 
 ## General verification
 
-Bars map immediately according to bar IPC visibility, on Bottom like Waybar.
+Bars map immediately according to bar IPC visibility. The bar chooses Top outside
+fullscreen and Bottom for fullscreen or unknown state, via `OsdPlacement.fullscreen`.
 Primary bars reserve 38px even under fullscreen; explicit hiding unmaps the host
 and releases its reservation. No fullscreen helper or startup probe gates mapping.
 All OSD feedback uses one independent Overlay without promoting the bar; Hyprland
@@ -2197,7 +2201,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_bar_visi
 9. Select a device from the expanded list; verify the actual default and checkmark
    change. The preference is a PipeWire hint, so policy can reject it.
 10. Use Mixer and inspect terminal logs for failures.
-11. Check comparison geometry: the panel uses Bottom at y=36 with height 38, while only
+11. Check comparison geometry: the panel uses Top outside fullscreen and Bottom
+    for fullscreen or unknown state, at y=36 with height 38, while only
     Waybar's 36px row remains reserved on every monitor.
 12. Compare battery and network details with existing tools; switch among all
     four popovers and verify their anchors, Escape, and outside-click dismissal.
