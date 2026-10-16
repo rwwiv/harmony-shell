@@ -19,6 +19,13 @@
 # in either list, so leave it where it is.
 
 
+harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; other tests total 1 ms
+harmony-panel/tests/tst_NotificationCard.qml
+    NotificationCard::test_cutoff_tooltip_and_image_cap    # 1676 ms
+    NotificationCard::test_pointer_press_catches_settle_and_stationary_release_has_no_stale_fling    # 216 ms
+harmony-panel/tests/tst_NotificationStack.qml
+    NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
+
 components/tests/tst_ChoiceDropdown.qml    # 2 of 10 tests slow, 1.3 s of 1.6 s
     ChoiceDropdown::test_directional_reveal_and_close_optout    # 435 ms
     ChoiceDropdown::test_scrolling_shows_the_indicator_and_still_draws_no_ramp    # 816 ms

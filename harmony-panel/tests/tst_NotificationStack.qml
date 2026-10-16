@@ -1,0 +1,588 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtTest
+import ".." as Panel
+import "../Notifications.js" as Rules
+import "../components/PanelStyle.js" as Style
+
+Item {
+    id: scene
+    width: 1000
+    height: 900
+    property alias backend: controller
+    property alias routeState: route
+    property bool captureGate: false
+    QtObject {
+        id: first
+        property string name: "first"
+    }
+    QtObject {
+        id: second
+        property string name: "second"
+    }
+    QtObject {
+        id: route
+        property var notificationScreen: null
+    }
+    QtObject {
+        id: controller
+        property var entries: []
+        property var restored: null
+        property var drawnIds: []
+        property bool frozen: false
+        property bool yielded: false
+        property var fullscreen: null
+        property bool listOpen: false
+        property var dndState: QtObject {
+            property bool enabled: false
+        }
+        function dismissEntry(entry) {
+            entries = entries.filter(value => value !== entry);
+        }
+        function invokeEntry(entry, identifier) {
+            dismissEntry(entry);
+        }
+    }
+    Component {
+        id: factory
+        Panel.BandRegistry {
+            x: 500
+            y: 60
+            screen: first
+            screens: [first, second]
+            focusedScreen: "first"
+            route: scene.routeState
+            controller: scene.backend
+            animationsEnabled: false
+            popupHost: scene
+            captureActive: scene.captureGate
+        }
+    }
+    TestCase {
+        id: tests
+        name: "NotificationStack"
+        when: windowShown
+        property var stack
+        function entry(key, extra) {
+            return Object.assign({
+                key: key,
+                received: key,
+                appName: "Test",
+                summary: "Card " + key,
+                body: "",
+                plainBody: "",
+                urgency: 1,
+                expireTimeout: 5000,
+                remaining: 5000,
+                count: 1,
+                members: [
+                    {}
+                ],
+                actions: [],
+                hints: {},
+                wasDrawn: false
+            }, extra || {});
+        }
+        function init() {
+            failOnWarning(/.*/);
+            scene.captureGate = false;
+            controller.entries = [];
+            controller.drawnIds = [];
+            controller.restored = null;
+            controller.listOpen = false;
+            controller.dndState.enabled = false;
+            route.notificationScreen = null;
+            stack = createTemporaryObject(factory, scene);
+            verify(stack);
+            mouseMove(scene, 10, 10);
+        }
+        function cleanup() {
+            mouseMove(scene, 10, 10);
+        }
+        function add(key, extra) {
+            controller.entries = [entry(key, extra)].concat(controller.entries);
+        }
+        function test_oversized_newcomer_preserves_fitting_timed_incumbents_data() {
+            return [
+                {
+                    tag: "normal",
+                    urgency: 1
+                },
+                {
+                    tag: "critical",
+                    urgency: 2
+                }
+            ];
+        }
+        function test_oversized_newcomer_preserves_fitting_timed_incumbents(data) {
+            stack.availableHeight = 96;
+            add(1);
+            add(2);
+            const cards = stack.slots.map(slot => slot.card);
+            compare(stack.height, 96);
+            const oversized = entry(3, {
+                urgency: data.urgency,
+                body: "Oversized body ".repeat(50),
+                plainBody: "Oversized body ".repeat(50),
+                image: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='400'><rect width='20' height='400' fill='white'/></svg>"
+            });
+            controller.entries = [oversized].concat(controller.entries);
+            for (let tick = 0; tick < 3; tick++) {
+                stack.refresh();
+                compare(stack.slots.map(slot => slot.key).join(","), "2,1");
+                compare(controller.drawnIds.join(","), "2,1");
+                compare(stack.slots[0].card, cards[0]);
+                compare(stack.slots[1].card, cards[1]);
+                for (const value of controller.entries) {
+                    const advances = Rules.countsHold(value, controller.listOpen, controller.drawnIds.includes(value.key), controller.frozen, controller.yielded, false);
+                    compare(advances, value.key !== 3);
+                    if (advances)
+                        value.remaining -= 100;
+                }
+                controller.entries = controller.entries.slice();
+            }
+            compare(controller.entries.find(value => value.key === 1).remaining, 4700);
+            compare(controller.entries.find(value => value.key === 2).remaining, 4700);
+            compare(oversized.remaining, 5000);
+            compare(controller.entries.length, 3);
+            verify(controller.entries.includes(oversized));
+        }
+        function test_card_hover_freezes_arrivals_gaps_and_clock_admission() {
+            add(1);
+            add(2);
+            add(3);
+            compare(stack.slots.length, 3);
+            const card = stack.slots[1].card;
+            const y = card.y;
+            mouseMove(card, 80, 20);
+            tryCompare(stack, "frozen", true);
+            compare(controller.frozen, true);
+            verify(!Rules.countsHold(card.entry, false, true, controller.frozen, false, false));
+            add(4);
+            compare(stack.slots.length, 3);
+            compare(card.y, y);
+            compare(controller.drawnIds.includes(4), false);
+            controller.dismissEntry(controller.entries.find(entry => entry.key === stack.slots[2].key));
+            compare(stack.slots.length, 3);
+            compare(stack.slots[2].card, null);
+            compare(card.y, y);
+            mouseMove(scene, 10, 10);
+            tryCompare(stack, "frozen", false);
+            compare(stack.slots.length, 3);
+            compare(stack.slots[0].key, 4);
+            compare(controller.frozen, false);
+            verify(Rules.countsHold(card.entry, false, true, controller.frozen, false, false));
+        }
+        function test_gaps_and_outer_margin_do_not_freeze() {
+            add(1);
+            add(2);
+            mouseMove(stack, 100, stack.slots[0].height + 4);
+            compare(stack.frozen, false);
+            add(3);
+            compare(stack.slots[0].key, 3);
+            mouseMove(stack, -8, 20);
+            compare(stack.frozen, false);
+            add(4);
+            compare(stack.slots[0].key, 4);
+            compare(controller.frozen, false);
+            compare(stack.inputItems.length, 4);
+            compare(stack.inputItems[0].height, stack.slots[0].height + 8);
+        }
+        function test_press_and_open_menu_hold_after_pointer_leaves_card() {
+            add(1, {
+                actions: [
+                    {
+                        identifier: "a",
+                        text: "A"
+                    },
+                    {
+                        identifier: "b",
+                        text: "B"
+                    },
+                    {
+                        identifier: "c",
+                        text: "C"
+                    }
+                ]
+            });
+            const card = stack.slots[0].card;
+            mousePress(card, 80, 20);
+            mouseMove(scene, 10, 10);
+            verify(stack.frozen);
+            add(2);
+            compare(stack.slots.length, 1);
+            mouseRelease(scene, 10, 10);
+            tryCompare(stack, "frozen", false);
+            compare(stack.slots.length, 2);
+            const menu = findChild(card, "notificationOverflow");
+            mouseClick(menu, menu.width / 2, menu.height / 2);
+            tryCompare(card, "menuOpen", true);
+            mouseMove(scene, 10, 10);
+            verify(stack.frozen);
+            add(3);
+            compare(stack.slots.length, 2);
+            menu.closeDropdown();
+            tryCompare(stack, "frozen", false);
+            compare(stack.slots.length, 3);
+        }
+        function test_overflow_pauses_oldest_without_expiring_and_returns_bottom() {
+            for (let key = 1; key <= 6; key++)
+                add(key);
+            compare(stack.slots.map(slot => slot.key).join(","), "6,5,4,3,2");
+            compare(controller.entries.length, 6);
+            compare(controller.drawnIds.includes(1), false);
+            verify(!Rules.countsHold(controller.entries[5], false, false, false, false, false));
+            controller.dismissEntry(controller.entries[0]);
+            compare(stack.slots.map(slot => slot.key).join(","), "5,4,3,2,1");
+        }
+        function test_critical_incumbents_never_evicted_and_newcomer_waits() {
+            for (let key = 1; key <= 5; key++)
+                add(key, {
+                    urgency: 2
+                });
+            add(6, {
+                urgency: 2
+            });
+            compare(stack.slots.map(slot => slot.key).join(","), "5,4,3,2,1");
+            add(7);
+            compare(stack.slots.map(slot => slot.key).join(","), "5,4,3,2,1");
+            compare(controller.entries.length, 7);
+            controller.dismissEntry(controller.entries.find(entry => entry.key === 3));
+            compare(stack.slots[0].key, 6);
+            verify(!controller.drawnIds.includes(7));
+        }
+        function test_replacement_and_coalescing_keep_delegate_without_entrance_or_growth_under_hover() {
+            add(1);
+            add(2);
+            const card = stack.slots[0].card;
+            const height = card.height;
+            mouseMove(card, 80, 20);
+            tryCompare(stack, "frozen", true);
+            Object.assign(controller.entries[0], {
+                summary: "Replacement",
+                body: "Long body ".repeat(30),
+                plainBody: "Long body ".repeat(30),
+                count: 3
+            });
+            controller.entries = controller.entries.slice();
+            compare(stack.slots[0].card, card);
+            compare(card.entry.count, 3);
+            compare(card.entering, false);
+            compare(card.height, height);
+            mouseMove(scene, 10, 10);
+            tryVerify(() => card.height > height);
+            compare(stack.slots[1].card.y, card.height + 8);
+        }
+        function test_yield_only_intersections_waits_newcomers_returns_without_motion() {
+            add(1);
+            add(2);
+            const firstCard = stack.slots[0].card;
+            stack.bands = [Qt.rect(stack.x, stack.y, stack.width, 44)];
+            compare(controller.drawnIds.join(","), "1");
+            compare(firstCard.visible, false);
+            add(3);
+            compare(stack.slots.length, 2);
+            stack.bands = [];
+            compare(stack.slots[0].key, 3);
+            compare(stack.slots.find(slot => slot.key === 2).card, firstCard);
+            compare(firstCard.entering, false);
+            compare(controller.yielded, false);
+        }
+        function test_capture_and_list_hide_all_paint_and_input_immediately() {
+            add(1);
+            add(2);
+            const card = stack.slots[0].card;
+            stack.captureActive = true;
+            compare(stack.visible, false);
+            compare(card.visible, false);
+            compare(controller.drawnIds.length, 0);
+            compare(stack.inputItems.length, 0);
+            compare(controller.yielded, true);
+            add(3);
+            compare(stack.slots.length, 2);
+            stack.captureActive = false;
+            compare(stack.visible, true);
+            compare(stack.slots.length, 3);
+            controller.listOpen = true;
+            compare(stack.visible, false);
+            compare(controller.drawnIds.length, 0);
+            controller.listOpen = false;
+            compare(stack.visible, true);
+        }
+        function test_open_list_owns_drawn_ids_and_clock_gates_until_it_closes() {
+            add(1);
+            controller.listOpen = true;
+            compare(controller.drawnIds.length, 0);
+            controller.drawnIds = [99];
+            controller.frozen = true;
+            controller.yielded = false;
+            add(2);
+            controller.entries = controller.entries.slice();
+            compare(controller.drawnIds.join(","), "99");
+            compare(controller.frozen, true);
+            compare(controller.yielded, false);
+            controller.listOpen = false;
+            compare(controller.drawnIds.join(","), "2,1");
+            compare(controller.frozen, false);
+            compare(controller.yielded, false);
+        }
+        function test_dnd_fullscreen_and_unknown_use_existing_backend_policy() {
+            stack.fullscreen = true;
+            add(1);
+            add(2, {
+                urgency: 2
+            });
+            compare(controller.drawnIds.join(","), "2");
+            compare(controller.fullscreen, true);
+            stack.fullscreen = null;
+            compare(stack.slots.length, 2);
+            controller.dndState.enabled = true;
+            compare(controller.drawnIds.length, 0);
+            add(3, {
+                appName: "notify-send"
+            });
+            compare(controller.drawnIds.join(","), "3");
+            controller.dndState.enabled = false;
+            compare(stack.slots.length, 3);
+            compare(controller.entries.length, 3);
+        }
+        function test_fullscreen_is_explicit_three_way() {
+            compare(stack.workspaceFullscreen("first", [], null, []), null);
+            const workspace = {
+                id: 1,
+                lastIpcObject: {
+                    id: 1
+                },
+                hasFullscreen: false
+            };
+            const monitor = {
+                name: "first",
+                activeWorkspace: workspace
+            };
+            compare(stack.workspaceFullscreen("first", [monitor], null, []), false);
+            workspace.hasFullscreen = true;
+            compare(stack.workspaceFullscreen("first", [monitor], null, []), true);
+            workspace.hasFullscreen = false;
+            workspace.lastIpcObject = {
+                id: 2
+            };
+            compare(stack.workspaceFullscreen("first", [monitor], null, []), null);
+            workspace.lastIpcObject = {
+                id: 1
+            };
+            compare(stack.workspaceFullscreen("first", [monitor], {
+                monitor: monitor,
+                wayland: {
+                    fullscreen: true
+                }
+            }, []), true);
+        }
+        function test_screen_choice_sticks_until_empty_and_moves_after_removal() {
+            const other = createTemporaryObject(factory, scene, {
+                screen: second,
+                x: 100,
+                focusedScreen: "first"
+            });
+            verify(other);
+            stack.animationsEnabled = true;
+            other.animationsEnabled = true;
+            add(1);
+            compare(route.notificationScreen, first);
+            compare(stack.slots.length, 1);
+            compare(other.slots.length, 0);
+            stack.focusedScreen = "second";
+            other.focusedScreen = "second";
+            add(2);
+            compare(route.notificationScreen, first);
+            compare(stack.slots.length, 2);
+            stack.screens = [second];
+            other.screens = [second];
+            compare(route.notificationScreen, second);
+            compare(other.slots.length, 2);
+            verify(other.slots.every(slot => !slot.card.entering));
+            compare(stack.slots.length, 0);
+        }
+        function test_burst_joins_single_entrance_and_optout_clears_exit_pixels() {
+            stack.animationsEnabled = true;
+            add(1);
+            const animation = findChild(stack, "notificationEntrance");
+            verify(animation.running);
+            compare(animation.duration, Style.popupMotionDuration);
+            // Fix an in-flight amount: a wall-clock sleep need not include a render tick.
+            animation.pause();
+            stack.entranceAmount = 0.4;
+            const firstCard = stack.slots[0].card;
+            const amount = firstCard.opacity;
+            add(2);
+            compare(stack.slots[0].card.opacity, amount);
+            compare(firstCard.opacity, amount);
+            compare(firstCard.y, 52);
+            animation.resume();
+            tryCompare(firstCard, "opacity", 1, Style.popupMotionDuration * 3);
+            controller.dismissEntry(controller.entries[0]);
+            compare(controller.drawnIds.join(","), "1");
+            compare(stack.inputItems.length, 1);
+            compare(stack.exits.length, 1);
+            stack.animationsEnabled = false;
+            compare(stack.exits.length, 0);
+            compare(stack.entranceAmount, 1);
+        }
+        function test_optout_during_entrance_never_replays_old_cards_when_reenabled() {
+            stack.animationsEnabled = true;
+            add(1);
+            const old = stack.slots[0].card;
+            verify(old.entering);
+            stack.animationsEnabled = false;
+            compare(old.entering, false);
+            stack.animationsEnabled = true;
+            add(2);
+            compare(old.opacity, 1);
+            compare(old.entering, false);
+            verify(stack.slots[0].card.entering);
+        }
+        function test_same_timestamp_burst_is_newest_first_and_mask_tracks_held_drag() {
+            controller.entries = [entry(1, {
+                    received: 1
+                }), entry(2, {
+                    received: 1
+                })];
+            compare(stack.slots.map(slot => slot.key).join(","), "2,1");
+            const card = stack.slots[0].card;
+            card.swipeOffset = 70;
+            compare(stack.inputItems[0].x, 70);
+            controller.entries = controller.entries.slice();
+            compare(stack.inputItems[0].x, 70);
+        }
+        function test_short_screen_waits_and_reloaded_or_restored_cards_do_not_reenter() {
+            stack.animationsEnabled = true;
+            stack.availableHeight = 96;
+            add(1, {
+                lastGeneration: true
+            });
+            add(2, {
+                lastGeneration: true
+            });
+            add(3, {
+                lastGeneration: true
+            });
+            compare(stack.slots.length, 2);
+            compare(stack.slots[0].card.entering, false);
+            compare(controller.entries.length, 3);
+            stack.availableHeight = 640;
+            compare(stack.slots.length, 3);
+            controller.entries = [];
+            controller.restored = entry(10, {
+                members: [],
+                actions: [],
+                wasDrawn: true
+            });
+            compare(stack.slots.length, 1);
+            compare(stack.slots[0].card.readOnly, true);
+            stack.slots[0].card.dismissed();
+            compare(controller.restored, null);
+        }
+        function test_backend_clock_publication_keeps_open_menu_and_action_identity() {
+            add(1, {
+                actions: [
+                    {
+                        identifier: "a",
+                        text: "A"
+                    },
+                    {
+                        identifier: "b",
+                        text: "B"
+                    },
+                    {
+                        identifier: "c",
+                        text: "C"
+                    }
+                ]
+            });
+            const card = stack.slots[0].card;
+            tryVerify(() => card.height > 44);
+            const menu = findChild(card, "notificationOverflow");
+            mouseClick(menu, menu.width / 2, menu.height / 2);
+            tryCompare(card, "menuOpen", true);
+            const command = findChild(card, "notificationAction");
+            controller.entries[0].remaining = 4800;
+            controller.entries = controller.entries.slice();
+            compare(card.menuOpen, true);
+            compare(findChild(card, "notificationAction"), command);
+            Object.assign(controller.entries[0], {
+                summary: "Updated body only"
+            });
+            controller.entries = controller.entries.slice();
+            compare(card.menuOpen, true);
+            compare(findChild(card, "notificationAction"), command);
+            menu.closeDropdown();
+        }
+        function test_caption_only_update_keeps_card_and_changes_the_actual_command() {
+            add(1, {
+                actions: [
+                    {
+                        identifier: "a",
+                        text: "First"
+                    }
+                ]
+            });
+            const card = stack.slots[0].card;
+            const firstCommand = findChild(card, "notificationAction");
+            compare(firstCommand.text, "First");
+            controller.entries[0].actions[0].text = "Second";
+            controller.entries = controller.entries.slice();
+            compare(stack.slots[0].card, card);
+            compare(findChild(card, "notificationAction").text, "Second");
+            compare(card.entering, false);
+        }
+        function test_capture_gate_hides_every_screen_during_reroute_until_helper_exit() {
+            const other = createTemporaryObject(factory, scene, {
+                screen: second,
+                x: 100,
+                focusedScreen: "second"
+            });
+            verify(other);
+            add(1);
+            compare(route.notificationScreen, first);
+            scene.captureGate = true;
+            compare(stack.visible, false);
+            compare(other.visible, false);
+            compare(controller.drawnIds.length, 0);
+            stack.focusedScreen = "second";
+            add(2);
+            compare(route.notificationScreen, second);
+            compare(stack.visible, false);
+            compare(other.visible, false);
+            compare(controller.drawnIds.length, 0);
+            scene.captureGate = false;
+            compare(stack.visible, false);
+            compare(other.visible, true);
+            compare(controller.drawnIds.join(","), "2,1");
+        }
+        function test_waiting_intersection_has_no_entrance_until_clear_and_critical_fits_first() {
+            stack.animationsEnabled = true;
+            stack.bands = [Qt.rect(stack.x, stack.y, stack.width, 80)];
+            add(1);
+            compare(stack.slots.length, 0);
+            compare(controller.drawnIds.length, 0);
+            stack.bands = [];
+            compare(stack.slots.length, 1);
+            verify(stack.slots[0].card.entering);
+            stack.animationsEnabled = false;
+            controller.entries = [];
+            stack.availableHeight = 96;
+            add(2, {
+                urgency: 2
+            });
+            add(3, {
+                urgency: 2
+            });
+            add(4, {
+                body: "large body ".repeat(50),
+                plainBody: "large body ".repeat(50)
+            });
+            tryCompare(stack, "height", 96);
+            compare(stack.slots.map(slot => slot.key).join(","), "3,2");
+            verify(controller.entries.some(entry => entry.key === 4));
+        }
+    }
+}

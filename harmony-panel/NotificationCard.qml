@@ -1,0 +1,419 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Shapes
+import QtQuick.Effects
+import "components"
+import "components/PanelStyle.js" as Style
+
+Item {
+    id: root
+    property var entry: ({})
+    property real sizeBoost: 1
+    property bool animationsEnabled: true
+    property bool freezeZone: false
+    property bool interactive: true
+    property bool frozen: false
+    property Item popupHost: root
+    property real heldHeight: 0
+    property real swipeOffset: 0
+    property real catchOffset: 0
+    property real releaseVelocity: 0
+    property bool wheelSwiping: false
+    property bool snapshotPaint: false
+    property real wheelLastTime: 0
+    property double lastMotionTime: 0
+    readonly property bool pressing: pressPoint.active || drag.active || wheelSwiping
+    readonly property bool hovered: hover.hovered && interactive && visible
+    readonly property bool menuOpen: overflow.opened
+    readonly property bool untilDismissed: entry.urgency === 2 || entry.expireTimeout === 0
+    property var actions: []
+    readonly property bool hasDefault: (entry.actions || []).some(action => action.identifier === "default") && !readOnly
+    readonly property bool readOnly: !snapshotPaint && !(entry.members || []).length
+    readonly property string originalSummary: String(entry.summary || "")
+    readonly property var lifted: /^([\uE000-\uF8FF]|[\uDB80-\uDBBF][\uDC00-\uDFFF]) {4}(.*)$/.exec(originalSummary)
+    readonly property string summary: lifted ? lifted[2] : originalSummary
+    readonly property string body: String(entry.plainBody || entry.body || "").replace(/^ {6}/gm, "")
+    readonly property string bodyMarkup: String(entry.safeBody || body).replace(/^ {6}/gm, "")
+    property var resolveIcon: name => name
+    readonly property string primaryArtwork: resolveIcon(entry.appIcon || "", entry.desktopEntry || "")
+    property bool artworkFailed: false
+    readonly property string artworkSource: artworkFailed ? resolveIcon("", entry.desktopEntry || "") : primaryArtwork
+    onPrimaryArtworkChanged: artworkFailed = false
+    readonly property real readingLeft: 50.6 * sizeBoost
+    readonly property real readingRight: 17.05 * sizeBoost
+    readonly property bool hasExtra: !!body || !!entry.image || entry.hints?.value !== undefined || (actions.length > 0 && !readOnly)
+    readonly property real naturalHeight: hasExtra ? Math.max(44 * sizeBoost, contents.y + contents.height + (actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y)) : 44 * sizeBoost
+    readonly property Item dropdownSurface: overflow.dropdownSurface
+    readonly property Item paintedItem: paint
+    readonly property real actionWidth: Math.min((width - readingLeft - readingRight - 4 * sizeBoost) / 2, Math.max(0, ...actions.map(action => actionMetrics.advanceWidth(action.text))) + 16 * sizeBoost)
+    signal dismissed
+    signal invoked(string identifier)
+    signal swipeCommitted
+
+    implicitWidth: 300 * sizeBoost
+    implicitHeight: naturalHeight
+    width: implicitWidth
+    height: frozen && heldHeight > 0 ? heldHeight : naturalHeight
+    Accessible.role: Accessible.StaticText
+    Accessible.name: [entry.appName || "", summary, body].filter(Boolean).join(". ")
+    Accessible.description: summary + (body ? "\n" + body : "")
+
+    function syncActions() {
+        const next = (entry.actions || []).filter(action => action.identifier !== "default" || action.text !== "default");
+        if (JSON.stringify(next) !== JSON.stringify(actions))
+            actions = next;
+    }
+    onEntryChanged: syncActions()
+    Component.onCompleted: syncActions()
+
+    function projectedEnd(offset, velocity) {
+        return offset + 0.4 * Math.max(-2500, Math.min(2500, velocity));
+    }
+    function beginSwipe() {
+        settle.stop();
+        catchOffset = swipeOffset;
+        releaseVelocity = 0;
+        wheelLastTime = 0;
+        lastMotionTime = Date.now();
+    }
+    function closeDropdown() {
+        overflow.closeDropdown();
+    }
+    function swipeWheel(event, now = Date.now()) {
+        if (Math.abs(event.pixelDelta.x) <= Math.abs(event.pixelDelta.y) && event.phase !== Qt.ScrollEnd) {
+            event.accepted = false;
+            return;
+        }
+        if (event.phase === Qt.ScrollBegin)
+            beginSwipe();
+        if (event.phase !== Qt.ScrollEnd) {
+            wheelSwiping = true;
+            releaseVelocity = wheelLastTime > 0 ? event.pixelDelta.x * 1000 / Math.max(1, now - wheelLastTime) : 0;
+            wheelLastTime = now;
+        }
+        swipeOffset = Math.max(0, swipeOffset + event.pixelDelta.x);
+        if (event.phase === Qt.ScrollEnd) {
+            if (wheelSwiping)
+                releaseSwipe(releaseVelocity);
+            wheelSwiping = false;
+            wheelLastTime = 0;
+        }
+    }
+    function releaseSwipe(velocity) {
+        if (projectedEnd(swipeOffset, velocity) >= width / 2) {
+            swipeCommitted();
+            dismissed();
+            return true;
+        }
+        settle.stop();
+        if (animationsEnabled) {
+            settle.from = swipeOffset;
+            settle.to = 0;
+            settle.start();
+        } else {
+            swipeOffset = 0;
+        }
+        return false;
+    }
+    onAnimationsEnabledChanged: if (!animationsEnabled) {
+        settle.stop();
+        swipeOffset = 0;
+    }
+    NumberAnimation {
+        id: settle
+        objectName: "notificationSettle"
+        target: root
+        property: "swipeOffset"
+        duration: Style.settleMotionDuration
+        easing.type: Easing.OutCubic
+    }
+    FontMetrics {
+        id: actionMetrics
+        font.family: Style.fontFamily
+        font.pixelSize: 14 * root.sizeBoost
+    }
+    Item {
+        id: paint
+        x: root.swipeOffset
+        width: root.width
+        height: root.height
+        clip: true
+        Rectangle {
+            objectName: "notificationFrame"
+            anchors.fill: parent
+            radius: 22 * root.sizeBoost
+            color: PopupStyle.osdSurface
+            border.width: 1
+            border.color: PopupStyle.osdEdge
+        }
+        Image {
+            id: artwork
+            x: 13.2 * root.sizeBoost
+            y: 9.9 * root.sizeBoost
+            width: 24.2 * root.sizeBoost
+            height: width
+            source: root.artworkSource
+            onStatusChanged: if (status === Image.Error && !root.artworkFailed)
+                root.artworkFailed = true
+            fillMode: Image.PreserveAspectFit
+            mipmap: true
+        }
+        Text {
+            visible: !!root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
+            x: artwork.x
+            y: artwork.y
+            width: artwork.width
+            height: artwork.height
+            text: root.lifted ? root.lifted[1] : ""
+            color: Style.foreground
+            font.family: Style.fontFamily
+            font.pixelSize: 22 * root.sizeBoost
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        Shape {
+            x: artwork.x
+            y: artwork.y
+            width: artwork.width
+            height: artwork.height
+            scale: root.sizeBoost * 1.1
+            transformOrigin: Item.TopLeft
+            visible: !root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: Style.foreground
+                strokeWidth: 1.5
+                fillColor: "transparent"
+                PathSvg {
+                    path: "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
+                }
+            }
+        }
+        Text {
+            id: summaryLabel
+            objectName: "notificationSummary"
+            x: root.readingLeft
+            y: (44 * root.sizeBoost - height) / 2
+            width: root.width - x - root.readingRight - 35.2 * root.sizeBoost - repeatLabel.width
+            text: root.summary
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: root.hasDefault ? summaryMotion.mix(Style.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : Style.foreground
+            font.family: Style.fontFamily
+            font.pixelSize: 17 * root.sizeBoost
+        }
+        PointerMotion {
+            id: summaryMotion
+            animationsEnabled: root.animationsEnabled
+            interactive: root.hasDefault && root.interactive
+            hovered: root.hovered
+            pressed: cardMouse.pressed
+        }
+        Text {
+            id: repeatLabel
+            x: summaryLabel.x + summaryLabel.width
+            y: summaryLabel.y
+            width: root.entry.count > 1 ? repeatMetrics.advanceWidth + 4 * root.sizeBoost : 0
+            text: root.entry.count > 1 ? " ×" + root.entry.count : ""
+            color: Style.secondary
+            font.family: Style.fontFamily
+            font.pixelSize: 14 * root.sizeBoost
+        }
+        TextMetrics {
+            id: repeatMetrics
+            font: repeatLabel.font
+            text: repeatLabel.text
+        }
+        Column {
+            id: contents
+            x: root.readingLeft
+            y: summaryLabel.y + summaryLabel.height + 4 * root.sizeBoost
+            width: root.width - x - root.readingRight
+            spacing: 4 * root.sizeBoost
+            Text {
+                id: bodyLabel
+                objectName: "notificationBody"
+                visible: !!root.body
+                width: parent.width
+                text: root.bodyMarkup
+                textFormat: Text.StyledText
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                color: Style.secondary
+                font.family: Style.fontFamily
+                font.pixelSize: 14 * root.sizeBoost
+            }
+            Image {
+                id: preview
+                objectName: "notificationImage"
+                visible: !!root.entry.image
+                width: parent.width
+                height: Math.min(88 * root.sizeBoost, sourceSize.height > 0 && sourceSize.width > 0 ? width * sourceSize.height / sourceSize.width : 88 * root.sizeBoost)
+                source: root.entry.image || ""
+                fillMode: Image.PreserveAspectFit
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: ShaderEffectSource {
+                        sourceItem: Rectangle {
+                            width: preview.width
+                            height: preview.height
+                            radius: Style.popupInnerRadius * root.sizeBoost
+                        }
+                        hideSource: true
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "notificationProgress"
+                visible: root.entry.hints?.value !== undefined
+                width: parent.width
+                height: 4.4 * root.sizeBoost
+                radius: height / 2
+                color: Qt.rgba(1, 1, 1, 0.2)
+                Rectangle {
+                    objectName: "notificationProgressFill"
+                    width: parent.width * Math.max(0, Math.min(100, Number(root.entry.hints?.value || 0))) / 100
+                    height: parent.height
+                    radius: parent.radius
+                    color: Style.foreground
+                }
+            }
+            Row {
+                visible: root.actions.length > 0 && !root.readOnly
+                spacing: 4 * root.sizeBoost
+                Repeater {
+                    model: root.actions.slice(0, root.actions.length > 2 ? 1 : 2)
+                    delegate: PopupCommand {
+                        id: commandControl
+                        required property var modelData
+                        objectName: "notificationAction"
+                        flat: true
+                        tier: "quiet"
+                        text: modelData.text
+                        width: root.actionWidth
+                        font.pixelSize: 14 * root.sizeBoost
+                        height: 35.2 * root.sizeBoost
+                        leftPadding: 0
+                        horizontalAlignment: Text.AlignLeft
+                        label.wrapMode: Text.NoWrap
+                        label.elide: Text.ElideRight
+                        enabled: root.interactive && !root.readOnly
+                        animationsEnabled: root.animationsEnabled
+                        onClicked: root.invoked(modelData.identifier)
+                        PopupTooltip {
+                            target: commandControl
+                            host: root.popupHost
+                            text: commandControl.modelData.text
+                            textElided: commandControl.label.truncated
+                            animationsEnabled: root.animationsEnabled
+                        }
+                    }
+                }
+                PopupOverflow {
+                    id: overflow
+                    objectName: "notificationOverflow"
+                    visible: root.actions.length > 2
+                    enabled: root.interactive && !root.readOnly
+                    height: 35.2 * root.sizeBoost
+                    width: height
+                    popupHost: root.popupHost
+                    animationsEnabled: root.animationsEnabled
+                    actions: root.actions.slice(1).map(action => ({
+                                objectName: "notificationAction-" + action.identifier,
+                                text: action.text,
+                                action: () => root.invoked(action.identifier)
+                            }))
+                }
+            }
+        }
+        HoverHandler {
+            id: hover
+            cursorShape: root.hasDefault ? Qt.PointingHandCursor : Qt.ArrowCursor
+        }
+        PointHandler {
+            id: pressPoint
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            enabled: root.interactive
+            onActiveChanged: if (active)
+                root.beginSwipe()
+        }
+        MouseArea {
+            anchors.fill: parent
+            z: 100
+            enabled: root.interactive
+            acceptedButtons: Qt.RightButton
+            onClicked: root.dismissed()
+        }
+        MouseArea {
+            id: cardMouse
+            anchors.fill: parent
+            z: -0.5
+            enabled: root.interactive
+            acceptedButtons: Qt.LeftButton
+            onClicked: {
+                if (root.hasDefault)
+                    root.invoked("default");
+                else
+                    root.dismissed();
+            }
+        }
+        DragHandler {
+            id: drag
+            enabled: root.interactive
+            target: null
+            acceptedButtons: Qt.LeftButton
+            yAxis.enabled: false
+            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
+            onActiveChanged: {
+                if (active) {
+                    root.beginSwipe();
+                    root.swipeOffset = Math.max(0, root.catchOffset + activeTranslation.x);
+                } else
+                    root.releaseSwipe(Date.now() - root.lastMotionTime <= 100 ? root.releaseVelocity : 0);
+            }
+            onActiveTranslationChanged: if (active) {
+                root.swipeOffset = Math.max(0, root.catchOffset + activeTranslation.x);
+                root.releaseVelocity = centroid.velocity.x;
+                root.lastMotionTime = Date.now();
+            }
+        }
+        WheelHandler {
+            enabled: root.interactive
+            target: null
+            acceptedDevices: PointerDevice.TouchPad
+            onWheel: event => root.swipeWheel(event)
+        }
+        PopupIconButton {
+            id: dismissButton
+            objectName: "notificationDismiss"
+            x: root.width - root.readingRight - (width - dismissMetrics.advanceWidth) / 2 - dismissMetrics.tightBoundingRect.x - dismissMetrics.tightBoundingRect.width
+            y: 4.4 * root.sizeBoost
+            width: 35.2 * root.sizeBoost
+            height: width
+            visible: root.untilDismissed || root.freezeZone
+            enabled: root.interactive
+            name: qsTr("Dismiss notification")
+            glyph: "×"
+            kind: "dismiss"
+            font.pixelSize: 22 * root.sizeBoost
+            animationsEnabled: root.animationsEnabled
+            tooltipHost: root.popupHost
+            onClicked: root.dismissed()
+        }
+        TextMetrics {
+            id: dismissMetrics
+            font: dismissButton.font
+            text: dismissButton.glyph
+        }
+        PopupTooltip {
+            objectName: "notificationTextTooltip"
+            target: summaryLabel
+            host: root.popupHost
+            text: root.summary + (root.body ? "\n" + root.body : "")
+            hovered: hover.hovered && (summaryLabel.truncated || bodyLabel.truncated)
+            animationsEnabled: root.animationsEnabled
+        }
+    }
+}

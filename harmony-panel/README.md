@@ -1640,8 +1640,8 @@ Existing external CLI helpers and their Waybar behavior are unchanged.
 
 Only the primary panel loads `NotificationState.qml`, and only when a startup
 check finds `$XDG_CONFIG_HOME/harmony-panel/native-notifications` (falling back
-to `~/.config`). Leave that file absent: live cards, the list and the mako switch
-are later stages, not enabled by this backend implementation. There is no
+to `~/.config`). Leave that file absent: the list and the mako switch remain
+later stages. Flagged primary panels now supply live cards. There is no
 comparison-panel rehearsal switch. Without the file, Mako/ToggleState are unchanged.
 
 The server advertises body markup, actions, images and the three extra hints,
@@ -1677,12 +1677,56 @@ Typed IPC targets `notifications` and `dnd` acknowledge admitted actions and
 defer mutation to the next event-loop turn. `ready` confirms this process owns
 the private/session-bus notification name, not merely that the name has an owner.
 `history` returns false until the list host is supplied in C5.4; no invisible list
-opens. Tests inject drawn identities, not UI cards. `notifications dismiss`,
+opens. The selected screen's registry supplies drawn identities; the other
+screen hosts never control the backend clock or list state. `notifications dismiss`,
 `dismissAll` and `invoke` never act on snapshots. Run
 `bash tests/run_tests.sh group lint notifications controls` while working,
 `group notifications all` for the full private-bus suite, and `fast` then `slow`
 for shell/PanelInstance changes. Real `notify-send --wait` runs only inside the
 private-bus fixture; that fixture also removes inherited AppImage library paths.
+
+`NotificationSurface.qml` declares an Overlay host for each primary-panel screen,
+with namespace `harmony-notifications`, Ignore exclusion, no exclusive-zone
+setter and keyboard focus None. The input mask includes drawn cards and their
+gaps, but not exit snapshots. Blur, input delivery and focus behavior remain
+owner checks, not service-free test claims.
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:21,36,58-71;
+/usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes:640-729;
+src/window/proxywindow.cpp:659-667; read, not run, V-N/V26]
+
+The host declares screen-sized initial geometry so card admission does not
+depend on mapping the very host admission is meant to open. Size boost reads
+the window's device pixel ratio, as the OSD does, rather than the screen's.
+The source-derived, service-free host contract exercises those bindings with
+different window/screen ratios; it never instantiates the native layer host.
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes:312-346;
+src/window/proxywindow.hpp:217-220, proxywindow.cpp:389-391;
+read, not run natively, V-N/V26]
+
+The screen is chosen by the OSD policy when an empty stack receives news, then
+held while cards draw. Fullscreen is explicitly true, false or unknown; unknown
+does not hold normal cards. BandRegistry measures summoned surfaces' frames,
+menus and dropdowns, hides intersecting cards and holds newcomers until clear.
+Capture's existing launchPending and busy chain suppresses every card and exit
+snapshot from selection/unmap through helper exit, including on another screen.
+Neither Capture files nor the protected OSD/bar layout change.
+
+Cards use the OSD material and scale, a reserved art and dismiss lane, up to two
+body lines, an uncropped preview capped at 88·s, jumping progress and at most two
+Quiet action slots (one plus overflow when needed). Newest is at the top; bursts
+join one entrance while older cards jump. Overflow pauses the oldest non-critical
+card without expiring it, and never replaces a critical incumbent. Replacements
+keep their delegate and do not replay entrance motion. Leaving removes input
+immediately and fades a service-free snapshot; animation opt-out removes it.
+
+Owner exception, October 16, 2026: notification pointer freeze covers drawn
+cards only, not gaps or an outside margin. Card presses and open menus still
+hold arrivals, gaps and live clocks; the cards-and-gaps input mask is unchanged.
+This applies to the future list too, not to Network/Bluetooth picker freezes.
+Rightward drag/swipe uses capped projected velocity; cancellation returns on
+`m.settle` and a fresh gesture catches that return. Vertical touchpad deltas pass
+through the card handler. Native touchpad delivery and drag/click coexistence on
+layer-shell remain owner verification.
 
 Bluetooth's bar status still observes Quickshell's native BlueZ state. The main
 Controls tile targets only the sole ready adapter, through the shared native

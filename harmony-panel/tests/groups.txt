@@ -62,6 +62,8 @@ harmony-panel/tests/test_toggle_*.py
 
 [notifications]
 harmony-panel/tests/tst_Notifications.qml
+harmony-panel/tests/tst_NotificationCard.qml
+harmony-panel/tests/tst_NotificationStack.qml
 harmony-panel/tests/test_notifications_native.py
 
 [session]

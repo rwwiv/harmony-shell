@@ -98,6 +98,7 @@ Item {
     property real exclusiveZone: 0
     property int exclusionMode: 0
     property bool focusable: false
+    readonly property real devicePixelRatio: 1
     property color color
     property Region mask
     readonly property Item contentItem: root
@@ -117,6 +118,7 @@ Item {
 """
             if native:
                 window = window.replace("import Quickshell\n", "")
+                window = window.replace("    readonly property real devicePixelRatio: 1\n", "")
                 window = window.replace("property Region mask", "property Item mask")
                 window = window.replace(
                     "Item {\n    id: root", "Window {\n    id: root"
@@ -140,6 +142,7 @@ Item {
                     "ReminderSurface.qml",
                     "CaptureSurface.qml",
                     "OsdSurface.qml",
+                    "NotificationSurface.qml",
                 ):
                     source = (root / name).read_text()
                     source = source.replace("PanelWindow {", "FakePanelWindow {")

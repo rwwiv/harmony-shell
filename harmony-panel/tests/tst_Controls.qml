@@ -118,6 +118,7 @@ TestCase {
             compare(bar.mapToItem(button, bar.width / 2, bar.height / 2), Qt.point(19, 14));
             verify(bar.inkBounds.width <= 23);
             for (const icon of [header, bar]) {
+                Qt.callLater(() => icon.Window.window.update());
                 verify(waitForRendering(icon));
                 verify(icon.curveRendererActive);
                 verify(icon.inkBounds.x >= -0.001 && icon.inkBounds.y >= -0.001);

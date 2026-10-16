@@ -1,0 +1,513 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtTest
+import ".." as Panel
+import "../components" as Shared
+import "../components/PanelStyle.js" as Style
+
+Item {
+    id: scene
+    width: 800
+    height: 800
+    Component {
+        id: factory
+        Panel.NotificationCard {
+            x: 100
+            y: 100
+            popupHost: scene
+        }
+    }
+    Component {
+        id: metricsFactory
+        TextMetrics {}
+    }
+    TestCase {
+        id: tests
+        name: "NotificationCard"
+        when: windowShown
+        property var card
+        SignalSpy {
+            id: dismissed
+            signalName: "dismissed"
+        }
+        SignalSpy {
+            id: invoked
+            signalName: "invoked"
+        }
+        function value(extra) {
+            return Object.assign({
+                key: 1,
+                appName: "Test app",
+                summary: "A summary",
+                body: "",
+                plainBody: "",
+                urgency: 1,
+                expireTimeout: 5000,
+                count: 1,
+                members: [
+                    {}
+                ],
+                actions: [],
+                hints: {}
+            }, extra || {});
+        }
+        function init() {
+            failOnWarning(/.*/);
+            card = createTemporaryObject(factory, scene, {
+                entry: value(),
+                animationsEnabled: false
+            });
+            verify(card);
+            dismissed.target = card;
+            invoked.target = card;
+            dismissed.clear();
+            invoked.clear();
+            mouseMove(scene, 10, 10);
+        }
+        function cleanup() {
+            dismissed.target = null;
+            invoked.target = null;
+            mouseRelease(scene, 10, 10, Qt.LeftButton);
+        }
+        function test_anatomy_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "boosted",
+                    s: 1.2247
+                }
+            ];
+        }
+        function test_anatomy(data) {
+            card.sizeBoost = data.s;
+            fuzzyCompare(card.width, 300 * data.s, 0.01);
+            fuzzyCompare(card.height, 44 * data.s, 0.01);
+            const frame = findChild(card, "notificationFrame");
+            fuzzyCompare(frame.radius, 22 * data.s, 0.01);
+            compare(frame.border.width, 1);
+            compare(frame.color.toString(), Shared.PopupStyle.osdSurface.toString());
+            compare(frame.border.color.toString(), Shared.PopupStyle.osdEdge.toString());
+            compare(card.opacity, 1);
+            compare(card.layer.enabled, false);
+            const title = findChild(card, "notificationSummary");
+            fuzzyCompare(title.x, 50.6 * data.s, 0.01);
+            fuzzyCompare(title.font.pixelSize, Math.round(17 * data.s), 0.01);
+            const x = title.x;
+            card.entry = value({
+                plainBody: "A body",
+                body: "A body",
+                image: "",
+                hints: {
+                    value: 25
+                },
+                actions: [
+                    {
+                        identifier: "open",
+                        text: "Open"
+                    }
+                ]
+            });
+            tryVerify(() => card.height > 44 * data.s);
+            compare(title.x, x);
+            fuzzyCompare(findChild(card, "notificationBody").x + findChild(card, "notificationBody").parent.x, x, 0.01);
+            fuzzyCompare(findChild(card, "notificationProgress").parent.x, x, 0.01);
+            fuzzyCompare(findChild(card, "notificationProgress").height, 4.4 * data.s, 0.01);
+            compare(findChild(card, "notificationProgressFill").width, findChild(card, "notificationProgress").width / 4);
+        }
+        function test_dismiss_lane_is_reserved_and_sticky_at_rest() {
+            const title = findChild(card, "notificationSummary");
+            const button = findChild(card, "notificationDismiss");
+            const width = title.width;
+            compare(button.visible, false);
+            card.freezeZone = true;
+            compare(button.visible, true);
+            compare(title.width, width);
+            card.freezeZone = false;
+            card.entry = value({
+                urgency: 2
+            });
+            compare(button.visible, true);
+            card.entry = value({
+                expireTimeout: 0
+            });
+            compare(button.visible, true);
+            compare(title.width, width);
+        }
+        function test_dismiss_ink_and_action_text_match_reading_edges_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "boosted",
+                    s: 1.2247
+                }
+            ];
+        }
+        function test_dismiss_ink_and_action_text_match_reading_edges(data) {
+            card.sizeBoost = data.s;
+            card.entry = value({
+                expireTimeout: 0,
+                actions: [
+                    {
+                        identifier: "a",
+                        text: "Open"
+                    },
+                    {
+                        identifier: "b",
+                        text: "Open elsewhere"
+                    }
+                ]
+            });
+            const button = findChild(card, "notificationDismiss");
+            const metrics = createTemporaryObject(metricsFactory, scene, {
+                font: button.font,
+                text: button.glyph
+            });
+            verify(metrics);
+            const inkEnd = (button.label.width - metrics.advanceWidth) / 2 + metrics.tightBoundingRect.x + metrics.tightBoundingRect.width;
+            fuzzyCompare(button.label.mapToItem(card, inkEnd, 0).x, card.width - card.readingRight, 0.01);
+            const action = findChild(card, "notificationAction");
+            tryVerify(() => card.height >= action.mapToItem(card, 0, 0).y + action.height);
+            compare(action.horizontalAlignment, Text.AlignLeft);
+            fuzzyCompare(action.label.mapToItem(card, 0, 0).x, card.readingLeft, 0.01);
+        }
+        function test_repeat_glyph_and_plain_accessible_text() {
+            card.entry = value({
+                summary: "\uf0f3    Alert",
+                body: "      Message",
+                plainBody: "      Message",
+                count: 4
+            });
+            compare(card.summary, "Alert");
+            compare(card.body, "Message");
+            compare(card.Accessible.name, "Test app. Alert. Message");
+            compare(findChild(card, "notificationSummary").text, "Alert");
+            const before = findChild(card, "notificationSummary").width;
+            card.entry = value({
+                summary: "Alert",
+                count: 1
+            });
+            verify(findChild(card, "notificationSummary").width > before);
+            card.entry = value({
+                summary: "ordinary    words"
+            });
+            compare(card.summary, "ordinary    words");
+        }
+        function test_default_click_right_click_and_no_hover_without_default() {
+            const title = findChild(card, "notificationSummary");
+            const ink = title.color;
+            mouseMove(card, 80, 20);
+            tryCompare(card, "hovered", true);
+            compare(title.color, ink);
+            mouseClick(card, 80, 20);
+            compare(dismissed.count, 1);
+            card.entry = value({
+                actions: [
+                    {
+                        identifier: "default",
+                        text: "default"
+                    }
+                ]
+            });
+            mouseMove(scene, 10, 10);
+            mouseMove(card, 80, 20);
+            compare(title.color.toString(), Shared.PopupStyle.quietHoverText.toString());
+            mouseClick(card, 80, 20);
+            compare(invoked.count, 1);
+            compare(invoked.signalArguments[0][0], "default");
+            mouseClick(card, 80, 20, Qt.RightButton);
+            compare(dismissed.count, 2);
+            compare(invoked.count, 1);
+        }
+        function test_actions_and_overflow_are_not_background_clicks() {
+            card.entry = value({
+                actions: [
+                    {
+                        identifier: "default",
+                        text: "Edit"
+                    },
+                    {
+                        identifier: "open",
+                        text: "Open"
+                    },
+                    {
+                        identifier: "save",
+                        text: "Save"
+                    }
+                ]
+            });
+            const action = findChild(card, "notificationAction");
+            verify(action.visible);
+            verify(waitForPolish(card));
+            tryVerify(() => card.height >= action.mapToItem(card, 0, 0).y + action.height + 4.4);
+            verify(action.enabled);
+            mousePress(action, action.width / 2, action.height / 2);
+            verify(action.down, "command press, card height " + card.height + ", command position " + action.mapToItem(card, 0, 0) + ", width " + action.width);
+            mouseRelease(action, action.width / 2, action.height / 2);
+            compare(invoked.count, 1);
+            compare(invoked.signalArguments[0][0], "default");
+            compare(dismissed.count, 0);
+            const overflow = findChild(card, "notificationOverflow");
+            verify(overflow.visible);
+            mouseClick(overflow, overflow.width / 2, overflow.height / 2);
+            tryCompare(card, "menuOpen", true);
+            compare(invoked.count, 1);
+            verify(waitForPolish(overflow.menuContent));
+            const command = findChild(overflow.menuContent, "notificationAction-open");
+            verify(command);
+            mouseClick(command, command.width / 2, command.height / 2);
+            compare(invoked.count, 2);
+            compare(invoked.signalArguments[1][0], "open");
+            compare(card.menuOpen, false);
+        }
+        function test_two_actions_then_read_only_has_no_authority() {
+            card.entry = value({
+                actions: [
+                    {
+                        identifier: "a",
+                        text: "A"
+                    },
+                    {
+                        identifier: "b",
+                        text: "B"
+                    }
+                ]
+            });
+            compare(findChild(card, "notificationOverflow").visible, false);
+            const commands = findChild(card, "notificationAction").parent.children.filter(item => item.objectName === "notificationAction");
+            compare(commands.length, 2);
+            tryVerify(() => card.height > 44);
+            compare(commands[0].width, commands[1].width);
+            for (const command of commands)
+                mouseClick(command, command.width / 2, command.height / 2);
+            compare(invoked.count, 2);
+            compare(invoked.signalArguments.map(args => args[0]).sort().join(","), "a,b");
+            invoked.clear();
+            card.entry = value({
+                members: [],
+                actions: []
+            });
+            compare(card.hasDefault, false);
+            mouseClick(card, 80, 20);
+            compare(invoked.count, 0);
+            compare(dismissed.count, 1);
+        }
+        function test_dismiss_button_and_action_context_click_do_not_invoke_default() {
+            card.entry = value({
+                expireTimeout: 0,
+                actions: [
+                    {
+                        identifier: "default",
+                        text: "Open"
+                    }
+                ]
+            });
+            const button = findChild(card, "notificationDismiss");
+            mouseClick(button, button.width / 2, button.height / 2);
+            compare(dismissed.count, 1);
+            compare(invoked.count, 0);
+            const action = findChild(card, "notificationAction");
+            tryVerify(() => card.height >= action.mapToItem(card, 0, 0).y + action.height);
+            mouseClick(action, action.width / 2, action.height / 2, Qt.RightButton);
+            compare(dismissed.count, 2);
+            compare(invoked.count, 0);
+        }
+        function test_horizontal_touchpad_projection_and_vertical_passthrough() {
+            const vertical = {
+                pixelDelta: Qt.point(0, 60),
+                phase: Qt.ScrollUpdate,
+                accepted: true
+            };
+            card.swipeWheel(vertical, 1000);
+            compare(vertical.accepted, false);
+            compare(card.swipeOffset, 0);
+            card.swipeWheel({
+                pixelDelta: Qt.point(20, 0),
+                phase: Qt.ScrollBegin
+            }, 1000);
+            compare(card.swipeOffset, 20);
+            verify(card.pressing);
+            card.swipeWheel({
+                pixelDelta: Qt.point(30, 0),
+                phase: Qt.ScrollUpdate
+            }, 1050);
+            compare(card.swipeOffset, 50);
+            compare(card.releaseVelocity, 600);
+            card.swipeWheel({
+                pixelDelta: Qt.point(0, 0),
+                phase: Qt.ScrollEnd
+            }, 1051);
+            compare(dismissed.count, 1);
+            compare(card.pressing, false);
+            card.swipeOffset = 0;
+            card.swipeWheel({
+                pixelDelta: Qt.point(0, 0),
+                phase: Qt.ScrollEnd
+            }, 1100);
+            compare(dismissed.count, 1);
+        }
+        function test_hover_and_press_optout_snap_without_double_fade() {
+            card.entry = value({
+                actions: [
+                    {
+                        identifier: "default",
+                        text: "default"
+                    }
+                ]
+            });
+            card.animationsEnabled = true;
+            mouseMove(card, 80, 20);
+            wait(20);
+            card.animationsEnabled = false;
+            const title = findChild(card, "notificationSummary");
+            compare(title.color.toString(), Shared.PopupStyle.quietHoverText.toString());
+            compare(card.opacity, 1);
+            compare(card.layer.enabled, false);
+            mousePress(card, 80, 20);
+            compare(title.color.toString(), Shared.PopupStyle.quietPressedText.toString());
+            mouseRelease(card, 80, 20);
+        }
+        function test_replacement_progress_jumps_and_frozen_height_thaws() {
+            card.entry = value({
+                hints: {
+                    value: 20
+                }
+            });
+            const fill = findChild(card, "notificationProgressFill");
+            compare(fill.width, fill.parent.width * .2);
+            card.animationsEnabled = true;
+            card.entry = value({
+                hints: {
+                    value: 80
+                }
+            });
+            compare(fill.width, fill.parent.width * .8);
+            card.heldHeight = card.height;
+            card.frozen = true;
+            const height = card.height;
+            card.entry = value({
+                body: "Long body ".repeat(30),
+                plainBody: "Long body ".repeat(30)
+            });
+            compare(card.height, height);
+            card.frozen = false;
+            tryVerify(() => card.height > height);
+        }
+        function test_cutoff_tooltip_and_image_cap_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "boosted",
+                    s: 1.2247
+                }
+            ];
+        }
+        function test_cutoff_tooltip_and_image_cap(data) {
+            card.sizeBoost = data.s;
+            card.entry = value({
+                summary: "A very long summary ".repeat(10),
+                body: "A long body ".repeat(30),
+                plainBody: "A long body ".repeat(30),
+                image: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='400'><rect width='20' height='400' fill='white'/></svg>"
+            });
+            const image = findChild(card, "notificationImage");
+            tryCompare(image, "status", Image.Ready);
+            verify(image.height <= 88 * data.s);
+            compare(image.fillMode, Image.PreserveAspectFit);
+            verify(findChild(card, "notificationSummary").truncated);
+            compare(findChild(card, "notificationBody").maximumLineCount, 2);
+            verify(card.Accessible.description.includes(card.body));
+            mouseMove(card, 80, 20);
+            const tooltip = findChild(card, "notificationTextTooltip");
+            verify(tooltip);
+            tryCompare(tooltip, "visible", true, Style.tooltipDelay * 2);
+            verify(tooltip.text.includes(card.summary));
+            verify(tooltip.text.includes(card.body));
+        }
+        function test_swipe_projection_and_optout() {
+            compare(card.projectedEnd(10, 10000), 1010);
+            compare(card.projectedEnd(10, -10000), -990);
+            card.swipeOffset = 20;
+            compare(card.releaseSwipe(0), false);
+            compare(card.swipeOffset, 0);
+            card.swipeOffset = 20;
+            compare(card.releaseSwipe(400), true);
+            compare(dismissed.count, 1);
+        }
+        function test_settle_can_be_caught_and_optout_finishes() {
+            card.animationsEnabled = true;
+            card.swipeOffset = 100;
+            compare(card.releaseSwipe(0), false);
+            const animation = findChild(card, "notificationSettle");
+            verify(animation.running);
+            compare(animation.duration, Style.settleMotionDuration);
+            animation.pause();
+            card.swipeOffset = 60;
+            const offset = card.swipeOffset;
+            card.beginSwipe();
+            compare(card.catchOffset, offset);
+            wait(30);
+            compare(card.swipeOffset, offset);
+            card.releaseSwipe(0);
+            card.animationsEnabled = false;
+            compare(card.swipeOffset, 0);
+        }
+        function test_cancel_returns_on_settle_without_optout() {
+            card.animationsEnabled = true;
+            card.swipeOffset = 100;
+            compare(card.releaseSwipe(0), false);
+            const animation = findChild(card, "notificationSettle");
+            verify(animation.running);
+            tryCompare(card, "swipeOffset", 0, Style.settleMotionDuration * 3);
+            compare(animation.running, false);
+            compare(dismissed.count, 0);
+        }
+        function test_drag_threshold_keeps_click_and_drag_does_not_click() {
+            mousePress(card, 80, 20);
+            mouseMove(card, 82, 20, 10);
+            mouseRelease(card, 82, 20);
+            compare(dismissed.count, 1);
+            dismissed.clear();
+            mousePress(card, 80, 20);
+            mouseMove(card, 110, 20, 20);
+            mouseMove(card, 250, 20, 20);
+            verify(card.swipeOffset > card.width / 2, "drag tracks beyond half width, offset " + card.swipeOffset);
+            mouseRelease(card, 250, 20);
+            compare(dismissed.count, 1);
+            compare(invoked.count, 0);
+        }
+        function test_pointer_press_catches_settle_and_stationary_release_has_no_stale_fling() {
+            card.animationsEnabled = true;
+            card.swipeOffset = 100;
+            card.releaseSwipe(0);
+            const animation = findChild(card, "notificationSettle");
+            verify(animation.running);
+            animation.pause();
+            card.swipeOffset = 60;
+            const x = card.swipeOffset;
+            mousePress(card, x + 25, 20);
+            const caught = card.swipeOffset;
+            wait(30);
+            compare(card.swipeOffset, caught);
+            mouseRelease(card, x + 25, 20);
+            dismissed.clear();
+            card.animationsEnabled = false;
+            mousePress(card, 50, 20);
+            mouseMove(card, 80, 20, 20);
+            mouseMove(card, 120, 20, 20);
+            verify(card.swipeOffset < card.width / 2);
+            wait(120);
+            mouseRelease(card, 120, 20);
+            compare(dismissed.count, 0);
+            compare(card.swipeOffset, 0);
+        }
+    }
+}

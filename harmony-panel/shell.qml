@@ -29,6 +29,9 @@ Scope {
     readonly property alias vpnState: vpnState
     readonly property var dndState: dndLoader.item
     readonly property var notificationState: notificationsLoader.item
+    property var notificationScreen: null
+    readonly property bool notificationCaptureActive: captureHost.launchPending || captureService.busy
+    readonly property var notificationSurfaces: [sessionHost, reminderSurface, captureHost]
     property bool notificationCheckDone: !primaryPanel
     property bool nativeNotifications: false
     readonly property alias idleState: idleState

@@ -738,6 +738,39 @@ openings, leaving a 249px rest card; inhibitor blocks never change presence.
 Reason codes map through pure Session.js copy. Closed-surface and confirmed
 failures become persistent news, never a reopened surface.
 
+## Live notification cards
+
+NotificationCard is service-free paint and pointer handling. BandRegistry owns
+the screen-local slots, frame intersections, freeze, admission and snapshot exits;
+only the selected primary-panel host publishes drawn IDs and clock gates. It
+preserves delegates across backend clock publications and observable updates.
+The backend keeps notification/action authority; handlers resolve the current
+entry by key at activation, never use an exit snapshot as authority.
+
+At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band,
+art is 24.2 at x13.2, and reading edges are x50.6 and right inset 17.05. Summary
+is 17px; body and count are 14px in secondary ink. The dismiss target is 35.2,
+with its ink ending at the reading edge and its lane always reserved. Critical
+and timeout-zero cards show it at rest; timed cards show it under the freeze.
+Body, rounded preview (at most 88 tall), jumping 4.4-high track and Quiet actions
+share the reading edge. There is no app-name, timestamp or urgency paint.
+
+Owner exception, October 16, 2026: pointer freeze covers drawn notification
+cards only, not gaps or an outside margin, while presses and open menus retain
+their holds. It keeps card positions and allocated heights fixed, defers arrivals
+and leaves inert gaps until the holds end. The input mask still contains cards
+and gaps. Other lists keep their existing freeze rules.
+
+Arrival and snapshot leave use m.enter; a burst shares one entrance. Layout,
+progress and replacements jump. PointerMotion owns summary hover/press amounts
+only when a default action exists; palette changes and animation opt-out do not
+animate colors. A drag tracks 1:1, projects offset + 0.4s of velocity capped at
+2500px/s, and commits rightward at half width. Cancellation returns on m.settle.
+Capture hides the whole host, including exit paint, from selection until the
+helper exits. Summoned intersections yield without an exit image or a return
+entrance. The host's layer rule disables compositor motion, so card fades have
+one owner; the cards themselves have no opacity layer.
+
 ## Stable bar envelopes
 
 Status circles use 5px diameter and 2px aligned edge gaps in a 12×12px paint grid

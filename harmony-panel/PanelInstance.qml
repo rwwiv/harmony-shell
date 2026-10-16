@@ -54,6 +54,16 @@ Scope {
     readonly property alias bar: panel
     readonly property alias popup: sharedPopup
     readonly property alias childPopup: connectivityPopup
+    Loader {
+        active: root.services.primaryPanel === true && !!root.services.notificationState
+        sourceComponent: Component {
+            NotificationSurface {
+                services: root.services
+                panelInstance: root
+                animationsEnabled: root.animationsEnabled
+            }
+        }
+    }
     readonly property Item trayControl: content.loadedContent?.trayControl ?? null
     // Keep the hidden menu alive while its action handler finishes (notably Mixer).
     // Global active references still clear immediately on dismissal.

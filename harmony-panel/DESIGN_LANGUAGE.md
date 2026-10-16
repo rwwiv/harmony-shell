@@ -1234,9 +1234,12 @@ invent guarantees the API does not give.
 - *Rule:* when a component is created, a host loads, a palette or setting
   changes, a reload re-emits state, or an observation arrives that no command
   caused, the new value applies at once, nothing opens and no motion replays.
-  Three exceptions: an unasked arrival (a notification) may fade in, in place,
-  and moves nothing else (`pending: C5.3`); motion you chose in a setting; and a
+  Three exceptions: an unasked arrival (a notification, but not one the server
+  re-emits after a reload and marks `lastGeneration`) may fade in, in place,
+  and moves nothing else (`native`); motion you chose in a setting; and a
   standing indicator's two forms (M2).
+  [native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Services/Notifications/quickshell-service-notifications.qmltypes:37;
+  src/services/notifications/qml.hpp:27-31; read, not run here, V-N reload check]
 - *Owner:* the component gates motion on readiness and mixes colours from
   numeric amounts, so palettes never animate.
 - *Example:* "No service-change signal opens feedback" in the OSD; observation
@@ -1244,7 +1247,7 @@ invent guarantees the API does not give.
 - *Counterexample:* mako slides every card in from the edge as though each
   arrival were navigation; under this rule news fades in place.
 
-### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.16a, C4.17b, C5.3`
+### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.16a, C4.17b`
 
 - *Rule:* when you open space at a spot (a disclosure, results growing under a
   query you typed), height and revealed opacity animate together on
@@ -1256,6 +1259,10 @@ invent guarantees the API does not give.
   of rule 8 apply. Your own navigation is never frozen: a reply that fills
   content your navigation made Unknown applies wherever the pointer is, while a
   reply that refreshes content already current waits under the freeze.
+  Notifications alone freeze over drawn cards, not gaps or an outside margin;
+  press and open-menu holds remain. This is the owner's October 16, 2026
+  exception for notification pop-ups and the list, not a change to picker rules
+  or the cards-and-gaps input mask.
 - *Owner:* the list, stack or surface owns reflow, the freeze and the holds; the
   caller owns what counts as a confirmation.
 - *Example:* ExpandingSection animates height and opacity and reverses in
@@ -1306,7 +1313,7 @@ invent guarantees the API does not give.
   slider values never animate.
 - *Counterexample:* the launcher wheel glides, which looks decorative, but
   notches add to one destination and a reversal restarts from where the list
-  is, so it never lags input. It is physics. News swipes are `pending: C5.3`.
+  is, so it never lags input. It is physics. News swipes are `native`.
 
 ### M13. Leaving is never slower than arriving, and holds never delay it `native`
 
@@ -1379,7 +1386,7 @@ invent guarantees the API does not give.
 - *Counterexample:* reminder delivery answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.
 
-### O3. Input follows the class `partial: C5.3`
+### O3. Input follows the class `native`
 
 - *Rule:* events and processes are passive: an empty input region, no keyboard
   focus, no grab, Ignore exclusion, never revealing or restacking the bar. A
@@ -1394,7 +1401,7 @@ invent guarantees the API does not give.
 - *Counterexample:* mako cards take clicks but reach the keyboard only through
   bindings, and news keeps exactly that split.
 
-### O4. Place by class `partial: C5.1a, C5.3`
+### O4. Place by class `partial: C5.1a`
 
 - *Rule:* an event takes the OSD anchor (centred, its centre at 0.8 of the
   screen height). A decision takes the stage, a stack of slots above the anchor
@@ -1410,7 +1417,7 @@ invent guarantees the API does not give.
   anything on screen would be recorded, and the bar's dot already says it is
   live.
 
-### O5. One member per slot, the anchor never moves, news yields `partial: C5.3`
+### O5. One member per slot, the anchor never moves, news yields `native`
 
 - *Rule:* the OSD anchor never moves or yields. Each decision row takes its own
   stage slot. News never covers a summoned surface: cards that intersect one
@@ -1440,7 +1447,7 @@ invent guarantees the API does not give.
   it; Voxtype shrinks to its transcribing pill around a shared centre.
 - *Counterexample:* zero volume is a reading, so it keeps the strip.
 
-### O7. Lifetime follows the source `partial: C5.3`
+### O7. Lifetime follows the source `native`
 
 - *Rule:* an event holds `hold.osd` after the latest event, restarts on each and
   replaces itself in place. A process shows exactly while live, and stale live
@@ -1457,7 +1464,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a short sender timeout wins even below Harmony's default,
   and only a pointer pause can lengthen it.
 
-### O8. One reading, no chrome, neutral ink `partial: C5.1a, C5.3`
+### O8. One reading, no chrome, neutral ink `partial: C5.1a`
 
 - *Rule:* a member's content is [artwork] then [one reading]: a level mark where
   a level exists, otherwise text, or one row of peer commands. It never has a
@@ -1562,7 +1569,7 @@ them, and the opt-out never touches them.
 | `hold.news` | the sender's tags (O7) | Notifications.js, NotificationState.qml | `native` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
 | `f.scroll` | touchpad 1:1 × speed with momentum; popup wheel steps of 48px, instant; launcher wheel 84px glide | TouchpadScrollController.qml | `native` |
-| `f.swipe` | projected end = offset + 0.4s × velocity; commit past half the card | | `pending: C5.3` |
+| `f.swipe` | projected end = offset + 0.4s × velocity; commit past half the card | NotificationCard.qml | `native` |
 | `safety.captureHandoff` | unmap, wait 120ms, poll the compositor's layers; a 600s helper deadline | CaptureSurface.qml, capture_menu.py | `native` |
 
 ### Text
@@ -1993,7 +2000,7 @@ fragment only while true, and an options row ([Desktop audio][switch]
 filled attention-red disc with "Stop recording", never the default target. A
 helper failure reopens the strip with its mode and one fragment.
 
-**Notifications** `partial: C5.3, C5.4, C5.5`. A Harmony notification
+**Notifications** `partial: C5.4, C5.5`. A Harmony notification
 server behind `~/.config/harmony-panel/native-notifications`, replacing mako only
 when the owner switches. Cards are news members in the news corner: no app name,
 timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not
