@@ -1676,7 +1676,7 @@ after a PipeWire/WirePlumber restart or an earlier run's failed write.
 Typed IPC targets `notifications` and `dnd` acknowledge admitted actions and
 defer mutation to the next event-loop turn. `ready` confirms this process owns
 the private/session-bus notification name, not merely that the name has an owner.
-`history` returns false until the list host is supplied in C5.4; no invisible list
+`history` toggles the summoned list on the focused screen; no invisible list
 opens. The selected screen's registry supplies drawn identities; the other
 screen hosts never control the backend clock or list state. `notifications dismiss`,
 `dismissAll` and `invoke` never act on snapshots. Run
@@ -1722,11 +1722,60 @@ immediately and fades a service-free snapshot; animation opt-out removes it.
 Owner exception, October 16, 2026: notification pointer freeze covers drawn
 cards only, not gaps or an outside margin. Card presses and open menus still
 hold arrivals, gaps and live clocks; the cards-and-gaps input mask is unchanged.
-This applies to the future list too, not to Network/Bluetooth picker freezes.
+This applies to the list too, not to Network/Bluetooth picker freezes.
 Rightward drag/swipe uses capped projected velocity; cancellation returns on
 `m.settle` and a fresh gesture catches that return. Vertical touchpad deltas pass
 through the card handler. Native touchpad delivery and drag/click coexistence on
 layer-shell remain owner verification.
+
+`NotificationListSurface.qml` owns a second per-screen Overlay host. IPC uses
+the focused screen (first-screen fallback); `notificationList.open(screen,
+keyboard)` is the same-screen handoff endpoint for the future Controls bell.
+It excludes popovers, Session, Reminder and Capture. Opening pauses every live
+hold and yields the live columns, without creating another backend population.
+Closing immediately drops its input and paint, with no exit image.
+
+The list uses NotificationCard, absolute received times, opening-scoped missed
+marks and fresh-key action resolution. Snapshots have no actions or progress;
+missing file previews are omitted. Entries are one roving keyboard stop, with
+non-wrapping arrows, Home/End, page navigation, repeat-safe dismissal and
+Menu/Shift+F10. Tab cycles through that entry, its shown commands and Clear all.
+Clear all confirms at view scope, includes live entries and keeps the old input
+region. Cancel restores the footer without replaying any action. The confirming
+verb moves below the old footer only when their mapped rectangles overlap.
+
+The ListView scrolls in instant 48px wheel steps or 1:1 touchpad pixels with
+shared momentum. Its 16·s PopupEdgeFade changes paint only; its indicator,
+footer, confirmation and empty strip remain outside the fade. Arrivals preserve
+the visible scroll anchor and never take focus. Pointer freeze covers drawn
+cards only, with press/menu holds, not gaps or an outside margin.
+
+Gesture-menu dismissal returns to its originating entry after popup-close focus
+restoration and pending thaw finish. The return is canceled by later input,
+entry removal, confirmation or closing/reopening the list, and never overrides
+unrelated focus. Model reconciliation preserves a surviving card or command's
+actual focus rather than handing it to a ListView sizing delegate. These paths
+are checked in the service-free fixture, including the no-arrival control.
+
+The host requests keyboard None until its first submitted frame, then OnDemand,
+and gives its focus grab the list window plus the coordinator's bars. That first
+frame, not an open request, clears unseen state. The offline fixture extracts
+only the service-free inline Content and ListedCard declarations; it never
+constructs a layer host or notification server. Native mapping, bar admission,
+outside dismissal, previous-window focus restoration and blur under the ramp
+remain owner checks, not conclusions from these tests.
+[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:58-71;
+/usr/lib/qt6/qml/Quickshell/Hyprland/_FocusGrab/quickshell-hyprland-focus-grab.qmltypes:19-35;
+src/wayland/wlr_layershell/wlr_layershell.hpp:104-108,140-141;
+src/wayland/hyprland/focus_grab/qml.cpp:38-88,104-133; read, not run natively, V-N/V26/V-fade]
+
+C5.4 implementation decisions: keep the service-free list types inline rather
+than add a shared module, and measure confirmation clearance instead of changing
+button order. Return entry focus after close/thaw instead of intercepting the
+overflow's first focus change, because both popup restoration and model updates
+can follow it. The A3 wiring is limited to shell.qml and NotificationCard.qml;
+card hooks default to the existing live-card behavior. The test runner enables
+local source reads only for this fixture, as it already does for TrayItemIcon.
 
 Bluetooth's bar status still observes Quickshell's native BlueZ state. The main
 Controls tile targets only the sole ready adapter, through the shared native

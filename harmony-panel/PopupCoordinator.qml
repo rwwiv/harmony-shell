@@ -6,6 +6,7 @@ QtObject {
     property var current: null
     property string activeKind: ""
     property var hosts: []
+    property var notificationList: null
     readonly property var bars: hosts.map(host => host.bar)
     readonly property bool visible: owner !== null && owner.popup.opened
 
@@ -23,6 +24,8 @@ QtObject {
     function toggle(host, control, kind, closeOnly = false) {
         if (!host || !control)
             return;
+        if (!closeOnly)
+            notificationList?.close();
         // A focus dismissal between press and release must not turn Close into Open.
         if (closeOnly) {
             if (owner === host && current === control)

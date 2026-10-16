@@ -771,6 +771,30 @@ helper exits. Summoned intersections yield without an exit image or a return
 entrance. The host's layer rule disables compositor motion, so card fades have
 one owner; the cards themselves have no opacity layer.
 
+## Summoned notification list
+
+The list reuses NotificationCard anatomy. Its default-preserving hooks are
+`trailingLaneWidth`, `trailingComponent` and `showDismiss`, with read-only action,
+overflow and dismiss-control aliases for the list's keyboard policy. Live cards
+retain their original lane and dismiss rules. The list substitutes absolute time
+at rest and crossfades to the dismiss target on hover; keyboard focus swaps it
+immediately. The opening freezes the date reference and missed-mark identities.
+Readonly entries have neither action authority nor a retained progress reading.
+
+The footer is a one-row stadium; the confirmation and empty state use the same
+card component with bell artwork. Confirmation keeps the old entries/footer
+input region and checks the actual verb/trigger rectangles for clearance. Cancel
+takes focus first. Its content replacement uses m.content, and list entrances
+share m.enter except for previously drawn live cards, which stay fully painted.
+The scroll layer alone fades by 16·s. The sibling indicator and the three
+non-scrolling forms never inherit that alpha ramp. Closing has no retained paint.
+
+Keyboard gesture menus return to their originating entry after popup restoration
+and thaw/model reconciliation. One owned zero-delay timer carries the entry
+identity and navigation revision. Later input, a removed entry, unrelated focus,
+confirmation and close/reopen invalidate it; close also stops pending thaw.
+Ordinary model updates retain focus on surviving cards and action controls.
+
 ## Stable bar envelopes
 
 Status circles use 5px diameter and 2px aligned edge gaps in a 12×12px paint grid

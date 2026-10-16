@@ -1,0 +1,809 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQml.Models
+import QtQuick.Controls.Basic as Controls
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import "components"
+import "components/PanelStyle.js" as Style
+import "Notifications.js" as Rules
+import "OsdPlacement.js" as Placement
+
+// Only Host owns platform objects. Content is also the offline fixture boundary.
+Scope {
+    id: root
+    required property var services
+    required property var coordinator
+    property bool animationsEnabled: services.animationsEnabled !== false
+    property var targetScreen: null
+    property bool shown: false
+    readonly property var controller: services.notificationState
+    readonly property var window: hosts.instances.find(host => host.screen === targetScreen) || null
+    Component.onCompleted: coordinator.notificationList = root
+    Component.onDestruction: {
+        close();
+        if (coordinator.notificationList === root)
+            coordinator.notificationList = null;
+    }
+
+    function toggle() {
+        if (shown) {
+            close();
+            return;
+        }
+        open(Quickshell.screens.find(screen => screen.name === (Hyprland.focusedMonitor?.name || "")) || Quickshell.screens[0], true);
+    }
+    function open(screen, keyboard = false) {
+        if (!controller?.ready || !Quickshell.screens.includes(screen))
+            return false;
+        close();
+        coordinator.dismiss();
+        for (const host of coordinator.hosts) {
+            host.popup.cancelMapping();
+            host.childPopup.cancelMapping();
+        }
+        for (const surface of services.notificationSurfaces)
+            surface.close();
+        targetScreen = screen;
+        shown = true;
+        controller.listOpen = true;
+        window.viewContent.open(keyboard);
+        return true;
+    }
+    function close() {
+        if (window)
+            window.viewContent.close();
+        shown = false;
+        if (controller)
+            controller.listOpen = false;
+        targetScreen = null;
+    }
+    Connections {
+        target: root.coordinator
+        function onOwnerChanged() {
+            if (root.coordinator.owner)
+                root.close();
+        }
+    }
+    Instantiator {
+        model: root.services.notificationSurfaces
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onShownChanged() {
+                if (modelData.shown)
+                    root.close();
+            }
+        }
+    }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (!Quickshell.screens.includes(root.targetScreen))
+                root.close();
+        }
+    }
+    // Native mapping/focus is class C, never instantiated by the content tests.
+    // qmllint disable uncreatable-type
+    component Host: PanelWindow {
+        id: host
+        required property var modelData
+        readonly property alias viewContent: content
+        readonly property var panel: root.coordinator.hosts.find(candidate => candidate.screen === screen)
+        screen: modelData
+        visible: root.shown && root.targetScreen === screen
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        implicitWidth: modelData ? modelData.width : 1
+        implicitHeight: modelData ? modelData.height : 1
+        WlrLayershell.namespace: "harmony-notification-list"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: visible && content.mapped ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        anchors {
+            top: true
+            bottom: true
+            right: true
+        }
+        mask: Region {
+            item: content.shown ? content.inputRegion : null
+            Region {
+                item: content.menuSurface
+            }
+        }
+        Content {
+            id: content
+            controller: root.controller
+            animationsEnabled: root.animationsEnabled
+            sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
+            x: host.width - width - Style.panelEdgeInset
+            y: host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset
+            height: Math.max(1, host.height - y - 8)
+            popupHost: host.contentItem
+            resolveIcon: (name, desktopEntry) => {
+                if (name.startsWith("/") || name.includes(":"))
+                    return name;
+                const icon = name ? Quickshell.iconPath(name, true) : "";
+                const desktop = desktopEntry ? DesktopEntries.byId(desktopEntry.replace(/\.desktop$/, "")) : null;
+                return icon || (desktop?.icon ? Quickshell.iconPath(desktop.icon, true) : "");
+            }
+            onCloseRequested: root.close()
+        }
+        Connections {
+            target: host.contentItem.Window.window
+            function onFrameSwapped() {
+                content.frameSubmitted(host.visible);
+            }
+        }
+        HyprlandFocusGrab {
+            windows: [host].concat(root.coordinator.bars)
+            active: host.visible && content.mapped
+            onCleared: root.close()
+        }
+    }
+    // qmllint enable uncreatable-type
+    Variants {
+        id: hosts
+        model: Quickshell.screens
+        delegate: Host {}
+    }
+
+    component Content: FocusScope {
+        id: view
+        required property var controller
+        property bool animationsEnabled: true
+        property real sizeBoost: 1
+        property Item popupHost: view
+        property var resolveIcon: name => name
+        property bool shown: false
+        property bool mapped: false
+        property bool keyboardInput: false
+        property bool confirming: false
+        property real keptHeight: 0
+        property real confirmationPairY: 0
+        readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + Style.foreground + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
+        property var slots: []
+        property var missedKeys: []
+        property var initialKeys: []
+        property var failedImages: []
+        property var focusedKey: null
+        property int focusRevision: 0
+        property var pendingFocusReturn: null
+        property var now: new Date()
+        property bool refreshing: false
+        property real entranceAmount: 1
+        readonly property real s: sizeBoost
+        readonly property bool frozen: slots.some(slot => slot.card && (slot.card.hovered || slot.card.pressing || slot.card.menuOpen))
+        readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
+        readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
+        readonly property alias listView: list
+        readonly property alias edgeFade: fade
+        readonly property alias scroll: scroll
+        readonly property alias footerCommand: clearTrigger
+        readonly property alias cancelCommand: cancel
+        readonly property alias confirmCommand: confirm
+        readonly property alias inputRegion: inputRegion
+        readonly property real entriesHeight: slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
+        readonly property real normalHeight: slots.length ? list.height + 8 * s + listFooter.height : empty.height
+        signal closeRequested
+        width: 300 * s
+        visible: shown
+        enabled: shown
+        onFrozenChanged: if (shown && !frozen)
+            thaw.start()
+        onConfirmingChanged: {
+            replacement.restart();
+            if (controller && mapped)
+                controller.drawnIds = confirming ? [] : slots.filter(slot => slot.card).map(slot => slot.key);
+        }
+
+        function open(keyboard = false) {
+            close();
+            now = new Date();
+            keyboardInput = keyboard;
+            missedKeys = controller.entries.filter(entry => entry.missed && !entry.transient).map(entry => entry.key);
+            initialKeys = controller.entries.map(entry => entry.key);
+            entranceAmount = animationsEnabled ? 0 : 1;
+            shown = true;
+            refresh();
+            focusedKey = slots[0]?.key ?? null;
+        }
+        function close() {
+            cancelFocusReturn();
+            thaw.stop();
+            shown = false;
+            mapped = false;
+            confirming = false;
+            scroll.stop();
+            for (const slot of slots) {
+                if (slot.card) {
+                    slot.card.closeDropdown();
+                    slot.card.destroy();
+                }
+            }
+            slots = [];
+            list.contentY = list.originY;
+            focusedKey = null;
+            missedKeys = [];
+            initialKeys = [];
+            failedImages = [];
+            focus = false;
+            entrance.stop();
+            entranceAmount = 1;
+        }
+        function frameSubmitted(visible) {
+            if (!shown || !visible || mapped)
+                return;
+            mapped = true;
+            controller.listMapped();
+            focusEntry(focusedKey, keyboardInput);
+            if (animationsEnabled) {
+                entranceAmount = 0;
+                entrance.start();
+            }
+        }
+        function entry(key) {
+            return controller.entries.find(value => value.key === key);
+        }
+        function refresh() {
+            if (!shown || refreshing)
+                return;
+            const focusTarget = view.Window.window?.activeFocusItem;
+            const focusCard = focusedCard;
+            refreshing = true;
+            const old = slots.slice();
+            const anchor = old.find(slot => slot.y + slot.height > list.contentY - list.originY);
+            const anchorOffset = anchor ? anchor.y - (list.contentY - list.originY) : 0;
+            const away = list.contentY > list.originY + 0.5;
+            let next = old.slice();
+            for (const slot of next) {
+                const value = entry(slot.key);
+                if (!value && slot.card) {
+                    slot.card.closeDropdown();
+                    slot.card.visible = false;
+                    slot.card.destroy();
+                    slot.card = null;
+                } else if (value && slot.card) {
+                    slot.card.entry = cardValue(value);
+                    if (!frozen)
+                        slot.height = slot.card.naturalHeight;
+                }
+            }
+            if (!frozen) {
+                next = next.filter(slot => slot.card);
+                for (const value of controller.entries) {
+                    if (!next.some(slot => slot.key === value.key)) {
+                        const card = cards.createObject(list.contentItem, {
+                            entry: cardValue(value),
+                            listOwner: view,
+                            entering: animationsEnabled && !value.wasDrawn
+                        }) as NotificationCard;
+                        if (!card) {
+                            console.error("harmony-panel notifications: list card creation failed", value.key);
+                            continue;
+                        }
+                        next.push({
+                            key: value.key,
+                            card: card,
+                            height: card.naturalHeight,
+                            y: 0
+                        });
+                    }
+                }
+                next.sort((a, b) => entry(b.key).received - entry(a.key).received || Number(b.key) - Number(a.key));
+                let y = 0;
+                for (const slot of next) {
+                    slot.y = y;
+                    slot.card.y = y;
+                    slot.card.heldHeight = slot.height;
+                    y += slot.height + 8 * s;
+                }
+            }
+            const previousIndex = old.findIndex(slot => slot.key === focusedKey);
+            slots = next;
+            list.forceLayout();
+            if (away && anchor && next.some(slot => slot.key === anchor.key))
+                list.contentY = list.originY + next.find(slot => slot.key === anchor.key).y - anchorOffset;
+            else
+                list.contentY = Math.max(list.originY, Math.min(list.contentY, list.originY + Math.max(0, list.contentHeight - list.height)));
+            if (!next.some(slot => slot.key === focusedKey && slot.card)) {
+                const live = next.filter(slot => slot.card);
+                focusedKey = live[Math.max(0, Math.min(previousIndex, live.length - 1))]?.key ?? null;
+                if (mapped && !confirming)
+                    focusEntry(focusedKey, keyboardInput);
+            }
+            // Waiting for a layout freeze is not DND/fullscreen suppression.
+            if (mapped) {
+                for (const value of controller.entries) {
+                    if (!initialKeys.includes(value.key))
+                        value.missed = false;
+                }
+                controller.drawnIds = confirming ? [] : next.filter(slot => slot.card).map(slot => slot.key);
+                if (next.some(slot => !old.some(previous => previous.key === slot.key)) && animationsEnabled && !entrance.running) {
+                    entranceAmount = 0;
+                    entrance.start();
+                }
+            }
+            refreshing = false;
+            // ListView's sizing delegates are not keyboard stops. Rebuilding its
+            // model must not replace the focus of a surviving card or command.
+            if (mapped && shown && !confirming && focusCard && focusedKey === focusCard.entry.key && slots.some(slot => slot.card === focusCard) && !focusCard.menuOpen && ownsFocus(focusCard, focusTarget) && focusTarget.visible && focusTarget.enabled && view.Window.window?.activeFocusItem === list.currentItem)
+                focusTarget.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        }
+        function ownsFocus(card, item) {
+            for (let candidate = item; candidate; candidate = candidate.parent) {
+                if (candidate === card)
+                    return true;
+            }
+            return false;
+        }
+        function cancelFocusReturn() {
+            focusRevision++;
+            pendingFocusReturn = null;
+            focusReturn.stop();
+        }
+        function requestFocusReturn(card) {
+            if (!shown || !mapped)
+                return;
+            pendingFocusReturn = {
+                key: card.entry.key,
+                card: card,
+                revision: focusRevision
+            };
+            focusReturn.restart();
+        }
+        function canReturnFocus(request) {
+            if (!request || !request.card || pendingFocusReturn !== request || request.revision !== focusRevision || !shown || !mapped || confirming || focusedKey !== request.key || !entry(request.key) || !slots.some(slot => slot.card === request.card) || request.card.menuOpen)
+                return false;
+            const focused = view.Window.window?.activeFocusItem;
+            return focused === request.card || focused === request.card.overflowControl || focused === list.currentItem;
+        }
+        function returnEntryFocus() {
+            const request = pendingFocusReturn;
+            if (canReturnFocus(request)) {
+                // Both shared popup close handlers have returned. Finish any
+                // queued thaw before restoring the originating entry once.
+                thaw.stop();
+                refresh();
+                if (canReturnFocus(request)) {
+                    focusEntry(request.key);
+                    return;
+                }
+            }
+            cancelFocusReturn();
+        }
+        function cardValue(value) {
+            // A paint copy never retains native action objects; activation resolves fresh.
+            return Object.assign({}, value, {
+                members: value.members.length ? [true] : [],
+                actions: value.members.length ? value.actions : [],
+                hints: value.members.length ? value.hints : {},
+                image: !failedImages.includes(value.image) && (value.members.length || String(value.image || "").startsWith("file:")) ? value.image : ""
+            });
+        }
+        function focusEntry(key, keyboard = true) {
+            cancelFocusReturn();
+            keyboardInput = keyboard;
+            focusedKey = key;
+            const card = slots.find(slot => slot.key === key)?.card;
+            if (!card) {
+                empty.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
+                return;
+            }
+            scroll.stop();
+            card.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
+            const inset = fade.revealInset;
+            const start = list.contentY - list.originY;
+            if (card.y < start + inset)
+                list.contentY = list.originY + Math.max(0, card.y - inset);
+            else if (card.y + card.height > start + list.height - inset)
+                list.contentY = list.originY + Math.min(Math.max(0, list.contentHeight - list.height), card.y + card.height - list.height + inset);
+        }
+        function dismiss(key) {
+            controller.dismissEntry(entry(key), true);
+            refresh();
+        }
+        function invoke(key, identifier = "default") {
+            const value = entry(key);
+            if (!value)
+                return;
+            if (identifier === "default" && !(value.members.length && value.actions.some(action => action.identifier === "default"))) {
+                dismiss(key);
+                return;
+            }
+            if (controller.invokeEntry(value, identifier) && identifier === "default")
+                closeRequested();
+        }
+        function beginClear() {
+            keptHeight = normalHeight;
+            const oldTrigger = clearTrigger.mapToItem(view, 0, 0);
+            for (const slot of slots)
+                slot.card?.closeDropdown();
+            scroll.stop();
+            confirming = true;
+            // Reserve the possible two-line live consequence before taking input.
+            confirmationPairY = Math.max(confirmation.naturalHeight, 44 * s + 2 * confirmationMetrics.height + 8 * s);
+            const verb = confirm.mapToItem(view, 0, 0);
+            if (verb.x < oldTrigger.x + clearTrigger.width && verb.x + confirm.width > oldTrigger.x && verb.y < oldTrigger.y + clearTrigger.height && verb.y + confirm.height > oldTrigger.y)
+                confirmationPairY = oldTrigger.y + clearTrigger.height + 8 * s;
+            cancel.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        }
+        function cancelClear() {
+            confirming = false;
+            clearTrigger.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        }
+        function clearAll() {
+            for (const value of controller.entries.slice())
+                controller.dismissEntry(value, true);
+            confirming = false;
+            refresh();
+            focusEntry(null);
+        }
+        function commands() {
+            if (!focusedCard || focusedCard.readOnly)
+                return [];
+            return focusedCard.actionRow.children.filter(item => item.visible && item.enabled && (item.objectName === "notificationAction" || item.objectName === "notificationOverflow"));
+        }
+        function tab(backwards) {
+            const stops = [focusedCard || empty].concat(commands(), slots.some(slot => slot.card) ? [clearTrigger] : []);
+            const index = stops.findIndex(item => item.activeFocus);
+            stops[(index + (backwards ? -1 : 1) + stops.length) % stops.length].forceActiveFocus(Qt.TabFocusReason);
+        }
+        function handleKey(event) {
+            cancelFocusReturn();
+            keyboardInput = true;
+            event.accepted = true;
+            if (event.key === Qt.Key_Escape) {
+                if (menuSurface) {
+                    focusedCard?.closeDropdown();
+                } else if (confirming)
+                    cancelClear();
+                else
+                    closeRequested();
+                return;
+            }
+            if (confirming) {
+                if ([Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key))
+                    (cancel.activeFocus ? confirm : cancel).forceActiveFocus(Qt.TabFocusReason);
+                else
+                    event.accepted = false;
+                return;
+            }
+            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                tab(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier));
+                return;
+            }
+            if (!focusedCard?.activeFocus) {
+                event.accepted = false;
+                return;
+            }
+            const live = slots.filter(slot => slot.card);
+            let index = live.findIndex(slot => slot.key === focusedKey);
+            if (event.key === Qt.Key_Up)
+                index--;
+            else if (event.key === Qt.Key_Down)
+                index++;
+            else if (event.key === Qt.Key_Home)
+                index = 0;
+            else if (event.key === Qt.Key_End)
+                index = live.length - 1;
+            else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                const direction = event.key === Qt.Key_PageUp ? -1 : 1;
+                const destination = focusedCard.y + direction * list.height;
+                while (index + direction >= 0 && index + direction < live.length && (direction > 0 ? live[index].y < destination : live[index].y > destination))
+                    index += direction;
+            } else if ([Qt.Key_Delete, Qt.Key_Backspace].includes(event.key)) {
+                if (!event.isAutoRepeat)
+                    dismiss(focusedKey);
+                return;
+            } else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+                if (!event.isAutoRepeat)
+                    invoke(focusedKey);
+                return;
+            } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                if (!event.isAutoRepeat && focusedCard.actions.length > 2 && !focusedCard.readOnly) {
+                    focusedCard.menuFromEntry = true;
+                    focusedCard.overflowControl.keyboardOpen = true;
+                    focusedCard.overflowControl.clicked();
+                }
+                return;
+            } else {
+                event.accepted = false;
+                return;
+            }
+            focusEntry(live[Math.max(0, Math.min(live.length - 1, index))]?.key ?? null);
+        }
+        Keys.priority: Keys.BeforeItem
+        Keys.onPressed: event => handleKey(event)
+        PointHandler {
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onActiveChanged: if (active) {
+                view.cancelFocusReturn();
+                view.keyboardInput = false;
+            }
+        }
+        Instantiator {
+            model: view.commands().concat([clearTrigger, cancel, confirm])
+            delegate: QtObject {
+                required property Item modelData
+                Component.onCompleted: modelData.Keys.forwardTo = [view]
+            }
+        }
+        Connections {
+            target: view.controller
+            function onEntriesChanged() {
+                view.refresh();
+            }
+        }
+        Timer {
+            id: thaw
+            objectName: "notificationListThaw"
+            interval: 0
+            onTriggered: view.refresh()
+        }
+        Timer {
+            id: focusReturn
+            objectName: "notificationListFocusReturn"
+            interval: 0
+            onTriggered: view.returnEntryFocus()
+        }
+        NumberAnimation {
+            id: entrance
+            target: view
+            property: "entranceAmount"
+            to: 1
+            duration: Style.popupMotionDuration
+            easing.type: Easing.OutCubic
+            onFinished: {
+                for (const slot of view.slots) {
+                    if (slot.card)
+                        slot.card.entering = false;
+                }
+            }
+        }
+        onAnimationsEnabledChanged: if (!animationsEnabled) {
+            entrance.stop();
+            entranceAmount = 1;
+        }
+        Item {
+            id: inputRegion
+            width: view.width
+            height: view.confirming ? Math.max(view.keptHeight, confirmation.height) : view.normalHeight
+            MouseArea {
+                anchors.fill: parent
+                // The vacated entries/footer cannot click through a confirmation.
+                enabled: view.confirming
+            }
+        }
+        Item {
+            id: viewport
+            readonly property real sizeBoost: view.s
+            width: view.width
+            height: list.height
+            visible: !view.confirming && view.slots.length > 0
+            opacity: replacement.amount
+            ListView {
+                id: list
+                model: view.slots
+                spacing: 8 * view.s
+                delegate: Item {
+                    required property var modelData
+                    width: list.width
+                    height: modelData.height
+                }
+                width: parent.width
+                height: Math.max(0, Math.min(view.entriesHeight, view.height - listFooter.height - 8 * view.s))
+                contentHeight: Math.max(0, view.entriesHeight)
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: view.shown && !view.confirming
+                PopupEdgeFade {
+                    id: fade
+                    view: list
+                    fadeSize: Style.scrollEdgeFadeSize * viewport.sizeBoost
+                }
+                Controls.ScrollBar.vertical: PopupScrollIndicator {
+                    view: list
+                    x: list.width + (Style.panelEdgeInset - width) / 2
+                    y: list.y
+                    height: list.height
+                }
+                TouchpadScrollController {
+                    id: scroll
+                    flickable: list
+                    wheelStep: 48
+                }
+            }
+        }
+        NotificationCard {
+            id: listFooter
+            objectName: "notificationListFooter"
+            sizeBoost: view.s
+            y: list.height + 8 * view.s
+            visible: !view.confirming && view.slots.some(slot => slot.card)
+            interactive: false
+            opacity: view.entranceAmount * replacement.amount
+            entry: ({
+                    summary: "",
+                    members: [],
+                    actions: [],
+                    appIcon: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>')
+                })
+            PopupCommand {
+                id: clearTrigger
+                objectName: "notificationClearTrigger"
+                x: listFooter.width - width - listFooter.readingRight
+                y: 4.4 * view.s
+                text: qsTr("Clear all")
+                flat: true
+                tier: "quiet"
+                height: 35.2 * view.s
+                font.pixelSize: 14 * view.s
+                animationsEnabled: view.animationsEnabled
+                onClicked: view.beginClear()
+            }
+        }
+        NotificationCard {
+            id: empty
+            objectName: "notificationListEmpty"
+            visible: !view.confirming && !view.slots.some(slot => slot.card)
+            sizeBoost: view.s
+            interactive: false
+            opacity: view.entranceAmount * replacement.amount
+            trailingLaneWidth: 0
+            entry: ({
+                    summary: qsTr("No notifications"),
+                    members: [],
+                    actions: [],
+                    appIcon: view.bellArtwork
+                })
+        }
+        ContentEntrance {
+            id: replacement
+            animationsEnabled: view.animationsEnabled
+            active: view.shown
+        }
+        FontMetrics {
+            id: confirmationMetrics
+            font.family: Style.fontFamily
+            font.pixelSize: 14 * view.s
+        }
+        NotificationCard {
+            id: confirmation
+            objectName: "notificationListConfirmation"
+            visible: view.confirming
+            sizeBoost: view.s
+            interactive: false
+            opacity: replacement.amount
+            trailingLaneWidth: 0
+            height: Math.max(naturalHeight + 40 * view.s, pair.y + pair.height + 4.4 * view.s)
+            entry: ({
+                    summary: qsTr("Clear all notifications?"),
+                    body: view.controller?.entries.some(value => value.members.length) ? qsTr("Also dismisses %1 that are still active.").arg(view.controller.entries.filter(value => value.members.length).length) : "",
+                    members: [],
+                    actions: [],
+                    appIcon: view.bellArtwork
+                })
+            Row {
+                id: pair
+                x: confirmation.readingLeft
+                y: view.confirmationPairY
+                spacing: 8 * view.s
+                PopupCommand {
+                    id: cancel
+                    objectName: "notificationClearCancel"
+                    text: qsTr("Cancel")
+                    flat: true
+                    tier: "quiet"
+                    height: 35.2 * view.s
+                    font.pixelSize: 14 * view.s
+                    animationsEnabled: view.animationsEnabled
+                    onClicked: view.cancelClear()
+                }
+                PopupCommand {
+                    id: confirm
+                    objectName: "notificationClearConfirm"
+                    text: qsTr("Clear all")
+                    tier: "direct"
+                    height: 35.2 * view.s
+                    font.pixelSize: 14 * view.s
+                    animationsEnabled: view.animationsEnabled
+                    onClicked: view.clearAll()
+                }
+            }
+        }
+        Component {
+            id: cards
+            ListedCard {}
+        }
+    }
+
+    component ListedCard: NotificationCard {
+        id: card
+        property Content listOwner: null
+        property bool entering: false
+        property bool menuFromEntry: false
+        readonly property bool selected: listOwner?.focusedKey === entry.key
+        readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
+        readonly property bool keyboardFocused: selected && focusWithin && listOwner.keyboardInput
+        readonly property bool dismissedVisible: hovered || focusWithin
+        readonly property real dismissAmount: focusWithin ? 1 : pointerMotion.hoverAmount
+        readonly property string timeLabel: Rules.receivedTime(new Date(entry.received), listOwner?.now || new Date())
+        readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
+        sizeBoost: listOwner?.s || 1
+        animationsEnabled: listOwner?.animationsEnabled !== false
+        popupHost: listOwner?.popupHost || card
+        resolveIcon: listOwner?.resolveIcon || (name => name)
+        frozen: listOwner?.frozen || false
+        showDismiss: dismissedVisible || dismissAmount > 0
+        trailingLaneWidth: Math.max(35.2 * sizeBoost, reservedTimeWidth)
+        opacity: entering && listOwner ? listOwner.entranceAmount : 1
+        Accessible.name: [entry.appName || "", summary].filter(Boolean).join(". ")
+        Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", hasDefault ? "Enter to open" : "Enter to dismiss"].filter(Boolean).join(". ")
+        onDismissed: listOwner.dismiss(entry.key)
+        onInvoked: identifier => listOwner.invoke(entry.key, identifier)
+        onNaturalHeightChanged: if (listOwner && !listOwner.refreshing)
+            listOwner.refresh()
+        onActiveFocusChanged: if (activeFocus && listOwner)
+            listOwner.focusedKey = entry.key
+        Keys.forwardTo: listOwner ? [listOwner] : []
+        onMenuOpenChanged: if (!menuOpen && menuFromEntry) {
+            menuFromEntry = false;
+            listOwner?.requestFocusReturn(card);
+        }
+        PointerMotion {
+            id: pointerMotion
+            hovered: card.hovered
+            animationsEnabled: card.animationsEnabled
+        }
+        Binding {
+            target: card.dismissControl
+            property: "opacity"
+            value: card.dismissAmount
+        }
+        PopupFocusRing {
+            parent: card.paintedItem
+            targetRadius: 22 * card.sizeBoost
+            inset: true
+            active: card.keyboardFocused
+        }
+        Rectangle {
+            parent: card.paintedItem
+            x: (13.2 + 24.2) * card.sizeBoost - width / 2
+            y: 9.9 * card.sizeBoost - height / 2
+            width: 5 * card.sizeBoost
+            height: width
+            radius: width / 2
+            color: PopupStyle.attention
+            visible: card.listOwner?.missedKeys.includes(card.entry.key) || false
+        }
+        TextMetrics {
+            id: timeMetrics
+            font.family: Style.fontFamily
+            font.pixelSize: 14 * card.sizeBoost
+            text: card.timeLabel
+        }
+        FontMetrics {
+            id: laneMetrics
+            font: timeMetrics.font
+        }
+        trailingComponent: Text {
+            text: card.timeLabel
+            horizontalAlignment: Text.AlignRight
+            width: card.trailingLaneWidth
+            color: Style.secondary
+            font: timeMetrics.font
+            opacity: 1 - card.dismissAmount
+        }
+        Image {
+            visible: false
+            source: card.readOnly ? card.entry.image || "" : ""
+            onStatusChanged: if (status === Image.Error && card.readOnly) {
+                card.listOwner.failedImages = card.listOwner.failedImages.concat([card.entry.image]);
+                card.entry = Object.assign({}, card.entry, {
+                    image: ""
+                });
+            }
+        }
+    }
+}

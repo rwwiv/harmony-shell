@@ -20,6 +20,12 @@ Item {
     property real releaseVelocity: 0
     property bool wheelSwiping: false
     property bool snapshotPaint: false
+    property real trailingLaneWidth: 35.2 * sizeBoost
+    property bool showDismiss: untilDismissed || freezeZone
+    property Component trailingComponent: null
+    readonly property alias actionRow: actionRow
+    readonly property alias overflowControl: overflow
+    readonly property alias dismissControl: dismissButton
     property real wheelLastTime: 0
     property double lastMotionTime: 0
     readonly property bool pressing: pressPoint.active || drag.active || wheelSwiping
@@ -194,7 +200,7 @@ Item {
             objectName: "notificationSummary"
             x: root.readingLeft
             y: (44 * root.sizeBoost - height) / 2
-            width: root.width - x - root.readingRight - 35.2 * root.sizeBoost - repeatLabel.width
+            width: root.width - x - root.readingRight - root.trailingLaneWidth - repeatLabel.width
             text: root.summary
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -281,6 +287,7 @@ Item {
                 }
             }
             Row {
+                id: actionRow
                 visible: root.actions.length > 0 && !root.readOnly
                 spacing: 4 * root.sizeBoost
                 Repeater {
@@ -392,7 +399,7 @@ Item {
             y: 4.4 * root.sizeBoost
             width: 35.2 * root.sizeBoost
             height: width
-            visible: root.untilDismissed || root.freezeZone
+            visible: root.showDismiss
             enabled: root.interactive
             name: qsTr("Dismiss notification")
             glyph: "×"
@@ -406,6 +413,12 @@ Item {
             id: dismissMetrics
             font: dismissButton.font
             text: dismissButton.glyph
+        }
+        Loader {
+            x: root.width - root.readingRight - width
+            y: (44 * root.sizeBoost - height) / 2
+            width: root.trailingLaneWidth
+            sourceComponent: root.trailingComponent
         }
         PopupTooltip {
             objectName: "notificationTextTooltip"

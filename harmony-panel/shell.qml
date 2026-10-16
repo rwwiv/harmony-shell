@@ -29,6 +29,7 @@ Scope {
     readonly property alias vpnState: vpnState
     readonly property var dndState: dndLoader.item
     readonly property var notificationState: notificationsLoader.item
+    readonly property alias notificationList: notificationList
     property var notificationScreen: null
     readonly property bool notificationCaptureActive: captureHost.launchPending || captureService.busy
     readonly property var notificationSurfaces: [sessionHost, reminderSurface, captureHost]
@@ -208,6 +209,7 @@ Scope {
                 NotificationRouting {
                     controller: notifications
                     dndState: root.dndState
+                    historySurface: notificationList
                 }
             }
         }
@@ -232,6 +234,11 @@ Scope {
     }
     PopupCoordinator {
         id: popovers
+    }
+    NotificationListSurface {
+        id: notificationList
+        services: root
+        coordinator: popovers
     }
     SessionState {
         id: sessionState

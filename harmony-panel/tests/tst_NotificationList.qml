@@ -1,0 +1,442 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtTest
+import ".." as Panel
+
+Item {
+    id: fixture
+    width: 800
+    height: 700
+    Component {
+        id: controllerFactory
+        QtObject {
+            property var entries: []
+            property var drawnIds: []
+            property int mappedCount: 0
+            property var invocations: []
+            property var dismissed: []
+            readonly property int unseen: entries.filter(value => value.missed).length
+            function listMapped() {
+                mappedCount++;
+                for (const value of entries) {
+                    value.wasDrawn = true;
+                    value.missed = false;
+                }
+                entries = entries.slice();
+            }
+            function dismissEntry(value, fromList) {
+                if (!value || !fromList)
+                    return false;
+                dismissed = dismissed.concat([value.key]);
+                entries = entries.filter(candidate => candidate !== value);
+                return true;
+            }
+            function invokeEntry(value, identifier) {
+                if (!value || !value.members.length || !value.actions.some(action => action.identifier === identifier))
+                    return false;
+                invocations = invocations.concat([{key: value.key, identifier: identifier}]);
+                if (!value.resident)
+                    entries = entries.filter(candidate => candidate !== value);
+                return true;
+            }
+        }
+    }
+    Component {
+        id: coordinatorFactory
+        Panel.PopupCoordinator {}
+    }
+    TestCase {
+        id: test
+        name: "NotificationList"
+        when: windowShown
+        property var controller
+        property var content
+        property string contentSource
+        SignalSpy {
+            id: closes
+            target: test.content || null
+            signalName: "closeRequested"
+        }
+        function initTestCase() {
+            // Instantiate the actual service-free inline types, not the class C host.
+            const request = new XMLHttpRequest();
+            request.open("GET", Qt.resolvedUrl("../NotificationListSurface.qml"), false);
+            request.send();
+            const source = request.responseText;
+            const start = source.indexOf("    component Content: FocusScope {");
+            verify(start > 0);
+            contentSource = 'pragma ComponentBehavior: Bound\nimport QtQuick\nimport QtQuick.Controls.Basic as Controls\nimport ".."\nimport "../components"\nimport "../components/PanelStyle.js" as Style\nimport "../Notifications.js" as Rules\nItem { property alias content: content\n' + source.slice(start, source.lastIndexOf("}")) + '\nContent { id: content; x: 100; y: 40; height: 320; animationsEnabled: false; controller: parent.controller }\nproperty var controller: null\n}';
+        }
+        function value(key, live = false) {
+            return {key: key, received: new Date(2026, 9, 16, 12, key).getTime(), summary: "Message " + key, body: "", members: live ? [true] : [], actions: [], hints: {}, image: "", count: 1, missed: false, urgency: 1, expireTimeout: 5000};
+        }
+        function init() {
+            controller = createTemporaryObject(controllerFactory, fixture);
+            const wrapper = createTemporaryQmlObject(contentSource, fixture, Qt.resolvedUrl("NotificationListFixture.qml").toString());
+            wrapper.controller = controller;
+            wrapper.width = fixture.width;
+            wrapper.height = fixture.height;
+            content = wrapper.content;
+            verify(content);
+            closes.clear();
+        }
+        function cleanup() {
+            content.close();
+        }
+        function populate(count) {
+            controller.entries = Array.from({length: count}, (_, index) => value(count - index));
+            content.open(true);
+            content.frameSubmitted(true);
+            content.forceActiveFocus();
+            content.focusEntry(controller.entries[0]?.key ?? null);
+        }
+        function press(key, modifiers = Qt.NoModifier, repeat = false) {
+            const event = {key: key, modifiers: modifiers, isAutoRepeat: repeat, accepted: false};
+            content.handleKey(event);
+            return event;
+        }
+        function averageAlpha(image, x, y) {
+            let alpha = 0;
+            for (let dy = 0; dy < 2; dy++) {
+                for (let dx = 0; dx < 2; dx++)
+                    alpha += image.alpha(x + dx, y + dy);
+            }
+            return alpha / 4;
+        }
+        function openGestureMenu(arrival = false, key = Qt.Key_Menu, modifiers = Qt.NoModifier) {
+            const entry = value(1, true);
+            entry.actions = ["default", "one", "two", "three"].map(identifier => ({identifier: identifier, text: identifier}));
+            controller.entries = [entry];
+            content.open(true);
+            content.frameSubmitted(true);
+            const card = content.focusedCard;
+            keyClick(key, modifiers);
+            verify(card.menuOpen);
+            if (arrival)
+                controller.entries = [value(2)].concat(controller.entries);
+            return card;
+        }
+        function closeGestureMenuSynchronously(arrival = false) {
+            const card = openGestureMenu(arrival);
+            card.closeDropdown();
+            verify(!card.menuOpen);
+            verify(content.pendingFocusReturn !== null);
+            return card;
+        }
+        function test_first_frame_clears_missed_but_request_and_cancelled_mapping_do_not() {
+            const entry = value(1);
+            entry.missed = true;
+            controller.entries = [entry];
+            content.open(true);
+            compare(controller.unseen, 1);
+            content.frameSubmitted(false);
+            compare(controller.mappedCount, 0);
+            content.close();
+            content.frameSubmitted(true);
+            compare(controller.unseen, 1);
+            content.open(true);
+            content.frameSubmitted(true);
+            compare(controller.unseen, 0);
+            compare(controller.mappedCount, 1);
+            compare(content.missedKeys, [1]);
+            content.frameSubmitted(true);
+            compare(controller.mappedCount, 1);
+            content.close();
+            compare(content.missedKeys, []);
+            compare(content.listView.contentY, content.listView.originY);
+        }
+        function test_keyboard_no_wrap_home_end_page_and_identity() {
+            populate(30);
+            press(Qt.Key_Up);
+            compare(content.focusedKey, 30);
+            press(Qt.Key_Down);
+            compare(content.focusedKey, 29);
+            press(Qt.Key_PageDown);
+            verify(content.focusedKey < 29);
+            press(Qt.Key_PageUp);
+            verify(content.focusedKey >= 29);
+            press(Qt.Key_End);
+            compare(content.focusedKey, 1);
+            press(Qt.Key_Down);
+            compare(content.focusedKey, 1);
+            press(Qt.Key_Home);
+            compare(content.focusedKey, 30);
+            controller.entries = [value(31)].concat(controller.entries);
+            compare(content.focusedKey, 30);
+        }
+        function test_delete_ignores_autorepeat_and_readonly_enter_dismisses() {
+            populate(3);
+            press(Qt.Key_Delete, Qt.NoModifier, true);
+            compare(controller.entries.length, 3);
+            press(Qt.Key_Delete);
+            compare(controller.entries.length, 2);
+            compare(content.focusedKey, 2);
+            press(Qt.Key_Return);
+            compare(controller.entries.length, 1);
+            compare(controller.invocations, []);
+        }
+        function test_clear_confirmation_clearance_keeps_region_cancel_and_includes_live() {
+            controller.entries = [value(1, true)];
+            content.open(true);
+            content.frameSubmitted(true);
+            const trigger = content.footerCommand;
+            const rect = trigger.mapToItem(content, 0, 0);
+            const region = content.inputRegion.height;
+            content.beginClear();
+            verify(content.cancelCommand.activeFocus);
+            compare(content.inputRegion.height >= region, true);
+            const verb = content.confirmCommand;
+            const at = verb.mapToItem(content, 0, 0);
+            verify(at.x + verb.width <= rect.x || at.x >= rect.x + trigger.width || at.y + verb.height <= rect.y || at.y >= rect.y + trigger.height, "confirming verb overlaps old footer trigger");
+            press(Qt.Key_Escape);
+            verify(!content.confirming);
+            verify(trigger.activeFocus);
+            compare(controller.entries.length, 1);
+            content.beginClear();
+            content.clearAll();
+            compare(controller.entries.length, 0);
+            compare(controller.dismissed, [1]);
+            verify(content.shown);
+            verify(findChild(content, "notificationListEmpty").visible);
+            verify(!trigger.parent.visible);
+        }
+        function test_thirty_entries_fade_boundaries_and_click_under_top_ramp() {
+            populate(30);
+            verify(!content.edgeFade.fadeTop);
+            verify(content.edgeFade.fadeBottom);
+            verify(waitForRendering(content));
+            const atStart = grabImage(content);
+            verify(averageAlpha(atStart, 150, 8) > 0);
+            compare(averageAlpha(atStart, 150, 8), averageAlpha(atStart, 150, 60));
+            content.listView.contentY = 130;
+            verify(content.edgeFade.fadeTop);
+            verify(content.edgeFade.fadeBottom);
+            content.listView.contentY = content.listView.contentHeight - content.listView.height;
+            verify(content.edgeFade.fadeTop);
+            verify(!content.edgeFade.fadeBottom);
+            compare(content.slots[29].card.y + content.slots[29].card.height, content.listView.contentHeight);
+            verify(waitForRendering(content));
+            const atEnd = grabImage(content);
+            const lastBottom = Math.round(content.listView.height);
+            verify(averageAlpha(atEnd, 150, lastBottom - 8) > 0);
+            compare(averageAlpha(atEnd, 150, lastBottom - 8), averageAlpha(atEnd, 150, lastBottom - 60));
+            content.listView.contentY = 52;
+            const card = content.slots[1].card;
+            card.forceActiveFocus();
+            const dismiss = card.dismissControl;
+            verify(dismiss.visible);
+            // Put the target's centre in the top alpha ramp. Input is not masked by alpha.
+            content.listView.contentY = card.y + dismiss.y + dismiss.height / 2 - 8;
+            verify(waitForRendering(content));
+            const old = controller.entries.length;
+            mouseClick(dismiss, dismiss.width / 2, dismiss.height / 2);
+            compare(controller.entries.length, old - 1);
+        }
+        function test_scroll_anchor_arrival_and_wheel_step() {
+            populate(30);
+            content.listView.contentY = 130;
+            const anchor = content.slots.find(slot => slot.y + slot.height > 130);
+            const before = anchor.y - content.listView.contentY;
+            controller.entries = [value(31)].concat(controller.entries);
+            const after = content.slots.find(slot => slot.key === anchor.key);
+            compare(after.y - content.listView.contentY, before);
+            const position = content.listView.contentY;
+            content.scroll.stepWheel(-48);
+            compare(content.listView.contentY, position + 48);
+            content.scroll.move(17);
+            compare(content.listView.contentY, position + 31);
+        }
+        function test_time_lane_readonly_authority_and_absolute_labels() {
+            populate(1);
+            content.now = new Date(2026, 9, 16, 18, 0);
+            const card = content.slots[0].card;
+            compare(card.timeLabel, "12:01");
+            verify(card.readOnly);
+            verify(!card.hasDefault);
+            compare(card.actions, []);
+            verify(card.trailingLaneWidth >= 35.2);
+            verify(card.Accessible.description.includes("Enter to dismiss"));
+            content.now = new Date(2026, 9, 20, 18, 0);
+            compare(card.timeLabel, "Fri");
+            content.now = new Date(2026, 9, 25, 18, 0);
+            compare(card.timeLabel, "16 Oct");
+        }
+        function test_cards_only_pointer_freeze_gaps_margins_and_arrivals() {
+            populate(3);
+            verify(waitForRendering(content));
+            const first = content.slots[0].card;
+            mouseMove(first, 80, 20);
+            tryCompare(content, "frozen", true);
+            controller.entries = [value(4)].concat(controller.entries);
+            compare(content.slots.map(slot => slot.key), [3, 2, 1]);
+            // The gap is input region, but is not a freeze zone.
+            mouseMove(content, 80, 48);
+            tryCompare(content, "frozen", false);
+            tryCompare(content, "entriesHeight", 200);
+            compare(content.slots.map(slot => slot.key), [4, 3, 2, 1]);
+            mouseMove(content, -8, 20);
+            controller.entries = [value(5)].concat(controller.entries);
+            compare(content.slots[0].key, 5);
+            verify(!content.frozen);
+        }
+        function test_live_default_handoff_other_actions_menu_and_tab_cycle() {
+            const entry = value(1, true);
+            entry.actions = ["default", "one", "two", "three"].map(identifier => ({identifier: identifier, text: identifier}));
+            entry.resident = true;
+            controller.entries = [entry];
+            content.open(true);
+            content.frameSubmitted(true);
+            const card = content.focusedCard;
+            compare(content.commands().length, 2);
+            keyClick(Qt.Key_Tab);
+            verify(content.commands()[0].activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(card.overflowControl.activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(content.footerCommand.activeFocus);
+            keyClick(Qt.Key_Tab);
+            verify(card.activeFocus);
+            keyClick(Qt.Key_Menu);
+            verify(card.menuOpen);
+            verify(content.frozen);
+            controller.entries = [value(2)].concat(controller.entries);
+            compare(content.slots.map(slot => slot.key), [1]);
+            keyClick(Qt.Key_Escape);
+            verify(!card.menuOpen);
+            tryCompare(card, "activeFocus", true);
+            tryCompare(content, "entriesHeight", card.height + 44 + 8);
+            compare(content.focusedKey, 1);
+            content.invoke(1, "one");
+            compare(controller.invocations, [{key: 1, identifier: "one"}]);
+            compare(controller.entries.length, 2);
+            compare(closes.count, 0);
+            content.invoke(1);
+            compare(controller.invocations[1], {key: 1, identifier: "default"});
+            compare(closes.count, 1);
+        }
+        function test_real_key_delete_once_and_empty_focus() {
+            populate(1);
+            keyClick(Qt.Key_Delete);
+            compare(controller.entries.length, 0);
+            verify(findChild(content, "notificationListEmpty").activeFocus);
+        }
+        function test_menu_escape_without_arrival_returns_to_originating_entry_data() {
+            return [{tag: "Menu", key: Qt.Key_Menu, modifiers: Qt.NoModifier}, {tag: "ShiftF10", key: Qt.Key_F10, modifiers: Qt.ShiftModifier}];
+        }
+        function test_menu_escape_without_arrival_returns_to_originating_entry(row) {
+            const card = openGestureMenu(false, row.key, row.modifiers);
+            keyClick(Qt.Key_Escape);
+            verify(!card.menuOpen);
+            tryCompare(card, "activeFocus", true);
+            compare(content.Window.window.activeFocusItem, card);
+        }
+        function test_menu_return_cannot_steal_later_keyboard_navigation() {
+            closeGestureMenuSynchronously(true);
+            keyClick(Qt.Key_Tab);
+            verify(content.footerCommand.activeFocus);
+            compare(content.pendingFocusReturn, null);
+            wait(0);
+            verify(content.footerCommand.activeFocus);
+        }
+        function test_menu_return_cannot_steal_unrelated_focus() {
+            closeGestureMenuSynchronously(true);
+            fixture.forceActiveFocus();
+            verify(fixture.activeFocus);
+            wait(0);
+            verify(fixture.activeFocus);
+            compare(content.pendingFocusReturn, null);
+        }
+        function test_menu_return_cancels_when_entry_removed_before_callback() {
+            closeGestureMenuSynchronously(true);
+            controller.entries = controller.entries.filter(entry => entry.key !== 1);
+            const survivor = content.slots.find(slot => slot.key === 2).card;
+            verify(survivor.activeFocus);
+            wait(0);
+            verify(survivor.activeFocus);
+            compare(content.pendingFocusReturn, null);
+        }
+        function test_menu_return_cannot_survive_close_and_reopen() {
+            for (let opening = 0; opening < 3; opening++) {
+                closeGestureMenuSynchronously(true);
+                content.close();
+                compare(content.pendingFocusReturn, null);
+                compare(findChild(content, "notificationListFocusReturn").running, false);
+                compare(findChild(content, "notificationListThaw").running, false);
+                controller.entries = [value(10 + opening)];
+                content.open(true);
+                content.frameSubmitted(true);
+                content.footerCommand.forceActiveFocus(Qt.TabFocusReason);
+                wait(0);
+                verify(content.footerCommand.activeFocus);
+                compare(content.focusedKey, 10 + opening);
+                compare(content.pendingFocusReturn, null);
+            }
+        }
+        function test_arrivals_preserve_card_and_action_focus_not_sizing_delegates() {
+            const entry = value(1, true);
+            entry.actions = [{identifier: "one", text: "One"}];
+            controller.entries = [entry];
+            content.open(true);
+            content.frameSubmitted(true);
+            const card = content.focusedCard;
+            controller.entries = [value(2)].concat(controller.entries);
+            compare(content.Window.window.activeFocusItem, card);
+            keyClick(Qt.Key_Tab);
+            const action = content.commands()[0];
+            verify(action.activeFocus);
+            controller.entries = [value(3)].concat(controller.entries);
+            compare(content.Window.window.activeFocusItem, action);
+            compare(content.focusedKey, 1);
+        }
+        function test_first_arrival_slots_survive_coalescing_and_replacement() {
+            const first = value(1, true);
+            const second = value(2, true);
+            second.received = first.received;
+            controller.entries = [first, second];
+            content.open(true);
+            content.frameSubmitted(true);
+            compare(content.slots.map(slot => slot.key), [2, 1]);
+            const card = content.slots[1].card;
+            first.summary = "Replacement";
+            first.count = 3;
+            controller.entries = controller.entries.slice();
+            compare(content.slots[1].card, card);
+            compare(card.summary, "Replacement");
+            compare(card.entry.count, 3);
+        }
+        function test_snapshot_sanitization_cannot_retain_action_or_progress_authority() {
+            const stale = value(1);
+            stale.actions = [{identifier: "default", text: "Open"}];
+            stale.hints = {value: 80};
+            stale.image = "image://native-notification/stale";
+            controller.entries = [stale];
+            content.open(true);
+            content.frameSubmitted(true);
+            const card = content.slots[0].card;
+            compare(card.actions, []);
+            compare(card.entry.hints, {});
+            compare(card.entry.image, "");
+            verify(!card.hasDefault);
+            card.invoked("default");
+            compare(controller.invocations, []);
+            compare(controller.entries.length, 0);
+            compare(closes.count, 0);
+        }
+        function test_popup_open_closes_list_before_mapping_without_changing_default_policy() {
+            const coordinator = createTemporaryObject(coordinatorFactory, fixture);
+            const calls = [];
+            const popup = {opened: false};
+            popup.open = () => { popup.opened = true; calls.push("popup"); };
+            popup.close = () => { popup.opened = false; };
+            const host = {popup: popup, selectedControl: null};
+            coordinator.notificationList = {close: () => calls.push("list")};
+            coordinator.toggle(host, fixture, "audio");
+            compare(calls, ["list", "popup"]);
+            coordinator.toggle(host, fixture, "audio", true);
+            compare(calls, ["list", "popup"]);
+            coordinator.notificationList = null;
+            coordinator.toggle(host, fixture, "audio");
+            compare(calls, ["list", "popup", "popup"]);
+        }
+    }
+}

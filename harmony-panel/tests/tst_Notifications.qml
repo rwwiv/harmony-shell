@@ -88,4 +88,14 @@ TestCase {
         compare(Rules.safeBody('<b onclick="evil">x</b>'), 'x</b>');
         compare(Rules.plainBody('<b>&lt;x&gt;&amp;</b>'), '<x>&');
     }
+    function test_seen_entries_and_freeze_yields_never_become_missed() {
+        const ordinary = {appName: "Slack", urgency: 1, transient: false};
+        verify(Rules.missed(ordinary, false, Rules.held(ordinary, true, false)));
+        verify(Rules.missed(ordinary, false, Rules.held(ordinary, false, true)));
+        verify(!Rules.missed(ordinary, true, true));
+        verify(!Rules.missed(ordinary, false, false));
+        ordinary.transient = true;
+        verify(!Rules.missed(ordinary, false, true));
+        verify(!Rules.countsHold(ordinary, true, true, false, false, false));
+    }
 }

@@ -25,6 +25,11 @@ harmony-panel/tests/tst_NotificationCard.qml
     NotificationCard::test_pointer_press_catches_settle_and_stationary_release_has_no_stale_fling    # 216 ms
 harmony-panel/tests/tst_NotificationStack.qml
     NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
+harmony-panel/tests/tst_NotificationList.qml
+    NotificationList::test_clear_confirmation_clearance_keeps_region_cancel_and_includes_live    # 226 ms
+    NotificationList::test_keyboard_no_wrap_home_end_page_and_identity    # 357 ms
+    NotificationList::test_scroll_anchor_arrival_and_wheel_step    # 352 ms
+    NotificationList::test_thirty_entries_fade_boundaries_and_click_under_top_ramp    # 396 ms
 
 components/tests/tst_ChoiceDropdown.qml    # 2 of 10 tests slow, 1.3 s of 1.6 s
     ChoiceDropdown::test_directional_reveal_and_close_optout    # 435 ms

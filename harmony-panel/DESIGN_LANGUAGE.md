@@ -128,7 +128,7 @@ on the bar's glyphs (`pending: C5.13`).
 - *Counterexample:* Bluetooth's power governs the whole surface, so its switch
   and phrase stay in the header.
 
-### 2. Place by kind, then frequency `partial: C5.4`
+### 2. Place by kind, then frequency `native`
 
 - *Rule:*
   - Direct at rest: what the surface is opened to change, each subject's
@@ -244,7 +244,7 @@ on the bar's glyphs (`pending: C5.13`).
   left for the next bar pass; a connected Wi-Fi with no strength reading keeps
   the full ripple, and the popup's details say "Signal Unknown".
 
-### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.17b, C5.4`
+### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.17b`
 
 - *Rule:*
   - When an action needs confirming, confirm it at the scope of its
@@ -1510,7 +1510,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a notification opens without any command, by definition,
   yet a listed entry offers no actions once its live notification is gone.
 
-### O11. A summoned view of what members showed is a surface, not a member `pending: C5.4`
+### O11. A summoned view of what members showed is a surface, not a member `native`
 
 - *Rule:* when you summon a view that lists what members showed or show, it is a
   summoned surface: it takes the decision input contract, sits in its members'
