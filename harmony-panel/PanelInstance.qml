@@ -181,8 +181,10 @@ Scope {
             }
         }
         WlrLayershell.namespace: "harmony-panel"
-        // Feedback has its own Overlay; apps can always cover the bar.
-        WlrLayershell.layer: WlrLayer.Bottom
+        // Top avoids bottom-layer blur-cache invalidation during normal use.
+        // Hyprland 0.56.2 maps new Top surfaces above existing fullscreen windows.
+        // Bottom keeps fullscreen above the bar even after hide/show or reload.
+        WlrLayershell.layer: root.osdFullscreen ? WlrLayer.Bottom : WlrLayer.Top
         anchors {
             top: true
             left: true

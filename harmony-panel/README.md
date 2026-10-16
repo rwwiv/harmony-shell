@@ -14,9 +14,9 @@ A full-width, 38-logical-pixel-high bar appears directly below
 Waybar on every Quickshell screen, with no outer gap or horizontal frame padding.
 This temporary comparison layout reserves no desktop space. Normal
 exclusion respects Waybar's existing reservation without hardcoding its height;
-the Bottom layer sits below application windows. Fullscreen stacking remains
-compositor-dependent; no workspace-based
-visibility policy is applied. Each screen owns its bar,
+the Top layer sits above ordinary application windows. Fullscreen state switches
+the bar to Bottom so showing it cannot cover an existing fullscreen window;
+unknown fullscreen placement also uses Bottom. Each screen owns its bar,
 same-screen popup and focus grab; collectors and command runners
 are shared at the shell root. Only one popup group (root plus optional connectivity
 child) is open globally: switching
@@ -208,7 +208,10 @@ legacy routing. Rollback is `rm ~/.config/harmony-panel/native-osd`; the origina
 wrappers and Lua file are also saved under
 `~/.local/state/harmony-panel/osd-migration-20260930-2230/`.
 
-Bars stay permanently on Bottom with a fixed 38px native surface and input region.
+Bars use Top normally and Bottom during fullscreen, with a fixed 38px native
+surface and input region. Unlike Bottom, Top avoids invalidating Hyprland's
+background blur cache on every bar commit during normal desktop use. Bottom
+keeps remapped bars below existing fullscreen windows on Hyprland 0.56.2.
 Primary bars reserve 38px; comparison bars reserve nothing and do not admit native
 feedback. Clock, workspaces, indicators and popover placement use the same height.
 
@@ -289,7 +292,7 @@ compositor-atomic.
 
 `tests/test_osd_surface.py` renders the production bar contents in an offscreen
 Quickshell floating host with the OSD paint adapted into the same capture canvas,
-asserting fixed bar geometry, permanent Bottom, passive Overlay contracts,
+asserting fixed bar geometry, fullscreen-dependent layering, passive Overlay contracts,
 placement, immediate unmapping and the entire extension alpha field. It does not prove
 Wayland blur, fades or pointer routing. `tests/tst_OsdPresentation.qml` covers
 ownership, unmapping, stationary content and live palette changes. User verification

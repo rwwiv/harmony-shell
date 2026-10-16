@@ -26,6 +26,7 @@ Scope {
     property var fixtureDprs: FIXTURE_DPRS
     readonly property real fixtureDpr: fixtureDprs[step % fixtureDprs.length]
     property bool presentationVisible: barVisibility.shown
+    readonly property bool osdFullscreen: osdPresentation.fullscreen
     BAR_VISIBILITY
     property bool animationsEnabled: false
     property int osdHostCreations: 0
@@ -347,8 +348,8 @@ class OsdSurfaceTests(unittest.TestCase):
                 )
                 self.assertEqual(sample["attached"], primary and index in (1, 2, 7))
                 self.assertEqual(sample["standalone"], primary and index in (3, 4))
-                self.assertFalse(sample["top"])
-                self.assertTrue(sample["bottom"])
+                self.assertEqual(sample["bottom"], index == 3)
+                self.assertEqual(sample["top"], index != 3)
                 self.assertEqual(
                     sample["osdVisible"], primary and index in (1, 2, 3, 4, 7)
                 )
@@ -459,7 +460,7 @@ class OsdSurfaceTests(unittest.TestCase):
         self.assertIn("readonly property bool barVisible: presentationVisible", source)
         self.assertIn("OsdPlacement.fullscreen(", source)
         self.assertIn(
-            "WlrLayershell.layer: WlrLayer.Bottom",
+            "WlrLayershell.layer: root.osdFullscreen ? WlrLayer.Bottom : WlrLayer.Top",
             source,
         )
         self.assertNotIn("FullscreenState", (PANEL / "shell.qml").read_text())
