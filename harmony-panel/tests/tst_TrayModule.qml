@@ -225,4 +225,107 @@ TestCase {
             compare(cell.mapToItem(f, 0, 0), position);
         }
     }
+    Component {
+        id: attentionApp
+        QtObject {
+            property int status: 1
+            property string title: "Fixture"
+            property string tooltipTitle: "You have 5 notifications"
+            property string tooltipDescription: ""
+            property string icon: ""
+            property bool onlyMenu: false
+            property bool hasMenu: false
+        }
+    }
+    function test_attention_tracks_declared_status_even_while_open() {
+        const f = make();
+        const app = createTemporaryObject(attentionApp, suite);
+        const other = createTemporaryObject(attentionApp, suite, {
+            status: 2
+        });
+        f.button.items = [app];
+        const badge = findChild(f.button, "trayAttention");
+        const dot = findChild(badge, "attentionDot");
+        verify(!badge.active && !dot.visible, "Slack's Active unread tooltip is not declared attention");
+        compare(f.button.Accessible.description, "1 app");
+        app.status = 2;
+        verify(badge.active && dot.visible);
+        compare(f.button.Accessible.description, "1 app · 1 needs attention");
+        f.button.activate();
+        verify(f.popup.opened && dot.visible, "opening never clears an app's attention");
+        f.button.items = [app, other];
+        compare(f.button.Accessible.description, "2 apps · 2 need attention");
+        app.status = 1;
+        verify(dot.visible);
+        compare(f.button.Accessible.description, "2 apps · 1 needs attention");
+        other.status = 0;
+        verify(!dot.visible);
+        compare(f.button.Accessible.description, "2 apps");
+        other.status = 2;
+        verify(dot.visible);
+        f.button.items = [app];
+        verify(!dot.visible, "departed app no longer contributes attention");
+        f.button.items = [];
+        verify(!f.button.visible && !f.popup.opened && !badge.active);
+    }
+    function test_attention_ink_corner_preserves_layout_and_input_data() {
+        const rows = [];
+        for (const glyph of ["layers", "circle"])
+            for (const profile of ["ripple", "waybar", "material", "fontawesome", "tabler", "symbols", "heavy"])
+                rows.push({
+                    tag: glyph + "-" + profile,
+                    glyph,
+                    profile
+                });
+        return rows;
+    }
+    function test_attention_ink_corner_preserves_layout_and_input(data) {
+        Icons.IconStyle.heavy = data.profile === "heavy";
+        const f = make();
+        f.settings = {
+            appearance: {
+                trayGlyph: data.glyph,
+                trayBacking: "tile"
+            }
+        };
+        f.button.iconProfile = data.profile === "heavy" ? "ripple" : data.profile;
+        const badge = findChild(f.button, "trayAttention");
+        const dot = findChild(badge, "attentionDot");
+        const before = [f.button.x, f.button.y, f.button.width, f.button.height, f.button.layoutBounds, f.button.opticalBounds, f.button.iconCenterX, f.controls.x, f.controls.y];
+        const custom = findChild(f.button, "trayCustomIcon");
+        const position = custom.mapToItem(f, 0, 0);
+        f.button.items = [
+            {
+                status: 2
+            }
+        ];
+        compare([f.button.x, f.button.y, f.button.width, f.button.height, f.button.layoutBounds, f.button.opticalBounds, f.button.iconCenterX, f.controls.x, f.controls.y], before);
+        compare(custom.mapToItem(f, 0, 0), position);
+        compare(f.button.width, 38);
+        compare(f.button.height, 28);
+        const artSize = data.profile === "heavy" ? 22 : 16;
+        compare(f.button.layoutBounds, Qt.rect((38 - artSize) / 2, (28 - artSize) / 2, artSize, artSize));
+        compare(custom.mapToItem(f.button, 0, 0), Qt.point((38 - artSize) / 2, (28 - artSize) / 2));
+        compare(custom.width, artSize);
+        compare(custom.height, artSize);
+        const center = dot.mapToItem(badge, 2.5, 2.5);
+        const offset = data.profile === "heavy" ? 8 : 7;
+        compare(center.x, badge.width / 2 + offset);
+        compare(center.y, badge.height / 2 - offset);
+        compare(badge.inkBox, badge.opticalBounds);
+        compare(dot.width, 5);
+        compare(dot.height, 5);
+        compare(dot.color, Shared.PopupStyle.attention);
+        verify(findChild(badge, "attentionInk").layer.enabled);
+        verify(findChild(badge, "attentionHalo").layer.enabled);
+        verify(dot.visible && dot.Accessible.ignored);
+        const mapped = dot.mapToItem(f.button, 2.5, 2.5);
+        verify(f.button.contains(mapped));
+        verify(!f.button.contains(Qt.point(-1, mapped.y)));
+        verify(!f.button.contains(Qt.point(39, mapped.y)));
+        mouseClick(f.button, 1, 14);
+        verify(f.popup.opened, "original target's left edge remains live");
+        mouseClick(f.button, 37, 14);
+        verify(!f.popup.opened, "original target's right edge remains live");
+    }
 }

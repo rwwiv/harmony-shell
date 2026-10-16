@@ -203,11 +203,21 @@ entry draws the ring immediately; pointer reopening clears it.
 TrayModuleButton occupies the leading 38px bar slot, before Launcher and 和, with
 the shared 28px hit height, foreground shadow and no fill or open-state paint.
 It is present only with registered apps and reads no layout key. Its name is
-"Tray" and its accessible-only hint counts apps. Click and right-click toggle
-the right-aligned popover; hover does not. Last departure cancels mapping even
+"Tray" and its accessible-only hint counts apps and declared attention. Click and
+right-click toggle the right-aligned popover; hover does not. Last departure cancels mapping even
 during exit. Controls retains its grid for this intermediate revision.
 `appearance.trayGlyph` selects layers or circle (default layers) with immediate
 live switching, using shared CustomIcon paths, heavy contours or font glyphs.
+
+BarAttentionDot owns the shared bar badge paint: default glyph content, an inkBox
+in wrapper coordinates and active=false by default. Its 5px attention disc is
+centred on the ink box's top-right corner, over a 0.6px inverted alpha-mask halo
+supersampled 4× like BatteryIcon's badges. TrayModuleButton supplies its unchanged
+glyph-relative optical box: (1, 1, 14, 14) for ripple/font or (3, 3, 16, 16) for heavy.
+A 4px whole-pixel paint-capture margin keeps the overhanging badge in the existing
+BarIconSlot foreground shadow; mapped glyph and layout bounds remain unchanged.
+Status changes jump, including while open; no glyph placement, slot bounds, hit
+area or pitch changes.
 
 `appearance.trayBacking` validates tile/well only, defaulting to tile. The well
 paints opaque osdSolid at the frame's 4px inset with a radius-12 squircle and an
@@ -297,8 +307,8 @@ charging bolt and hold plug are mutually exclusive; the battery's charging bolt
 and hold plug stay neutral; the bar's attention marks are red (rule 10).
 The attention red (#F07083 by default, the palette's `attention` role) is the
 bar's attention hue. It marks only something Harmony knows needs you: a live
-recording. The urgent workspace's outline stays amber, the one other hue that
-says something needs you.
+recording, an app's declared attention on the tray module. The urgent workspace's
+outline stays amber, the one other hue that says something needs you.
 The original outline geometry stays intact outside that halo.
 All states reserve the same 26px canvas. Percentage stays beside the icon.
 The 26×18px slot, 38px center pitch, 6px canvas-to-label spacing, and 8px

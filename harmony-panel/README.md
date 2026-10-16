@@ -710,6 +710,12 @@ right-click toggles its popover; hover never opens it, and an open popover adds
 no module paint. Pressing 和 switches to Controls with a new entrance. The last
 app's departure cancels mapping immediately, including during a retained exit.
 App activation closes the popover; menu-only apps keep it open for their menu.
+An app's declared NeedsAttention adds a 5px attention-red dot at the glyph ink's
+top-right corner and " · 1 needs attention" or " · N need attention" to the hint.
+The dot stays while the popover is open and clears when no registered app declares
+attention. Slack's Active status with unread notifications does not set it.
+`BarAttentionDot` wraps the glyph with a 0.6px inverted alpha-mask halo; the
+existing foreground shadow includes the dot without changing layout or input.
 The frame's right edge aligns with the module slot's right edge. Its
 16px art sits on 24px lit tiles at a 32px right-to-left pitch, with 4px frame
 padding: 40×40 for one app, 232×40 for seven, 264×104 for twenty. Its frame uses

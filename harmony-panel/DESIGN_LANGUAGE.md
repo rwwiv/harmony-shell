@@ -56,7 +56,7 @@ true); `false` restores the legacy Controls and the five-module bar as a
 rollback until 0.6c retires the key. The owner-approved bar additions are the
 unseen dot on 和 (`pending: C5.5`), the launcher module, off by default
 (`native`), the tray module at the right group's leading end and its
-attention dot (`partial: C5.12c`), the urgent workspace's accessible
+attention dot (`native`), the urgent workspace's accessible
 name (`native`), the recording dot reading the attention role and drawing
 a ring while its state is unknown (`native`), and rules 3a and 3b
 on the bar's glyphs (`pending: C5.13`).
@@ -855,7 +855,7 @@ invent guarantees the API does not give.
   Network's Open sign-in page opens the probe's own plain-HTTP URL, never a
   Location the portal sent, so neither needs the allowlist.
 
-### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C5.5, C5.12c`
+### 10. Accent marks On; red marks what needs you; interaction is neutral `partial: C5.5`
 
 - *Rule:*
   - **Accent** marks On and nothing else: confirmed On, your request for On on a
@@ -1920,7 +1920,7 @@ Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
 describes what mako and hypridle actually do.
 
-**The tray** `partial: C5.12c`.
+**The tray** `native`.
 A default-on bar module at the right group's leading end, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click

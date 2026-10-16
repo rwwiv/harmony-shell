@@ -48,6 +48,18 @@ Rectangle {
             animationsEnabled: false
         }
     }
+    Component {
+        id: trayComponent
+        TrayModuleButton {
+            animationsEnabled: false
+            centerPitch: 38
+            items: [
+                {
+                    status: 2
+                }
+            ]
+        }
+    }
 
     TestCase {
         name: "BarShadows"
@@ -96,6 +108,37 @@ Rectangle {
             verify(image(button).equals(shaded), "inverse art and square identical with shadow toggle");
         }
 
+        function test_tray_attention_dot_shares_foreground_shadow_without_bounds_growth() {
+            const button = createTemporaryObject(trayComponent, fixture, {
+                x: 60,
+                y: 40
+            });
+            const dot = findChild(button, "attentionDot");
+            const center = dot.mapToItem(fixture, 2.5, 2.5);
+            const bounds = button.layoutBounds;
+            const activeShadow = image(button);
+            button.shadowEnabled = false;
+            const activePlain = image(button);
+            button.items = [
+                {
+                    status: 1
+                }
+            ];
+            const inactivePlain = image(button);
+            button.shadowEnabled = true;
+            const inactiveShadow = image(button);
+            let active = 0, inactive = 0;
+            for (let y = Math.floor(center.y) - 2; y <= Math.floor(center.y) + 6; ++y)
+                for (let x = Math.ceil(center.x + 3); x <= Math.ceil(center.x + 5); ++x) {
+                    active += activePlain.red(x, y) - activeShadow.red(x, y);
+                    inactive += inactivePlain.red(x, y) - inactiveShadow.red(x, y);
+                }
+            verify(active > inactive + 5, "the dot casts its own shadow outside its fill, through the existing slot");
+            compare(button.layoutBounds, bounds);
+            compare(button.width, 38);
+            compare(button.height, 28);
+        }
+
         function test_audio_mute_and_dynamic_unknown() {
             const button = createTemporaryObject(audioComponent, fixture, {
                 x: 20,
@@ -123,6 +166,11 @@ Rectangle {
 
         function test_native_foreground_on_black_data() {
             return [
+                {
+                    tag: "tray-attention-alpha-mask",
+                    component: trayComponent,
+                    properties: {}
+                },
                 {
                     tag: "clock",
                     component: clockComponent,

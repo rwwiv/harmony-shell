@@ -254,6 +254,7 @@ harmony-panel/tests/tst_BarIconBounds.qml    # 19.6 s, 7 tests; 126 raster ink c
 harmony-panel/tests/tst_BarShadows.qml    # 2 of 4 tests slow, 2.5 s of 2.7 s
     BarShadows::test_audio_mute_and_dynamic_unknown    # 605 ms
     BarShadows::test_native_foreground_on_black    # 1870 ms
+    BarShadows::test_tray_attention_dot_shares_foreground_shadow_without_bounds_growth    # 240 ms
 harmony-panel/tests/tst_BatteryButton.qml    # 3 of 10 tests slow, 2.4 s of 2.9 s
     BatteryButton::test_kernel_mapping_retains_bar_and_header_levels    # 1228 ms
     BatteryButton::test_power_states_preserve_readings_and_header_geometry    # 564 ms
@@ -360,6 +361,9 @@ harmony-panel/tests/tst_TrayGrid.qml    # 5 of 23 tests slow, 9.0 s of 10.8 s; 5
     TrayGrid::test_submenu_motion_waits_for_rows_and_ignores_failed_navigation    # 296 ms
 harmony-panel/tests/tst_TrayModule.qml    # 1 of 5 tests slow, 0.4 s of 0.6 s
     TrayModule::test_live_glyph_and_all_sets    # 410 ms
+    TrayModule::test_attention_ink_corner_preserves_layout_and_input    # 2164 ms
+harmony-panel/tests/tst_BarAttentionDot.qml
+    BarAttentionDot::test_halo_subtracts_alpha_and_inactive_restores_ink    # 272 ms
 harmony-panel/tests/tst_TrayStrip.qml    # 5 of 23 tests slow, 2.2 s of 3.6 s
     TrayStrip::test_eighty_apps_edge_fade_scroll_indicator_and_click_inside_ramp    # 204 ms
     TrayStrip::test_geometry    # 219 ms
