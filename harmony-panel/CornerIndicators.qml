@@ -9,6 +9,7 @@ Item {
     property var dndEnabled: null
     property var inhibited: null
     property bool anyPopupOpen: false
+    signal captureRequested
     // The host retains its original module reservation independently of paint.
     property real reservationInset: 12
     property real hitLeft: 0
@@ -56,7 +57,8 @@ Item {
         controller: root.controller
         // Unknown paint and words never grant permission to stop.
         errorText: ""
-        hint: root.controller && root.controller.active === null ? "" : root.controller && root.controller.errorText ? root.controller.errorText : "Screen recording active. Stop recording"
+        hint: root.controller && root.controller.active === null ? "Opens Capture" : root.controller && root.controller.errorText ? root.controller.errorText : "Screen recording active. Stop recording"
+        onCaptureRequested: root.captureRequested()
         visible: root.recordingVisible
         x: root.hitLeft
         y: (root.height - root.barHeight) / 2

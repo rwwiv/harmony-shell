@@ -59,6 +59,10 @@ TestCase {
             }
         }
     }
+    SignalSpy {
+        id: capture
+        signalName: "captureRequested"
+    }
     TextMetrics {
         id: labelMetrics
         renderType: Text.NativeRendering
@@ -95,6 +99,7 @@ TestCase {
         recorder.indicatorVisible = false;
         recorder.errorText = "";
         recorder.stops = 0;
+        capture.clear();
     }
     function cleanup() {
         Components.PopupStyle.roundedCorners = true;
@@ -186,6 +191,7 @@ TestCase {
     function test_unknown_states_and_recording_error() {
         const bar = createTemporaryObject(fixture, testCase);
         const stack = bar.indicators;
+        capture.target = stack;
         for (const unknown of [null, undefined, "true", 1]) {
             stack.dndEnabled = stack.inhibited = unknown;
             compare(stack.count, 0);
@@ -196,11 +202,15 @@ TestCase {
         compare(stack.count, 1);
         const record = findChild(stack, "panelRecording");
         compare(record.Accessible.name, "Recording status unknown");
-        compare(record.Accessible.description, "");
+        compare(record.Accessible.description, "Opens Capture");
         mouseClick(stack, 2, 2);
+        compare(capture.count, 1);
         record.forceActiveFocus();
         keyClick(Qt.Key_Space);
         keyClick(Qt.Key_Return);
+        compare(capture.count, 3);
+        record.Accessible.pressAction();
+        compare(capture.count, 4);
         compare(recorder.stops, 0);
         recorder.active = true;
         recorder.errorText = "";

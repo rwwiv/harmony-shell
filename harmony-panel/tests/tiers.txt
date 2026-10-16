@@ -113,6 +113,7 @@ harmony-panel/tests/test_capture.py    # 2.8 s, 13 tests
 harmony-panel/tests/test_capture_keys.py    # 0.7 s, 1 test
 harmony-panel/tests/test_controls_reminder_handoff.py    # 0.7 s, 1 test
 harmony-panel/tests/test_controls_session_handoff.py    # 0.9 s, 1 test
+harmony-panel/tests/test_recording_capture_handoff.py    # 398 ms, 1 test; service-free ring routing and admission
 harmony-panel/tests/test_dictation_native.py    # 6 of 7 tests slow, 8.5 s of 8.7 s; worker restart waits
     test_dictation_native.NativeTests.test_lightweight_cli_routes_to_private_fixture_only    # 228 ms
     test_dictation_native.NativeTests.test_live_settings_gate_closes_worker_and_never_replays_after_crash_or_enable    # 6382 ms

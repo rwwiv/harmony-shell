@@ -58,8 +58,10 @@ unseen dot on 和 (`native`), the launcher module, off by default
 (`native`), the tray module at the right group's leading end and its
 attention dot (`native`), the urgent workspace's accessible
 name (`native`), the recording dot reading the attention role and drawing
-a ring while its state is unknown (`native`), and rules 3a and 3b
-on the bar's glyphs (`pending: C5.13`).
+a ring while its state is unknown (`native`). Activating that ring opens Capture
+on the bar's screen in Screenshot mode, with Record blocked; busy or pending
+capture launches refuse the opening (`native`). Rules 3a and 3b
+on the bar's glyphs remain `pending: C5.13`.
 
 ## Composition rules
 

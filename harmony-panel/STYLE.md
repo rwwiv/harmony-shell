@@ -861,6 +861,11 @@ The battery-error fixture retains the 14px center inset. The 2px minimum canvas
 margin permits a 9px center inset if trailing content requires it.
 The recording target still begins 2px after actual percentage ink and spans 38px
 vertically through the right edge. Passive circles have no separate input handlers.
+The unknown ring's name is "Recording status unknown", with "Opens Capture" as
+its description. Activation requests Screenshot on the bar's own screen through
+the existing capture admission gate; busy or launch-pending requests do not open.
+Confirmed recording still stops, while confirmed idle or an absent controller
+does nothing. Activation keys use ModuleButton's autorepeat refusal.
 
 Current trial places the 和 Controls button first in the right-aligned system
 icon group, before network, with **38px fixed center-to-center pitch** from

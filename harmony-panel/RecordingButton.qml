@@ -9,19 +9,20 @@ ModuleButton {
     property color indicatorColor: Style.recordingIndicator
     property color indicatorHoverColor: Style.recordingIndicatorHover
     readonly property bool canStop: controller !== null && controller.active === true
+    signal captureRequested
     hint: "Screen recording active. Stop recording"
     errorText: controller ? controller.errorText : ""
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: controller !== null && controller.active === null ? "Recording status unknown" : "Stop screen recording"
-    Accessible.description: controller !== null && controller.active === null ? "" : errorText || hint
+    Accessible.description: controller !== null && controller.active === null ? "Opens Capture" : errorText || hint
     Accessible.onPressAction: root.stop()
-    Keys.onSpacePressed: root.stop()
-    Keys.onReturnPressed: root.stop()
     onPopupRequested: stop()
     function stop() {
         if (canStop)
             controller.stop();
+        else if (controller !== null && controller.active === null)
+            captureRequested();
     }
     Rectangle {
         anchors.fill: parent

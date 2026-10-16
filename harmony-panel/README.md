@@ -559,13 +559,15 @@ The filename marker is not evidence of liveness. Confirmed stopped state hides
 the dot even if an earlier stop action failed; that failure remains logged.
 A failed read after an active reading retains a 5px ring with a transparent
 centre and a 1.5px attention border, named "Recording status unknown" with an
-empty accessible description, and logs diagnostics. Unknown state disables
-stop actions; activating the ring does nothing until Capture routing lands.
+accessible description of "Opens Capture", and logs diagnostics. Unknown state
+never stops a recording; click, Space, Return or the accessible press opens
+Capture on that bar's screen in Screenshot mode. Record stays blocked there.
+A busy capture, pending launch or pending stop blocks the opening, as for Controls.
 The clock hides if adjacent groups would overlap it; the recording indicator
 keeps its corner position rather than disappearing when the bar gets crowded.
 
-Click, Space, or Enter runs only `capture-screenrecording --stop-recording`, so
-a recording that ends just before activation cannot reopen the picker. The
+While recording is confirmed active, click, Space, or Enter runs only
+`capture-screenrecording --stop-recording`; confirmed idle does nothing. The
 existing helper also finalizes video and normalizes audio; that action gets a
 five-minute deadline rather than the normal ten-second launcher timeout.
 

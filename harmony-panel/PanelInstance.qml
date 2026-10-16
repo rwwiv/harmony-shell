@@ -281,6 +281,7 @@ Scope {
             animationsEnabled: root.animationsEnabled
             objectName: "panelCornerIndicators"
             controller: root.services.recordingState || null
+            onCaptureRequested: root.captureRequested("screenshot", root.screen)
             dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
             inhibited: root.services.idleState ? root.services.idleState.enabled : null
             anchors.right: parent.right
