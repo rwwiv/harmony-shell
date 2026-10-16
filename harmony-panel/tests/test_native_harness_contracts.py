@@ -11,6 +11,56 @@ from test_bar_visibility_native import ipc_returns, stage_fixture
 
 
 class NativeHarnessContractsTests(unittest.TestCase):
+    def test_notification_summoned_rectangles_use_supported_qml_array_operations(self):
+        panel = Path(__file__).resolve().parents[1]
+        source = (panel / "NotificationSurface.qml").read_text()
+        function = re.search(r"^    function summonedRectangles\(\) \{.*?^    \}",
+                             source, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(function)
+        fixture = f'''import QtQuick
+import QtTest
+Item {{
+    id: root
+    property var panelInstance
+    property var services
+    function windowRects(window) {{ return window ? window.rectangles : []; }}
+{function[0]}
+    TestCase {{
+        name: "NotificationRectangleCollection"
+        when: windowShown
+        function init() {{
+            root.panelInstance = {{popup: {{rectangles: [Qt.rect(1, 2, 3, 4), Qt.rect(5, 6, 7, 8)]}}, childPopup: {{rectangles: []}}}};
+            root.services = {{notificationSurfaces: [{{window: {{rectangles: [Qt.rect(9, 10, 11, 12)]}}}}, {{window: null}}]}};
+        }}
+        function test_combines_masks_in_order_without_nested_arrays() {{
+            const rectangles = root.summonedRectangles();
+            compare(rectangles.length, 3);
+            compare(rectangles[0], Qt.rect(1, 2, 3, 4));
+            compare(rectangles[1], Qt.rect(5, 6, 7, 8));
+            compare(rectangles[2], Qt.rect(9, 10, 11, 12));
+        }}
+        function test_missing_optional_windows_and_surfaces_are_empty() {{
+            root.panelInstance = {{popup: null, childPopup: null}};
+            root.services = {{}};
+            compare(root.summonedRectangles().length, 0);
+        }}
+    }}
+}}
+'''
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("HARMONY_") and key not in
+               {"WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"}}
+        env.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+        with tempfile.TemporaryDirectory(prefix="notification-rectangles-", dir="/tmp/opencode") as directory:
+            path = Path(directory) / "tst_Rectangles.qml"
+            path.write_text(fixture)
+            result = subprocess.run(["/usr/lib/qt6/bin/qmltestrunner", "-input", str(path)],
+                                    env=env, capture_output=True, text=True, timeout=15)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("4 passed, 0 failed, 0 skipped", output)
+        self.assertNotIn("QWARN", output)
+
     def test_notification_unmapped_geometry_admits_first_card_with_window_scale(self):
         panel = Path(__file__).resolve().parents[1]
         source = (panel / "NotificationSurface.qml").read_text()

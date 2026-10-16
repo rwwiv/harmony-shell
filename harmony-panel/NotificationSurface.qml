@@ -62,7 +62,12 @@ PanelWindow {
     function summonedRectangles() {
         const popups = [panelInstance.popup, panelInstance.childPopup];
         const surfaces = services.notificationSurfaces || [];
-        return popups.flatMap(window => windowRects(window)).concat(surfaces.flatMap(surface => windowRects(surface.window)));
+        let rectangles = [];
+        for (const window of popups)
+            rectangles = rectangles.concat(windowRects(window));
+        for (const surface of surfaces)
+            rectangles = rectangles.concat(windowRects(surface.window));
+        return rectangles;
     }
     BandRegistry {
         id: registry
