@@ -1,6 +1,11 @@
 // Keep IDs separate from display labels. Names are localized and not unique.
-function rows(entries, resolveIcon) {
-    const visible = entries.filter(entry => entry.id && !entry.noDisplay);
+function exclusions(text) {
+    return text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#"));
+}
+
+function rows(entries, resolveIcon, excluded = []) {
+    const excludedIds = new Set(excluded.map(id => id.replace(/\.desktop$/, "")));
+    const visible = entries.filter(entry => entry.id && !entry.noDisplay && !excludedIds.has(entry.id.replace(/\.desktop$/, "")));
     const counts = new Map();
     for (const entry of visible)
         counts.set(entry.name, (counts.get(entry.name) || 0) + 1);

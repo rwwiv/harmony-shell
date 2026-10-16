@@ -70,6 +70,13 @@ which excludes Hidden/NoDisplay entries. It does not read stdin. Names and icons
 are shown, with desktop IDs appended to duplicate names. Search covers names,
 generic names, keywords, and desktop IDs, preferring name matches over metadata.
 
+Hide individual apps with `~/.config/harmony/launcher-exclusions.txt` (under
+`$XDG_CONFIG_HOME` when set). List one case-sensitive desktop filename per line,
+for example `openchamber.desktop`; blank lines and lines beginning with `#` are
+ignored. The `.desktop` suffix is optional. Changes reload automatically without
+editing app-managed desktop entries. A missing file means no exclusions; other
+read failures log a warning and retain the previous list.
+
 Super+Space (or a second `harmony-launcher`) hides an open launcher. Escape, click-out, and
 selection also hide it; its process and app catalogue remain resident. Opening
 again clears the query and selection and restores keyboard focus to search.
