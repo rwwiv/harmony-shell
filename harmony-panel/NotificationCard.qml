@@ -135,8 +135,7 @@ Item {
     }
     FontMetrics {
         id: actionMetrics
-        font.family: Style.fontFamily
-        font.pixelSize: 14 * root.sizeBoost
+        font: bodyLabel.font
     }
     Item {
         id: paint
@@ -205,8 +204,7 @@ Item {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             color: root.hasDefault ? summaryMotion.mix(Style.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : Style.foreground
-            font.family: Style.fontFamily
-            font.pixelSize: 17 * root.sizeBoost
+            font.pixelSize: Style.contentSize
         }
         PointerMotion {
             id: summaryMotion
@@ -217,13 +215,13 @@ Item {
         }
         Text {
             id: repeatLabel
+            objectName: "notificationRepeat"
             x: summaryLabel.x + summaryLabel.width
             y: summaryLabel.y
             width: root.entry.count > 1 ? repeatMetrics.advanceWidth + 4 * root.sizeBoost : 0
             text: root.entry.count > 1 ? " ×" + root.entry.count : ""
             color: Style.secondary
-            font.family: Style.fontFamily
-            font.pixelSize: 14 * root.sizeBoost
+            font.pixelSize: Style.quietSize
         }
         TextMetrics {
             id: repeatMetrics
@@ -247,8 +245,7 @@ Item {
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 color: Style.secondary
-                font.family: Style.fontFamily
-                font.pixelSize: 14 * root.sizeBoost
+                font.pixelSize: Style.quietSize
             }
             Image {
                 id: preview
@@ -300,7 +297,8 @@ Item {
                         tier: "quiet"
                         text: modelData.text
                         width: root.actionWidth
-                        font.pixelSize: 14 * root.sizeBoost
+                        font.family: summaryLabel.font.family
+                        font.pixelSize: Style.quietSize
                         height: 35.2 * root.sizeBoost
                         leftPadding: 0
                         horizontalAlignment: Text.AlignLeft

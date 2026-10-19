@@ -801,8 +801,13 @@ Clock publications, member removal and focus changes alone do not move the stack
 
 At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band,
 art is 24.2 at x13.2, and reading edges are x50.6 and right inset 17.05. Summary
-is 17px; body and count are 14px in secondary ink. The dismiss target is 35.2,
-with its ink ending at the reading edge and its lane always reserved. Critical
+uses the popup Content size (15px); body and count use Quiet (13px) in secondary
+ink, and actions use the same Quiet size. Message text and actions use Qt's
+application-default font, not the legacy shared font-family override.
+These text sizes do not follow the
+card's geometry boost; action measurement uses the same font as its label.
+The dismiss target is 35.2, with its ink ending at the reading edge and its lane
+always reserved. Critical
 and timeout-zero cards show it at rest; timed cards show it under the freeze.
 Body, rounded preview (at most 88 tall), jumping 4.4-high track and Quiet actions
 share the reading edge. There is no app-name, timestamp or urgency paint.

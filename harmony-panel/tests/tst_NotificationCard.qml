@@ -9,6 +9,10 @@ Item {
     id: scene
     width: 800
     height: 800
+    Text {
+        id: systemFontReference
+        visible: false
+    }
     Component {
         id: factory
         Panel.NotificationCard {
@@ -94,7 +98,7 @@ Item {
             compare(card.layer.enabled, false);
             const title = findChild(card, "notificationSummary");
             fuzzyCompare(title.x, 50.6 * data.s, 0.01);
-            fuzzyCompare(title.font.pixelSize, Math.round(17 * data.s), 0.01);
+            compare(title.font.pixelSize, Style.contentSize);
             const x = title.x;
             card.entry = value({
                 plainBody: "A body",
@@ -135,6 +139,53 @@ Item {
             });
             compare(button.visible, true);
             compare(title.width, width);
+        }
+        function test_popup_text_roles_ignore_card_geometry_boost_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "boosted",
+                    s: 1.25
+                }
+            ];
+        }
+        function test_popup_text_roles_ignore_card_geometry_boost(data) {
+            card.sizeBoost = data.s;
+            card.entry = value({
+                count: 12,
+                body: "Notification details",
+                plainBody: "Notification details",
+                actions: [
+                    {
+                        identifier: "open",
+                        text: "Open report"
+                    }
+                ]
+            });
+            compare(findChild(card, "notificationSummary").font.pixelSize, Style.contentSize);
+            compare(findChild(card, "notificationBody").font.pixelSize, Style.quietSize);
+            compare(findChild(card, "notificationRepeat").font.pixelSize, Style.quietSize);
+            for (const name of ["notificationSummary", "notificationBody", "notificationRepeat"])
+                compare(findChild(card, name).font.family, systemFontReference.font.family);
+            const action = findChild(card, "notificationAction");
+            compare(action.font.pixelSize, Style.quietSize);
+            compare(action.label.font.pixelSize, Style.quietSize);
+            compare(action.font.family, findChild(card, "notificationSummary").font.family);
+            const metrics = createTemporaryObject(metricsFactory, scene, {
+                font: action.font,
+                text: action.text
+            });
+            verify(metrics);
+            const measuredWidth = Math.min((card.width - card.readingLeft - card.readingRight - 4 * data.s) / 2, metrics.advanceWidth + 16 * data.s);
+            fuzzyCompare(card.actionWidth, measuredWidth, 0.01);
+            fuzzyCompare(card.width, 300 * data.s, 0.01);
+            fuzzyCompare(action.height, 35.2 * data.s, 0.01);
+            verify(waitForPolish(card));
+            verify(!action.label.truncated);
+            tryVerify(() => card.height >= action.mapToItem(card, 0, 0).y + action.height);
         }
         function test_dismiss_ink_and_action_text_match_reading_edges_data() {
             return [

@@ -921,7 +921,10 @@ invent guarantees the API does not give.
   and brightness. Popups use one Heading style, which never matches its items or
   the status text. Commands use the Content size, and the compact form uses the
   Quiet size. OSD-family text is the same jobs × `osdScale` × s in the system
-  font (Content 17px, Quiet 14px at s = 1).
+  font (Content 17px, Quiet 14px at s = 1). Notification cards, live and in
+  history, instead use popup Content and Quiet sizes without `osdScale` or s:
+  15px summaries and 13px body text, counts and actions. Card geometry and
+  artwork retain their scale (owner, October 19, 2026).
 - *Owner:* the text-role tokens own sizes, weights and inks; the caller names
   the job.
 - *Example:* Bluetooth's "Devices · 1 connected" and Network's "Wi-Fi" take the
