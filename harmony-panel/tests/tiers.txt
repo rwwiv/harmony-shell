@@ -20,6 +20,7 @@
 
 
 harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; other tests total 1 ms
+harmony-panel/tests/test_notification_geometry.py    # 210 ms, offline production admission bindings
 harmony-panel/tests/tst_NotificationCard.qml
     NotificationCard::test_cutoff_tooltip_and_image_cap    # 1676 ms
     NotificationCard::test_pointer_press_catches_settle_and_stationary_release_has_no_stale_fling    # 216 ms

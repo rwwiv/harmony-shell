@@ -790,6 +790,10 @@ preserves delegates across backend clock publications and observable updates.
 The backend keeps notification/action authority; handlers resolve the current
 entry by key at activation, never use an exit snapshot as authority.
 
+The screen-sized host uses its implicit viewport for column placement and
+admission, not its transient native backing size. Creating a zero-size backer
+must not evict the cards whose admission makes that host visible.
+
 At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band,
 art is 24.2 at x13.2, and reading edges are x50.6 and right inset 17.05. Summary
 is 17px; body and count are 14px in secondary ink. The dismiss target is 35.2,

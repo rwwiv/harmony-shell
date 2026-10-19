@@ -81,9 +81,10 @@ PanelWindow {
         captureActive: root.services.notificationCaptureActive === true
         fullscreen: root.fullscreenState
         bands: root.rectangles
-        x: root.width - width - Style.panelEdgeInset
+        // Admission must not depend on the backer's zero-size configure phase.
+        x: root.implicitWidth - width - Style.panelEdgeInset
         y: root.newsTop
-        availableHeight: root.height - y - 8
+        availableHeight: Math.max(0, root.implicitHeight - y - 8)
         popupHost: root.contentItem
         resolveIcon: root.resolveIcon
     }
