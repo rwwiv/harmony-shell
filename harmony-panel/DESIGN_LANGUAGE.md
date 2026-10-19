@@ -1415,7 +1415,9 @@ invent guarantees the API does not give.
   takes the band under the bar. News takes the news corner under the bar's
   right end, its right edge at `panelEdgeInset`, its top 12 below the bar's
   reservation, stacking away from the bar. The screen is the explicit one, else
-  the focused one, else the first.
+   the focused one, else the first. Each arriving notification moves the whole
+   live news stack to that screen, including arrivals coalesced into an existing
+   card. Focus changes alone do not move it (owner, October 19, 2026).
 - *Owner:* OsdPlacement.js owns the bands and the slot arithmetic; the caller
   names its class.
 - *Example:* the OSD sits at 80%; Voxtype sits under the bar.

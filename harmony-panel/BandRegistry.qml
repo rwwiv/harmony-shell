@@ -22,6 +22,7 @@ Item {
     property var slots: []
     property var exits: []
     property var knownKeys: []
+    property var knownMembers: []
     property var shownKeys: []
     property bool updating: false
     property bool relocating: false
@@ -109,16 +110,17 @@ Item {
     function chooseScreen() {
         if (!route || !screens.length || listed)
             return;
-        const arrivals = live.filter(entry => !knownKeys.includes(entry.key));
+        const arrivals = live.filter(entry => !knownKeys.includes(entry.key) || entry.members.some(member => !knownMembers.includes(member)));
         const removed = !screens.includes(route.notificationScreen);
-        if (removed || (arrivals.length && !(controller?.drawnIds || []).length)) {
+        if (removed || arrivals.length) {
             const target = screens.find(value => value.name === focusedScreen) || screens[0];
             if (target === screen) {
-                relocating = removed && route.notificationScreen !== null;
+                relocating = route.notificationScreen !== null && route.notificationScreen !== target;
                 route.notificationScreen = target;
             }
         }
         knownKeys = live.map(entry => entry.key);
+        knownMembers = live.reduce((members, entry) => members.concat(entry.members), []);
     }
     function removeCard(slot, fade) {
         const card = slot.card;

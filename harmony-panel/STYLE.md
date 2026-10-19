@@ -794,6 +794,11 @@ The screen-sized host uses its implicit viewport for column placement and
 admission, not its transient native backing size. Creating a zero-size backer
 must not evict the cards whose admission makes that host visible.
 
+Each new notification, including a new member of a coalesced card, selects the
+focused screen for the whole live stack. Drawn IDs do not veto that selection:
+the old screen can publish them before the target registry processes an arrival.
+Clock publications, member removal and focus changes alone do not move the stack.
+
 At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band,
 art is 24.2 at x13.2, and reading edges are x50.6 and right inset 17.05. Summary
 is 17px; body and count are 14px in secondary ink. The dismiss target is 35.2,

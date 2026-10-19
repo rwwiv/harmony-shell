@@ -409,7 +409,93 @@ Item {
                 }
             }, []), true);
         }
-        function test_screen_choice_sticks_until_empty_and_moves_after_removal() {
+        function test_first_arrival_uses_focused_second_screen() {
+            stack.focusedScreen = "second";
+            const other = createTemporaryObject(factory, scene, {
+                screen: second,
+                x: 100,
+                focusedScreen: "second"
+            });
+            verify(other);
+            add(1);
+            compare(route.notificationScreen, second);
+            compare(stack.slots.length, 0);
+            compare(other.slots.length, 1);
+            compare(controller.drawnIds.join(","), "1");
+        }
+        function test_coalesced_arrival_moves_existing_stack_without_a_new_key() {
+            const other = createTemporaryObject(factory, scene, {
+                screen: second,
+                x: 100,
+                focusedScreen: "first"
+            });
+            verify(other);
+            add(1);
+            stack.focusedScreen = "second";
+            other.focusedScreen = "second";
+            controller.entries[0].members.push({});
+            controller.entries[0].count++;
+            controller.entries = controller.entries.slice();
+            compare(route.notificationScreen, second);
+            compare(stack.slots.length, 0);
+            compare(other.slots.map(slot => slot.key).join(","), "1");
+            stack.focusedScreen = "first";
+            other.focusedScreen = "first";
+            controller.entries[0].members.shift();
+            controller.entries = controller.entries.slice();
+            compare(route.notificationScreen, second);
+        }
+        function test_cross_screen_arrival_clears_old_pointer_and_menu_holds() {
+            const other = createTemporaryObject(factory, scene, {
+                screen: second,
+                x: 100,
+                focusedScreen: "first"
+            });
+            verify(other);
+            add(1);
+            const card = stack.slots[0].card;
+            mouseMove(card, 80, 20);
+            tryCompare(stack, "frozen", true);
+            stack.focusedScreen = "second";
+            other.focusedScreen = "second";
+            add(2, {
+                actions: [
+                    {
+                        identifier: "a",
+                        text: "First"
+                    },
+                    {
+                        identifier: "b",
+                        text: "Second"
+                    },
+                    {
+                        identifier: "c",
+                        text: "Third"
+                    }
+                ]
+            });
+            compare(stack.slots.length, 0);
+            compare(stack.frozen, false);
+            mouseMove(scene, 10, 10);
+            tryCompare(other, "frozen", false);
+            compare(controller.frozen, false);
+            compare(controller.drawnIds.join(","), "2,1");
+            const moved = other.slots[0].card;
+            verify(waitForPolish(moved));
+            const menu = findChild(moved, "notificationOverflow");
+            mouseClick(menu, menu.width / 2, menu.height / 2);
+            tryCompare(moved, "menuOpen", true);
+            mouseMove(scene, 10, 10);
+            stack.focusedScreen = "first";
+            other.focusedScreen = "first";
+            add(3);
+            compare(other.slots.length, 0);
+            compare(other.frozen, false);
+            compare(controller.frozen, false);
+            compare(controller.drawnIds.join(","), "3,2,1");
+            verify(stack.slots.every(slot => !slot.card.menuOpen));
+        }
+        function test_arrival_moves_whole_stack_but_focus_or_clock_publication_does_not() {
             const other = createTemporaryObject(factory, scene, {
                 screen: second,
                 x: 100,
@@ -424,13 +510,24 @@ Item {
             compare(other.slots.length, 0);
             stack.focusedScreen = "second";
             other.focusedScreen = "second";
-            add(2);
+            controller.entries = controller.entries.slice();
             compare(route.notificationScreen, first);
-            compare(stack.slots.length, 2);
+            add(2);
+            compare(route.notificationScreen, second);
+            compare(stack.slots.length, 0);
+            compare(other.slots.map(slot => slot.key).join(","), "2,1");
+            compare(controller.drawnIds.join(","), "2,1");
+            verify(!other.slots.find(slot => slot.key === 1).card.entering);
+            stack.focusedScreen = "first";
+            other.focusedScreen = "first";
+            add(3);
+            compare(route.notificationScreen, first);
+            compare(stack.slots.map(slot => slot.key).join(","), "3,2,1");
+            compare(other.slots.length, 0);
             stack.screens = [second];
             other.screens = [second];
             compare(route.notificationScreen, second);
-            compare(other.slots.length, 2);
+            compare(other.slots.length, 3);
             verify(other.slots.every(slot => !slot.card.entering));
             compare(stack.slots.length, 0);
         }
@@ -570,7 +667,7 @@ Item {
             const other = createTemporaryObject(factory, scene, {
                 screen: second,
                 x: 100,
-                focusedScreen: "second"
+                focusedScreen: "first"
             });
             verify(other);
             add(1);
@@ -580,6 +677,7 @@ Item {
             compare(other.visible, false);
             compare(controller.drawnIds.length, 0);
             stack.focusedScreen = "second";
+            other.focusedScreen = "second";
             add(2);
             compare(route.notificationScreen, second);
             compare(stack.visible, false);
