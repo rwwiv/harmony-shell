@@ -735,7 +735,7 @@ including font inheritance, wrapping, plain text, column alignment and narrow wi
   on close/reset, and never add a second tail after platform momentum.
   `wheelStep` defaults to zero (native wheels), and `wheelAnimationDuration`
   defaults to zero (immediate custom steps). The picker opts into 84px over
-  220ms and notification history into 120px over 280ms, both OutCubic for unphased notches,
+  220ms and notification history into 168px over 280ms, both OutCubic for unphased notches,
   including TouchPad-labelled wheels. Besides angle-only events, the captured
   120-angle/15-pixel signature counts as a notch (whole 120-unit multiples,
   no horizontal delta, no phase).
