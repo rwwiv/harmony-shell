@@ -375,49 +375,63 @@ Item {
             compare(action.horizontalAlignment, Text.AlignLeft);
             fuzzyCompare(action.label.mapToItem(card, 0, 0).x, card.readingLeft, 0.01);
         }
-        function test_artwork_is_smaller_and_tracks_summary_top_data() {
+        function test_artwork_is_smaller_and_centred_on_header_data() {
             return [
                 {
-                    tag: "native",
-                    s: 1
+                    tag: "native-single-line",
+                    s: 1,
+                    multiline: false
                 },
                 {
-                    tag: "boosted",
-                    s: 1.25
+                    tag: "native-multiline",
+                    s: 1,
+                    multiline: true
+                },
+                {
+                    tag: "boosted-single-line",
+                    s: 1.25,
+                    multiline: false
+                },
+                {
+                    tag: "boosted-multiline",
+                    s: 1.25,
+                    multiline: true
                 }
             ];
         }
-        function test_artwork_is_smaller_and_tracks_summary_top(data) {
+        function test_artwork_is_smaller_and_centred_on_header(data) {
             card.sizeBoost = data.s;
             card.entry = value({
                 appIcon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>",
-                body: "Body text ".repeat(20),
-                plainBody: "Body text ".repeat(20)
+                body: data.multiline ? "Body text ".repeat(20) : "",
+                plainBody: data.multiline ? "Body text ".repeat(20) : ""
             });
             card.resolveIcon = name => name;
             const artwork = findChild(card, "notificationArtwork");
             verify(artwork);
             tryCompare(artwork, "status", Image.Ready);
             const title = findChild(card, "notificationSummary");
+            compare(title.lineCount, 1);
             fuzzyCompare(artwork.width, 20 * data.s, 0.01);
             fuzzyCompare(artwork.height, 20 * data.s, 0.01);
             fuzzyCompare(artwork.x + artwork.width / 2, (13.2 + 24.2 / 2) * data.s, 0.01);
-            fuzzyCompare(artwork.y, title.y, 0.01);
-            fuzzyCompare(artwork.mapToItem(card, 0, 0).y, title.mapToItem(card, 0, 0).y, 0.01);
-            compare(artwork.verticalAlignment, Image.AlignTop);
+            const dismiss = findChild(card, "notificationDismiss");
+            fuzzyCompare(artwork.y + artwork.height / 2, title.y + title.height / 2, 0.01);
+            fuzzyCompare(artwork.mapToItem(card, 0, artwork.height / 2).y, dismiss.mapToItem(card, 0, dismiss.height / 2).y, 0.01);
+            compare(artwork.verticalAlignment, Image.AlignVCenter);
             fuzzyCompare(artwork.paintedHeight, 10 * data.s, 0.01);
-            tryVerify(() => Qt.colorEqual(grabImage(card).pixel(Math.round(artwork.x + artwork.width / 2), Math.ceil(artwork.y) + 2), "red"));
+            tryVerify(() => Qt.colorEqual(grabImage(card).pixel(Math.round(artwork.x + artwork.width / 2), Math.round(artwork.y + artwork.height / 2)), "red"));
             card.entry = value();
             const fallback = findChild(card, "notificationArtworkFallback");
             verify(fallback.visible);
-            fuzzyCompare(fallback.y, title.y, 0.01);
+            fuzzyCompare(fallback.y + artwork.height / 2, title.y + title.height / 2, 0.01);
             fuzzyCompare(fallback.scale * 22, artwork.width, 0.01);
             card.entry = value({
                 summary: "\uf0f3    Alert"
             });
             const glyph = findChild(card, "notificationArtworkGlyph");
             verify(glyph.visible);
-            fuzzyCompare(glyph.y, title.y, 0.01);
+            fuzzyCompare(glyph.y + glyph.height / 2, title.y + title.height / 2, 0.01);
             fuzzyCompare(glyph.width, artwork.width, 0.01);
             fuzzyCompare(glyph.font.pixelSize, Math.round(artwork.width / 1.1), 0.01);
         }

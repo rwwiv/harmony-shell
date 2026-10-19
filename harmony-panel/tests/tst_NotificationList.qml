@@ -360,6 +360,23 @@ Item {
             verify(findChild(content, "notificationListEmpty").visible);
             verify(!trigger.visible);
         }
+        function test_empty_and_history_cards_share_header_centred_artwork() {
+            populate(0);
+            const empty = findChild(content, "notificationListEmpty");
+            verify(empty.visible);
+            const emptyArtwork = findChild(empty, "notificationArtwork");
+            const emptyTitle = findChild(empty, "notificationSummary");
+            compare(emptyTitle.lineCount, 1);
+            compare(emptyTitle.text, "No notifications");
+            fuzzyCompare(emptyArtwork.y + emptyArtwork.height / 2, empty.height / 2, 0.01);
+            fuzzyCompare(emptyArtwork.y + emptyArtwork.height / 2, emptyTitle.y + emptyTitle.height / 2, 0.01);
+            populate(1);
+            const card = content.slots[0].card;
+            const artwork = findChild(card, "notificationArtwork");
+            const title = findChild(card, "notificationSummary");
+            compare(title.lineCount, 1);
+            fuzzyCompare(artwork.y + artwork.height / 2, title.y + title.height / 2, 0.01);
+        }
         function test_clear_all_is_a_compact_floating_hover_pill_data() {
             return [
                 {

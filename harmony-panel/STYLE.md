@@ -814,8 +814,9 @@ Clock publications, member removal and focus changes alone do not move the stack
 
 At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band.
 Artwork uses a 20px box centred in the original 24.2px lane at x13.2, with its
-top aligned to the summary line; wide images paint at the box's top, not its
-vertical centre. Glyph and vector fallbacks use the same smaller envelope.
+centre aligned to the summary/dismiss header band, even when body content makes
+the card taller. Wide images paint at the box's vertical centre. Glyph and vector
+fallbacks use the same smaller envelope, including in history's empty state.
 Reading edges remain x50.6 and right inset 17.05. Summary
 uses the popup Content size (15px); body and count use Quiet (13px) in secondary
 ink, and actions use the same Quiet size. Message text and actions use Qt's

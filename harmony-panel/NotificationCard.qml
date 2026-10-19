@@ -172,16 +172,16 @@ Item {
         Image {
             id: artwork
             objectName: "notificationArtwork"
-            // Keep the old artwork lane's centre; align paint with the first line.
+            // Share the summary/dismiss header centre, independent of body height.
             x: (13.2 + 24.2 / 2) * root.sizeBoost - width / 2
-            y: summaryLabel.y
+            y: (44 * root.sizeBoost - height) / 2
             width: 20 * root.sizeBoost
             height: width
             source: root.artworkSource
             onStatusChanged: if (status === Image.Error && !root.artworkFailed)
                 root.artworkFailed = true
             fillMode: Image.PreserveAspectFit
-            verticalAlignment: Image.AlignTop
+            verticalAlignment: Image.AlignVCenter
             mipmap: true
         }
         Text {
