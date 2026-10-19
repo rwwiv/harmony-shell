@@ -711,8 +711,8 @@ Scope {
                     id: scrollController
                     flickable: list
                     speed: 3.5
-                    wheelStep: 168
-                    wheelAnimationDuration: 340
+                    wheelStep: 240
+                    wheelAnimationDuration: 280
                     verticalOnly: true
                 }
             }

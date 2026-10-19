@@ -69,7 +69,7 @@ Window {
     function expandFirst() { content.slots[0].card.bodyExpanded = true; }
     Component.onCompleted: {
         const entries = [];
-        for (let key = 20; key > 0; --key)
+        for (let key = 30; key > 0; --key)
             entries.push({key:key, received:key, summary:"Message " + key,
                 body:"A long message for scrolling over the card. ".repeat(8),
                 members:[], actions:[], hints:{}, image:"", count:1});
@@ -114,10 +114,10 @@ Window {
                 self.wheel(self.window.property(name), QPoint(), QPoint(0, -120),
                            Qt.ScrollPhase.NoScrollPhase, QPointingDevice.primaryPointingDevice())
                 self.assertTrue(self.window.property("wheelAnimating"))
-                self.assertEqual(self.window.property("targetOffset"), 168)
-                self.assertEqual(self.window.property("wheelDuration"), 340)
-                QTest.qWait(380)
-                self.assertEqual(self.window.property("offset"), 168)
+                self.assertEqual(self.window.property("targetOffset"), 240)
+                self.assertEqual(self.window.property("wheelDuration"), 280)
+                QTest.qWait(320)
+                self.assertEqual(self.window.property("offset"), 240)
 
     def test_touchpad_scrolls_over_header_body_caret_and_gap(self):
         for name in ("headerPoint", "bodyPoint", "caretPoint", "gapPoint"):
@@ -154,8 +154,8 @@ Window {
         self.wheel(self.window.property("bodyPoint"), QPoint(), QPoint(0, -120),
                    Qt.ScrollPhase.NoScrollPhase, self.touchpad)
         self.assertTrue(self.window.property("wheelAnimating"))
-        QTest.qWait(380)
-        self.assertEqual(self.window.property("offset"), 168)
+        QTest.qWait(320)
+        self.assertEqual(self.window.property("offset"), 240)
 
     def test_expanded_body_scrolls_history_not_a_nested_viewport(self):
         QMetaObject.invokeMethod(self.window, "expandFirst")
@@ -173,14 +173,14 @@ Window {
                 point = self.window.property("bodyPoint")
                 self.wheel(point, QPoint(0, 15 * direction), QPoint(0, 120 * direction),
                            Qt.ScrollPhase.NoScrollPhase, self.touchpad)
-                expected = 400 - direction * 168
+                expected = 400 - direction * 240
                 self.assertTrue(self.window.property("wheelAnimating"))
                 self.assertEqual(self.window.property("targetOffset"), expected)
                 self.assertFalse(self.window.property("momentum"))
                 QTest.qWait(60)
                 self.assertGreater(abs(self.window.property("offset") - 400), 0)
-                self.assertLess(abs(self.window.property("offset") - 400), 168)
-                QTest.qWait(320)
+                self.assertLess(abs(self.window.property("offset") - 400), 240)
+                QTest.qWait(260)
                 self.assertEqual(self.window.property("offset"), expected)
                 QTest.qWait(400)
                 self.assertEqual(self.window.property("offset"), expected)
@@ -189,7 +189,7 @@ Window {
     def test_captured_rapid_notches_accumulate_without_fling(self):
         for direction in (-1, 1):
             with self.subTest(direction=direction):
-                self.window.setProperty("startOffset", 600)
+                self.window.setProperty("startOffset", 900)
                 QMetaObject.invokeMethod(self.window, "reset")
                 point = self.window.property("bodyPoint")
                 for delay in (0, 52, 76):
@@ -197,9 +197,9 @@ Window {
                     self.wheel(point, QPoint(0, 15 * direction), QPoint(0, 120 * direction),
                                Qt.ScrollPhase.NoScrollPhase, self.touchpad)
                     self.assertFalse(self.window.property("momentum"))
-                expected = 600 - direction * 3 * 168
+                expected = 900 - direction * 3 * 240
                 self.assertEqual(self.window.property("targetOffset"), expected)
-                QTest.qWait(380)
+                QTest.qWait(320)
                 self.assertEqual(self.window.property("offset"), expected)
                 QTest.qWait(400)
                 self.assertEqual(self.window.property("offset"), expected)

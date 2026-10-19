@@ -475,10 +475,10 @@ Item {
             const after = content.slots.find(slot => slot.key === anchor.key);
             compare(after.y - content.listView.contentY, before);
             const position = content.listView.contentY;
-            content.scroll.stepWheel(-168);
-            tryCompare(content.listView, "contentY", position + 168);
+            content.scroll.stepWheel(-240);
+            tryCompare(content.listView, "contentY", position + 240);
             content.scroll.move(17);
-            compare(content.listView.contentY, position + 151);
+            compare(content.listView.contentY, position + 223);
         }
         function test_time_lane_readonly_authority_and_absolute_labels() {
             populate(1);
