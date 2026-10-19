@@ -269,6 +269,140 @@ Item {
             compare(stack.inputItems.length, 4);
             compare(stack.inputItems[0].height, stack.slots[0].height + 8);
         }
+        function test_caret_expands_and_collapses_frozen_incumbent_without_admitting_arrivals() {
+            add(1);
+            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            const card = stack.slots[0].card;
+            const following = stack.slots[1].card;
+            const height = card.height;
+            mouseMove(card, 80, 20);
+            verify(waitForPolish(card));
+            verify(card.hovered);
+            verify(!card.bodyExpanded);
+            compare(card.height, height);
+            const caret = card.expandControl;
+            verify(caret.visible);
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryVerify(() => card.height > height);
+            tryCompare(card, "height", card.naturalHeight);
+            verify(findChild(card, "notificationBody").lineCount > 2);
+            compare(stack.slots[0].card, card);
+            compare(stack.slots[0].input.height, card.height + 8);
+            compare(following.y, card.height + 8);
+            add(3);
+            compare(stack.slots.map(slot => slot.key), [2, 1]);
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryCompare(card, "height", height);
+            verify(card.hovered);
+            verify(stack.frozen);
+            compare(stack.slots.map(slot => slot.key), [2, 1]);
+            compare(following.y, height + 8);
+            compare(stack.slots[0].input.height, height + 8);
+            compare(controller.entries.length, 3);
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryVerify(() => card.height > height);
+            const expanded = card.height;
+            mouseMove(scene, 10, 10);
+            tryCompare(stack, "frozen", false);
+            compare(card.height, expanded);
+            verify(card.bodyExpanded);
+            compare(stack.slots.map(slot => slot.key), [3, 2, 1]);
+        }
+        function test_manual_exit_retains_expanded_body_paint() {
+            add(1, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            const card = stack.slots[0].card;
+            const collapsed = card.height;
+            const caret = card.expandControl;
+            verify(waitForPolish(card));
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryVerify(() => card.height > collapsed);
+            const expanded = card.height;
+            const limit = card.expandedHeightLimit;
+            stack.animationsEnabled = true;
+            stack.dismissAnimation = "fade";
+            card.dismissed();
+            compare(stack.exits[0], card);
+            findChild(card, "notificationExitFade").pause();
+            stack.availableHeight += 100;
+            compare(card.expandedHeightLimit, limit);
+            mouseMove(scene, 10, 10);
+            verify(card.bodyExpanded);
+            compare(card.height, expanded);
+            verify(findChild(card, "notificationBody").lineCount > 2);
+            stack.animationsEnabled = false;
+        }
+        function test_oversized_expanded_body_uses_remaining_height_and_survives_pointer_leave() {
+            stack.availableHeight = 300;
+            add(1, {body: "Very long notification body ".repeat(100), plainBody: "Very long notification body ".repeat(100)});
+            add(2);
+            const card = stack.slots.find(slot => slot.key === 1).card;
+            const collapsed = card.height;
+            const caret = card.expandControl;
+            verify(waitForPolish(card));
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryVerify(() => card.bodyExpanded && card.height > collapsed);
+            tryCompare(card, "height", stack.availableHeight - card.y);
+            verify(card.height <= stack.availableHeight - card.y);
+            verify(card.bodyViewport.contentHeight > card.bodyViewport.height);
+            const expanded = card.height;
+            mouseMove(scene, 10, 10);
+            tryCompare(stack, "frozen", false);
+            compare(stack.slots.find(slot => slot.key === 1)?.card, card);
+            verify(card.bodyExpanded);
+            compare(card.height, expanded);
+            verify(card.height <= stack.availableHeight - card.y);
+        }
+        function test_caret_does_not_apply_other_incumbents_queued_resize() {
+            add(1);
+            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            const card = stack.slots[0].card;
+            const other = stack.slots[1].card;
+            const height = card.height;
+            const otherHeight = other.height;
+            mouseMove(card, 80, 20);
+            Object.assign(controller.entries.find(value => value.key === 1), {
+                body: "Queued body ".repeat(30),
+                plainBody: "Queued body ".repeat(30)
+            });
+            controller.entries = controller.entries.slice();
+            tryVerify(() => other.naturalHeight > otherHeight);
+            compare(other.height, otherHeight);
+            const caret = card.expandControl;
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryVerify(() => card.height > height);
+            compare(other.height, otherHeight);
+            compare(other.y, card.height + 8);
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryCompare(card, "height", height);
+            compare(other.height, otherHeight);
+            mouseMove(scene, 10, 10);
+            tryVerify(() => other.height > otherHeight);
+        }
+        function test_thaw_measures_expanded_incumbent_at_prospective_position_before_eviction() {
+            stack.availableHeight = 300;
+            add(1, {body: "Very long notification body ".repeat(100), plainBody: "Very long notification body ".repeat(100)});
+            const card = stack.slots[0].card;
+            const caret = card.expandControl;
+            verify(waitForPolish(card));
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            tryVerify(() => card.bodyExpanded && card.height === 300);
+            mouseMove(card, 80, 20);
+            tryCompare(stack, "frozen", true);
+            add(2);
+            compare(stack.slots.map(slot => slot.key), [1]);
+            compare(stack.slots[0].card, card);
+            mouseMove(scene, 10, 10);
+            tryCompare(stack, "frozen", false);
+            compare(stack.slots.map(slot => slot.key), [2, 1]);
+            compare(stack.slots[1].card, card);
+            verify(card.bodyExpanded);
+            tryCompare(card, "height", 248);
+            compare(card.y, 52);
+            compare(stack.height, 300);
+            compare(stack.slots[1].input.height, 248);
+            compare(controller.drawnIds, [2, 1]);
+            verify(card.bodyViewport.contentHeight > card.bodyViewport.height);
+        }
         function test_press_and_open_menu_hold_after_pointer_leaves_card() {
             add(1, {
                 actions: [

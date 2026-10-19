@@ -1791,7 +1791,7 @@ snapshot from selection/unmap through helper exit, including on another screen.
 Neither Capture files nor the protected OSD/bar layout change.
 
 Cards use the OSD material and scale, a reserved art and dismiss lane, up to two
-body lines, an uncropped preview capped at 88·s, jumping progress and at most two
+body lines when collapsed, an uncropped preview capped at 88·s, jumping progress and at most two
 Quiet action slots (one plus overflow when needed). Newest is at the top; bursts
 join one 200ms OutCubic slide from the right edge, at full opacity, while older
 cards jump. Input regions follow the sliding paint. Relocated incumbents and
@@ -1802,6 +1802,17 @@ immediately. Timeouts slide a service-free snapshot right at full opacity over
 200ms; manual dismissals do the same by default, with the fade option described
 above. Policy holds keep their existing fade; capture/list suppression remains
 immediate. Animation opt-out removes exit paint immediately.
+
+A body that exceeds the two-line preview gets a 24px caret target beside its
+second line, below the dismiss control. Clicking expands/collapses the full body;
+the caret stays put, the header stays one line, and × remains dismissal only.
+No extra action row is reserved. Hover never expands text or opens a full-message
+tooltip. The same control works in history and retains its state while the card
+survives. Expansion updates the card's layout and input bounds without admitting
+queued arrivals during a pointer freeze.
+An expanded live body taller than its remaining screen space scrolls within the
+card instead of overflowing or disappearing on pointer leave. History keeps its
+existing list viewport; it does not add nested message scrolling.
 
 Owner exception, October 16, 2026: notification pointer freeze covers drawn
 cards only, not gaps or an outside margin. Card presses and open menus still

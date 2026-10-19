@@ -134,7 +134,7 @@ Item {
             });
             tryVerify(() => card.height > 44 * data.s);
             compare(title.x, x);
-            fuzzyCompare(findChild(card, "notificationBody").x + findChild(card, "notificationBody").parent.x, x, 0.01);
+            fuzzyCompare(findChild(card, "notificationBody").mapToItem(card, 0, 0).x, x, 0.01);
             fuzzyCompare(findChild(card, "notificationProgress").parent.x, x, 0.01);
             fuzzyCompare(findChild(card, "notificationProgress").height, 4.4 * data.s, 0.01);
             compare(findChild(card, "notificationProgressFill").width, findChild(card, "notificationProgress").width / 4);
@@ -741,7 +741,7 @@ Item {
             card.frozen = false;
             tryVerify(() => card.height > height);
         }
-        function test_cutoff_tooltip_and_image_cap_data() {
+        function test_caret_expands_body_without_hover_expansion_or_tooltip_flicker_data() {
             return [
                 {
                     tag: "native",
@@ -753,7 +753,7 @@ Item {
                 }
             ];
         }
-        function test_cutoff_tooltip_and_image_cap(data) {
+        function test_caret_expands_body_without_hover_expansion_or_tooltip_flicker(data) {
             card.sizeBoost = data.s;
             card.entry = value({
                 summary: "A very long summary ".repeat(10),
@@ -766,14 +766,126 @@ Item {
             verify(image.height <= 88 * data.s);
             compare(image.fillMode, Image.PreserveAspectFit);
             verify(findChild(card, "notificationSummary").truncated);
-            compare(findChild(card, "notificationBody").maximumLineCount, 2);
+            const body = findChild(card, "notificationBody");
+            compare(body.maximumLineCount, 2);
+            tryVerify(() => card.height >= image.mapToItem(card, 0, image.height).y + findChild(card, "notificationSummary").y - 0.01);
+            const collapsedHeight = card.height;
             verify(card.Accessible.description.includes(card.body));
-            mouseMove(card, 80, 20);
-            const tooltip = findChild(card, "notificationTextTooltip");
-            verify(tooltip);
-            tryCompare(tooltip, "visible", true, Style.tooltipDelay * 2);
-            verify(tooltip.text.includes(card.summary));
-            verify(tooltip.text.includes(card.body));
+            const hoverChanges = createTemporaryQmlObject('import QtTest\nSignalSpy {signalName: "hoveredChanged"}', scene);
+            hoverChanges.target = card;
+            card.showDismiss = Qt.binding(() => card.hovered);
+            mouseMove(body, 15, 10);
+            tryCompare(card, "hovered", true);
+            const count = hoverChanges.count;
+            verify(!findChild(card, "notificationTextTooltip"));
+            const dismiss = findChild(card, "notificationDismiss");
+            const caret = card.expandControl;
+            verify(caret.visible);
+            compare(caret.width, 24);
+            compare(caret.height, 24);
+            compare(caret.x, dismiss.x);
+            verify(caret.y >= dismiss.y + dismiss.height);
+            const position = caret.mapToItem(card, 0, 0);
+            for (let elapsed = 0; elapsed < Style.tooltipDelay * 2; elapsed += 50) {
+                wait(50);
+                verify(card.hovered);
+                verify(dismiss.visible);
+                verify(!card.bodyExpanded);
+                compare(card.height, collapsedHeight);
+                compare(hoverChanges.count, count);
+            }
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            verify(card.bodyExpanded);
+            tryVerify(() => body.lineCount > 2 && !body.truncated);
+            tryVerify(() => card.height > collapsedHeight);
+            compare(caret.mapToItem(card, 0, 0), position);
+            compare(caret.Accessible.name, "Collapse message");
+            verify(caret.Accessible.checked);
+            mouseMove(scene, 10, 10);
+            tryCompare(card, "hovered", false);
+            verify(card.bodyExpanded);
+            mouseClick(caret, caret.width / 2, caret.height / 2);
+            verify(!card.bodyExpanded);
+            tryCompare(body, "maximumLineCount", 2);
+            tryCompare(card, "height", collapsedHeight);
+            compare(caret.mapToItem(card, 0, 0), position);
+            compare(invoked.count, 0);
+            compare(dismissed.count, 0);
+            caret.forceActiveFocus(Qt.TabFocusReason);
+            keyClick(Qt.Key_Space);
+            verify(card.bodyExpanded);
+            keyClick(Qt.Key_Space);
+            verify(!card.bodyExpanded);
+            compare(invoked.count, 0);
+            compare(dismissed.count, 0);
+        }
+        function test_caret_only_appears_for_truncated_body_without_adding_a_row() {
+            const body = findChild(card, "notificationBody");
+            verify(!card.expandControl.visible);
+            compare(card.height, 44);
+            card.entry = value({
+                body: "Short message",
+                plainBody: "Short message"
+            });
+            verify(waitForPolish(card.bodyViewport.parent));
+            verify(!card.expandControl.visible);
+            compare(body.width, card.width - card.readingLeft - card.readingRight);
+            const shortHeight = card.height;
+            card.entry = value({
+                body: "A complete line\nAnd another line",
+                plainBody: "A complete line\nAnd another line",
+                safeBody: "A complete line<br>And another line"
+            });
+            tryCompare(body, "lineCount", 2);
+            verify(waitForPolish(card.bodyViewport.parent));
+            verify(!card.expandControl.visible);
+            verify(card.height > shortHeight);
+            card.entry = value({
+                body: "A longer message ".repeat(30),
+                plainBody: "A longer message ".repeat(30)
+            });
+            tryCompare(card.expandControl, "visible", true);
+            compare(body.lineCount, 2);
+            compare(body.width, card.width - card.readingLeft - card.readingRight - card.expandControl.width - 6);
+            fuzzyCompare(card.naturalHeight, card.bodyViewport.parent.y + card.bodyViewport.height + findChild(card, "notificationSummary").y, 0.01);
+        }
+        function test_oversized_expanded_body_scrolls_without_losing_default_click() {
+            const message = "A line of message text. ".repeat(100);
+            card.expandedHeightLimit = 180;
+            card.entry = value({
+                body: message,
+                plainBody: message,
+                actions: [
+                    {
+                        identifier: "default",
+                        text: ""
+                    }
+                ]
+            });
+            tryCompare(card.expandControl, "visible", true);
+            tryVerify(() => card.height >= card.expandControl.y + card.expandControl.height);
+            mouseClick(card.expandControl, 12, 12);
+            verify(card.bodyExpanded);
+            const viewport = card.bodyViewport;
+            tryVerify(() => viewport.interactive && viewport.contentHeight > viewport.height);
+            tryCompare(card, "height", 180);
+            mouseWheel(viewport, viewport.width / 2, viewport.height / 2, 0, -120);
+            tryVerify(() => viewport.contentY > 0);
+            mouseClick(viewport, viewport.width / 2, viewport.height / 2);
+            compare(invoked.count, 1);
+            compare(invoked.signalArguments[0][0], "default");
+            compare(dismissed.count, 0);
+            mouseClick(card.expandControl, 12, 12);
+            verify(!card.bodyExpanded);
+            compare(viewport.contentY, 0);
+            tryVerify(() => !viewport.interactive);
+            const verticalEnd = {
+                pixelDelta: Qt.point(0, 0),
+                phase: Qt.ScrollEnd,
+                accepted: true
+            };
+            card.swipeWheel(verticalEnd);
+            verify(!verticalEnd.accepted);
         }
         function test_swipe_projection_and_optout() {
             compare(card.projectedEnd(10, 10000), 1010);

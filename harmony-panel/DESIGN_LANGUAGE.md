@@ -1509,6 +1509,10 @@ invent guarantees the API does not give.
   caller supplies artwork and reading.
 - *Example:* the volume strip is [speaker][track]; "Touchscreen enabled" is text
   because no level exists.
+- *Notification disclosure:* a body longer than its two-line preview gets an
+  explicit caret beside the second line, below ×. It expands/collapses the full
+  body without an extra command row or hover expansion. The caret stays put;
+  × only dismisses. Covered/truncated messages never open a full-body tooltip.
 - *Counterexample:* a news card carries up to four rows, because its reading is
   a message you may act on, but it still has no app name, timestamp or urgency
   paint, and a critical card is not red.

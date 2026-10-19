@@ -835,11 +835,25 @@ and timeout-zero cards show it at rest; timed cards show it under the freeze.
 Body, rounded preview (at most 88 tall), jumping 4.4-high track and Quiet actions
 share the reading edge. There is no app-name, timestamp or urgency paint.
 
+Body text is capped at two lines until explicitly expanded. A truncated body
+gets a 24px caret target at the reading edge, vertically centred on its second
+preview line. It reserves 30px of body width, not a new row; its position is fixed
+in both states. The full-width two-line measurement decides eligibility, so
+reserving the caret cannot make an otherwise complete preview truncate itself.
+Click/keyboard activation toggles the full body without invoking or dismissing
+the notification. Hover does not expand it, and there is no full-message tooltip.
+The same policy applies to live/history cards and read-only presentations.
+Live cards cap expanded body height to the host's remaining screen space and use
+wheel/touchpad scrolling for overflow; mouse dragging remains a card swipe, not
+body scrolling. History leaves the body unbounded inside its existing list view.
+
 Owner exception, October 16, 2026: pointer freeze covers drawn notification
 cards only, not gaps or an outside margin, while presses and open menus retain
 their holds. It keeps card positions and allocated heights fixed, defers arrivals
 and leaves inert gaps until the holds end. The input mask still contains cards
 and gaps. Other lists keep their existing freeze rules.
+Explicit caret expansion/collapse is an exception: its card resizes, following
+cards and hit regions reflow, but arrivals and ordering remain held.
 
 Arrival slides from the right edge at full opacity on m.newsEnter (200ms,
 OutCubic). Timeout and default manual-dismiss snapshots slide right on m.newsExit

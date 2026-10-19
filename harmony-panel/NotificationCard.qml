@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
+import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
 import "NotificationFrame.js" as Frame
@@ -13,6 +14,9 @@ Item {
     property bool animationsEnabled: true
     property bool freezeZone: false
     property bool interactive: true
+    property bool bodyExpanded: false
+    // Zero lets history use its own scrolling viewport. Live hosts supply space.
+    property real expandedHeightLimit: 0
     property bool frozen: false
     property Item popupHost: root
     property real heldHeight: 0
@@ -42,6 +46,9 @@ Item {
     readonly property alias actionRow: actionRow
     readonly property alias overflowControl: overflow
     readonly property alias dismissControl: dismissButton
+    readonly property alias expandControl: bodyExpand
+    readonly property alias bodyViewport: bodyView
+    readonly property bool canExpandBody: !!body && collapsedBody.truncated
     property real wheelLastTime: 0
     property double lastMotionTime: 0
     readonly property bool pressing: pressPoint.active || drag.active || wheelSwiping
@@ -86,6 +93,27 @@ Item {
         if (JSON.stringify(next) !== JSON.stringify(actions))
             actions = next;
     }
+    function nonBodyHeight() {
+        let extra = 0;
+        if (entry.image)
+            extra += preview.height + contents.spacing;
+        if (entry.hints?.value !== undefined)
+            extra += progress.height + contents.spacing;
+        if (actions.length && !readOnly)
+            extra += root.actionRow.height + contents.spacing;
+        const bottom = actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y;
+        return contents.y + extra + bottom;
+    }
+    function bodyHeightLimit(limit = expandedHeightLimit) {
+        return Math.max(2 * bodyMetrics.height, limit - nonBodyHeight());
+    }
+    function heightForExpandedLimit(limit) {
+        if (!bodyExpanded || !body || limit <= 0)
+            return naturalHeight;
+        return Math.max(44 * sizeBoost, nonBodyHeight() + Math.min(bodyLabel.height, bodyHeightLimit(limit)));
+    }
+    onBodyExpandedChanged: if (!bodyExpanded)
+        bodyView.contentY = 0
     onEntryChanged: syncActions()
     Component.onCompleted: syncActions()
 
@@ -103,7 +131,7 @@ Item {
         overflow.closeDropdown();
     }
     function swipeWheel(event, now = Date.now()) {
-        if (Math.abs(event.pixelDelta.x) <= Math.abs(event.pixelDelta.y) && event.phase !== Qt.ScrollEnd) {
+        if (Math.abs(event.pixelDelta.x) <= Math.abs(event.pixelDelta.y) && (event.phase !== Qt.ScrollEnd || !wheelSwiping)) {
             event.accepted = false;
             return;
         }
@@ -251,24 +279,62 @@ Item {
             font: repeatLabel.font
             text: repeatLabel.text
         }
+        // Measure the unreserved preview so the caret cannot make itself needed.
+        Text {
+            id: collapsedBody
+            visible: false
+            width: contents.width
+            text: root.bodyMarkup
+            textFormat: Text.StyledText
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            font: bodyLabel.font
+        }
+        FontMetrics {
+            id: bodyMetrics
+            font: bodyLabel.font
+        }
         Column {
             id: contents
             x: root.readingLeft
             y: summaryLabel.y + summaryLabel.height + 4 * root.sizeBoost
             width: root.width - x - root.readingRight
             spacing: 4 * root.sizeBoost
-            Text {
-                id: bodyLabel
-                objectName: "notificationBody"
+            Flickable {
+                id: bodyView
+                objectName: "notificationBodyViewport"
                 visible: !!root.body
-                width: parent.width
-                text: root.bodyMarkup
-                textFormat: Text.StyledText
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                color: Style.secondary
-                font.pixelSize: Style.quietSize
+                width: parent.width - (root.canExpandBody ? bodyExpand.width + 6 : 0)
+                height: root.bodyExpanded && root.expandedHeightLimit > 0 ? Math.min(contentHeight, root.bodyHeightLimit()) : contentHeight
+                contentWidth: width
+                contentHeight: bodyLabel.height
+                interactive: root.interactive && root.bodyExpanded && contentHeight > height
+                acceptedButtons: Qt.NoButton
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                onHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+                onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+                Controls.ScrollBar.vertical: PopupScrollIndicator {
+                    view: bodyView
+                    parent: bodyView
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    x: parent.width - width
+                }
+                Text {
+                    id: bodyLabel
+                    objectName: "notificationBody"
+                    width: bodyView.width
+                    text: root.bodyMarkup
+                    textFormat: Text.StyledText
+                    wrapMode: Text.Wrap
+                    maximumLineCount: root.bodyExpanded ? 2147483647 : 2
+                    elide: root.bodyExpanded ? Text.ElideNone : Text.ElideRight
+                    color: Style.secondary
+                    font.pixelSize: Style.quietSize
+                }
             }
             Image {
                 id: preview
@@ -292,6 +358,7 @@ Item {
                 }
             }
             Rectangle {
+                id: progress
                 objectName: "notificationProgress"
                 visible: root.entry.hints?.value !== undefined
                 width: parent.width
@@ -359,6 +426,48 @@ Item {
                             }))
                 }
             }
+        }
+        PopupIconButton {
+            id: bodyExpand
+            objectName: "notificationExpand"
+            x: dismissButton.x
+            // Stay beside the second preview line, including while expanded.
+            y: contents.y + 1.5 * bodyMetrics.height - height / 2
+            width: 24
+            height: width
+            visible: root.canExpandBody
+            enabled: root.interactive
+            name: root.bodyExpanded ? qsTr("Collapse message") : qsTr("Expand message")
+            Accessible.checkable: true
+            Accessible.checked: root.bodyExpanded
+            Accessible.description: root.bodyExpanded ? qsTr("Expanded") : qsTr("Collapsed")
+            tooltipSuppressed: true
+            animationsEnabled: root.animationsEnabled
+            iconComponent: Component {
+                Shape {
+                    width: 12
+                    height: 12
+                    rotation: root.bodyExpanded ? 180 : 0
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: bodyExpand.label.color
+                        strokeWidth: 1.5
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg {
+                            path: "M2 4 L6 8 L10 4"
+                        }
+                    }
+                    Behavior on rotation {
+                        enabled: root.animationsEnabled
+                        NumberAnimation {
+                            duration: Style.popupMotionDuration
+                        }
+                    }
+                }
+            }
+            onClicked: root.bodyExpanded = !root.bodyExpanded
         }
         HoverHandler {
             id: hover
@@ -444,14 +553,6 @@ Item {
             y: (44 * root.sizeBoost - height) / 2
             width: root.trailingLaneWidth
             sourceComponent: root.trailingComponent
-        }
-        PopupTooltip {
-            objectName: "notificationTextTooltip"
-            target: summaryLabel
-            host: root.popupHost
-            text: root.summary + (root.body ? "\n" + root.body : "")
-            hovered: hover.hovered && (summaryLabel.truncated || bodyLabel.truncated)
-            animationsEnabled: root.animationsEnabled
         }
     }
 }

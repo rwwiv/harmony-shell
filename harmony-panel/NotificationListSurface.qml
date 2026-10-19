@@ -220,6 +220,7 @@ Scope {
         function close() {
             cancelFocusReturn();
             thaw.stop();
+            layout.stop();
             shown = false;
             mapped = false;
             confirming = false;
@@ -254,7 +255,7 @@ Scope {
         function entry(key) {
             return controller.entries.find(value => value.key === key);
         }
-        function refresh() {
+        function refresh(measureExpansion = false) {
             if (!shown || refreshing)
                 return;
             const focusTarget = view.Window.window?.activeFocusItem;
@@ -274,6 +275,15 @@ Scope {
                     slot.card = null;
                 } else if (value && slot.card) {
                     slot.card.entry = cardValue(value);
+                    if (measureExpansion) {
+                        // Do not consume disclosure before Text has polished its
+                        // new line count; unrelated frozen resizes still wait.
+                        if (slot.expanded !== slot.card.bodyExpanded && slot.naturalHeight !== slot.card.naturalHeight) {
+                            slot.height = slot.card.naturalHeight;
+                            slot.expanded = slot.card.bodyExpanded;
+                        }
+                        slot.naturalHeight = slot.card.naturalHeight;
+                    }
                     if (!frozen)
                         slot.height = slot.card.naturalHeight;
                 }
@@ -295,18 +305,22 @@ Scope {
                             key: value.key,
                             card: card,
                             height: card.naturalHeight,
+                            naturalHeight: card.naturalHeight,
+                            expanded: card.bodyExpanded,
                             y: 0
                         });
                     }
                 }
                 next.sort((a, b) => entry(b.key).received - entry(a.key).received || Number(b.key) - Number(a.key));
-                let y = 0;
-                for (const slot of next) {
-                    slot.y = y;
+            }
+            let y = 0;
+            for (const slot of next) {
+                slot.y = y;
+                if (slot.card) {
                     slot.card.y = y;
                     slot.card.heldHeight = slot.height;
-                    y += slot.height + 8 * s;
                 }
+                y += slot.height + 8 * s;
             }
             const previousIndex = old.findIndex(slot => slot.key === focusedKey);
             slots = next;
@@ -339,6 +353,9 @@ Scope {
             if (mapped && shown && !confirming && focusCard && focusedKey === focusCard.entry.key && slots.some(slot => slot.card === focusCard) && !focusCard.menuOpen && ownsFocus(focusCard, focusTarget) && focusTarget.visible && focusTarget.enabled && view.Window.window?.activeFocusItem === list.currentItem)
                 focusTarget.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
         }
+        function scheduleLayout() {
+            layout.start();
+        }
         function ownsFocus(card, item) {
             for (let candidate = item; candidate; candidate = candidate.parent) {
                 if (candidate === card)
@@ -363,7 +380,7 @@ Scope {
                 const card = slot.card;
                 if (!card || !pointerContains(card.paintedItem, position))
                     continue;
-                const commands = [card.dismissControl].concat(card.actionRow.children);
+                const commands = [card.dismissControl, card.expandControl].concat(card.actionRow.children);
                 return commands.find(item => item.opacity > 0 && pointerContains(item, position)) || card;
             }
             return null;
@@ -486,9 +503,10 @@ Scope {
             focusEntry(null);
         }
         function commands() {
-            if (!focusedCard || focusedCard.readOnly)
+            if (!focusedCard)
                 return [];
-            return focusedCard.actionRow.children.filter(item => item.visible && item.enabled && (item.objectName === "notificationAction" || item.objectName === "notificationOverflow"));
+            const actions = focusedCard.readOnly ? [] : focusedCard.actionRow.children;
+            return [focusedCard.expandControl].concat(actions).filter(item => item.visible && item.enabled && (item.objectName === "notificationExpand" || item.objectName === "notificationAction" || item.objectName === "notificationOverflow"));
         }
         function tab(backwards) {
             const stops = [focusedCard || empty].concat(commands(), slots.some(slot => slot.card) ? [clearTrigger] : []);
@@ -599,6 +617,11 @@ Scope {
             objectName: "notificationListThaw"
             interval: 0
             onTriggered: view.refresh()
+        }
+        Timer {
+            id: layout
+            interval: 0
+            onTriggered: view.refresh(true)
         }
         Timer {
             id: focusReturn
@@ -803,7 +826,7 @@ Scope {
         property bool entering: false
         property bool menuFromEntry: false
         readonly property bool selected: listOwner?.focusedKey === entry.key
-        readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
+        readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || expandControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
         readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
         readonly property bool keyboardDismissedVisible: focusWithin && listOwner?.keyboardInput === true && listOwner?.keyboardNavigated === true
         readonly property bool dismissedVisible: listOwner?.surfaceActive === true && (hovered || keyboardDismissedVisible)
@@ -825,8 +848,8 @@ Scope {
         Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", hasDefault ? "Enter to open" : "Enter to dismiss"].filter(Boolean).join(". ")
         onDismissed: listOwner.dismiss(entry.key)
         onInvoked: identifier => listOwner.invoke(entry.key, identifier)
-        onNaturalHeightChanged: if (listOwner && !listOwner.refreshing)
-            listOwner.refresh()
+        onBodyExpandedChanged: listOwner?.scheduleLayout()
+        onNaturalHeightChanged: listOwner?.scheduleLayout()
         onActiveFocusChanged: if (activeFocus && listOwner)
             listOwner.focusedKey = entry.key
         Keys.forwardTo: listOwner ? [listOwner] : []

@@ -23,9 +23,10 @@ harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; 
 harmony-panel/tests/test_notification_geometry.py    # 210 ms, offline production admission bindings
 harmony-panel/tests/tst_NotificationFeedback.qml    # real hover/click feedback, about 315 ms
 harmony-panel/tests/tst_NotificationCard.qml
-    NotificationCard::test_cutoff_tooltip_and_image_cap    # 1676 ms
+    NotificationCard::test_caret_expands_body_without_hover_expansion_or_tooltip_flicker    # waits through the removed tooltip's delay
     NotificationCard::test_pointer_press_catches_settle_and_stationary_release_has_no_stale_fling    # 216 ms
 harmony-panel/tests/tst_NotificationStack.qml
+    NotificationStack::test_caret_expands_and_collapses_frozen_incumbent_without_admitting_arrivals    # 215 ms
     NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
 harmony-panel/tests/tst_NotificationList.qml
     NotificationList::test_menu_return_cannot_survive_close_and_reopen    # 207 ms

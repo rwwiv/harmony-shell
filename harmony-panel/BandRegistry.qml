@@ -141,6 +141,8 @@ Item {
         const position = card.x;
         card.x = position;
         card.entering = false;
+        card.bodyExpanded = card.bodyExpanded;
+        card.expandedHeightLimit = card.expandedHeightLimit;
         card.closeDropdown();
         card.snapshotPaint = true;
         card.heldHeight = slot.height;
@@ -187,6 +189,8 @@ Item {
             signature: JSON.stringify(value),
             y: 0,
             height: card.naturalHeight,
+            naturalHeight: card.naturalHeight,
+            expanded: card.bodyExpanded,
             hidden: false
         };
         card.entering = animationsEnabled && !entry.wasDrawn && !entry.lastGeneration && !shownKeys.includes(entry.key) && !relocatingKeys.includes(entry.key);
@@ -224,6 +228,14 @@ Item {
             reconcileSlots();
         } finally {
             updating = false;
+        }
+    }
+    function measureExpandedSlots(values) {
+        let y = 0;
+        for (const slot of values) {
+            if (slot.card.bodyExpanded)
+                slot.height = slot.card.heightForExpandedLimit(Math.max(44 * sizeBoost, availableHeight - y));
+            y += slot.height + 8 * sizeBoost;
         }
     }
     function reconcileSlots() {
@@ -283,6 +295,9 @@ Item {
                 });
                 next.sort((a, b) => eligible.findIndex(entry => entry.key === a.key) - eligible.findIndex(entry => entry.key === b.key));
             }
+            // Admission changes each incumbent's remaining viewport. Measure at
+            // its prospective position before stale bounds can cause eviction.
+            measureExpandedSlots(next);
             // Space, like the five-card limit, never evicts a critical incumbent.
             while (next.reduce((sum, slot) => sum + slot.height, Math.max(0, next.length - 1) * 8 * sizeBoost) > availableHeight && next.length) {
                 let index = -1;
@@ -298,12 +313,15 @@ Item {
                     index = next.length - 1;
                 discardSlot(next[index]);
                 next.splice(index, 1);
+                measureExpandedSlots(next);
             }
-            let y = 0;
-            for (const slot of next) {
-                slot.y = y;
-                y += slot.height + 8 * sizeBoost;
-            }
+        }
+        // Deliberate disclosure changes only incumbent geometry, never frozen
+        // admission/order or another card's queued content resize.
+        let y = 0;
+        for (const slot of next) {
+            slot.y = y;
+            y += slot.height + 8 * sizeBoost;
         }
         for (let index = 0; index < next.length; index++) {
             const slot = next[index];
@@ -364,6 +382,7 @@ Item {
         property bool slideExit: false
         property real exitAmount: 1
         sizeBoost: root.sizeBoost
+        expandedHeightLimit: Math.max(44 * sizeBoost, root.availableHeight - card.y)
         frameDevicePixelRatio: root.frameDevicePixelRatio
         frameOrigin: Qt.point(root.x, root.y + y)
         resolveIcon: root.resolveIcon
@@ -387,6 +406,7 @@ Item {
         onPressingChanged: root.updateFreeze()
         onMenuOpenChanged: root.updateFreeze()
         onHoveredChanged: root.updateFreeze()
+        onBodyExpandedChanged: layout.start()
         onNaturalHeightChanged: layout.start()
         onSwipeOffsetChanged: updateInputX()
         onXChanged: updateInputX()
@@ -436,7 +456,20 @@ Item {
     Timer {
         id: layout
         interval: 0
-        onTriggered: root.refresh()
+        onTriggered: {
+            for (const slot of root.slots) {
+                if (!slot.card)
+                    continue;
+                // Text may polish after the property change's first timer tick.
+                // Keep the transition pending until its measurement has changed.
+                if (slot.expanded !== slot.card.bodyExpanded && slot.naturalHeight !== slot.card.naturalHeight) {
+                    slot.height = slot.card.naturalHeight;
+                    slot.expanded = slot.card.bodyExpanded;
+                }
+                slot.naturalHeight = slot.card.naturalHeight;
+            }
+            root.refresh();
+        }
     }
     Component.onDestruction: {
         if (selected && controller && !listed) {
