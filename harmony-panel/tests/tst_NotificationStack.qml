@@ -104,6 +104,26 @@ Item {
         function add(key, extra) {
             controller.entries = [entry(key, extra)].concat(controller.entries);
         }
+        function test_native_phase_offset_moves_paint_and_input_together() {
+            stack.frameDevicePixelRatio = 4 / 3;
+            stack.sizeBoost = Math.sqrt(1.5);
+            controller.entries = [entry(3), entry(2), entry(1)];
+            for (const candidate of stack.slots) {
+                compare(candidate.input.x, candidate.card.x + candidate.card.paintedItem.x);
+                compare(candidate.input.y, candidate.card.y + candidate.card.paintedItem.y);
+            }
+            const slot = stack.slots[1];
+            const card = slot.card;
+            compare(slot.input.x, card.x + card.paintedItem.x);
+            compare(slot.input.y, card.y + card.paintedItem.y);
+            const offset = Qt.point(card.frameOffset.x, card.frameOffset.y);
+            card.swipeOffset = 31.37;
+            compare(card.frameOffset, offset);
+            compare(slot.input.x, card.x + card.paintedItem.x);
+            stack.y += 0.29;
+            compare(slot.input.y, card.y + card.paintedItem.y);
+            compare(slot.input.width, card.width);
+        }
         function test_refresh_exception_releases_guard_and_later_arrival_recovers() {
             add(1);
             const incumbent = stack.slots[0].card;

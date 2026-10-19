@@ -1762,6 +1762,13 @@ rules use `blur = true` and `ignore_alpha = 0`, matching the OSD's material, but
 retain `no_anim = true` because QML owns their motion. Exactly transparent pixels
 remain excluded from visible blur.
 
+Notification paint also matches the normal OSD's fractional device-pixel alignment;
+identical translucent strokes otherwise rasterize at different brightnesses.
+The correction is at most half a device pixel, moves content and hit regions
+together, and remains fixed during slides/swipes and history scrolling. History
+realigns when scrolling stops; its edge-fade texture retains transparent frame
+clearance and integral device-pixel bounds. The protected OSD is unchanged.
+
 Each arriving notification selects the focused screen for the whole active
 stack, including coalesced arrivals. Focus changes and clock publications alone
 do not move it. Fullscreen is explicitly true, false or unknown; unknown

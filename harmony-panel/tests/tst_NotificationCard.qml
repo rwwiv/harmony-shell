@@ -37,6 +37,12 @@ Item {
                 })
         }
     }
+    Component {
+        id: osdPresentationFactory
+        Panel.OsdPresentation {
+            animationsEnabled: false
+        }
+    }
     TestCase {
         id: tests
         name: "NotificationCard"
@@ -163,6 +169,67 @@ Item {
                     s: 1.2247
                 }
             ];
+        }
+        function test_frame_alignment_matches_padded_osd_phase_data() {
+            return [
+                {
+                    tag: "100-percent",
+                    dpr: 1
+                },
+                {
+                    tag: "133-percent",
+                    dpr: 4 / 3
+                },
+                {
+                    tag: "200-percent",
+                    dpr: 2
+                }
+            ];
+        }
+        function test_frame_alignment_matches_padded_osd_phase(data) {
+            const boost = Math.max(1, Math.min(1.25, Math.sqrt(2 / data.dpr)));
+            const reference = createTemporaryObject(osdPresentationFactory, scene, {
+                sizeScale: boost
+            });
+            verify(reference);
+            const osd = reference.children[0];
+            card.sizeBoost = boost;
+            card.frameDevicePixelRatio = data.dpr;
+            const origin = Qt.point(2880 - card.width - 24, 62.37);
+            card.frameOrigin = origin;
+            const frame = findChild(card, "notificationFrame");
+            const dx = (origin.x + frame.x - osd.x) * data.dpr;
+            const dy = (origin.y + frame.y - osd.y) * data.dpr;
+            fuzzyCompare(dx, Math.round(dx), 0.00001);
+            fuzzyCompare(dy, Math.round(dy), 0.00001);
+            verify(Math.abs(card.frameOffset.x) <= 0.5 / data.dpr);
+            verify(Math.abs(card.frameOffset.y) <= 0.5 / data.dpr);
+            compare(frame.width, card.width);
+            compare(frame.height, card.height);
+            compare(card.paintedItem.x, frame.x);
+            compare(card.paintedItem.y, frame.y);
+            const offset = Qt.point(card.frameOffset.x, card.frameOffset.y);
+            card.swipeOffset = 19.17;
+            compare(card.frameOffset, offset);
+            fuzzyCompare(frame.x, offset.x + 19.17, 0.00001);
+            // Scroll retains a constant paint offset until travel stops.
+            card.frameAlignmentMoving = true;
+            card.frameOrigin = Qt.point(origin.x, origin.y - 13.29);
+            compare(card.frameOffset, offset);
+            card.frameAlignmentMoving = false;
+            const afterScroll = (card.frameOrigin.y + frame.y - osd.y) * data.dpr;
+            fuzzyCompare(afterScroll, Math.round(afterScroll), 0.00001);
+            // Detached exits retain their captured alignment after a reroute/DPR change.
+            const captured = Qt.point(card.frameOffset.x, card.frameOffset.y);
+            card.snapshotPaint = true;
+            card.frameOrigin = Qt.point(0, 0);
+            card.frameDevicePixelRatio = 1.5;
+            compare(card.frameOffset, captured);
+        }
+        function test_frame_alignment_without_native_dpr_preserves_geometry() {
+            card.sizeBoost = 1.2247;
+            card.frameOrigin = Qt.point(2488.57, 62);
+            compare(card.frameOffset, Qt.point(0, 0));
         }
         function test_frame_perimeter_matches_osd_without_fractional_clipping(data) {
             card.sizeBoost = data.s;

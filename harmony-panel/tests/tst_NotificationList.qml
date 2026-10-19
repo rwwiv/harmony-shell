@@ -1,12 +1,14 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import QtTest
 import ".." as Panel
 
 Item {
     id: fixture
-    width: 800
-    height: 700
+    // Keep GPU pixel fixtures within the offscreen GL scissor at fractional DPR.
+    width: 1920
+    height: 1200
     Component {
         id: controllerFactory
         QtObject {
@@ -67,7 +69,7 @@ Item {
             routingSource = source.slice(source.indexOf("    function toggle("), source.indexOf("    Connections {")).replace(/Quickshell\./g, "platform.").replace(/Hyprland\./g, "compositor.");
             const start = source.indexOf("    component Content: FocusScope {");
             verify(start > 0);
-            contentSource = 'pragma ComponentBehavior: Bound\nimport QtQuick\nimport QtQuick.Controls.Basic as Controls\nimport ".."\nimport "../components"\nimport "../components/PanelStyle.js" as Style\nimport "../Notifications.js" as Rules\nItem { property alias content: content\n' + source.slice(start, source.lastIndexOf("}")) + '\nContent { id: content; x: 100; y: 40; height: 320; animationsEnabled: false; controller: parent.controller }\nproperty var controller: null\n}';
+            contentSource = 'pragma ComponentBehavior: Bound\nimport QtQuick\nimport QtQuick.Controls.Basic as Controls\nimport ".."\nimport "../components"\nimport "../components/PanelStyle.js" as Style\nimport "../Notifications.js" as Rules\nimport "../NotificationFrame.js" as Frame\nItem { property alias content: content\n' + source.slice(start, source.lastIndexOf("}")) + '\nContent { id: content; x: 100; y: 40; height: 320; animationsEnabled: false; controller: parent.controller }\nproperty var controller: null\n}';
         }
         function value(key, live = false) {
             return {key: key, received: new Date(2026, 9, 16, 12, key).getTime(), summary: "Message " + key, body: "", members: live ? [true] : [], actions: [], hints: {}, image: "", count: 1, missed: false, urgency: 1, expireTimeout: 5000};
@@ -123,6 +125,100 @@ Item {
             content.frameSubmitted(true);
             content.forceActiveFocus();
             content.focusEntry(controller.entries[0]?.key ?? null);
+        }
+        function test_history_alignment_preserves_scroll_motion_and_frame_clearance() {
+            const dpr = 4 / 3;
+            content.frameDevicePixelRatio = dpr;
+            content.sizeBoost = Math.sqrt(1.5);
+            content.x = 100.5;
+            content.y = 62.25;
+            populate(12);
+            const card = content.slots[0].card;
+            const viewport = content.listView.parent;
+            const offset = Qt.point(card.frameOffset.x, card.frameOffset.y);
+            verify(viewport.clip);
+            verify(!content.listView.clip);
+            fuzzyCompare(viewport.width * dpr, Math.round(viewport.width * dpr), 0.00001);
+            fuzzyCompare(viewport.height * dpr, Math.round(viewport.height * dpr), 0.00001);
+            const point = card.paintedItem.mapToItem(viewport, 0, 0);
+            verify(point.x >= 0 && point.y >= 0);
+            verify(point.x + card.width <= viewport.width);
+            content.scroll.velocity = 100;
+            content.scroll.momentum.running = true;
+            verify(card.frameAlignmentMoving);
+            content.listView.contentY += 13.29;
+            compare(card.frameOffset, offset);
+            content.scroll.stop();
+            verify(!card.frameAlignmentMoving);
+            tryVerify(() => Math.abs(card.frameOffset.y - offset.y) > 0.001);
+            const reference = createTemporaryQmlObject('import QtQuick; import ".."; OsdPresentation { animationsEnabled: false }', fixture, Qt.resolvedUrl("HistoryPhaseReference.qml").toString());
+            reference.sizeScale = content.sizeBoost;
+            const osd = reference.children[0];
+            const position = card.paintedItem.mapToItem(fixture, 0, 0);
+            fuzzyCompare((position.x - osd.x) * dpr, Math.round((position.x - osd.x) * dpr), 0.00001);
+            fuzzyCompare((position.y - osd.y) * dpr, Math.round((position.y - osd.y) * dpr), 0.00001);
+        }
+        function test_history_edge_fade_layer_preserves_osd_perimeter_pixels_data() {
+            return [
+                {
+                    tag: "first",
+                    index: 0,
+                    scroll: 0
+                },
+                {
+                    tag: "interior",
+                    index: 1,
+                    scroll: 0
+                },
+                {
+                    tag: "scrolled",
+                    index: 1,
+                    scroll: 13.29
+                }
+            ];
+        }
+        function test_history_edge_fade_layer_preserves_osd_perimeter_pixels(data) {
+            // Keep the compared edges within the offscreen GL scissor at 1, 4/3 and 2.
+            createTemporaryQmlObject('import QtQuick; Rectangle { anchors.fill: parent; color: "#181615"; z: -1 }', fixture, Qt.resolvedUrl("HistoryPixelBackdrop.qml").toString());
+            const dpr = fixture.Screen.devicePixelRatio;
+            content.frameDevicePixelRatio = dpr;
+            content.sizeBoost = Math.max(1, Math.min(1.25, Math.sqrt(2 / dpr)));
+            content.x = Math.round(100.3 * dpr) / dpr;
+            content.y = 624;
+            controller.entries = Array.from({
+                length: 12
+            }, (_, index) => value(12 - index));
+            content.open(false);
+            content.frameSubmitted(true);
+            content.listView.contentY = data.scroll;
+            const card = content.slots[data.index].card;
+            const reference = createTemporaryQmlObject('import QtQuick; import ".."; OsdPresentation { x: 600; y: 624; animationsEnabled: false }', fixture, Qt.resolvedUrl("HistoryPixelReference.qml").toString());
+            reference.sizeScale = content.sizeBoost;
+            verify(content.edgeFade.active);
+            verify(content.listView.parent.layer.enabled);
+            verify(waitForRendering(fixture));
+            const image = grabImage(fixture);
+            const a = reference.children[0].mapToItem(fixture, 0, 0);
+            const b = card.paintedItem.mapToItem(fixture, 0, 0);
+            const width = Math.ceil(card.width * dpr);
+            const height = Math.ceil(card.height * dpr);
+            let mismatches = 0;
+            let first = "";
+            for (let y = 0; y <= height; y++) {
+                for (let x = 0; x <= width; x++) {
+                    if (Math.min(x, y, width - x, height - y) > 3)
+                        continue;
+                    const expected = image.pixel(Math.floor(a.x * dpr) + x, Math.floor(a.y * dpr) + y);
+                    const actual = image.pixel(Math.floor(b.x * dpr) + x, Math.floor(b.y * dpr) + y);
+                    const delta = Math.max(Math.abs(actual.r - expected.r), Math.abs(actual.g - expected.g), Math.abs(actual.b - expected.b), Math.abs(actual.a - expected.a));
+                    if (delta > 1 / 255 + 0.00001) {
+                        mismatches++;
+                        if (!first)
+                            first = x + "," + y + " " + actual + " vs " + expected;
+                    }
+                }
+            }
+            compare(mismatches, 0, "layered history perimeter mismatches, first: " + first);
         }
         function press(key, modifiers = Qt.NoModifier, repeat = false) {
             const event = {key: key, modifiers: modifiers, isAutoRepeat: repeat, accepted: false};

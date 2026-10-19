@@ -31,6 +31,7 @@ class NotificationGeometryTests(unittest.TestCase):
 import QtTest
 import "." as Panel
 import "components/PanelStyle.js" as Style
+import "NotificationFrame.js" as Frame
 
 TestCase {
     id: tests
@@ -89,6 +90,7 @@ TestCase {
     Item {
         id: host
         width: root.implicitWidth
+        property real devicePixelRatio: 2
         property var panel: root.panelInstance
         Item {
             id: history

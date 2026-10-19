@@ -269,6 +269,8 @@ not in each domain wrapper:
 - `PopupEdgeFade`: nonvisual child of a Flickable with required `view`, `fadeSize`
   (16) and `enabled` (true). Its overflow and edge flags include origin and margins.
   `active` allocates a layer only for overflow under a non-software renderer;
+  `effectTarget` defaults to `view`; a padded ancestor can own that layer while
+  `view` continues to supply scroll geometry (notification history uses this).
   `revealInset` is the active ramp size, otherwise zero. Nested clips fade
   independently. The frame keeps keyboard focus clear of its ramp, clamped at
   scroll ends. `ListEdgeFade` supplies the shared mask; the launcher retains 20.

@@ -6,6 +6,8 @@ import "PanelStyle.js" as Style
 QtObject {
     id: root
     required property Flickable view
+    // A padded ancestor can own the texture without changing scroll geometry.
+    property Item effectTarget: view
     property real fadeSize: Style.scrollEdgeFadeSize
     property bool enabled: true
     readonly property real start: view.originY - view.topMargin
@@ -16,12 +18,12 @@ QtObject {
     readonly property bool active: enabled && overflowing && view.GraphicsInfo.api !== GraphicsInfo.Software
     readonly property real revealInset: active ? fadeSize : 0
     property Binding layerEnabled: Binding {
-        target: root.view.layer
+        target: root.effectTarget.layer
         property: "enabled"
         value: root.active
     }
     property Binding layerEffect: Binding {
-        target: root.view.layer
+        target: root.effectTarget.layer
         property: "effect"
         value: Component {
             ListEdgeFade {

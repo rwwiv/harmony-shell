@@ -795,6 +795,13 @@ admission, not its transient native backing size. Creating a zero-size backer
 must not evict the cards whose admission makes that host visible.
 The fine OSD frame is outside the card's tight content clip, so fractional-scale
 antialiasing has transparent clearance without letting frozen content overflow.
+Native hosts supply DPR and the resting card origin. `NotificationFrame` matches
+the normal OSD's within-buffer pixel phase with at most half a device pixel of
+paint translation, without changing the border color/opacity or card dimensions.
+Paint and input move together; slide/swipe travel is not quantized, history holds
+the correction during scroll, and detached exits retain their captured offset.
+History's padded edge-fade texture has integral device-pixel bounds so it does
+not resample the corrected edge a second time. Other popup frames are unchanged.
 Notification layers match OSD alpha-aware blur (`ignore_alpha = 0`), while
 `no_anim = true` leaves entry/exit motion owned by QML.
 Live cards and history use an extra 12px right/top inset, separate from ordinary

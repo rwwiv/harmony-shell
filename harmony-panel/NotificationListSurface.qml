@@ -9,6 +9,7 @@ import "components"
 import "components/PanelStyle.js" as Style
 import "Notifications.js" as Rules
 import "OsdPlacement.js" as Placement
+import "NotificationFrame.js" as Frame
 
 // Only Host owns platform objects. Content is also the offline fixture boundary.
 Scope {
@@ -116,8 +117,10 @@ Scope {
             controller: root.controller
             animationsEnabled: root.animationsEnabled
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
-            x: host.width - width - Style.panelEdgeInset - Style.notificationExtraInset
-            y: (host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset
+            frameDevicePixelRatio: host.devicePixelRatio
+            // The edge-fade texture must not acquire a second fractional translation.
+            x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset, host.devicePixelRatio)
+            y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
             height: Math.max(1, host.height - y - 8)
             popupHost: host.contentItem
             resolveIcon: (name, desktopEntry) => {
@@ -153,6 +156,9 @@ Scope {
         required property var controller
         property bool animationsEnabled: true
         property real sizeBoost: 1
+        property real frameDevicePixelRatio: 0
+        readonly property real frameClearance: frameDevicePixelRatio > 0 ? 1 / frameDevicePixelRatio : 0
+        readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running
         property Item popupHost: view
         property var resolveIcon: name => name
         property bool shown: false
@@ -178,7 +184,7 @@ Scope {
         readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         readonly property alias listView: list
         readonly property alias edgeFade: fade
-        readonly property alias scroll: scroll
+        readonly property alias scroll: scrollController
         readonly property alias footerCommand: clearTrigger
         readonly property alias cancelCommand: cancel
         readonly property alias confirmCommand: confirm
@@ -214,7 +220,7 @@ Scope {
             shown = false;
             mapped = false;
             confirming = false;
-            scroll.stop();
+            scrollController.stop();
             for (const slot of slots) {
                 if (slot.card) {
                     slot.card.closeDropdown();
@@ -390,7 +396,7 @@ Scope {
                 empty.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
                 return;
             }
-            scroll.stop();
+            scrollController.stop();
             card.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
             const inset = fade.revealInset;
             const start = list.contentY - list.originY;
@@ -419,7 +425,7 @@ Scope {
             const oldTrigger = clearTrigger.mapToItem(view, 0, 0);
             for (const slot of slots)
                 slot.card?.closeDropdown();
-            scroll.stop();
+            scrollController.stop();
             confirming = true;
             // Reserve the possible two-line live consequence before taking input.
             confirmationPairY = Math.max(confirmation.naturalHeight, 44 * s + 2 * confirmationMetrics.height + 8 * s);
@@ -567,8 +573,10 @@ Scope {
         }
         Item {
             id: inputRegion
-            width: view.width
-            height: view.confirming ? Math.max(view.keptHeight, confirmation.height) : view.normalHeight
+            x: -view.frameClearance
+            y: -view.frameClearance
+            width: view.width + 2 * view.frameClearance
+            height: (view.confirming ? Math.max(view.keptHeight, confirmation.height) : view.normalHeight) + 2 * view.frameClearance
             MouseArea {
                 anchors.fill: parent
                 // The vacated entries/footer cannot click through a confirmation.
@@ -578,12 +586,19 @@ Scope {
         Item {
             id: viewport
             readonly property real sizeBoost: view.s
-            width: view.width
-            height: list.height
+            // Leave one device pixel around the frame; the scrollbar stays outside.
+            x: -view.frameClearance
+            y: -view.frameClearance
+            width: Frame.pixelExtent(view.width + 2 * view.frameClearance, view.frameDevicePixelRatio)
+            height: Frame.pixelExtent(list.height + 2 * view.frameClearance, view.frameDevicePixelRatio)
+            layer.textureSize: view.frameDevicePixelRatio > 0 ? Qt.size(Math.round(width * view.frameDevicePixelRatio), Math.round(height * view.frameDevicePixelRatio)) : Qt.size(0, 0)
+            clip: true
             visible: !view.confirming && view.slots.length > 0
             opacity: replacement.amount
             ListView {
                 id: list
+                x: view.frameClearance
+                y: view.frameClearance
                 model: view.slots
                 spacing: 8 * view.s
                 delegate: Item {
@@ -591,25 +606,28 @@ Scope {
                     width: list.width
                     height: modelData.height
                 }
-                width: parent.width
+                width: view.width
                 height: Math.max(0, Math.min(view.entriesHeight, view.height - listFooter.height - 8 * view.s))
                 contentHeight: Math.max(0, view.entriesHeight)
-                clip: true
+                clip: false
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: view.shown && !view.confirming
                 PopupEdgeFade {
                     id: fade
                     view: list
+                    effectTarget: viewport
                     fadeSize: Style.scrollEdgeFadeSize * viewport.sizeBoost
                 }
                 Controls.ScrollBar.vertical: PopupScrollIndicator {
                     view: list
+                    parent: list.parent.parent
+                    anchors.top: parent.top
+                    anchors.bottom: undefined
                     x: list.width + (Style.panelEdgeInset - width) / 2
-                    y: list.y
                     height: list.height
                 }
                 TouchpadScrollController {
-                    id: scroll
+                    id: scrollController
                     flickable: list
                     wheelStep: 48
                 }
@@ -619,6 +637,8 @@ Scope {
             id: listFooter
             objectName: "notificationListFooter"
             sizeBoost: view.s
+            frameDevicePixelRatio: view.frameDevicePixelRatio
+            frameOrigin: Qt.point(view.x + x, view.y + y)
             y: list.height + 8 * view.s
             visible: !view.confirming && view.slots.some(slot => slot.card)
             interactive: false
@@ -631,6 +651,7 @@ Scope {
                 })
             PopupCommand {
                 id: clearTrigger
+                parent: listFooter.paintedItem
                 objectName: "notificationClearTrigger"
                 x: listFooter.width - width - listFooter.readingRight
                 y: 4.4 * view.s
@@ -648,6 +669,8 @@ Scope {
             objectName: "notificationListEmpty"
             visible: !view.confirming && !view.slots.some(slot => slot.card)
             sizeBoost: view.s
+            frameDevicePixelRatio: view.frameDevicePixelRatio
+            frameOrigin: Qt.point(view.x + x, view.y + y)
             interactive: false
             opacity: view.entranceAmount * replacement.amount
             trailingLaneWidth: 0
@@ -673,6 +696,8 @@ Scope {
             objectName: "notificationListConfirmation"
             visible: view.confirming
             sizeBoost: view.s
+            frameDevicePixelRatio: view.frameDevicePixelRatio
+            frameOrigin: Qt.point(view.x + x, view.y + y)
             interactive: false
             opacity: replacement.amount
             trailingLaneWidth: 0
@@ -686,6 +711,7 @@ Scope {
                 })
             Row {
                 id: pair
+                parent: confirmation.paintedItem
                 x: confirmation.readingLeft
                 y: view.confirmationPairY
                 spacing: 8 * view.s
@@ -731,6 +757,9 @@ Scope {
         readonly property string timeLabel: Rules.receivedTime(new Date(entry.received), listOwner?.now || new Date())
         readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
         sizeBoost: listOwner?.s || 1
+        frameDevicePixelRatio: listOwner?.frameDevicePixelRatio || 0
+        frameOrigin: Qt.point(listOwner?.x || 0, (listOwner?.y || 0) + y - (listOwner?.listView.contentY || 0))
+        frameAlignmentMoving: listOwner?.frameAlignmentMoving || false
         animationsEnabled: listOwner?.animationsEnabled !== false
         popupHost: listOwner?.popupHost || card
         resolveIcon: listOwner?.resolveIcon || (name => name)

@@ -28,6 +28,7 @@ harmony-panel/tests/tst_NotificationCard.qml
 harmony-panel/tests/tst_NotificationStack.qml
     NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
 harmony-panel/tests/tst_NotificationList.qml
+    NotificationList::test_history_edge_fade_layer_preserves_osd_perimeter_pixels    # 286 ms
     NotificationList::test_clear_confirmation_clearance_keeps_region_cancel_and_includes_live    # 226 ms
     NotificationList::test_keyboard_no_wrap_home_end_page_and_identity    # 357 ms
     NotificationList::test_scroll_anchor_arrival_and_wheel_step    # 352 ms

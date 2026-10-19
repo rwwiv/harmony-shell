@@ -12,6 +12,7 @@ Item {
     property var screens: []
     property string focusedScreen: ""
     property real sizeBoost: 1
+    property real frameDevicePixelRatio: 0
     property bool animationsEnabled: true
     property string dismissAnimation: "slide"
     property real edgeInset: Style.panelEdgeInset + Style.notificationExtraInset
@@ -320,7 +321,6 @@ Item {
         for (let index = 0; index < next.length; index++) {
             const slot = next[index];
             slot.hidden = overlaps(slot.y, slot.height) || suppressed;
-            slot.input.y = slot.y;
             slot.input.width = width;
             slot.input.height = slot.height + (index < next.length - 1 ? 8 * sizeBoost : 0);
             if (slot.card) {
@@ -336,7 +336,8 @@ Item {
                     }
                 }
             }
-            slot.input.x = slot.card ? slot.card.x + slot.card.swipeOffset : 0;
+            slot.input.y = slot.y + (slot.card?.frameOffset.y || 0);
+            slot.input.x = slot.card ? slot.card.x + slot.card.swipeOffset + slot.card.frameOffset.x : 0;
         }
         slots = next;
         updating = false;
@@ -376,6 +377,8 @@ Item {
         property bool slideExit: false
         property real exitAmount: 1
         sizeBoost: root.sizeBoost
+        frameDevicePixelRatio: root.frameDevicePixelRatio
+        frameOrigin: Qt.point(root.x, root.y + y)
         resolveIcon: root.resolveIcon
         animationsEnabled: root.animationsEnabled
         popupHost: root.popupHost
@@ -400,10 +403,13 @@ Item {
         onNaturalHeightChanged: layout.start()
         onSwipeOffsetChanged: updateInputX()
         onXChanged: updateInputX()
+        onFrameOffsetChanged: updateInputX()
         function updateInputX() {
             const slot = root.slots.find(value => value.card === card);
-            if (slot)
-                slot.input.x = card.x + card.swipeOffset;
+            if (slot) {
+                slot.input.x = card.x + card.swipeOffset + card.frameOffset.x;
+                slot.input.y = card.y + card.frameOffset.y;
+            }
         }
         function startExit() {
             if (!slideExit)

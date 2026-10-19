@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import QtQuick.Effects
 import "components"
 import "components/PanelStyle.js" as Style
+import "NotificationFrame.js" as Frame
 
 Item {
     id: root
@@ -20,6 +21,21 @@ Item {
     property real releaseVelocity: 0
     property bool wheelSwiping: false
     property bool snapshotPaint: false
+    // The host supplies native DPR and the resting, surface-local card origin.
+    property real frameDevicePixelRatio: 0
+    property point frameOrigin: Qt.point(x, y)
+    property bool frameAlignmentMoving: false
+    property point frameOffset: Qt.point(0, 0)
+    Binding {
+        target: root
+        property: "frameOffset"
+        when: !root.frameAlignmentMoving && !root.snapshotPaint
+        restoreMode: Binding.RestoreNone
+        value: {
+            const offset = Frame.offset(root.frameOrigin, root.sizeBoost, root.frameDevicePixelRatio);
+            return Qt.point(offset.x, offset.y);
+        }
+    }
     property real trailingLaneWidth: 35.2 * sizeBoost
     property bool showDismiss: untilDismissed || freezeZone
     property Component trailingComponent: null
@@ -136,7 +152,8 @@ Item {
     // Keep the fractional frame's antialiasing outside the tight content clip.
     Rectangle {
         objectName: "notificationFrame"
-        x: root.swipeOffset
+        x: root.swipeOffset + root.frameOffset.x
+        y: root.frameOffset.y
         width: root.width
         height: root.height
         radius: 22 * root.sizeBoost
@@ -146,7 +163,8 @@ Item {
     }
     Item {
         id: paint
-        x: root.swipeOffset
+        x: root.swipeOffset + root.frameOffset.x
+        y: root.frameOffset.y
         width: root.width
         height: root.height
         clip: true
