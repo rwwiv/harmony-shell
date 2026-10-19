@@ -55,11 +55,16 @@ Window {
     readonly property real swipe: content.slots.length ? content.slots[0].card.swipeOffset : 0
     readonly property bool swiping: content.slots.length ? content.slots[0].card.wheelSwiping : false
     readonly property real bodyOffset: content.slots.length ? content.slots[0].card.bodyViewport.contentY : 0
-    readonly property point headerPoint: content.slots.length ? content.slots[0].card.mapToItem(window.contentItem, 80, 20) : Qt.point(0, 0)
-    readonly property point bodyPoint: content.slots.length ? content.slots[0].card.bodyViewport.mapToItem(window.contentItem, 15, 10) : Qt.point(0, 0)
-    readonly property point caretPoint: content.slots.length ? content.slots[0].card.expandControl.mapToItem(window.contentItem, 12, 12) : Qt.point(0, 0)
-    readonly property point gapPoint: content.slots.length ? content.slots[0].card.mapToItem(window.contentItem, 80, content.slots[0].card.height + 4) : Qt.point(0, 0)
-    function reset() { content.scroll.stop(); content.listView.contentY = 0; }
+    readonly property real targetOffset: content.scroll.wheelTarget
+    readonly property bool wheelAnimating: content.scroll.wheelAnimation.running
+    readonly property bool momentum: content.scroll.momentumActive
+    property real startOffset: 0
+    readonly property var wheelCard: content.slots.find(slot => slot.y >= content.listView.contentY)?.card || null
+    readonly property point headerPoint: wheelCard ? wheelCard.mapToItem(window.contentItem, 80, 20) : Qt.point(0, 0)
+    readonly property point bodyPoint: wheelCard ? wheelCard.bodyViewport.mapToItem(window.contentItem, 15, 10) : Qt.point(0, 0)
+    readonly property point caretPoint: wheelCard ? wheelCard.expandControl.mapToItem(window.contentItem, 12, 12) : Qt.point(0, 0)
+    readonly property point gapPoint: wheelCard ? wheelCard.mapToItem(window.contentItem, 80, wheelCard.height + 4) : Qt.point(0, 0)
+    function reset() { content.scroll.stop(); content.listView.contentY = startOffset; }
     function expandFirst() { content.slots[0].card.bodyExpanded = true; }
     Component.onCompleted: {
         const entries = [];
@@ -107,7 +112,10 @@ Window {
                 QMetaObject.invokeMethod(self.window, "reset")
                 self.wheel(self.window.property(name), QPoint(), QPoint(0, -120),
                            Qt.ScrollPhase.NoScrollPhase, QPointingDevice.primaryPointingDevice())
-                self.assertEqual(self.window.property("offset"), 48)
+                self.assertTrue(self.window.property("wheelAnimating"))
+                self.assertEqual(self.window.property("targetOffset"), 84)
+                QTest.qWait(260)
+                self.assertEqual(self.window.property("offset"), 84)
 
     def test_touchpad_scrolls_over_header_body_caret_and_gap(self):
         for name in ("headerPoint", "bodyPoint", "caretPoint", "gapPoint"):
@@ -143,7 +151,9 @@ Window {
     def test_unphased_touchpad_notches_scroll_over_body(self):
         self.wheel(self.window.property("bodyPoint"), QPoint(), QPoint(0, -120),
                    Qt.ScrollPhase.NoScrollPhase, self.touchpad)
-        self.assertEqual(self.window.property("offset"), 48)
+        self.assertTrue(self.window.property("wheelAnimating"))
+        QTest.qWait(260)
+        self.assertEqual(self.window.property("offset"), 84)
 
     def test_expanded_body_scrolls_history_not_a_nested_viewport(self):
         QMetaObject.invokeMethod(self.window, "expandFirst")
@@ -152,6 +162,62 @@ Window {
         self.wheel(point, QPoint(0, -45), QPoint(0, -120), Qt.ScrollPhase.ScrollUpdate, self.touchpad)
         self.assertEqual(self.window.property("offset"), 45)
         self.assertEqual(self.window.property("bodyOffset"), 0)
+
+    def test_captured_pixel_backed_notch_is_smooth_and_has_no_release_tail(self):
+        for direction in (-1, 1):
+            with self.subTest(direction=direction):
+                self.window.setProperty("startOffset", 400)
+                QMetaObject.invokeMethod(self.window, "reset")
+                point = self.window.property("bodyPoint")
+                self.wheel(point, QPoint(0, 15 * direction), QPoint(0, 120 * direction),
+                           Qt.ScrollPhase.NoScrollPhase, self.touchpad)
+                expected = 400 - direction * 84
+                self.assertTrue(self.window.property("wheelAnimating"))
+                self.assertEqual(self.window.property("targetOffset"), expected)
+                self.assertFalse(self.window.property("momentum"))
+                QTest.qWait(60)
+                self.assertGreater(abs(self.window.property("offset") - 400), 0)
+                self.assertLess(abs(self.window.property("offset") - 400), 84)
+                QTest.qWait(220)
+                self.assertEqual(self.window.property("offset"), expected)
+                QTest.qWait(400)
+                self.assertEqual(self.window.property("offset"), expected)
+                self.assertFalse(self.window.property("momentum"))
+
+    def test_captured_rapid_notches_accumulate_without_fling(self):
+        for direction in (-1, 1):
+            with self.subTest(direction=direction):
+                self.window.setProperty("startOffset", 400)
+                QMetaObject.invokeMethod(self.window, "reset")
+                point = self.window.property("bodyPoint")
+                for delay in (0, 52, 76):
+                    QTest.qWait(delay)
+                    self.wheel(point, QPoint(0, 15 * direction), QPoint(0, 120 * direction),
+                               Qt.ScrollPhase.NoScrollPhase, self.touchpad)
+                    self.assertFalse(self.window.property("momentum"))
+                expected = 400 - direction * 3 * 84
+                self.assertEqual(self.window.property("targetOffset"), expected)
+                QTest.qWait(260)
+                self.assertEqual(self.window.property("offset"), expected)
+                QTest.qWait(400)
+                self.assertEqual(self.window.property("offset"), expected)
+                self.assertFalse(self.window.property("momentum"))
+
+    def test_continuous_or_phased_pixels_do_not_become_notches(self):
+        cases = [
+            (QPoint(0, -15), QPoint(0, -120), Qt.ScrollPhase.ScrollUpdate),
+            (QPoint(0, -14), QPoint(0, -120), Qt.ScrollPhase.NoScrollPhase),
+            (QPoint(0, -30), QPoint(0, -120), Qt.ScrollPhase.NoScrollPhase),
+            (QPoint(0, -15), QPoint(0, -119), Qt.ScrollPhase.NoScrollPhase),
+            (QPoint(0, -15), QPoint(), Qt.ScrollPhase.NoScrollPhase),
+            (QPoint(1, -15), QPoint(1, -120), Qt.ScrollPhase.NoScrollPhase),
+        ]
+        for pixel, angle, phase in cases:
+            with self.subTest(pixel=pixel, angle=angle, phase=phase):
+                QMetaObject.invokeMethod(self.window, "reset")
+                self.wheel(self.window.property("bodyPoint"), pixel, angle, phase, self.touchpad)
+                self.assertEqual(self.window.property("offset"), -pixel.y())
+                self.assertFalse(self.window.property("wheelAnimating"))
 
 
 if __name__ == "__main__":

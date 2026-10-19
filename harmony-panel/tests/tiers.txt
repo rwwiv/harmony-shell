@@ -21,6 +21,11 @@
 
 harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; other tests total 1 ms
 harmony-panel/tests/test_notification_geometry.py    # 210 ms, offline production admission bindings
+harmony-panel/tests/test_notification_scroll.py
+    test_notification_scroll.NotificationScrollTests.test_captured_pixel_backed_notch_is_smooth_and_has_no_release_tail    # 1547 ms
+    test_notification_scroll.NotificationScrollTests.test_captured_rapid_notches_accumulate_without_fling    # 1710 ms
+    test_notification_scroll.NotificationScrollTests.test_mouse_wheel_scrolls_over_header_body_caret_and_gap    # 1167 ms
+    test_notification_scroll.NotificationScrollTests.test_unphased_touchpad_notches_scroll_over_body    # 386 ms
 harmony-panel/tests/tst_NotificationFeedback.qml    # real hover/click feedback, about 315 ms
 harmony-panel/tests/tst_NotificationCard.qml
     NotificationCard::test_body_disclosure_animates_height_and_only_extra_text_opacity    # 309 ms

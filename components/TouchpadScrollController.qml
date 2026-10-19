@@ -10,7 +10,7 @@ WheelHandler {
     property real speed: 1
     // Opt-in for surfaces whose children own horizontal gestures.
     property bool verticalOnly: false
-    // Opt-in distance per unphased, angle-only notch. Zero keeps native wheels.
+    // Opt-in distance per unphased notch. Zero keeps native wheels.
     property real wheelStep: 0
     property int wheelAnimationDuration: 0
     property real wheelPosition: 0
@@ -61,7 +61,13 @@ WheelHandler {
     }
 
     function isWheelStep(event) {
-        return wheelStep > 0 && event.phase === Qt.NoScrollPhase && event.pixelDelta.x === 0 && event.pixelDelta.y === 0 && event.angleDelta.y !== 0;
+        if (wheelStep <= 0 || event.phase !== Qt.NoScrollPhase || event.pixelDelta.x !== 0 || event.angleDelta.y === 0)
+            return false;
+        if (event.pixelDelta.y === 0)
+            return true;
+        // Wayland can label a wheel as TouchPad/Finger and supply both units:
+        // one captured notch is angle=120, pixel=15. Do not synthesize a flick.
+        return event.angleDelta.x === 0 && event.angleDelta.y % 120 === 0 && event.pixelDelta.y === event.angleDelta.y / 8;
     }
 
     function stop() {

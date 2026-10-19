@@ -20,11 +20,14 @@ row; typing selects the first filter match, and navigation keys take priority
 until the pointer moves again. List reflow and scrolling beneath a stationary
 pointer do not change selection. Geometry changes reset the pointer baseline
 to avoid treating a recentered window as mouse movement. Page Up/Page Down move by the visible row count,
-clamping at either end. Unphased, angle-only wheel notches move 84px over 220ms
+clamping at either end. Unphased wheel notches move 84px over 220ms
 with OutCubic easing, including events labelled as touchpad input by Wayland.
 These local tokens live in `PickerStyle.qml`. Rapid notches accumulate their
-distance; reversing starts from the current position without a jump. Pixel or
-phased touchpad input cancels wheel animation immediately. `mouseWheelStep: 0` in
+distance; reversing starts from the current position without a jump. The captured
+Wayland wheel signature also includes 15 pixels per 120 angle units despite its
+TouchPad/Finger label; whole notches with that exact ratio use the same wheel path
+and never launch release momentum. Other pixel or phased touchpad input cancels
+wheel animation immediately. `mouseWheelStep: 0` in
 `Picker.qml` restores native wheel distance and animation; phased mouse wheels
 always use native ListView scrolling. Touchpad
 pixels use `TouchpadScrollController.qml`, with release momentum adapted from

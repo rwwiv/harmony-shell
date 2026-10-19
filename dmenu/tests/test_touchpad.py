@@ -377,6 +377,40 @@ class LauncherSurfaceWheelTests(unittest.TestCase):
                         self.assertEqual(self.picker.property("selectedIndex"), selected)
                         self.assertFalse(self.controller.property("momentumActive"))
 
+    def test_captured_pixel_backed_notches_use_wheel_smoothing_without_a_tail(self):
+        for angle in (-120, 120):
+            with self.subTest(angle=angle):
+                self.picker.stopScrolling()
+                self.list.setProperty("contentY", 500)
+                self.wheel(pixel=angle // 8, angle=angle, device=self.touchpad,
+                           source=Qt.MouseEventSource.MouseEventNotSynthesized)
+                self.assertEqual(self.list.property("contentY"), 500)
+                self.assertFalse(self.controller.property("momentumActive"))
+                self.wait(60)
+                distance = abs(self.list.property("contentY") - 500)
+                self.assertGreater(distance, 0)
+                self.assertLess(distance, 84)
+                self.wait(220)
+                expected = 500 - angle / 120 * 84
+                self.assertEqual(self.list.property("contentY"), expected)
+                self.wait(300)
+                self.assertEqual(self.list.property("contentY"), expected)
+                self.assertFalse(self.controller.property("momentumActive"))
+
+    def test_captured_pixel_backed_burst_accumulates_without_release_momentum(self):
+        self.picker.stopScrolling()
+        self.list.setProperty("contentY", 500)
+        for delay in (0, 52, 76):
+            self.wait(delay)
+            self.wheel(pixel=-15, angle=-120, device=self.touchpad,
+                       source=Qt.MouseEventSource.MouseEventNotSynthesized)
+        self.assertEqual(self.controller.property("wheelTarget"), 752)
+        self.assertFalse(self.controller.property("momentumActive"))
+        self.wait(260)
+        self.assertEqual(self.list.property("contentY"), 752)
+        self.wait(300)
+        self.assertEqual(self.list.property("contentY"), 752)
+
     def test_wheel_step_clamps_bounds_and_preserves_partial_notches(self):
         for device in (QPointingDevice.primaryPointingDevice(), self.touchpad):
             with self.subTest(device=device.type()):

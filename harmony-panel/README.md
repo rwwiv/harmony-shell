@@ -1864,8 +1864,11 @@ not a full-width card. It confirms at view scope, includes live entries and keep
 the old input region. Cancel restores the footer without replaying any action. The confirming
 verb moves below the old footer only when their mapped rectangles overlap.
 
-The ListView scrolls in instant 48px wheel steps or 1:1 touchpad pixels with
-shared momentum. Vertical scrolling works over card headers, message bodies and
+The ListView scrolls in 84px wheel steps over 220ms OutCubic, or 1:1 continuous
+touchpad pixels with shared momentum. Unphased 120-angle/15-pixel wheel packets
+use the wheel path even when Qt labels them TouchPad/Finger, so rapid clicks
+accumulate bounded wheel distance without a synthetic release fling.
+Vertical scrolling works over card headers, message bodies and
 caret controls, not just gaps; horizontal touchpad gestures remain card swipes.
 Its 16·s PopupEdgeFade changes paint only; its indicator, footer, confirmation
 and empty strip remain outside the fade. Arrivals preserve
