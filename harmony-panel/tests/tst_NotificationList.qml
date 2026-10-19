@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import ".." as Panel
+import "../components" as Shared
 
 Item {
     id: fixture
@@ -118,6 +119,7 @@ Item {
         }
         function cleanup() {
             content.close();
+            mouseMove(fixture, 10, 10);
         }
         function populate(count) {
             controller.entries = Array.from({length: count}, (_, index) => value(count - index));
@@ -328,7 +330,59 @@ Item {
             compare(controller.dismissed, [1]);
             verify(content.shown);
             verify(findChild(content, "notificationListEmpty").visible);
-            verify(!trigger.parent.visible);
+            verify(!trigger.visible);
+        }
+        function test_clear_all_is_a_compact_floating_hover_pill_data() {
+            return [
+                {
+                    tag: "native",
+                    scale: 1
+                },
+                {
+                    tag: "boosted",
+                    scale: 1.2247
+                }
+            ];
+        }
+        function test_clear_all_is_a_compact_floating_hover_pill(data) {
+            content.sizeBoost = data.scale;
+            populate(1);
+            const button = content.footerCommand;
+            verify(button.visible);
+            compare(findChild(content, "notificationListFooter"), null);
+            compare(button.font.pixelSize, 13);
+            verify(button.width < content.width / 2);
+            fuzzyCompare(button.x + button.width, content.width, 0.01);
+            fuzzyCompare(button.width, Math.ceil(button.implicitWidth), 0.01);
+            compare(button.leftPadding, button.rightPadding);
+            verify(button.leftPadding > 0);
+            const border = button.background.border.color.toString();
+            const rest = grabImage(content);
+            const middle = Math.floor(button.x + button.width / 2);
+            const top = Math.floor(button.y);
+            mouseMove(button, button.width / 2, button.height / 2);
+            tryCompare(button, "hovered", true);
+            compare(button.background.color.toString(), Shared.PopupStyle.hoverFill.toString());
+            compare(button.background.width, button.width);
+            compare(button.background.height, button.height);
+            compare(button.background.x, 0);
+            compare(button.background.y, 0);
+            compare(button.background.border.width, 1);
+            compare(button.background.border.color.toString(), border);
+            fuzzyCompare(button.background.radius, button.background.height / 2, 0.01);
+            const label = button.label.mapToItem(button, 0, 0);
+            fuzzyCompare(label.y + button.label.height / 2, button.background.y + button.background.height / 2, 0.5);
+            fuzzyCompare(label.x, button.width - label.x - button.label.width, 0.01);
+            const hovered = grabImage(content);
+            verify(Qt.colorEqual(hovered.pixel(middle, top + 2), Shared.PopupStyle.hoverFill));
+            verify(Qt.colorEqual(hovered.pixel(middle, Math.floor(button.y + button.height) - 3), Shared.PopupStyle.hoverFill));
+            verify(Qt.colorEqual(hovered.pixel(middle, top), rest.pixel(middle, top)));
+            // The space beside the floating command has no former stadium backing.
+            verify(Qt.colorEqual(hovered.pixel(4, Math.floor(button.y + button.height / 2)), hovered.pixel(4, Math.floor(button.y - 4 * data.scale))));
+            mouseClick(button, button.width / 2, button.height / 2);
+            verify(content.confirming);
+            verify(content.cancelCommand.activeFocus);
+            compare(controller.entries.length, 1);
         }
         function test_thirty_entries_fade_boundaries_and_click_under_top_ramp() {
             populate(30);

@@ -190,7 +190,7 @@ Scope {
         readonly property alias confirmCommand: confirm
         readonly property alias inputRegion: inputRegion
         readonly property real entriesHeight: slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
-        readonly property real normalHeight: slots.length ? list.height + 8 * s + listFooter.height : empty.height
+        readonly property real normalHeight: slots.length ? list.height + 8 * s + clearTrigger.height : empty.height
         signal closeRequested
         width: 300 * s
         visible: shown
@@ -607,7 +607,7 @@ Scope {
                     height: modelData.height
                 }
                 width: view.width
-                height: Math.max(0, Math.min(view.entriesHeight, view.height - listFooter.height - 8 * view.s))
+                height: Math.max(0, Math.min(view.entriesHeight, view.height - clearTrigger.height - 8 * view.s))
                 contentHeight: Math.max(0, view.entriesHeight)
                 clip: false
                 boundsBehavior: Flickable.StopAtBounds
@@ -633,36 +633,37 @@ Scope {
                 }
             }
         }
-        NotificationCard {
-            id: listFooter
-            objectName: "notificationListFooter"
-            sizeBoost: view.s
-            frameDevicePixelRatio: view.frameDevicePixelRatio
-            frameOrigin: Qt.point(view.x + x, view.y + y)
+        PopupDetailCommand {
+            id: clearTrigger
+            objectName: "notificationClearTrigger"
+            x: view.width - width
             y: list.height + 8 * view.s
+            width: Math.min(view.width, Math.ceil(implicitWidth))
+            height: 35.2 * view.s
             visible: !view.confirming && view.slots.some(slot => slot.card)
-            interactive: false
             opacity: view.entranceAmount * replacement.amount
-            entry: ({
-                    summary: "",
-                    members: [],
-                    actions: [],
-                    appIcon: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>')
-                })
-            PopupCommand {
-                id: clearTrigger
-                parent: listFooter.paintedItem
-                objectName: "notificationClearTrigger"
-                x: listFooter.width - width - listFooter.readingRight
-                y: 4.4 * view.s
-                text: qsTr("Clear all")
-                flat: true
-                tier: "quiet"
-                height: 35.2 * view.s
-                font.pixelSize: 14 * view.s
-                animationsEnabled: view.animationsEnabled
-                onClicked: view.beginClear()
+            text: qsTr("Clear all")
+            flat: true
+            tier: "quiet"
+            font.pixelSize: Style.quietSize
+            leftPadding: Style.popupQuietFeedbackOutset
+            rightPadding: leftPadding
+            label.wrapMode: Text.NoWrap
+            label.elide: Text.ElideRight
+            animationsEnabled: view.animationsEnabled
+            background: Rectangle {
+                objectName: "notificationClearSurface"
+                radius: height / 2
+                color: clearTrigger.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed)
+                border.width: Style.osdBorderWidth
+                border.color: PopupStyle.osdEdge
+                PopupFocusRing {
+                    active: clearTrigger.enabled && clearTrigger.visualFocus
+                    inset: true
+                    targetRadius: parent.radius
+                }
             }
+            onClicked: view.beginClear()
         }
         NotificationCard {
             id: empty

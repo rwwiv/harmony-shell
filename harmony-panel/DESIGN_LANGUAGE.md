@@ -1546,7 +1546,9 @@ invent guarantees the API does not give.
   place and extends from there, lives until you close it, run a default action,
   press outside or open another summoned surface, draws each item with the
   members' own component and material, adds no title or header, and adds only
-  received times, the red missed mark and one footer strip. Its members yield to
+  received times, the red missed mark and one content-sized, right-aligned
+  floating Clear all command below the entries, without a full-width backing.
+  Its members yield to
   it on every screen, and it takes their arrivals.
 - *Owner:* the card component owns anatomy, material and per-card gestures; the
   list owns order, focus, scrolling, the time lane, read-only entries, the
