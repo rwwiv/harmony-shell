@@ -710,8 +710,9 @@ Scope {
                 TouchpadScrollController {
                     id: scrollController
                     flickable: list
+                    speed: 3.5
                     wheelStep: 120
-                    wheelAnimationDuration: 220
+                    wheelAnimationDuration: 280
                     verticalOnly: true
                 }
             }
