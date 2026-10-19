@@ -1865,7 +1865,7 @@ not a full-width card. It confirms at view scope, includes live entries and keep
 the old input region. Cancel restores the footer without replaying any action. The confirming
 verb moves below the old footer only when their mapped rectangles overlap.
 
-The ListView scrolls in 168px wheel steps over 280ms OutCubic, or continuous
+The ListView scrolls in 168px wheel steps over 340ms OutCubic, or continuous
 touchpad pixels at 3.5× gain with shared momentum. Unphased 120-angle/15-pixel wheel packets
 use the wheel path even when Qt labels them TouchPad/Finger, so rapid clicks
 accumulate bounded wheel distance without a synthetic release fling.
