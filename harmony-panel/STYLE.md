@@ -864,8 +864,10 @@ overflow and dismiss-control aliases for the list's keyboard policy. Live cards
 retain their original lane and dismiss rules. The list substitutes absolute time
 at rest in the message's application-default font at unboosted 13px, including
 the reserved time-lane measurements, and crossfades to the dismiss target on
-hover; keyboard focus swaps it
-immediately. The opening freezes the date reference and missed-mark identities.
+hover; explicit keyboard navigation swaps it immediately. Startup focus alone
+keeps the timestamp. Inactive windows drop hover/dismiss feedback and pointer
+layout holds, including while an external screenshot tool owns focus.
+The opening freezes the date reference and missed-mark identities.
 Readonly entries have neither action authority nor a retained progress reading.
 
 Clear all is a content-sized, right-aligned floating Quiet command with unboosted

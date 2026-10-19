@@ -9,6 +9,10 @@ Item {
 
     width: 500
     height: 500
+    Text {
+        id: applicationFontReference
+        visible: false
+    }
 
     Component {
         id: tooltipComponent
@@ -71,6 +75,21 @@ Item {
             model.target.forceActiveFocus(Qt.TabFocusReason);
             verify(model.tooltip.visible);
             compare(model.tooltip.opacity, 1);
+        }
+        function test_ui_text_inherits_application_and_explicit_popup_font() {
+            const model = makeModel();
+            model.tooltip.descriptionPlainText = "Description";
+            model.tooltip.failurePlainText = "Failure";
+            const label = findChild(model.tooltip.contentItem, "popupTooltipLabel");
+            verify(label);
+            const labels = [label, model.tooltip.descriptionLabel, model.tooltip.failureLabel];
+            for (const item of labels) {
+                compare(item.font.family, applicationFontReference.font.family);
+                compare(item.font.pixelSize, 13);
+            }
+            model.tooltip.font.family = "serif";
+            for (const item of labels)
+                compare(item.font.family, model.tooltip.font.family);
         }
 
         function test_hover_delay_and_fade() {

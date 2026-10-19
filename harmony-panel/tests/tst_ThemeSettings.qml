@@ -13,6 +13,18 @@ TestCase {
     visible: true
     width: 400
     height: 600
+    function test_pointer_focus_defaults_to_legacy_and_validates_live_flag() {
+        compare(Settings.defaults().interaction.focusFollowsPointer, false);
+        compare(Settings.parse("{}").snapshot.interaction.focusFollowsPointer, false);
+        compare(Settings.parse('{"interaction":{"focusFollowsPointer":true}}').snapshot.interaction.focusFollowsPointer, true);
+        compare(Settings.parse('{"interaction":{"focusFollowsPointer":false}}').snapshot.interaction.focusFollowsPointer, false);
+        for (const value of [null, 1, "true", [], {}]) {
+            const result = Settings.parse(JSON.stringify({interaction: {focusFollowsPointer: value}}));
+            compare(result.error, "$.interaction.focusFollowsPointer: expected boolean");
+        }
+        verify(Settings.parse('{"interaction":{"unknown":true}}').error.length > 0);
+        verify(Settings.parse('{"interaction":null}').error.length > 0);
+    }
     Component {
         id: nativeContractFixture
         Item {

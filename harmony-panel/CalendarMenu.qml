@@ -482,7 +482,7 @@ Controls.Control {
                                         text: entry.modelData.event ? root.eventTime(entry.modelData.event, entry.modelData.date) : ""
                                         textFormat: Text.PlainText
                                         font.pixelSize: Style.secondarySize
-                                        font.family: Style.fontFamily
+                                        font.family: Style.monospaceFontFamily
                                         font.styleName: "Regular"
                                         color: Style.secondary
                                         wrapMode: Text.Wrap

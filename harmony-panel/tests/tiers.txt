@@ -28,6 +28,7 @@ harmony-panel/tests/tst_NotificationCard.qml
 harmony-panel/tests/tst_NotificationStack.qml
     NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
 harmony-panel/tests/tst_NotificationList.qml
+    NotificationList::test_menu_return_cannot_survive_close_and_reopen    # 207 ms
     NotificationList::test_history_edge_fade_layer_preserves_osd_perimeter_pixels    # 286 ms
     NotificationList::test_clear_confirmation_clearance_keeps_region_cancel_and_includes_live    # 226 ms
     NotificationList::test_keyboard_no_wrap_home_end_page_and_identity    # 357 ms
@@ -207,6 +208,15 @@ harmony-panel/tests/test_theme_settings.py    # 0.7 s, 1 test
 harmony-panel/tests/test_notification_menu.py
     test_notification_menu.NotificationMenuTests.test_native_bad_ack_and_failures_never_retry_fallback_or_cold_start    # 289 ms
 harmony-panel/tests/test_notifications_native.py
+    test_notifications_native.NotificationsNativeTests.test_process_restart_recovers_sticky_popup_without_stale_action_authority
+    test_notifications_native.NotificationsNativeTests.test_restart_dismissed_recovery_stays_history_after_reload_and_restart
+    test_notifications_native.NotificationsNativeTests.test_restart_timed_budget_holds_then_expires_without_resurrection
+    test_notifications_native.NotificationsNativeTests.test_restart_history_transient_exclusion_and_native_id_collision
+    test_notifications_native.NotificationsNativeTests.test_corrupt_or_future_journal_is_preserved_without_content_in_errors
+    test_notifications_native.NotificationsNativeTests.test_recovery_list_removal_and_checkpoint_write_rate
+    test_notifications_native.NotificationsNativeTests.test_journal_io_failures_are_reported_without_notification_content
+    test_notifications_native.NotificationsNativeTests.test_oversized_pending_keeps_last_checkpoint_and_resumes_after_removal
+    test_notifications_native.NotificationsNativeTests.test_oversized_loaded_journal_is_preserved
     test_notifications_native.NotificationsNativeTests.test_timeout_ends_entry_as_expired    # 651 ms
     test_notifications_native.NotificationsNativeTests.test_native_close_ends_entry_as_manual    # 221 ms
     test_notifications_native.NotificationsNativeTests.test_dismiss_entry_ends_entry_as_manual    # 271 ms

@@ -167,7 +167,7 @@ Controls.Control {
                 width: root.statusInline ? Math.min(parent.width, Math.ceil(titleMetrics.advanceWidth)) : parent.width
                 y: root.statusInline ? (parent.implicitHeight - height) / 2 : 0
                 textFormat: Text.PlainText
-                font.family: root.titleMonospace ? Style.fontFamily : root.font.family
+                font.family: root.titleMonospace ? Style.monospaceFontFamily : root.font.family
                 font.pixelSize: Style.headingSize
                 color: PopupStyle.foreground
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere

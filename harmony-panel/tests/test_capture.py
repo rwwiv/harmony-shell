@@ -491,7 +491,7 @@ Scope {
             }""",
             )
             surface_source = replace_block(
-                surface_source, "HyprlandFocusGrab {", "QtObject {}"
+                surface_source, "NativeFocusHandoff {", "QtObject { id: focusHandoff; function beginOpening(keyboard, target) {} }"
             )
             (root / "CaptureSurface.qml").write_text(surface_source)
             (root / "runtime").mkdir(mode=0o700)

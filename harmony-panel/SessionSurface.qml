@@ -2,11 +2,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 
 Scope {
     id: root
     property bool animationsEnabled: true
+    property bool focusFollowsPointer: false
     required property var controller
     required property var coordinator
     property bool shown: false
@@ -23,11 +23,14 @@ Scope {
     }
 
     function open(screen, keyboard = false) {
+        focusHandoff.beginOpening(keyboard, root.window);
         targetScreen = screen;
         keyboardOpening = keyboard;
         frame.resetScroll();
         frame.menu.reset();
         shown = true;
+        if (focusFollowsPointer && keyboard)
+            focusHandoff.requestFocus(root.window, false);
     }
     function close() {
         frame.closeTextContextMenu();
@@ -128,6 +131,7 @@ Scope {
     // Keep menu state while replacing only the platform host.
     SessionFrame {
         id: frame
+        focusFollowsPointer: root.focusFollowsPointer && root.shown
         objectName: "sessionFrame"
         parent: root.window ? root.window.contentItem : null
         animationsEnabled: root.animationsEnabled
@@ -151,9 +155,13 @@ Scope {
         width: frame.width
         height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.contentPadding, Math.max(1, (root.window ? root.window.height : 600) - 16))
     }
-    HyprlandFocusGrab {
+    NativeFocusHandoff {
+        id: focusHandoff
+        focusFollowsPointer: root.focusFollowsPointer
+        targetWindow: root.window
         windows: root.window ? [root.window] : []
-        active: root.window !== null && root.window.visible && root.mappedFrameSubmitted
-        onCleared: root.close()
+        opened: root.shown
+        ready: root.window !== null && root.window.visible && root.mappedFrameSubmitted
+        onDismissed: root.close()
     }
 }

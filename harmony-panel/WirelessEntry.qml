@@ -417,7 +417,7 @@ Controls.Control {
                 objectName: "wirelessCode"
                 text: root.prompt ? root.prompt.code || "" : ""
                 color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
-                font.family: root.flatBluetooth ? root.font.family : Style.fontFamily
+                font.family: root.flatBluetooth ? root.font.family : Style.monospaceFontFamily
                 font.pixelSize: Style.headingSize
             }
             Controls.TextField {

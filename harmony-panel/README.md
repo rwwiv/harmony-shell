@@ -1046,6 +1046,16 @@ an exit already running keeps its selected mode. Unknown values reject the
 whole document. Add this key only after loading this version, and remove it
 before rolling back to an older parser. Leaving it out selects slide.
 
+`interaction.focusFollowsPointer` accepts a boolean, default `false` (legacy
+focus grabs and outside-click dismissal). With `true`, real pointer movement
+transfers keyboard focus between panel controls without activating them. Keyboard
+openings hold initial focus until pointer movement yields ownership to the
+compositor; leaving keeps the open UI visible. Presses/drags and owned dropdowns
+suspend retargeting. The separate search-modal launcher is unchanged. This is
+opt-in pending owner verification of native handoff/reentry; offscreen fixtures
+do not prove compositor behavior. Remove the key before rolling back to an older
+settings parser.
+
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
 seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings
 back the legacy Controls and the five-module bar until a later commit retires the
@@ -1800,6 +1810,16 @@ Rightward drag/swipe uses capped projected velocity; cancellation returns on
 through the card handler. Native touchpad delivery and drag/click coexistence on
 layer-shell remain owner verification.
 
+Non-transient notification presentation survives a panel process restart in the
+same login through `${XDG_RUNTIME_DIR}/harmony-notifications.json`. Recovered
+popups are read-only, with fresh negative keys, no retained D-Bus actions, and
+remaining timed budgets (checkpoints can retain about one extra second after a
+crash). Sticky popups remain pending; history retains at most 50 entries. The
+cache is atomic and bounded to 4,096 records and at most 4 MiB; capacity/write
+failures log without notification contents and preserve the last good checkpoint.
+Corrupt/newer journals are preserved rather than overwritten. Logout clears the
+runtime cache; this is not a cross-login notification archive.
+
 `NotificationListSurface.qml` owns a second per-screen Overlay host. IPC uses
 the focused screen (first-screen fallback); `notificationList.open(screen,
 keyboard)` is the same-screen handoff endpoint used by Controls' bell through
@@ -1811,7 +1831,11 @@ Closing immediately drops its input and paint, with no exit image.
 The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed
 marks and fresh-key action resolution. Snapshots have no actions or progress;
-missing file previews are omitted. Entries are one roving keyboard stop, with
+missing file previews are omitted.
+Startup focus keeps the first timestamp visible. Dismiss controls replace times
+only on hover or explicit keyboard navigation, and inactive windows clear that
+feedback rather than retaining screenshot-tool hover artifacts.
+Entries are one roving keyboard stop, with
 non-wrapping arrows, Home/End, page navigation, repeat-safe dismissal and
 Menu/Shift+F10. Tab cycles through that entry, its shown commands and Clear all.
 Clear all is a right-aligned, content-sized floating button with 13px text,

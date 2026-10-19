@@ -6,7 +6,7 @@ function defaults() {
     return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, studyLayout: true, launcherButton: false}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", popup: Palette.defaults()})});
+    }), interaction: Object.freeze({focusFollowsPointer: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", popup: Palette.defaults()})});
 }
 
 function keys(value, allowed, field) {
@@ -30,11 +30,18 @@ function parse(text) {
         // Parser exception messages can include the input. Never log them.
         return {error: "$: invalid JSON syntax"};
     }
-    let error = keys(value, ["panel", "workspaces", "appearance", "dictation"], "$");
+    let error = keys(value, ["panel", "workspaces", "appearance", "dictation", "interaction"], "$");
     if (error)
         return {error: error};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const interaction = has(value, "interaction") ? value.interaction : {};
+    error = keys(interaction, ["focusFollowsPointer"], "$.interaction");
+    if (error)
+        return {error: error};
+    if (has(interaction, "focusFollowsPointer") && typeof interaction.focusFollowsPointer !== "boolean")
+        return {error: "$.interaction.focusFollowsPointer: expected boolean"};
+    const focusFollowsPointer = has(interaction, "focusFollowsPointer") ? interaction.focusFollowsPointer : fallback.interaction.focusFollowsPointer;
     const dictation = has(value, "dictation") ? value.dictation : {};
     error = keys(dictation, ["enabled"], "$.dictation");
     if (error)
@@ -117,5 +124,5 @@ function parse(text) {
     return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, studyLayout: studyLayout, launcherButton: launcherButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, popup: Object.freeze(palette)})})};
+    }), interaction: Object.freeze({focusFollowsPointer: focusFollowsPointer}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, popup: Object.freeze(palette)})})};
 }

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from focus_fixture import install_focus_handoff
 
 PANEL = Path(__file__).resolve().parents[1]
 
@@ -89,6 +90,7 @@ QtObject {
                     source = source.replace("WlrKeyboardFocus.OnDemand", "1")
                     source = source.replace("WlrKeyboardFocus.None", "0")
                 (root / name).write_text(source)
+            install_focus_handoff(root)
             window = """
 import QtQuick
 import Quickshell
@@ -162,12 +164,8 @@ Item {
                                 "property int keyboardFocus:",
                             )
                             .replace(
-                                "FakeFocusGrab {",
-                                "FakeFocusGrab { id: sessionGrab;",
-                            )
-                            .replace(
                                 "id: root",
-                                "id: root\n    readonly property alias testGrab: sessionGrab",
+                                "id: root\n    readonly property alias testGrab: focusHandoff.nativeGrab",
                                 1,
                             )
                         )
@@ -177,7 +175,7 @@ Item {
                     if name == "PanelInstance.qml":
                         source = source.replace(
                             "id: root",
-                            "id: root\n    readonly property alias testGrab: popupGrab",
+                            "id: root\n    readonly property alias testGrab: popupGrab.nativeGrab",
                             1,
                         )
                     (root / name).write_text(source)
@@ -240,13 +238,13 @@ Item {
             if fixture == "PopupFocusFixture.qml":
                 source = (PANEL / "PanelInstance.qml").read_text()
                 method = re.search(
-                    r"    function focusPopup\(popup\) \{.*?\n    \}",
+                    r"    function focusPopup\(popup, explicitRequest = true\) \{.*?\n    \}",
                     source,
                     re.DOTALL,
                 ).group()
                 target = root / fixture
                 target.write_text(
-                    target.read_text().replace("    // PRODUCTION_FOCUS_METHOD", method)
+                    target.read_text().replace('import ".."\n', "").replace("    // PRODUCTION_FOCUS_METHOD", method)
                 )
             if fixture == "TrayPopupFixture.qml":
                 for name in ("VpnPanelFixture.qml", "TailscaleFixture.js"):

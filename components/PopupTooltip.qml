@@ -149,11 +149,12 @@ Controls.Popup {
             width: parent.width
             Text {
                 id: label
+                objectName: "popupTooltipLabel"
                 width: parent.width
                 text: root.text
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.family: Style.fontFamily
+                font.family: root.font.family
                 font.pixelSize: Style.quietSize
                 color: PopupStyle.foreground
             }
@@ -164,7 +165,7 @@ Controls.Popup {
                 text: root.descriptionPlainText
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.family: Style.fontFamily
+                font.family: root.font.family
                 font.pixelSize: Style.quietSize
                 color: PopupStyle.secondary
             }
@@ -175,7 +176,7 @@ Controls.Popup {
                 text: root.failurePlainText
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.family: Style.fontFamily
+                font.family: root.font.family
                 font.pixelSize: Style.quietSize
                 color: PopupStyle.error
             }

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from focus_fixture import install_focus_handoff
 
 PANEL = Path(__file__).parents[1]
 
@@ -19,6 +20,7 @@ class ReminderNativeTests(unittest.TestCase):
             for name in ("ReminderState.qml", "ReminderRouting.qml"):
                 (root / name).symlink_to(PANEL / name)
             if surface:
+                install_focus_handoff(root)
                 shutil.copytree(PANEL / "components", root / "components")
                 shutil.copy2(PANEL / "ReminderMenu.qml", root / "ReminderMenu.qml")
                 # Keep production lifecycle, menu, mask and entrance bindings.

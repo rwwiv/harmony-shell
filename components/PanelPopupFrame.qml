@@ -17,6 +17,15 @@ PopupSurface {
     // once that host is fully presented; never multiply two entrance fades.
     property bool contentMotionEnabled: true
     property Item popupHost: parent
+    property bool focusFollowsPointer: false
+    PointerFocus {
+        scope: root.popupHost || root
+        focusRoot: root
+        enabled: root.focusFollowsPointer && root.visible && root.enabled
+        // Menus live under Controls.Overlay, not necessarily in this frame's
+        // childAt tree. Their own focus/navigation owns the entire disclosure.
+        suspended: root.dropdownSurface !== null || root.textMenuSurface !== null || (root.menu && "overflowSurface" in root.menu && root.menu.overflowSurface !== null)
+    }
     readonly property Item dropdownSurface: menu && "dropdownSurface" in menu ? menu.dropdownSurface : null
     readonly property Item textMenuSurface: textMenu.surface
     readonly property Item loadedContent: content.item as Item

@@ -17,6 +17,7 @@ Scope {
     required property var screen
     property bool presentationVisible: true
     property bool animationsEnabled: true
+    readonly property bool focusFollowsPointer: services.settings?.snapshot?.interaction?.focusFollowsPointer === true
     readonly property int barHeight: 38
     // panel.studyLayout chooses Controls and the bar; without settings the study shows.
     readonly property bool desktopStudyEnabled: services.settings?.snapshot.panel.studyLayout !== false
@@ -77,6 +78,7 @@ Scope {
         id: sharedPopup
         animationsEnabled: root.animationsEnabled
         childPopup: connectivityPopup
+        focusFollowsPointer: root.focusFollowsPointer
         panelWindow: panel
         panelHeight: root.barHeight
         placement: "top"
@@ -84,14 +86,17 @@ Scope {
         triggerItem: root.selectedControl
         contentComponent: root.selectedControl ? root.selectedControl.menuComponent : null
         onDismissed: root.coordinator.dismiss(root)
-        onKeyboardFocusRequested: root.focusPopup(sharedPopup)
+        onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard, sharedPopup)
+        onKeyboardFocusRequested: explicitRequest => root.focusPopup(sharedPopup, explicitRequest)
     }
 
     ConnectivityPopover {
         id: connectivityPopup
         animationsEnabled: root.animationsEnabled
         parentPopup: sharedPopup
-        onKeyboardFocusRequested: root.focusPopup(connectivityPopup)
+        focusFollowsPointer: root.focusFollowsPointer
+        onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard, connectivityPopup)
+        onKeyboardFocusRequested: explicitRequest => root.focusPopup(connectivityPopup, explicitRequest)
     }
     Connections {
         target: sharedPopup.menu
@@ -101,7 +106,7 @@ Scope {
         }
         function onTrayMenuRequested() {
             connectivityPopup.close(false);
-            sharedPopup.requestKeyboardFocus();
+            sharedPopup.requestKeyboardFocus(false);
         }
     }
     Component {
@@ -141,23 +146,19 @@ Scope {
 
     // Admit every bar so a cross-screen click reaches its module, too.
     // Only the owner's local grab is active; popups never change screens.
-    function focusPopup(popup) {
+    function focusPopup(popup, explicitRequest = true) {
         if (!ownsPopup || !sharedPopup.opened || !popup.opened)
             return;
-        // Quickshell 0.3.1 commits each assignment synchronously. Hyprland
-        // chooses an arbitrary admitted surface if current focus is outside
-        // the grab: first select exactly this popup, then restore all pointer
-        // targets. The second commit preserves keyboard focus and re-hit-tests
-        // the stationary pointer. Do not defer either half of this transaction.
-        popupGrab.windows = [popup];
-        popupGrab.windows = Qt.binding(() => [sharedPopup, connectivityPopup].concat(root.coordinator.bars));
+        popupGrab.requestFocus(popup, explicitRequest);
     }
 
-    HyprlandFocusGrab {
+    NativeFocusHandoff {
         id: popupGrab
+        focusFollowsPointer: root.focusFollowsPointer
         windows: [sharedPopup, connectivityPopup].concat(root.coordinator.bars)
-        active: root.ownsPopup && sharedPopup.opened
-        onCleared: {
+        opened: root.ownsPopup && sharedPopup.opened
+        ready: opened && (!root.focusFollowsPointer || sharedPopup.mappedFrameSubmitted)
+        onDismissed: {
             root.coordinator.dismiss(root);
         }
     }

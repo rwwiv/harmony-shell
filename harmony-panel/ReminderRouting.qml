@@ -13,10 +13,11 @@ IpcHandler {
     }
 
     function open(): bool {
-        return openOnScreen(screens.find(candidate => candidate.name === focusedScreen) || screens[0]);
+        return openOnScreen(screens.find(candidate => candidate.name === focusedScreen) || screens[0], true);
     }
 
-    function openOnScreen(screen): bool {
+    // Opening this form explicitly focuses its duration field.
+    function openOnScreen(screen, keyboard = true): bool {
         if (!ready())
             return false;
 
@@ -35,7 +36,7 @@ IpcHandler {
         coordinator.dismiss();
         sessionSurface.close();
         captureSurface.close();
-        surface.open(screen);
+        surface.open(screen, keyboard);
         return true;
     }
 

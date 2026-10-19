@@ -692,8 +692,19 @@ project's chosen interpretation, not literal KDE or Windows platform requirement
 - UI labels inherit the system/theme sans-serif font through Controls, with no
   hardcoded font candidates. Root Control `font` overrides propagate. Legacy headings
   remain 16px, reviewed titles 18px, actions 15px, secondary labels and property values 13px.
-   Legacy consumers retain their explicit monospace flags. Network overrides those
-   flags for normal details and IP headings, using the system font throughout.
+  Technical/icon consumers opt into `PanelStyle.monospaceFontFamily` explicitly;
+  it is not a UI default. Tooltip text inherits its Popup font, including overrides.
+  Legacy consumers retain their explicit monospace flags. Network overrides those
+  flags for normal details and IP headings, using the system font throughout.
+
+- `PointerFocus` observes actual global pointer-coordinate changes within `scope`
+  and resolves controls under `focusRoot` (default `scope`), so a host's inert
+  press-observer overlays do not hide frame controls. It requires an active window,
+  does not activate targets, and suspends during a held press or an explicit
+  `suspended` condition. First samples establish a baseline; stationary layout
+  changes do not transfer focus. `PanelPopupFrame.focusFollowsPointer` is opt-in and
+  suspends for owned dropdowns, overflow and text menus. Native seat ownership is a
+  separate host concern, handled by the panel's bootstrap-only handoff helper.
 - Property labels occupy 92px at normal width, capped at 35% of available width,
   then an 8px column gap. Values share the right edge. Rows are top-aligned,
   at least 20px high, with 8px between rows. Long IPv6, MAC and SSID text wraps,

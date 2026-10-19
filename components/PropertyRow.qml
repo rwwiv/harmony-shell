@@ -37,7 +37,7 @@ Controls.Control {
             width: Math.max(0, parent.width - x)
             text: root.value.length ? root.value : "—"
             textFormat: Text.PlainText
-            font.family: root.monospace ? Style.fontFamily : root.font.family
+            font.family: root.monospace ? Style.monospaceFontFamily : root.font.family
             font.pixelSize: Style.secondarySize
             color: PopupStyle.foreground
             horizontalAlignment: Text.AlignRight

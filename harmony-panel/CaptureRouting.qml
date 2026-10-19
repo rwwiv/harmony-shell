@@ -22,7 +22,7 @@ IpcHandler {
         sessionSurface.close();
         surface.open(screens.find(candidate => {
             return candidate.name === focusedScreen;
-        }) || screens[0]);
+        }) || screens[0], "", true);
         return true;
     }
 
@@ -35,7 +35,7 @@ IpcHandler {
         sessionSurface.close();
         surface.open(screens.find(candidate => {
             return candidate.name === focusedScreen;
-        }) || screens[0], mode);
+        }) || screens[0], mode, true);
         return true;
     }
 

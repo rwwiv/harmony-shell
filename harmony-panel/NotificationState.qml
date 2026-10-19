@@ -27,15 +27,33 @@ Scope {
     property var observers: ({})
     property bool memoryRestored: false
     property var reloadLive: ({})
+    property bool shuttingDown: false
+    property bool journalReady: false
+    property double checkpointClock: 0
     // Paint consumers capture the exit cause before the live entry disappears.
     signal entryEnded(var key, bool expired)
 
     function restoreMemory() {
         if (memoryRestored)
             return;
-        entries = JSON.parse(memory.snapshotsJson);
-        reloadLive = JSON.parse(memory.liveJson);
         memoryRestored = true;
+        // Upgrading an already-running pre-journal shell also has valid reload
+        // memory, but cannot have populated the new initialized marker yet.
+        const existingReloadMemory = memory.snapshotsJson !== "[]" || memory.liveJson !== "{}";
+        if (memory.initialized || existingReloadMemory) {
+            entries = JSON.parse(memory.snapshotsJson);
+            reloadLive = JSON.parse(memory.liveJson);
+            journal.writable = memory.journalWritable;
+            memory.initialized = true;
+        } else {
+            entries = journal.read();
+            memory.journalWritable = journal.writable;
+            memory.initialized = true;
+        }
+        for (const entry of entries) {
+            entry.clock = holdClock.elapsedMs();
+            entry.counting = false;
+        }
     }
 
     function snapshot(notification) {
@@ -59,10 +77,13 @@ Scope {
                     }))
         };
     }
-    function publish() {
-        entries = entries.slice();
+    function publish(checkpoint = true) {
+        if (shuttingDown)
+            return;
+        let history = 0;
+        entries = entries.filter(entry => entry.members.length || entry.recoveryPending || history++ < 50);
         // Persistent data contains no service objects or stale action authority.
-        memory.snapshotsJson = JSON.stringify(entries.filter(entry => !entry.members.length).slice(0, 50));
+        memory.snapshotsJson = JSON.stringify(entries.filter(entry => !entry.members.length));
         const live = {};
         for (const entry of entries.filter(value => value.members.length)) {
             for (const member of entry.members)
@@ -76,6 +97,10 @@ Scope {
                 };
         }
         memory.liveJson = JSON.stringify(live);
+        if (checkpoint && journalReady) {
+            journal.save(entries);
+            checkpointClock = holdClock.elapsedMs();
+        }
     }
     function refreshTraits(entry) {
         entry.transient = entry.members.every(member => member.transient);
@@ -143,6 +168,10 @@ Scope {
         publish();
     }
     function closed(notification, reason) {
+        // Child service objects emit closed while the old engine is torn down.
+        // Those are not user dismissals and must not replace the last checkpoint.
+        if (shuttingDown)
+            return;
         const entry = entries.find(candidate => candidate.members.includes(notification));
         if (entry) {
             entry.members = entry.members.filter(member => member !== notification);
@@ -177,17 +206,12 @@ Scope {
             watcher.destroy();
         // Closing a replaced tag's old objects must not publish an empty slot.
         publish();
-        const snapshots = entries.filter(candidate => !candidate.members.length);
-        if (snapshots.length > 50) {
-            entries = entries.filter(candidate => candidate.members.length || snapshots.indexOf(candidate) < 50);
-            publish();
-        }
     }
     function tick() {
         restoreMemory();
         const now = holdClock.elapsedMs();
         for (const entry of entries.slice()) {
-            if (!entry.members.length)
+            if (!entry.members.length && !entry.recoveryPending)
                 continue;
             const elapsed = Math.max(0, now - entry.clock);
             entry.clock = now;
@@ -208,6 +232,11 @@ Scope {
                 else if (entry.counting)
                     entry.paused = true;
                 if (counting && entry.remaining === 0) {
+                    if (entry.recoveryPending) {
+                        entryEnded(entry.key, true);
+                        entry.recoveryPending = false;
+                        publish();
+                    }
                     for (const member of entry.members.slice())
                         member.expire();
                 }
@@ -222,17 +251,24 @@ Scope {
             }
         }
         restoredClock = now;
-        publish();
+        publish(now - checkpointClock >= 1000);
     }
     function drawnLive() {
-        return entries.filter(entry => entry.members.length && drawnIds.includes(entry.key));
+        return entries.filter(entry => (entry.members.length || entry.recoveryPending) && drawnIds.includes(entry.key));
     }
     function dismissEntry(entry, fromList = false) {
         if (!entry || !entries.includes(entry))
             return false;
         entry.removeOnClose = fromList;
         if (!entry.members.length) {
-            entries = entries.filter(candidate => candidate !== entry);
+            if (entry.recoveryPending) {
+                entryEnded(entry.key, false);
+                entry.recoveryPending = false;
+            } else {
+                fromList = true;
+            }
+            if (fromList)
+                entries = entries.filter(candidate => candidate !== entry);
             publish();
         } else {
             for (const member of entry.members.slice())
@@ -259,7 +295,7 @@ Scope {
     function restore() {
         if (listOpen)
             return false;
-        const entry = entries.find(candidate => !candidate.members.length);
+        const entry = entries.find(candidate => !candidate.members.length && !candidate.recoveryPending);
         if (!entry)
             return false;
         restored = entry;
@@ -277,6 +313,21 @@ Scope {
     ElapsedTimer {
         id: holdClock
     }
+    NotificationJournal {
+        id: journal
+    }
+    Component.onCompleted: {
+        // PersistentProperties restores after component construction, before
+        // native lastGeneration notifications and this deferred initialization.
+        Qt.callLater(() => {
+            if (!shuttingDown) {
+                restoreMemory();
+                journalReady = true;
+                publish();
+            }
+        });
+    }
+    Component.onDestruction: shuttingDown = true
     NotificationServer {
         keepOnReload: true
         persistenceSupported: false

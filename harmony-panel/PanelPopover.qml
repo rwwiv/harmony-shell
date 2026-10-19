@@ -38,6 +38,7 @@ PanelWindow {
     // Resource/input ownership ends at close; only pixels outlive logical openness.
     property bool opened: false
     property bool keyboardOpening: false
+    property bool focusFollowsPointer: false
     property bool contentResetPending: false
     property bool retained: false
     property real presentationOpacity: 0
@@ -49,11 +50,12 @@ PanelWindow {
     readonly property var menu: frame.menu
 
     signal dismissed
-    signal keyboardFocusRequested
+    signal openingFocusRequested(bool keyboard)
+    signal keyboardFocusRequested(bool explicitRequest)
 
-    function requestKeyboardFocus() {
+    function requestKeyboardFocus(explicitRequest = true) {
         if (opened && mappingEnabled && mappedFrameSubmitted)
-            keyboardFocusRequested();
+            keyboardFocusRequested(explicitRequest);
     }
 
     function frameSubmitted() {
@@ -61,7 +63,7 @@ PanelWindow {
             return;
         if (!mappedFrameSubmitted) {
             mappedFrameSubmitted = true;
-            requestKeyboardFocus();
+            requestKeyboardFocus(false);
         }
         if (openingFramePending)
             animateOpacity(1, Style.popupMotionDuration);
@@ -83,6 +85,7 @@ PanelWindow {
     }
 
     function open() {
+        openingFocusRequested(keyboardOpening);
         contentResetPending = true;
         updatePosition();
         fade.stop();
@@ -93,7 +96,7 @@ PanelWindow {
             presentationOpacity = 0;
         retained = true;
         opened = true;
-        requestKeyboardFocus();
+        requestKeyboardFocus(false);
         if (freshMapping && animationsEnabled && mappingEnabled)
             openingFramePending = true;
         else
@@ -279,6 +282,7 @@ PanelWindow {
 
     PanelPopupFrame {
         id: frame
+        focusFollowsPointer: root.focusFollowsPointer && root.opened
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
 

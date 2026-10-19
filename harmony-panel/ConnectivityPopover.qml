@@ -19,6 +19,7 @@ PanelWindow {
     property bool opened: false
     property bool mappingEnabled: true
     property bool animationsEnabled: true
+    property bool focusFollowsPointer: false
     property bool retained: false
     property real presentationOpacity: 0
     readonly property real presentationOffset: animationsEnabled ? (parentPopup.placement === "top" ? -Style.popupMotionOffset : Style.popupMotionOffset) * (1 - presentationOpacity) : 0
@@ -29,11 +30,12 @@ PanelWindow {
     readonly property alias frame: popupFrame
 
     signal dismissed
-    signal keyboardFocusRequested
+    signal openingFocusRequested(bool keyboard)
+    signal keyboardFocusRequested(bool explicitRequest)
 
-    function requestKeyboardFocus() {
+    function requestKeyboardFocus(explicitRequest = true) {
         if (opened && mappingEnabled && mappedFrameSubmitted)
-            keyboardFocusRequested();
+            keyboardFocusRequested(explicitRequest);
     }
 
     function frameSubmitted() {
@@ -41,13 +43,14 @@ PanelWindow {
             return;
         if (!mappedFrameSubmitted) {
             mappedFrameSubmitted = true;
-            requestKeyboardFocus();
+            requestKeyboardFocus(false);
         }
         if (openingFramePending)
             animateOpacity(1, Style.popupMotionDuration);
     }
 
     function open(component, trigger) {
+        openingFocusRequested(trigger?.visualFocus === true || parentPopup.menu?.keyboardInput === true);
         fade.stop();
         const freshMapping = !retained;
         if (opened && animationsEnabled && mappingEnabled)
@@ -59,7 +62,7 @@ PanelWindow {
         anchorY = trigger ? trigger.mapToItem(parentPopup.contentItem, 0, 0).y : Style.popupShadowPadding;
         retained = true;
         opened = true;
-        requestKeyboardFocus();
+        requestKeyboardFocus(false);
         if (freshMapping && animationsEnabled && mappingEnabled)
             openingFramePending = true;
         else
@@ -218,6 +221,7 @@ PanelWindow {
 
     PanelPopupFrame {
         id: popupFrame
+        focusFollowsPointer: root.focusFollowsPointer && root.opened
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
 

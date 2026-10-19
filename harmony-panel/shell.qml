@@ -43,6 +43,7 @@ Scope {
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
+    readonly property bool focusFollowsPointer: panelSettings.snapshot.interaction.focusFollowsPointer
     // Each PanelInstance applies the layout; log each change once, not per screen.
     readonly property bool studyLayout: panelSettings.snapshot.panel.studyLayout
     onStudyLayoutChanged: console.info("harmony-panel: layout studyLayout=" + studyLayout)
@@ -78,7 +79,7 @@ Scope {
             return false;
         popovers.dismiss();
         sessionHost.close();
-        captureHost.open(screen, mode);
+        captureHost.open(screen, mode, true);
         return true;
     }
     function requestSession(screen, keyboard = false) {
@@ -166,6 +167,8 @@ Scope {
         reloadableId: "harmonyNotifications"
         property string snapshotsJson: "[]"
         property string liveJson: "{}"
+        property bool initialized: false
+        property bool journalWritable: true
     }
     FileView {
         id: notificationFlag
@@ -251,6 +254,7 @@ Scope {
     }
     SessionSurface {
         id: sessionHost
+        focusFollowsPointer: root.focusFollowsPointer
         animationsEnabled: root.animationsEnabled
         controller: sessionState
         coordinator: popovers
@@ -261,6 +265,7 @@ Scope {
     }
     CaptureSurface {
         id: captureHost
+        focusFollowsPointer: root.focusFollowsPointer
         recording: recordingService
         animationsEnabled: root.animationsEnabled
         controller: captureService
@@ -279,6 +284,7 @@ Scope {
     }
     ReminderSurface {
         id: reminderSurface
+        focusFollowsPointer: root.focusFollowsPointer
         animationsEnabled: root.animationsEnabled
         controller: reminderState
         coordinator: popovers

@@ -119,6 +119,7 @@ Item {
             wrapper.height = fixture.height;
             content = wrapper.content;
             verify(content);
+            content.surfaceActive = true;
             closes.clear();
         }
         function cleanup() {
@@ -437,7 +438,8 @@ Item {
             compare(averageAlpha(atEnd, 150, lastBottom - 8), averageAlpha(atEnd, 150, lastBottom - 60));
             content.listView.contentY = 52;
             const card = content.slots[1].card;
-            card.forceActiveFocus();
+            press(Qt.Key_Down);
+            verify(card.activeFocus);
             const dismiss = card.dismissControl;
             verify(dismiss.visible);
             // Put the target's centre in the top alpha ramp. Input is not masked by alpha.
@@ -475,6 +477,112 @@ Item {
             compare(card.timeLabel, "Fri");
             content.now = new Date(2026, 9, 25, 18, 0);
             compare(card.timeLabel, "16 Oct");
+        }
+        function test_initial_focus_keeps_time_until_real_keyboard_navigation_data() {
+            return [
+                {
+                    tag: "pointer-open",
+                    keyboard: false
+                },
+                {
+                    tag: "keyboard-open",
+                    keyboard: true
+                }
+            ];
+        }
+        function test_initial_focus_keeps_time_until_real_keyboard_navigation(data) {
+            mouseMove(fixture, 10, 10);
+            controller.entries = [value(2), value(1)];
+            content.open(data.keyboard);
+            content.frameSubmitted(true);
+            const first = content.slots[0].card;
+            const second = content.slots[1].card;
+            verify(first.activeFocus);
+            compare(first.dismissAmount, 0);
+            compare(findChild(first, "notificationReceivedTime").opacity, 1);
+            press(Qt.Key_Down);
+            verify(second.activeFocus);
+            compare(first.dismissAmount, 0);
+            compare(second.dismissAmount, 1);
+            compare(findChild(second, "notificationReceivedTime").opacity, 0);
+            content.surfaceActive = false;
+            for (const slot of content.slots) {
+                compare(slot.card.dismissAmount, 0);
+                compare(findChild(slot.card, "notificationReceivedTime").opacity, 1);
+            }
+        }
+        function test_inactive_surface_drops_hover_controls_and_pointer_freeze() {
+            populate(2);
+            const card = content.slots[0].card;
+            mouseMove(card, 80, 20);
+            tryCompare(content, "frozen", true);
+            compare(card.dismissAmount, 1);
+            content.surfaceActive = false;
+            compare(card.dismissAmount, 0);
+            compare(findChild(card, "notificationReceivedTime").opacity, 1);
+            verify(!content.frozen);
+        }
+        function test_pointer_target_transfer_preserves_scroll_and_confirmation_safety() {
+            content.focusFollowsPointer = true;
+            populate(6);
+            content.listView.contentY = 13;
+            const card = content.slots[2].card;
+            const point = card.paintedItem.mapToItem(content, 70, 20);
+            const scrollY = content.listView.contentY;
+            verify(content.followPointer(point));
+            compare(content.focusedKey, card.entry.key);
+            verify(card.activeFocus);
+            verify(!content.keyboardInput);
+            compare(content.listView.contentY, scrollY);
+            content.surfaceActive = false;
+            verify(!content.followPointer(point));
+            content.surfaceActive = true;
+            content.beginClear();
+            verify(content.cancelCommand.activeFocus);
+            const confirm = content.confirmCommand;
+            const confirmPoint = confirm.mapToItem(content, confirm.width / 2, confirm.height / 2);
+            verify(content.followPointer(confirmPoint));
+            verify(confirm.activeFocus);
+            compare(controller.entries.length, 6);
+            content.close();
+            verify(!content.followPointer(confirmPoint));
+        }
+        function test_real_pointer_movement_retargets_entry_without_stationary_takeover() {
+            content.focusFollowsPointer = true;
+            populate(3);
+            mouseMove(content, 5, 5);
+            const second = content.slots[1].card;
+            mouseMove(second, 80, 20);
+            tryCompare(content, "focusedKey", second.entry.key);
+            verify(second.activeFocus);
+            press(Qt.Key_Down);
+            const selected = content.focusedKey;
+            controller.entries = [value(4)].concat(controller.entries);
+            wait(0);
+            compare(content.focusedKey, selected);
+            const first = content.slots[0].card;
+            mouseMove(first, 80, 20);
+            tryCompare(content, "focusedKey", first.entry.key);
+            verify(!content.keyboardInput);
+        }
+        function test_pointer_action_focus_preserves_activation_and_arrow_navigation() {
+            content.focusFollowsPointer = true;
+            const live = value(2, true);
+            live.actions = [{identifier: "one", text: "One"}];
+            controller.entries = [live, value(1)];
+            content.open(false);
+            content.frameSubmitted(true);
+            const card = content.slots[0].card;
+            const action = card.actionRow.children.find(item => item.objectName === "notificationAction");
+            verify(action);
+            verify(content.followPointer(action.mapToItem(content, action.width / 2, action.height / 2)));
+            verify(action.activeFocus);
+            compare(content.focusedKey, 2);
+            keyClick(Qt.Key_Return);
+            compare(controller.invocations, [{key: 2, identifier: "one"}]);
+            press(Qt.Key_Down);
+            compare(content.focusedKey, 1);
+            verify(content.focusedCard.activeFocus);
         }
         function test_cards_only_pointer_freeze_gaps_margins_and_arrivals() {
             populate(3);

@@ -104,6 +104,33 @@ Item {
         function add(key, extra) {
             controller.entries = [entry(key, extra)].concat(controller.entries);
         }
+        function test_recovered_readonly_pending_cards_remain_visible_until_ended() {
+            controller.entries = [
+                entry(-1, {
+                    received: 1,
+                    members: [],
+                    recoveryPending: true,
+                    expireTimeout: 0,
+                    wasDrawn: true
+                }),
+                entry(-2, {
+                    received: 0,
+                    members: [],
+                    recoveryPending: false
+                })
+            ];
+            compare(stack.slots.length, 1);
+            compare(stack.slots[0].key, -1);
+            verify(stack.slots[0].card.readOnly);
+            verify(!stack.slots[0].card.hasDefault);
+            compare(stack.slots[0].card.actions.length, 0);
+            compare(controller.drawnIds, [-1]);
+            controller.entryEnded(-1, false);
+            controller.entries[0].recoveryPending = false;
+            controller.entries = controller.entries.slice();
+            compare(stack.slots.length, 0);
+            compare(controller.entries.length, 2);
+        }
         function test_native_phase_offset_moves_paint_and_input_together() {
             stack.frameDevicePixelRatio = 4 / 3;
             stack.sizeBoost = Math.sqrt(1.5);

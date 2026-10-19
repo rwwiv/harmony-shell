@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "components"
 import "components/PanelStyle.js" as Style
 import "OsdPlacement.js" as Placement
@@ -10,6 +9,8 @@ import "OsdPlacement.js" as Placement
 Scope {
     id: root
     property bool animationsEnabled: true
+    property bool focusFollowsPointer: false
+    property bool mappedFrameSubmitted: false
     required property var controller
     required property var coordinator
     required property var sessionSurface
@@ -38,15 +39,18 @@ Scope {
     function resetView() {
         view.reset(root.requestedMode);
     }
-    function open(screen, mode = "") {
+    function open(screen, mode = "", keyboard = false) {
         if (controller.busy || launchPending)
             return;
+        focusHandoff.beginOpening(keyboard, root.window);
         targetScreen = screen;
         requestedMode = mode;
         handoffError = "";
         presentedFailure = "";
         resetView();
         shown = true;
+        if (focusFollowsPointer && keyboard)
+            focusHandoff.requestFocus(root.window, false);
         Qt.callLater(() => {
             if (root.shown)
                 view.focusCurrent();
@@ -82,6 +86,7 @@ Scope {
         id: handoffClock
     }
     function reopen(fragment = "") {
+        focusHandoff.beginOpening(false, root.window);
         selection = null;
         handoffError = fragment;
         shown = true;
@@ -160,7 +165,9 @@ Scope {
         exclusiveZone: 0
         WlrLayershell.namespace: "harmony-capture"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: !root.focusFollowsPointer || root.shown && root.mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        onVisibleChanged: if (!visible)
+            root.mappedFrameSubmitted = false
         anchors {
             top: true
             bottom: true
@@ -173,6 +180,7 @@ Scope {
             clip: true
             CaptureView {
                 id: view
+                focusFollowsPointer: root.focusFollowsPointer
                 animationsEnabled: root.animationsEnabled
                 opacity: entrance.amount
                 cachedMode: preferences.action
@@ -202,10 +210,21 @@ Scope {
         }
     }
     // qmllint enable uncreatable-type
-    HyprlandFocusGrab {
+    Connections {
+        target: view.Window.window
+        function onFrameSwapped() {
+            if (root.shown && window.visible)
+                root.mappedFrameSubmitted = true;
+        }
+    }
+    NativeFocusHandoff {
+        id: focusHandoff
+        focusFollowsPointer: root.focusFollowsPointer
+        targetWindow: window
         windows: [window]
-        active: window.visible
-        onCleared: {
+        opened: root.shown
+        ready: window.visible && (!root.focusFollowsPointer || root.mappedFrameSubmitted)
+        onDismissed: {
             if (root.shown)
                 root.close();
         }

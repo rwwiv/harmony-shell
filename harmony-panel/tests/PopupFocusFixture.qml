@@ -3,6 +3,7 @@
 // qmllint disable unqualified
 import QtQuick
 import QtTest
+import ".."
 
 TestCase {
     id: root
@@ -27,10 +28,16 @@ TestCase {
         id: connectivityPopup
         property bool opened: true
     }
-    QtObject {
+    NativeFocusHandoff {
         id: popupGrab
-        property var windows: []
-        onWindowsChanged: root.commits.push(windows.slice())
+        opened: true
+        windows: [sharedPopup, connectivityPopup].concat(root.coordinator.bars)
+    }
+    Connections {
+        target: popupGrab.nativeGrab
+        function onWindowsChanged() {
+            root.commits.push(popupGrab.nativeGrab.windows.slice());
+        }
     }
 
     // PRODUCTION_FOCUS_METHOD

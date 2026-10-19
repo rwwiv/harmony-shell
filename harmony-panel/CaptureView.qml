@@ -9,6 +9,7 @@ import "CaptureGlyphs.js" as Glyphs
 Controls.Control {
     id: root
     property bool animationsEnabled: true
+    property bool focusFollowsPointer: false
     property real sizeScale: 1
     property string errorText: ""
     property string failure: ""
@@ -116,6 +117,17 @@ Controls.Control {
         }
         pointerPosition = position;
     }
+    function pointerTarget(point) {
+        const targets = peers.members.concat([0, 1].map(index => (audioOptions.itemAt(index) as AudioOption)?.command));
+        for (const command of targets) {
+            if (!command || !command.visible || !command.enabled)
+                continue;
+            const local = command.mapFromGlobal(point.x, point.y);
+            if (command.contains(local))
+                return command;
+        }
+        return pointerFocus.defaultTarget(point);
+    }
     onFragmentChanged: if (fragment && recordOptions)
         statusReserved = true
     onRecordOptionsChanged: if (!recordOptions)
@@ -128,8 +140,21 @@ Controls.Control {
             else
                 root.optionsHeld = false;
         }
-        onPointChanged: if (hovered)
+        onPointChanged: if (hovered && !root.focusFollowsPointer)
             root.trackPointer(point.scenePosition)
+    }
+    PointerFocus {
+        id: pointerFocus
+        scope: root.popupHost || root
+        focusRoot: root
+        resolveTarget: point => root.pointerTarget(point)
+        enabled: root.focusFollowsPointer && root.visible
+        suspended: root.busy
+        onMoved: {
+            root.pointerActive = true;
+            if (root.mode === "record")
+                root.optionsHeld = true;
+        }
     }
     FontMetrics {
         id: phraseMetrics
@@ -343,39 +368,43 @@ Controls.Control {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.spaceGroup * Style.osdScale * root.sizeScale
                 Repeater {
+                    id: audioOptions
                     model: ["Desktop audio", "Microphone"]
-                    delegate: Row {
-                        id: option
-                        required property string modelData
-                        required property int index
-                        spacing: Style.spaceRelated * root.sizeScale
-                        Text {
-                            text: option.modelData
-                            font: phraseMetrics.font
-                            color: Style.foreground
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Item {
-                            width: Style.popupSwitchTarget * Style.osdScale * root.sizeScale
-                            height: root.stripHeight
-                            PopupSwitch {
-                                objectName: option.index === 0 ? "capture.desktop" : "capture.microphone"
-                                scale: Style.osdScale * root.sizeScale
-                                transformOrigin: Item.TopLeft
-                                width: Style.popupSwitchTarget
-                                height: Style.osdHeight / Style.osdScale
-                                animationsEnabled: root.animationsEnabled
-                                value: option.index === 0 ? root.desktopAudio : root.microphoneAudio
-                                Accessible.name: option.modelData
-                                onClicked: {
-                                    if (option.index === 0)
-                                        root.desktopAudio = !root.desktopAudio;
-                                    else
-                                        root.microphoneAudio = !root.microphoneAudio;
-                                }
-                            }
-                        }
-                    }
+                    delegate: AudioOption {}
+                }
+            }
+        }
+    }
+    component AudioOption: Row {
+        id: option
+        readonly property alias command: audioCommand
+        required property string modelData
+        required property int index
+        spacing: Style.spaceRelated * root.sizeScale
+        Text {
+            text: option.modelData
+            font: phraseMetrics.font
+            color: Style.foreground
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Item {
+            width: Style.popupSwitchTarget * Style.osdScale * root.sizeScale
+            height: root.stripHeight
+            PopupSwitch {
+                id: audioCommand
+                objectName: option.index === 0 ? "capture.desktop" : "capture.microphone"
+                scale: Style.osdScale * root.sizeScale
+                transformOrigin: Item.TopLeft
+                width: Style.popupSwitchTarget
+                height: Style.osdHeight / Style.osdScale
+                animationsEnabled: root.animationsEnabled
+                value: option.index === 0 ? root.desktopAudio : root.microphoneAudio
+                Accessible.name: option.modelData
+                onClicked: {
+                    if (option.index === 0)
+                        root.desktopAudio = !root.desktopAudio;
+                    else
+                        root.microphoneAudio = !root.microphoneAudio;
                 }
             }
         }

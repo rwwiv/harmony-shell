@@ -193,7 +193,7 @@ Item {
             height: artwork.height
             text: root.lifted ? root.lifted[1] : ""
             color: Style.foreground
-            font.family: Style.fontFamily
+            font.family: Style.monospaceFontFamily
             font.pixelSize: artwork.width / 1.1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

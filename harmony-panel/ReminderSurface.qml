@@ -2,12 +2,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "components"
 
 Scope {
     id: root
     property bool animationsEnabled: true
+    property bool focusFollowsPointer: false
+    property bool mappedFrameSubmitted: false
     required property var controller
     required property var coordinator
     required property var sessionSurface
@@ -17,11 +18,14 @@ Scope {
     property bool presentationEnabled: true
     readonly property var window: host.item
 
-    function open(screen) {
+    function open(screen, keyboard = false) {
+        focusHandoff.beginOpening(keyboard, root.window);
         targetScreen = screen;
         frame.resetScroll();
         frame.menu.reset();
         shown = true;
+        if (focusFollowsPointer && keyboard)
+            focusHandoff.requestFocus(root.window, false);
         Qt.callLater(() => {
             if (root.shown)
                 frame.menu.focusDuration();
@@ -78,7 +82,9 @@ Scope {
         exclusiveZone: 0
         WlrLayershell.namespace: surfaceNamespace
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: !root.focusFollowsPointer || root.shown && root.mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        onVisibleChanged: if (!visible)
+            root.mappedFrameSubmitted = false
         anchors {
             top: true
             bottom: true
@@ -113,6 +119,7 @@ Scope {
     // Preserve duration, message and confirmation when only the host changes.
     PanelPopupFrame {
         id: frame
+        focusFollowsPointer: root.focusFollowsPointer && root.shown
         objectName: "reminderFrame"
         parent: root.window ? root.window.contentItem : null
         animationsEnabled: root.animationsEnabled
@@ -127,9 +134,20 @@ Scope {
         }
         Keys.onEscapePressed: root.close()
     }
-    HyprlandFocusGrab {
+    Connections {
+        target: frame.Window.window
+        function onFrameSwapped() {
+            if (root.shown && root.window?.visible)
+                root.mappedFrameSubmitted = true;
+        }
+    }
+    NativeFocusHandoff {
+        id: focusHandoff
+        focusFollowsPointer: root.focusFollowsPointer
+        targetWindow: root.window
         windows: root.window ? [root.window] : []
-        active: root.window !== null && root.window.visible
-        onCleared: root.close()
+        opened: root.shown
+        ready: root.window !== null && root.window.visible && (!root.focusFollowsPointer || root.mappedFrameSubmitted)
+        onDismissed: root.close()
     }
 }

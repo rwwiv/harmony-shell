@@ -64,7 +64,8 @@ var waitingDotGap = 2.4;
 var tooltipDelay = 750; // t.tooltip
 var tooltipGap = 6;
 var scrollIndicatorHold = 450; // t.scrollHold
-var fontFamily = "Dank Mono";
+// Explicit technical/icon opt-in. UI text inherits the application font.
+var monospaceFontFamily = "Dank Mono";
 var headingSize = 16;
 var primarySize = 15;
 var secondarySize = 13;

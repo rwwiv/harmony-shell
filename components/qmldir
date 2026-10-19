@@ -35,6 +35,7 @@ PopupOverflow 1.0 PopupOverflow.qml
 PopupTabBar 1.0 PopupTabBar.qml
 PopupTab 1.0 PopupTab.qml
 PointerMotion 1.0 PointerMotion.qml
+PointerFocus 1.0 PointerFocus.qml
 QuietHighlight 1.0 QuietHighlight.qml
 SurfaceEntrance 1.0 SurfaceEntrance.qml
 PopupHeader 1.0 PopupHeader.qml

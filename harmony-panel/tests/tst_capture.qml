@@ -56,6 +56,8 @@ TestCase {
         compare(view.selectedIndex, index);
     }
     function init() {
+        view.focusFollowsPointer = false;
+        view.popupHost = view;
         recorderState.active = false;
         recorderState.stopBusy = false;
         view.sizeScale = 1;
@@ -67,6 +69,31 @@ TestCase {
         committed.clear();
         stopped.clear();
         dismissed.clear();
+    }
+    function test_pointer_focus_reaches_audio_switches_without_activation_or_drag_takeover() {
+        view.Window.window.requestActivate();
+        tryCompare(view.Window.window, "active", true);
+        view.popupHost = test;
+        view.focusFollowsPointer = true;
+        mouseMove(test, 5, 5);
+        mouseMove(test, 6, 6);
+        const record = command("record");
+        mouseMove(record, record.width / 2, record.height / 2);
+        mouseMove(record, record.width / 2 + 1, record.height / 2);
+        tryCompare(view, "mode", "record");
+        const audio = row("desktop");
+        mouseMove(audio, audio.width / 2, audio.height / 2);
+        tryCompare(audio, "activeFocus", true);
+        verify(!view.desktopAudio);
+        compare(committed.count, 0);
+        mouseMove(record, record.width / 2, record.height / 2);
+        tryCompare(record, "activeFocus", true);
+        mousePress(record, record.width / 2, record.height / 2, Qt.LeftButton);
+        const color = command("color");
+        mouseMove(color, color.width / 2, color.height / 2);
+        compare(view.mode, "record");
+        mouseRelease(color, color.width / 2, color.height / 2, Qt.LeftButton);
+        compare(committed.count, 0);
     }
     function test_defaults_and_peer_commit() {
         compare(view.mode, "screenshot");

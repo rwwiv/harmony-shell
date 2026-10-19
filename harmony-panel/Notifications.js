@@ -72,3 +72,147 @@ function safeBody(body) {
 function plainBody(body) {
     return String(body).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 }
+
+// Session recovery stores presentation only, never service objects or actions.
+var MAX_JOURNAL_RECORDS = 4096;
+// A UTF-16 code unit needs at most three UTF-8 bytes, including replacement
+// characters. This conservative text limit keeps the on-disk document <= 4 MiB.
+var MAX_JOURNAL_UTF16_CODE_UNITS = Math.floor(4 * 1024 * 1024 / 3);
+
+function journalCapacityError() {
+    return "checkpoint capacity exceeded (max " + MAX_JOURNAL_RECORDS + " records, "
+        + MAX_JOURNAL_UTF16_CODE_UNITS + " UTF-16 code units); pending notifications remain visible but newer state is not durable; dismiss/remove notifications or shorten their content to resume checkpoints";
+}
+
+// Bound JSON escaping without allocating an escaped copy of sender-controlled
+// text. Stop at the budget; a single huge body never reaches JSON.stringify.
+// Budget lone surrogates as escapes even on Qt versions that leave them raw.
+function journalStringLength(text, budget) {
+    if (text.length > budget)
+        return budget + 1;
+    let length = text.length;
+    for (let index = 0; index < text.length; index++) {
+        const code = text.charCodeAt(index);
+        if (code === 34 || code === 92 || code === 8 || code === 9 || code === 10 || code === 12 || code === 13)
+            length++;
+        else if (code < 32)
+            length += 5;
+        else if (code >= 0xd800 && code <= 0xdbff) {
+            const next = text.charCodeAt(index + 1);
+            if (next >= 0xdc00 && next <= 0xdfff)
+                index++;
+            else
+                length += 5;
+        } else if (code >= 0xdc00 && code <= 0xdfff) {
+            length += 5;
+        }
+        if (length > budget)
+            return budget + 1;
+    }
+    return length;
+}
+
+function checkpoint(entries) {
+    const selected = [];
+    let history = 0;
+    for (const entry of entries) {
+        if (entry.transient)
+            continue;
+        const pending = entry.members.length > 0 || entry.recoveryPending === true;
+        if (!pending && history++ >= 50)
+            continue;
+        selected.push(entry);
+        // Check record admission before serializing any record at all.
+        if (selected.length > MAX_JOURNAL_RECORDS)
+            return {error: journalCapacityError()};
+    }
+    const prefix = '{"version":1,"entries":[';
+    let length = prefix.length + 2;
+    const saved = [];
+    const strings = ["appName", "appIcon", "desktopEntry", "summary", "body", "image"];
+    for (const entry of selected) {
+        const value = {
+            appName: entry.appName || "",
+            appIcon: entry.appIcon || "",
+            desktopEntry: entry.desktopEntry || "",
+            summary: entry.summary || "",
+            body: entry.body || "",
+            image: String(entry.image || "").startsWith("file:") ? entry.image : "",
+            urgency: entry.urgency,
+            expireTimeout: entry.expireTimeout,
+            received: entry.received,
+            count: entry.count,
+            missed: entry.missed === true,
+            wasDrawn: entry.wasDrawn === true,
+            remaining: Math.max(0, entry.remaining || 0),
+            pending: entry.members.length > 0 || entry.recoveryPending === true
+        };
+        // Serialize only the small scalar skeleton, then preflight each string.
+        const skeleton = Object.assign({}, value);
+        for (const key of strings)
+            skeleton[key] = "";
+        length += JSON.stringify(skeleton).length + (saved.length ? 1 : 0);
+        if (length > MAX_JOURNAL_UTF16_CODE_UNITS)
+            return {error: journalCapacityError()};
+        for (const key of strings) {
+            length += journalStringLength(value[key], MAX_JOURNAL_UTF16_CODE_UNITS - length);
+            if (length > MAX_JOURNAL_UTF16_CODE_UNITS)
+                return {error: journalCapacityError()};
+        }
+        saved.push(JSON.stringify(value));
+    }
+    return {text: prefix + saved.join(",") + "]}"};
+}
+
+function recover(text) {
+    if (text.length > MAX_JOURNAL_UTF16_CODE_UNITS)
+        return {error: "recovery document exceeds " + MAX_JOURNAL_UTF16_CODE_UNITS + " UTF-16 code units"};
+    let saved;
+    try {
+        saved = JSON.parse(text);
+    } catch (error) {
+        return {error: "invalid JSON"};
+    }
+    if (!saved || saved.version !== 1 || !Array.isArray(saved.entries))
+        return {error: "unsupported recovery document"};
+    if (saved.entries.length > MAX_JOURNAL_RECORDS)
+        return {error: "recovery document exceeds " + MAX_JOURNAL_RECORDS + " records"};
+    const entries = [];
+    for (const value of saved.entries) {
+        if (!value || ["appName", "appIcon", "desktopEntry", "summary", "body", "image"].some(key => typeof value[key] !== "string")
+                || ![0, 1, 2].includes(value.urgency) || !Number.isInteger(value.expireTimeout)
+                || !Number.isSafeInteger(value.received) || value.received < 0
+                || !Number.isSafeInteger(value.count) || value.count < 1
+                || !Number.isFinite(value.remaining) || value.remaining < 0
+                || ["pending", "missed", "wasDrawn"].some(key => typeof value[key] !== "boolean"))
+            return {error: "invalid notification record at index " + entries.length};
+        entries.push({
+            // Native notification IDs are unsigned; old IDs never alias new senders.
+            key: -entries.length - 1,
+            appName: value.appName,
+            appIcon: value.appIcon,
+            desktopEntry: value.desktopEntry,
+            summary: value.summary,
+            body: value.body,
+            safeBody: safeBody(value.body),
+            plainBody: plainBody(value.body),
+            image: value.image.startsWith("file:") ? value.image : "",
+            urgency: value.urgency,
+            expireTimeout: value.expireTimeout,
+            received: value.received,
+            count: value.count,
+            missed: value.missed,
+            wasDrawn: value.wasDrawn,
+            remaining: value.remaining,
+            recoveryPending: value.pending && (lifetime(value.urgency, value.expireTimeout) === 0 || value.remaining > 0),
+            transient: false,
+            resident: false,
+            members: [],
+            actions: [],
+            hints: {},
+            counting: false,
+            lastGeneration: true
+        });
+    }
+    return {entries: entries};
+}

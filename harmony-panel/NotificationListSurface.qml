@@ -47,6 +47,8 @@ Scope {
         for (const surface of services.notificationSurfaces)
             surface.close();
         targetScreen = screen;
+        if (window?.focusLease)
+            window.focusLease.beginOpening(keyboard, window);
         shown = true;
         controller.listOpen = true;
         window.viewContent.open(keyboard);
@@ -91,6 +93,7 @@ Scope {
         id: host
         required property var modelData
         readonly property alias viewContent: content
+        readonly property alias focusLease: historyFocus
         readonly property var panel: root.coordinator.hosts.find(candidate => candidate.screen === screen)
         screen: modelData
         visible: root.shown && root.targetScreen === screen
@@ -118,6 +121,7 @@ Scope {
             animationsEnabled: root.animationsEnabled
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
             frameDevicePixelRatio: host.devicePixelRatio
+            focusFollowsPointer: root.services.settings?.snapshot?.interaction?.focusFollowsPointer === true
             // The edge-fade texture must not acquire a second fractional translation.
             x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset, host.devicePixelRatio)
             y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
@@ -138,10 +142,14 @@ Scope {
                 content.frameSubmitted(host.visible);
             }
         }
-        HyprlandFocusGrab {
+        NativeFocusHandoff {
+            id: historyFocus
             windows: [host].concat(root.coordinator.bars)
-            active: host.visible && content.mapped
-            onCleared: root.close()
+            targetWindow: host
+            opened: host.visible && content.shown
+            ready: host.visible && content.mapped
+            focusFollowsPointer: content.focusFollowsPointer
+            onDismissed: root.close()
         }
     }
     // qmllint enable uncreatable-type
@@ -164,6 +172,9 @@ Scope {
         property bool shown: false
         property bool mapped: false
         property bool keyboardInput: false
+        property bool keyboardNavigated: false
+        property bool surfaceActive: Window.window?.active ?? false
+        property bool focusFollowsPointer: false
         property bool confirming: false
         property real keptHeight: 0
         property real confirmationPairY: 0
@@ -179,7 +190,7 @@ Scope {
         property bool refreshing: false
         property real entranceAmount: 1
         readonly property real s: sizeBoost
-        readonly property bool frozen: slots.some(slot => slot.card && (slot.card.hovered || slot.card.pressing || slot.card.menuOpen))
+        readonly property bool frozen: slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen))
         readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
         readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         readonly property alias listView: list
@@ -207,6 +218,7 @@ Scope {
             close();
             now = new Date();
             keyboardInput = keyboard;
+            keyboardNavigated = false;
             missedKeys = controller.entries.filter(entry => entry.missed && !entry.transient).map(entry => entry.key);
             initialKeys = controller.entries.map(entry => entry.key);
             entranceAmount = animationsEnabled ? 0 : 1;
@@ -343,6 +355,43 @@ Scope {
             }
             return false;
         }
+        function pointerContains(item, position) {
+            if (!item || !item.visible || !item.enabled)
+                return false;
+            const local = item.mapFromItem(view, position.x, position.y);
+            return item.contains(local);
+        }
+        function pointerTarget(position) {
+            if (confirming)
+                return [cancel, confirm].find(item => pointerContains(item, position)) || null;
+            if (pointerContains(clearTrigger, position))
+                return clearTrigger;
+            if (!pointerContains(viewport, position))
+                return null;
+            for (const slot of slots) {
+                const card = slot.card;
+                if (!card || !pointerContains(card.paintedItem, position))
+                    continue;
+                const commands = [card.dismissControl].concat(card.actionRow.children);
+                return commands.find(item => item.opacity > 0 && pointerContains(item, position)) || card;
+            }
+            return null;
+        }
+        function followPointer(position) {
+            if (!focusFollowsPointer || !shown || !mapped || !surfaceActive || menuSurface || inputPress.active)
+                return false;
+            const target = pointerTarget(position);
+            if (!target)
+                return false;
+            cancelFocusReturn();
+            keyboardInput = false;
+            const slot = slots.find(value => value.card && ownsFocus(value.card, target));
+            if (slot)
+                focusedKey = slot.key;
+            // Pointer takeover must not stop/reveal a scrolling list like key navigation.
+            target.forceActiveFocus(Qt.MouseFocusReason);
+            return true;
+        }
         function cancelFocusReturn() {
             focusRevision++;
             pendingFocusReturn = null;
@@ -458,6 +507,7 @@ Scope {
         function handleKey(event) {
             cancelFocusReturn();
             keyboardInput = true;
+            keyboardNavigated = true;
             event.accepted = true;
             if (event.key === Qt.Key_Escape) {
                 if (menuSurface) {
@@ -479,7 +529,7 @@ Scope {
                 tab(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier));
                 return;
             }
-            if (!focusedCard?.activeFocus) {
+            if (!focusedCard?.activeFocus && !(focusFollowsPointer && focusedCard?.focusWithin)) {
                 event.accepted = false;
                 return;
             }
@@ -503,6 +553,10 @@ Scope {
                     dismiss(focusedKey);
                 return;
             } else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+                if (!focusedCard.activeFocus) {
+                    event.accepted = false;
+                    return;
+                }
                 if (!event.isAutoRepeat)
                     invoke(focusedKey);
                 return;
@@ -522,11 +576,19 @@ Scope {
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: event => handleKey(event)
         PointHandler {
+            id: inputPress
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onActiveChanged: if (active) {
                 view.cancelFocusReturn();
                 view.keyboardInput = false;
             }
+        }
+        PointerFocus {
+            scope: view
+            enabled: view.focusFollowsPointer && view.shown && view.mapped
+            suspended: !view.surfaceActive || !!view.menuSurface || inputPress.active
+            resolveTarget: point => null
+            onMoved: position => view.followPointer(view.mapFromGlobal(position.x, position.y))
         }
         Instantiator {
             model: view.commands().concat([clearTrigger, cancel, confirm])
@@ -688,8 +750,8 @@ Scope {
         }
         FontMetrics {
             id: confirmationMetrics
-            font.family: Style.fontFamily
-            font.pixelSize: 14 * view.s
+            font.family: confirmation.messageFont.family
+            font.pixelSize: Style.quietSize
         }
         NotificationCard {
             id: confirmation
@@ -751,9 +813,10 @@ Scope {
         property bool menuFromEntry: false
         readonly property bool selected: listOwner?.focusedKey === entry.key
         readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
-        readonly property bool keyboardFocused: selected && focusWithin && listOwner.keyboardInput
-        readonly property bool dismissedVisible: hovered || focusWithin
-        readonly property real dismissAmount: focusWithin ? 1 : pointerMotion.hoverAmount
+        readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
+        readonly property bool keyboardDismissedVisible: focusWithin && listOwner?.keyboardInput === true && listOwner?.keyboardNavigated === true
+        readonly property bool dismissedVisible: listOwner?.surfaceActive === true && (hovered || keyboardDismissedVisible)
+        readonly property real dismissAmount: !listOwner?.surfaceActive ? 0 : keyboardDismissedVisible ? 1 : pointerMotion.hoverAmount
         readonly property string timeLabel: Rules.receivedTime(new Date(entry.received), listOwner?.now || new Date())
         readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
         sizeBoost: listOwner?.s || 1
@@ -782,7 +845,8 @@ Scope {
         }
         PointerMotion {
             id: pointerMotion
-            hovered: card.hovered
+            hovered: card.hovered && card.listOwner?.surfaceActive === true
+            interactive: card.listOwner?.surfaceActive || false
             animationsEnabled: card.animationsEnabled
         }
         Binding {

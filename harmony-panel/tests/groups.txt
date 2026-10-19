@@ -72,6 +72,7 @@ harmony-panel/tests/test_notification_menu.py
 harmony-panel/tests/test_notification_geometry.py
 
 [session]
+harmony-panel/tests/test_focus_handoff.py
 harmony-panel/tests/tst_Session*.qml
 harmony-panel/tests/test_session_*.py
 

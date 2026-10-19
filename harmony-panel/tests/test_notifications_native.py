@@ -60,7 +60,7 @@ if fail:
 print("update: id:0 key:'dnd-mode' value:'"+((p/'seed').read_text() if (p/'seed').exists() else 'false')+"' type:'(null)'")
 """)
         fake.chmod(0o700)
-        for name in ["NotificationState.qml", "Notifications.js", "NotificationDndState.qml",
+        for name in ["NotificationState.qml", "NotificationJournal.qml", "Notifications.js", "NotificationDndState.qml",
                      "NotificationRouting.qml", "toggle_monitor.py"]:
             (self.root / name).symlink_to(PANEL / name)
         # The production shell's entire startup flag and loader block, not a
@@ -90,11 +90,11 @@ print("update: id:0 key:'dnd-mode' value:'"+((p/'seed').read_text() if (p/'seed'
     def start(self, primary=True, enabled=True, state=None):
         if enabled:
             flag = self.root / "config/harmony-panel/native-notifications"
-            flag.parent.mkdir()
+            flag.parent.mkdir(exist_ok=True)
             flag.touch()
         if state is not None:
             path = self.root / "runtime/harmony-panel/dnd"
-            path.parent.mkdir()
+            path.parent.mkdir(exist_ok=True)
             path.write_text(state)
         (self.root / "shell.qml").write_text('''import QtQuick
 import Quickshell
@@ -128,7 +128,7 @@ STARTUP
     Timer {
         interval: 10; running: true; repeat: true
         onTriggered: if (root.autoDraw && notificationsLoader.item)
-            notificationsLoader.item.drawnIds = notificationsLoader.item.entries.filter(e => e.members.length).map(e => e.key)
+            notificationsLoader.item.drawnIds = notificationsLoader.item.entries.filter(e => e.members.length || e.recoveryPending).map(e => e.key)
     }
     IpcHandler {
         target: "fixture"
@@ -143,11 +143,12 @@ STARTUP
                   ended: entryEndCapture.events,
                   endedWhilePresent: entryEndCapture.present,
                   restored: n && n.restored ? n.restored.key : null,
-                 entries: n ? n.entries.map(e => ({key:e.key,summary:e.summary,body:e.body,count:e.count,
-                     live:e.members.length,missed:e.missed,actions:e.actions,remaining:e.remaining,
+                 entries: n ? n.entries.map(e => ({key:e.key,summary:e.summary,body:e.body.slice(0,4096),bodyLength:e.body.length,count:e.count,
+                      live:e.members.length,recoveryPending:e.recoveryPending === true,missed:e.missed,actions:e.actions,remaining:e.remaining,
                      lastGeneration:e.lastGeneration,received:e.received})) : []});
         }
         function events(): string { return JSON.stringify(entryEndCapture.events); }
+        function legacyMemory(): bool { notificationMemory.initialized = false; return true; }
         function expireRestored(): bool {
             const state = notificationsLoader.item;
             if (!state.restored) return false;
@@ -161,6 +162,10 @@ STARTUP
         function pause(value: bool): bool { notificationsLoader.item.listOpen = value; return true; }
         function mapped(): bool { notificationsLoader.item.listMapped(); return true; }
         function frozen(value: bool): bool { notificationsLoader.item.frozen = value; return true; }
+        function removeFirst(): bool {
+            const state = notificationsLoader.item;
+            return state.dismissEntry(state.entries[0], true);
+        }
         function deferredDismiss(): string {
             const state = notificationsLoader.item;
             const route = root.routeForTest;
@@ -171,7 +176,7 @@ STARTUP
     }
 }
 '''.replace("PRIMARY", "true" if primary else "false").replace("STARTUP", self.startup))
-        self.log = (self.root / "quickshell.log").open("w+")
+        self.log = (self.root / "quickshell.log").open("a+")
         self.addCleanup(self.log.close)
         self.process = subprocess.Popen(["quickshell", "--path", str(self.root)], env=self.env,
                                         stdout=self.log, stderr=subprocess.STDOUT)
@@ -220,6 +225,14 @@ STARTUP
 
     def ended(self):
         return json.loads(self.ipc("fixture", "events").stdout)
+
+    def restart(self, kill=False):
+        if kill:
+            self.process.kill()
+        else:
+            self.process.terminate()
+        self.process.wait(timeout=3)
+        return self.start(state="0")
 
     def test_flag_and_primary_are_both_required(self):
         self.start(primary=False, enabled=True)
@@ -625,3 +638,201 @@ STARTUP
         after = self.wait(lambda s: s["revision"] == 1 and s["ready"] and s["entries"] and s["entries"][0]["live"] == 0)["entries"][0]
         self.assertEqual(after["received"], snapshot["received"])
         self.assertEqual(after["actions"], [])
+
+    def test_process_restart_recovers_sticky_popup_without_stale_action_authority(self):
+        self.start(state="0")
+        identifier = self.notify("sticky restart", timeout=0, actions=["default", "Open"])
+        before = self.wait(lambda s: len(s["entries"]) == 1)["entries"][0]
+        self.process.terminate()
+        self.process.wait(timeout=3)
+        self.start(state="0")
+        after = self.wait(lambda s: len(s["entries"]) == 1)["entries"][0]
+        self.assertEqual(after["summary"], before["summary"])
+        self.assertEqual(after["received"], before["received"])
+        self.assertEqual(after["remaining"], 0)
+        self.assertTrue(after["recoveryPending"])
+        self.assertEqual(after["live"], 0)
+        self.assertEqual(after["actions"], [])
+        self.assertLess(after["key"], 0)
+        new_id = self.notify("new server notification", timeout=0)
+        state = self.wait(lambda s: len(s["entries"]) == 2)
+        self.assertNotEqual(after["key"], new_id)
+        self.assertTrue(any(e["key"] == after["key"] for e in state["entries"]))
+
+    def test_upgrade_reload_preserves_legacy_memory_without_journal_marker(self):
+        self.start(state="0")
+        self.notify("legacy live", timeout=0)
+        self.ipc("fixture", "draw", "true")
+        self.notify("legacy history", timeout=50)
+        before = self.wait(lambda s: len(s["entries"]) == 2 and any(e["live"] == 0 for e in s["entries"]))["entries"]
+        journal = self.root / "runtime/harmony-notifications.json"
+        journal.unlink()
+        self.ipc("fixture", "legacyMemory")
+        source = self.root / "shell.qml"
+        source.write_text(source.read_text().replace("fixtureRevision: 0", "fixtureRevision: 1"))
+        after = self.wait(lambda s: s["revision"] == 1 and s["ready"] and len(s["entries"]) == 2)["entries"]
+        self.assertEqual([(e["key"], e["received"], e["count"]) for e in after],
+                         [(e["key"], e["received"], e["count"]) for e in before])
+        self.assertFalse(any(e["recoveryPending"] for e in after))
+
+    def test_restart_dismissed_recovery_stays_history_after_reload_and_restart(self):
+        self.start(state="0")
+        self.notify("dismiss recovered", actions=("default", "Open"))
+        self.wait(lambda s: len(s["entries"]) == 1)
+        self.restart(kill=True)
+        self.ipc("fixture", "draw", "true")
+        self.wait(lambda s: s["entries"][0]["recoveryPending"])
+        self.assertEqual(self.ipc("notifications", "invoke").stdout.strip(), "false")
+        self.assertEqual(self.ipc("notifications", "restore").stdout.strip(), "false")
+        source = self.root / "shell.qml"
+        source.write_text(source.read_text().replace("fixtureRevision: 0", "fixtureRevision: 1"))
+        state = self.wait(lambda s: s["revision"] == 1 and s["ready"])
+        self.assertEqual(len(state["entries"]), 1)
+        self.assertTrue(state["entries"][0]["recoveryPending"])
+        self.ipc("fixture", "draw", "true")
+        time.sleep(.05)
+        self.assertEqual(self.ipc("notifications", "dismiss").stdout.strip(), "true")
+        state = self.wait(lambda s: not s["entries"][0]["recoveryPending"])
+        self.assertEqual(state["ended"], [{"key": state["entries"][0]["key"], "expired": False}])
+        self.assertEqual(state["endedWhilePresent"], [True])
+        state = self.restart(kill=True)
+        self.assertEqual(len(state["entries"]), 1)
+        self.assertFalse(state["entries"][0]["recoveryPending"])
+
+    def test_restart_timed_budget_holds_then_expires_without_resurrection(self):
+        self.start(state="0")
+        self.ipc("fixture", "draw", "true")
+        self.notify("timed restart", timeout=2400)
+        before = self.wait(lambda s: s["entries"] and 700 < s["entries"][0]["remaining"] < 1100)["entries"][0]
+        # A crash may retain at most the last checkpoint's extra second.
+        state = self.restart(kill=True)
+        recovered = state["entries"][0]
+        self.assertTrue(recovered["recoveryPending"])
+        self.assertLess(recovered["remaining"], 2400)
+        self.assertGreaterEqual(recovered["remaining"], before["remaining"])
+        self.assertLessEqual(recovered["remaining"] - before["remaining"], 1100)
+        self.ipc("fixture", "draw", "true")
+        self.ipc("fixture", "pause", "true")
+        budget = self.snapshot()["entries"][0]["remaining"]
+        time.sleep(.2)
+        self.assertEqual(self.snapshot()["entries"][0]["remaining"], budget)
+        self.ipc("fixture", "pause", "false")
+        state = self.wait(lambda s: not s["entries"][0]["recoveryPending"], timeout=4)
+        self.assertEqual(state["ended"], [{"key": recovered["key"], "expired": True}])
+        self.assertEqual(state["endedWhilePresent"], [True])
+        state = self.restart(kill=True)
+        self.assertFalse(state["entries"][0]["recoveryPending"])
+        self.assertEqual(state["entries"][0]["remaining"], 0)
+
+    def test_restart_history_transient_exclusion_and_native_id_collision(self):
+        self.start(state="0")
+        first = self.notify("same content", actions=("default", "Old action"))
+        self.notify("transient", hints={"transient": self.GLib.Variant("b", True)})
+        self.ipc("fixture", "draw", "true")
+        self.notify("history", timeout=100, actions=("default", "Expired action"))
+        self.wait(lambda s: len(s["entries"]) == 3 and any(e["summary"] == "history" and e["live"] == 0 for e in s["entries"]))
+        state = self.restart()
+        self.assertEqual({e["summary"] for e in state["entries"]}, {"same content", "history"})
+        self.assertEqual(sum(e["recoveryPending"] for e in state["entries"]), 1)
+        self.assertTrue(all(e["key"] < 0 and not e["actions"] and e["live"] == 0 for e in state["entries"]))
+        new_id = self.notify("same content", replace=first, actions=("default", "New action"))
+        self.assertEqual(new_id, first)
+        state = self.wait(lambda s: len(s["entries"]) == 3)
+        self.assertEqual(sum(e["live"] for e in state["entries"]), 1)
+        self.dbus("CloseNotification", "(u)", (new_id,))
+        state = self.wait(lambda s: len(s["entries"]) == 2)
+        self.assertTrue(any(e["summary"] == "same content" and e["recoveryPending"] for e in state["entries"]))
+
+    def test_corrupt_or_future_journal_is_preserved_without_content_in_errors(self):
+        path = self.root / "runtime/harmony-notifications.json"
+        for text in ['{"private-notification-secret":', '{"version":999,"entries":[]}']:
+            if self.process is not None:
+                self.process.terminate()
+                self.process.wait(timeout=3)
+            path.write_text(text)
+            self.start(state="0")
+            self.notify("new arrival")
+            self.wait(lambda s: len(s["entries"]) == 1)
+            time.sleep(1.1)
+            self.assertEqual(path.read_text(), text)
+            self.assertIn("recovery read", self.logs())
+            self.assertNotIn("private-notification-secret", self.logs())
+
+    def test_recovery_list_removal_and_checkpoint_write_rate(self):
+        self.start(state="0")
+        identifier = self.notify("cached sticky")
+        self.wait(lambda s: len(s["entries"]) == 1)
+        journal = self.root / "runtime/harmony-notifications.json"
+        modified = journal.stat().st_mtime_ns
+        time.sleep(1.2)
+        self.assertEqual(journal.stat().st_mtime_ns, modified)
+        self.notify("updated sticky", replace=identifier)
+        self.wait(lambda s: s["entries"][0]["summary"] == "updated sticky")
+        self.assertEqual(json.loads(journal.read_text())["entries"][0]["summary"], "updated sticky")
+        self.restart(kill=True)
+        self.assertEqual(self.ipc("fixture", "removeFirst").stdout.strip(), "true")
+        self.wait(lambda s: not s["entries"])
+        self.assertEqual(json.loads(journal.read_text())["entries"], [])
+        self.assertEqual(self.restart(kill=True)["entries"], [])
+
+    def test_journal_io_failures_are_reported_without_notification_content(self):
+        journal = self.root / "runtime/harmony-notifications.json"
+        journal.write_text("private-notification-secret")
+        journal.chmod(0)
+        try:
+            self.start(state="0")
+            self.assertIn("recovery read", self.logs())
+            self.assertNotIn("private-notification-secret", self.logs())
+        finally:
+            journal.chmod(0o600)
+        self.process.terminate()
+        self.process.wait(timeout=3)
+        journal.unlink()
+        self.start(state="0")
+        runtime = self.root / "runtime"
+        runtime.chmod(0o500)
+        try:
+            self.notify("private-notification-secret")
+            self.wait(lambda s: len(s["entries"]) == 1)
+            self.assertIn("recovery write", self.logs())
+            self.assertNotIn("private-notification-secret", self.logs())
+        finally:
+            runtime.chmod(0o700)
+
+    def test_oversized_pending_keeps_last_checkpoint_and_resumes_after_removal(self):
+        self.start(state="0")
+        self.notify("last durable", actions=("default", "Old action"))
+        self.wait(lambda s: len(s["entries"]) == 1)
+        journal = self.root / "runtime/harmony-notifications.json"
+        before = journal.read_bytes()
+        modified = journal.stat().st_mtime_ns
+        identifier = self.notify("oversized pending", body="x" * (4 * 1024 * 1024 // 3 + 1),
+                                 actions=("default", "Not durable"))
+        state = self.wait(lambda s: len(s["entries"]) == 2)
+        self.assertEqual(sum(e["live"] for e in state["entries"]), 2)
+        self.assertTrue(any(e["bodyLength"] > 4 * 1024 * 1024 // 3 for e in state["entries"]))
+        time.sleep(1.1)
+        self.assertEqual(journal.read_bytes(), before)
+        self.assertEqual(journal.stat().st_mtime_ns, modified)
+        self.assertEqual(self.logs().count("checkpoint capacity exceeded"), 1)
+        self.assertIn("newer state is not durable", self.logs())
+        self.dbus("CloseNotification", "(u)", (identifier,))
+        self.wait(lambda s: len(s["entries"]) == 1)
+        self.notify("durability resumed", actions=("default", "Current action"))
+        self.wait(lambda s: len(s["entries"]) == 2)
+        self.assertEqual({e["summary"] for e in json.loads(journal.read_text())["entries"]},
+                         {"last durable", "durability resumed"})
+        state = self.restart(kill=True)
+        self.assertEqual(len(state["entries"]), 2)
+        self.assertTrue(all(e["recoveryPending"] and not e["actions"] and e["live"] == 0 for e in state["entries"]))
+
+    def test_oversized_loaded_journal_is_preserved(self):
+        journal = self.root / "runtime/harmony-notifications.json"
+        before = b" " * (4 * 1024 * 1024 // 3 + 1)
+        journal.write_bytes(before)
+        self.start(state="0")
+        self.notify("still visible")
+        self.wait(lambda s: len(s["entries"]) == 1)
+        self.assertEqual(journal.read_bytes(), before)
+        self.assertIn("recovery read", self.logs())
+        self.assertIn("UTF-16 code units", self.logs())

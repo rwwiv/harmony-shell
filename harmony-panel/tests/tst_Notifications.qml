@@ -98,4 +98,76 @@ TestCase {
         verify(!Rules.missed(ordinary, false, true));
         verify(!Rules.countsHold(ordinary, true, true, false, false, false));
     }
+    function test_checkpoint_caps_only_history_and_removes_authority() {
+        const entries = [];
+        for (let index = 0; index < 160; index++) {
+            entries.push({appName: "app", summary: String(index), body: "<b>body</b>",
+                urgency: 1, expireTimeout: 0, received: index, count: 1, remaining: 0,
+                members: index < 60 ? [{}] : [], recoveryPending: index >= 60 && index < 110,
+                actions: [{identifier: "default"}], hints: {value: 10}});
+        }
+        entries.push(Object.assign({}, entries[0], {transient: true}));
+        const text = Rules.checkpoint(entries).text;
+        const recovered = Rules.recover(text).entries;
+        compare(recovered.length, 160);
+        compare(recovered.filter(entry => entry.recoveryPending).length, 110);
+        compare(new Set(recovered.map(entry => entry.key)).size, 160);
+        verify(recovered.every(entry => entry.key < 0 && !entry.members.length && !entry.actions.length && Object.keys(entry.hints).length === 0));
+        compare(recovered[0].safeBody, "<b>body</b>");
+        entries.push(Object.assign({}, entries[159], {summary: "excess history"}));
+        compare(Rules.recover(Rules.checkpoint(entries).text).entries.length, 160);
+    }
+    function test_recover_rejects_invalid_records_and_versions() {
+        for (const text of ["", "{}", '{"version":2,"entries":[]}', '{"version":1,"entries":[{}]}'])
+            verify(!!Rules.recover(text).error);
+        compare(Rules.recover('{"version":1,"entries":[]}').entries, []);
+    }
+    function journalEntry() {
+        return {appName: "app", appIcon: "", desktopEntry: "", summary: "title", body: "",
+            image: "", urgency: 1, expireTimeout: 0, received: 1, count: 1, remaining: 0,
+            members: [{}], actions: [{identifier: "default"}], hints: {value: 10}};
+    }
+    function test_journal_record_budget_precedes_serialization() {
+        const entry = journalEntry();
+        const entries = Array(Rules.MAX_JOURNAL_RECORDS).fill(entry);
+        const allowed = Rules.checkpoint(entries);
+        verify(!allowed.error);
+        compare(Rules.recover(allowed.text).entries.length, Rules.MAX_JOURNAL_RECORDS);
+        // If the rejected path tries to serialize content, this getter throws.
+        const unreadable = {members: [{}]};
+        Object.defineProperty(unreadable, "body", {get: function() { throw new Error("must not serialize over-capacity entries"); }});
+        entries.push(unreadable);
+        verify(!!Rules.checkpoint(entries).error);
+        const tooMany = JSON.stringify({version: 1, entries: Array(Rules.MAX_JOURNAL_RECORDS + 1).fill({})});
+        verify(Rules.recover(tooMany).error.includes("records"));
+    }
+    function test_journal_text_budget_exact_boundary_and_authority() {
+        const entry = journalEntry();
+        const base = Rules.checkpoint([entry]).text;
+        // Three-byte UTF-8 characters exercise the conservative byte bound.
+        entry.body = "\u0800".repeat(Rules.MAX_JOURNAL_UTF16_CODE_UNITS - base.length);
+        const allowed = Rules.checkpoint([entry]);
+        verify(!allowed.error);
+        compare(allowed.text.length, Rules.MAX_JOURNAL_UTF16_CODE_UNITS);
+        const recovered = Rules.recover(allowed.text).entries[0];
+        verify(recovered.recoveryPending);
+        verify(recovered.key < 0);
+        compare(recovered.members, []);
+        compare(recovered.actions, []);
+        compare(recovered.hints, {});
+        entry.body += "x";
+        verify(!!Rules.checkpoint([entry]).error);
+        verify(!!Rules.recover(allowed.text + " ").error);
+    }
+    function test_journal_string_preflight_accounts_for_json_escaping() {
+        const entry = journalEntry();
+        for (const body of ['"\\\n\t\u0001', "\ud800", "\udc00", "\ud800\udc00", "\u0800"]) {
+            verify(Rules.journalStringLength(body, 100) >= JSON.stringify(body).length - 2);
+            entry.body = body;
+            verify(!Rules.checkpoint([entry]).error);
+            compare(Rules.recover(Rules.checkpoint([entry]).text).entries[0].body, body);
+        }
+        entry.body = "\u0001".repeat(Math.floor(Rules.MAX_JOURNAL_UTF16_CODE_UNITS / 6) + 1);
+        verify(!!Rules.checkpoint([entry]).error);
+    }
 }
