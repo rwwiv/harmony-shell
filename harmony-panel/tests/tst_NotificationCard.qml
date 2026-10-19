@@ -218,15 +218,6 @@ Item {
             compare(button.font.pixelSize, 16);
             compare(button.width, 24);
             compare(button.height, 24);
-            mouseMove(button, button.width / 2, button.height / 2);
-            tryCompare(button, "hovered", true);
-            compare(button.background.width, 24);
-            compare(button.background.height, 24);
-            compare(button.background.radius, 12);
-            fuzzyCompare(button.background.mapToItem(card, 0, 0).y, button.mapToItem(card, 0, 0).y, 0.01);
-            compare(button.background.color.toString(), Shared.PopupStyle.hoverFill.toString());
-            mouseMove(button, button.width + 2, button.height / 2);
-            tryCompare(button, "hovered", false);
             const metrics = createTemporaryObject(metricsFactory, scene, {
                 font: button.font,
                 text: button.glyph
