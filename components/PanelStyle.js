@@ -46,6 +46,7 @@ var workspaceAnimation = "fade";
 var workspaceAnimationDuration = 80; // m.workspace, configurable
 // Decorative motion only. Action deadlines and scroll momentum are independent.
 var popupMotionDuration = 100; // m.enter
+var notificationEnterDuration = 200; // m.newsEnter, right-edge slide only
 var contentMotionDuration = 120; // m.content
 var popupMotionOffset = 4; // m.travel, paint only
 var disclosureMotionDuration = 180; // m.disclosure

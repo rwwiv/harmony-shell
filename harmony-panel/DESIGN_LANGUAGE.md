@@ -1164,7 +1164,8 @@ invent guarantees the API does not give.
   is stationary and maps whole; a surface that dims the screen is always
   compositor-owned. QML owns it (`no_anim`) when it needs direction from an
   origin, when its parts arrive and leave independently, or when an exit image
-  would be harmful, and then it uses `m.enter` and never imitates the
+  would be harmful, and then it uses `m.enter` (`m.newsEnter` for notification
+  arrivals) and never imitates the
   compositor's fade. `ignore_alpha` is 0 only for a shadowless surface the
   compositor fades, otherwise 0.5.
 - *Owner:* the host owns the choice through its namespace; content never adds a
@@ -1183,10 +1184,12 @@ invent guarantees the API does not give.
   edge; a view that shows Back travels in from the trailing side, and Back
   travels in from the leading side. Content that replaces content at the same
   level, a layer that floats at its own trigger, and a screen-anchored surface
-  fade in place. A module switch in an open popover replays the entrance,
+  fade in place, except new notification cards slide in from the screen's right
+  edge on `m.newsEnter`. A module switch in an open popover replays the entrance,
   travel included. A warm handoff between the cells of one grid is one tooltip
   whose text and place jump. Only paint moves; host size, hit regions and
-  anchors stay fixed.
+  anchors stay fixed; a sliding notification's input region instead follows its
+  card so it never covers undrawn space.
 - *Owner:* one ContentEntrance that takes a direction owns the paint; the
   caller owns the revision key and its kind: deeper, back or replace.
 - *Example:* the tray submenu enters from the right and Back from the left;
@@ -1244,8 +1247,9 @@ invent guarantees the API does not give.
   changes, a reload re-emits state, or an observation arrives that no command
   caused, the new value applies at once, nothing opens and no motion replays.
   Three exceptions: an unasked arrival (a notification, but not one the server
-  re-emits after a reload and marks `lastGeneration`) may fade in, in place,
-  and moves nothing else (`native`); motion you chose in a setting; and a
+  re-emits after a reload and marks `lastGeneration`) slides in from the right
+  edge at full opacity on `m.newsEnter`, and moves nothing else (`native`, owner,
+  October 19, 2026); motion you chose in a setting; and a
   standing indicator's two forms (M2).
   [native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Services/Notifications/quickshell-service-notifications.qmltypes:37;
   src/services/notifications/qml.hpp:27-31; read, not run here, V-N reload check]
@@ -1253,8 +1257,9 @@ invent guarantees the API does not give.
   numeric amounts, so palettes never animate.
 - *Example:* "No service-change signal opens feedback" in the OSD; observation
   updates never replay ContentEntrance.
-- *Counterexample:* mako slides every card in from the edge as though each
-  arrival were navigation; under this rule news fades in place.
+- *Counterexample:* a clock publication, replacement or cross-screen relocation
+  never replays an existing card's entrance. Only new cards slide; a burst joins
+  one running entrance rather than restarting it.
 
 ### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.16a, C4.17b`
 
@@ -1553,7 +1558,8 @@ compositions name the role, never the number (M7).
 | --- | --- | --- | --- |
 | `m.press` | 40ms, OutCubic | `pressMotionDuration` | `native` |
 | `m.hover` | 80ms, OutCubic: hover, press release, a tooltip's fade | `hoverMotionDuration` | `native` |
-| `m.enter` | 100ms, OutCubic: every QML-owned appearance and its mirrored exit, depth travel | `popupMotionDuration` | `native` |
+| `m.enter` | 100ms, OutCubic: QML-owned appearance and mirrored exit except new notification cards; depth travel | `popupMotionDuration` | `native` |
+| `m.newsEnter` | 200ms, OutCubic: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
 | `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |

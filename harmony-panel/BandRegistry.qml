@@ -25,7 +25,7 @@ Item {
     property var knownMembers: []
     property var shownKeys: []
     property bool updating: false
-    property bool relocating: false
+    property var relocatingKeys: []
     property bool frozen: false
     property real entranceAmount: 1
     readonly property bool selected: !!screen && !!route && route.notificationScreen === screen
@@ -44,7 +44,11 @@ Item {
     height: implicitHeight
     onLiveChanged: refresh()
     onEligibleChanged: refresh()
-    onSelectedChanged: refresh()
+    onSelectedChanged: {
+        if (selected)
+            relocatingKeys = (controller?.drawnIds || []).slice();
+        refresh();
+    }
     onSlotsChanged: updateFreeze()
     onBandsChanged: refresh()
     onCaptureActiveChanged: refresh()
@@ -114,10 +118,8 @@ Item {
         const removed = !screens.includes(route.notificationScreen);
         if (removed || arrivals.length) {
             const target = screens.find(value => value.name === focusedScreen) || screens[0];
-            if (target === screen) {
-                relocating = route.notificationScreen !== null && route.notificationScreen !== target;
-                route.notificationScreen = target;
-            }
+            // Route before any screen admits newcomers or publishes drawn IDs.
+            route.notificationScreen = target;
         }
         knownKeys = live.map(entry => entry.key);
         knownMembers = live.reduce((members, entry) => members.concat(entry.members), []);
@@ -128,6 +130,10 @@ Item {
             return;
         // A snapshot contains no live notification/action authority.
         const amount = card.opacity;
+        // An exit must not follow this burst's slide or a later burst's restart.
+        const position = card.x;
+        card.x = position;
+        card.entering = false;
         card.closeDropdown();
         card.snapshotPaint = true;
         card.heldHeight = slot.height;
@@ -175,7 +181,7 @@ Item {
             height: card.naturalHeight,
             hidden: false
         };
-        card.entering = animationsEnabled && !entry.wasDrawn && !entry.lastGeneration && !shownKeys.includes(entry.key) && !relocating;
+        card.entering = animationsEnabled && !entry.wasDrawn && !entry.lastGeneration && !shownKeys.includes(entry.key) && !relocatingKeys.includes(entry.key);
         return slot;
     }
     function cardValue(entry) {
@@ -300,7 +306,6 @@ Item {
         for (let index = 0; index < next.length; index++) {
             const slot = next[index];
             slot.hidden = overlaps(slot.y, slot.height) || suppressed;
-            slot.input.x = slot.card ? slot.card.swipeOffset : 0;
             slot.input.y = slot.y;
             slot.input.width = width;
             slot.input.height = slot.height + (index < next.length - 1 ? 8 * sizeBoost : 0);
@@ -317,9 +322,9 @@ Item {
                     }
                 }
             }
+            slot.input.x = slot.card ? slot.card.x + slot.card.swipeOffset : 0;
         }
         slots = next;
-        relocating = false;
         updating = false;
         publish();
         changed();
@@ -330,7 +335,7 @@ Item {
         target: root
         property: "entranceAmount"
         to: 1
-        duration: Style.popupMotionDuration
+        duration: Style.notificationEnterDuration
         easing.type: Easing.OutCubic
         onFinished: {
             for (const slot of root.slots) {
@@ -359,7 +364,8 @@ Item {
         popupHost: root.popupHost
         freezeZone: root.frozen
         frozen: root.frozen
-        opacity: exiting ? exitAmount : entering ? root.entranceAmount : 1
+        x: entering ? (root.width + Style.panelEdgeInset) * (1 - root.entranceAmount) : 0
+        opacity: exiting ? exitAmount : 1
         visible: !root.suppressed && root.selected
         interactive: !exiting && !root.suppressed
         onDismissed: if (!exiting) {
@@ -374,10 +380,12 @@ Item {
         onMenuOpenChanged: root.updateFreeze()
         onHoveredChanged: root.updateFreeze()
         onNaturalHeightChanged: layout.start()
-        onSwipeOffsetChanged: {
+        onSwipeOffsetChanged: updateInputX()
+        onXChanged: updateInputX()
+        function updateInputX() {
             const slot = root.slots.find(value => value.card === card);
             if (slot)
-                slot.input.x = swipeOffset;
+                slot.input.x = card.x + card.swipeOffset;
         }
         function startExit() {
             exitFade.start();

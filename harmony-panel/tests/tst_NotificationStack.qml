@@ -411,16 +411,19 @@ Item {
         }
         function test_first_arrival_uses_focused_second_screen() {
             stack.focusedScreen = "second";
+            stack.animationsEnabled = true;
             const other = createTemporaryObject(factory, scene, {
                 screen: second,
                 x: 100,
-                focusedScreen: "second"
+                focusedScreen: "second",
+                animationsEnabled: true
             });
             verify(other);
             add(1);
             compare(route.notificationScreen, second);
             compare(stack.slots.length, 0);
             compare(other.slots.length, 1);
+            verify(other.slots[0].card.entering);
             compare(controller.drawnIds.join(","), "1");
         }
         function test_coalesced_arrival_moves_existing_stack_without_a_new_key() {
@@ -518,6 +521,7 @@ Item {
             compare(other.slots.map(slot => slot.key).join(","), "2,1");
             compare(controller.drawnIds.join(","), "2,1");
             verify(!other.slots.find(slot => slot.key === 1).card.entering);
+            verify(other.slots.find(slot => slot.key === 2).card.entering);
             stack.focusedScreen = "first";
             other.focusedScreen = "first";
             add(3);
@@ -536,18 +540,23 @@ Item {
             add(1);
             const animation = findChild(stack, "notificationEntrance");
             verify(animation.running);
-            compare(animation.duration, Style.popupMotionDuration);
+            compare(animation.duration, 200);
             // Fix an in-flight amount: a wall-clock sleep need not include a render tick.
             animation.pause();
             stack.entranceAmount = 0.4;
             const firstCard = stack.slots[0].card;
-            const amount = firstCard.opacity;
+            const offset = firstCard.x;
+            verify(offset > 0);
+            compare(firstCard.opacity, 1);
+            fuzzyCompare(offset, (stack.width + Style.panelEdgeInset) * 0.6, 0.01);
             add(2);
-            compare(stack.slots[0].card.opacity, amount);
-            compare(firstCard.opacity, amount);
+            compare(stack.slots[0].card.x, offset);
+            compare(firstCard.x, offset);
+            compare(stack.inputItems[0].x, offset);
+            compare(firstCard.opacity, 1);
             compare(firstCard.y, 52);
             animation.resume();
-            tryCompare(firstCard, "opacity", 1, Style.popupMotionDuration * 3);
+            tryCompare(firstCard, "x", 0, 600);
             controller.dismissEntry(controller.entries[0]);
             compare(controller.drawnIds.join(","), "1");
             compare(stack.inputItems.length, 1);
@@ -555,6 +564,52 @@ Item {
             stack.animationsEnabled = false;
             compare(stack.exits.length, 0);
             compare(stack.entranceAmount, 1);
+        }
+        function test_slide_input_tracks_swipe_and_optout_without_moving_incumbents() {
+            add(1);
+            const incumbent = stack.slots[0].card;
+            stack.animationsEnabled = true;
+            add(2);
+            const newcomer = stack.slots[0].card;
+            const animation = findChild(stack, "notificationEntrance");
+            verify(animation.running);
+            animation.pause();
+            stack.entranceAmount = 0;
+            compare(newcomer.x, stack.width + Style.panelEdgeInset);
+            compare(stack.inputItems[0].x, newcomer.x);
+            compare(incumbent.x, 0);
+            newcomer.swipeOffset = 10;
+            compare(stack.inputItems[0].x, newcomer.x + 10);
+            stack.entranceAmount = 0.5;
+            compare(stack.inputItems[0].x, newcomer.x + 10);
+            compare(incumbent.x, 0);
+            stack.animationsEnabled = false;
+            compare(newcomer.x, 0);
+            compare(newcomer.opacity, 1);
+            compare(newcomer.entering, false);
+            compare(stack.inputItems[0].x, newcomer.swipeOffset);
+        }
+        function test_exit_snapshot_detaches_from_current_and_future_entrance_motion() {
+            stack.animationsEnabled = true;
+            add(1);
+            const card = stack.slots[0].card;
+            const animation = findChild(stack, "notificationEntrance");
+            animation.pause();
+            stack.entranceAmount = 0.4;
+            const offset = card.x;
+            verify(offset > 0);
+            controller.dismissEntry(controller.entries[0]);
+            compare(stack.exits.length, 1);
+            compare(stack.exits[0], card);
+            compare(card.entering, false);
+            compare(stack.inputItems.length, 0);
+            animation.complete();
+            compare(card.x, offset);
+            add(2);
+            verify(animation.running);
+            compare(card.x, offset);
+            stack.animationsEnabled = false;
+            compare(stack.exits.length, 0);
         }
         function test_optout_during_entrance_never_replays_old_cards_when_reenabled() {
             stack.animationsEnabled = true;

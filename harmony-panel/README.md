@@ -1743,8 +1743,9 @@ different window/screen ratios; it never instantiates the native layer host.
 src/window/proxywindow.hpp:217-220, proxywindow.cpp:389-391;
 read, not run natively, V-N/V26]
 
-The screen is chosen by the OSD policy when an empty stack receives news, then
-held while cards draw. Fullscreen is explicitly true, false or unknown; unknown
+Each arriving notification selects the focused screen for the whole active
+stack, including coalesced arrivals. Focus changes and clock publications alone
+do not move it. Fullscreen is explicitly true, false or unknown; unknown
 does not hold normal cards. BandRegistry measures summoned surfaces' frames,
 menus and dropdowns, hides intersecting cards and holds newcomers until clear.
 Capture's existing launchPending and busy chain suppresses every card and exit
@@ -1754,7 +1755,9 @@ Neither Capture files nor the protected OSD/bar layout change.
 Cards use the OSD material and scale, a reserved art and dismiss lane, up to two
 body lines, an uncropped preview capped at 88·s, jumping progress and at most two
 Quiet action slots (one plus overflow when needed). Newest is at the top; bursts
-join one entrance while older cards jump. Overflow pauses the oldest non-critical
+join one 200ms OutCubic slide from the right edge, at full opacity, while older
+cards jump. Input regions follow the sliding paint. Relocated incumbents and
+restored/reloaded cards never replay an entrance. Overflow pauses the oldest non-critical
 card without expiring it, and never replaces a critical incumbent. Replacements
 keep their delegate and do not replay entrance motion. Leaving removes input
 immediately and fades a service-free snapshot; animation opt-out removes it.

@@ -822,7 +822,11 @@ their holds. It keeps card positions and allocated heights fixed, defers arrival
 and leaves inert gaps until the holds end. The input mask still contains cards
 and gaps. Other lists keep their existing freeze rules.
 
-Arrival and snapshot leave use m.enter; a burst shares one entrance. Layout,
+Arrival slides from the right edge at full opacity on m.newsEnter (200ms,
+OutCubic); snapshot leave keeps the m.enter fade at its captured slide position.
+A burst shares one entrance.
+Input regions follow the sliding cards, including any simultaneous swipe offset.
+Rerouted incumbents and restored/reloaded cards do not replay the slide. Layout,
 progress and replacements jump. PointerMotion owns summary hover/press amounts
 only when a default action exists; palette changes and animation opt-out do not
 animate colors. A drag tracks 1:1, projects offset + 0.4s of velocity capped at
