@@ -355,7 +355,11 @@ Item {
             fuzzyCompare(button.x + button.width, content.width, 0.01);
             fuzzyCompare(button.width, Math.ceil(button.implicitWidth), 0.01);
             compare(button.leftPadding, button.rightPadding);
-            verify(button.leftPadding > 0);
+            compare(button.leftPadding, 16);
+            compare(button.topPadding, 4);
+            compare(button.bottomPadding, 4);
+            compare(button.height, button.implicitHeight);
+            compare(button.height, 32);
             const border = button.background.border.color.toString();
             const rest = grabImage(content);
             const middle = Math.floor(button.x + button.width / 2);

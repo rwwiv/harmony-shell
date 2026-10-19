@@ -867,11 +867,11 @@ immediately. The opening freezes the date reference and missed-mark identities.
 Readonly entries have neither action authority nor a retained progress reading.
 
 Clear all is a content-sized, right-aligned floating Quiet command with unboosted
-13px text and its own fine-bordered pill, without a full-width stadium backing.
-Hover/press fills that whole pill inside the unchanged border. The confirmation
-and empty state use the card component with
-bell artwork. Confirmation keeps the old entries/footer
-input region and checks the actual verb/trigger rectangles for clearance. Cancel
+13px text, 16px horizontal/4px vertical padding and the compact 32px minimum
+target (not display-boosted), without a full-width stadium backing. Hover/press
+fills its whole pill inside the unchanged fine border. The confirmation and empty
+state use the card component with bell artwork. Confirmation keeps the old
+entries/footer input region and checks the actual verb/trigger rectangles for clearance. Cancel
 takes focus first. Its content replacement uses m.content, and list entrances
 share m.enter except for previously drawn live cards, which stay fully painted.
 The scroll layer alone fades by 16·s. The sibling indicator and the three

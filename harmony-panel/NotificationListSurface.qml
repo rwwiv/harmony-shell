@@ -639,14 +639,13 @@ Scope {
             x: view.width - width
             y: list.height + 8 * view.s
             width: Math.min(view.width, Math.ceil(implicitWidth))
-            height: 35.2 * view.s
             visible: !view.confirming && view.slots.some(slot => slot.card)
             opacity: view.entranceAmount * replacement.amount
             text: qsTr("Clear all")
             flat: true
             tier: "quiet"
             font.pixelSize: Style.quietSize
-            leftPadding: Style.popupQuietFeedbackOutset
+            leftPadding: Style.spaceGroup
             rightPadding: leftPadding
             label.wrapMode: Text.NoWrap
             label.elide: Text.ElideRight

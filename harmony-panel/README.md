@@ -1813,11 +1813,11 @@ marks and fresh-key action resolution. Snapshots have no actions or progress;
 missing file previews are omitted. Entries are one roving keyboard stop, with
 non-wrapping arrows, Home/End, page navigation, repeat-safe dismissal and
 Menu/Shift+F10. Tab cycles through that entry, its shown commands and Clear all.
-Clear all is a right-aligned, content-sized floating button with 13px text and
-rounded hover feedback filling its own pill inside the fine border, not a
-full-width card. It confirms at view
-scope, includes live entries and keeps the old input
-region. Cancel restores the footer without replaying any action. The confirming
+Clear all is a right-aligned, content-sized floating button with 13px text,
+16px horizontal padding and a content-driven 32px minimum height, without the
+notification display-size boost. Hover fills its own pill inside the fine border,
+not a full-width card. It confirms at view scope, includes live entries and keeps
+the old input region. Cancel restores the footer without replaying any action. The confirming
 verb moves below the old footer only when their mapped rectangles overlap.
 
 The ListView scrolls in instant 48px wheel steps or 1:1 touchpad pixels with
