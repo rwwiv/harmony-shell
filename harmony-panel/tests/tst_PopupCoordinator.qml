@@ -72,6 +72,28 @@ TestCase {
     PopupCoordinator {
         id: coordinator
     }
+    QtObject {
+        id: history
+        property bool shown: true
+        property int scrollPosition: 120
+        function close() {
+            shown = false;
+            scrollPosition = 0;
+        }
+    }
+    function test_panel_popup_keeps_notification_history_open_and_scrolled() {
+        coordinator.notificationList = history;
+        history.shown = true;
+        history.scrollPosition = 120;
+        coordinator.toggle(host, sectionButton, "controls");
+        verify(coordinator.visible);
+        verify(history.shown);
+        compare(history.scrollPosition, 120);
+        coordinator.dismiss();
+        verify(history.shown);
+        compare(history.scrollPosition, 120);
+        coordinator.notificationList = null;
+    }
     Item {
         id: section
         property string popupAlignment: "left"

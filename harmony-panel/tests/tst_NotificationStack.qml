@@ -354,16 +354,14 @@ Item {
             tryVerify(() => card.height > height);
             compare(stack.slots[1].card.y, card.height + 8);
         }
-        function test_yield_only_intersections_waits_newcomers_returns_without_motion() {
+        function test_newcomers_keep_incumbents_visible_without_replaying_entrance() {
             add(1);
             add(2);
             const firstCard = stack.slots[0].card;
-            stack.bands = [Qt.rect(stack.x, stack.y, stack.width, 44)];
-            compare(controller.drawnIds.join(","), "1");
-            compare(firstCard.visible, false);
+            compare(controller.drawnIds.join(","), "2,1");
+            compare(firstCard.visible, true);
             add(3);
-            compare(stack.slots.length, 2);
-            stack.bands = [];
+            compare(stack.slots.length, 3);
             compare(stack.slots[0].key, 3);
             compare(stack.slots.find(slot => slot.key === 2).card, firstCard);
             compare(firstCard.entering, false);
@@ -902,14 +900,11 @@ Item {
             compare(other.visible, true);
             compare(controller.drawnIds.join(","), "2,1");
         }
-        function test_waiting_intersection_has_no_entrance_until_clear_and_critical_fits_first() {
+        function test_arrival_enters_immediately_and_critical_fits_first() {
             stack.animationsEnabled = true;
-            stack.bands = [Qt.rect(stack.x, stack.y, stack.width, 80)];
             add(1);
-            compare(stack.slots.length, 0);
-            compare(controller.drawnIds.length, 0);
-            stack.bands = [];
             compare(stack.slots.length, 1);
+            compare(controller.drawnIds.length, 1);
             verify(stack.slots[0].card.entering);
             stack.animationsEnabled = false;
             controller.entries = [];

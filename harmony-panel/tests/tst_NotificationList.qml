@@ -71,7 +71,7 @@ Item {
             request.open("GET", Qt.resolvedUrl("../NotificationListSurface.qml"), false);
             request.send();
             const source = request.responseText;
-            routingSource = source.slice(source.indexOf("    function toggle("), source.indexOf("    Connections {")).replace(/Quickshell\./g, "platform.").replace(/Hyprland\./g, "compositor.");
+            routingSource = source.slice(source.indexOf("    function toggle("), source.indexOf("    Instantiator {")).replace(/Quickshell\./g, "platform.").replace(/Hyprland\./g, "compositor.");
             const start = source.indexOf("    component Content: FocusScope {");
             verify(start > 0);
             contentSource = 'pragma ComponentBehavior: Bound\nimport QtQuick\nimport QtQuick.Controls.Basic as Controls\nimport ".."\nimport "../components"\nimport "../components/PanelStyle.js" as Style\nimport "../Notifications.js" as Rules\nimport "../NotificationFrame.js" as Frame\nItem { property alias content: content\n' + source.slice(start, source.lastIndexOf("}")) + '\nContent { id: content; x: 100; y: 40; height: 320; animationsEnabled: false; controller: parent.controller }\nproperty var controller: null\n}';
@@ -94,8 +94,8 @@ Item {
             route.toggle(route.platform.screens[2], false);
             verify(route.shown && route.controller.listOpen);
             compare(route.opens, [{screen: "controls", keyboard: false}]);
-            compare(route.dismisses, 1);
-            compare(route.cancels, 2);
+            compare(route.dismisses, 0);
+            compare(route.cancels, 0);
             compare(route.yields, 1);
             route.toggle();
             verify(!route.shown && !route.controller.listOpen);
@@ -745,7 +745,7 @@ Item {
             compare(controller.entries.length, 0);
             compare(closes.count, 0);
         }
-        function test_popup_open_closes_list_before_mapping_without_changing_default_policy() {
+        function test_popup_open_and_toggle_leave_history_open() {
             const coordinator = createTemporaryObject(coordinatorFactory, fixture);
             const calls = [];
             const popup = {opened: false};
@@ -754,12 +754,12 @@ Item {
             const host = {popup: popup, selectedControl: null};
             coordinator.notificationList = {close: () => calls.push("list")};
             coordinator.toggle(host, fixture, "audio");
-            compare(calls, ["list", "popup"]);
+            compare(calls, ["popup"]);
             coordinator.toggle(host, fixture, "audio", true);
-            compare(calls, ["list", "popup"]);
+            compare(calls, ["popup"]);
             coordinator.notificationList = null;
             coordinator.toggle(host, fixture, "audio");
-            compare(calls, ["list", "popup", "popup"]);
+            compare(calls, ["popup", "popup"]);
         }
     }
 }

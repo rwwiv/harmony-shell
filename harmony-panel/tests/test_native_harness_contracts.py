@@ -11,38 +11,39 @@ from test_bar_visibility_native import ipc_returns, stage_fixture
 
 
 class NativeHarnessContractsTests(unittest.TestCase):
-    def test_notification_summoned_rectangles_use_supported_qml_array_operations(self):
+    def test_notification_popup_stacking_uses_supported_qml_array_operations(self):
         panel = Path(__file__).resolve().parents[1]
         source = (panel / "NotificationSurface.qml").read_text()
-        function = re.search(r"^    function summonedRectangles\(\) \{.*?^    \}",
-                             source, re.MULTILINE | re.DOTALL)
-        self.assertIsNotNone(function)
+        binding = re.search(r"^    readonly property bool popupAbove: (.+)$", source, re.MULTILINE)
+        self.assertIsNotNone(binding)
         fixture = f'''import QtQuick
 import QtTest
 Item {{
     id: root
-    property var panelInstance
-    property var services
-    function windowRects(window) {{ return window ? window.rectangles : []; }}
-{function[0]}
+    property var panelInstance: ({{popup:null, childPopup:null}})
+    property var services: ({{}})
+    property var screen: ({{name: "current"}})
+    readonly property bool popupAbove: {binding[1]}
     TestCase {{
-        name: "NotificationRectangleCollection"
+        name: "NotificationPopupStacking"
         when: windowShown
         function init() {{
-            root.panelInstance = {{popup: {{rectangles: [Qt.rect(1, 2, 3, 4), Qt.rect(5, 6, 7, 8)]}}, childPopup: {{rectangles: []}}}};
-            root.services = {{notificationSurfaces: [{{window: {{rectangles: [Qt.rect(9, 10, 11, 12)]}}}}, {{window: null}}]}};
+            root.panelInstance = {{popup: {{visible: false, screen: root.screen}}, childPopup: null}};
+            root.services = {{notificationSurfaces: [{{window: null}}]}};
         }}
-        function test_combines_masks_in_order_without_nested_arrays() {{
-            const rectangles = root.summonedRectangles();
-            compare(rectangles.length, 3);
-            compare(rectangles[0], Qt.rect(1, 2, 3, 4));
-            compare(rectangles[1], Qt.rect(5, 6, 7, 8));
-            compare(rectangles[2], Qt.rect(9, 10, 11, 12));
+        function test_only_visible_same_screen_popups_cover_news() {{
+            verify(!root.popupAbove);
+            root.panelInstance = {{popup: {{visible: true, screen: root.screen}}, childPopup: null}};
+            verify(root.popupAbove);
+            root.panelInstance = {{popup: null, childPopup: {{visible: true, screen: {{name: "other"}}}}}};
+            verify(!root.popupAbove);
+            root.services = {{notificationSurfaces: [{{window: {{visible: true, screen: root.screen}}}}]}};
+            verify(root.popupAbove);
         }}
         function test_missing_optional_windows_and_surfaces_are_empty() {{
             root.panelInstance = {{popup: null, childPopup: null}};
             root.services = {{}};
-            compare(root.summonedRectangles().length, 0);
+            verify(!root.popupAbove);
         }}
     }}
 }}

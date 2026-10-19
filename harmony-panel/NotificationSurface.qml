@@ -15,7 +15,7 @@ PanelWindow {
     property bool animationsEnabled: true
     readonly property real boost: Placement.sizeBoost(root.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
     readonly property real newsTop: panelInstance.popup.reservedHeight + panelInstance.popup.edgeOffset + Style.notificationExtraInset
-    readonly property var rectangles: summonedRectangles()
+    readonly property bool popupAbove: [panelInstance.popup, panelInstance.childPopup].concat((services.notificationSurfaces || []).map(surface => surface.window)).some(window => window && window.visible && window.screen === screen)
     readonly property var fullscreenState: fullscreen()
     readonly property bool suppressed: services.notificationCaptureActive === true || services.notificationState?.listOpen === true
 
@@ -26,7 +26,8 @@ PanelWindow {
     implicitHeight: screen ? screen.height : 1
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "harmony-notifications"
-    WlrLayershell.layer: WlrLayer.Overlay
+    // Popups stay on Overlay; lower the news host, never remove its cards.
+    WlrLayershell.layer: popupAbove ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     anchors {
         top: true
@@ -37,19 +38,6 @@ PanelWindow {
     function fullscreen() {
         return registry.workspaceFullscreen(screen?.name || "", services.monitors || [], Hyprland.activeToplevel, services.toplevels || []);
     }
-    function windowRects(window) {
-        if (!window || !window.visible || window.screen !== screen || !window.mask)
-            return [];
-        const items = [window.mask.item].concat(Array.from(window.mask.regions).map(region => region.item)).filter(Boolean);
-        return items.filter(item => item.visible && item.width > 0 && item.height > 0).map(item => {
-            const point = item.mapToItem(window.contentItem, 0, 0);
-            // The mapped frame, not the oversized transparent layer window.
-            const left = window.anchors.right ? screen.width - window.margins.right - window.width : window.margins.left;
-            const reservation = window.exclusionMode === ExclusionMode.Ignore ? 0 : window.anchors.top && window.anchors.bottom ? Math.max(0, screen.height - window.height - window.margins.top - window.margins.bottom) : root.panelInstance.popup.reservedHeight;
-            const top = window.anchors.top ? window.margins.top + reservation : screen.height - window.margins.bottom - window.height;
-            return Qt.rect(left + point.x, top + point.y, item.width, item.height);
-        });
-    }
     function resolveIcon(name, desktopEntry) {
         if (name.startsWith("/") || name.includes(":"))
             return name;
@@ -58,16 +46,6 @@ PanelWindow {
             return icon;
         const desktop = desktopEntry ? DesktopEntries.byId(desktopEntry.replace(/\.desktop$/, "")) : null;
         return desktop?.icon ? Quickshell.iconPath(desktop.icon, true) : "";
-    }
-    function summonedRectangles() {
-        const popups = [panelInstance.popup, panelInstance.childPopup];
-        const surfaces = services.notificationSurfaces || [];
-        let rectangles = [];
-        for (const window of popups)
-            rectangles = rectangles.concat(windowRects(window));
-        for (const surface of surfaces)
-            rectangles = rectangles.concat(windowRects(surface.window));
-        return rectangles;
     }
     BandRegistry {
         id: registry
@@ -82,7 +60,6 @@ PanelWindow {
         dismissAnimation: root.services.settings?.snapshot?.appearance?.notificationDismissAnimation || "slide"
         captureActive: root.services.notificationCaptureActive === true
         fullscreen: root.fullscreenState
-        bands: root.rectangles
         // Admission must not depend on the backer's zero-size configure phase.
         x: root.implicitWidth - width - edgeInset
         y: root.newsTop

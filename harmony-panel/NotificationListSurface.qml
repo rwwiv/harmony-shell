@@ -19,6 +19,7 @@ Scope {
     property bool animationsEnabled: services.animationsEnabled !== false
     property var targetScreen: null
     property bool shown: false
+    readonly property bool popupOwnsFocus: coordinator.owner !== null && coordinator.owner !== undefined
     readonly property var controller: services.notificationState
     readonly property var window: hosts.instances.find(host => host.screen === targetScreen) || null
     Component.onCompleted: coordinator.notificationList = root
@@ -39,16 +40,11 @@ Scope {
         if (!controller?.ready || !Quickshell.screens.includes(screen))
             return false;
         close();
-        coordinator.dismiss();
-        for (const host of coordinator.hosts) {
-            host.popup.cancelMapping();
-            host.childPopup.cancelMapping();
-        }
         for (const surface of services.notificationSurfaces)
             surface.close();
         targetScreen = screen;
         if (window?.focusLease)
-            window.focusLease.beginOpening(keyboard, window);
+            window.focusLease.beginOpening(keyboard && !popupOwnsFocus, window);
         shown = true;
         controller.listOpen = true;
         window.viewContent.open(keyboard);
@@ -61,13 +57,6 @@ Scope {
         if (controller)
             controller.listOpen = false;
         targetScreen = null;
-    }
-    Connections {
-        target: root.coordinator
-        function onOwnerChanged() {
-            if (root.coordinator.owner)
-                root.close();
-        }
     }
     Instantiator {
         model: root.services.notificationSurfaces
@@ -95,6 +84,7 @@ Scope {
         readonly property alias viewContent: content
         readonly property alias focusLease: historyFocus
         readonly property var panel: root.coordinator.hosts.find(candidate => candidate.screen === screen)
+        readonly property bool popupAbove: !!panel && (panel.popup.visible || panel.childPopup.visible)
         screen: modelData
         visible: root.shown && root.targetScreen === screen
         color: "transparent"
@@ -102,7 +92,7 @@ Scope {
         implicitWidth: modelData ? modelData.width : 1
         implicitHeight: modelData ? modelData.height : 1
         WlrLayershell.namespace: "harmony-notification-list"
-        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.layer: popupAbove ? WlrLayer.Top : WlrLayer.Overlay
         WlrLayershell.keyboardFocus: visible && content.mapped ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         anchors {
             top: true
@@ -146,10 +136,11 @@ Scope {
             id: historyFocus
             windows: [host].concat(root.coordinator.bars)
             targetWindow: host
-            opened: host.visible && content.shown
-            ready: host.visible && content.mapped
+            opened: host.visible && content.shown && !root.popupOwnsFocus
+            ready: host.visible && content.mapped && !root.popupOwnsFocus
             focusFollowsPointer: content.focusFollowsPointer
-            onDismissed: root.close()
+            onDismissed: if (!root.popupOwnsFocus)
+                root.close()
         }
     }
     // qmllint enable uncreatable-type

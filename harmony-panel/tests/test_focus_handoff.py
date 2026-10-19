@@ -7,7 +7,7 @@ import unittest
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QUrl, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QMetaObject, QObject, QPoint, QUrl, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QJSEngine, QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickWindow
@@ -54,6 +54,37 @@ class FocusHandoffTests(unittest.TestCase):
     def move(self, window, x, y):
         QTest.mouseMove(window, QPoint(x, y), 1)
         APP.processEvents()
+
+    def test_history_releases_its_grab_without_closing_under_panel_popup(self):
+        import re
+        source = (PANEL / "NotificationListSurface.qml").read_text()
+        lease = source.split("        NativeFocusHandoff {", 1)[1].split("\n        }", 1)[0]
+        opened = re.search(r"^            opened: (.+)$", lease, re.MULTILINE)[1]
+        ready = re.search(r"^            ready: (.+)$", lease, re.MULTILINE)[1]
+        window = self.fixture("""
+            QtObject { id:root; property bool popupOwnsFocus:false; property bool shown:true; property int scrollPosition:120 }
+            QtObject { id:host; property bool visible:true }
+            QtObject { id:content; property bool shown:true; property bool mapped:true }
+            NativeFocusHandoff {
+                id:lease; objectName:"lease"; windows:[window]; targetWindow:window
+                opened: OPENED
+                ready: READY
+                onDismissed: if (!root.popupOwnsFocus) root.shown=false
+            }
+            function cover() { root.popupOwnsFocus=true; lease.nativeGrab.cleared(); }
+            function uncover() { root.popupOwnsFocus=false; }
+            property bool historyShown:root.shown
+            property int historyScroll:root.scrollPosition
+        """.replace("OPENED", opened).replace("READY", ready))
+        handoff = window.findChild(QObject, "lease")
+        self.assertTrue(handoff.property("active"))
+        QMetaObject.invokeMethod(window, "cover")
+        self.assertFalse(handoff.property("active"))
+        self.assertTrue(window.property("historyShown"))
+        self.assertEqual(window.property("historyScroll"), 120)
+        QMetaObject.invokeMethod(window, "uncover")
+        self.assertTrue(handoff.property("active"))
+        self.assertTrue(window.property("historyShown"))
 
     def test_policy_stationary_drag_yield_and_explicit_rearm(self):
         engine = QJSEngine()

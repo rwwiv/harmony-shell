@@ -1782,8 +1782,10 @@ clearance and integral device-pixel bounds. The protected OSD is unchanged.
 Each arriving notification selects the focused screen for the whole active
 stack, including coalesced arrivals. Focus changes and clock publications alone
 do not move it. Fullscreen is explicitly true, false or unknown; unknown
-does not hold normal cards. BandRegistry measures summoned surfaces' frames,
-menus and dropdowns, hides intersecting cards and holds newcomers until clear.
+does not hold normal cards. Panel popups cover notifications without hiding
+cards, pausing their timers or delaying arrivals. While a same-screen popup is
+visible, the notification host uses Top beneath the popup's Overlay layer;
+otherwise it uses Overlay, preserving critical notifications over fullscreen.
 Capture's existing launchPending and busy chain suppresses every card and exit
 snapshot from selection/unmap through helper exit, including on another screen.
 Neither Capture files nor the protected OSD/bar layout change.
@@ -1824,7 +1826,10 @@ runtime cache; this is not a cross-login notification archive.
 the focused screen (first-screen fallback); `notificationList.open(screen,
 keyboard)` is the same-screen handoff endpoint used by Controls' bell through
 `toggle(screen, keyboard)`; parameterless history IPC keeps focused-screen selection.
-It excludes popovers, Session, Reminder and Capture. Opening pauses every live
+Panel popups overlap history without closing it or resetting its scroll position;
+their Overlay hosts sit above history's Top layer while open. History yields its
+native focus grab to the popup, avoiding competing grabs. It still excludes
+Session, Reminder and Capture. Opening pauses every live
 hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.
 

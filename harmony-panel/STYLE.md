@@ -784,7 +784,7 @@ These wrappers do not perform Phase 1, rewire bindings or synchronize DND sound.
 ## Live notification cards
 
 NotificationCard is service-free paint and pointer handling. BandRegistry owns
-the screen-local slots, frame intersections, freeze, admission and snapshot exits;
+the screen-local slots, freeze, admission and snapshot exits;
 only the selected primary-panel host publishes drawn IDs and clock gates. It
 preserves delegates across backend clock publications and observable updates.
 The backend keeps notification/action authority; handlers resolve the current
@@ -852,8 +852,10 @@ only when a default action exists; palette changes and animation opt-out do not
 animate colors. A drag tracks 1:1, projects offset + 0.4s of velocity capped at
 2500px/s, and commits rightward at half width. Cancellation returns on m.settle.
 Capture hides the whole host, including exit paint, from selection until the
-helper exits. Summoned intersections yield without an exit image or a return
-entrance. The host's layer rule disables compositor motion, so card fades have
+helper exits. Panel popups cover live cards without removing paint or input,
+pausing holds or blocking arrivals. Their Overlay hosts sit above the news host's
+Top layer while open; news returns to Overlay when they close. The host's layer
+rule disables compositor motion, so card fades have
 one owner; the cards themselves have no opacity layer.
 
 ## Summoned notification list

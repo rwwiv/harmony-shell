@@ -1442,18 +1442,18 @@ invent guarantees the API does not give.
   anything on screen would be recorded, and the bar's dot already says it is
   live.
 
-### O5. One member per slot, the anchor never moves, news yields `native`
+### O5. One member per slot, the anchor never moves, popups cover news `native`
 
 - *Rule:* the OSD anchor never moves or yields. Each decision row takes its own
-  stage slot. News never covers a summoned surface: cards that intersect one
-  hide with their holds paused and new arrivals wait, and while the
+  stage slot. Panel popups render above news: covered cards stay painted,
+  arrivals continue and timed holds keep running. While the
   notification list is open live cards yield to it. When a member's command
   will capture the screen, every Harmony member's paint is gone before the
   helper runs and stays gone until it exits. A protected member never moves.
 - *Owner:* a per-screen band registry in the primary panel arbitrates; members
   declare their class and painted rectangle.
-- *Example:* popovers, Session, Reminder and Capture already exclude one
-  another in-process.
+- *Example:* Controls covers the intersecting part of a notification rather than
+  hiding its entire card. The notification list still suppresses live cards.
 - *Counterexample:* Voxtype runs in its own host and cannot join the registry;
   geometry alone keeps it clear.
 
@@ -1544,7 +1544,9 @@ invent guarantees the API does not give.
 - *Rule:* when you summon a view that lists what members showed or show, it is a
   summoned surface: it takes the decision input contract, sits in its members'
   place and extends from there, lives until you close it, run a default action,
-  press outside or open another summoned surface, draws each item with the
+  press outside (legacy focus mode) or open Session, Reminder or Capture. Panel
+  popups cover the list without closing it or resetting its scroll/focus state.
+  It draws each item with the
   members' own component and material, adds no title or header, and adds only
   received times, the red missed mark and one content-sized, right-aligned
   floating Clear all command below the entries, without a full-width backing.

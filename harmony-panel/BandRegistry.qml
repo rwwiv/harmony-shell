@@ -18,7 +18,6 @@ Item {
     property real edgeInset: Style.panelEdgeInset + Style.notificationExtraInset
     property bool captureActive: false
     property var fullscreen: null
-    property var bands: []
     property real availableHeight: 640
     property Item popupHost: root
     property var resolveIcon: name => name
@@ -36,7 +35,6 @@ Item {
     readonly property bool listed: controller?.listOpen === true
     readonly property var live: controller ? controller.entries.filter(entry => entry.members.length || entry.recoveryPending).concat(controller.restored ? [controller.restored] : []).sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key)) : []
     readonly property var eligible: live.filter(entry => !Rules.held(entry, controller?.dndState?.enabled === true, fullscreen))
-    readonly property bool intersecting: slots.some(slot => slot.card && overlaps(slot.y, slot.height))
     readonly property var inputItems: suppressed || !selected ? [] : slots.filter(slot => slot.card && !slot.hidden).map(slot => slot.input)
     readonly property var drawnIds: suppressed || !selected ? [] : slots.filter(slot => slot.card && !slot.hidden).map(slot => slot.key)
     signal changed
@@ -53,7 +51,6 @@ Item {
         refresh();
     }
     onSlotsChanged: updateFreeze()
-    onBandsChanged: refresh()
     onCaptureActiveChanged: refresh()
     onSuppressedChanged: refresh()
     onListedChanged: {
@@ -91,10 +88,6 @@ Item {
             card.finishExit();
     }
 
-    function overlaps(y, height) {
-        const rectangle = Qt.rect(x, root.y + y, width, height);
-        return bands.some(band => rectangle.x < band.x + band.width && rectangle.x + rectangle.width > band.x && rectangle.y < band.y + band.height && rectangle.y + rectangle.height > band.y);
-    }
     function updateFreeze() {
         const value = slots.some(slot => slot.card && (slot.card.hovered || slot.card.pressing || slot.card.menuOpen));
         if (frozen !== value) {
@@ -121,7 +114,7 @@ Item {
             return;
         controller.drawnIds = drawnIds;
         controller.frozen = frozen;
-        // Yield is per-card: omitted drawn identities pause only intersecting holds.
+        // Capture and history suppress the column; ordinary popups only cover it.
         controller.yielded = suppressed;
         controller.fullscreen = fullscreen;
     }
@@ -269,8 +262,7 @@ Item {
                 slot.input.destroy();
                 return false;
             });
-            // A summoned surface holds newcomers; already admitted slots keep their places.
-            if (!suppressed && !next.some(slot => slot.card && overlaps(slot.y, slot.height))) {
+            if (!suppressed) {
                 const incumbents = next.map(slot => eligible.find(entry => entry.key === slot.key)).filter(Boolean);
                 // Measure newcomers before either count or height eviction. A card
                 // that cannot fit alone must not displace any fitting incumbent.
@@ -308,19 +300,14 @@ Item {
                 next.splice(index, 1);
             }
             let y = 0;
-            next = next.filter(slot => {
+            for (const slot of next) {
                 slot.y = y;
-                if (!incumbentsKeys.includes(slot.key) && overlaps(y, slot.height)) {
-                    discardSlot(slot);
-                    return false;
-                }
                 y += slot.height + 8 * sizeBoost;
-                return true;
-            });
+            }
         }
         for (let index = 0; index < next.length; index++) {
             const slot = next[index];
-            slot.hidden = overlaps(slot.y, slot.height) || suppressed;
+            slot.hidden = suppressed;
             slot.input.width = width;
             slot.input.height = slot.height + (index < next.length - 1 ? 8 * sizeBoost : 0);
             if (slot.card) {

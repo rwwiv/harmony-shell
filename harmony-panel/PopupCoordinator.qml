@@ -24,8 +24,6 @@ QtObject {
     function toggle(host, control, kind, closeOnly = false) {
         if (!host || !control)
             return;
-        if (!closeOnly)
-            notificationList?.close();
         // A focus dismissal between press and release must not turn Close into Open.
         if (closeOnly) {
             if (owner === host && current === control)

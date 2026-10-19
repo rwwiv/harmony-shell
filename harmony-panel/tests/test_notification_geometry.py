@@ -22,6 +22,10 @@ class NotificationGeometryTests(unittest.TestCase):
             bindings[name] = match[1]
         top = re.search(r"^    readonly property real newsTop: (.+)$", source, re.MULTILINE)
         self.assertIsNotNone(top, "missing production newsTop binding")
+        popup = re.search(r"^    readonly property bool popupAbove: (.+)$", source, re.MULTILINE)
+        layer = re.search(r"^    WlrLayershell.layer: (.+)$", source, re.MULTILINE)
+        self.assertIsNotNone(popup)
+        self.assertIsNotNone(layer)
         list_source = (PANEL / "NotificationListSurface.qml").read_text().split("        Content {", 1)[1]
         for name in ("x", "y"):
             match = re.search(rf"^            {name}: (.+)$", list_source, re.MULTILINE)
@@ -37,6 +41,7 @@ TestCase {
     id: tests
     name: "NotificationGeometry"
     when: windowShown
+    visible: true
     width: 1000
     height: 960
     QtObject {
@@ -49,6 +54,7 @@ TestCase {
     }
     QtObject {
         id: fixtureServices
+        property var notificationSurfaces: []
         property var settings: QtObject {
             property var snapshot: ({appearance: {notificationDismissAnimation: "slide"}})
         }
@@ -64,15 +70,30 @@ TestCase {
         property bool listOpen: false
         property var dndState: ({enabled: false})
     }
+    QtObject {
+        id: fixturePopup
+        property bool visible: false
+        property var screen: fixtureScreen
+        property int reservedHeight: 38
+        property int edgeOffset: 12
+    }
+    QtObject {
+        id: childPopup
+        property bool visible: false
+        property var screen: fixtureScreen
+    }
     Item {
         id: root
         implicitWidth: 1536
         implicitHeight: 960
         width: implicitWidth
         height: implicitHeight
-        property var panelInstance: ({popup: {reservedHeight: 38, edgeOffset: 12}})
+        property var screen: fixtureScreen
+        property var panelInstance: ({popup: fixturePopup, childPopup: childPopup})
         property alias services: fixtureServices
         property real newsTop: TOP_BINDING
+        readonly property bool popupAbove: POPUP_BINDING
+        readonly property string hostLayer: LAYER_BINDING
         Panel.BandRegistry {
             id: stack
             screen: fixtureScreen
@@ -121,6 +142,32 @@ TestCase {
             compare(stack.slots[0].card, card);
             verify(!stack.slots[0].hidden);
         }
+        // Covering popups change native stacking, not paint/admission/clock gates.
+        const drawn = fixtureController.drawnIds.join(",");
+        compare(root.hostLayer, "overlay");
+        fixturePopup.visible = true;
+        compare(root.hostLayer, "top");
+        verify(stack.slots[0].card.visible);
+        compare(stack.slots[0].card, card);
+        compare(fixtureController.drawnIds.join(","), drawn);
+        verify(!fixtureController.yielded);
+        fixtureController.entries = [Object.assign({}, fixtureController.entries[0], {key: 2, received: 2})].concat(fixtureController.entries);
+        compare(stack.slots.length, 2);
+        verify(stack.slots.every(slot => slot.card.visible && !slot.hidden));
+        compare(fixtureController.drawnIds.join(","), "2,1");
+        fixtureController.entries = fixtureController.entries.filter(entry => entry.key === 1);
+        childPopup.visible = true;
+        fixturePopup.visible = false;
+        compare(root.hostLayer, "top");
+        childPopup.screen = null;
+        compare(root.hostLayer, "overlay");
+        fixtureServices.notificationSurfaces = [{window: fixturePopup}];
+        fixturePopup.visible = true;
+        root.panelInstance = {popup: {visible: false, reservedHeight: 38, edgeOffset: 12}, childPopup: null};
+        compare(root.hostLayer, "top");
+        fixturePopup.visible = false;
+        compare(root.hostLayer, "overlay");
+        root.panelInstance = {popup: fixturePopup, childPopup: childPopup};
         // Logical screen changes still resize admission and column placement.
         root.implicitWidth = 1280;
         root.implicitHeight = 720;
@@ -143,7 +190,9 @@ TestCase {
 '''
         for marker, value in (("X_BINDING", bindings["x"]), ("Y_BINDING", bindings["y"]),
                               ("HEIGHT_BINDING", bindings["availableHeight"]),
-                              ("DISMISS_BINDING", bindings["dismissAnimation"]), ("TOP_BINDING", top[1]),
+                               ("DISMISS_BINDING", bindings["dismissAnimation"]), ("TOP_BINDING", top[1]),
+                               ("POPUP_BINDING", popup[1]),
+                               ("LAYER_BINDING", layer[1].replace("WlrLayer.Top", '"top"').replace("WlrLayer.Overlay", '"overlay"')),
                               ("HISTORY_X", bindings["list_x"]), ("HISTORY_Y", bindings["list_y"])):
             fixture = fixture.replace(marker, value)
         # Keep this diagnostic's fixtures outside the reboot-volatile temp tree.
