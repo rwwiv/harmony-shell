@@ -1756,6 +1756,12 @@ Live news and notification history have an extra 12 logical pixels of right/top
 inset beyond the usual panel/news offsets: by default 24px from the right edge
 and 24px below the bar reservation. Other popup and window positions are unchanged.
 
+The OSD frame paints outside the card's content clip to preserve its fractional
+antialiased edge; frozen content remains clipped. Notification and history layer
+rules use `blur = true` and `ignore_alpha = 0`, matching the OSD's material, but
+retain `no_anim = true` because QML owns their motion. Exactly transparent pixels
+remain excluded from visible blur.
+
 Each arriving notification selects the focused screen for the whole active
 stack, including coalesced arrivals. Focus changes and clock publications alone
 do not move it. Fullscreen is explicitly true, false or unknown; unknown

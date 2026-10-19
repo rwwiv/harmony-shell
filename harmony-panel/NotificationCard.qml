@@ -133,20 +133,23 @@ Item {
         duration: Style.settleMotionDuration
         easing.type: Easing.OutCubic
     }
+    // Keep the fractional frame's antialiasing outside the tight content clip.
+    Rectangle {
+        objectName: "notificationFrame"
+        x: root.swipeOffset
+        width: root.width
+        height: root.height
+        radius: 22 * root.sizeBoost
+        color: PopupStyle.osdSurface
+        border.width: Style.osdBorderWidth
+        border.color: PopupStyle.osdEdge
+    }
     Item {
         id: paint
         x: root.swipeOffset
         width: root.width
         height: root.height
         clip: true
-        Rectangle {
-            objectName: "notificationFrame"
-            anchors.fill: parent
-            radius: 22 * root.sizeBoost
-            color: PopupStyle.osdSurface
-            border.width: 1
-            border.color: PopupStyle.osdEdge
-        }
         Image {
             id: artwork
             objectName: "notificationArtwork"

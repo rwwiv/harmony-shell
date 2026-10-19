@@ -25,6 +25,18 @@ Item {
         id: metricsFactory
         TextMetrics {}
     }
+    Component {
+        id: osdReferenceFactory
+        Panel.OsdView {
+            animationsEnabled: false
+            snapshot: ({
+                    kind: "info",
+                    level: -1,
+                    muted: false,
+                    text: ""
+                })
+        }
+    }
     TestCase {
         id: tests
         name: "NotificationCard"
@@ -139,6 +151,71 @@ Item {
             });
             compare(button.visible, true);
             compare(title.width, width);
+        }
+        function test_frame_perimeter_matches_osd_without_fractional_clipping_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "fractional",
+                    s: 1.2247
+                }
+            ];
+        }
+        function test_frame_perimeter_matches_osd_without_fractional_clipping(data) {
+            card.sizeBoost = data.s;
+            const reference = createTemporaryObject(osdReferenceFactory, scene, {
+                x: card.x,
+                y: card.y + 200,
+                sizeScale: data.s
+            });
+            verify(reference);
+            const rendered = grabImage(scene);
+            const sx = rendered.width / scene.width;
+            const sy = rendered.height / scene.height;
+            const width = Math.ceil(card.width * sx);
+            const height = Math.ceil(card.height * sy);
+            let mismatches = 0;
+            let first = "";
+            for (let y = 0; y <= height; y++) {
+                for (let x = 0; x <= width; x++) {
+                    if (Math.min(x, y, width - x, height - y) >= 4)
+                        continue;
+                    const actual = rendered.pixel(Math.round(card.x * sx) + x, Math.round(card.y * sy) + y);
+                    const expected = rendered.pixel(Math.round(reference.x * sx) + x, Math.round(reference.y * sy) + y);
+                    // Separate canvas positions can round antialiasing by one channel step.
+                    const delta = Math.max(Math.abs(actual.r - expected.r), Math.abs(actual.g - expected.g), Math.abs(actual.b - expected.b), Math.abs(actual.a - expected.a));
+                    if (delta > 1 / 255 + 0.00001) {
+                        mismatches++;
+                        if (!first)
+                            first = x + "," + y + ": " + actual + " vs " + expected;
+                    }
+                }
+            }
+            compare(mismatches, 0, "outer-frame mismatches; first at " + first);
+            card.swipeOffset = 30;
+            fuzzyCompare(findChild(card, "notificationFrame").mapToItem(card, 0, 0).x, card.paintedItem.mapToItem(card, 0, 0).x, 0.01);
+        }
+        function test_frozen_content_remains_clipped_inside_the_frame() {
+            card.sizeBoost = 1.2247;
+            card.entry = value({
+                image: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'><rect width='200' height='100' fill='red'/></svg>"
+            });
+            const preview = findChild(card, "notificationImage");
+            tryCompare(preview, "status", Image.Ready);
+            card.heldHeight = 44 * card.sizeBoost;
+            card.frozen = true;
+            verify(card.paintedItem.clip);
+            const x = Math.round(card.x + card.readingLeft + preview.width / 2);
+            const y = Math.ceil(card.y + card.height) + 12;
+            tryVerify(() => Qt.colorEqual(grabImage(scene).pixel(x, Math.floor(card.y + card.height) - 3), "red"));
+            const rendered = grabImage(scene);
+            verify(Qt.colorEqual(rendered.pixel(x, y), rendered.pixel(card.x - 10, y)));
+            // Confirm the sampled region contains content when clipping is disabled.
+            card.paintedItem.clip = false;
+            tryVerify(() => Qt.colorEqual(grabImage(scene).pixel(x, y), "red"));
         }
         function test_popup_text_roles_ignore_card_geometry_boost_data() {
             return [
@@ -262,14 +339,15 @@ Item {
             fuzzyCompare(artwork.mapToItem(card, 0, 0).y, title.mapToItem(card, 0, 0).y, 0.01);
             compare(artwork.verticalAlignment, Image.AlignTop);
             fuzzyCompare(artwork.paintedHeight, 10 * data.s, 0.01);
-            const rendered = grabImage(card);
-            verify(Qt.colorEqual(rendered.pixel(Math.round(artwork.x + artwork.width / 2), Math.ceil(artwork.y) + 2), "red"));
+            tryVerify(() => Qt.colorEqual(grabImage(card).pixel(Math.round(artwork.x + artwork.width / 2), Math.ceil(artwork.y) + 2), "red"));
             card.entry = value();
             const fallback = findChild(card, "notificationArtworkFallback");
             verify(fallback.visible);
             fuzzyCompare(fallback.y, title.y, 0.01);
             fuzzyCompare(fallback.scale * 22, artwork.width, 0.01);
-            card.entry = value({summary: "\uf0f3    Alert"});
+            card.entry = value({
+                summary: "\uf0f3    Alert"
+            });
             const glyph = findChild(card, "notificationArtworkGlyph");
             verify(glyph.visible);
             fuzzyCompare(glyph.y, title.y, 0.01);

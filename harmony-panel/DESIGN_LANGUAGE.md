@@ -1168,8 +1168,9 @@ invent guarantees the API does not give.
   origin, when its parts arrive and leave independently, or when an exit image
   would be harmful, and then it uses `m.enter` (`m.newsEnter` for notification
   arrivals) and never imitates the
-  compositor's fade. `ignore_alpha` is 0 only for a shadowless surface the
-  compositor fades, otherwise 0.5.
+  compositor's fade. `ignore_alpha` is 0 for the shadowless OSD/news fine-edge
+  material, otherwise 0.5. News keeps `no_anim` for its QML-owned motion even
+  while matching the OSD's alpha-aware blur (owner, October 19, 2026).
 - *Owner:* the host owns the choice through its namespace; content never adds a
   second fade.
 - *Example:* harmony-osd and qs-dmenu fade in Hyprland with no QML opacity;

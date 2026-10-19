@@ -793,6 +793,10 @@ entry by key at activation, never use an exit snapshot as authority.
 The screen-sized host uses its implicit viewport for column placement and
 admission, not its transient native backing size. Creating a zero-size backer
 must not evict the cards whose admission makes that host visible.
+The fine OSD frame is outside the card's tight content clip, so fractional-scale
+antialiasing has transparent clearance without letting frozen content overflow.
+Notification layers match OSD alpha-aware blur (`ignore_alpha = 0`), while
+`no_anim = true` leaves entry/exit motion owned by QML.
 Live cards and history use an extra 12px right/top inset, separate from ordinary
 window/popover edges (24px gaps by default, after the bar reservation vertically).
 
