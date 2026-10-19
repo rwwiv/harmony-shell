@@ -115,7 +115,7 @@ Window {
                            Qt.ScrollPhase.NoScrollPhase, QPointingDevice.primaryPointingDevice())
                 self.assertTrue(self.window.property("wheelAnimating"))
                 self.assertEqual(self.window.property("targetOffset"), 240)
-                self.assertEqual(self.window.property("wheelDuration"), 280)
+                self.assertEqual(self.window.property("wheelDuration"), 220)
                 QTest.qWait(320)
                 self.assertEqual(self.window.property("offset"), 240)
 

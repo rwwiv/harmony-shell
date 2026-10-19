@@ -712,7 +712,7 @@ Scope {
                     flickable: list
                     speed: 3.5
                     wheelStep: 240
-                    wheelAnimationDuration: 280
+                    wheelAnimationDuration: 220
                     verticalOnly: true
                 }
             }
