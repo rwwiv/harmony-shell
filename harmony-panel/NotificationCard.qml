@@ -82,7 +82,7 @@ Item {
     Accessible.description: summary + (body ? "\n" + body : "")
 
     function syncActions() {
-        const next = (entry.actions || []).filter(action => action.identifier !== "default" || action.text !== "default");
+        const next = (entry.actions || []).filter(action => String(action.text || "").trim().length > 0 && (action.identifier !== "default" || action.text !== "default"));
         if (JSON.stringify(next) !== JSON.stringify(actions))
             actions = next;
     }

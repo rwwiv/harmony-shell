@@ -823,6 +823,8 @@ ink, and actions use the same Quiet size. Message text and actions use Qt's
 application-default font, not the legacy shared font-family override.
 These text sizes do not follow the
 card's geometry boost; action targets derive their natural width from the label.
+Blank or whitespace-only action labels create no button, row height or overflow
+slot; default-click authority still comes from the original notification actions.
 Quiet action feedback is a pill within the target, with equal horizontal text
 padding and individually measured widths. The row overhangs by that padding
 so its first label still meets the reading edge without an off-centre highlight.

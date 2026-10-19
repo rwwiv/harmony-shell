@@ -483,6 +483,90 @@ Item {
             compare(dismissed.count, 2);
             compare(invoked.count, 1);
         }
+        function test_blank_action_labels_do_not_reserve_space_or_remove_default_click_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "boosted",
+                    s: 1.25
+                }
+            ];
+        }
+        function test_blank_action_labels_do_not_reserve_space_or_remove_default_click(data) {
+            card.sizeBoost = data.s;
+            const body = "Message details that wrap onto a second line in the notification card.";
+            card.entry = value({
+                body: body,
+                plainBody: body
+            });
+            verify(waitForPolish(card));
+            const height = card.naturalHeight;
+            const labels = ["", " \t\n", undefined];
+            for (const label of labels) {
+                card.entry = value({
+                    body: body,
+                    plainBody: body,
+                    actions: [
+                        {
+                            identifier: "default",
+                            text: label
+                        },
+                        {
+                            identifier: "empty",
+                            text: label
+                        }
+                    ]
+                });
+                compare(card.actions.length, 0);
+                verify(!card.actionRow.visible);
+                verify(card.hasDefault);
+                verify(waitForPolish(card));
+                compare(card.naturalHeight, height);
+                mouseClick(card, 80, 20);
+                compare(invoked.signalArguments[invoked.count - 1][0], "default");
+            }
+            compare(invoked.count, labels.length);
+            compare(dismissed.count, 0);
+            card.entry = value({
+                actions: [
+                    {
+                        identifier: "default",
+                        text: ""
+                    }
+                ]
+            });
+            verify(waitForPolish(card));
+            fuzzyCompare(card.naturalHeight, 44 * data.s, 0.01);
+        }
+        function test_blank_labels_do_not_consume_action_or_overflow_slots() {
+            card.entry = value({
+                actions: [
+                    {
+                        identifier: "default",
+                        text: ""
+                    },
+                    {
+                        identifier: "open",
+                        text: "Open"
+                    },
+                    {
+                        identifier: "empty",
+                        text: "   "
+                    },
+                    {
+                        identifier: "reply",
+                        text: "Reply"
+                    }
+                ]
+            });
+            compare(card.actions.map(action => action.identifier), ["open", "reply"]);
+            verify(card.actionRow.visible);
+            verify(!card.overflowControl.visible);
+            verify(card.hasDefault);
+        }
         function test_actions_and_overflow_are_not_background_clicks() {
             card.entry = value({
                 actions: [
