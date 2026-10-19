@@ -36,7 +36,9 @@ Item {
         property var dndState: QtObject {
             property bool enabled: false
         }
+        signal entryEnded(var key, bool expired)
         function dismissEntry(entry) {
+            entryEnded(entry.key, false);
             entries = entries.filter(value => value !== entry);
         }
         function invokeEntry(entry, identifier) {
@@ -548,7 +550,7 @@ Item {
             const offset = firstCard.x;
             verify(offset > 0);
             compare(firstCard.opacity, 1);
-            fuzzyCompare(offset, (stack.width + Style.panelEdgeInset) * 0.6, 0.01);
+            fuzzyCompare(offset, (stack.width + stack.edgeInset) * 0.6, 0.01);
             add(2);
             compare(stack.slots[0].card.x, offset);
             compare(firstCard.x, offset);
@@ -575,7 +577,7 @@ Item {
             verify(animation.running);
             animation.pause();
             stack.entranceAmount = 0;
-            compare(newcomer.x, stack.width + Style.panelEdgeInset);
+            compare(newcomer.x, stack.width + stack.edgeInset);
             compare(stack.inputItems[0].x, newcomer.x);
             compare(incumbent.x, 0);
             newcomer.swipeOffset = 10;
@@ -603,11 +605,121 @@ Item {
             compare(stack.exits[0], card);
             compare(card.entering, false);
             compare(stack.inputItems.length, 0);
+            const slide = findChild(card, "notificationExitSlide");
+            verify(slide.running);
+            fuzzyCompare(slide.to + card.x, card.width + stack.edgeInset, 0.01);
             animation.complete();
             compare(card.x, offset);
             add(2);
             verify(animation.running);
             compare(card.x, offset);
+            stack.animationsEnabled = false;
+            compare(stack.exits.length, 0);
+        }
+        function test_exit_mode_is_captured_and_timeout_always_slides_data() {
+            return [
+                {
+                    tag: "dismiss-slide",
+                    expired: false,
+                    mode: "slide",
+                    slide: true
+                },
+                {
+                    tag: "dismiss-fade",
+                    expired: false,
+                    mode: "fade",
+                    slide: false
+                },
+                {
+                    tag: "timeout-slide",
+                    expired: true,
+                    mode: "slide",
+                    slide: true
+                },
+                {
+                    tag: "timeout-ignores-dismiss-fade",
+                    expired: true,
+                    mode: "fade",
+                    slide: true
+                }
+            ];
+        }
+        function test_exit_mode_is_captured_and_timeout_always_slides(data) {
+            add(1);
+            const card = stack.slots[0].card;
+            stack.animationsEnabled = true;
+            stack.dismissAnimation = data.mode;
+            controller.entryEnded(1, data.expired);
+            controller.entries = [];
+            compare(stack.exits.length, 1);
+            compare(stack.inputItems.length, 0);
+            compare(card.interactive, false);
+            compare(card.slideExit, data.slide);
+            const slide = findChild(card, "notificationExitSlide");
+            const fade = findChild(card, "notificationExitFade");
+            compare(slide.running, data.slide);
+            compare(fade.running, !data.slide);
+            stack.dismissAnimation = data.mode === "slide" ? "fade" : "slide";
+            compare(card.slideExit, data.slide);
+            if (data.slide) {
+                slide.pause();
+                compare(slide.duration, Style.notificationExitDuration);
+                compare(slide.to, card.width + stack.edgeInset);
+                card.swipeOffset = slide.to / 2;
+                compare(card.opacity, 1);
+                slide.complete();
+            } else {
+                fade.pause();
+                card.exitAmount = 0.4;
+                compare(card.opacity, 0.4);
+                compare(card.swipeOffset, 0);
+                fade.complete();
+            }
+            compare(stack.exits.length, 0);
+        }
+        function test_policy_hold_keeps_existing_fade_instead_of_dismiss_slide() {
+            add(1);
+            stack.animationsEnabled = true;
+            stack.fullscreen = true;
+            compare(stack.exits.length, 1);
+            const card = stack.exits[0];
+            compare(card.ended, false);
+            compare(card.slideExit, false);
+            verify(findChild(card, "notificationExitFade").running);
+            compare(findChild(card, "notificationExitSlide").running, false);
+            stack.animationsEnabled = false;
+            compare(stack.exits.length, 0);
+        }
+        function test_restored_exit_distinguishes_manual_fade_from_timeout_data() {
+            return [
+                {
+                    tag: "manual",
+                    expired: false
+                },
+                {
+                    tag: "timeout",
+                    expired: true
+                }
+            ];
+        }
+        function test_restored_exit_distinguishes_manual_fade_from_timeout(data) {
+            controller.restored = entry(1, {
+                members: [],
+                wasDrawn: true
+            });
+            const card = stack.slots[0].card;
+            stack.animationsEnabled = true;
+            stack.dismissAnimation = "fade";
+            if (data.expired) {
+                controller.entryEnded(1, true);
+                controller.restored = null;
+            } else {
+                card.dismissed();
+            }
+            compare(controller.restored, null);
+            compare(stack.exits.length, 1);
+            compare(card.slideExit, data.expired);
+            compare(stack.inputItems.length, 0);
             stack.animationsEnabled = false;
             compare(stack.exits.length, 0);
         }

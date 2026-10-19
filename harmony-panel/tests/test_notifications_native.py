@@ -108,6 +108,18 @@ Scope {
     property bool autoDraw: false
     property int fixtureRevision: 0
     property var routeForTest: null
+    QtObject {
+        id: entryEndCapture
+        property var events: []
+        property var present: []
+    }
+    Connections {
+        target: notificationsLoader.item
+        function onEntryEnded(key, expired) {
+            entryEndCapture.present = entryEndCapture.present.concat([notificationsLoader.item.entries.some(entry => entry.key === key)]);
+            entryEndCapture.events = entryEndCapture.events.concat([{key: key, expired: expired}]);
+        }
+    }
     Connections {
         target: Quickshell
         function onReloadCompleted() { Quickshell.inhibitReloadPopup(); }
@@ -125,12 +137,24 @@ STARTUP
             const d = root.dndState;
             return JSON.stringify({revision: root.fixtureRevision, checked: root.notificationCheckDone, native: root.nativeNotifications,
                 ready: n ? n.ready : false, enabled: d ? d.enabled : null, loaded: d ? d.loaded : false,
-                busy: d ? d.busy : false, shown: d ? d.shown : null,
-                actionError: d ? d.actionError : "", errorText: d ? d.errorText : "",
-                unseen: n ? n.unseen : 0, listed: n ? n.listEntries.length : 0,
-                entries: n ? n.entries.map(e => ({key:e.key,summary:e.summary,body:e.body,count:e.count,
-                    live:e.members.length,missed:e.missed,actions:e.actions,remaining:e.remaining,
-                    lastGeneration:e.lastGeneration,received:e.received})) : []});
+                 busy: d ? d.busy : false, shown: d ? d.shown : null,
+                 actionError: d ? d.actionError : "", errorText: d ? d.errorText : "",
+                 unseen: n ? n.unseen : 0, listed: n ? n.listEntries.length : 0,
+                  ended: entryEndCapture.events,
+                  endedWhilePresent: entryEndCapture.present,
+                  restored: n && n.restored ? n.restored.key : null,
+                 entries: n ? n.entries.map(e => ({key:e.key,summary:e.summary,body:e.body,count:e.count,
+                     live:e.members.length,missed:e.missed,actions:e.actions,remaining:e.remaining,
+                     lastGeneration:e.lastGeneration,received:e.received})) : []});
+        }
+        function events(): string { return JSON.stringify(entryEndCapture.events); }
+        function expireRestored(): bool {
+            const state = notificationsLoader.item;
+            if (!state.restored) return false;
+            state.restoredRemaining = 1;
+            state.restoredClock = -100;
+            state.tick();
+            return state.restored === null;
         }
         function draw(value: bool): bool { root.autoDraw = value; return true; }
         function set(value: bool): bool { return root.dndState.setEnabled(value); }
@@ -194,6 +218,9 @@ STARTUP
         path = self.root / "metadata-calls"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
+    def ended(self):
+        return json.loads(self.ipc("fixture", "events").stdout)
+
     def test_flag_and_primary_are_both_required(self):
         self.start(primary=False, enabled=True)
         result = self.connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
@@ -245,6 +272,66 @@ STARTUP
         self.assertLess(time.monotonic() - started, 2)
         self.wait(lambda s: not s["entries"])
         self.assertEqual(self.snapshot()["listed"], 0)
+
+    def test_timeout_ends_entry_as_expired(self):
+        self.start(state="0")
+        self.ipc("fixture", "draw", "true")
+        identifier = self.notify("timeout exit", timeout=400)
+        self.wait(lambda s: len(s["entries"]) == 1 and s["entries"][0]["live"] == 1)
+        state = self.wait(lambda s: s["ended"] == [{"key": identifier, "expired": True}], timeout=2)
+        self.assertEqual(state["ended"], [{"key": identifier, "expired": True}])
+
+    def test_native_close_ends_entry_as_manual(self):
+        self.start(state="0")
+        identifier = self.notify("native close exit", timeout=0)
+        self.wait(lambda s: len(s["entries"]) == 1 and s["entries"][0]["live"] == 1)
+        self.dbus("CloseNotification", "(u)", (identifier,))
+        state = self.wait(lambda s: s["ended"] == [{"key": identifier, "expired": False}])
+        self.assertEqual(state["ended"], [{"key": identifier, "expired": False}])
+        self.assertEqual(state["endedWhilePresent"], [True])
+
+    def test_transient_timeout_signals_before_removing_the_entry(self):
+        self.start(state="0")
+        self.ipc("fixture", "draw", "true")
+        identifier = self.notify("transient exit", timeout=200,
+                                 hints={"transient": self.GLib.Variant("b", True)})
+        state = self.wait(lambda s: bool(s["ended"]) and not s["entries"])
+        self.assertEqual(state["ended"], [{"key": identifier, "expired": True}])
+        self.assertEqual(state["endedWhilePresent"], [True])
+
+    def test_restored_snapshot_timeout_signals_expiry(self):
+        self.start(state="0")
+        self.ipc("fixture", "draw", "true")
+        identifier = self.notify("restored exit", timeout=200)
+        self.wait(lambda s: s["ended"] == [{"key": identifier, "expired": True}])
+        self.assertEqual(self.ipc("notifications", "restore").stdout.strip(), "true")
+        self.wait(lambda s: s["restored"] == identifier)
+        self.assertEqual(self.ipc("fixture", "expireRestored").stdout.strip(), "true")
+        state = self.wait(lambda s: len(s["ended"]) == 2)
+        self.assertEqual(state["ended"], [{"key": identifier, "expired": True}] * 2)
+        self.assertIsNone(state["restored"])
+
+    def test_dismiss_entry_ends_entry_as_manual(self):
+        self.start(state="0")
+        self.ipc("fixture", "draw", "true")
+        identifier = self.notify("dismiss entry exit", timeout=0)
+        self.wait(lambda s: len(s["entries"]) == 1 and s["entries"][0]["live"] == 1)
+        self.assertEqual(self.ipc("notifications", "dismiss").stdout.strip(), "true")
+        state = self.wait(lambda s: s["ended"] == [{"key": identifier, "expired": False}])
+        self.assertEqual(state["ended"], [{"key": identifier, "expired": False}])
+
+    def test_coalesced_entry_ends_only_after_its_last_member(self):
+        self.start(state="0")
+        first = self.notify("coalesced exit", timeout=0)
+        second = self.notify("coalesced exit", timeout=0)
+        self.assertNotEqual(first, second)
+        self.wait(lambda s: len(s["entries"]) == 1 and s["entries"][0]["live"] == 2)
+        self.dbus("CloseNotification", "(u)", (first,))
+        self.wait(lambda s: s["entries"][0]["live"] == 1)
+        self.assertEqual(self.ended(), [])
+        self.dbus("CloseNotification", "(u)", (second,))
+        state = self.wait(lambda s: s["ended"] == [{"key": first, "expired": False}])
+        self.assertEqual(state["ended"], [{"key": first, "expired": False}])
 
     def test_resident_action_stays_nonresident_action_removes_and_each_ipc_answers(self):
         self.start(state="0")

@@ -116,8 +116,8 @@ Scope {
             controller: root.controller
             animationsEnabled: root.animationsEnabled
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
-            x: host.width - width - Style.panelEdgeInset
-            y: host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset
+            x: host.width - width - Style.panelEdgeInset - Style.notificationExtraInset
+            y: (host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset
             height: Math.max(1, host.height - y - 8)
             popupHost: host.contentItem
             resolveIcon: (name, desktopEntry) => {

@@ -14,7 +14,7 @@ PanelWindow {
     required property var panelInstance
     property bool animationsEnabled: true
     readonly property real boost: Placement.sizeBoost(root.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
-    readonly property real newsTop: panelInstance.popup.reservedHeight + panelInstance.popup.edgeOffset
+    readonly property real newsTop: panelInstance.popup.reservedHeight + panelInstance.popup.edgeOffset + Style.notificationExtraInset
     readonly property var rectangles: summonedRectangles()
     readonly property var fullscreenState: fullscreen()
     readonly property bool suppressed: services.notificationCaptureActive === true || services.notificationState?.listOpen === true
@@ -78,11 +78,12 @@ PanelWindow {
         focusedScreen: Hyprland.focusedMonitor?.name || ""
         sizeBoost: root.boost
         animationsEnabled: root.animationsEnabled
+        dismissAnimation: root.services.settings?.snapshot?.appearance?.notificationDismissAnimation || "slide"
         captureActive: root.services.notificationCaptureActive === true
         fullscreen: root.fullscreenState
         bands: root.rectangles
         // Admission must not depend on the backer's zero-size configure phase.
-        x: root.implicitWidth - width - Style.panelEdgeInset
+        x: root.implicitWidth - width - edgeInset
         y: root.newsTop
         availableHeight: Math.max(0, root.implicitHeight - y - 8)
         popupHost: root.contentItem

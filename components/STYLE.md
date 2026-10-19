@@ -94,6 +94,9 @@ dropdown's 16px content inset at the surface, not by indenting each command.
 and scrollbar paint into the margin, clipped 2px inside the surface. Bluetooth
 inventory keeps full content-width rows even when its scrollbar appears.
 Quiet feedback reserves 12px around content independently of label padding.
+Notification actions opt into balanced 12px padding and pill paint within their
+targets; their row overhang preserves the first label's content-edge alignment.
+The shared flat-command defaults remain unchanged.
 `PanelStyle.js` owns `popupQuietFeedbackOutset = 12`,
 `popupFeedbackClearance = 2` and `popupMenuIdentityLaneWidth = 24`.
 Menus opting into `frameFeedbackGutter` retain a 16px content column inside wider

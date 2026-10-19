@@ -27,6 +27,8 @@ Scope {
     property var observers: ({})
     property bool memoryRestored: false
     property var reloadLive: ({})
+    // Paint consumers capture the exit cause before the live entry disappears.
+    signal entryEnded(var key, bool expired)
 
     function restoreMemory() {
         if (memoryRestored)
@@ -144,6 +146,8 @@ Scope {
         const entry = entries.find(candidate => candidate.members.includes(notification));
         if (entry) {
             entry.members = entry.members.filter(member => member !== notification);
+            if (!entry.members.length)
+                entryEnded(entry.key, reason === NotificationCloseReason.Expired);
             if (!notification.transient && reason !== NotificationCloseReason.CloseRequested && !entry.removeOnClose) {
                 entry.keepSnapshot = true;
                 entry.closedSnapshot = snapshot(notification);
@@ -212,8 +216,10 @@ Scope {
         }
         if (restored && restoredRemaining > 0 && !listOpen && !frozen && !yielded) {
             restoredRemaining -= Math.max(0, now - restoredClock);
-            if (restoredRemaining <= 0)
+            if (restoredRemaining <= 0) {
+                entryEnded(restored.key, true);
                 restored = null;
+            }
         }
         restoredClock = now;
         publish();

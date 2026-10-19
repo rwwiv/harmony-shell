@@ -179,8 +179,9 @@ Item {
                 text: action.text
             });
             verify(metrics);
-            const measuredWidth = Math.min((card.width - card.readingLeft - card.readingRight - 4 * data.s) / 2, metrics.advanceWidth + 16 * data.s);
-            fuzzyCompare(card.actionWidth, measuredWidth, 0.01);
+            const widthLimit = (card.width - card.readingLeft - card.readingRight - 4 * data.s) / 2;
+            verify(action.width <= widthLimit);
+            verify(action.label.width >= metrics.advanceWidth);
             fuzzyCompare(card.width, 300 * data.s, 0.01);
             fuzzyCompare(action.height, 35.2 * data.s, 0.01);
             verify(waitForPolish(card));

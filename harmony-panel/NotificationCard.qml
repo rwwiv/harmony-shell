@@ -51,7 +51,7 @@ Item {
     readonly property real naturalHeight: hasExtra ? Math.max(44 * sizeBoost, contents.y + contents.height + (actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y)) : 44 * sizeBoost
     readonly property Item dropdownSurface: overflow.dropdownSurface
     readonly property Item paintedItem: paint
-    readonly property real actionWidth: Math.min((width - readingLeft - readingRight - 4 * sizeBoost) / 2, Math.max(0, ...actions.map(action => actionMetrics.advanceWidth(action.text))) + 16 * sizeBoost)
+    readonly property real actionWidthLimit: (width - readingLeft - readingRight - 4 * sizeBoost) / 2
     signal dismissed
     signal invoked(string identifier)
     signal swipeCommitted
@@ -132,10 +132,6 @@ Item {
         property: "swipeOffset"
         duration: Style.settleMotionDuration
         easing.type: Easing.OutCubic
-    }
-    FontMetrics {
-        id: actionMetrics
-        font: bodyLabel.font
     }
     Item {
         id: paint
@@ -290,22 +286,26 @@ Item {
             }
             Row {
                 id: actionRow
+                x: -Style.popupQuietFeedbackOutset
                 visible: root.actions.length > 0 && !root.readOnly
                 spacing: 4 * root.sizeBoost
                 Repeater {
                     model: root.actions.slice(0, root.actions.length > 2 ? 1 : 2)
-                    delegate: PopupCommand {
+                    delegate: PopupDetailCommand {
                         id: commandControl
                         required property var modelData
                         objectName: "notificationAction"
                         flat: true
                         tier: "quiet"
                         text: modelData.text
-                        width: root.actionWidth
+                        width: Math.min(root.actionWidthLimit, Math.ceil(implicitWidth))
                         font.family: summaryLabel.font.family
                         font.pixelSize: Style.quietSize
                         height: 35.2 * root.sizeBoost
-                        leftPadding: 0
+                        leftPadding: Style.popupQuietFeedbackOutset
+                        rightPadding: leftPadding
+                        paintVerticalInset: 4.4 * root.sizeBoost
+                        paintRadius: (height - 2 * paintInsetY) / 2
                         horizontalAlignment: Text.AlignLeft
                         label.wrapMode: Text.NoWrap
                         label.elide: Text.ElideRight

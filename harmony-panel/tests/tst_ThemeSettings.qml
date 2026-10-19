@@ -249,6 +249,32 @@ TestCase {
             compare(invalid.snapshot, undefined);
         }
     }
+    function test_notification_dismiss_animation_defaults_round_trips_and_rejects_invalid() {
+        compare(Settings.defaults().appearance.notificationDismissAnimation, "slide");
+        compare(Settings.parse("{}").snapshot.appearance.notificationDismissAnimation, "slide");
+        for (const mode of ["slide", "fade"]) {
+            const result = Settings.parse(JSON.stringify({
+                appearance: {
+                    notificationDismissAnimation: mode
+                }
+            }));
+            compare(result.error, undefined);
+            compare(result.snapshot.appearance.notificationDismissAnimation, mode);
+            verify(Object.isFrozen(result.snapshot.appearance));
+            compare(Settings.parse(JSON.stringify(result.snapshot)).snapshot.appearance.notificationDismissAnimation, mode);
+        }
+        for (const value of ["none", "Slide", "", true, null, 1, [],
+            {}
+        ]) {
+            const invalid = Settings.parse(JSON.stringify({
+                appearance: {
+                    notificationDismissAnimation: value
+                }
+            }));
+            compare(invalid.error, "$.appearance.notificationDismissAnimation: expected slide or fade");
+            compare(invalid.snapshot, undefined);
+        }
+    }
     function test_defaults_partial_and_immutable() {
         const defaults = Settings.parse("{}").snapshot.appearance.popup;
         compare(defaults.surface.opacity, 0.96);

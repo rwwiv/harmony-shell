@@ -163,7 +163,9 @@ on the bar's glyphs remain `pending: C5.13`.
     its own paint.
   - **Direct:** neutral fill; compact in a row's action lane (32 target, 28
     pill paint), ordinary when standalone; peers share a width.
-  - **Quiet:** text with an imperative verb.
+  - **Quiet:** text with an imperative verb. Notification actions use rounded
+    pill feedback, balanced around the text and bounded by their targets; the
+    first label still aligns with the message reading edge (owner, October 19, 2026).
   - **Quiet icon:** when an entry opens another Harmony surface, is used too
     rarely to earn a tile (rule 15) and has a universal glyph (bell, power),
     make it a quiet icon in its collection surface's entry row, the last row at
@@ -1333,9 +1335,13 @@ invent guarantees the API does not give.
 
 - *Rule:* when a surface or item leaves, its input, focus and ownership go on
   that frame. Its exit is no longer than its entrance and starts on that frame:
-  the compositor's leave, the mirrored `m.enter` fade, or nothing. Nothing
-  applies when an exit image would be harmful, when focus returns to a trigger,
-  or when the leave is an observation no command caused. A passive or
+  the compositor's leave, the mirrored `m.enter` fade, a notification's
+  `m.newsExit` slide, or nothing. Notification timeouts slide out to the right
+  at full opacity; manual dismissal does likewise by default, with a live
+  slide/fade preference for manual exits. Policy holds retain their fade.
+  Nothing applies when an exit image would be harmful, when focus returns to a
+  trigger, or when the leave is an observation no command caused other than a
+  notification timeout. A passive or
   self-arriving surface's hold restarts on every counted event and pauses while
   the pointer is inside it.
 - *Owner:* the component owns the hold and the exit; the caller owns which
@@ -1423,7 +1429,9 @@ invent guarantees the API does not give.
   takes the band under the bar. News takes the news corner under the bar's
   right end, its right edge at `panelEdgeInset`, its top 12 below the bar's
   reservation, stacking away from the bar. The screen is the explicit one, else
-   the focused one, else the first. Each arriving notification moves the whole
+   the focused one, else the first. News and notification history add 12 logical
+   pixels to their usual right/top offsets so their borders do not align with
+   ordinary windows (owner, October 19, 2026). Each arriving notification moves the whole
    live news stack to that screen, including arrivals coalesced into an existing
    card. Focus changes alone do not move it (owner, October 19, 2026).
 - *Owner:* OsdPlacement.js owns the bands and the slot arithmetic; the caller
@@ -1558,8 +1566,9 @@ compositions name the role, never the number (M7).
 | --- | --- | --- | --- |
 | `m.press` | 40ms, OutCubic | `pressMotionDuration` | `native` |
 | `m.hover` | 80ms, OutCubic: hover, press release, a tooltip's fade | `hoverMotionDuration` | `native` |
-| `m.enter` | 100ms, OutCubic: QML-owned appearance and mirrored exit except new notification cards; depth travel | `popupMotionDuration` | `native` |
+| `m.enter` | 100ms, OutCubic: QML-owned fades and depth travel, including the manual notification fade option | `popupMotionDuration` | `native` |
 | `m.newsEnter` | 200ms, OutCubic: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
+| `m.newsExit` | 200ms, OutCubic: timeout/default dismiss snapshots slide to the right edge; manual fade remains selectable | `notificationExitDuration` | `native` |
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
 | `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |

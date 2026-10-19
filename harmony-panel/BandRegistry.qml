@@ -13,6 +13,8 @@ Item {
     property string focusedScreen: ""
     property real sizeBoost: 1
     property bool animationsEnabled: true
+    property string dismissAnimation: "slide"
+    property real edgeInset: Style.panelEdgeInset + Style.notificationExtraInset
     property bool captureActive: false
     property var fullscreen: null
     property var bands: []
@@ -66,6 +68,17 @@ Item {
     onScreensChanged: refresh()
     onDrawnIdsChanged: publish()
     onFullscreenChanged: publish()
+    Connections {
+        target: root.controller
+        ignoreUnknownSignals: true
+        function onEntryEnded(key, expired) {
+            const slot = root.slots.find(value => value.key === key);
+            if (slot?.card) {
+                slot.card.ended = true;
+                slot.card.expired = expired;
+            }
+        }
+    }
     onAnimationsEnabledChanged: if (!animationsEnabled) {
         entrance.stop();
         entranceAmount = 1;
@@ -124,7 +137,7 @@ Item {
         knownKeys = live.map(entry => entry.key);
         knownMembers = live.reduce((members, entry) => members.concat(entry.members), []);
     }
-    function removeCard(slot, fade) {
+    function removeCard(slot, animate) {
         const card = slot.card;
         if (!card)
             return;
@@ -142,9 +155,10 @@ Item {
             members: []
         });
         card.interactive = false;
-        if (fade && animationsEnabled && !suppressed && !slot.hidden) {
+        if (animate && animationsEnabled && !suppressed && !slot.hidden) {
             card.exiting = true;
             card.exitAmount = amount;
+            card.slideExit = card.expired || (card.ended && dismissAnimation !== "fade");
             exits = exits.concat([card]);
             card.startExit();
         } else {
@@ -357,6 +371,9 @@ Item {
         property bool entering: false
         property bool exiting: false
         property bool swipingAway: false
+        property bool ended: false
+        property bool expired: false
+        property bool slideExit: false
         property real exitAmount: 1
         sizeBoost: root.sizeBoost
         resolveIcon: root.resolveIcon
@@ -364,11 +381,12 @@ Item {
         popupHost: root.popupHost
         freezeZone: root.frozen
         frozen: root.frozen
-        x: entering ? (root.width + Style.panelEdgeInset) * (1 - root.entranceAmount) : 0
+        x: entering ? (root.width + root.edgeInset) * (1 - root.entranceAmount) : 0
         opacity: exiting ? exitAmount : 1
         visible: !root.suppressed && root.selected
         interactive: !exiting && !root.suppressed
         onDismissed: if (!exiting) {
+            card.ended = true;
             if (root.controller.restored?.key === card.entry.key)
                 root.controller.restored = null;
             else
@@ -388,9 +406,12 @@ Item {
                 slot.input.x = card.x + card.swipeOffset;
         }
         function startExit() {
-            exitFade.start();
-            if (swipingAway)
+            if (!slideExit)
+                exitFade.start();
+            if (slideExit || swipingAway) {
+                exitSlide.to = Math.max(card.swipeOffset, card.width + root.edgeInset - card.x);
                 exitSlide.start();
+            }
         }
         function finishExit() {
             exitFade.stop();
@@ -401,6 +422,7 @@ Item {
         }
         NumberAnimation {
             id: exitFade
+            objectName: "notificationExitFade"
             target: card
             property: "exitAmount"
             to: 0
@@ -409,10 +431,13 @@ Item {
         }
         NumberAnimation {
             id: exitSlide
+            objectName: "notificationExitSlide"
             target: card
             property: "swipeOffset"
-            to: card.width + Style.panelEdgeInset
-            duration: Style.popupMotionDuration
+            duration: card.slideExit ? Style.notificationExitDuration : Style.popupMotionDuration
+            easing.type: Easing.OutCubic
+            onFinished: if (card.slideExit)
+                card.finishExit()
         }
     }
     Timer {

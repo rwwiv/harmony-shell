@@ -793,6 +793,8 @@ entry by key at activation, never use an exit snapshot as authority.
 The screen-sized host uses its implicit viewport for column placement and
 admission, not its transient native backing size. Creating a zero-size backer
 must not evict the cards whose admission makes that host visible.
+Live cards and history use an extra 12px right/top inset, separate from ordinary
+window/popover edges (24px gaps by default, after the bar reservation vertically).
 
 Each new notification, including a new member of a coalesced card, selects the
 focused screen for the whole live stack. Drawn IDs do not veto that selection:
@@ -808,7 +810,10 @@ uses the popup Content size (15px); body and count use Quiet (13px) in secondary
 ink, and actions use the same Quiet size. Message text and actions use Qt's
 application-default font, not the legacy shared font-family override.
 These text sizes do not follow the
-card's geometry boost; action measurement uses the same font as its label.
+card's geometry boost; action targets derive their natural width from the label.
+Quiet action feedback is a pill within the target, with equal horizontal text
+padding and individually measured widths. The row overhangs by that padding
+so its first label still meets the reading edge without an off-centre highlight.
 The dismiss glyph is 16px within a 24px target and hover circle, neither boosted.
 It is centred on the summary line, with its ink ending at the reading edge and
 its original trailing lane still reserved. Critical
@@ -823,7 +828,11 @@ and leaves inert gaps until the holds end. The input mask still contains cards
 and gaps. Other lists keep their existing freeze rules.
 
 Arrival slides from the right edge at full opacity on m.newsEnter (200ms,
-OutCubic); snapshot leave keeps the m.enter fade at its captured slide position.
+OutCubic). Timeout and default manual-dismiss snapshots slide right on m.newsExit
+(200ms) from their captured position, without a fade. The live
+`appearance.notificationDismissAnimation` setting can select the old m.enter
+fade for manual dismissals; policy holds retain their fade. Exit cause and
+mode are captured before removing the live slot, including transient entries.
 A burst shares one entrance.
 Input regions follow the sliding cards, including any simultaneous swipe offset.
 Rerouted incumbents and restored/reloaded cards do not replay the slide. Layout,

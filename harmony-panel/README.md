@@ -999,6 +999,7 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
     "heavy": false,
     "trayGlyph": "layers",
     "trayBacking": "tile",
+    "notificationDismissAnimation": "slide",
     "popup": {
       "text": {"foreground": "#D1D4D1", "secondary": "#B0B4AE"},
       "accent": {"enabled": true, "color": "#B77E64", "foreground": "#1C1917"}
@@ -1036,6 +1037,14 @@ station per cell; switching to it unloads tile paint and its contact shadow.
 The bar module binds the strip's `backing` live, falling back to tile without a
 settings service. Write the key only after this version loads. Before rolling back
 to a version that lacks the key, remove it from settings.json too.
+
+`appearance.notificationDismissAnimation` accepts `"slide"` (default) or `"fade"`.
+It controls manual notification dismissal; timeouts always slide right over
+200ms. The fade option keeps the 100ms fade, including the existing directional
+finish after a swipe. A valid save changes subsequent exits without a restart;
+an exit already running keeps its selected mode. Unknown values reject the
+whole document. Add this key only after loading this version, and remove it
+before rolling back to an older parser. Leaving it out selects slide.
 
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
 seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings
@@ -1743,6 +1752,10 @@ different window/screen ratios; it never instantiates the native layer host.
 src/window/proxywindow.hpp:217-220, proxywindow.cpp:389-391;
 read, not run natively, V-N/V26]
 
+Live news and notification history have an extra 12 logical pixels of right/top
+inset beyond the usual panel/news offsets: by default 24px from the right edge
+and 24px below the bar reservation. Other popup and window positions are unchanged.
+
 Each arriving notification selects the focused screen for the whole active
 stack, including coalesced arrivals. Focus changes and clock publications alone
 do not move it. Fullscreen is explicitly true, false or unknown; unknown
@@ -1760,7 +1773,10 @@ cards jump. Input regions follow the sliding paint. Relocated incumbents and
 restored/reloaded cards never replay an entrance. Overflow pauses the oldest non-critical
 card without expiring it, and never replaces a critical incumbent. Replacements
 keep their delegate and do not replay entrance motion. Leaving removes input
-immediately and fades a service-free snapshot; animation opt-out removes it.
+immediately. Timeouts slide a service-free snapshot right at full opacity over
+200ms; manual dismissals do the same by default, with the fade option described
+above. Policy holds keep their existing fade; capture/list suppression remains
+immediate. Animation opt-out removes exit paint immediately.
 
 Owner exception, October 16, 2026: notification pointer freeze covers drawn
 cards only, not gaps or an outside margin. Card presses and open menus still
