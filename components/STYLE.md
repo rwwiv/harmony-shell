@@ -734,10 +734,11 @@ including font inheritance, wrapping, plain text, column alignment and narrow wi
   gestures and release momentum. Keep mouse-wheel handling separate, stop momentum
   on close/reset, and never add a second tail after platform momentum.
   `wheelStep` defaults to zero (native wheels), and `wheelAnimationDuration`
-  defaults to zero (immediate custom steps). The picker and notification history
-  opt into 84px over 220ms OutCubic for unphased notches, including TouchPad-labelled
-  wheels. Besides angle-only events, the captured 120-angle/15-pixel signature
-  counts as a notch (whole 120-unit multiples, no horizontal delta, no phase).
+  defaults to zero (immediate custom steps). The picker opts into 84px and
+  notification history into 120px, both over 220ms OutCubic for unphased notches,
+  including TouchPad-labelled wheels. Besides angle-only events, the captured
+  120-angle/15-pixel signature counts as a notch (whole 120-unit multiples,
+  no horizontal delta, no phase).
   Other pixel input and phased gestures retain the continuous touchpad path.
   Repeated notches accumulate against the pending destination; reversals start
   from the current position. `stop()` cancels all motion; `stopWheel()` cancels

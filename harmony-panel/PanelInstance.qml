@@ -378,7 +378,10 @@ Scope {
                 recordingController: root.services.recordingState || null
                 captureController: root.services.captureState || null
                 notificationController: root.services.notificationState || null
-                onNotificationsRequested: keyboard => root.services.notificationList?.toggle(root.screen, keyboard)
+                onNotificationsRequested: keyboard => {
+                    root.coordinator.dismiss(root);
+                    root.services.notificationList?.toggle(root.screen, keyboard);
+                }
                 onCaptureRequested: mode => root.captureRequested(mode, root.screen)
                 onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
                 onReminderRequested: root.services.requestReminder(root.screen)

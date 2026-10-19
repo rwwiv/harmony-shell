@@ -1839,7 +1839,8 @@ runtime cache; this is not a cross-login notification archive.
 `NotificationListSurface.qml` owns a second per-screen Overlay host. IPC uses
 the focused screen (first-screen fallback); `notificationList.open(screen,
 keyboard)` is the same-screen handoff endpoint used by Controls' bell through
-`toggle(screen, keyboard)`; parameterless history IPC keeps focused-screen selection.
+`toggle(screen, keyboard)`. Controls' bell dismisses Control Center before toggling
+history; parameterless history IPC keeps focused-screen selection.
 Panel popups overlap history without closing it or resetting its scroll position;
 their Overlay hosts sit above history's Top layer while open. History yields its
 native focus grab to the popup, avoiding competing grabs. It still excludes
@@ -1864,7 +1865,7 @@ not a full-width card. It confirms at view scope, includes live entries and keep
 the old input region. Cancel restores the footer without replaying any action. The confirming
 verb moves below the old footer only when their mapped rectangles overlap.
 
-The ListView scrolls in 84px wheel steps over 220ms OutCubic, or 1:1 continuous
+The ListView scrolls in 120px wheel steps over 220ms OutCubic, or 1:1 continuous
 touchpad pixels with shared momentum. Unphased 120-angle/15-pixel wheel packets
 use the wheel path even when Qt labels them TouchPad/Finger, so rapid clicks
 accumulate bounded wheel distance without a synthetic release fling.

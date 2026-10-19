@@ -68,7 +68,7 @@ Window {
     function expandFirst() { content.slots[0].card.bodyExpanded = true; }
     Component.onCompleted: {
         const entries = [];
-        for (let key = 12; key > 0; --key)
+        for (let key = 20; key > 0; --key)
             entries.push({key:key, received:key, summary:"Message " + key,
                 body:"A long message for scrolling over the card. ".repeat(8),
                 members:[], actions:[], hints:{}, image:"", count:1});
@@ -113,9 +113,9 @@ Window {
                 self.wheel(self.window.property(name), QPoint(), QPoint(0, -120),
                            Qt.ScrollPhase.NoScrollPhase, QPointingDevice.primaryPointingDevice())
                 self.assertTrue(self.window.property("wheelAnimating"))
-                self.assertEqual(self.window.property("targetOffset"), 84)
+                self.assertEqual(self.window.property("targetOffset"), 120)
                 QTest.qWait(260)
-                self.assertEqual(self.window.property("offset"), 84)
+                self.assertEqual(self.window.property("offset"), 120)
 
     def test_touchpad_scrolls_over_header_body_caret_and_gap(self):
         for name in ("headerPoint", "bodyPoint", "caretPoint", "gapPoint"):
@@ -153,7 +153,7 @@ Window {
                    Qt.ScrollPhase.NoScrollPhase, self.touchpad)
         self.assertTrue(self.window.property("wheelAnimating"))
         QTest.qWait(260)
-        self.assertEqual(self.window.property("offset"), 84)
+        self.assertEqual(self.window.property("offset"), 120)
 
     def test_expanded_body_scrolls_history_not_a_nested_viewport(self):
         QMetaObject.invokeMethod(self.window, "expandFirst")
@@ -171,13 +171,13 @@ Window {
                 point = self.window.property("bodyPoint")
                 self.wheel(point, QPoint(0, 15 * direction), QPoint(0, 120 * direction),
                            Qt.ScrollPhase.NoScrollPhase, self.touchpad)
-                expected = 400 - direction * 84
+                expected = 400 - direction * 120
                 self.assertTrue(self.window.property("wheelAnimating"))
                 self.assertEqual(self.window.property("targetOffset"), expected)
                 self.assertFalse(self.window.property("momentum"))
                 QTest.qWait(60)
                 self.assertGreater(abs(self.window.property("offset") - 400), 0)
-                self.assertLess(abs(self.window.property("offset") - 400), 84)
+                self.assertLess(abs(self.window.property("offset") - 400), 120)
                 QTest.qWait(220)
                 self.assertEqual(self.window.property("offset"), expected)
                 QTest.qWait(400)
@@ -195,7 +195,7 @@ Window {
                     self.wheel(point, QPoint(0, 15 * direction), QPoint(0, 120 * direction),
                                Qt.ScrollPhase.NoScrollPhase, self.touchpad)
                     self.assertFalse(self.window.property("momentum"))
-                expected = 400 - direction * 3 * 84
+                expected = 400 - direction * 3 * 120
                 self.assertEqual(self.window.property("targetOffset"), expected)
                 QTest.qWait(260)
                 self.assertEqual(self.window.property("offset"), expected)

@@ -25,6 +25,12 @@ Scope {
     property bool animationsEnabled: false
     Panel.PopupCoordinator { id: globalCoordinator }
     property var coordinator: globalCoordinator
+    property var popup: fixturePopup
+    QtObject {
+        id: fixturePopup
+        property bool opened: false
+        function close() { opened = false; }
+    }
     property var services: serviceData
     property var screen: ({name: "controls-screen"})
     property bool ownsPopup: false
@@ -47,7 +53,7 @@ Scope {
         property var recordingState: null
         property var notificationState: null
         property var notificationCalls: []
-        property var notificationList: ({toggle: (screen, keyboard) => notificationCalls = notificationCalls.concat([{screen: screen.name, keyboard: keyboard}])})
+        property var notificationList: ({toggle: (screen, keyboard) => notificationCalls = notificationCalls.concat([{screen: screen.name, keyboard: keyboard, popupVisible: root.coordinator.visible}])})
         property var networkState: ({snapshot: {available: true, connected: true, kind: "ethernet", signal: 100}})
         property var batteryState: ({snapshot: {ready: true, present: true, percentage: 1, state: "FullyCharged", onBattery: false, holdSnapshot: {known: true, holding: true}}})
         property var bluetoothActions: ({errorText: ""})
@@ -380,12 +386,14 @@ class BarSpacingTests(unittest.TestCase):
     def test_controls_notification_plumbing_routes_same_screen_and_modality(self):
         result, _ = self.render(
             'services.notificationState = {ready: true, unseen: 5}; '
+            'root.coordinator.owner = root; root.popup.opened = true; '
             'modules.panelControls.notificationsRequested(false); '
+            'root.coordinator.owner = root; root.popup.opened = true; '
             'modules.panelControls.notificationsRequested(true);'
         )
         self.assertEqual(result["notificationCalls"], [
-            {"screen": "controls-screen", "keyboard": False},
-            {"screen": "controls-screen", "keyboard": True},
+            {"screen": "controls-screen", "keyboard": False, "popupVisible": False},
+            {"screen": "controls-screen", "keyboard": True, "popupVisible": False},
         ])
         self.assertTrue(result["controlsAttention"])
         self.assertTrue(result["controlsHint"].endswith(" · 5 missed notifications"))
