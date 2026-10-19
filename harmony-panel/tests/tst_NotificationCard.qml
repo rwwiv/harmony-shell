@@ -215,6 +215,18 @@ Item {
                 ]
             });
             const button = findChild(card, "notificationDismiss");
+            compare(button.font.pixelSize, 16);
+            compare(button.width, 24);
+            compare(button.height, 24);
+            mouseMove(button, button.width / 2, button.height / 2);
+            tryCompare(button, "hovered", true);
+            compare(button.background.width, 24);
+            compare(button.background.height, 24);
+            compare(button.background.radius, 12);
+            fuzzyCompare(button.background.mapToItem(card, 0, 0).y, button.mapToItem(card, 0, 0).y, 0.01);
+            compare(button.background.color.toString(), Shared.PopupStyle.hoverFill.toString());
+            mouseMove(button, button.width + 2, button.height / 2);
+            tryCompare(button, "hovered", false);
             const metrics = createTemporaryObject(metricsFactory, scene, {
                 font: button.font,
                 text: button.glyph
@@ -226,6 +238,51 @@ Item {
             tryVerify(() => card.height >= action.mapToItem(card, 0, 0).y + action.height);
             compare(action.horizontalAlignment, Text.AlignLeft);
             fuzzyCompare(action.label.mapToItem(card, 0, 0).x, card.readingLeft, 0.01);
+        }
+        function test_artwork_is_smaller_and_tracks_summary_top_data() {
+            return [
+                {
+                    tag: "native",
+                    s: 1
+                },
+                {
+                    tag: "boosted",
+                    s: 1.25
+                }
+            ];
+        }
+        function test_artwork_is_smaller_and_tracks_summary_top(data) {
+            card.sizeBoost = data.s;
+            card.entry = value({
+                appIcon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>",
+                body: "Body text ".repeat(20),
+                plainBody: "Body text ".repeat(20)
+            });
+            card.resolveIcon = name => name;
+            const artwork = findChild(card, "notificationArtwork");
+            verify(artwork);
+            tryCompare(artwork, "status", Image.Ready);
+            const title = findChild(card, "notificationSummary");
+            fuzzyCompare(artwork.width, 20 * data.s, 0.01);
+            fuzzyCompare(artwork.height, 20 * data.s, 0.01);
+            fuzzyCompare(artwork.x + artwork.width / 2, (13.2 + 24.2 / 2) * data.s, 0.01);
+            fuzzyCompare(artwork.y, title.y, 0.01);
+            fuzzyCompare(artwork.mapToItem(card, 0, 0).y, title.mapToItem(card, 0, 0).y, 0.01);
+            compare(artwork.verticalAlignment, Image.AlignTop);
+            fuzzyCompare(artwork.paintedHeight, 10 * data.s, 0.01);
+            const rendered = grabImage(card);
+            verify(Qt.colorEqual(rendered.pixel(Math.round(artwork.x + artwork.width / 2), Math.ceil(artwork.y) + 2), "red"));
+            card.entry = value();
+            const fallback = findChild(card, "notificationArtworkFallback");
+            verify(fallback.visible);
+            fuzzyCompare(fallback.y, title.y, 0.01);
+            fuzzyCompare(fallback.scale * 22, artwork.width, 0.01);
+            card.entry = value({summary: "\uf0f3    Alert"});
+            const glyph = findChild(card, "notificationArtworkGlyph");
+            verify(glyph.visible);
+            fuzzyCompare(glyph.y, title.y, 0.01);
+            fuzzyCompare(glyph.width, artwork.width, 0.01);
+            fuzzyCompare(glyph.font.pixelSize, Math.round(artwork.width / 1.1), 0.01);
         }
         function test_repeat_glyph_and_plain_accessible_text() {
             card.entry = value({

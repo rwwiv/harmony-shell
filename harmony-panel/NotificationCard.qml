@@ -153,17 +153,21 @@ Item {
         }
         Image {
             id: artwork
-            x: 13.2 * root.sizeBoost
-            y: 9.9 * root.sizeBoost
-            width: 24.2 * root.sizeBoost
+            objectName: "notificationArtwork"
+            // Keep the old artwork lane's centre; align paint with the first line.
+            x: (13.2 + 24.2 / 2) * root.sizeBoost - width / 2
+            y: summaryLabel.y
+            width: 20 * root.sizeBoost
             height: width
             source: root.artworkSource
             onStatusChanged: if (status === Image.Error && !root.artworkFailed)
                 root.artworkFailed = true
             fillMode: Image.PreserveAspectFit
+            verticalAlignment: Image.AlignTop
             mipmap: true
         }
         Text {
+            objectName: "notificationArtworkGlyph"
             visible: !!root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
             x: artwork.x
             y: artwork.y
@@ -172,16 +176,17 @@ Item {
             text: root.lifted ? root.lifted[1] : ""
             color: Style.foreground
             font.family: Style.fontFamily
-            font.pixelSize: 22 * root.sizeBoost
+            font.pixelSize: artwork.width / 1.1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         Shape {
+            objectName: "notificationArtworkFallback"
             x: artwork.x
             y: artwork.y
             width: artwork.width
             height: artwork.height
-            scale: root.sizeBoost * 1.1
+            scale: artwork.width / 22
             transformOrigin: Item.TopLeft
             visible: !root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
             preferredRendererType: Shape.CurveRenderer
@@ -394,15 +399,15 @@ Item {
             id: dismissButton
             objectName: "notificationDismiss"
             x: root.width - root.readingRight - (width - dismissMetrics.advanceWidth) / 2 - dismissMetrics.tightBoundingRect.x - dismissMetrics.tightBoundingRect.width
-            y: 4.4 * root.sizeBoost
-            width: 35.2 * root.sizeBoost
+            y: (44 * root.sizeBoost - height) / 2
+            width: 24
             height: width
             visible: root.showDismiss
             enabled: root.interactive
             name: qsTr("Dismiss notification")
             glyph: "×"
             kind: "dismiss"
-            font.pixelSize: 22 * root.sizeBoost
+            font.pixelSize: 16
             animationsEnabled: root.animationsEnabled
             tooltipHost: root.popupHost
             onClicked: root.dismissed()

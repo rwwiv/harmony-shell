@@ -1485,7 +1485,11 @@ invent guarantees the API does not give.
   the attention red for something that needs you. Geometry derives from the
   strip: height 44, artwork box 24.2 at x 13.2, reading from x 50.6 to the
   17.05 right inset, a 4.4 concentric inset for targets, a 9.9 vertical artwork
-  inset.
+  inset. Notification artwork instead uses a smaller 20·s box, centred in the
+  original artwork lane and top-aligned with the summary line; wide artwork
+  aligns to the top of that box. Its dismiss glyph is 16px within a 24px target
+  and hover circle, both without extra scaling, centred vertically on the
+  summary line (owner, October 19, 2026).
 - *Owner:* the component owns the anatomy, the ink and the geometry tokens; the
   caller supplies artwork and reading.
 - *Example:* the volume strip is [speaker][track]; "Touchscreen enabled" is text

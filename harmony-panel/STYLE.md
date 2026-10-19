@@ -799,15 +799,19 @@ focused screen for the whole live stack. Drawn IDs do not veto that selection:
 the old screen can publish them before the target registry processes an arrival.
 Clock publications, member removal and focus changes alone do not move the stack.
 
-At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band,
-art is 24.2 at x13.2, and reading edges are x50.6 and right inset 17.05. Summary
+At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band.
+Artwork uses a 20px box centred in the original 24.2px lane at x13.2, with its
+top aligned to the summary line; wide images paint at the box's top, not its
+vertical centre. Glyph and vector fallbacks use the same smaller envelope.
+Reading edges remain x50.6 and right inset 17.05. Summary
 uses the popup Content size (15px); body and count use Quiet (13px) in secondary
 ink, and actions use the same Quiet size. Message text and actions use Qt's
 application-default font, not the legacy shared font-family override.
 These text sizes do not follow the
 card's geometry boost; action measurement uses the same font as its label.
-The dismiss target is 35.2, with its ink ending at the reading edge and its lane
-always reserved. Critical
+The dismiss glyph is 16px within a 24px target and hover circle, neither boosted.
+It is centred on the summary line, with its ink ending at the reading edge and
+its original trailing lane still reserved. Critical
 and timeout-zero cards show it at rest; timed cards show it under the freeze.
 Body, rounded preview (at most 88 tall), jumping 4.4-high track and Quiet actions
 share the reading edge. There is no app-name, timestamp or urgency paint.
