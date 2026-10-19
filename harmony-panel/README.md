@@ -1808,7 +1808,8 @@ It excludes popovers, Session, Reminder and Capture. Opening pauses every live
 hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.
 
-The list uses NotificationCard, absolute received times, opening-scoped missed
+The list uses NotificationCard, absolute received times in the message's system
+font at unboosted 13px, opening-scoped missed
 marks and fresh-key action resolution. Snapshots have no actions or progress;
 missing file previews are omitted. Entries are one roving keyboard stop, with
 non-wrapping arrows, Home/End, page navigation, repeat-safe dismissal and

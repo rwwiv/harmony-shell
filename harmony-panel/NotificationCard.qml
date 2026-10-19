@@ -67,6 +67,7 @@ Item {
     readonly property real naturalHeight: hasExtra ? Math.max(44 * sizeBoost, contents.y + contents.height + (actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y)) : 44 * sizeBoost
     readonly property Item dropdownSurface: overflow.dropdownSurface
     readonly property Item paintedItem: paint
+    readonly property font messageFont: summaryLabel.font
     readonly property real actionWidthLimit: (width - readingLeft - readingRight - 4 * sizeBoost) / 2
     signal dismissed
     signal invoked(string identifier)

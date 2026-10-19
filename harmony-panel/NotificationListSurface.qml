@@ -808,8 +808,8 @@ Scope {
         }
         TextMetrics {
             id: timeMetrics
-            font.family: Style.fontFamily
-            font.pixelSize: 14 * card.sizeBoost
+            font.family: card.messageFont.family
+            font.pixelSize: Style.quietSize
             text: card.timeLabel
         }
         FontMetrics {
@@ -817,6 +817,7 @@ Scope {
             font: timeMetrics.font
         }
         trailingComponent: Text {
+            objectName: "notificationReceivedTime"
             text: card.timeLabel
             horizontalAlignment: Text.AlignRight
             width: card.trailingLaneWidth

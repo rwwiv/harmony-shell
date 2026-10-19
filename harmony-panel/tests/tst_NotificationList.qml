@@ -10,6 +10,10 @@ Item {
     // Keep GPU pixel fixtures within the offscreen GL scissor at fractional DPR.
     width: 1920
     height: 1200
+    Text {
+        id: applicationFontReference
+        visible: false
+    }
     Component {
         id: controllerFactory
         QtObject {
@@ -127,6 +131,29 @@ Item {
             content.frameSubmitted(true);
             content.forceActiveFocus();
             content.focusEntry(controller.entries[0]?.key ?? null);
+        }
+        function test_received_time_uses_quiet_application_font_without_display_boost_data() {
+            return [
+                {
+                    tag: "native",
+                    scale: 1
+                },
+                {
+                    tag: "boosted",
+                    scale: 1.2247
+                }
+            ];
+        }
+        function test_received_time_uses_quiet_application_font_without_display_boost(data) {
+            content.sizeBoost = data.scale;
+            populate(1);
+            const card = content.slots[0].card;
+            const time = findChild(card, "notificationReceivedTime");
+            verify(time);
+            compare(time.font.pixelSize, 13);
+            compare(time.font.family, applicationFontReference.font.family);
+            compare(time.font.family, card.messageFont.family);
+            verify(card.trailingLaneWidth >= time.implicitWidth);
         }
         function test_history_alignment_preserves_scroll_motion_and_frame_clearance() {
             const dpr = 4 / 3;
