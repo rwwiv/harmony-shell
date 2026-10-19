@@ -819,6 +819,75 @@ Item {
             compare(invoked.count, 0);
             compare(dismissed.count, 0);
         }
+        function test_body_disclosure_animates_height_and_only_extra_text_opacity() {
+            verify("bodyRevealAmount" in card);
+            const message = "Animated message details ".repeat(20);
+            card.entry = value({
+                body: message,
+                plainBody: message
+            });
+            tryCompare(card.expandControl, "visible", true);
+            tryVerify(() => card.height >= card.expandControl.y + 24);
+            const collapsed = card.height;
+            const title = findChild(card, "notificationSummary");
+            const caretPosition = card.expandControl.mapToItem(card, 0, 0);
+            const preview = findChild(card, "notificationBodyPreview");
+            const extra = findChild(card, "notificationBodyExtra");
+            verify(preview && extra);
+            card.animationsEnabled = true;
+            mouseClick(card.expandControl, 12, 12);
+            tryVerify(() => card.bodyAnimating && card.bodyRevealAmount > 0 && card.bodyRevealAmount < 1);
+            verify(card.height > collapsed);
+            verify(extra.opacity > 0 && extra.opacity < 1);
+            compare(preview.opacity, 1);
+            compare(title.opacity, 1);
+            compare(card.expandControl.mapToItem(card, 0, 0), caretPosition);
+            tryCompare(card, "bodyAnimating", false, Style.disclosureMotionDuration * 4);
+            compare(card.bodyRevealAmount, 1);
+            compare(extra.opacity, 1);
+            const expanded = card.height;
+            verify(expanded > collapsed);
+            mouseClick(card.expandControl, 12, 12);
+            tryVerify(() => card.bodyAnimating && card.bodyRevealAmount > 0 && card.bodyRevealAmount < 1);
+            verify(card.height > collapsed && card.height < expanded);
+            verify(findChild(card, "notificationBody").lineCount > 2);
+            verify(extra.opacity > 0 && extra.opacity < 1);
+            compare(preview.opacity, 1);
+            compare(card.expandControl.mapToItem(card, 0, 0), caretPosition);
+            tryCompare(card, "bodyAnimating", false, Style.disclosureMotionDuration * 4);
+            compare(card.bodyRevealAmount, 0);
+            compare(extra.opacity, 0);
+            tryCompare(card, "height", collapsed);
+        }
+        function test_body_disclosure_reversal_is_continuous_and_optout_snaps() {
+            verify("bodyRevealAmount" in card);
+            const message = "Animation reversal details ".repeat(20);
+            card.entry = value({
+                body: message,
+                plainBody: message
+            });
+            tryCompare(card.expandControl, "visible", true);
+            card.animationsEnabled = true;
+            card.bodyExpanded = true;
+            tryVerify(() => card.bodyRevealAmount > 0 && card.bodyRevealAmount < 0.9);
+            const expanding = card.bodyRevealAmount;
+            card.bodyExpanded = false;
+            fuzzyCompare(card.bodyRevealAmount, expanding, 0.001);
+            tryVerify(() => card.bodyRevealAmount < expanding);
+            const collapsing = card.bodyRevealAmount;
+            card.bodyExpanded = true;
+            fuzzyCompare(card.bodyRevealAmount, collapsing, 0.001);
+            card.animationsEnabled = false;
+            compare(card.bodyRevealAmount, 1);
+            verify(!card.bodyAnimating);
+            card.bodyExpanded = false;
+            compare(card.bodyRevealAmount, 0);
+            tryVerify(() => card.height === card.nonBodyHeight() + card.bodyViewport.height);
+            const height = card.height;
+            wait(Style.disclosureMotionDuration * 2);
+            compare(card.height, height);
+            verify(!card.bodyAnimating);
+        }
         function test_caret_only_appears_for_truncated_body_without_adding_a_row() {
             const body = findChild(card, "notificationBody");
             verify(!card.expandControl.visible);

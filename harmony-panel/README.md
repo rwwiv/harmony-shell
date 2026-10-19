@@ -1806,10 +1806,13 @@ immediate. Animation opt-out removes exit paint immediately.
 A body that exceeds the two-line preview gets a 24px caret target beside its
 second line, below the dismiss control. Clicking expands/collapses the full body;
 the caret stays put, the header stays one line, and × remains dismissal only.
+The card grows/shrinks over the shared 180ms disclosure motion while only the
+extra text fades. Reversals start at the current size; animation opt-out snaps.
 No extra action row is reserved. Hover never expands text or opens a full-message
 tooltip. The same control works in history and retains its state while the card
 survives. Expansion updates the card's layout and input bounds without admitting
 queued arrivals during a pointer freeze.
+Admission remains held through the disclosure motion, even if the pointer leaves.
 An expanded live body taller than its remaining screen space scrolls within the
 card instead of overflowing or disappearing on pointer leave. History keeps its
 existing list viewport; it does not add nested message scrolling.
@@ -1862,8 +1865,10 @@ the old input region. Cancel restores the footer without replaying any action. T
 verb moves below the old footer only when their mapped rectangles overlap.
 
 The ListView scrolls in instant 48px wheel steps or 1:1 touchpad pixels with
-shared momentum. Its 16·s PopupEdgeFade changes paint only; its indicator,
-footer, confirmation and empty strip remain outside the fade. Arrivals preserve
+shared momentum. Vertical scrolling works over card headers, message bodies and
+caret controls, not just gaps; horizontal touchpad gestures remain card swipes.
+Its 16·s PopupEdgeFade changes paint only; its indicator, footer, confirmation
+and empty strip remain outside the fade. Arrivals preserve
 the visible scroll anchor and never take focus. Pointer freeze covers drawn
 cards only, with press/menu holds, not gaps or an outside margin.
 

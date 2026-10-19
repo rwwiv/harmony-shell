@@ -1513,6 +1513,8 @@ invent guarantees the API does not give.
   explicit caret beside the second line, below ×. It expands/collapses the full
   body without an extra command row or hover expansion. The caret stays put;
   × only dismisses. Covered/truncated messages never open a full-body tooltip.
+  Growth/shrinkage and the extra text's fade share `m.disclosure`; header and
+  preview lines stay opaque, with reversal from the current reveal amount.
 - *Counterexample:* a news card carries up to four rows, because its reading is
   a message you may act on, but it still has no app name, timestamp or urgency
   paint, and a critical card is not red.

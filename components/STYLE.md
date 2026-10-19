@@ -740,6 +740,10 @@ including font inheritance, wrapping, plain text, column alignment and narrow wi
   from the current position. `stop()` cancels all motion; `stopWheel()` cancels
   only custom wheel travel, including before a consumer replaces its model.
   Phased mouse input and touchpad pixel gestures retain their existing paths.
+  `verticalOnly` defaults to false. History opts in so vertical events scroll over
+  card controls while horizontal gestures reach card swiping. Classify blocking
+  before wheel delivery; `event.accepted = false` alone does not release a
+  blocking `WheelHandler` on Qt 6.11+.
 
 ### Superseded popup-specific composition record
 

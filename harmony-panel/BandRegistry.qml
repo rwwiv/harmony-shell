@@ -89,7 +89,7 @@ Item {
     }
 
     function updateFreeze() {
-        const value = slots.some(slot => slot.card && (slot.card.hovered || slot.card.pressing || slot.card.menuOpen));
+        const value = slots.some(slot => slot.card && (slot.card.hovered || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating));
         if (frozen !== value) {
             frozen = value;
             refresh();
@@ -141,10 +141,11 @@ Item {
         const position = card.x;
         card.x = position;
         card.entering = false;
+        card.snapshotPaint = true;
+        card.freezeBodyDisclosure();
         card.bodyExpanded = card.bodyExpanded;
         card.expandedHeightLimit = card.expandedHeightLimit;
         card.closeDropdown();
-        card.snapshotPaint = true;
         card.heldHeight = slot.height;
         card.frozen = true;
         card.entry = Object.assign({}, card.entry, {
@@ -191,6 +192,7 @@ Item {
             height: card.naturalHeight,
             naturalHeight: card.naturalHeight,
             expanded: card.bodyExpanded,
+            bodyAnimating: card.bodyAnimating,
             hidden: false
         };
         card.entering = animationsEnabled && !entry.wasDrawn && !entry.lastGeneration && !shownKeys.includes(entry.key) && !relocatingKeys.includes(entry.key);
@@ -384,6 +386,7 @@ Item {
         sizeBoost: root.sizeBoost
         expandedHeightLimit: Math.max(44 * sizeBoost, root.availableHeight - card.y)
         frameDevicePixelRatio: root.frameDevicePixelRatio
+        frameAlignmentMoving: root.slots.some(slot => slot.card?.bodyAnimating)
         frameOrigin: Qt.point(root.x, root.y + y)
         resolveIcon: root.resolveIcon
         animationsEnabled: root.animationsEnabled
@@ -407,6 +410,15 @@ Item {
         onMenuOpenChanged: root.updateFreeze()
         onHoveredChanged: root.updateFreeze()
         onBodyExpandedChanged: layout.start()
+        onBodyAnimatingChanged: {
+            if (bodyAnimating && (canExpandBody || bodyDisclosureActive)) {
+                const slot = root.slots.find(value => value.card === card);
+                if (slot)
+                    slot.bodyAnimating = true;
+            }
+            root.updateFreeze();
+            layout.start();
+        }
         onNaturalHeightChanged: layout.start()
         onSwipeOffsetChanged: updateInputX()
         onXChanged: updateInputX()
@@ -460,14 +472,21 @@ Item {
             for (const slot of root.slots) {
                 if (!slot.card)
                     continue;
-                // Text may polish after the property change's first timer tick.
-                // Keep the transition pending until its measurement has changed.
-                if (slot.expanded !== slot.card.bodyExpanded && slot.naturalHeight !== slot.card.naturalHeight) {
+                // Column may polish after motion stops, including opt-out snaps.
+                // Keep the final tick held until natural and viewport heights agree.
+                const disclosurePending = slot.card.bodyAnimating || slot.bodyAnimating || slot.expanded !== slot.card.bodyExpanded;
+                const disclosureHeight = Math.max(44 * slot.card.sizeBoost, slot.card.nonBodyHeight() + slot.card.bodyViewport.height);
+                const disclosureMeasured = !slot.card.body || Math.abs(slot.card.naturalHeight - disclosureHeight) < 0.01;
+                if (disclosurePending && (slot.card.bodyAnimating || disclosureMeasured)) {
                     slot.height = slot.card.naturalHeight;
                     slot.expanded = slot.card.bodyExpanded;
+                    slot.bodyAnimating = slot.card.bodyAnimating;
                 }
                 slot.naturalHeight = slot.card.naturalHeight;
             }
+            // Keep admission held until the final disclosure measurement, including
+            // opt-out snaps whose Column geometry polishes after running changes.
+            root.updateFreeze();
             root.refresh();
         }
     }

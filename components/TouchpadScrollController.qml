@@ -8,6 +8,8 @@ WheelHandler {
     id: root
     required property Flickable flickable
     property real speed: 1
+    // Opt-in for surfaces whose children own horizontal gestures.
+    property bool verticalOnly: false
     // Opt-in distance per unphased, angle-only notch. Zero keeps native wheels.
     property real wheelStep: 0
     property int wheelAnimationDuration: 0
@@ -43,7 +45,19 @@ WheelHandler {
         enabled: root.enabled
         acceptedDevices: root.acceptedDevices
         blocking: false
-        onWheel: event => root.consumeWheel = root.isWheelStep(event) || (event.device.type === PointerDevice.TouchPad && (event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase))
+        onWheel: event => root.consumeWheel = root.claimsWheel(event)
+    }
+
+    function claimsWheel(event) {
+        if (isWheelStep(event))
+            return true;
+        if (event.device.type !== PointerDevice.TouchPad)
+            return false;
+        if (!verticalOnly)
+            return event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase;
+        if (Math.abs(event.pixelDelta.x) > Math.abs(event.pixelDelta.y))
+            return false;
+        return event.pixelDelta.y !== 0 || event.phase === Qt.ScrollBegin || (pixelSession && event.phase !== Qt.NoScrollPhase);
     }
 
     function isWheelStep(event) {
@@ -176,6 +190,10 @@ WheelHandler {
     }
 
     onWheel: event => {
+        if (verticalOnly && !consumeWheel) {
+            event.accepted = false;
+            return;
+        }
         if (isWheelStep(event)) {
             stepWheel(event.angleDelta.y / 120 * wheelStep);
             event.accepted = true;

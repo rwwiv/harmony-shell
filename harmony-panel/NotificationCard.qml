@@ -15,6 +15,12 @@ Item {
     property bool freezeZone: false
     property bool interactive: true
     property bool bodyExpanded: false
+    property real bodyRevealAmount: 0
+    property bool bodyRevealFrozen: false
+    property bool bodyReady: false
+    property bool bodyRetargeting: false
+    readonly property bool bodyAnimating: bodyRetargeting || bodyRevealMotion.running
+    readonly property bool bodyDisclosureActive: bodyExpanded || bodyRevealAmount > 0
     // Zero lets history use its own scrolling viewport. Live hosts supply space.
     property real expandedHeightLimit: 0
     property bool frozen: false
@@ -108,14 +114,55 @@ Item {
         return Math.max(2 * bodyMetrics.height, limit - nonBodyHeight());
     }
     function heightForExpandedLimit(limit) {
-        if (!bodyExpanded || !body || limit <= 0)
+        if (!bodyDisclosureActive || !body || limit <= 0)
             return naturalHeight;
-        return Math.max(44 * sizeBoost, nonBodyHeight() + Math.min(bodyLabel.height, bodyHeightLimit(limit)));
+        const expanded = Math.min(bodyLabel.height, bodyHeightLimit(limit));
+        return Math.max(44 * sizeBoost, nonBodyHeight() + bodyPreview.height + (expanded - bodyPreview.height) * bodyRevealAmount);
     }
-    onBodyExpandedChanged: if (!bodyExpanded)
-        bodyView.contentY = 0
+    function freezeBodyDisclosure() {
+        const amount = bodyRevealAmount;
+        bodyRevealFrozen = true;
+        bodyRevealMotion.stop();
+        bodyRevealAmount = amount;
+    }
+    function animateBodyDisclosure() {
+        if (bodyRevealFrozen)
+            return;
+        const target = bodyExpanded ? 1 : 0;
+        if (!bodyReady) {
+            bodyRevealAmount = target;
+            return;
+        }
+        // Keep the host's layout hold through a synchronous reversal.
+        bodyRetargeting = true;
+        bodyRevealMotion.stop();
+        if (animationsEnabled && !snapshotPaint) {
+            bodyRevealMotion.from = bodyRevealAmount;
+            bodyRevealMotion.to = target;
+            bodyRevealMotion.start();
+        } else {
+            bodyRevealAmount = target;
+        }
+        bodyRetargeting = false;
+    }
+    onBodyExpandedChanged: {
+        if (!bodyExpanded)
+            bodyView.contentY = 0;
+        animateBodyDisclosure();
+    }
     onEntryChanged: syncActions()
-    Component.onCompleted: syncActions()
+    Component.onCompleted: {
+        syncActions();
+        bodyRevealAmount = bodyExpanded ? 1 : 0;
+        bodyReady = true;
+    }
+    NumberAnimation {
+        id: bodyRevealMotion
+        target: root
+        property: "bodyRevealAmount"
+        duration: Style.disclosureMotionDuration
+        easing.type: Easing.InOutCubic
+    }
 
     function projectedEnd(offset, velocity) {
         return offset + 0.4 * Math.max(-2500, Math.min(2500, velocity));
@@ -135,7 +182,7 @@ Item {
             event.accepted = false;
             return;
         }
-        if (event.phase === Qt.ScrollBegin)
+        if (event.phase === Qt.ScrollBegin || (!wheelSwiping && event.phase !== Qt.ScrollEnd))
             beginSwipe();
         if (event.phase !== Qt.ScrollEnd) {
             wheelSwiping = true;
@@ -144,10 +191,11 @@ Item {
         }
         swipeOffset = Math.max(0, swipeOffset + event.pixelDelta.x);
         if (event.phase === Qt.ScrollEnd) {
-            if (wheelSwiping)
-                releaseSwipe(releaseVelocity);
+            const swiping = wheelSwiping;
             wheelSwiping = false;
             wheelLastTime = 0;
+            if (swiping)
+                releaseSwipe(releaseVelocity);
         }
     }
     function releaseSwipe(velocity) {
@@ -169,6 +217,12 @@ Item {
     onAnimationsEnabledChanged: if (!animationsEnabled) {
         settle.stop();
         swipeOffset = 0;
+        if (!bodyRevealFrozen) {
+            bodyRetargeting = true;
+            bodyRevealMotion.stop();
+            bodyRevealAmount = bodyExpanded ? 1 : 0;
+            bodyRetargeting = false;
+        }
     }
     NumberAnimation {
         id: settle
@@ -306,10 +360,11 @@ Item {
                 objectName: "notificationBodyViewport"
                 visible: !!root.body
                 width: parent.width - (root.canExpandBody ? bodyExpand.width + 6 : 0)
-                height: root.bodyExpanded && root.expandedHeightLimit > 0 ? Math.min(contentHeight, root.bodyHeightLimit()) : contentHeight
+                readonly property real expandedHeight: root.expandedHeightLimit > 0 ? Math.min(contentHeight, root.bodyHeightLimit()) : contentHeight
+                height: bodyPreview.height + (expandedHeight - bodyPreview.height) * root.bodyRevealAmount
                 contentWidth: width
                 contentHeight: bodyLabel.height
-                interactive: root.interactive && root.bodyExpanded && contentHeight > height
+                interactive: root.interactive && root.bodyExpanded && !root.bodyAnimating && contentHeight > height
                 acceptedButtons: Qt.NoButton
                 flickableDirection: Flickable.VerticalFlick
                 boundsBehavior: Flickable.StopAtBounds
@@ -319,21 +374,45 @@ Item {
                 Controls.ScrollBar.vertical: PopupScrollIndicator {
                     view: bodyView
                     parent: bodyView
+                    visible: bodyView.interactive
+                    enabled: bodyView.interactive
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     x: parent.width - width
                 }
+                Item {
+                    id: extraBody
+                    objectName: "notificationBodyExtra"
+                    width: bodyView.width
+                    y: bodyPreview.height
+                    height: Math.max(0, bodyLabel.height - y)
+                    clip: true
+                    opacity: root.bodyRevealAmount
+                    Text {
+                        id: bodyLabel
+                        objectName: "notificationBody"
+                        y: -extraBody.y
+                        width: bodyView.width
+                        text: root.bodyMarkup
+                        textFormat: Text.StyledText
+                        wrapMode: Text.Wrap
+                        maximumLineCount: root.bodyDisclosureActive ? 2147483647 : 2
+                        elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
+                        color: Style.secondary
+                        font.pixelSize: Style.quietSize
+                    }
+                }
                 Text {
-                    id: bodyLabel
-                    objectName: "notificationBody"
+                    id: bodyPreview
+                    objectName: "notificationBodyPreview"
                     width: bodyView.width
                     text: root.bodyMarkup
                     textFormat: Text.StyledText
                     wrapMode: Text.Wrap
-                    maximumLineCount: root.bodyExpanded ? 2147483647 : 2
-                    elide: root.bodyExpanded ? Text.ElideNone : Text.ElideRight
+                    maximumLineCount: 2
+                    elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
                     color: Style.secondary
-                    font.pixelSize: Style.quietSize
+                    font: bodyLabel.font
                 }
             }
             Image {
@@ -447,7 +526,7 @@ Item {
                 Shape {
                     width: 12
                     height: 12
-                    rotation: root.bodyExpanded ? 180 : 0
+                    rotation: 180 * root.bodyRevealAmount
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeColor: bodyExpand.label.color
@@ -457,12 +536,6 @@ Item {
                         joinStyle: ShapePath.RoundJoin
                         PathSvg {
                             path: "M2 4 L6 8 L10 4"
-                        }
-                    }
-                    Behavior on rotation {
-                        enabled: root.animationsEnabled
-                        NumberAnimation {
-                            duration: Style.popupMotionDuration
                         }
                     }
                 }
@@ -521,10 +594,29 @@ Item {
             }
         }
         WheelHandler {
+            id: cardWheel
+            property bool consumeWheel: false
             enabled: root.interactive
             target: null
             acceptedDevices: PointerDevice.TouchPad
+            orientation: Qt.Horizontal
+            blocking: consumeWheel
             onWheel: event => root.swipeWheel(event)
+            onActiveChanged: if (!active && root.wheelSwiping) {
+                root.wheelSwiping = false;
+                root.wheelLastTime = 0;
+                root.releaseSwipe(root.releaseVelocity);
+            }
+        }
+        WheelHandler {
+            // Later handlers classify first. accepted=false alone does not
+            // release a blocking WheelHandler on Qt 6.11+.
+            enabled: root.interactive
+            target: null
+            acceptedDevices: PointerDevice.TouchPad
+            orientation: Qt.Horizontal
+            blocking: false
+            onWheel: event => cardWheel.consumeWheel = Math.abs(event.pixelDelta.x) > Math.abs(event.pixelDelta.y) || (event.phase === Qt.ScrollEnd && root.wheelSwiping)
         }
         PopupIconButton {
             id: dismissButton

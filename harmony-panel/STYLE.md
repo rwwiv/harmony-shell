@@ -843,6 +843,11 @@ reserving the caret cannot make an otherwise complete preview truncate itself.
 Click/keyboard activation toggles the full body without invoking or dismissing
 the notification. Hover does not expand it, and there is no full-message tooltip.
 The same policy applies to live/history cards and read-only presentations.
+Disclosure uses `m.disclosure` (180ms InOutCubic) for one shared reveal amount:
+viewport height, extra-line opacity and caret rotation follow it. The first two
+lines and header stay opaque. Collapse keeps the full text alive until the fade
+finishes. Reversals retain their current amount; animation opt-out snaps, and exit
+snapshots pin the current amount/height rather than completing the disclosure.
 Live cards cap expanded body height to the host's remaining screen space and use
 wheel/touchpad scrolling for overflow; mouse dragging remains a card swipe, not
 body scrolling. History leaves the body unbounded inside its existing list view.
@@ -854,6 +859,8 @@ and leaves inert gaps until the holds end. The input mask still contains cards
 and gaps. Other lists keep their existing freeze rules.
 Explicit caret expansion/collapse is an exception: its card resizes, following
 cards and hit regions reflow, but arrivals and ordering remain held.
+The hold lasts through animation, with hit regions/footer following every frame.
+Pixel-phase alignment resumes after reflow stops rather than quantizing motion.
 
 Arrival slides from the right edge at full opacity on m.newsEnter (200ms,
 OutCubic). Timeout and default manual-dismiss snapshots slide right on m.newsExit

@@ -157,7 +157,7 @@ Scope {
         property real sizeBoost: 1
         property real frameDevicePixelRatio: 0
         readonly property real frameClearance: frameDevicePixelRatio > 0 ? 1 / frameDevicePixelRatio : 0
-        readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running
+        readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || slots.some(slot => slot.card?.bodyAnimating)
         property Item popupHost: view
         property var resolveIcon: name => name
         property bool shown: false
@@ -181,7 +181,7 @@ Scope {
         property bool refreshing: false
         property real entranceAmount: 1
         readonly property real s: sizeBoost
-        readonly property bool frozen: slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen))
+        readonly property bool frozen: slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
         readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
         readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         readonly property alias listView: list
@@ -276,11 +276,15 @@ Scope {
                 } else if (value && slot.card) {
                     slot.card.entry = cardValue(value);
                     if (measureExpansion) {
-                        // Do not consume disclosure before Text has polished its
-                        // new line count; unrelated frozen resizes still wait.
-                        if (slot.expanded !== slot.card.bodyExpanded && slot.naturalHeight !== slot.card.naturalHeight) {
+                        // Wait for the Column's final polish before releasing the
+                        // disclosure hold; unrelated frozen resizes still wait.
+                        const disclosurePending = slot.card.bodyAnimating || slot.bodyAnimating || slot.expanded !== slot.card.bodyExpanded;
+                        const disclosureHeight = Math.max(44 * slot.card.sizeBoost, slot.card.nonBodyHeight() + slot.card.bodyViewport.height);
+                        const disclosureMeasured = !slot.card.body || Math.abs(slot.card.naturalHeight - disclosureHeight) < 0.01;
+                        if (disclosurePending && (slot.card.bodyAnimating || disclosureMeasured)) {
                             slot.height = slot.card.naturalHeight;
                             slot.expanded = slot.card.bodyExpanded;
+                            slot.bodyAnimating = slot.card.bodyAnimating;
                         }
                         slot.naturalHeight = slot.card.naturalHeight;
                     }
@@ -307,6 +311,7 @@ Scope {
                             height: card.naturalHeight,
                             naturalHeight: card.naturalHeight,
                             expanded: card.bodyExpanded,
+                            bodyAnimating: card.bodyAnimating,
                             y: 0
                         });
                     }
@@ -706,6 +711,7 @@ Scope {
                     id: scrollController
                     flickable: list
                     wheelStep: 48
+                    verticalOnly: true
                 }
             }
         }
@@ -849,6 +855,14 @@ Scope {
         onDismissed: listOwner.dismiss(entry.key)
         onInvoked: identifier => listOwner.invoke(entry.key, identifier)
         onBodyExpandedChanged: listOwner?.scheduleLayout()
+        onBodyAnimatingChanged: {
+            if (bodyAnimating && (canExpandBody || bodyDisclosureActive) && listOwner) {
+                const slot = listOwner.slots.find(value => value.card === card);
+                if (slot)
+                    slot.bodyAnimating = true;
+            }
+            listOwner?.scheduleLayout();
+        }
         onNaturalHeightChanged: listOwner?.scheduleLayout()
         onActiveFocusChanged: if (activeFocus && listOwner)
             listOwner.focusedKey = entry.key

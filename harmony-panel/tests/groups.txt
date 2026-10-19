@@ -70,6 +70,7 @@ harmony-panel/tests/tst_NotificationList.qml
 harmony-panel/tests/test_notifications_native.py
 harmony-panel/tests/test_notification_menu.py
 harmony-panel/tests/test_notification_geometry.py
+harmony-panel/tests/test_notification_scroll.py
 
 [session]
 harmony-panel/tests/test_focus_handoff.py

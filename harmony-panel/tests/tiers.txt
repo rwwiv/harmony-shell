@@ -23,12 +23,22 @@ harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; 
 harmony-panel/tests/test_notification_geometry.py    # 210 ms, offline production admission bindings
 harmony-panel/tests/tst_NotificationFeedback.qml    # real hover/click feedback, about 315 ms
 harmony-panel/tests/tst_NotificationCard.qml
+    NotificationCard::test_body_disclosure_animates_height_and_only_extra_text_opacity    # 309 ms
+    NotificationCard::test_body_disclosure_reversal_is_continuous_and_optout_snaps    # 469 ms
     NotificationCard::test_caret_expands_body_without_hover_expansion_or_tooltip_flicker    # waits through the removed tooltip's delay
     NotificationCard::test_pointer_press_catches_settle_and_stationary_release_has_no_stale_fling    # 216 ms
 harmony-panel/tests/tst_NotificationStack.qml
+    NotificationStack::test_animated_caret_reversal_keeps_current_geometry_and_finishes_collapsed    # 272 ms
+    NotificationStack::test_animated_caret_tracks_input_following_cards_and_holds_arrivals_after_pointer_leave    # 422 ms
+    NotificationStack::test_animated_exit_snapshot_pins_intermediate_disclosure_paint    # 557 ms
+    NotificationStack::test_collapse_optout_admits_queued_arrival_using_final_height_without_eviction    # 331 ms
+    NotificationStack::test_disclosure_optout_snaps_layout_without_stale_final_tick    # 332 ms
     NotificationStack::test_caret_expands_and_collapses_frozen_incumbent_without_admitting_arrivals    # 215 ms
     NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
 harmony-panel/tests/tst_NotificationList.qml
+    NotificationList::test_animated_caret_tracks_history_viewport_footer_and_holds_arrivals_after_pointer_leave    # 527 ms
+    NotificationList::test_history_animated_caret_reversal_keeps_current_height_and_footer    # 249 ms
+    NotificationList::test_history_disclosure_optout_snaps_without_stale_layout    # 368 ms
     NotificationList::test_menu_return_cannot_survive_close_and_reopen    # 207 ms
     NotificationList::test_history_edge_fade_layer_preserves_osd_perimeter_pixels    # 286 ms
     NotificationList::test_clear_confirmation_clearance_keeps_region_cancel_and_includes_live    # 226 ms
