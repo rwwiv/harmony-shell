@@ -160,7 +160,7 @@ Scope {
         refreshTraits(entry);
         entry.remaining = previous ? previous.remaining : Rules.lifetime(entry.urgency, entry.expireTimeout);
         entry.clock = holdClock.elapsedMs();
-        entry.missed = entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled, fullscreen));
+        entry.missed = entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled));
         publish();
     }
     function update(notification) {
@@ -222,7 +222,7 @@ Scope {
             const elapsed = Math.max(0, now - entry.clock);
             entry.clock = now;
             const drawn = drawnIds.includes(entry.key);
-            const hidden = Rules.held(entry, dndState.enabled, fullscreen);
+            const hidden = Rules.held(entry, dndState.enabled);
             if (drawn) {
                 entry.wasDrawn = true;
                 entry.missed = false;

@@ -105,20 +105,17 @@ Item {
             controller.entries = [entry(key, extra)].concat(controller.entries);
         }
         function test_recovered_readonly_pending_cards_remain_visible_until_ended() {
-            controller.entries = [
-                entry(-1, {
+            controller.entries = [entry(-1, {
                     received: 1,
                     members: [],
                     recoveryPending: true,
                     expireTimeout: 0,
                     wasDrawn: true
-                }),
-                entry(-2, {
+                }), entry(-2, {
                     received: 0,
                     members: [],
                     recoveryPending: false
-                })
-            ];
+                })];
             compare(stack.slots.length, 1);
             compare(stack.slots[0].key, -1);
             verify(stack.slots[0].card.readOnly);
@@ -271,7 +268,10 @@ Item {
         }
         function test_caret_expands_and_collapses_frozen_incumbent_without_admitting_arrivals() {
             add(1);
-            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(2, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             const following = stack.slots[1].card;
             const height = card.height;
@@ -309,13 +309,19 @@ Item {
             compare(stack.slots.map(slot => slot.key), [3, 2, 1]);
         }
         function test_body_removed_during_disclosure_releases_the_layout_hold() {
-            add(1, {body: "Message details ".repeat(20), plainBody: "Message details ".repeat(20)});
+            add(1, {
+                body: "Message details ".repeat(20),
+                plainBody: "Message details ".repeat(20)
+            });
             const card = stack.slots[0].card;
             tryVerify(() => card.height >= card.expandControl.y + 24);
             stack.animationsEnabled = true;
             mouseClick(card.expandControl, 12, 12);
             tryVerify(() => card.bodyAnimating && card.bodyRevealAmount > 0);
-            Object.assign(controller.entries[0], {body: "", plainBody: ""});
+            Object.assign(controller.entries[0], {
+                body: "",
+                plainBody: ""
+            });
             controller.entries = controller.entries.slice();
             mouseMove(scene, 10, 10);
             tryCompare(card, "bodyAnimating", false);
@@ -326,7 +332,10 @@ Item {
         }
         function test_animated_caret_tracks_input_following_cards_and_holds_arrivals_after_pointer_leave() {
             add(1);
-            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(2, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             const following = stack.slots[1].card;
             verify(waitForPolish(card));
@@ -381,12 +390,24 @@ Item {
             compare(slot.input.height, collapsed + 8);
         }
         function test_animated_exit_snapshot_pins_intermediate_disclosure_paint_data() {
-            return [{tag: "expanding", collapse: false}, {tag: "collapsing", collapse: true}];
+            return [
+                {
+                    tag: "expanding",
+                    collapse: false
+                },
+                {
+                    tag: "collapsing",
+                    collapse: true
+                }
+            ];
         }
         function test_animated_exit_snapshot_pins_intermediate_disclosure_paint(data) {
             stack.frameDevicePixelRatio = 4 / 3;
             stack.sizeBoost = Math.sqrt(1.5);
-            add(1, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(1, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             verify(waitForPolish(card));
             const caret = card.expandControl;
@@ -423,7 +444,10 @@ Item {
         }
         function test_animated_caret_reversal_keeps_current_geometry_and_finishes_collapsed() {
             add(1);
-            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(2, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             const following = stack.slots[1].card;
             verify(waitForPolish(card));
@@ -450,7 +474,10 @@ Item {
         }
         function test_disclosure_optout_snaps_layout_without_stale_final_tick() {
             add(1);
-            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(2, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             const following = stack.slots[1].card;
             verify(waitForPolish(card));
@@ -474,7 +501,10 @@ Item {
         }
         function test_collapse_optout_admits_queued_arrival_using_final_height_without_eviction() {
             stack.availableHeight = 140;
-            add(1, {body: "Very long notification body ".repeat(100), plainBody: "Very long notification body ".repeat(100)});
+            add(1, {
+                body: "Very long notification body ".repeat(100),
+                plainBody: "Very long notification body ".repeat(100)
+            });
             const card = stack.slots[0].card;
             verify(waitForPolish(card));
             const collapsed = card.height;
@@ -500,7 +530,10 @@ Item {
             compare(stack.slots[1].card, card);
         }
         function test_manual_exit_retains_expanded_body_paint() {
-            add(1, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(1, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             const collapsed = card.height;
             const caret = card.expandControl;
@@ -524,7 +557,10 @@ Item {
         }
         function test_oversized_expanded_body_uses_remaining_height_and_survives_pointer_leave() {
             stack.availableHeight = 300;
-            add(1, {body: "Very long notification body ".repeat(100), plainBody: "Very long notification body ".repeat(100)});
+            add(1, {
+                body: "Very long notification body ".repeat(100),
+                plainBody: "Very long notification body ".repeat(100)
+            });
             add(2);
             const card = stack.slots.find(slot => slot.key === 1).card;
             const collapsed = card.height;
@@ -545,7 +581,10 @@ Item {
         }
         function test_caret_does_not_apply_other_incumbents_queued_resize() {
             add(1);
-            add(2, {body: "Long notification body ".repeat(12), plainBody: "Long notification body ".repeat(12)});
+            add(2, {
+                body: "Long notification body ".repeat(12),
+                plainBody: "Long notification body ".repeat(12)
+            });
             const card = stack.slots[0].card;
             const other = stack.slots[1].card;
             const height = card.height;
@@ -571,7 +610,10 @@ Item {
         }
         function test_thaw_measures_expanded_incumbent_at_prospective_position_before_eviction() {
             stack.availableHeight = 300;
-            add(1, {body: "Very long notification body ".repeat(100), plainBody: "Very long notification body ".repeat(100)});
+            add(1, {
+                body: "Very long notification body ".repeat(100),
+                plainBody: "Very long notification body ".repeat(100)
+            });
             const card = stack.slots[0].card;
             const caret = card.expandControl;
             verify(waitForPolish(card));
@@ -730,13 +772,13 @@ Item {
             compare(controller.frozen, false);
             compare(controller.yielded, false);
         }
-        function test_dnd_fullscreen_and_unknown_use_existing_backend_policy() {
+        function test_fullscreen_allows_normal_cards_and_dnd_still_holds_them() {
             stack.fullscreen = true;
             add(1);
             add(2, {
                 urgency: 2
             });
-            compare(controller.drawnIds.join(","), "2");
+            compare(controller.drawnIds.join(","), "2,1");
             compare(controller.fullscreen, true);
             stack.fullscreen = null;
             compare(stack.slots.length, 2);
@@ -749,6 +791,25 @@ Item {
             controller.dndState.enabled = false;
             compare(stack.slots.length, 3);
             compare(controller.entries.length, 3);
+        }
+        function test_fullscreen_changes_preserve_existing_cards_at_every_urgency() {
+            add(1, {
+                urgency: 0
+            });
+            add(2, {
+                urgency: 1
+            });
+            add(3, {
+                urgency: 2
+            });
+            const cards = stack.slots.map(slot => slot.card);
+            for (const fullscreen of [true, false, null, true]) {
+                stack.fullscreen = fullscreen;
+                compare(controller.drawnIds.join(","), "3,2,1");
+                compare(stack.exits.length, 0);
+                for (let i = 0; i < cards.length; i++)
+                    compare(stack.slots[i].card, cards[i]);
+            }
         }
         function test_fullscreen_is_explicit_three_way() {
             compare(stack.workspaceFullscreen("first", [], null, []), null);
@@ -1050,7 +1111,7 @@ Item {
         function test_policy_hold_keeps_existing_fade_instead_of_dismiss_slide() {
             add(1);
             stack.animationsEnabled = true;
-            stack.fullscreen = true;
+            controller.dndState.enabled = true;
             compare(stack.exits.length, 1);
             const card = stack.exits[0];
             compare(card.ended, false);

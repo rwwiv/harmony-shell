@@ -46,8 +46,8 @@ function replacementKey(value) {
     return tag ? JSON.stringify([value.appName, String(tag)]) : "";
 }
 
-function held(value, dnd, fullscreen) {
-    return (dnd && value.appName !== "notify-send") || (fullscreen === true && value.urgency !== 2);
+function held(value, dnd) {
+    return dnd && value.appName !== "notify-send";
 }
 
 function missed(value, wasDrawn, hidden) {

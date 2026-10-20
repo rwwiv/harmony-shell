@@ -1823,11 +1823,11 @@ clearance and integral device-pixel bounds. The protected OSD is unchanged.
 
 Each arriving notification selects the focused screen for the whole active
 stack, including coalesced arrivals. Focus changes and clock publications alone
-do not move it. Fullscreen is explicitly true, false or unknown; unknown
-does not hold normal cards. Panel popups cover notifications without hiding
+do not move it. Fullscreen does not suppress notifications of any urgency;
+DND still holds cards under its existing policy. Panel popups cover notifications without hiding
 cards, pausing their timers or delaying arrivals. While a same-screen popup is
 visible, the notification host uses Top beneath the popup's Overlay layer;
-otherwise it uses Overlay, preserving critical notifications over fullscreen.
+otherwise it uses Overlay, displaying notifications over fullscreen applications.
 Capture's existing launchPending and busy chain suppresses every card and exit
 snapshot from selection/unmap through helper exit, including on another screen.
 Neither Capture files nor the protected OSD/bar layout change.
