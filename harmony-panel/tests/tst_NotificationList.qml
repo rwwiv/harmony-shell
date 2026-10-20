@@ -260,6 +260,7 @@ Item {
             const confirmation = findChild(content, "notificationListConfirmation");
             const cancel = content.cancelCommand;
             const confirm = content.confirmCommand;
+            compare(confirm.text, "Clear all");
             compare(cancel.font.pixelSize, 13);
             compare(confirm.font.pixelSize, 13);
             compare(cancel.height, 32);
@@ -278,8 +279,9 @@ Item {
             verify(cancelBounds.x + cancel.background.width < confirmBounds.x);
             content.cancelClear();
             content.beginClear(content.groups[0].sourceKey);
+            compare(confirm.text, "Clear");
             compare(cancel.width, cancel.implicitWidth);
-            verify(cancel.width < confirm.width);
+            compare(confirm.width, confirm.implicitWidth);
         }
         function test_source_disclosure_moves_cards_down_and_up_without_fading_and_reverses() {
             populateSources();

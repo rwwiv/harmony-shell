@@ -1021,7 +1021,7 @@ Scope {
                 PopupDetailCommand {
                     id: confirm
                     objectName: "notificationClearConfirm"
-                    text: view.clearSourceKey ? qsTr("Clear source") : qsTr("Clear all")
+                    text: view.clearSourceKey ? qsTr("Clear") : qsTr("Clear all")
                     tier: "direct"
                     cornerScale: 1
                     label.wrapMode: Text.NoWrap
