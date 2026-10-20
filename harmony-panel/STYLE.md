@@ -954,6 +954,13 @@ and thaw/model reconciliation. One owned zero-delay timer carries the entry
 identity and navigation revision. Later input, a removed entry, unrelated focus,
 confirmation and close/reopen invalidate it; close also stops pending thaw.
 Ordinary model updates retain focus on surviving cards and action controls.
+Pointer presses are observed passively above the list's child controls so a
+button accepting the event cannot leave keyboard modality behind. A press clears
+keyboard feedback and the focused control's native focus reason without moving
+the keyboard navigation anchor or activating it. Keyboard-only dismiss targets
+remain painted through release dispatch, with arrivals held during the press;
+one owned zero-delay timer releases that target afterward and stops on close.
+Keyboard navigation restores keyboard feedback normally. This is local to history.
 
 ## Stable bar envelopes
 

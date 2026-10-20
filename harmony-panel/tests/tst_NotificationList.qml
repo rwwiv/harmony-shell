@@ -1114,6 +1114,76 @@ Item {
             content.close();
             verify(!content.followPointer(confirmPoint));
         }
+        function test_mouse_background_click_clears_native_confirmation_focus_feedback() {
+            populateSources();
+            content.beginClear();
+            const cancel = content.cancelCommand;
+            const confirm = content.confirmCommand;
+            verify(cancel.activeFocus && cancel.visualFocus);
+            const confirmation = findChild(content, "notificationListConfirmation");
+            mouseMove(confirmation, 80, 20);
+            mouseClick(confirmation, 80, 20);
+            verify(!content.keyboardInput);
+            verify(!content.keyboardNavigated);
+            verify(cancel.activeFocus);
+            verify(!cancel.visualFocus);
+            compare(controller.entries.length, 5);
+            keyClick(Qt.Key_Tab);
+            verify(content.keyboardInput);
+            verify(confirm.activeFocus && confirm.visualFocus);
+            mouseMove(confirmation, 80, 20);
+            mouseClick(confirmation, 80, 20);
+            verify(!confirm.visualFocus);
+            compare(controller.entries.length, 5);
+        }
+        function test_mouse_header_click_and_gap_click_end_keyboard_focus_feedback() {
+            populateSources();
+            const group = content.groups[0];
+            content.focusEntry(7);
+            keyClick(Qt.Key_Right);
+            verify(group.toggleControl.activeFocus && group.toggleControl.visualFocus);
+            mouseMove(group, group.width - 4, 12);
+            mouseClick(group, group.width - 4, 12);
+            verify(!content.keyboardInput);
+            verify(!group.toggleControl.visualFocus);
+            keyClick(Qt.Key_Tab);
+            verify(group.clearControl.activeFocus && group.clearControl.visualFocus);
+            mouseMove(group.toggleControl, group.toggleControl.width / 2, group.toggleControl.height / 2);
+            mouseClick(group.toggleControl, group.toggleControl.width / 2, group.toggleControl.height / 2);
+            verify(!content.keyboardInput);
+            verify(!group.toggleControl.visualFocus);
+            verify(!group.expanded);
+            compare(controller.dismissed, []);
+        }
+        function test_mouse_opened_confirmation_does_not_inherit_keyboard_focus_feedback() {
+            populateSources();
+            const clear = content.groups[0].clearControl;
+            mouseMove(clear, clear.width / 2, clear.height / 2);
+            mouseClick(clear, clear.width / 2, clear.height / 2);
+            verify(content.confirming);
+            verify(!content.keyboardInput);
+            verify(content.cancelCommand.activeFocus);
+            verify(!content.cancelCommand.visualFocus);
+            compare(controller.entries.length, 5);
+        }
+        function test_mouse_takeover_keeps_keyboard_dismiss_target_until_release_and_queues_arrival() {
+            populate(3);
+            keyClick(Qt.Key_Down);
+            const card = content.slots[1].card;
+            const dismiss = card.dismissControl;
+            verify(dismiss.visible);
+            mousePress(dismiss, dismiss.width / 2, dismiss.height / 2);
+            verify(!content.keyboardInput);
+            compare(content.pointerPressTarget, dismiss);
+            verify(dismiss.visible);
+            verify(content.frozen);
+            controller.entries = [value(4)].concat(controller.entries);
+            compare(content.slots.length, 3);
+            mouseRelease(dismiss, dismiss.width / 2, dismiss.height / 2);
+            compare(controller.dismissed, [2]);
+            tryVerify(() => content.slots.some(slot => slot.key === 4));
+            tryCompare(content, "pointerPressTarget", null);
+        }
         function test_real_pointer_movement_retargets_entry_without_stationary_takeover() {
             content.focusFollowsPointer = true;
             populate(3);

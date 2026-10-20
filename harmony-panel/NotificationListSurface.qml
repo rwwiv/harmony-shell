@@ -198,11 +198,12 @@ Scope {
         property var focusedKey: null
         property int focusRevision: 0
         property var pendingFocusReturn: null
+        property Item pointerPressTarget: null
         property var now: new Date()
         property bool refreshing: false
         property real entranceAmount: 1
         readonly property real s: sizeBoost
-        readonly property bool frozen: groups.some(group => group.animating || (surfaceActive && group.hovered) || group.pressing) || slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
+        readonly property bool frozen: (inputPress.active && !!pointerPressTarget) || groups.some(group => group.animating || (surfaceActive && group.hovered) || group.pressing) || slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
         readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
         readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         readonly property alias listView: list
@@ -386,6 +387,8 @@ Scope {
         }
         function close() {
             cancelFocusReturn();
+            pointerRelease.stop();
+            pointerPressTarget = null;
             thaw.stop();
             layout.stop();
             shown = false;
@@ -797,12 +800,37 @@ Scope {
         }
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: event => handleKey(event)
-        PointHandler {
-            id: inputPress
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onActiveChanged: if (active) {
-                view.cancelFocusReturn();
-                view.keyboardInput = false;
+        Item {
+            id: pointerInputObserver
+            // Visit this passive observer before a child control accepts the
+            // press. It never accepts the event or changes the clicked target.
+            z: 1
+            x: inputRegion.x
+            y: inputRegion.y
+            width: inputRegion.width
+            height: inputRegion.height
+            PointHandler {
+                id: inputPress
+                target: null
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onActiveChanged: {
+                    if (active) {
+                        pointerRelease.stop();
+                        // Keep a keyboard-only dismiss target painted until the
+                        // release has dispatched, even as keyboard feedback ends.
+                        view.pointerPressTarget = view.pointerTarget(pointerInputObserver.mapToItem(view, point.position.x, point.position.y));
+                        view.cancelFocusReturn();
+                        view.keyboardInput = false;
+                        view.keyboardNavigated = false;
+                        const focused = view.Window.window?.activeFocusItem;
+                        if (focused && view.ownsFocus(view, focused) && "focusReason" in focused)
+                            focused.focusReason = Qt.MouseFocusReason;
+                    } else if (view.shown) {
+                        pointerRelease.start();
+                    } else {
+                        view.pointerPressTarget = null;
+                    }
+                }
             }
         }
         PointerFocus {
@@ -841,6 +869,11 @@ Scope {
             objectName: "notificationListFocusReturn"
             interval: 0
             onTriggered: view.returnEntryFocus()
+        }
+        Timer {
+            id: pointerRelease
+            interval: 0
+            onTriggered: view.pointerPressTarget = null
         }
         NumberAnimation {
             id: entrance
@@ -1084,8 +1117,9 @@ Scope {
         readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || expandControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
         readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
         readonly property bool keyboardDismissedVisible: focusWithin && listOwner?.keyboardInput === true && listOwner?.keyboardNavigated === true
-        readonly property bool dismissedVisible: listOwner?.surfaceActive === true && (hovered || keyboardDismissedVisible)
-        readonly property real dismissAmount: !listOwner?.surfaceActive ? 0 : keyboardDismissedVisible ? 1 : pointerMotion.hoverAmount
+        readonly property bool dismissPressed: listOwner?.pointerPressTarget === dismissControl
+        readonly property bool dismissedVisible: listOwner?.surfaceActive === true && (hovered || keyboardDismissedVisible || dismissPressed)
+        readonly property real dismissAmount: !listOwner?.surfaceActive ? 0 : keyboardDismissedVisible || dismissPressed ? 1 : pointerMotion.hoverAmount
         readonly property string timeLabel: Rules.receivedTime(new Date(entry.received), listOwner?.now || new Date())
         readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
         sizeBoost: listOwner?.s || 1

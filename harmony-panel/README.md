@@ -1881,6 +1881,9 @@ its width and input region no longer reserve a full notification row.
 Startup focus keeps the first timestamp visible. Dismiss controls replace times
 only on hover or explicit keyboard navigation, and inactive windows clear that
 feedback rather than retaining screenshot-tool hover artifacts.
+Mouse presses clear keyboard-mode and native button focus feedback. Background
+clicks preserve the keyboard navigation position without activating it; subsequent
+keyboard navigation restores keyboard feedback.
 Entries are one roving keyboard stop, with
 non-wrapping arrows, Home/End, page navigation, repeat-safe dismissal and
 Menu/Shift+F10. Tab cycles through that entry, its shown commands and Clear all.
