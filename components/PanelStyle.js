@@ -51,10 +51,8 @@ var notificationExitDuration = 200; // m.newsExit, timeout/dismiss right-edge sl
 var notificationExtraInset = 12; // Separate news from ordinary window edges.
 // History's wallpaper backing is independent of live notification material.
 var notificationHistoryTopOffset = 16;
-var notificationHistoryFadeTop = 28;
-var notificationHistoryFadeLeft = 80;
-var notificationHistoryFadeBottom = 48;
-var notificationHistoryBackdropOpacity = 0.43;
+var notificationHistoryBackdropInset = 24;
+var notificationHistoryBackdropOpacity = 0.8;
 var contentMotionDuration = 120; // m.content
 var popupMotionOffset = 4; // m.travel, paint only
 var disclosureMotionDuration = 180; // m.disclosure

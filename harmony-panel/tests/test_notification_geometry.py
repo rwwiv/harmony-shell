@@ -147,7 +147,7 @@ TestCase {
         compare(backing.x + backing.width, host.width);
         compare(backing.y, fixturePopup.reservedHeight);
         compare(backing.height, host.height - backing.y);
-        compare(backing.x, history.x - Style.notificationHistoryFadeLeft);
+        compare(backing.x, history.x - Style.notificationHistoryBackdropInset);
         compare(history.y, stack.y + Style.notificationHistoryTopOffset);
         fixtureServices.settings.snapshot.appearance.notificationHistoryBackdrop = false;
         fixtureServices.settings.snapshot = Object.assign({}, fixtureServices.settings.snapshot);

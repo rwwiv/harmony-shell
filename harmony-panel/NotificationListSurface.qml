@@ -109,7 +109,7 @@ Scope {
             objectName: "notificationHistoryBackdrop"
             x: host.width - width
             y: host.panel ? host.panel.popup.reservedHeight : 0
-            width: Math.max(0, host.width - content.x + Style.notificationHistoryFadeLeft)
+            width: Math.max(0, host.width - content.x + Style.notificationHistoryBackdropInset)
             height: Math.max(0, host.height - y)
             z: -1
             visible: host.visible && content.backdropEnabled && content.slots.some(slot => slot.card)

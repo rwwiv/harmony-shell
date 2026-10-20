@@ -1873,10 +1873,10 @@ controls remain available. Rear tiers paint only their exposed tips, using the
 card's translucency with progressively darker tint and stronger outlines. Covered
 backing never accumulates beneath the front card.
 
-Nonempty history has a full-height wallpaper backing, flush to the right edge,
-with 80px left, 28px top and 48px bottom fades and rounded left fade contours.
-The list sits 16px lower inside this backing. Its tint is 43% opaque; wallpaper
-blur comes from the existing compositor rule, not a captured wallpaper image.
+Nonempty history has a full-height, square-edged backing, flush to the right edge
+with 24px of padding left of the cards and no edge fade. The list sits 16px lower
+inside this backing. Its tint is 80% opaque; background blur comes from the
+existing compositor rule, not a captured wallpaper image.
 Floating source labels, carets and Clear commands reuse the bar's dark foreground
 shadow. Set `appearance.notificationHistoryBackdrop` to `false` to remove the
 backing, extra top offset and floating shadows. Input bounds are unchanged, and

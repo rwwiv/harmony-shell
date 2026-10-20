@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import ".." as Panel
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: tests
@@ -19,41 +20,24 @@ TestCase {
         Panel.NotificationHistoryBackdrop {
             width: 320
             height: 280
-            fadeLeft: 80
-            fadeTop: 28
-            fadeBottom: 48
-            tint: Qt.rgba(0.1, 0.1, 0.1, 0.43)
+            tint: Qt.rgba(0.1, 0.1, 0.1, Style.notificationHistoryBackdropOpacity)
         }
     }
     function imageFor(backdrop) {
-        tryCompare(backdrop, "available", true);
-        backdrop.requestPaint();
         verify(waitForRendering(backdrop));
         return grabImage(backdrop);
     }
     function alpha(image, backdrop, x, y) {
-        // The test window is opaque. Infer coverage from the known tint over
-        // white rather than asserting on its always-opaque framebuffer alpha.
+        // Infer coverage over white, not the opaque test framebuffer's alpha.
         return (1 - image.red(Math.floor(x * image.width / backdrop.width), Math.floor(y * image.height / backdrop.height)) / 255) / (1 - backdrop.tint.r);
     }
-    function test_three_edges_fade_but_right_edge_keeps_full_tint() {
+    function test_edges_and_corners_keep_uniform_tint_without_fade_or_rounding() {
         const backdrop = createTemporaryObject(factory, tests);
         const image = imageFor(backdrop);
-        fuzzyCompare(alpha(image, backdrop, 319, 140), 0.43, 0.02);
-        verify(alpha(image, backdrop, 1, 140) < 0.03);
-        verify(alpha(image, backdrop, 200, 1) < 0.04);
-        verify(alpha(image, backdrop, 200, 279) < 0.03);
-        verify(alpha(image, backdrop, 20, 140) < alpha(image, backdrop, 60, 140));
-    }
-    function test_left_corners_have_rounded_contours_not_crossed_linear_fades() {
-        const backdrop = createTemporaryObject(factory, tests);
-        const image = imageFor(backdrop);
-        verify(alpha(image, backdrop, 20, 7) < 0.01);
-        verify(alpha(image, backdrop, 20, 268) < 0.01);
-        verify(alpha(image, backdrop, 81, 7) > 0.07);
-        verify(alpha(image, backdrop, 20, 29) > 0.07);
-        verify(alpha(image, backdrop, 81, 268) > 0.07);
-        verify(alpha(image, backdrop, 20, 230) > 0.07);
+        compare(backdrop.radius, 0);
+        fuzzyCompare(backdrop.tint.a, Style.notificationHistoryBackdropOpacity, 0.001);
+        for (const point of [[0, 0], [319, 0], [0, 279], [319, 279], [0, 140], [160, 0], [319, 140], [160, 279], [160, 140]])
+            fuzzyCompare(alpha(image, backdrop, point[0], point[1]), 0.8, 0.02);
     }
     function test_small_geometry_keeps_tint_and_never_becomes_interactive() {
         const backdrop = createTemporaryObject(factory, tests, {
@@ -61,15 +45,15 @@ TestCase {
             height: 30
         });
         const image = imageFor(backdrop);
-        verify(alpha(image, backdrop, 39, 15) > 0.3);
+        fuzzyCompare(alpha(image, backdrop, 39, 15), 0.8, 0.02);
         verify(!backdrop.enabled);
         verify(!backdrop.activeFocusOnTab);
     }
-    function test_palette_change_repaints_cached_tint() {
+    function test_palette_change_updates_tint() {
         const backdrop = createTemporaryObject(factory, tests);
         imageFor(backdrop);
-        backdrop.tint = Qt.rgba(0.1, 0.1, 0.1, 0.2);
+        backdrop.tint = Qt.rgba(0.1, 0.1, 0.1, 0.6);
         const image = imageFor(backdrop);
-        fuzzyCompare(alpha(image, backdrop, 319, 140), 0.2, 0.02);
+        fuzzyCompare(alpha(image, backdrop, 319, 140), 0.6, 0.02);
     }
 }

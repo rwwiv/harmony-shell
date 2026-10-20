@@ -1568,10 +1568,10 @@ invent guarantees the API does not give.
   animation opt-out snaps. The list also adds received times, the red missed mark
   and one content-sized, right-aligned
   floating Clear all command below the entries, without a full-width footer pill.
-  Nonempty history has a slightly darkened, compositor-blurred backing across the
-  full column height, flush right, fading left (80px), top (28px) and bottom
-  (48px). The left fade contours round into the top and bottom fades. History
-  starts 16px lower; floating headings, carets and Clear commands use the bar's
+  Nonempty history has an 80%-opaque, compositor-blurred backing across the
+  full column height, flush right, with 24px padding left of the cards. Its edges
+  are square and unfaded; cards retain their own rounded anatomy. History starts
+  16px lower; floating headings, carets and Clear commands use the bar's
   dark foreground shadow. `appearance.notificationHistoryBackdrop: false`
   restores the previous spacing and removes backing/shadows without changing
   input bounds. Blur appearance remains owner-unverified.

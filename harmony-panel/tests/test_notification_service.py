@@ -107,6 +107,7 @@ Scope {{
             const context = service.shellContext;
             return JSON.stringify({{
                 ready: state.ready, unseen: state.unseen, historyShown: service.notificationList?.shown === true,
+                pointerFocus: service.settings.snapshot.interaction.focusFollowsPointer,
                 dnd: {{shown: service.dndState.shown, loaded: service.dndState.loaded}},
                 drawnIDs: state.drawnIds,
                 nativeentries: state.entries.map(entry => ({{key: entry.key, summary: entry.summary,
@@ -273,6 +274,20 @@ Scope {
             if path.exists():
                 logs.append(path.read_text())
         return "\n".join(logs)
+
+    def test_service_reads_and_live_reloads_pointer_focus_setting(self):
+        settings = self.root / "config/harmony-panel/settings.json"
+        settings.parent.mkdir(exist_ok=True)
+        settings.write_text("{}")
+        initial = self.start_service()
+        self.assertFalse(initial["pointerFocus"])
+        pid = self.service_process.pid
+        for enabled in (True, False, True):
+            settings.write_text(json.dumps({"interaction": {"focusFollowsPointer": enabled}}))
+            snapshot = self.wait_fixture(self.service_dir, lambda value: value["pointerFocus"] is enabled,
+                                         process=self.service_process)
+            self.assertTrue(snapshot["ready"])
+            self.assertEqual(self.service_process.pid, pid)
 
     def test_service_owns_native_bus_and_panel_only_adapts_status(self):
         self.start_service()
