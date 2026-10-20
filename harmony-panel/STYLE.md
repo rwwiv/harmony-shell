@@ -934,7 +934,10 @@ Clear all is a content-sized, right-aligned floating Quiet command with unbooste
 13px text, 16px horizontal/4px vertical padding and the compact 32px minimum
 target (not display-boosted), without a full-width stadium backing. Hover/press
 fills its whole pill inside the unchanged fine border. The confirmation and empty
-state use the card component with bell artwork. Confirmation uses compact Quiet
+state use the card component with bell artwork. The empty pill fits its artwork,
+label and normal card insets, centres in the history column, and caps at the
+available width. Its input bounds follow that compact pill, not the empty column.
+Confirmation uses compact Quiet
 Cancel and Direct Clear commands (32px targets, 28px pill paint, 13px text), each
 sized to its own label rather than equalized across tiers, with feedback contained
 inside its target. The row follows the actual question/body

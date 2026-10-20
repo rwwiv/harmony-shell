@@ -864,9 +864,9 @@ Scope {
         }
         Item {
             id: inputRegion
-            x: -view.frameClearance
+            x: (empty.visible ? empty.x : 0) - view.frameClearance
             y: -view.frameClearance
-            width: view.width + 2 * view.frameClearance
+            width: (empty.visible ? empty.width : view.width) + 2 * view.frameClearance
             height: (view.confirming ? Math.max(view.keptHeight, confirmation.height) : view.normalHeight) + 2 * view.frameClearance
             MouseArea {
                 anchors.fill: parent
@@ -958,9 +958,16 @@ Scope {
             }
             onClicked: view.beginClear()
         }
+        TextMetrics {
+            id: emptyTitleMetrics
+            font: empty.messageFont
+            text: empty.summary
+        }
         NotificationCard {
             id: empty
             objectName: "notificationListEmpty"
+            x: (view.width - width) / 2
+            width: Math.min(view.width, Math.ceil(readingLeft + emptyTitleMetrics.advanceWidth + readingRight))
             visible: !view.confirming && !view.slots.some(slot => slot.card)
             sizeBoost: view.s
             frameDevicePixelRatio: view.frameDevicePixelRatio

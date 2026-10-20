@@ -650,6 +650,28 @@ Item {
             compare(title.lineCount, 1);
             fuzzyCompare(artwork.y + artwork.height / 2, title.y + title.height / 2, 0.01);
         }
+        function test_empty_state_is_content_sized_centred_and_has_matching_input_bounds_data() {
+            return [{tag: "native", scale: 1}, {tag: "boosted", scale: 1.2247}];
+        }
+        function test_empty_state_is_content_sized_centred_and_has_matching_input_bounds(data) {
+            content.sizeBoost = data.scale;
+            content.frameDevicePixelRatio = 4 / 3;
+            populate(0);
+            const empty = findChild(content, "notificationListEmpty");
+            const title = findChild(empty, "notificationSummary");
+            verify(waitForPolish(empty));
+            verify(empty.width < content.width * 0.8);
+            fuzzyCompare(empty.x + empty.width / 2, content.width / 2, 0.01);
+            fuzzyCompare(empty.width, Math.ceil(empty.readingLeft + title.implicitWidth + empty.readingRight), 0.01);
+            compare(content.inputRegion.x, empty.x - content.frameClearance);
+            compare(content.inputRegion.width, empty.width + 2 * content.frameClearance);
+            content.width = 160;
+            compare(empty.width, 160);
+            compare(empty.x, 0);
+            populate(1);
+            compare(content.inputRegion.x, -content.frameClearance);
+            compare(content.inputRegion.width, content.width + 2 * content.frameClearance);
+        }
         function test_clear_all_is_a_compact_floating_hover_pill_data() {
             return [
                 {

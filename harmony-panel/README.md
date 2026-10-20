@@ -1876,6 +1876,8 @@ The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed
 marks and fresh-key action resolution. Snapshots have no actions or progress;
 missing file previews are omitted.
+When empty, a content-sized bell/text pill is centred in the history column;
+its width and input region no longer reserve a full notification row.
 Startup focus keeps the first timestamp visible. Dismiss controls replace times
 only on hover or explicit keyboard navigation, and inactive windows clear that
 feedback rather than retaining screenshot-tool hover artifacts.
