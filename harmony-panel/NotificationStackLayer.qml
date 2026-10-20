@@ -35,6 +35,9 @@ Canvas {
         ctx.roundedRect(inset, inset, Math.max(0, width - 2 * inset), Math.max(0, height - 2 * inset), r, r);
         ctx.fillStyle = color;
         ctx.fill();
+        // Replace the fill at the edge instead of compositing a second alpha
+        // over it. Border opacity belongs to osdEdge, not the tier's tint.
+        ctx.globalCompositeOperation = "copy";
         ctx.strokeStyle = edge;
         ctx.lineWidth = Style.osdBorderWidth;
         ctx.stroke();

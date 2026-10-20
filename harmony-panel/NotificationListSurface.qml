@@ -213,8 +213,10 @@ Scope {
         readonly property alias cancelCommand: cancel
         readonly property alias confirmCommand: confirm
         readonly property alias inputRegion: inputRegion
-        readonly property real entriesHeight: groupSources ? groups.reduce((sum, group) => sum + group.height + 16 * s, -16 * s) : slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
-        readonly property real normalHeight: slots.length ? list.height + 8 * s + clearTrigger.height : empty.height
+        readonly property real groupSpacing: Style.popupTaskSpacing * s
+        readonly property real footerSpacing: (groupSources ? 2 * Style.spaceGroup : Style.spaceRelated) * s
+        readonly property real entriesHeight: groupSources ? Math.max(0, groups.reduce((sum, group) => sum + group.height + groupSpacing, -groupSpacing)) : slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
+        readonly property real normalHeight: slots.length ? list.height + footerSpacing + clearTrigger.height : empty.height
         signal closeRequested
         width: 300 * s
         visible: shown
@@ -278,19 +280,18 @@ Scope {
                     const slot = group.slots[index];
                     const position = localY * group.reveal;
                     const covered = Math.max(0, coveredBottom - position);
-                    slot.y = y + group.headerHeight + position;
+                    slot.y = y + group.contentTop + position;
                     if (slot.card && slot.cardClip) {
                         // Translucent material must not expose covered text.
                         // Move the whole card, clipping only what remains below
                         // the preceding card rather than fading its contents.
-                        const heading = index === 0 ? group.headerHeight : 0;
-                        slot.cardClip.y = group.headerHeight + position + covered - heading;
+                        slot.cardClip.y = position + covered;
                         slot.cardClip.width = group.body.width;
-                        slot.cardClip.height = Math.max(0, slot.height - covered) + heading + 2 * frameClearance;
+                        slot.cardClip.height = Math.max(0, slot.height - covered) + 2 * frameClearance;
                         slot.cardClip.z = group.slots.length - index;
                         slot.cardClip.visible = covered < slot.height && (index === 0 || group.expanded || group.animating);
                         slot.card.x = frameClearance;
-                        slot.card.y = frameClearance + heading - covered;
+                        slot.card.y = frameClearance - covered;
                         slot.card.listY = slot.y;
                         slot.card.visible = index === 0 || group.expanded || group.animating;
                         slot.card.enabled = index === 0 || (group.expanded && !group.animating);
@@ -298,9 +299,9 @@ Scope {
                     coveredBottom = Math.max(coveredBottom, position + slot.height);
                     localY += slot.height + 8 * s;
                 }
-                y += group.height + 16 * s;
+                y += group.height + groupSpacing;
             }
-            const maximum = list.originY + Math.max(0, y - 16 * s - list.height);
+            const maximum = list.originY + Math.max(0, y - groupSpacing - list.height);
             list.contentY = Math.max(list.originY, Math.min(list.contentY, maximum));
         }
         function reconcileGroups(next, preserveOrder) {
@@ -370,7 +371,7 @@ Scope {
                 focusedKey = group.slots[0]?.key ?? null;
             group.setExpanded(target);
             arrangeGroups();
-            group.toggleControl.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.MouseFocusReason);
+            focusEntry(group.slots[0]?.key ?? null, keyboardInput);
             controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
         }
 
@@ -715,7 +716,7 @@ Scope {
         }
         function tab(backwards) {
             const group = slots.find(slot => slot.key === focusedKey)?.group;
-            const stops = (group ? [group.toggleControl, group.clearControl] : []).concat([focusedCard || empty], commands(), slots.some(slot => slot.card) ? [clearTrigger] : []);
+            const stops = [focusedCard || empty].concat(commands(), group ? [group.toggleControl, group.clearControl] : [], slots.some(slot => slot.card) ? [clearTrigger] : []).filter(item => item.visible && item.enabled);
             const index = stops.findIndex(item => item.activeFocus);
             stops[(index + (backwards ? -1 : 1) + stops.length) % stops.length].forceActiveFocus(Qt.TabFocusReason);
         }
@@ -925,14 +926,14 @@ Scope {
                 x: view.frameClearance
                 y: view.frameClearance
                 model: view.groupSources ? view.groups : view.slots
-                spacing: (view.groupSources ? 16 : 8) * view.s
+                spacing: view.groupSources ? view.groupSpacing : Style.spaceRelated * view.s
                 delegate: Item {
                     required property var modelData
                     width: list.width
                     height: modelData.height
                 }
                 width: view.width
-                height: Math.max(0, Math.min(view.entriesHeight, view.height - clearTrigger.height - 8 * view.s))
+                height: Math.max(0, Math.min(view.entriesHeight, view.height - clearTrigger.height - view.footerSpacing))
                 contentHeight: Math.max(0, view.entriesHeight)
                 clip: false
                 boundsBehavior: Flickable.StopAtBounds
@@ -965,7 +966,7 @@ Scope {
             id: clearTrigger
             objectName: "notificationClearTrigger"
             x: view.width - width
-            y: list.height + 8 * view.s
+            y: list.height + view.footerSpacing
             width: Math.min(view.width, Math.ceil(implicitWidth))
             visible: !view.confirming && view.slots.some(slot => slot.card)
             opacity: view.entranceAmount * replacement.amount
@@ -1081,12 +1082,25 @@ Scope {
                 width: view.width
                 sizeBoost: view.s
                 frameClearance: view.frameClearance
+                popupHost: view.popupHost
                 animationsEnabled: view.animationsEnabled
                 headingOpacity: entering ? view.entranceAmount : 1
                 onToggled: view.toggleSource(sourceKey)
                 onClearRequested: view.beginClear(sourceKey)
-                onFocused: if (slots.length)
-                    view.focusedKey = slots[0].key
+                onFocused: control => {
+                    if (slots.length)
+                        view.focusedKey = slots[0].key;
+                    if (view.keyboardInput) {
+                        view.scroll.stop();
+                        const top = control.mapToItem(view.listView.contentItem, 0, 0).y;
+                        const inset = view.edgeFade.revealInset;
+                        const start = view.listView.contentY;
+                        if (top < start + inset)
+                            view.listView.contentY = Math.max(view.listView.originY, top - inset);
+                        else if (top + control.height > start + view.listView.height - inset)
+                            view.listView.contentY = Math.min(view.scroll.maximumY, top + control.height - view.listView.height + inset);
+                    }
+                }
                 onGeometryChanged: view.arrangeGroups()
                 onAnimatingChanged: {
                     view.arrangeGroups();
@@ -1114,14 +1128,14 @@ Scope {
         property bool menuFromEntry: false
         property real listY: y
         readonly property var sourceGroup: listOwner?.slots.find(slot => slot.key === entry.key)?.group || null
-        frameTopExtension: sourceGroup?.slots[0]?.card === card ? sourceGroup.headerHeight : 0
         readonly property bool selected: listOwner?.focusedKey === entry.key
         readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || expandControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
         readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
         readonly property bool keyboardDismissedVisible: focusWithin && listOwner?.keyboardInput === true && listOwner?.keyboardNavigated === true
         readonly property bool dismissPressed: listOwner?.pointerPressTarget === dismissControl
-        readonly property bool dismissedVisible: listOwner?.surfaceActive === true && (hovered || keyboardDismissedVisible || dismissPressed)
-        readonly property real dismissAmount: !listOwner?.surfaceActive ? 0 : keyboardDismissedVisible || dismissPressed ? 1 : pointerMotion.hoverAmount
+        readonly property bool stackDismissSuppressed: !!sourceGroup && sourceGroup.hasStack && (!sourceGroup.expanded || sourceGroup.animating) && sourceGroup.slots[0]?.card === card
+        readonly property bool dismissedVisible: !stackDismissSuppressed && listOwner?.surfaceActive === true && (hovered || keyboardDismissedVisible || dismissPressed)
+        readonly property real dismissAmount: stackDismissSuppressed || !listOwner?.surfaceActive ? 0 : keyboardDismissedVisible || dismissPressed ? 1 : pointerMotion.hoverAmount
         readonly property string timeLabel: Rules.receivedTime(new Date(entry.received), listOwner?.now || new Date())
         readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
         sizeBoost: listOwner?.s || 1
@@ -1169,11 +1183,13 @@ Scope {
             property: "opacity"
             value: card.dismissAmount
         }
+        Binding {
+            target: card.dismissControl
+            property: "enabled"
+            value: card.interactive && !card.stackDismissSuppressed
+        }
         PopupFocusRing {
-            parent: card
-            x: card.paintedItem.x - extent
-            y: card.frameOffset.y - card.frameTopExtension - extent
-            height: card.height + card.frameTopExtension + 2 * extent
+            parent: card.paintedItem
             targetRadius: 22 * card.sizeBoost
             inset: true
             active: card.keyboardFocused

@@ -1555,10 +1555,9 @@ invent guarantees the API does not give.
   popups cover the list without closing it or resetting its scroll/focus state.
   It draws each item with the
   members' own component and material, adds no overall title or header, and groups
-  notifications by source under compact disclosure/count headings with a scoped
-  Clear command. Sources sort by their newest entry, newest first within each.
-  Collapsed sources show the newest card above visible stacked outlines. Header
-  hover hugs the source label/count; clicking the card or exposed stack expands
+  notifications by source. Sources sort by their newest entry, newest first
+  within each. Collapsed sources show the newest card above visible stacked
+  outlines. Clicking the card or exposed stack expands
   it without invoking a default action. Explicit card commands remain independent.
   Expanding drops
   older cards down from beneath it; collapsing brings them back underneath, at

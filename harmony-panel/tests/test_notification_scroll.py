@@ -62,7 +62,7 @@ Window {
     readonly property bool momentum: content.scroll.momentumActive
     property real startOffset: 0
     readonly property var wheelCard: content.visibleSlots().find(slot => slot.y >= content.listView.contentY)?.card || null
-    readonly property point sourcePoint: content.groups.length ? content.groups[0].toggleControl.mapToItem(window.contentItem, 20, 12) : Qt.point(0, 0)
+    readonly property point sourcePoint: content.groups.length ? content.groups[0].clearControl.mapToItem(window.contentItem, 16, 16) : Qt.point(0, 0)
     readonly property point headerPoint: wheelCard ? wheelCard.mapToItem(window.contentItem, 80, 20) : Qt.point(0, 0)
     readonly property point bodyPoint: wheelCard ? wheelCard.bodyViewport.mapToItem(window.contentItem, 15, 10) : Qt.point(0, 0)
     readonly property point caretPoint: wheelCard ? wheelCard.expandControl.mapToItem(window.contentItem, 12, 12) : Qt.point(0, 0)
@@ -125,7 +125,7 @@ Window {
                 QTest.qWait(320)
                 self.assertEqual(self.window.property("offset"), 240)
 
-    def test_grouped_history_wheel_scrolls_over_source_header_cards_and_stack_gap(self):
+    def test_grouped_history_wheel_scrolls_over_stack_clear_cards_and_stack_gap(self):
         QMetaObject.invokeMethod(self.window, "enableGroups")
         QTest.qWait(30)
         for name in ("sourcePoint", "headerPoint", "bodyPoint", "gapPoint"):

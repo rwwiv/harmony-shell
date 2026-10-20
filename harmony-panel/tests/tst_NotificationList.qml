@@ -219,33 +219,38 @@ Item {
             content.confirmCommand.clicked();
             compare(controller.entries.length, 0);
         }
-        function test_source_header_hover_is_content_sized_and_stack_layers_are_visible() {
+        function test_collapsed_stack_has_corner_clear_without_heading_or_individual_dismiss() {
             populateSources();
             const group = content.groups[0];
             const toggle = group.toggleControl;
-            verify(toggle.width < group.width / 2);
-            compare(toggle.width, toggle.implicitWidth);
-            const chevron = findChild(toggle, "notificationSourceChevron");
-            verify(chevron);
-            compare(chevron.x, 8);
-            compare(toggle.x + chevron.x, 12 * content.s);
-            compare(toggle.x + toggle.leftPadding, 12 * content.s + 18);
-            verify(toggle.background.x >= 0);
-            verify(toggle.background.width <= toggle.width);
+            const clear = group.clearControl;
+            const card = group.slots[0].card;
+            compare(findChild(group, "notificationSourceHeading"), null);
+            verify(!toggle.visible);
+            verify(clear.visible && clear.enabled);
+            compare(clear.x + clear.width, group.width);
+            compare(clear.y, 0);
+            compare(clear.background.width, 28);
+            compare(clear.background.height, 28);
+            compare(clear.background.radius, 14);
+            compare(card.mapToItem(group, 0, 0).y, group.contentTop);
+            verify(clear.y < group.contentTop && clear.y + clear.height > group.contentTop);
+            mouseMove(card, card.width - 24, 22);
+            verify(!card.dismissControl.visible && !card.dismissControl.enabled);
+            compare(findChild(card, "notificationReceivedTime").opacity, 1);
             compare(group.stackDepth, 20 * content.s);
             const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
             compare(layers.length, 2);
-            verify(layers.every(layer => layer.edge.a >= 0.2));
-            const front = findChild(group.slots[0].card, "notificationFrame");
+            const front = findChild(card, "notificationFrame");
+            verify(layers.every(layer => Qt.colorEqual(layer.edge, front.border.color)));
             verify(layers.every(layer => Math.abs(layer.color.a - front.color.a) < 0.01));
             verify(layers[1].color.r < layers[0].color.r && layers[0].color.r < front.color.r);
-            verify(layers.every(layer => layer.y < group.headerHeight + group.firstHeight));
+            verify(layers.every(layer => layer.y < group.contentBottom));
             compare(layers[0].covers.length, 1);
             compare(layers[1].covers.length, 2);
             compare(Math.abs(layers[1].y - layers[0].y), 10 * content.s);
             group.sourceName = "A very long application name that must not cover the Clear command";
-            verify(toggle.x + toggle.width + 8 * content.s <= group.clearControl.x);
-            verify(toggle.width < toggle.implicitWidth);
+            verify(clear.Accessible.name.includes(group.sourceName));
         }
         function test_collapsed_backing_never_increases_front_card_opacity() {
             populateSources();
@@ -262,27 +267,75 @@ Item {
             fuzzyCompare(actual.g, expected.g, 0.01);
             fuzzyCompare(actual.b, expected.b, 0.01);
         }
-        function test_source_heading_shares_one_frame_and_follows_newest_swipe() {
+        function test_single_source_notification_has_no_group_chrome_padding_or_disclosure() {
+            content.groupSources = true;
+            controller.entries = [Object.assign(value(1), {
+                    appName: "Mail",
+                    desktopEntry: "org.mail"
+                })];
+            content.open(false);
+            content.frameSubmitted(true);
+            const group = content.groups[0];
+            const card = group.slots[0].card;
+            verify(!group.hasStack);
+            compare(group.contentTop, 0);
+            compare(group.footerHeight, 0);
+            compare(group.stackDepth, 0);
+            compare(group.height, card.height);
+            compare(card.mapToItem(group, 0, 0).y, 0);
+            verify(!group.toggleControl.visible && !group.clearControl.visible);
+            verify(!card.disclosureOnClick);
+            verify(card.dismissControl.enabled);
+            mouseMove(card, card.width - 24, 22);
+            tryVerify(() => card.dismissControl.visible);
+        }
+        function test_expanded_group_clear_keeps_confirmation_scoped_and_cancel_returns_to_x() {
+            populateSources();
+            const group = content.groups[0];
+            content.toggleSource(group.sourceKey);
+            const clear = group.clearControl;
+            mouseMove(clear, clear.width / 2, clear.height / 2);
+            mouseClick(clear, clear.width / 2, clear.height / 2);
+            verify(content.confirming);
+            compare(content.clearSourceKey, group.sourceKey);
+            compare(content.clearEntries.map(entry => entry.key), [7, 5, 4]);
+            verify(group.expanded);
+            compare(controller.dismissed, []);
+            content.cancelClear();
+            verify(group.expanded && clear.activeFocus);
+            verify(!clear.visualFocus);
+        }
+        function test_expanded_group_footer_orders_collapse_then_clear_with_scoped_spacing() {
             populateSources();
             const group = content.groups[0];
             const first = group.slots[0].card;
             const older = group.slots[1].card;
             const frame = findChild(first, "notificationFrame");
-            const heading = findChild(group, "notificationSourceHeading");
-            compare(first.frameTopExtension, group.headerHeight);
-            compare(frame.height, first.height + group.headerHeight);
-            compare(frame.mapToItem(group, 0, 0).y, first.frameOffset.y);
-            compare(older.frameTopExtension, 0);
-            first.swipeOffset = 40;
-            compare(heading.x, first.paintedItem.x);
-            first.swipeOffset = 0;
+            compare(frame.height, first.height);
+            const top = first.mapToItem(group, 0, 0).y;
             content.toggleSource(group.sourceKey);
-            compare(first.frameTopExtension, group.headerHeight);
-            compare(older.frameTopExtension, 0);
+            compare(first.mapToItem(group, 0, 0).y, top);
+            const collapse = group.toggleControl;
+            const clear = group.clearControl;
+            verify(collapse.visible && clear.visible);
+            compare(collapse.text, "Collapse");
+            verify(findChild(collapse, "notificationSourceChevron"));
+            compare(clear.x - collapse.x - collapse.width, 4);
+            compare(clear.y, collapse.y);
+            compare(collapse.y - group.contentBottom, 8 * content.s);
+            compare(group.height, collapse.y + collapse.height);
+            compare(content.groups[1].y - group.y - group.height, 24 * content.s);
+            compare(content.footerCommand.y - content.listView.height, 32 * content.s);
+            compare(findChild(older, "notificationFrame").height, older.height);
+            mouseMove(first, first.width - 24, 22);
+            tryVerify(() => first.dismissControl.visible && first.dismissControl.enabled);
+            collapse.clicked();
+            verify(!group.expanded && !collapse.visible && first.activeFocus);
+            verify(!first.dismissControl.visible && !first.dismissControl.enabled);
             content.groupSources = false;
-            verify(content.slots.every(slot => slot.card.frameTopExtension === 0));
+            compare(content.footerCommand.y - content.listView.height, 8 * content.s);
         }
-        function test_attached_heading_join_and_rear_corners_have_no_gap_or_double_fill() {
+        function test_rear_corners_have_no_gap_or_double_fill() {
             populateSources();
             const group = content.groups[0];
             const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
@@ -290,22 +343,22 @@ Item {
             const samples = [
                 {
                     x: 200,
-                    y: group.headerHeight + 1,
+                    y: group.contentTop + 5,
                     color: front.color
                 },
                 {
                     x: 10,
-                    y: group.headerHeight + group.firstHeight - 3,
+                    y: group.contentTop + group.firstHeight - 3,
                     color: layers[0].color
                 },
                 {
                     x: 150,
-                    y: group.headerHeight + group.firstHeight + 4,
+                    y: group.contentTop + group.firstHeight + 4,
                     color: layers[0].color
                 },
                 {
                     x: 150,
-                    y: group.headerHeight + group.firstHeight + 14,
+                    y: group.contentTop + group.firstHeight + 14,
                     color: layers[1].color
                 }
             ];
@@ -343,7 +396,29 @@ Item {
             content.toggleSource(group.sourceKey);
             mouseMove(card.dismissControl, 12, 12);
             mouseClick(card.dismissControl, 12, 12);
+            compare(controller.dismissed, []);
+            verify(group.expanded);
+            mouseMove(card.dismissControl, 12, 12);
+            mouseClick(card.dismissControl, 12, 12);
             compare(controller.dismissed, [7]);
+        }
+        function test_rear_tier_border_pixels_keep_front_border_opacity() {
+            populateSources();
+            const group = content.groups[0];
+            const layer = group.children.find(child => child.objectName === "notificationSourceLayer");
+            const front = findChild(group.slots[0].card, "notificationFrame");
+            const reference = createTemporaryQmlObject('import QtQuick; Rectangle { x: 600; y: 40; width: 80; height: 44; radius: 22; border.width: 1 }', fixture);
+            reference.color = layer.color;
+            reference.border.color = front.border.color;
+            verify(waitForRendering(fixture));
+            const image = grabImage(fixture);
+            const scale = image.width / fixture.width;
+            const point = layer.mapToItem(fixture, layer.width / 2, layer.height - 1);
+            const actual = image.pixel(Math.floor(point.x * scale), Math.floor(point.y * scale));
+            const expected = image.pixel(Math.floor((reference.x + reference.width / 2) * scale), Math.floor((reference.y + reference.height - 1) * scale));
+            fuzzyCompare(actual.r, expected.r, 0.01);
+            fuzzyCompare(actual.g, expected.g, 0.01);
+            fuzzyCompare(actual.b, expected.b, 0.01);
         }
         function test_collapsed_source_default_action_waits_for_expansion_but_action_button_does_not() {
             content.groupSources = true;
@@ -437,7 +512,7 @@ Item {
             verify(position > group.slots[0].y && position < group.slots[0].y + group.slots[0].height + 8 * content.s);
             verify(group.slots[1].cardClip.clip);
             verify(group.slots[1].cardClip.y >= group.slots[0].height);
-            fuzzyCompare(card.mapToItem(group.body, 0, 0).y, card.listY - group.y, 0.001);
+            fuzzyCompare(card.mapToItem(group.body, 0, 0).y, card.listY - group.y - group.contentTop, 0.001);
             verify(!card.enabled);
             compare(card.opacity, 1);
             verify(following.y > resting);
@@ -467,6 +542,8 @@ Item {
             content.focusEntry(7);
             keyClick(Qt.Key_Right);
             verify(content.groups[0].expanded);
+            keyClick(Qt.Key_Tab);
+            verify(content.groups[0].toggleControl.activeFocus);
             keyClick(Qt.Key_Tab);
             verify(content.groups[0].clearControl.activeFocus);
             content.focusEntry(5);
@@ -1310,14 +1387,15 @@ Item {
             verify(!confirm.visualFocus);
             compare(controller.entries.length, 5);
         }
-        function test_mouse_header_click_and_gap_click_end_keyboard_focus_feedback() {
+        function test_mouse_group_footer_click_and_gap_click_end_keyboard_focus_feedback() {
             populateSources();
             const group = content.groups[0];
             content.focusEntry(7);
             keyClick(Qt.Key_Right);
+            keyClick(Qt.Key_Tab);
             verify(group.toggleControl.activeFocus && group.toggleControl.visualFocus);
-            mouseMove(group, group.width - 4, 12);
-            mouseClick(group, group.width - 4, 12);
+            mouseMove(group, 4, group.contentBottom + 4);
+            mouseClick(group, 4, group.contentBottom + 4);
             verify(!content.keyboardInput);
             verify(!group.toggleControl.visualFocus);
             keyClick(Qt.Key_Tab);

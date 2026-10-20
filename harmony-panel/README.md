@@ -1855,11 +1855,11 @@ hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.
 
 History groups notifications by desktop-entry identity, falling back to application
-name. Headers and clear confirmations prefer the installed application's display
+name. Clear confirmations and accessible control names prefer the installed application's display
 name; unresolved reverse-DNS names such as `com.slack.Slack` shorten to `Slack`,
 without changing grouping or clear scope. Sources sort by their newest entry;
 each source starts collapsed, showing its
-newest card, count and stacked outlines. The source disclosure drops older cards
+newest card and stacked outlines. The source disclosure drops older cards
 down from beneath the newest card and brings them back up on collapse over 180ms
 InOutCubic, without fading. Reversals are continuous; animation opt-out snaps.
 Each source's Clear confirms and dismisses only that source, including its live
@@ -1867,21 +1867,24 @@ notifications. Expired notifications remain in history. Set
 `appearance.notificationGrouping` to `false` to restore the flat list; live popups
 are unchanged. Left/Right collapse/expand the focused source; Tab reaches its
 disclosure and Clear commands.
-The header hover fits its label/count. Clicking a collapsed card or the exposed
-stack expands it without invoking its default action; explicit actions and dismiss
-controls remain available. Rear tiers paint only their exposed tips, using the
-card's translucency with progressively darker tint and stronger outlines. Covered
+Clicking a collapsed card or the exposed stack expands it without invoking its
+default action; explicit actions remain independent. The top card's individual
+dismiss control is hidden and disabled until expansion. Rear tiers paint only
+their exposed tips, using the card's translucency with progressively darker RGB
+and the front card's unchanged border. Covered
 backing never accumulates beneath the front card. Rounded occlusion retains the
 rear tiers beside the front card's lower corners, rather than detaching them as
 horizontal slices.
 
-Current visual trial: each source heading is attached to the newest card, sharing
-one continuous frame at the card's existing 75% opacity. Disclosure/name/count
-remain left and Quiet Clear right. The heading follows that card during a swipe;
-older cards retain their own frames when expanded. There is no column backdrop,
-extra top offset or added text shadow. Live cards and the flat-list opt-out are
-unchanged. This trial is not an addition to the design rules; native appearance
-still requires owner verification.
+Current visual trial: there is no source-heading row. A collapsed stack has a
+corner-overlaid circular × that confirms clearing only that source. Expanded
+stacks end with Collapse ⌃ and a circular × to its right, separated by 4px.
+Their row sits 8·s below the last card; groups are separated by 24·s, and Clear
+all has 32·s of space above it. A source with one notification has no group
+controls or reserved corner/footer padding; its card retains individual dismissal.
+There is no column backdrop, extra top offset or added text shadow. Live cards
+and the flat-list opt-out are unchanged. Native appearance still requires owner
+verification.
 
 The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed
