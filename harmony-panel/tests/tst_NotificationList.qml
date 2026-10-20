@@ -186,6 +186,88 @@ Item {
             content.confirmCommand.clicked();
             compare(controller.entries.length, 0);
         }
+        function test_source_header_hover_is_content_sized_and_stack_layers_are_visible() {
+            populateSources();
+            const group = content.groups[0];
+            const toggle = group.toggleControl;
+            verify(toggle.width < group.width / 2);
+            compare(toggle.width, toggle.implicitWidth);
+            verify(toggle.background.x >= 0);
+            verify(toggle.background.width <= toggle.width);
+            compare(group.stackDepth, 20 * content.s);
+            const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
+            compare(layers.length, 2);
+            verify(layers.every(layer => layer.border.color.a >= 0.2));
+            verify(layers.every(layer => layer.color.a === 1));
+            compare(Math.abs(layers[1].y - layers[0].y), 10 * content.s);
+            group.sourceName = "A very long application name that must not cover the Clear command";
+            verify(toggle.x + toggle.width + 8 * content.s <= group.clearControl.x);
+            verify(toggle.width < toggle.implicitWidth);
+        }
+        function test_clicking_collapsed_card_or_exposed_stack_expands_without_dismissal() {
+            populateSources();
+            const group = content.groups[0];
+            const card = group.slots[0].card;
+            mouseClick(card, 80, 20);
+            verify(group.expanded);
+            compare(controller.dismissed, []);
+            content.toggleSource(group.sourceKey);
+            mouseClick(group.stackControl, group.width / 2, group.firstHeight + 5 * content.s);
+            verify(group.expanded);
+            compare(controller.dismissed, []);
+            content.toggleSource(group.sourceKey);
+            mouseMove(card.dismissControl, 12, 12);
+            mouseClick(card.dismissControl, 12, 12);
+            compare(controller.dismissed, [7]);
+        }
+        function test_collapsed_source_default_action_waits_for_expansion_but_action_button_does_not() {
+            content.groupSources = true;
+            controller.entries = [2, 1].map(key => Object.assign(value(key, true), {
+                appName: "Mail", actions: [{identifier: "default", text: "Open"}], resident: true
+            }));
+            content.open(true);
+            content.frameSubmitted(true);
+            const group = content.groups[0];
+            const card = group.slots[0].card;
+            content.focusEntry(2);
+            keyClick(Qt.Key_Return);
+            verify(group.expanded);
+            compare(controller.invocations, []);
+            content.toggleSource(group.sourceKey);
+            mouseClick(card, 80, 20);
+            verify(group.expanded);
+            compare(controller.invocations, []);
+            content.toggleSource(group.sourceKey);
+            card.actionRow.children[0].clicked();
+            compare(controller.invocations, [{key: 2, identifier: "default"}]);
+            verify(!group.expanded);
+        }
+        function test_clear_confirmation_uses_compact_bounded_pill_commands_data() {
+            return [{tag: "native", scale: 1}, {tag: "boosted", scale: 1.2247}];
+        }
+        function test_clear_confirmation_uses_compact_bounded_pill_commands(data) {
+            content.sizeBoost = data.scale;
+            populateSources();
+            content.beginClear();
+            const confirmation = findChild(content, "notificationListConfirmation");
+            const cancel = content.cancelCommand;
+            const confirm = content.confirmCommand;
+            compare(cancel.font.pixelSize, 13);
+            compare(confirm.font.pixelSize, 13);
+            compare(cancel.height, 32);
+            compare(confirm.height, 32);
+            compare(cancel.width, confirm.width);
+            compare(cancel.background.height, 28);
+            compare(confirm.background.height, 28);
+            compare(cancel.background.radius, 14);
+            compare(confirm.background.radius, 14);
+            verify(cancel.background.x >= 0);
+            verify(cancel.background.width <= cancel.width);
+            verify(confirmation.height <= confirmation.naturalHeight + 48 * content.s);
+            const cancelBounds = cancel.background.mapToItem(confirmation, 0, 0);
+            const confirmBounds = confirm.background.mapToItem(confirmation, 0, 0);
+            verify(cancelBounds.x + cancel.background.width < confirmBounds.x);
+        }
         function test_source_disclosure_moves_cards_down_and_up_without_fading_and_reverses() {
             populateSources();
             content.animationsEnabled = true;

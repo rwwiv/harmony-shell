@@ -1864,6 +1864,10 @@ notifications. Expired notifications remain in history. Set
 `appearance.notificationGrouping` to `false` to restore the flat list; live popups
 are unchanged. Left/Right collapse/expand the focused source; Tab reaches its
 disclosure and Clear commands.
+The header hover fits its label/count. Clicking a collapsed card or the exposed
+stack expands it without invoking its default action; explicit actions and dismiss
+controls remain available. The stacked layers have opaque backing and stronger
+outlines so each layer remains visible.
 
 The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed
@@ -1879,8 +1883,11 @@ Clear all is a right-aligned, content-sized floating button with 13px text,
 16px horizontal padding and a content-driven 32px minimum height, without the
 notification display-size boost. Hover fills its own pill inside the fine border,
 not a full-width card. It confirms at view scope, includes live entries and keeps
-the old input region. Cancel restores the footer without replaying any action. The confirming
-verb moves below the old footer only when their mapped rectangles overlap.
+the old input region. Cancel restores the footer without replaying any action.
+The confirmation follows its actual text with compact 32px Quiet/Direct pill
+commands and bounded feedback, rather than reserving blank body space. If the
+confirming verb overlaps the old trigger, the row shifts left when it fits;
+otherwise it moves below that trigger.
 
 The ListView scrolls in 240px wheel steps over 220ms OutCubic, or continuous
 touchpad pixels at 3.5× gain with shared momentum. Unphased 120-angle/15-pixel wheel packets

@@ -1557,7 +1557,10 @@ invent guarantees the API does not give.
   members' own component and material, adds no overall title or header, and groups
   notifications by source under compact disclosure/count headings with a scoped
   Clear command. Sources sort by their newest entry, newest first within each.
-  Collapsed sources show the newest card above a stacked outline. Expanding drops
+  Collapsed sources show the newest card above visible stacked outlines. Header
+  hover hugs the source label/count; clicking the card or exposed stack expands
+  it without invoking a default action. Explicit card commands remain independent.
+  Expanding drops
   older cards down from beneath it; collapsing brings them back underneath, at
   full opacity, over `m.disclosure`. Reversals retain their current positions;
   animation opt-out snaps. The list also adds received times, the red missed mark

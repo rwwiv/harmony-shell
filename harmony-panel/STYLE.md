@@ -888,7 +888,10 @@ one owner; the cards themselves have no opacity layer.
 
 The list reuses NotificationCard anatomy. Its default-preserving hooks are
 `trailingLaneWidth`, `trailingComponent` and `showDismiss`, with read-only action,
-overflow and dismiss-control aliases for the list's keyboard policy. Live cards
+overflow and dismiss-control aliases for the list's keyboard policy.
+`disclosureOnClick` defaults off; history opts into its separate
+`disclosureRequested` signal for collapsed source bodies, without intercepting
+explicit action or dismiss signals. Live cards
 retain their original lane and dismiss rules. The list substitutes absolute time
 at rest in the message's application-default font at unboosted 13px, including
 the reserved time-lane measurements, and crossfades to the dismiss target on
@@ -915,14 +918,24 @@ only entries with that source identity, including live entries and same-source
 arrivals before confirmation. Cancel returns to the source command if it survives.
 `appearance.notificationGrouping: false` restores the flat list without changing
 the notification backend, expiry retention, or live popup layout.
+The source disclosure's target/hover is content-sized, capped before Clear.
+Collapsed layers use opaque OSD material, 10·s steps and a 24% foreground edge
+so the second layer does not disappear through translucent overlaps. Clicking
+the collapsed card or exposed layers expands the source; explicit actions,
+dismissal and swipes retain their original behavior. Enter on a collapsed card
+expands the source instead of invoking its default action.
 
 Clear all is a content-sized, right-aligned floating Quiet command with unboosted
 13px text, 16px horizontal/4px vertical padding and the compact 32px minimum
 target (not display-boosted), without a full-width stadium backing. Hover/press
 fills its whole pill inside the unchanged fine border. The confirmation and empty
-state use the card component with bell artwork. Confirmation keeps the old
-entries/footer input region and checks the actual verb/trigger rectangles for clearance. Cancel
-takes focus first. Its content replacement uses m.content, and list entrances
+state use the card component with bell artwork. Confirmation uses compact Quiet
+Cancel and Direct Clear peers (32px targets, 28px pill paint, 13px text), with
+feedback contained inside their targets. The row follows the actual question/body
+by 4·s, with 8·s below it, not a reserved empty consequence row. Confirmation keeps
+the old entries/footer input region and checks actual verb/trigger rectangles for
+clearance, shifting the row left before falling back below the old trigger.
+Cancel takes focus first. Its content replacement uses m.content, and list entrances
 share m.enter except for previously drawn live cards, which stay fully painted.
 The scroll layer alone fades by 16·s. The sibling indicator and the three
 non-scrolling forms never inherit that alpha ramp. Closing has no retained paint.

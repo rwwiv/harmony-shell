@@ -17,15 +17,18 @@ Item {
     property bool expanded: false
     property real reveal: 0
     readonly property bool animating: motion.running
-    readonly property bool hovered: headerHover.hovered
-    readonly property bool pressing: toggle.down || clear.down
+    readonly property bool hovered: headerHover.hovered || stackMouse.containsMouse
+    readonly property bool pressing: toggle.down || clear.down || stackMouse.pressed
     readonly property real firstHeight: slots[0]?.height || 0
     readonly property real fullHeight: Math.max(0, slots.reduce((sum, slot) => sum + slot.height + 8 * sizeBoost, -8 * sizeBoost))
     readonly property real headerHeight: Math.max(toggle.height, clear.height) + 4 * sizeBoost
-    readonly property real stackDepth: slots.length > 1 ? 12 * sizeBoost * (1 - reveal) : 0
+    readonly property int stackedCount: Math.min(2, Math.max(0, slots.length - 1))
+    readonly property real stackStep: 10 * sizeBoost
+    readonly property real stackDepth: stackedCount * stackStep * (1 - reveal)
     readonly property alias body: body
     readonly property alias toggleControl: toggle
     readonly property alias clearControl: clear
+    readonly property alias stackControl: stackMouse
     signal toggled
     signal clearRequested
     signal focused
@@ -66,9 +69,10 @@ Item {
             id: toggle
             objectName: "notificationSourceToggle"
             x: 12 * root.sizeBoost
-            width: Math.max(0, clear.x - x - 8 * root.sizeBoost)
+            width: Math.min(implicitWidth, Math.max(0, clear.x - x - 8 * root.sizeBoost))
             text: root.sourceName + "  " + root.slots.length
             leftPadding: 18
+            rightPadding: Style.popupQuietFeedbackOutset
             horizontalAlignment: Text.AlignLeft
             flat: true
             disclosure: true
@@ -116,19 +120,33 @@ Item {
         }
     }
     Repeater {
-        model: root.slots.length > 1 ? Math.min(2, root.slots.length - 1) : 0
+        model: root.stackedCount
         Rectangle {
             required property int index
+            objectName: "notificationSourceLayer"
+            z: -index
             x: (index + 1) * 6 * root.sizeBoost
-            y: root.headerHeight + root.firstHeight - height + (index + 1) * 6 * root.sizeBoost
+            y: root.headerHeight + root.firstHeight - height + (index + 1) * root.stackStep
             width: Math.max(0, root.width - 2 * x)
             height: 44 * root.sizeBoost
             radius: 22 * root.sizeBoost
-            color: PopupStyle.osdSurface
+            color: PopupStyle.osdSolid
             border.width: Style.osdBorderWidth
-            border.color: PopupStyle.osdEdge
+            border.color: PopupStyle.translucent(PopupStyle.foreground, 0.24)
             opacity: (1 - root.reveal) * root.headingOpacity
         }
+    }
+    MouseArea {
+        id: stackMouse
+        objectName: "notificationSourceStack"
+        y: root.headerHeight
+        width: root.width
+        height: root.firstHeight + root.stackDepth
+        enabled: !root.expanded && !root.animating && root.slots.length > 1
+        acceptedButtons: Qt.LeftButton
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.toggled()
     }
     Item {
         id: body

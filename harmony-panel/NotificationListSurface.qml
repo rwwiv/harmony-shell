@@ -176,6 +176,7 @@ Scope {
         property bool confirming: false
         property real keptHeight: 0
         property real confirmationPairY: 0
+        property real confirmationPairX: 0
         readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + Style.foreground + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
         property var slots: []
         property var missedKeys: []
@@ -656,11 +657,17 @@ Scope {
                 slot.card?.closeDropdown();
             scrollController.stop();
             confirming = true;
-            // Reserve the possible two-line live consequence before taking input.
-            confirmationPairY = Math.max(confirmation.naturalHeight, 44 * s + 2 * confirmationMetrics.height + 8 * s);
+            confirmationPairY = 0;
+            confirmationPairX = confirmation.readingLeft - Style.popupQuietFeedbackOutset;
             const verb = confirm.mapToItem(view, 0, 0);
-            if (verb.x < oldTrigger.x + oldWidth && verb.x + confirm.width > oldTrigger.x && verb.y < oldTrigger.y + oldHeight && verb.y + confirm.height > oldTrigger.y)
-                confirmationPairY = oldTrigger.y + oldHeight + 8 * s;
+            if (verb.x < oldTrigger.x + oldWidth && verb.x + confirm.width > oldTrigger.x && verb.y < oldTrigger.y + oldHeight && verb.y + confirm.height > oldTrigger.y) {
+                // Prefer a small horizontal move over a tall empty confirmation.
+                const left = oldTrigger.x - pair.width - 8 * s;
+                if (left >= 8 * s)
+                    confirmationPairX = Math.min(confirmationPairX, left);
+                else
+                    confirmationPairY = oldTrigger.y + oldHeight + 8 * s;
+            }
             cancel.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
         }
         function cancelClear() {
@@ -755,8 +762,12 @@ Scope {
                     event.accepted = false;
                     return;
                 }
-                if (!event.isAutoRepeat)
-                    invoke(focusedKey);
+                if (!event.isAutoRepeat) {
+                    if (focusedCard.disclosureOnClick)
+                        toggleSource(group.sourceKey);
+                    else
+                        invoke(focusedKey);
+                }
                 return;
             } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                 if (!event.isAutoRepeat && focusedCard.actions.length > 2 && !focusedCard.readOnly) {
@@ -956,11 +967,6 @@ Scope {
             animationsEnabled: view.animationsEnabled
             active: view.shown
         }
-        FontMetrics {
-            id: confirmationMetrics
-            font.family: confirmation.messageFont.family
-            font.pixelSize: Style.quietSize
-        }
         NotificationCard {
             id: confirmation
             objectName: "notificationListConfirmation"
@@ -971,7 +977,7 @@ Scope {
             interactive: false
             opacity: replacement.amount
             trailingLaneWidth: 0
-            height: Math.max(naturalHeight + 40 * view.s, pair.y + pair.height + 4.4 * view.s)
+            height: Math.max(naturalHeight, pair.y + pair.height + 8 * view.s)
             entry: ({
                     summary: view.clearSourceKey ? qsTr("Clear notifications from %1?").arg(view.clearSourceName) : qsTr("Clear all notifications?"),
                     body: view.clearEntries.some(value => value.members.length) ? qsTr("Also dismisses %1 that are still active.").arg(view.clearEntries.filter(value => value.members.length).length) : "",
@@ -981,28 +987,33 @@ Scope {
                 })
             Row {
                 id: pair
+                objectName: "notificationClearPair"
                 parent: confirmation.paintedItem
-                x: confirmation.readingLeft
-                y: view.confirmationPairY
+                x: view.confirmationPairX
+                y: Math.max(confirmation.naturalHeight + 4 * view.s, view.confirmationPairY)
                 spacing: 8 * view.s
-                PopupCommand {
+                PopupDetailCommand {
                     id: cancel
                     objectName: "notificationClearCancel"
                     text: qsTr("Cancel")
                     flat: true
                     tier: "quiet"
-                    height: 35.2 * view.s
-                    font.pixelSize: 14 * view.s
+                    width: Math.max(implicitWidth, confirm.implicitWidth)
+                    leftPadding: Style.popupQuietFeedbackOutset
+                    rightPadding: leftPadding
+                    cornerScale: 1
+                    label.wrapMode: Text.NoWrap
                     animationsEnabled: view.animationsEnabled
                     onClicked: view.cancelClear()
                 }
-                PopupCommand {
+                PopupDetailCommand {
                     id: confirm
                     objectName: "notificationClearConfirm"
                     text: view.clearSourceKey ? qsTr("Clear source") : qsTr("Clear all")
                     tier: "direct"
-                    height: 35.2 * view.s
-                    font.pixelSize: 14 * view.s
+                    width: Math.max(implicitWidth, cancel.implicitWidth)
+                    cornerScale: 1
+                    label.wrapMode: Text.NoWrap
                     animationsEnabled: view.animationsEnabled
                     onClicked: view.clearAll()
                 }
@@ -1050,6 +1061,7 @@ Scope {
         property bool entering: false
         property bool menuFromEntry: false
         property real listY: y
+        readonly property var sourceGroup: listOwner?.slots.find(slot => slot.key === entry.key)?.group || null
         readonly property bool selected: listOwner?.focusedKey === entry.key
         readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || expandControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
         readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
@@ -1063,6 +1075,7 @@ Scope {
         frameOrigin: Qt.point(listOwner?.x || 0, (listOwner?.y || 0) + listY - (listOwner?.listView.contentY || 0))
         frameAlignmentMoving: listOwner?.frameAlignmentMoving || false
         animationsEnabled: listOwner?.animationsEnabled !== false
+        disclosureOnClick: !!sourceGroup && !sourceGroup.expanded && sourceGroup.slots.length > 1
         popupHost: listOwner?.popupHost || card
         resolveIcon: listOwner?.resolveIcon || (name => name)
         frozen: listOwner?.frozen || false
@@ -1070,7 +1083,8 @@ Scope {
         trailingLaneWidth: Math.max(35.2 * sizeBoost, reservedTimeWidth)
         opacity: entering && listOwner ? listOwner.entranceAmount : 1
         Accessible.name: [entry.appName || "", summary].filter(Boolean).join(". ")
-        Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", hasDefault ? "Enter to open" : "Enter to dismiss"].filter(Boolean).join(". ")
+        Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", disclosureOnClick ? "Enter to expand source" : hasDefault ? "Enter to open" : "Enter to dismiss"].filter(Boolean).join(". ")
+        onDisclosureRequested: listOwner.toggleSource(sourceGroup.sourceKey)
         onDismissed: listOwner.dismiss(entry.key)
         onInvoked: identifier => listOwner.invoke(entry.key, identifier)
         onBodyExpandedChanged: listOwner?.scheduleLayout()

@@ -14,6 +14,8 @@ Item {
     property bool animationsEnabled: true
     property bool freezeZone: false
     property bool interactive: true
+    // History can disclose a source stack without changing explicit commands.
+    property bool disclosureOnClick: false
     property bool bodyExpanded: false
     property real bodyRevealAmount: 0
     property bool bodyRevealFrozen: false
@@ -84,6 +86,7 @@ Item {
     readonly property real actionWidthLimit: (width - readingLeft - readingRight - 4 * sizeBoost) / 2
     signal dismissed
     signal invoked(string identifier)
+    signal disclosureRequested
     signal swipeCommitted
 
     implicitWidth: 300 * sizeBoost
@@ -308,13 +311,13 @@ Item {
             text: root.summary
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: root.hasDefault ? summaryMotion.mix(Style.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : Style.foreground
+            color: root.hasDefault || root.disclosureOnClick ? summaryMotion.mix(Style.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : Style.foreground
             font.pixelSize: Style.contentSize
         }
         PointerMotion {
             id: summaryMotion
             animationsEnabled: root.animationsEnabled
-            interactive: root.hasDefault && root.interactive
+            interactive: (root.hasDefault || root.disclosureOnClick) && root.interactive
             hovered: root.hovered
             pressed: cardMouse.pressed
         }
@@ -544,7 +547,7 @@ Item {
         }
         HoverHandler {
             id: hover
-            cursorShape: root.hasDefault ? Qt.PointingHandCursor : Qt.ArrowCursor
+            cursorShape: root.hasDefault || root.disclosureOnClick ? Qt.PointingHandCursor : Qt.ArrowCursor
         }
         PointHandler {
             id: pressPoint
@@ -567,7 +570,9 @@ Item {
             enabled: root.interactive
             acceptedButtons: Qt.LeftButton
             onClicked: {
-                if (root.hasDefault)
+                if (root.disclosureOnClick)
+                    root.disclosureRequested();
+                else if (root.hasDefault)
                     root.invoked("default");
                 else
                     root.dismissed();
