@@ -1883,7 +1883,9 @@ survives. Expansion updates the card's layout and input bounds without admitting
 queued arrivals during a pointer freeze.
 Admission remains held through the disclosure motion, even if the pointer leaves.
 An expanded live body taller than its remaining screen space scrolls within the
-card instead of overflowing or disappearing on pointer leave. History keeps its
+card instead of overflowing or disappearing on pointer leave. The expanded,
+scrollable body uses the shared edge fade; collapsed and animating previews keep
+their existing ellipsis and paint. History keeps its
 existing list viewport; it does not add nested message scrolling.
 
 Owner exception, October 16, 2026: notification pointer freeze covers drawn

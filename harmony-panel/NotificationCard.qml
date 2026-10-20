@@ -360,6 +360,11 @@ Item {
             spacing: 4 * root.sizeBoost
             Flickable {
                 id: bodyView
+                PopupEdgeFade {
+                    objectName: "notificationBodyFade"
+                    view: bodyView
+                    enabled: bodyView.interactive
+                }
                 objectName: "notificationBodyViewport"
                 visible: !!root.body
                 width: parent.width - (root.canExpandBody ? bodyExpand.width + 6 : 0)

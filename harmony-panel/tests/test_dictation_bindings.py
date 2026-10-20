@@ -14,14 +14,20 @@ package.preload["bindings.programs"] = function()
 end
 package.preload["bindings.apps"] = function() return {} end
 package.preload["bindings.workspaces"] = function() return {} end
-local binds, calls = {}, {}
-hl = {dsp = {exec_cmd = function(cmd) return cmd end}}
+local binds, calls, events = {}, {}, {}
+hl = {dsp = {
+  exec_cmd = function(cmd) return cmd end,
+  event = function(text) return function() events[#events + 1] = text end end,
+}}
 hl.bind = function(keys, action, options)
   if keys:match("F9$") then
     table.insert(binds, {keys = keys, action = action, options = options})
   end
 end
-hl.dispatch = function(cmd) table.insert(calls, cmd:match(" (%w+)$")) end
+hl.dispatch = function(cmd)
+  if type(cmd) == "function" then cmd()
+  else table.insert(calls, cmd:match(" (%w+)$")) end
+end
 dofile(arg[1])
 assert(#binds == 3)
 local function action(bind)

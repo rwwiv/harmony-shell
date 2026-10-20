@@ -933,21 +933,35 @@ Item {
             });
             tryCompare(card.expandControl, "visible", true);
             tryVerify(() => card.height >= card.expandControl.y + card.expandControl.height);
+            const fade = findChild(card, "notificationBodyFade");
+            verify(fade);
+            verify(!fade.enabled);
             mouseClick(card.expandControl, 12, 12);
             verify(card.bodyExpanded);
             const viewport = card.bodyViewport;
             tryVerify(() => viewport.interactive && viewport.contentHeight > viewport.height);
             tryCompare(card, "height", 180);
+            verify(fade.enabled);
+            verify(fade.active);
+            verify(!fade.fadeTop);
+            verify(fade.fadeBottom);
+            verify(viewport.layer.enabled);
             mouseWheel(viewport, viewport.width / 2, viewport.height / 2, 0, -120);
             tryVerify(() => viewport.contentY > 0);
+            verify(fade.fadeTop);
             mouseClick(viewport, viewport.width / 2, viewport.height / 2);
             compare(invoked.count, 1);
             compare(invoked.signalArguments[0][0], "default");
             compare(dismissed.count, 0);
+            viewport.contentY = fade.end;
+            verify(fade.fadeTop);
+            verify(!fade.fadeBottom);
             mouseClick(card.expandControl, 12, 12);
             verify(!card.bodyExpanded);
             compare(viewport.contentY, 0);
             tryVerify(() => !viewport.interactive);
+            verify(!fade.enabled);
+            verify(!fade.active);
             const verticalEnd = {
                 pixelDelta: Qt.point(0, 0),
                 phase: Qt.ScrollEnd,
