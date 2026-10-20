@@ -22,10 +22,18 @@ MAX_BYTES = 1024 * 1024
 DEADLINE_SECONDS = 25
 
 
-def clean_text(value):
+def clean_text(value, version=2):
+    def forbidden(character):
+        category = unicodedata.category(character)
+        if version == 1:
+            return category.startswith("C")
+        return category in {"Cc", "Cs", "Co"} or character in (
+            "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        )
+
     return " ".join(
         "".join(
-            " " if unicodedata.category(c).startswith("C") else c
+            " " if forbidden(c) else c
             for c in (value or "")[:640]
         ).split()
     )[:160]
@@ -40,7 +48,7 @@ def parse_request(value):
         "last",
     }:
         raise ValueError("request shape")
-    if value["version"] != 1 or value["op"] != "range":
+    if value["version"] not in (1, 2) or value["op"] != "range":
         raise ValueError("request version")
     if type(value["id"]) is not int or not 0 <= value["id"] <= 2147483647:
         raise ValueError("request id")
@@ -48,20 +56,21 @@ def parse_request(value):
     if (
         first.isoformat() != value["first"]
         or last.isoformat() != value["last"]
-        or first.year < 1971
-        or last.year > 2100
+        or (value["version"] == 1 and (first.year < 1971 or last.year > 2100))
         or (last - first).days != 42
     ):
         raise ValueError("request range")
     return first, last
 
 
-def event_record(source, uid, recurrence, title, start, end, all_day, first, last):
+def event_record(source, uid, recurrence, title, start, end, all_day, first, last, version=1):
     """Project an expanded occurrence into civil days, with an exclusive end.
 
     Timed inputs are aware datetimes in the display zone, not fixed UTC offsets.
     All-day inputs are dates: never shift them through UTC.
     """
+    if version == 2 and (not isinstance(uid, str) or not uid):
+        raise ValueError("missing uid")
     if (end < start) if all_day else (end.timestamp() < start.timestamp()):
         raise ValueError("negative duration")
     if all_day:
@@ -80,15 +89,18 @@ def event_record(source, uid, recurrence, title, start, end, all_day, first, las
     identity = json.dumps(
         [source, uid, recurrence or start.isoformat()], ensure_ascii=True
     )
-    return {
+    record = {
         "id": hashlib.sha256(identity.encode()).hexdigest(),
-        "title": clean_text(title) or "Untitled event",
+        "title": clean_text(title, version) or "Untitled event",
         "allDay": all_day,
         "start": start_ms,
         "end": end_ms,
         "first": max(day_first, first).isoformat(),
         "last": min(day_last, last).isoformat(),
     }
+    if version == 2 and all_day:
+        record.update(spanFirst=day_first.isoformat(), spanLast=day_last.isoformat())
+    return record
 
 
 def load_gi():
@@ -103,7 +115,8 @@ def load_gi():
 
 
 def component_record(
-    component, begins, ends, source, first, last, zone, display_zone, cancelled_status
+    component, begins, ends, source, first, last, zone, display_zone, cancelled_status,
+    version=1,
 ):
     if component.get_status() == cancelled_status:
         return None
@@ -128,6 +141,7 @@ def component_record(
         all_day,
         first,
         last,
+        version,
     )
 
 
@@ -151,22 +165,32 @@ class Bridge:
         self.deadline = 0
         self.debounce = 0
         self.closed = False
+        self.accounts = []
+        self.offline = False
+        self.unreadable = 0
+        self.connecting = set()
 
-    def publish(self, status):
+    def publish(self, status, reason=None):
         if self.request is None:
             return
         payload = {
-            "version": 1,
+            "version": self.request["version"],
             "id": self.request["id"],
             "first": self.request["first"],
             "last": self.request["last"],
             "status": status,
             "events": self.events,
         }
+        if self.request["version"] == 2:
+            payload.update(accounts=self.accounts, offline=self.offline, unreadable=self.unreadable)
+            if reason or status in {"stale", "unavailable"}:
+                payload["reason"] = reason or self.last_failure or "no_calendars"
         text = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
         if len(text) > MAX_BYTES:
             self.events = []
             self.has_snapshot = False
+            self.accounts = []
+            self.offline = False
             self.failure("output_limit")
             return
         self.emit(text)
@@ -192,7 +216,7 @@ class Bridge:
         self.cancel.cancel()
         self.failure("query_timeout")
         # Some internal ECal reads ignore cancellable. Exit only this helper;
-        # Quickshell retains a marked-stale snapshot and restarts with backoff.
+        # The client clears its snapshot on helper exit and restarts with backoff.
         os._exit(2)
 
     def start(self):
@@ -227,16 +251,22 @@ class Bridge:
             while b"\n" in self.input_buffer:
                 line, self.input_buffer = self.input_buffer.split(b"\n", 1)
                 value = json.loads(line)
-                parse_request(value)
+                first, last = parse_request(value)
                 if value == self.request:
                     continue
                 self.request = value
                 self.epoch += 1
                 self.events = []
                 self.has_snapshot = False
+                self.accounts = []
+                self.offline = False
+                self.unreadable = 0
                 if self.registry is not None:
                     self.cancel.cancel()
-                self.publish("unavailable")
+                if value["version"] == 2 and (first.year < 1971 or last.year > 2100):
+                    self.publish("unavailable", "range")
+                    continue
+                self.publish("loading" if value["version"] == 2 else "unavailable")
                 if self.registry is None and not self.busy:
                     self.open_registry()
                 else:
@@ -274,8 +304,11 @@ class Bridge:
         self.epoch += 1
         self.events = []
         self.has_snapshot = False
+        self.accounts = []
+        self.offline = False
+        self.unreadable = 0
         self.cancel.cancel()
-        self.publish("unavailable")
+        self.publish("loading" if self.request and self.request["version"] == 2 else "unavailable", "sources_changed")
         self.schedule()
 
     def refresh(self):
@@ -318,6 +351,9 @@ class Bridge:
         self.debounce = 0
         if self.busy or not self.registry or not self.request or self.closed:
             return False
+        first, last = parse_request(self.request)
+        if self.request["version"] == 2 and (first.year < 1971 or last.year > 2100):
+            return False
         self.pending = False
         self.busy = True
         self.cancel = self.Gio.Cancellable()
@@ -336,6 +372,8 @@ class Bridge:
                 self.EDS.SOURCE_EXTENSION_COLLECTION
             ).get_calendar_enabled()
         )
+        if self.request["version"] == 2:
+            collections_ready = self.account_state(sources)
         self.deadline = self.GLib.timeout_add_seconds(DEADLINE_SECONDS, self.expired)
         threading.Thread(
             target=self.collect,
@@ -351,6 +389,9 @@ class Bridge:
         return False
 
     def collect(self, epoch, request, sources, cancel, collections_ready):
+        if request["version"] == 2:
+            self.collect_v2(epoch, request, sources, cancel, collections_ready)
+            return
         events = {}
         failure = None
         online = collections_ready
@@ -436,6 +477,157 @@ class Bridge:
             failure = "calendar_read_failed"
             result = []
         self.GLib.idle_add(self.complete, epoch, result, failure, online, bool(sources))
+
+    def source_collection(self, source):
+        seen = set()
+        while source and source.get_uid() not in seen:
+            seen.add(source.get_uid())
+            if source.has_extension(self.EDS.SOURCE_EXTENSION_COLLECTION):
+                return source.get_uid()
+            parent = source.get_parent()
+            source = self.registry.ref_source(parent) if parent else None
+        return None
+
+    def account_state(self, sources):
+        selected = {self.source_collection(source) for source in sources}
+        accounts = {}
+        connecting = set()
+        status = self.EDS.SourceConnectionStatus
+        for source in self.registry.list_sources(self.EDS.SOURCE_EXTENSION_COLLECTION):
+            extension = source.get_extension(self.EDS.SOURCE_EXTENSION_COLLECTION)
+            if not self.registry.check_enabled(source) or not extension.get_calendar_enabled():
+                continue
+            uid = source.get_uid()
+            state = source.get_connection_status()
+            owns_calendar = uid in selected
+            if state == status.CONNECTING:
+                connecting.add(uid)
+            if state == status.AWAITING_CREDENTIALS:
+                word = "signin"
+            elif state == status.SSL_FAILED:
+                word = "offline"
+                self.diagnostic("ssl_failed")
+            elif state == status.CONNECTED or (state == status.CONNECTING and uid not in self.connecting):
+                word = "connected"
+            else:
+                word = "offline"
+            if owns_calendar or word == "signin":
+                accounts[uid] = {
+                    "provider": "google" if extension.get_backend_name() == "google" else "other",
+                    "state": word,
+                    "selected": owns_calendar,
+                }
+        self.connecting = connecting
+        return accounts
+
+    def read_source_v2(self, source, first, last, cancel, zone, display_zone):
+        client = self.ECal.Client.connect_sync(source, self.ECal.ClientSourceType.EVENTS, 2, cancel)
+        client.set_default_timezone(zone)
+        start = int(datetime.combine(first, time(), display_zone).timestamp())
+        end = int(datetime.combine(last, time(), display_zone).timestamp())
+        iso = lambda stamp: datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        query = f'(occur-in-time-range? (make-time "{iso(start)}") (make-time "{iso(end)}") {json.dumps(display_zone.key)})'
+        ok, objects = client.get_object_list_sync(query, cancel)
+        if not ok or len(objects) > MAX_EVENTS:
+            raise ValueError("object limit or failed read")
+        uids = set()
+        for obj in objects:
+            uid = obj.get_uid()
+            if uid:
+                uids.add(uid)
+            else:
+                self.diagnostic("occurrence_skipped")
+        records = {}
+        overflow = False
+
+        def occurrence(component, begins, ends, *_args):
+            nonlocal overflow
+            if cancel.is_cancelled():
+                return False
+            try:
+                record = component_record(component, begins, ends, source.get_uid(), first, last,
+                                          zone, display_zone, self.ICal.PropertyStatus.CANCELLED, 2)
+            except Exception:  # noqa: BLE001 - Redact malformed native occurrences.
+                self.diagnostic("occurrence_skipped")
+                return True
+            if record:
+                records[record["id"]] = record
+            overflow = len(records) > MAX_EVENTS
+            return not overflow
+
+        for uid in uids:
+            if cancel.is_cancelled():
+                break
+            client.generate_instances_for_uid_sync(uid, start, end, cancel, occurrence, None)
+            if overflow or self.native_failure:
+                raise ValueError("instance expansion failed")
+        return records, client.is_online()
+
+    def collect_v2(self, epoch, request, sources, cancel, accounts):
+        events = {}
+        unreadable = 0
+        readable = 0
+        offline = any(account["selected"] and account["state"] == "offline" for account in accounts.values())
+        failure = None
+        try:
+            first, last = parse_request(request)
+            tzid = self.GLib.TimeZone.new_local().get_identifier()
+            display_zone = ZoneInfo(tzid)
+            zone = self.ICal.Timezone.get_builtin_timezone(tzid)
+            if zone is None:
+                raise ValueError("timezone unavailable")
+            for source in sources:
+                if cancel.is_cancelled():
+                    break
+                self.native_failure = False
+                try:
+                    records, online = self.read_source_v2(source, first, last, cancel, zone, display_zone)
+                except Exception:  # noqa: BLE001 - Isolate sources without leaking private diagnostics.
+                    unreadable += 1
+                    self.diagnostic("calendar_read_failed")
+                    continue
+                readable += 1
+                events.update(records)
+                if not online:
+                    offline = True
+                    account = accounts.get(self.source_collection(source))
+                    if account and account["state"] != "signin":
+                        account["state"] = "offline"
+                if len(events) > MAX_EVENTS:
+                    failure = "output_limit"
+                    break
+            if sources and not readable:
+                failure = "calendar_read_failed"
+        except Exception:  # noqa: BLE001 - Keep the protocol failure constant.
+            failure = "calendar_read_failed"
+        result = sorted(events.values(), key=lambda e: (not e["allDay"], e["start"], e["title"], e["id"]))
+        self.GLib.idle_add(self.complete_v2, epoch, result, failure, list(accounts.values()), offline, unreadable,
+                           bool(sources))
+
+    def complete_v2(self, epoch, events, failure, accounts, offline, unreadable, has_sources):
+        self.clear_deadline()
+        self.busy = False
+        if epoch == self.epoch and not self.closed:
+            self.accounts = accounts
+            self.offline = offline
+            self.unreadable = unreadable
+            if failure:
+                if failure == "output_limit":
+                    self.events = []
+                    self.has_snapshot = False
+                self.failure(failure)
+            elif not has_sources and not accounts:
+                self.events = []
+                self.has_snapshot = False
+                self.publish("unavailable", "no_calendars")
+            else:
+                self.events = events
+                self.has_snapshot = True
+                self.last_failure = None
+                self.publish("ready")
+        if self.pending:
+            self.schedule()
+        return False
 
     def complete(self, epoch, events, failure, online, has_sources):
         self.clear_deadline()

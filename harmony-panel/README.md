@@ -140,6 +140,20 @@ membership can no longer be watched. Nothing is persisted by Harmony; EDS may ma
 its own cache. Logs contain only fixed failure codes, never event/account data.
 Retries back off to one minute. `HARMONY_CALENDAR_EVENTS=0` restores date-only mode.
 
+The helper also accepts protocol v2 while the current client still requests v1.
+V1 payloads and failure behavior are unchanged. V2 separates real collection
+accounts (`provider`, `state`, `selected`) from an aggregate `offline` boolean,
+so a selected offline client needs no invented account. An unrelated disconnected
+collection is omitted; sign-in needs remain visible even without selected
+calendars. V2 isolates failed selected calendars in `unreadable`, preserves other
+calendars' events, and skips malformed occurrences with constant diagnostics.
+Only a failed refresh after a success is `stale`; `loading` distinguishes a new
+range or source invalidation, and `range` rejects unsupported years without
+exiting. All-day `spanFirst`/`spanLast` preserve unclipped dates. V2 text keeps
+joiners and unassigned characters while removing control, surrogate, private-use
+and bidi-override/isolate characters. Account identity and native error text do
+not cross the protocol boundary.
+
 Read-only metadata verification on 2026-10-01 found two selected calendars (local
 and contacts), no Google CalDAV calendar, and one enabled Google collection
 awaiting credentials. EDS recorded the last credential request as `rejected`,

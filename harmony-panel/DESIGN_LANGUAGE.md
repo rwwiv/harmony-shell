@@ -739,7 +739,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Session's five commands share one failure line under the
   list, because one request runs at a time and they are peers of one subject.
 
-**Stale** `partial: C4.10a, C4.10b, C4.16a`
+**Stale** `partial: C4.10b, C4.16a`
 
 - *Rule:* stale is a qualifier the domain owns. Network turns stale values into
   Unknown (`native`): failed relevant reads show Unknown and suppress the
