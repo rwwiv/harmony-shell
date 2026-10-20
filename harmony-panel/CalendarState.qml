@@ -46,7 +46,10 @@ Scope {
         }) : waitingSnapshot();
         if (held)
             rangeCache = Calendar.cacheRange(rangeCache, held);
-        sendRange.restart();
+        if (protocolV2)
+            send();
+        else
+            sendRange.restart();
     }
     function send() {
         if (worker.running && !stopping && first) {
@@ -99,7 +102,7 @@ Scope {
     function receive(value) {
         if (!Calendar.validSnapshot(value) || value.version !== (protocolV2 ? 2 : 1))
             throw new Error("Invalid response");
-        if (protocolV2 && value.reason === "sources_changed") {
+        if (protocolV2 && ["sources_changed", "events_changed"].includes(value.reason)) {
             rangeCache = [];
             snapshot = waitingSnapshot();
         }
@@ -125,7 +128,7 @@ Scope {
             failures = 0;
             warned = false;
         }
-        if (value.reason && value.reason !== "sources_changed")
+        if (value.reason && !["sources_changed", "events_changed"].includes(value.reason))
             logCode(value.reason);
     }
     Component.onDestruction: {

@@ -102,7 +102,7 @@ function boundedTitle(title) {
 function validReason(code) {
     return ["calendar_read_failed", "calendar_offline", "registry_unavailable", "output_limit",
         "bridge_unavailable", "query_timeout", "invalid_request", "range", "no_calendars",
-        "sources_changed", "occurrence_skipped", "ssl_failed", "invalid_response"].includes(code);
+        "sources_changed", "events_changed", "calendar_watch_failed", "prefetch_limit", "occurrence_skipped", "ssl_failed", "invalid_response"].includes(code);
 }
 
 function terminalReason(code) {

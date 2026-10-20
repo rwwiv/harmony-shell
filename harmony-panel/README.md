@@ -149,6 +149,52 @@ V2 opens EDS clients without waiting for their remote-connected state, then
 queries the available events. It does not request a refresh or bypass EDS;
 sync and account status remain separate from the read. V1 keeps its existing
 connection wait.
+V2 retains opened EDS clients across month navigation and refreshes. Source/account
+configuration changes invalidate them on the serialized worker; read failures and
+backend death discard affected clients before the next read. Navigation dispatches
+without the legacy QML/helper delays, including during a pending source-change
+debounce. Source/event-change bursts coalesce for 150ms. V1 retains both original
+delays and per-read connections.
+
+The v2 helper prefetches exact six-week month grids for twelve months either side
+of the viewed month (25 grids), nearest first, after the foreground reply. Civil
+date arithmetic preserves the requested weekday alignment; the 1971–2100 limits
+also bound each grid's end. Recentering retains overlapping chunks and evicts those
+outside the new window. Navigation cancels background work, serves a held chunk
+without an EDS query, and prioritizes an unheld foreground range before resuming
+prefetch. Non-cancellable ECal UID reads can still delay a cache miss until they
+return or the existing helper deadline expires. This does not establish live UI
+latency.
+
+The buffer holds at most 25 chunks, 8,192 event records and 8 MiB of serialized
+event JSON in total; Python objects have additional bounded overhead. Every chunk
+and wire reply still obeys the 42-day, 2,048-event and 1 MiB limits. Failed, partial,
+cancelled or oversized reads are not buffered. Budget-limited or failed prefetches
+wait for navigation or the next minute refresh rather than spinning. The minute
+refresh drops buffered chunks, refreshes the foreground, then replenishes them.
+An oversized prefetched chunk reports non-terminal `prefetch_limit` without
+discarding the healthy foreground or other held chunks. Retiring any view also
+invalidates its buffered coverage, even when navigation superseded the failed
+read; the current foreground is re-read through replacement coverage.
+
+Each retained client owns an ECal view with initial object notifications disabled.
+Its first read waits for the view's initial completion under the same 25-second
+deadline, so no buffered snapshot predates live change coverage. Subsequent reads
+reuse the ready view.
+Added, modified and removed events invalidate both helper and QML-held details;
+transient client/account connection changes also invalidate details without
+reconnecting healthy clients. Account facts are recomputed on cache hits, not
+replayed from chunks. Watch failures and backend death clear details and report
+`calendar_watch_failed`; repeated watch failures fall back to the minute refresh.
+Disconnected callbacks cannot invalidate replacement watches. Shutdown disconnects
+handlers and releases views through ECal's asynchronous disposal, without blocking
+the main loop on its non-cancellable synchronous Stop call. Nothing survives a
+helper restart.
+
+Range-wide ECal expansion is not used: EDS 3.60's `get_objects_sync()` drops the
+range query's error and omits its timezone argument, so it cannot preserve the
+explicit read-failure and floating/all-day filtering contracts. Per-UID expansion
+continues to let ECal merge detached recurrence exceptions.
 V1 payloads and failure behavior are unchanged. V2 separates real collection
 accounts (`provider`, `state`, `selected`) from an aggregate `offline` boolean,
 so a selected offline client needs no invented account. An unrelated disconnected
@@ -165,7 +211,8 @@ not cross the protocol boundary.
 The v2 client keeps at most three recently used range snapshots in memory. A
 held range appears immediately and stays unmarked while its replacement loads;
 an unheld range is Unknown. A source-change loading reply invalidates every
-held range, even when its request has been superseded. Helper exit and watchdog
+held range, even when its request has been superseded. Event-change loading replies
+do the same. Helper exit and watchdog
 termination also clear both the visible snapshot and cache. Restarting is
 Unknown until a reply; three consecutive starts without a usable reply become
 Unavailable, including after further navigation, until a usable reply arrives.

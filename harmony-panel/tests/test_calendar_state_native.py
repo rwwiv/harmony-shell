@@ -80,6 +80,67 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
 } }
 '''.replace("VERSION", str(version)), flag=flag)
 
+    def test_v2_navigation_bypasses_legacy_send_debounce(self):
+        self.run_fixture(
+            "for line in sys.stdin:\n    emit(json.loads(line))\n",
+            '''
+property int step: 0
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    else if (state.snapshot.status === "ready" && step === 0) {
+        state.requestRange(new Date(2026, 10, 1, 12)); step = 1;
+    } else if (step === 1 && state.snapshot.status === "ready") {
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''', setup="state.sendDelayMs = 20000;")
+
+    def test_prefetch_limit_diagnostic_preserves_ready_foreground(self):
+        self.run_fixture(
+            '''for line in sys.stdin:
+    emit(json.loads(line))
+    print(json.dumps(dict(operation='prefetch_limit')),file=sys.stderr,flush=True)
+''',
+            '''
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    else if (state.lastCode === "prefetch_limit" && state.snapshot.status === "ready") {
+        if (state.snapshot.status !== "ready" || state.snapshot.events.length !== 1
+                || state.stopping || state.terminalCode) throw new Error("Prefetch limit poisoned foreground");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_superseded_event_change_clears_every_qml_range_and_accepts_watch_failure_code(self):
+        self.run_fixture(
+            '''for line in sys.stdin:
+    request=json.loads(line)
+    emit(request)
+    if request['id'] == 2:
+        emit(dict(request,id=1,first='2026-10-01',last='2026-11-12'),
+             'loading',reason='events_changed',events=[])
+    if request['id'] == 3:
+        print(json.dumps(dict(operation='calendar_watch_failed')),file=sys.stderr,flush=True)
+''',
+            '''
+property int step: 0
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0) {
+        state.requestRange(new Date(2026, 9, 1, 12)); step = 1;
+    } else if (step === 1 && state.snapshot.status === "ready") {
+        state.requestRange(new Date(2026, 10, 1, 12)); step = 2;
+    } else if (step === 2 && state.snapshot.status === "loading" && state.rangeCache.length === 0) {
+        state.requestRange(new Date(2026, 9, 1, 12));
+        if (state.snapshot.status !== "loading" || state.snapshot.events.length) throw new Error("Stale event cache");
+        step = 3;
+    } else if (step === 3 && state.snapshot.status === "ready" && state.lastCode === "calendar_watch_failed") {
+        if (state.stopping) throw new Error("Watch failure code was rejected");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
     def test_range_cache_is_immediate_bounded_and_source_change_invalidates_all_ranges(self):
         self.run_fixture(
             '''import time

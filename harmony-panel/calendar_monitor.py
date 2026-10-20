@@ -15,11 +15,76 @@ import sys
 import threading
 import unicodedata
 from datetime import date, datetime, time, timedelta, timezone
+from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
 MAX_EVENTS = 2048
 MAX_BYTES = 1024 * 1024
 DEADLINE_SECONDS = 25
+MAX_BUFFER_EVENTS = 8192
+MAX_BUFFER_BYTES = 8 * MAX_BYTES
+BUFFER_MONTHS = 12
+
+
+def month_grids(first):
+    """Nearest-first civil month grids, using the request's weekday alignment."""
+    viewed = first + timedelta(days=14)
+    month = viewed.year * 12 + viewed.month - 1
+    grids = []
+    for offset in [0, *(step for n in range(1, BUFFER_MONTHS + 1) for step in (n, -n))]:
+        year, index = divmod(month + offset, 12)
+        if not 1971 <= year <= 2100:
+            continue
+        start = date(year, index + 1, 1)
+        start -= timedelta(days=(start.weekday() - first.weekday()) % 7)
+        end = start + timedelta(days=42)
+        if start.year >= 1971 and end.year <= 2100:
+            grids.append((start.isoformat(), end.isoformat()))
+    return grids
+
+
+class RangeBuffer:
+    """Main-loop-owned, bounded event chunks. Never retains account identity/state."""
+    def __init__(self):
+        self.ranges = []
+        self.chunks = {}
+        self.attempted = set()
+
+    def recenter(self, first):
+        self.ranges = month_grids(first)
+        self.chunks = {key: value for key, value in self.chunks.items() if key in self.ranges}
+        self.attempted.intersection_update(self.ranges)
+
+    def clear(self):
+        self.chunks.clear()
+        self.attempted.clear()
+
+    def next_range(self):
+        return next((key for key in self.ranges if key not in self.chunks and key not in self.attempted), None)
+
+    def put(self, key, events, offline):
+        self.attempted.add(key)
+        size = len(json.dumps(events, ensure_ascii=True, separators=(",", ":")).encode())
+        others = [value for other, value in self.chunks.items() if other != key]
+        self.chunks.pop(key, None)
+        if (key not in self.ranges or len(events) > MAX_EVENTS or size > MAX_BYTES
+                or sum(len(value[0]) for value in others) + len(events) > MAX_BUFFER_EVENTS
+                or sum(value[2] for value in others) + size > MAX_BUFFER_BYTES):
+            return False
+        self.chunks[key] = (events, offline, size)
+        return True
+
+
+@dataclass
+class CalendarClient:
+    client: object
+    generation: int
+    dead: threading.Event = field(default_factory=threading.Event)
+    active: threading.Event = field(default_factory=threading.Event)
+    invalidated: threading.Event = field(default_factory=threading.Event)
+    ready: threading.Event = field(default_factory=threading.Event)
+    handlers: list = field(default_factory=list)
+    view: object = None
 
 
 def clean_text(value, version=2):
@@ -152,6 +217,8 @@ class Bridge:
         self.diagnostic = diagnostic
         self.loop = self.GLib.MainLoop()
         self.registry = None
+        self.registry_handlers = []
+        self.source_handlers = []
         self.request = None
         self.epoch = 0
         self.busy = False
@@ -169,6 +236,20 @@ class Bridge:
         self.offline = False
         self.unreadable = 0
         self.connecting = set()
+        # Workers own clients; stop may release idle clients under the same lock.
+        # Main-loop invalidations only advance a generation while reads unwind.
+        self.source_generation = 0
+        self.client_generation = 0
+        self.clients = {}
+        self.client_lock = threading.Lock()
+        self.buffer = RangeBuffer()
+        self.prefetch_idle = 0
+        self.refresh_invalidation = False
+        self.watch_lost = False
+        self.coverage_lost = False
+        self.watch_retry = True
+        self.watch_failures = 0
+        self.account_dirty = False
 
     def publish(self, status, reason=None):
         if self.request is None:
@@ -187,6 +268,7 @@ class Bridge:
                 payload["reason"] = reason or self.last_failure or "no_calendars"
         text = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
         if len(text) > MAX_BYTES:
+            self.buffer.clear()
             self.events = []
             self.has_snapshot = False
             self.accounts = []
@@ -235,8 +317,27 @@ class Bridge:
 
     def stop(self):
         self.closed = True
+        for source, handler in self.source_handlers:
+            source.disconnect(handler)
+        self.source_handlers.clear()
+        if self.registry:
+            for handler in self.registry_handlers:
+                self.registry.disconnect(handler)
+        self.registry_handlers.clear()
+        self.buffer.clear()
+        if self.prefetch_idle:
+            self.GLib.source_remove(self.prefetch_idle)
+            self.prefetch_idle = 0
         self.cancel.cancel()
         self.clear_deadline()
+        if self.debounce:
+            self.GLib.source_remove(self.debounce)
+            self.debounce = 0
+        if self.client_lock.acquire(blocking=False):
+            try:
+                self.clear_clients()
+            finally:
+                self.client_lock.release()
         self.loop.quit()
         return False
 
@@ -266,11 +367,19 @@ class Bridge:
                 if value["version"] == 2 and (first.year < 1971 or last.year > 2100):
                     self.publish("unavailable", "range")
                     continue
+                if value["version"] == 2:
+                    self.buffer.recenter(first)
+                    held = self.buffer.chunks.get((value["first"], value["last"]))
+                    if held is not None and self.registry is not None:
+                        self.publish_held(held)
+                        self.pending = False
+                        self.queue_prefetch()
+                        continue
                 self.publish("loading" if value["version"] == 2 else "unavailable")
                 if self.registry is None and not self.busy:
                     self.open_registry()
                 else:
-                    self.schedule()
+                    self.schedule(navigation=value["version"] == 2)
         except (ValueError, TypeError, OSError):
             self.diagnostic("invalid_request")
             return self.stop()
@@ -287,6 +396,8 @@ class Bridge:
         self.busy = False
         try:
             self.registry = self.EDS.SourceRegistry.new_finish(result)
+            if self.closed:
+                return
             for name in (
                 "source-added",
                 "source-removed",
@@ -294,14 +405,22 @@ class Bridge:
                 "source-enabled",
                 "source-disabled",
             ):
-                self.registry.connect(name, self.sources_changed)
+                self.registry_handlers.append(self.registry.connect(name, self.sources_changed))
+            self.watch_source_status()
             self.schedule()
         except Exception:  # noqa: BLE001 - GI boundary; never log private exception text.
-            self.failure("registry_unavailable")
+            if not self.closed:
+                self.failure("registry_unavailable")
 
     def sources_changed(self, *_args):
+        if self.closed:
+            return
         # Drop old details before reconnecting, including on account disable.
         self.epoch += 1
+        self.source_generation += 1
+        self.watch_failures = 0
+        self.watch_source_status()
+        self.buffer.clear()
         self.events = []
         self.has_snapshot = False
         self.accounts = []
@@ -309,20 +428,88 @@ class Bridge:
         self.unreadable = 0
         self.cancel.cancel()
         self.publish("loading" if self.request and self.request["version"] == 2 else "unavailable", "sources_changed")
-        self.schedule()
+        self.schedule(source_change=True)
+
+    def watch_source_status(self):
+        for source, handler in self.source_handlers:
+            source.disconnect(handler)
+        self.source_handlers.clear()
+        if self.registry and self.request and self.request["version"] == 2:
+            for source in self.registry.list_sources(None):
+                handler = source.connect_after("notify::connection-status", self.account_status_changed)
+                self.source_handlers.append((source, handler))
+
+    def account_status_changed(self, *_args):
+        if not self.closed:
+            # Status is transient, not a source configuration change. Retiring
+            # the last client here could itself disconnect/reconnect the backend.
+            if self.has_snapshot or self.buffer.chunks:
+                self.invalidate_events()
+            else:
+                # Nothing is held yet. Cancelling initial client setup here can
+                # cause the last client to disconnect and repeat its own startup.
+                self.account_dirty = True
 
     def refresh(self):
+        if self.closed:
+            return False
         if self.request:
+            if self.request["version"] == 2:
+                # A missed notification cannot keep a buffered chunk indefinitely.
+                self.buffer.clear()
+                self.refresh_invalidation = True
+                self.watch_failures = 0
+                self.cancel.cancel()
             if self.registry is None and not self.busy:
                 self.open_registry()
             else:
                 self.schedule()
         return True
 
-    def schedule(self):
+    def schedule(self, source_change=False, navigation=False):
+        if self.closed:
+            return
         self.pending = True
-        if not self.debounce:
+        if self.request and self.request["version"] == 1:
+            if not self.debounce:
+                self.debounce = self.GLib.timeout_add(150, self.dispatch)
+        elif source_change:
+            if self.debounce:
+                self.GLib.source_remove(self.debounce)
             self.debounce = self.GLib.timeout_add(150, self.dispatch)
+        elif navigation:
+            if self.debounce:
+                self.GLib.source_remove(self.debounce)
+                self.debounce = 0
+            self.dispatch()
+        elif not self.debounce:
+            self.dispatch()
+
+    def selected_sources(self):
+        return [source for source in self.registry.list_sources(self.EDS.SOURCE_EXTENSION_CALENDAR)
+                if self.source_enabled(source)]
+
+    def publish_held(self, held):
+        events, client_offline, _size = held
+        accounts = self.account_state(self.selected_sources())
+        self.events = events
+        self.accounts = list(accounts.values())
+        self.offline = client_offline or any(account["selected"] and account["state"] == "offline"
+                                            for account in self.accounts)
+        self.unreadable = 0
+        self.has_snapshot = True
+        self.last_failure = None
+        self.publish("ready")
+
+    def queue_prefetch(self):
+        if not self.closed and not self.prefetch_idle:
+            self.prefetch_idle = self.GLib.idle_add(self.prefetch)
+
+    def prefetch(self):
+        self.prefetch_idle = 0
+        if not self.busy and not self.pending and self.has_snapshot and self.request and self.request["version"] == 2:
+            self.dispatch(background=True)
+        return False
 
     def source_enabled(self, source):
         if not self.registry.check_enabled(source):
@@ -347,13 +534,20 @@ class Bridge:
                 return False
         return True
 
-    def dispatch(self):
+    def dispatch(self, background=False):
         self.debounce = 0
         if self.busy or not self.registry or not self.request or self.closed:
             return False
         first, last = parse_request(self.request)
         if self.request["version"] == 2 and (first.year < 1971 or last.year > 2100):
             return False
+        request = self.request.copy()
+        if background:
+            key = self.buffer.next_range()
+            if key is None:
+                return False
+            self.buffer.attempted.add(key)
+            request.update(first=key[0], last=key[1])
         self.pending = False
         self.busy = True
         self.cancel = self.Gio.Cancellable()
@@ -379,18 +573,150 @@ class Bridge:
             target=self.collect,
             args=(
                 self.epoch,
-                self.request.copy(),
+                request,
                 sources,
                 self.cancel,
                 collections_ready,
+                background,
             ),
             daemon=True,
         ).start()
         return False
 
-    def collect(self, epoch, request, sources, cancel, collections_ready):
+    def collect(self, epoch, request, sources, cancel, collections_ready, background=False):
+        with self.client_lock:
+            if self.client_generation != self.source_generation or request["version"] == 1:
+                self.clear_clients()
+                self.client_generation = self.source_generation
+            try:
+                if not self.closed:
+                    self.collect_serial(epoch, request, sources, cancel, collections_ready, background)
+            finally:
+                if self.closed or self.client_generation != self.source_generation:
+                    self.clear_clients()
+
+    def clear_clients(self):
+        for uid in list(self.clients):
+            self.drop_client(uid)
+
+    def drop_client(self, uid):
+        held = self.clients.pop(uid, None)
+        if held:
+            if held.view is not None and held.ready.is_set():
+                self.coverage_lost = True
+            held.active.clear()
+            for owner, handler in held.handlers:
+                owner.disconnect(handler)
+            held.handlers.clear()
+            # ECalClientView.dispose releases the server view asynchronously.
+            # Do not call stop(): its synchronous D-Bus call has no cancellable
+            # and could block the main-loop shutdown/deadline owner.
+            held.view = None
+
+    def watch_notice(self, held, kind):
+        if kind == "online" and not held.ready.is_set():
+            # Constructor property notifications describe the initial state,
+            # which the first read samples after the view becomes ready.
+            return
+        if kind in {"dead", "failed"}:
+            held.dead.set()
+        if kind in {"dead", "failed", "ready"}:
+            held.ready.set()
+        self.GLib.idle_add(self.watch_changed, held, kind)
+
+    def watch_changed(self, held, kind):
+        # Signal payloads never cross threads. Disconnected/old watches cannot
+        # invalidate a replacement client or a new source generation.
+        if self.closed or not held.active.is_set() or held.generation != self.source_generation:
+            return False
+        if kind == "ready":
+            return False
+        if held.dead.is_set() and kind not in {"dead", "failed"}:
+            return False
+        if kind in {"dead", "failed"}:
+            if held.invalidated.is_set():
+                return False
+            held.invalidated.set()
+        self.invalidate_events("calendar_watch_failed" if kind in {"dead", "failed"} else None)
+        return False
+
+    def invalidate_events(self, failure=None, retry=True):
+        self.epoch += 1
+        self.buffer.clear()
+        self.events = []
+        self.has_snapshot = False
+        self.accounts = []
+        self.offline = False
+        self.unreadable = 0
+        self.cancel.cancel()
+        self.publish("loading", "events_changed")
+        if failure:
+            self.watch_failures += 1
+            self.failure(failure)
+            retry = retry and self.watch_failures <= 1
+        if retry:
+            self.schedule(source_change=True)
+        else:
+            self.pending = False
+            if self.debounce:
+                self.GLib.source_remove(self.debounce)
+                self.debounce = 0
+
+    def client_v2(self, source, cancel):
+        uid = source.get_uid()
+        held = self.clients.get(uid)
+        if held and held.dead.is_set():
+            self.watch_lost = self.watch_lost or not held.invalidated.is_set()
+            self.diagnostic("calendar_watch_failed")
+            self.drop_client(uid)
+            held = None
+        if not held:
+            # guint32 -1 skips the remote-connected wait; 0 can wait.
+            client = self.ECal.Client.connect_sync(source, self.ECal.ClientSourceType.EVENTS, 0xFFFFFFFF, cancel)
+            held = CalendarClient(client, self.client_generation)
+            held.active.set()
+            # ECal.Client.connect is the asynchronous constructor, not the
+            # GObject signal method. connect_after avoids that GI name clash.
+            self.clients[uid] = held
+            try:
+                handler = client.connect_after("backend-died", lambda *_args: self.watch_notice(held, "dead"))
+                held.handlers.append((client, handler))
+                handler = client.connect_after("notify::online", lambda *_args: self.watch_notice(held, "online"))
+                held.handlers.append((client, handler))
+                ok, view = client.get_view_sync("#t", cancel)
+                if not ok or view is None:
+                    raise ValueError("view unavailable")
+                held.view = view
+                # Suppress the initial object dump. Every delivered object signal
+                # is then a real change, not a new watch invalidating itself.
+                view.set_flags(self.ECal.ClientViewFlags.NONE)
+                for name in ("objects-added", "objects-modified", "objects-removed"):
+                    handler = view.connect_after(name, lambda *_args: self.watch_notice(held, "changed"))
+                    held.handlers.append((view, handler))
+                handler = view.connect_after("complete", lambda _view, error: self.watch_notice(held, "failed" if error else "ready"))
+                held.handlers.append((view, handler))
+                view.start()
+                # Read only after initial view processing finishes, closing the
+                # gap between the first snapshot and live change coverage. This
+                # wait has no minimum delay and shares the worker's hard deadline.
+                while not held.ready.is_set():
+                    if cancel.is_cancelled() or self.closed:
+                        raise ValueError("cancelled watch setup")
+                    held.ready.wait(0.05)
+                if held.dead.is_set():
+                    raise ValueError("watch setup failed")
+            except Exception:  # noqa: BLE001 - A failed subscription cannot authorize caching.
+                if not cancel.is_cancelled():
+                    self.watch_lost = True
+                    self.watch_retry = False
+                    self.diagnostic("calendar_watch_failed")
+                self.drop_client(uid)
+                raise
+        return held.client
+
+    def collect_serial(self, epoch, request, sources, cancel, collections_ready, background=False):
         if request["version"] == 2:
-            self.collect_v2(epoch, request, sources, cancel, collections_ready)
+            self.collect_v2(epoch, request, sources, cancel, collections_ready, background)
             return
         events = {}
         failure = None
@@ -523,7 +849,7 @@ class Bridge:
     def read_source_v2(self, source, first, last, cancel, zone, display_zone):
         # EDS documents -1 as skipping the remote-connected wait. GI exposes
         # guint32, so pass its unsigned representation, not 0 (which can wait).
-        client = self.ECal.Client.connect_sync(source, self.ECal.ClientSourceType.EVENTS, 0xFFFFFFFF, cancel)
+        client = self.client_v2(source, cancel)
         client.set_default_timezone(zone)
         start = int(datetime.combine(first, time(), display_zone).timestamp())
         end = int(datetime.combine(last, time(), display_zone).timestamp())
@@ -563,14 +889,20 @@ class Bridge:
             client.generate_instances_for_uid_sync(uid, start, end, cancel, occurrence, None)
             if overflow or self.native_failure:
                 raise ValueError("instance expansion failed")
+        if self.native_failure or self.clients[source.get_uid()].dead.is_set():
+            raise ValueError("client read failed")
         return records, client.is_online()
 
-    def collect_v2(self, epoch, request, sources, cancel, accounts):
+    def collect_v2(self, epoch, request, sources, cancel, accounts, background=False):
+        self.watch_lost = False
+        self.coverage_lost = False
+        self.watch_retry = True
         events = {}
         unreadable = 0
         readable = 0
         offline = any(account["selected"] and account["state"] == "offline" for account in accounts.values())
         failure = None
+        client_offline = False
         try:
             first, last = parse_request(request)
             tzid = self.GLib.TimeZone.new_local().get_identifier()
@@ -585,12 +917,20 @@ class Bridge:
                 try:
                     records, online = self.read_source_v2(source, first, last, cancel, zone, display_zone)
                 except Exception:  # noqa: BLE001 - Isolate sources without leaking private diagnostics.
+                    held = self.clients.get(source.get_uid())
+                    if held and held.dead.is_set():
+                        self.watch_lost = self.watch_lost or not held.invalidated.is_set()
+                    if not cancel.is_cancelled() or held and held.dead.is_set():
+                        self.drop_client(source.get_uid())
+                    if cancel.is_cancelled():
+                        break
                     unreadable += 1
                     self.diagnostic("calendar_read_failed")
                     continue
                 readable += 1
                 events.update(records)
                 if not online:
+                    client_offline = True
                     offline = True
                     account = accounts.get(self.source_collection(source))
                     if account and account["state"] != "signin":
@@ -604,12 +944,81 @@ class Bridge:
             failure = "calendar_read_failed"
         result = sorted(events.values(), key=lambda e: (not e["allDay"], e["start"], e["title"], e["id"]))
         self.GLib.idle_add(self.complete_v2, epoch, result, failure, list(accounts.values()), offline, unreadable,
-                           bool(sources))
+                           bool(sources), request, background, client_offline, cancel.is_cancelled(), self.watch_lost,
+                           self.client_generation, self.watch_retry, self.coverage_lost)
 
-    def complete_v2(self, epoch, events, failure, accounts, offline, unreadable, has_sources):
+    def complete_v2(self, epoch, events, failure, accounts, offline, unreadable, has_sources,
+                    request=None, background=False, client_offline=False, cancelled=False, watch_lost=False,
+                    generation=None, watch_retry=True, coverage_lost=False):
         self.clear_deadline()
         self.busy = False
-        if epoch == self.epoch and not self.closed:
+        if request and background and (cancelled or epoch != self.epoch):
+            key = (request["first"], request["last"])
+            if key not in self.buffer.chunks:
+                self.buffer.attempted.discard(key)
+        if coverage_lost and generation == self.source_generation and not self.closed:
+            self.buffer.clear()
+            if not watch_lost and (epoch != self.epoch or cancelled):
+                # An ordinary read error also retires its authorizing view.
+                # A replacement view suppresses initial objects, so edits during
+                # that gap require a fresh foreground read, not a held chunk.
+                self.invalidate_events()
+                self.schedule(navigation=True)
+                return False
+        if watch_lost and generation == self.source_generation and not self.closed:
+            # A read can retire the dead watch before its queued signal runs.
+            # Its lost coverage still invalidates every chunk, even if navigation
+            # cancelled/superseded that read in the meantime.
+            current = epoch == self.epoch and not cancelled
+            self.invalidate_events("calendar_watch_failed", retry=watch_retry)
+            if not watch_retry and background:
+                # One foreground pass can still show independently readable
+                # calendars. A failed subscription must not loop prefetch reads.
+                self.schedule(navigation=True)
+                return False
+            if not watch_retry and current:
+                epoch = self.epoch
+                if failure:
+                    failure = "calendar_watch_failed"
+            else:
+                return False
+        if epoch == self.epoch and not self.closed and not cancelled:
+            request = request or self.request
+            if self.account_dirty:
+                accounts = list(self.account_state(self.selected_sources()).values())
+                offline = client_offline or any(account["selected"] and account["state"] == "offline" for account in accounts)
+                self.account_dirty = False
+            payload = dict(version=2, id=request["id"], first=request["first"], last=request["last"],
+                           status="ready", events=events, accounts=accounts, offline=offline, unreadable=unreadable)
+            if len(json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode()) > MAX_BYTES:
+                failure = "output_limit"
+            if background and failure == "output_limit":
+                # This month's size says nothing about the healthy foreground.
+                # In particular, never publish/log the terminal output_limit code
+                # for a speculative chunk that is not sent across the protocol.
+                self.buffer.chunks.pop((request["first"], request["last"]), None)
+                self.diagnostic("prefetch_limit")
+                if self.pending:
+                    self.schedule()
+                else:
+                    self.queue_prefetch()
+                return False
+            if failure or unreadable:
+                self.buffer.chunks.clear()
+                self.publish("loading", "events_changed")
+            elif has_sources:
+                self.buffer.put((request["first"], request["last"]), events, client_offline)
+            if background:
+                if failure or unreadable:
+                    self.failure(failure or "calendar_read_failed")
+                if self.pending:
+                    self.schedule()
+                elif not failure and not unreadable:
+                    self.queue_prefetch()
+                return False
+            if self.refresh_invalidation:
+                self.refresh_invalidation = False
+                self.publish("loading", "events_changed")
             self.accounts = accounts
             self.offline = offline
             self.unreadable = unreadable
@@ -629,6 +1038,8 @@ class Bridge:
                 self.publish("ready")
         if self.pending:
             self.schedule()
+        elif not self.closed and (epoch != self.epoch or cancelled or not failure and not unreadable):
+            self.queue_prefetch()
         return False
 
     def complete(self, epoch, events, failure, online, has_sources):
