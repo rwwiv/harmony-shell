@@ -1855,7 +1855,10 @@ hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.
 
 History groups notifications by desktop-entry identity, falling back to application
-name. Sources sort by their newest entry; each source starts collapsed, showing its
+name. Headers and clear confirmations prefer the installed application's display
+name; unresolved reverse-DNS names such as `com.slack.Slack` shorten to `Slack`,
+without changing grouping or clear scope. Sources sort by their newest entry;
+each source starts collapsed, showing its
 newest card, count and stacked outlines. The source disclosure drops older cards
 down from beneath the newest card and brings them back up on collapse over 180ms
 InOutCubic, without fading. Reversals are continuous; animation opt-out snaps.

@@ -118,6 +118,18 @@ Scope {
             y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
             height: Math.max(1, host.height - y - 8)
             popupHost: host.contentItem
+            resolveSourceName: value => {
+                for (const candidate of [value.desktopEntry, value.appName]) {
+                    const id = String(candidate || "").trim().replace(/\.desktop$/, "");
+                    if (!id)
+                        continue;
+                    const desktop = DesktopEntries.byId(id);
+                    const name = String(desktop?.name || "").trim();
+                    if (name)
+                        return Rules.sourceName(value, name);
+                }
+                return Rules.sourceName(value);
+            }
             resolveIcon: (name, desktopEntry) => {
                 if (name.startsWith("/") || name.includes(":"))
                     return name;
@@ -161,6 +173,7 @@ Scope {
         readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || groups.some(group => group.animating) || slots.some(slot => slot.card?.bodyAnimating)
         property Item popupHost: view
         property var resolveIcon: name => name
+        property var resolveSourceName: value => Rules.sourceName(value)
         property bool shown: false
         property bool mapped: false
         property bool keyboardInput: false
@@ -309,7 +322,7 @@ Scope {
                         continue;
                     }
                 }
-                group.sourceName = definition.name;
+                group.sourceName = resolveSourceName(definition.entries[0]);
                 const members = definition.entries.map(value => next.find(slot => slot.key === value.key));
                 // Freeze retains the current stack's order, just as the flat list
                 // keeps its reading anchor while a card or menu owns input.

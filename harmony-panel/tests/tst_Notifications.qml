@@ -66,6 +66,21 @@ TestCase {
         compare(Rules.sourceKey({appName: "org.mail"}), "app:org.mail");
         compare(Rules.sourceKey({desktopEntry: " org.mail.desktop "}), "desktop:org.mail");
     }
+    function test_source_display_names_prefer_desktop_metadata_and_normalize_only_app_ids() {
+        const slack = {appName: "com.slack.Slack", desktopEntry: "com.slack.Slack.desktop"};
+        const key = Rules.sourceKey(slack);
+        compare(Rules.sourceName(slack, " Slack "), "Slack");
+        compare(Rules.sourceName(slack, null), "Slack");
+        compare(Rules.sourceName(slack), "Slack");
+        compare(Rules.sourceName({appName: "org.gnome.Calculator"}), "Calculator");
+        compare(Rules.sourceName({desktopEntry: "io.example.my_app.desktop"}), "My app");
+        compare(Rules.sourceName({appName: "notify-send"}), "notify-send");
+        compare(Rules.sourceName({appName: "ntfy.sh"}), "ntfy.sh");
+        compare(Rules.sourceName({appName: "KDE Connect"}), "KDE Connect");
+        compare(Rules.sourceName({appName: "", desktopEntry: ""}), "Notifications");
+        compare(Rules.sourceKey(slack), key);
+        compare(slack.appName, "com.slack.Slack");
+    }
     function test_overflow_never_closes_and_preserves_critical() {
         const entries = [0, 1, 2, 3, 4, 5].map(key => ({key: key, urgency: key === 5 ? 2 : 1}));
         compare(Rules.overflow(entries, 5).map(value => value.key), [0, 1, 2, 3, 5]);

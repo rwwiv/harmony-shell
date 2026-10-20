@@ -902,7 +902,12 @@ The opening freezes the date reference and missed-mark identities.
 Readonly entries have neither action authority nor a retained progress reading.
 
 Sources use the sender's desktop-entry identity (without `.desktop`), falling
-back to its application name. Source headings show a disclosure, name, count
+back to its application name. Display labels prefer the installed desktop entry's
+name, looking up both desktop-entry and application-name IDs. Without metadata,
+human sender names stay intact; recognizable reverse-DNS IDs shorten to their
+final component (for example `com.slack.Slack` becomes `Slack`). The same label
+appears in clear confirmation; grouping and clear scope retain the original
+identity. Source headings show a disclosure, name, count
 and scoped Clear. Groups sort by their newest entry; cards within each sort
 newest first. Each opening starts collapsed, showing its newest card and up to
 two stacked outlines. Expanding moves the older cards down from beneath the

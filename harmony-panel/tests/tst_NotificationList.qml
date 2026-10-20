@@ -60,6 +60,7 @@ Item {
         property var content
         property string contentSource
         property string routingSource
+        property string sourceNameResolverSource
         SignalSpy {
             id: closes
             target: test.content || null
@@ -71,6 +72,8 @@ Item {
             request.open("GET", Qt.resolvedUrl("../NotificationListSurface.qml"), false);
             request.send();
             const source = request.responseText;
+            const resolverStart = source.indexOf("            resolveSourceName:");
+            sourceNameResolverSource = source.slice(resolverStart + "            resolveSourceName:".length, source.indexOf("            resolveIcon:", resolverStart)).trim().replace(/DesktopEntries\./g, "desktopEntries.");
             routingSource = source.slice(source.indexOf("    function toggle("), source.indexOf("    Instantiator {")).replace(/Quickshell\./g, "platform.").replace(/Hyprland\./g, "compositor.");
             const start = source.indexOf("    component Content: FocusScope {");
             verify(start > 0);
@@ -345,6 +348,35 @@ Item {
             compare(content.focusedKey, 5);
             verify(mail.slots[1].card.activeFocus);
             compare(content.visibleSlots().map(slot => slot.key), [8, 7, 5, 4]);
+        }
+        function test_source_display_name_resolution_keeps_grouping_and_clear_identity() {
+            content.resolveSourceName = entry => entry.desktopEntry === "org.mail" ? "Mail display name" : entry.appName;
+            populateSources();
+            const group = content.groups[0];
+            compare(group.sourceName, "Mail display name");
+            compare(group.sourceKey, "desktop:org.mail");
+            compare(group.slots.length, 3);
+            content.beginClear(group.sourceKey);
+            compare(findChild(content, "notificationListConfirmation").summary, "Clear notifications from Mail display name?");
+            content.confirmCommand.clicked();
+            compare(controller.entries.map(entry => entry.appName), ["Chat", "Chat"]);
+        }
+        function test_production_source_name_resolver_looks_up_desktop_then_sender_ids() {
+            const resolver = createTemporaryQmlObject('import QtQuick\nimport "../Notifications.js" as Rules\nQtObject {\n'
+                + 'id: fixture; property var lookups: []\n'
+                + 'property var names: ({"com.slack.Slack": {name:"Slack"}, "org.mail": {name:"Localized Mail"}})\n'
+                + 'function findEntry(id) { lookups = lookups.concat([id]); return names[id] || null; }\n'
+                + 'property var desktopEntries: ({byId: id => fixture.findEntry(id)})\n'
+                + 'property var resolveSourceName: ' + sourceNameResolverSource + '\n}', fixture, Qt.resolvedUrl("SourceNameResolverFixture.qml").toString());
+            verify(resolver);
+            compare(resolver.resolveSourceName({desktopEntry: " com.slack.Slack.desktop ", appName: "raw sender"}), "Slack");
+            compare(resolver.lookups, ["com.slack.Slack"]);
+            resolver.lookups = [];
+            compare(resolver.resolveSourceName({desktopEntry: "missing", appName: "com.slack.Slack"}), "Slack");
+            compare(resolver.lookups, ["missing", "com.slack.Slack"]);
+            compare(resolver.resolveSourceName({desktopEntry: "org.mail", appName: "Mail"}), "Localized Mail");
+            compare(resolver.resolveSourceName({appName: "org.example.Editor"}), "Editor");
+            compare(resolver.resolveSourceName({appName: "notify-send"}), "notify-send");
         }
         function test_source_collapse_clamps_bottom_and_runtime_rollback_restores_flat_cards() {
             content.groupSources = true;

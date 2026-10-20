@@ -5,8 +5,19 @@ function sourceKey(value) {
     return desktop ? "desktop:" + desktop : "app:" + String(value.appName || "").trim();
 }
 
-function sourceName(value) {
-    return String(value.appName || "").trim() || String(value.desktopEntry || "").trim().replace(/\.desktop$/, "") || "Notifications";
+function sourceName(value, desktopName = "") {
+    const displayName = String(desktopName || "").trim();
+    if (displayName)
+        return displayName;
+    const name = (String(value.appName || "").trim() || String(value.desktopEntry || "").trim()).replace(/\.desktop$/, "");
+    // Only shorten recognizable reverse-DNS app IDs, not human labels or
+    // short dotted names such as ntfy.sh. Desktop metadata wins when available.
+    const qualified = /^(?:com|org|net|io|dev|app)\.(?:[A-Za-z0-9_-]+\.)+([A-Za-z][A-Za-z0-9_-]*)$/.exec(name);
+    if (qualified) {
+        const label = qualified[1].replace(/[_-]+/g, " ");
+        return label[0].toUpperCase() + label.slice(1);
+    }
+    return name || "Notifications";
 }
 
 function sourceGroups(entries) {
