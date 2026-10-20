@@ -134,6 +134,7 @@ dmenu/tests/tst_style.qml    # 4 tests slow
 harmony-panel/tests/test_audio_device_backend.py    # 2.0 s, 1 test
 harmony-panel/tests/test_bar_spacing.py    # 46.4 s, 8 tests; 27 raster scenarios, one private shell each
 harmony-panel/tests/test_battery_kernel_native.py    # 11.9 s, 8 tests; 64 poll cycles
+harmony-panel/tests/test_calendar_state_native.py    # private offscreen helper lifecycle and watchdogs
 harmony-panel/tests/test_capture.py    # 2.8 s, 13 tests
 harmony-panel/tests/test_capture_keys.py    # 0.7 s, 1 test
 harmony-panel/tests/test_controls_reminder_handoff.py    # 0.7 s, 1 test

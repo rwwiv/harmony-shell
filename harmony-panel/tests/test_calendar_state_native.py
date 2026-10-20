@@ -1,0 +1,404 @@
+"""Real CalendarState and shell wiring, private offscreen helpers, no EDS access."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+
+
+HELPER = '''import json,sys
+def emit(request, status='ready', **extra):
+    event = dict(id='a'*64,title=request['first'],allDay=False,start=1,end=2,
+                 first=request['first'],last=request['last'])
+    value = dict(version=request['version'],id=request['id'],first=request['first'],
+                 last=request['last'],status=status,events=[event])
+    if request['version'] == 2:
+        value.update(accounts=[],offline=False,unreadable=0)
+    value.update(extra)
+    print(json.dumps(value),flush=True)
+'''
+
+
+class CalendarStateNativeTests(unittest.TestCase):
+    def run_fixture(self, helper, body, *, flag=None, setup=""):
+        panel = Path(__file__).resolve().parents[1]
+        # Exercise the actual shell's startup flag binding, not a copy in the test.
+        block = re.search(r"^    CalendarState \{.*?^    \}",
+                          (panel / "PanelShell.qml").read_text(), re.M | re.S)[0]
+        with tempfile.TemporaryDirectory(prefix="calendar-state-", dir="/tmp/opencode") as directory:
+            root = Path(directory)
+            for name in ("CalendarState.qml", "Calendar.js"):
+                (root / name).write_text((panel / name).read_text())
+            (root / "calendar_monitor.py").write_text(HELPER + helper)
+            (root / "shell.qml").write_text(
+                'import QtQuick\nimport Quickshell\nimport "."\nScope {\n'
+                'id: root\nproperty string panelDirectory: ' + json.dumps(directory) + '\n'
+                'property alias state: calendarService\n'
+                'QtObject { id: clock; property date date: new Date(NaN) }\n'
+                + block + '\nComponent.onCompleted: {\n'
+                'state.replyDeadlineMs = 1500; state.idleDeadlineMs = 3000;\n'
+                'state.retryBaseMs = 50; state.sendDelayMs = 5; state.killDeadlineMs = 50;\n'
+                + setup + '\n}\n' + body
+                + '\nTimer { interval: 9000; running: true; onTriggered: { console.error("FIXTURE_TIMEOUT", state.snapshot.status, state.failures); Qt.exit(1); } }\n}\n'
+            )
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            env = {key: value for key, value in os.environ.items()
+                   if not key.startswith("HARMONY_") and key not in
+                   ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")}
+            env.update(QT_QPA_PLATFORM="offscreen", XDG_RUNTIME_DIR=str(runtime),
+                       XDG_CONFIG_HOME=str(root / "config"), XDG_CACHE_HOME=str(root / "cache"),
+                       XDG_STATE_HOME=str(root / "state"), HARMONY_CALENDAR_EVENTS="1",
+                       PYTHONDONTWRITEBYTECODE="1")
+            env["PATH"] = "/usr/bin:" + env.get("PATH", "")
+            if flag is not None:
+                env["HARMONY_CALENDAR_V2"] = flag
+            result = subprocess.run(["quickshell", "--path", directory], env=env,
+                                    capture_output=True, text=True, timeout=12)
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("CALENDAR_OK", output)
+            self.assertNotIn("Error:", output)
+            self.assertNotIn("private-calendar", output)
+            return output
+
+    def test_shell_flag_selects_protocol_v2_by_default_and_v1_rollback(self):
+        for flag, version in ((None, 2), ("1", 2), ("0", 1)):
+            with self.subTest(flag=flag):
+                self.run_fixture(
+                    f"for line in sys.stdin:\n    request=json.loads(line)\n    assert request['version']=={version}\n    emit(request)\n",
+                    '''
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    else if (state.snapshot.status === "ready") {
+        if (state.snapshot.version !== VERSION) throw new Error("Wrong protocol");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+'''.replace("VERSION", str(version)), flag=flag)
+
+    def test_range_cache_is_immediate_bounded_and_source_change_invalidates_all_ranges(self):
+        self.run_fixture(
+            '''import time
+for line in sys.stdin:
+    request=json.loads(line)
+    if request['id'] == 3:
+        emit(request, 'loading', events=[])
+        time.sleep(.1)
+        emit(request, events=[dict(id='a'*64,title='refreshed',allDay=False,start=1,end=2,
+                                  first=request['first'],last=request['last'])])
+    else:
+        emit(request)
+    if request['id'] == 6:
+        time.sleep(.1)
+        emit(request, 'loading', reason='sources_changed', events=[])
+''',
+            '''
+property int step: 0
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0) {
+        state.requestRange(new Date(2026, 9, 1, 12)); step = 1;
+    } else if (step === 1 && state.snapshot.status === "ready") {
+        state.requestRange(new Date(2026, 10, 1, 12)); step = 2;
+        if (state.eventState.kind !== "unknown") throw new Error("Unheld range claimed data");
+    } else if (step === 2 && state.snapshot.status === "ready") {
+        state.requestRange(new Date(2026, 9, 1, 12)); step = 3;
+        if (state.snapshot.status !== "ready" || state.snapshot.events[0].title !== "2026-10-01")
+            throw new Error("Held range did not show synchronously");
+    } else if (step === 3) {
+        if (state.snapshot.status !== "ready" || state.rangeCache.length !== 2)
+            throw new Error("Loading discarded held cache");
+        if (state.snapshot.events[0].title === "refreshed") {
+            state.requestRange(new Date(2026, 11, 1, 12)); step = 4;
+        }
+    } else if (step === 4 && state.snapshot.status === "ready") {
+        state.requestRange(new Date(2027, 0, 1, 12)); step = 5;
+    } else if (step === 5 && state.snapshot.status === "ready") {
+        if (state.rangeCache.length !== 3 || state.rangeCache.some(value => value.first === "2026-11-01"))
+            throw new Error("Oldest unused range not evicted");
+        state.requestRange(new Date(2027, 1, 1, 12)); step = 6;
+    } else if (step === 6 && state.snapshot.reason === "sources_changed") {
+        if (state.rangeCache.length || state.snapshot.events.length || state.eventState.kind !== "unknown")
+            throw new Error("Source change kept cached contents");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_v1_rollback_keeps_legacy_stale_diagnostic_behavior_without_cache(self):
+        self.run_fixture(
+            '''import time
+request=json.loads(sys.stdin.readline())
+assert request['version'] == 1
+emit(request)
+time.sleep(.15)
+print(json.dumps(dict(operation='output_limit')),file=sys.stderr,flush=True)
+for line in sys.stdin:
+    pass
+''',
+            '''
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    if (state.snapshot.status === "stale") {
+        if (!state.snapshot.events.length || state.rangeCache.length || state.eventState.kind !== "offline")
+            throw new Error("Rollback changed legacy diagnostics or enabled cache");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''', flag="0")
+
+    def test_exit_clears_cache_and_is_unknown_until_restart_reply(self):
+        self.run_fixture(
+            '''from pathlib import Path
+import time
+marker=Path(__file__).with_name('started')
+first=not marker.exists()
+marker.touch()
+request=json.loads(sys.stdin.readline())
+if first:
+    emit(request)
+    time.sleep(.15)
+    sys.exit(1)
+time.sleep(.15)
+emit(request)
+for line in sys.stdin:
+    emit(json.loads(line))
+''',
+            '''
+property int step: 0
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0) { state.requestRange(new Date(2026, 9, 1, 12)); step = 1; }
+    else if (step === 1 && state.snapshot.status === "ready") step = 2;
+    else if (step === 2 && state.failures > 0) {
+        if (state.eventState.kind !== "unknown" || state.rangeCache.length || state.snapshot.events.length)
+            throw new Error("Exit retained contents or claimed unavailable early");
+        step = 3;
+    } else if (step === 3 && state.snapshot.status === "ready") {
+        if (state.failures !== 0) throw new Error("Reply did not reset backoff");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_three_starts_without_reply_are_unavailable_not_before(self):
+        self.run_fixture(
+            '''from pathlib import Path
+import time
+marker=Path(__file__).with_name('starts')
+starts=int(marker.read_text()) if marker.exists() else 0
+marker.write_text(str(starts+1))
+if starts < 3:
+    sys.exit(1)
+request=json.loads(sys.stdin.readline())
+emit(request,'loading',events=[])
+time.sleep(.15)
+emit(request)
+for line in sys.stdin:
+    emit(json.loads(line))
+''',
+            '''
+property bool exhausted: false
+Timer { interval: 5; running: true; repeat: true; onTriggered: {
+    if (!exhausted && state.failures < 3 && state.eventState.kind !== "unknown")
+        throw new Error("Unavailable before three failed starts");
+    if (!exhausted && state.failures >= 3) {
+        state.requestRange(new Date(2026, 9, 1, 12));
+        exhausted = true;
+    }
+    if (exhausted && state.failures >= 3 && state.eventState.kind !== "unavailable")
+        throw new Error("Navigation or loading hid exhausted retries");
+    if (exhausted && state.snapshot.status === "ready") {
+        if (state.failures !== 0) throw new Error("Recovery did not reset failures");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_superseded_source_change_clears_every_cached_event_and_account(self):
+        self.run_fixture(
+            '''import time
+previous=None
+for line in sys.stdin:
+    request=json.loads(line)
+    if request['id'] == 3:
+        emit(previous,'loading',reason='sources_changed',events=[])
+        time.sleep(.15)
+        emit(request)
+    else:
+        emit(request,accounts=[dict(provider='google',state='signin',selected=True)])
+    previous=request
+''',
+            '''
+property int step: 0
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0) { state.requestRange(new Date(2026, 9, 1, 12)); step = 1; }
+    else if (step === 1 && state.snapshot.status === "ready") {
+        state.requestRange(new Date(2026, 10, 1, 12)); step = 2;
+    } else if (step === 2 && state.snapshot.status === "ready") {
+        if (state.rangeCache.length !== 2) throw new Error("Fixture did not hold both ranges");
+        state.requestRange(new Date(2026, 9, 1, 12));
+        if (!state.snapshot.events.length || !state.snapshot.accounts.length)
+            throw new Error("Fixture did not restore held details");
+        step = 3;
+    } else if (step === 3 && state.snapshot.status === "loading") {
+        if (state.rangeCache.length || state.snapshot.events.length || state.snapshot.accounts.length)
+            throw new Error("Superseded invalidation kept private details");
+        step = 4;
+    } else if (step === 4 && state.snapshot.status === "ready") {
+        if (state.snapshot.id !== 3 || state.snapshot.accounts.length)
+            throw new Error("New range did not replace invalidated account facts");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_malformed_stderr_flood_cannot_extend_forced_kill_deadline(self):
+        self.run_fixture(
+            '''from pathlib import Path
+import signal,time
+marker=Path(__file__).with_name('started')
+first=not marker.exists()
+marker.touch()
+request=json.loads(sys.stdin.readline())
+if first:
+    signal.signal(signal.SIGTERM,signal.SIG_IGN)
+    while True:
+        print('malformed diagnostic',file=sys.stderr,flush=True)
+        time.sleep(.005)
+else:
+    emit(request)
+    for line in sys.stdin:
+        emit(json.loads(line))
+''',
+            '''
+property bool interrupted: false
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    if (state.lastCode === "invalid_response" && state.failures > 0)
+        interrupted = true;
+    if (interrupted && state.snapshot.status === "ready") {
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_stale_reply_resets_backoff_and_logs_only_constant_code_changes(self):
+        output = self.run_fixture(
+            '''import time
+request=json.loads(sys.stdin.readline())
+emit(request)
+for code in ['calendar_read_failed','calendar_read_failed','ssl_failed','ssl_failed','calendar_read_failed']:
+    print(json.dumps(dict(operation=code)),file=sys.stderr,flush=True)
+    time.sleep(.03)
+emit(request,'stale',reason='calendar_read_failed')
+for line in sys.stdin:
+    emit(json.loads(line))
+''',
+            '''
+property bool armed: false
+Timer { interval: 5; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    if (!armed && state.snapshot.status === "ready") { state.failures = 4; armed = true; }
+    if (armed && state.snapshot.status === "stale") {
+        if (state.failures !== 0 || state.eventState.kind !== "refresh-failed" || !state.snapshot.events.length)
+            throw new Error("Stale reply lost snapshot or backoff");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+        self.assertEqual(output.count("harmony-panel: calendar calendar_read_failed"), 2, output)
+        self.assertEqual(output.count("harmony-panel: calendar ssl_failed"), 1, output)
+
+    def test_no_request_for_unsupported_years_and_rapid_navigation_ignores_old_reply(self):
+        self.run_fixture(
+            '''import time
+for line in sys.stdin:
+    request=json.loads(line)
+    assert request['first'][:4] not in ['1970','2101']
+    if request['id'] == 1:
+        time.sleep(.15)
+    emit(request)
+''',
+            '''
+property int step: 0
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0) {
+        state.requestRange(new Date(1970, 11, 1, 12));
+        state.requestRange(new Date(2101, 0, 1, 12));
+        if (state.requestId !== 0 || state.first) throw new Error("Unsupported range admitted");
+        state.requestRange(new Date(2026, 9, 1, 12)); step = 1;
+    } else if (step === 1) {
+        state.requestRange(new Date(2026, 10, 1, 12)); step = 2;
+    } else if (step === 2 && state.snapshot.status === "ready") {
+        if (state.snapshot.first !== "2026-11-01" || state.snapshot.id !== 2)
+            throw new Error("Old reply replaced navigation");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+
+    def test_send_and_idle_watchdogs_kill_and_restart_unresponsive_helper(self):
+        for idle in (False, True):
+            with self.subTest(idle=idle):
+                self.run_fixture(
+                    '''from pathlib import Path
+import signal,time
+marker=Path(__file__).with_name('started')
+first=not marker.exists()
+marker.touch()
+request=json.loads(sys.stdin.readline())
+if first:
+    signal.signal(signal.SIGTERM,signal.SIG_IGN)
+    if IDLE:
+        emit(request)
+    time.sleep(5)
+else:
+    emit(request)
+    for line in sys.stdin:
+        emit(json.loads(line))
+'''.replace("IDLE", str(idle)),
+                    '''
+property bool timedOut: false
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    if (state.lastCode === "query_timeout" && state.failures > 0) {
+        timedOut = true;
+        if (state.rangeCache.length || state.snapshot.events.length)
+            throw new Error("Watchdog kept contents");
+    }
+    if (timedOut && state.snapshot.status === "ready") {
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''', setup="state.replyDeadlineMs = 250; state.idleDeadlineMs = 350;")
+
+    def test_terminal_codes_are_unavailable_and_untrusted_diagnostics_are_redacted(self):
+        for code in ("registry_unavailable", "output_limit", "bridge_unavailable"):
+            with self.subTest(code=code):
+                self.run_fixture(
+                    f"request=json.loads(sys.stdin.readline())\nprint(json.dumps(dict(operation='{code}')),file=sys.stderr,flush=True)\nfor line in sys.stdin: pass\n",
+                    '''
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    if (state.terminalCode) {
+        if (state.eventState.kind !== "unavailable" || state.rangeCache.length)
+            throw new Error("Terminal code did not clear state");
+        console.log("CALENDAR_OK"); Qt.quit();
+    }
+} }
+''')
+        self.run_fixture(
+            "request=json.loads(sys.stdin.readline())\nprint('private-calendar native diagnostic',file=sys.stderr,flush=True)\nfor line in sys.stdin: pass\n",
+            '''
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!state.first) state.requestRange(new Date(2026, 9, 1, 12));
+    if (state.lastCode === "invalid_response") { console.log("CALENDAR_OK"); Qt.quit(); }
+} }
+''')
+
+
+if __name__ == "__main__":
+    unittest.main()

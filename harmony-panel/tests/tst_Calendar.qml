@@ -180,6 +180,11 @@ TestCase {
         event.title = "Fixture";
         event.end = -1;
         verify(!Calendar.validSnapshot(snapshot));
+        event.end = 2;
+        event.title = "x".repeat(160);
+        verify(Calendar.validSnapshot(snapshot));
+        event.title += "x";
+        verify(!Calendar.validSnapshot(snapshot));
     }
     function test_rolling_days_cover_boundaries_and_unknown_days() {
         const cases = [
@@ -225,6 +230,147 @@ TestCase {
         compare(rows[1].status, "ready");
         compare(rows[2].dayKey, "2027-01-01");
         compare(rows[2].status, "unavailable");
+    }
+    function test_v2_protocol_accounts_reasons_spans_and_codepoint_title_bound() {
+        const event = {
+            id: "a".repeat(64),
+            title: "👩".repeat(160),
+            allDay: true,
+            start: 0,
+            end: 0,
+            first: "2026-10-01",
+            last: "2026-10-02",
+            spanFirst: "2026-09-28",
+            spanLast: "2026-10-03"
+        };
+        const snapshot = {
+            version: 2,
+            id: 1,
+            first: "2026-10-01",
+            last: "2026-11-12",
+            status: "ready",
+            events: [event],
+            accounts: [],
+            offline: false,
+            unreadable: 0
+        };
+        verify(Calendar.validSnapshot(snapshot), "160 astral codepoints fit the helper's title bound");
+        event.title += "x";
+        verify(!Calendar.validSnapshot(snapshot));
+        event.title = "bad\ud800";
+        verify(!Calendar.validSnapshot(snapshot));
+        event.title = "Fixture";
+        event.spanFirst = "2026-10-02";
+        verify(!Calendar.validSnapshot(snapshot));
+        event.spanFirst = "2026-09-28";
+        snapshot.accounts = [
+            {
+                provider: "google",
+                state: "signin",
+                selected: false
+            }
+        ];
+        verify(Calendar.validSnapshot(snapshot));
+        snapshot.accounts[0].name = "Private account";
+        verify(!Calendar.validSnapshot(snapshot));
+        delete snapshot.accounts[0].name;
+        snapshot.accounts[0].selected = "false";
+        verify(!Calendar.validSnapshot(snapshot));
+        snapshot.accounts[0].selected = false;
+        snapshot.offline = "false";
+        verify(!Calendar.validSnapshot(snapshot));
+        snapshot.offline = true;
+        snapshot.unreadable = -1;
+        verify(!Calendar.validSnapshot(snapshot));
+        snapshot.unreadable = 1;
+        snapshot.status = "stale";
+        verify(!Calendar.validSnapshot(snapshot));
+        snapshot.reason = "calendar_read_failed";
+        verify(Calendar.validSnapshot(snapshot));
+        snapshot.reason = "private native message";
+        verify(!Calendar.validSnapshot(snapshot));
+        snapshot.status = "loading";
+        snapshot.reason = "sources_changed";
+        verify(Calendar.validSnapshot(snapshot));
+    }
+    function test_v2_state_mapping_preserves_signin_selection_and_other_conditions() {
+        const snapshot = {
+            version: 2,
+            status: "ready",
+            accounts: [],
+            offline: false,
+            unreadable: 0,
+            events: []
+        };
+        compare(Calendar.snapshotState(snapshot).kind, "ready");
+        snapshot.offline = true;
+        compare(Calendar.snapshotState(snapshot).kind, "offline");
+        snapshot.accounts = [
+            {
+                provider: "google",
+                state: "signin",
+                selected: false
+            }
+        ];
+        let state = Calendar.snapshotState(snapshot);
+        compare(state.kind, "needs-action");
+        compare(state.accounts.length, 1);
+        compare(state.accounts[0].provider, "google");
+        compare(state.accounts[0].selected, false);
+        snapshot.accounts.push({
+            provider: "other",
+            state: "signin",
+            selected: true
+        });
+        state = Calendar.snapshotState(snapshot);
+        compare(state.accounts.length, 2);
+        compare(state.accounts[1].provider, "other");
+        compare(state.accounts[1].selected, true);
+        snapshot.accounts = [];
+        snapshot.offline = false;
+        snapshot.status = "stale";
+        snapshot.reason = "calendar_read_failed";
+        compare(Calendar.snapshotState(snapshot).kind, "refresh-failed");
+        snapshot.status = "ready";
+        snapshot.unreadable = 2;
+        compare(Calendar.snapshotState(snapshot).kind, "unreadable");
+        compare(Calendar.snapshotState(snapshot).unreadable, 2);
+        snapshot.status = "unavailable";
+        snapshot.reason = "no_calendars";
+        compare(Calendar.snapshotState(snapshot).kind, "no-calendars");
+        snapshot.reason = "registry_unavailable";
+        compare(Calendar.snapshotState(snapshot).kind, "unavailable");
+        snapshot.status = "loading";
+        compare(Calendar.snapshotState(snapshot).kind, "unknown");
+    }
+    function test_range_cache_reducer_is_bounded_lru_and_does_not_mutate_inputs() {
+        let cache = [];
+        const snapshots = [];
+        for (let i = 0; i < 4; ++i)
+            snapshots.push({
+                first: "range" + i,
+                last: "end" + i,
+                status: "ready",
+                events: []
+            });
+        for (let i = 0; i < 3; ++i)
+            cache = Calendar.cacheRange(cache, snapshots[i]);
+        const before = cache;
+        compare(Calendar.heldRange(cache, "range0", "end0"), snapshots[0]);
+        cache = Calendar.cacheRange(cache, snapshots[0]);
+        cache = Calendar.cacheRange(cache, snapshots[3]);
+        compare(cache.length, 3);
+        compare(before.length, 3);
+        compare(before[0], snapshots[0]);
+        compare(Calendar.heldRange(cache, "range1", "end1"), null);
+        compare(Calendar.heldRange(cache, "range0", "end0"), snapshots[0]);
+        compare(Calendar.cacheRange(cache, {
+            status: "loading"
+        }), cache);
+        verify(Calendar.supportedRange(new Date(2026, 9, 1)));
+        verify(!Calendar.supportedRange(new Date(1970, 11, 1)));
+        verify(!Calendar.supportedRange(new Date(2101, 0, 1)));
+        verify(!Calendar.supportedRange(new Date(NaN)));
     }
     function test_agenda_sticky_sections_wheel_and_reset() {
         const state = createTemporaryObject(eventStateComponent, testCase);

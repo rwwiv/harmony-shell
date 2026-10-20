@@ -591,7 +591,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a selector's peer options are never Blocked by its own
   pending choice.
 
-**Unknown, by source and after you navigate** `partial: C4.10b, C4.11a, C4.2k, C4.17a`
+**Unknown, by source and after you navigate** `partial: C4.11a, C4.2k, C4.17a`
 
 - *Rule:* "?" or "Unknown", and nothing derived from it is claimed. A two-state
   control whose value is unknown is not optimistic: it refuses presses until
@@ -739,7 +739,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Session's five commands share one failure line under the
   list, because one request runs at a time and they are peers of one subject.
 
-**Stale** `partial: C4.10b, C4.16a`
+**Stale** `partial: C4.16a`
 
 - *Rule:* stale is a qualifier the domain owns. Network turns stale values into
   Unknown (`native`): failed relevant reads show Unknown and suppress the

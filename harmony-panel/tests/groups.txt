@@ -94,6 +94,7 @@ harmony-panel/tests/test_tray_*.py
 [calendar]
 harmony-panel/tests/tst_Calendar.qml
 harmony-panel/tests/test_calendar_monitor.py
+harmony-panel/tests/test_calendar_state_native.py
 
 [osd]
 harmony-panel/tests/tst_Osd*.qml

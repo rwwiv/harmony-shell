@@ -8,45 +8,56 @@ Scope {
     property string helperPath: Quickshell.shellPath("calendar_monitor.py")
     property date now: new Date(NaN)
     property bool active: true
+    property bool protocolV2: true
     property bool closing: false
+    property bool stopping: false
     property int requestId: 0
     property string first: ""
     property string last: ""
     property int failures: 0
     property bool warned: false
-    property var snapshot: ({
-            first: "",
-            last: "",
-            status: "unavailable",
-            events: []
-        })
+    property string lastCode: ""
+    property string terminalCode: ""
+    property var rangeCache: []
+    property int replyDeadlineMs: 35000
+    property int idleDeadlineMs: 95000
+    property int sendDelayMs: 150
+    property int retryBaseMs: 1000
+    property int retryMaximumMs: 60000
+    property int killDeadlineMs: 1000
+    property var snapshot: Calendar.emptySnapshot("", "", protocolV2 ? "loading" : "unavailable")
+    readonly property var eventState: Calendar.snapshotState(snapshot)
 
+    function waitingSnapshot() {
+        const unavailable = !protocolV2 || failures >= 3 || !!terminalCode;
+        return Calendar.emptySnapshot(first, last, unavailable ? "unavailable" : "loading", terminalCode || (failures >= 3 ? "bridge_unavailable" : ""));
+    }
     function requestRange(date) {
         const begin = Calendar.dateKey(date);
         const end = Calendar.dateKey(Calendar.addDays(date, 42));
-        if (!active || !begin || (begin === first && end === last))
+        if (!active || !begin || !Calendar.supportedRange(date) || (begin === first && end === last))
             return;
         first = begin;
         last = end;
         requestId = (requestId + 1) % 2147483647;
-        snapshot = {
-            first: first,
-            last: last,
-            status: "unavailable",
-            events: []
-        };
+        const held = protocolV2 ? Calendar.heldRange(rangeCache, first, last) : null;
+        snapshot = held ? Object.assign({}, held, {
+            id: requestId
+        }) : waitingSnapshot();
+        if (held)
+            rangeCache = Calendar.cacheRange(rangeCache, held);
         sendRange.restart();
     }
     function send() {
-        if (worker.running && first) {
+        if (worker.running && !stopping && first) {
             worker.write(JSON.stringify({
-                version: 1,
+                version: protocolV2 ? 2 : 1,
                 op: "range",
                 id: requestId,
                 first: first,
                 last: last
             }) + "\n");
-            deadline.interval = 35000;
+            deadline.interval = replyDeadlineMs;
             deadline.restart();
         }
     }
@@ -62,6 +73,61 @@ Scope {
             warned = true;
         }
     }
+    function logCode(code) {
+        if (!Calendar.validReason(code))
+            code = "invalid_response";
+        if (code !== lastCode) {
+            console.warn("harmony-panel: calendar " + code);
+            lastCode = code;
+        }
+    }
+    function interrupt(code) {
+        if (stopping)
+            return;
+        logCode(code);
+        stopping = true;
+        deadline.stop();
+        sendRange.stop();
+        rangeCache = [];
+        if (protocolV2)
+            snapshot = waitingSnapshot();
+        else
+            failed();
+        worker.signal(15);
+        killDeadline.restart();
+    }
+    function receive(value) {
+        if (!Calendar.validSnapshot(value) || value.version !== (protocolV2 ? 2 : 1))
+            throw new Error("Invalid response");
+        if (protocolV2 && value.reason === "sources_changed") {
+            rangeCache = [];
+            snapshot = waitingSnapshot();
+        }
+        if (value.id !== requestId || value.first !== first || value.last !== last)
+            return;
+        if (protocolV2) {
+            if (value.status !== "loading")
+                terminalCode = Calendar.terminalReason(value.reason) ? value.reason : "";
+            if (terminalCode)
+                rangeCache = [];
+            if (terminalCode || failures >= 3 && value.status === "loading")
+                snapshot = waitingSnapshot();
+            else if (value.status !== "loading" || !["ready", "stale"].includes(snapshot.status))
+                snapshot = value;
+            if (!terminalCode)
+                rangeCache = Calendar.cacheRange(rangeCache, value);
+        } else {
+            snapshot = value;
+        }
+        deadline.interval = idleDeadlineMs;
+        deadline.restart();
+        if (value.status === "ready" || protocolV2 && value.status !== "loading") {
+            failures = 0;
+            warned = false;
+        }
+        if (value.reason && value.reason !== "sources_changed")
+            logCode(value.reason);
+    }
     Component.onDestruction: {
         closing = true;
         retry.stop();
@@ -76,7 +142,7 @@ Scope {
     }
     Timer {
         id: sendRange
-        interval: 150
+        interval: root.sendDelayMs
         onTriggered: root.send()
     }
     Process {
@@ -84,69 +150,75 @@ Scope {
         command: ["python3", "-B", root.helperPath]
         stdinEnabled: true
         running: root.active
-        onStarted: root.send()
-        onRunningChanged: if (!running && !root.closing && root.active) {
+        onStarted: {
+            root.stopping = false;
+            sendRange.stop();
+            root.send();
+        }
+        onRunningChanged: if (!running && !root.closing) {
             deadline.stop();
             killDeadline.stop();
-            root.failed();
+            if (!root.protocolV2)
+                root.failed();
             // Without the registry watcher, source/account membership is unknown.
-            root.snapshot = {
-                first: root.first,
-                last: root.last,
-                status: "unavailable",
-                events: []
-            };
+            root.rangeCache = [];
             root.failures = Math.min(root.failures + 1, 6);
-            retry.restart();
+            root.snapshot = root.waitingSnapshot();
+            if (root.active)
+                retry.restart();
         }
         stdout: SplitParser {
             onRead: line => {
+                if (root.stopping)
+                    return;
                 try {
                     if (line.length > 1048576)
                         throw new Error("Response limit");
-                    const value = JSON.parse(line);
-                    if (!Calendar.validSnapshot(value))
-                        throw new Error("Invalid response");
-                    if (value.id !== root.requestId || value.first !== root.first || value.last !== root.last)
-                        return;
-                    root.snapshot = value;
-                    // The helper also enforces a 25s per-query deadline.
-                    deadline.interval = 95000;
-                    deadline.restart();
-                    if (value.status === "ready") {
-                        root.failures = 0;
-                        root.warned = false;
-                    }
+                    root.receive(JSON.parse(line));
                 } catch (error) {
-                    root.failed();
-                    worker.signal(15);
-                    killDeadline.restart();
+                    root.interrupt("invalid_response");
                 }
             }
         }
         stderr: SplitParser {
             // No native output, event fields or exception messages reach logs.
-            onRead: line => root.failed()
+            onRead: line => {
+                if (root.stopping)
+                    return;
+                try {
+                    if (line.length > 256)
+                        throw new Error("Diagnostic limit");
+                    const value = JSON.parse(line);
+                    if (Object.keys(value).join(",") !== "operation" || !Calendar.validReason(value.operation))
+                        throw new Error("Invalid diagnostic");
+                    root.logCode(value.operation);
+                    if (root.protocolV2 && Calendar.terminalReason(value.operation)) {
+                        root.terminalCode = value.operation;
+                        root.rangeCache = [];
+                        root.snapshot = Calendar.emptySnapshot(root.first, root.last, "unavailable", value.operation);
+                    } else if (!root.protocolV2) {
+                        root.failed();
+                    }
+                } catch (error) {
+                    root.interrupt("invalid_response");
+                }
+            }
         }
     }
     Timer {
         id: deadline
-        interval: 35000
-        onTriggered: {
-            root.failed();
-            worker.signal(15);
-            killDeadline.restart();
-        }
+        interval: root.replyDeadlineMs
+        onTriggered: root.interrupt("query_timeout")
     }
     Timer {
         id: killDeadline
-        interval: 1000
+        interval: root.killDeadlineMs
         onTriggered: if (worker.running)
             worker.signal(9)
     }
     Timer {
         id: retry
-        interval: Math.min(60000, 1000 * Math.pow(2, root.failures))
+        interval: Math.min(root.retryMaximumMs, root.retryBaseMs * Math.pow(2, root.failures))
         onTriggered: if (root.active && !root.closing)
             worker.running = true
     }

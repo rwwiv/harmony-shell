@@ -134,13 +134,17 @@ stdin. ECal expands recurrence, exclusions and detached exceptions; timed events
 use the local timezone, all-day dates keep their exclusive end. Reads run away
 from the UI, refresh every minute, and have a 25-second helper deadline plus a
 panel watchdog. Navigation never waits. Source changes immediately discard old
-details. Failed refreshes retain a marked-offline in-memory snapshot; unknown
-results never say “No events.” A helper exit clears details because source
+details. Failed v2 refreshes retain an in-memory snapshot marked as a failed
+read, independently of Offline; unknown results never say “No events.” A helper
+exit clears details because source
 membership can no longer be watched. Nothing is persisted by Harmony; EDS may maintain
 its own cache. Logs contain only fixed failure codes, never event/account data.
 Retries back off to one minute. `HARMONY_CALENDAR_EVENTS=0` restores date-only mode.
+V2 is the default; `HARMONY_CALENDAR_V2=0` restores the complete version-1 path
+after a panel restart, including its old stale-as-Offline behavior and no range
+cache. The temporary flag remains until V35 and V36 pass.
 
-The helper also accepts protocol v2 while the current client still requests v1.
+The helper accepts protocol v2 and retains protocol v1 for rollback.
 V1 payloads and failure behavior are unchanged. V2 separates real collection
 accounts (`provider`, `state`, `selected`) from an aggregate `offline` boolean,
 so a selected offline client needs no invented account. An unrelated disconnected
@@ -153,6 +157,30 @@ exiting. All-day `spanFirst`/`spanLast` preserve unclipped dates. V2 text keeps
 joiners and unassigned characters while removing control, surrogate, private-use
 and bidi-override/isolate characters. Account identity and native error text do
 not cross the protocol boundary.
+
+The v2 client keeps at most three recently used range snapshots in memory. A
+held range appears immediately and stays unmarked while its replacement loads;
+an unheld range is Unknown. A source-change loading reply invalidates every
+held range, even when its request has been superseded. Helper exit and watchdog
+termination also clear both the visible snapshot and cache. Restarting is
+Unknown until a reply; three consecutive starts without a usable reply become
+Unavailable, including after further navigation, until a usable reply arrives.
+`registry_unavailable`, `output_limit` and `bridge_unavailable`
+are immediately Unavailable. Any non-loading snapshot reply, including a stale
+reply, resets backoff. Only allowlisted constant diagnostic codes enter the
+journal, once per code change as `harmony-panel: calendar <code>`; malformed
+output is redacted and restarts the reader. Further diagnostics cannot extend
+an interruption's forced-kill deadline. No request is sent outside the
+1971 to 2100 bounds. Title validation counts up to 160 Unicode codepoints,
+not UTF-16 units, matching the helper's bound.
+
+`Calendar.snapshotState` separates Ready, Unknown, Offline, Needs action,
+Refresh failed, unreadable calendars, Unavailable and No calendars. Needs action
+retains each sign-in account's provider and selected-calendar fact. The menu's
+recomposition is still pending: it continues to use the raw status, so loading
+currently reads Events unavailable and sign-in alone no longer reads Offline.
+The private offscreen `test_calendar_state_native.py` fixtures exercise the
+shell's actual CalendarState flag binding with fake helpers, never EDS accounts.
 
 Read-only metadata verification on 2026-10-01 found two selected calendars (local
 and contacts), no Google CalDAV calendar, and one enabled Google collection
