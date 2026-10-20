@@ -1876,9 +1876,10 @@ backing never accumulates beneath the front card. Rounded occlusion retains the
 rear tiers beside the front card's lower corners, rather than detaching them as
 horizontal slices.
 
-Current visual trial: there is no source-heading row. A collapsed stack has a
-corner-overlaid circular × that confirms clearing only that source. Expanded
-stacks end with Collapse ⌃ and a circular × to its right, separated by 4px.
+Current visual trial: there is no source-heading row. A collapsed stack has an
+inset × in the newest card's timestamp lane, with no extra backing or corner
+padding. It confirms clearing only that source; the timestamp returns on expansion.
+Expanded stacks end with Collapse ⌃ and a circular × to its right, separated by 4px.
 Their row sits 8·s below the last card; groups are separated by 24·s, and Clear
 all has 32·s of space above it. A source with one notification has no group
 controls or reserved corner/footer padding; its card retains individual dismissal.
@@ -1892,7 +1893,8 @@ marks and fresh-key action resolution. Snapshots have no actions or progress;
 missing file previews are omitted.
 When empty, a content-sized bell/text pill is centred in the history column;
 its width and input region no longer reserve a full notification row.
-Startup focus keeps the first timestamp visible. Dismiss controls replace times
+For ordinary cards, startup focus keeps their timestamps visible. Dismiss controls
+replace times
 only on hover or explicit keyboard navigation, and inactive windows clear that
 feedback rather than retaining screenshot-tool hover artifacts.
 Mouse presses clear keyboard-mode and native button focus feedback. Background

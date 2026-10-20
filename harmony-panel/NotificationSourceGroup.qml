@@ -24,8 +24,8 @@ Item {
     readonly property bool pressing: toggle.down || clear.down || stackMouse.pressed
     readonly property real firstHeight: slots[0]?.height || 0
     readonly property real fullHeight: Math.max(0, slots.reduce((sum, slot) => sum + slot.height + Style.spaceRelated * sizeBoost, -Style.spaceRelated * sizeBoost))
-    // Reserve the corner target once; the newest card stays still on disclosure.
-    readonly property real contentTop: hasStack ? clear.height / 2 : 0
+    // Clearing a collapsed stack uses the newest card's existing timestamp lane.
+    readonly property real contentTop: 0
     readonly property real contentBottom: contentTop + firstHeight + (fullHeight - firstHeight) * reveal
     readonly property real footerHeight: hasStack ? (Style.spaceRelated * sizeBoost + toggle.height) * reveal : 0
     readonly property int stackedCount: Math.min(2, Math.max(0, slots.length - 1))
@@ -126,8 +126,8 @@ Item {
         id: clear
         objectName: "notificationSourceClear"
         z: 1
-        x: root.width - width
-        y: root.expanded ? root.contentBottom + Style.spaceRelated * root.sizeBoost : 0
+        x: !root.expanded && root.firstCard ? root.firstCard.paintedItem.x + root.firstCard.dismissControl.x + (root.firstCard.dismissControl.width - width) / 2 : root.width - width
+        y: !root.expanded && root.firstCard ? root.firstCard.frameOffset.y + root.firstCard.dismissControl.y + (root.firstCard.dismissControl.height - height) / 2 : root.contentBottom + Style.spaceRelated * root.sizeBoost
         visible: root.hasStack && !root.animating
         enabled: visible
         opacity: root.headingOpacity
@@ -146,8 +146,8 @@ Item {
             width: Style.popupDetailPaintHeight
             height: width
             radius: width / 2
-            color: clear.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed)
-            border.width: Style.osdBorderWidth
+            color: root.expanded ? clear.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed) : "transparent"
+            border.width: root.expanded ? Style.osdBorderWidth : 0
             border.color: PopupStyle.osdEdge
             PopupFocusRing {
                 active: clear.enabled && clear.visualFocus

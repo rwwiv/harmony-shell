@@ -219,7 +219,7 @@ Item {
             content.confirmCommand.clicked();
             compare(controller.entries.length, 0);
         }
-        function test_collapsed_stack_has_corner_clear_without_heading_or_individual_dismiss() {
+        function test_collapsed_stack_has_inset_clear_in_timestamp_lane_without_backing() {
             populateSources();
             const group = content.groups[0];
             const toggle = group.toggleControl;
@@ -228,16 +228,20 @@ Item {
             compare(findChild(group, "notificationSourceHeading"), null);
             verify(!toggle.visible);
             verify(clear.visible && clear.enabled);
-            compare(clear.x + clear.width, group.width);
-            compare(clear.y, 0);
+            verify(clear.x >= 0 && clear.x + clear.width <= group.width);
+            verify(clear.y >= 0 && clear.y + clear.height <= card.height);
+            compare(clear.background.color.a, 0);
+            compare(clear.background.border.width, 0);
             compare(clear.background.width, 28);
             compare(clear.background.height, 28);
             compare(clear.background.radius, 14);
             compare(card.mapToItem(group, 0, 0).y, group.contentTop);
-            verify(clear.y < group.contentTop && clear.y + clear.height > group.contentTop);
+            compare(group.contentTop, 0);
+            fuzzyCompare(clear.x + clear.width / 2, card.paintedItem.x + card.dismissControl.x + card.dismissControl.width / 2, 0.001);
+            fuzzyCompare(clear.y + clear.height / 2, card.frameOffset.y + card.dismissControl.y + card.dismissControl.height / 2, 0.001);
             mouseMove(card, card.width - 24, 22);
             verify(!card.dismissControl.visible && !card.dismissControl.enabled);
-            compare(findChild(card, "notificationReceivedTime").opacity, 1);
+            compare(findChild(card, "notificationReceivedTime").opacity, 0);
             compare(group.stackDepth, 20 * content.s);
             const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
             compare(layers.length, 2);
@@ -251,6 +255,10 @@ Item {
             compare(Math.abs(layers[1].y - layers[0].y), 10 * content.s);
             group.sourceName = "A very long application name that must not cover the Clear command";
             verify(clear.Accessible.name.includes(group.sourceName));
+            const x = clear.x;
+            card.swipeOffset = 20;
+            compare(clear.x, x + 20);
+            card.swipeOffset = 0;
         }
         function test_collapsed_backing_never_increases_front_card_opacity() {
             populateSources();
@@ -318,6 +326,9 @@ Item {
             const collapse = group.toggleControl;
             const clear = group.clearControl;
             verify(collapse.visible && clear.visible);
+            compare(clear.background.color.a, Shared.PopupStyle.osdSurface.a);
+            compare(clear.background.border.width, 1);
+            compare(findChild(first, "notificationReceivedTime").opacity, 1);
             compare(collapse.text, "Collapse");
             verify(findChild(collapse, "notificationSourceChevron"));
             compare(clear.x - collapse.x - collapse.width, 4);
@@ -397,7 +408,11 @@ Item {
             mouseMove(card.dismissControl, 12, 12);
             mouseClick(card.dismissControl, 12, 12);
             compare(controller.dismissed, []);
-            verify(group.expanded);
+            verify(content.confirming);
+            compare(content.clearSourceKey, group.sourceKey);
+            verify(!group.expanded);
+            content.cancelClear();
+            content.toggleSource(group.sourceKey);
             mouseMove(card.dismissControl, 12, 12);
             mouseClick(card.dismissControl, 12, 12);
             compare(controller.dismissed, [7]);

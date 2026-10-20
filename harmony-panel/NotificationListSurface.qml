@@ -1221,7 +1221,7 @@ Scope {
             width: card.trailingLaneWidth
             color: Style.secondary
             font: timeMetrics.font
-            opacity: 1 - card.dismissAmount
+            opacity: card.stackDismissSuppressed ? 0 : 1 - card.dismissAmount
         }
         Image {
             visible: false
