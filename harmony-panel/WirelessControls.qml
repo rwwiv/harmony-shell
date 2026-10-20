@@ -59,6 +59,8 @@ Column {
     readonly property real pillWidth: Math.ceil(pillMetrics.advanceWidth) + 2 * Style.popupDetailInset
     PopupPending {
         id: operationPending
+        objectName: "wirelessOperationPending"
+        animationsEnabled: root.animationsEnabled
         pending: !!root.controller && (root.controller.busy || root.controller.pending)
     }
     TextMetrics {

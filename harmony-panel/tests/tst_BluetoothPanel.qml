@@ -1211,6 +1211,14 @@ TestCase {
         compare(actions.confirmation, null);
         compare(backend.calls.length, 0);
     }
+    function test_operation_pending_inherits_animation_optout_live() {
+        const pending = child("wirelessOperationPending");
+        compare(pending.animationsEnabled, false);
+        panel.animationsEnabled = true;
+        compare(pending.animationsEnabled, true);
+        panel.animationsEnabled = false;
+        compare(pending.animationsEnabled, false);
+    }
     function test_prompt_cancel_restores_visible_inline_pair() {
         pair();
         const field = child("wirelessPassword");
