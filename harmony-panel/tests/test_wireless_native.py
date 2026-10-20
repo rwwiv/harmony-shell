@@ -98,6 +98,93 @@ Timer {
 """,
         )
 
+    def test_power_latest_intent_replays_only_after_correlated_settlement(self):
+        for action in ("power", "connect", "disconnect", "forget", "trust"):
+            with self.subTest(action=action):
+                self.run_fixture(
+                    '''import json,sys,time
+snapshot = dict(adapters=[dict(path='/adapter',powered=True)], entries=[])
+def emit(request_id=0, busy=False):
+    print(json.dumps(dict(snapshot=snapshot,ready=True,error='',busy=busy,requestId=request_id)),flush=True)
+emit()
+first = json.loads(sys.stdin.readline())
+time.sleep(.08)
+if first['action'] == 'power':
+    assert first['value'] is False
+    snapshot['adapters'][0]['powered'] = False
+emit(first['requestId'] - 1)
+time.sleep(.08)
+emit(first['requestId'])
+second = json.loads(sys.stdin.readline())
+assert second['action'] == 'power' and second['value'] == (first['action'] == 'power')
+snapshot['adapters'][0]['powered'] = second['value']
+emit(second['requestId'])
+for line in sys.stdin:
+    assert json.loads(line)['action'] == 'cancel'
+''',
+                    '''
+property int step: 0
+property string owner: ""
+Panel.WirelessController { id: controller }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        owner = controller.acquire();
+        if ("ACTION" === "power") {
+            controller.requestPower("/adapter", false, owner);
+            controller.requestPower("/adapter", true, owner);
+        } else {
+            controller.request("ACTION", "/device", null, owner);
+            controller.requestPower("/adapter", false, owner);
+        }
+        if (controller.requestId !== 1 || !controller.busy)
+            throw new Error("Power did not wait for first write");
+        step = 1;
+    } else if (step === 1 && controller.requestId === 2 && !controller.busy) {
+        if (controller.powerIntent !== null || controller.snapshot.adapters[0].powered !== ("ACTION" === "power"))
+            throw new Error("Latest intent not confirmed");
+        controller.release(owner);
+        step = 2;
+    } else if (step === 2) {
+        if (controller.requestId !== 2) throw new Error("Duplicate replay");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+'''.replace("ACTION", action),
+                )
+
+    def test_power_failure_returns_observed_value_and_names_failed_request(self):
+        self.run_fixture(
+            '''import json,sys,time
+snapshot = dict(adapters=[dict(path='/adapter',powered=True)],entries=[])
+def emit(request_id=0, error=''):
+    print(json.dumps(dict(snapshot=snapshot,ready=True,error=error,busy=False,requestId=request_id)),flush=True)
+emit()
+request = json.loads(sys.stdin.readline())
+time.sleep(.05)
+emit(request['requestId'], 'Synthetic failure')
+for line in sys.stdin:
+    assert json.loads(line)['action'] == 'cancel'
+''',
+            '''
+property int step: 0
+Panel.WirelessController { id: controller }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        const owner = controller.acquire();
+        controller.requestPower("/adapter", false, owner);
+        controller.requestPower("/adapter", true, owner);
+        step = 1;
+    } else if (step === 1 && !controller.busy) {
+        if (controller.powerIntent !== null || controller.requestId !== 1 || !controller.snapshot.adapters[0].powered)
+            throw new Error("Failed power replayed or changed readback");
+        if (controller.powerError !== "Could not turn Bluetooth off.")
+            throw new Error("Failure names latest intent instead of failed request");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_disabled_controller_never_launches_helper(self):
         self.run_fixture(
             'raise RuntimeError("Disabled helper launched")\n',

@@ -253,11 +253,16 @@ heavier by design. Only inner paint shrinks, never layout or hit geometry.
 The header stays in its 40px square; Dela fits by width. Original brush artwork is
 retained as inactive legacy artwork. Other ControlsIcon designs keep their metrics.
 
-Bluetooth uses a reviewed title with the observed-state power switch and plain
+Bluetooth uses a reviewed title with an optimistic power switch and plain
 device content only when not confirmed Off. Off keeps the header, power switch,
 and Bluetooth settings, without device rows or Pair. It cancels owned work and
 clears prompts; On restores the overview without scanning. Unknown keeps
 uncertainty explicit rather than pretending the radio is Off.
+The switch stays live during controller writes and holds the latest intent;
+the controller sends it after the write in flight settles, only if it differs.
+Only an owned power request shows Turning on… or Turning off… in the header;
+confirmed Off has no status phrase. Power failures sit under the header and name
+the failed request. Rows stay Blocked with that phrase until power is confirmed.
 The On overview uses plain
 connected/saved device rows. Names and status remain readable while actions are
 unavailable. Rows show name/status, quiet inline Connect/Disconnect, and `⋮` for

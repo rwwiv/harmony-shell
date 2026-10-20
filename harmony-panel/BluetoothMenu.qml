@@ -64,7 +64,7 @@ Controls.Control {
             objectName: "popupHeader"
             width: parent.width
             title: "Bluetooth"
-            subtitle: root.controller ? wireless.observedPower === true ? "" : wireless.status : root.bluetoothState.available ? root.bluetoothState.power === "on" ? "" : root.bluetoothState.status : "Unavailable"
+            subtitle: root.controller ? wireless.powerChanging ? wireless.powerStatus : wireless.observedPower === true || wireless.observedPower === false ? "" : wireless.status : root.bluetoothState.available ? root.bluetoothState.power === "on" ? "" : root.bluetoothState.status : "Unavailable"
             trailingComponent: Component {
                 Row {
                     property alias overflow: menuOverflow
@@ -102,6 +102,16 @@ Controls.Control {
                     iconProfile: root.iconProfile
                 }
             }
+        }
+        SelectableLabel {
+            objectName: "bluetoothPowerError"
+            width: parent.width
+            visible: !!text
+            text: root.controller && root.controller.powerError ? root.controller.powerError : ""
+            textFormat: Text.PlainText
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.error
+            wrapMode: Text.Wrap
         }
         WirelessControls {
             id: wireless
@@ -153,7 +163,8 @@ Controls.Control {
         PopupSwitch {
             animationsEnabled: root.animationsEnabled
             objectName: "wirelessPower"
-            value: wireless.observedPower
+            value: wireless.shownPower
+            pending: wireless.powerChanging
             enabled: wireless.powerReady
             Accessible.name: "Bluetooth power" + (wireless.adapter ? " · " + wireless.adapter.name : "")
             onClicked: wireless.togglePower()

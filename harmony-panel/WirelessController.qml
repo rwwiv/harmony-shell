@@ -21,6 +21,39 @@ Scope {
     property string lease: ""
     property bool failed: false
     property bool pending: false
+    property var powerIntent: null
+    property string powerTarget: ""
+    property string powerOwner: ""
+    property int powerRequestId: -1
+    property bool powerRequestValue: false
+    property string powerError: ""
+
+    function requestPower(target, value, owner) {
+        const adapter = snapshot.adapters.find(item => item.path === target);
+        if (!ready || failed || !adapter || typeof adapter.powered !== "boolean" || owner !== lease)
+            return;
+        powerIntent = value;
+        powerTarget = target;
+        powerOwner = owner;
+        powerError = "";
+        flushPower();
+    }
+    function flushPower() {
+        if (powerIntent === null || busy || pending)
+            return;
+        const adapter = snapshot.adapters.find(item => item.path === powerTarget);
+        if (!ready || failed || powerOwner !== lease || !adapter || typeof adapter.powered !== "boolean") {
+            powerIntent = null;
+            return;
+        }
+        if (adapter.powered === powerIntent) {
+            powerIntent = null;
+            return;
+        }
+        request("power", powerTarget, powerIntent, powerOwner);
+        powerRequestId = requestId;
+        powerRequestValue = powerIntent;
+    }
 
     function acquire() {
         if (lease)
@@ -32,6 +65,7 @@ Scope {
         if (!owner || owner !== lease)
             return;
         cancel(owner);
+        powerIntent = null;
         prompt = null;
         lease = "";
     }
@@ -77,6 +111,7 @@ Scope {
         prompt = null;
     }
     function invalidate() {
+        powerIntent = null;
         failed = true;
         ready = false;
         prompt = null;
@@ -98,6 +133,7 @@ Scope {
         onRunningChanged: {
             if (!running) {
                 root.ready = false;
+                root.powerIntent = null;
                 root.busy = false;
                 root.pending = false;
                 root.prompt = null;
@@ -130,6 +166,13 @@ Scope {
                             deadline.stop();
                     }
                     root.prompt = value.prompt && value.prompt.lease === root.lease && root.lease ? value.prompt : null;
+                    if (value.requestId === root.requestId && !value.busy) {
+                        if (value.requestId === root.powerRequestId && value.error) {
+                            root.powerError = "Could not turn Bluetooth " + (root.powerRequestValue ? "on." : "off.");
+                            root.powerIntent = null;
+                        }
+                        root.flushPower();
+                    }
                     if (value.prompt && !root.prompt)
                         root.send({
                             action: "cancel",

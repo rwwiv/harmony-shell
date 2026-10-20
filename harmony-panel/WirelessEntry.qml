@@ -48,7 +48,7 @@ Controls.Control {
     readonly property bool working: controls.queuedConnect === entry.path || (!!controls.controller && controls.controller.busy && controls.operationTarget === entry.path)
     readonly property string primaryText: working ? (!controls.bluetooth && !entry.connected ? "Connecting…" : "Working…") : entry.blocked ? "Blocked" : entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect"
     readonly property string primaryAccessibleName: (entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect") + " " + entry.name
-    readonly property string primaryAccessibleDescription: working ? primaryText + " Operation pending" : entry.blocked ? "Blocked" : ""
+    readonly property string primaryAccessibleDescription: controls.bluetooth && controls.powerChanging ? "Waiting: " + controls.powerStatus : working ? primaryText + " Operation pending" : entry.blocked ? "Blocked" : ""
     readonly property bool canConnect: (controls.bluetooth || entry.connected ? controls.actionable : controls.connectionActionable) && controls.powered && entry.available !== false && !entry.blocked && (controls.bluetooth || ["open", "psk"].includes(entry.security) || (entry.security === "8021x" && entry.saved))
     TextMetrics {
         id: nameMetrics

@@ -703,7 +703,10 @@ TestCase {
         mouseClick(power);
         compare(backend.calls[0].action, "power");
         compare(backend.calls[0].value, false);
-        compare(power.value, true);
+        compare(power.value, false);
+        compare(child("bluetoothStatus").text, "Turning off…");
+        verify(child("wirelessCard-/device/headphones").visible);
+        compare(child("bluetoothPrimary-/device/headphones").Accessible.description, "Waiting: Turning off…");
         backend.ack();
         changeAdapter({
             powered: false
@@ -722,6 +725,57 @@ TestCase {
         compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
         compare(child("bluetoothStatus").text, "Unknown");
         verify(!child("bluetoothPrimary-/device/headphones").enabled);
+    }
+    function test_two_power_presses_hold_latest_value_and_replay_once() {
+        const power = child("wirelessPower");
+        mouseClick(power);
+        compare(power.value, false);
+        verify(power.enabled);
+        mouseClick(power);
+        compare(power.value, true);
+        compare(backend.calls.length, 1);
+        compare(child("bluetoothStatus").text, "Turning on…");
+        backend.ack();
+        compare(backend.calls.length, 2);
+        compare(backend.calls[1].value, true);
+        compare(power.value, true);
+        backend.ack();
+        compare(backend.calls.length, 2);
+        compare(power.value, true);
+        compare(child("bluetoothStatus").text, "");
+    }
+    function test_three_power_presses_need_no_replay_and_failure_is_under_header() {
+        const power = child("wirelessPower");
+        mouseClick(power);
+        mouseClick(power);
+        mouseClick(power);
+        compare(power.value, false);
+        compare(backend.calls.length, 1);
+        backend.ack();
+        compare(backend.calls.length, 1);
+        compare(power.value, false);
+        backend.powerError = "Could not turn Bluetooth on.";
+        const error = child("bluetoothPowerError");
+        verify(error.visible);
+        compare(error.text, backend.powerError);
+        verify(error.y >= child("popupHeader").y + child("popupHeader").height);
+        verify(error.y + error.height <= actions.y);
+    }
+    function test_power_press_during_connect_waits_then_sends_once() {
+        mouseClick(child("bluetoothPrimary-/device/keyboard"));
+        compare(backend.calls[0].action, "connect");
+        mouseClick(child("wirelessPower"));
+        compare(child("wirelessPower").value, false);
+        compare(backend.calls.length, 1);
+        verify(!child("bluetoothPrimary-/device/headphones").enabled);
+        backend.ack();
+        compare(backend.calls.length, 2);
+        compare(backend.calls[1].action, "power");
+        compare(backend.calls[1].value, false);
+        backend.ack();
+        compare(backend.calls.length, 2);
+        compare(child("bluetoothStatus").text, "");
+        verify(!child("wirelessCard-/device/headphones").visible);
     }
     function test_primary_accessible_names_include_device_and_pending_state() {
         const disconnect = child("bluetoothPrimary-/device/headphones");

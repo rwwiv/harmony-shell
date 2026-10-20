@@ -279,7 +279,8 @@ harmony-panel/tests/test_tray_source.py    # 0.8 s, 1 test
 harmony-panel/tests/test_vpn_controller.py    # whole file; slowest test_real_process_fake_path_serializes_json_lines 360 to 520 ms; the other tests take under 60 ms
 harmony-panel/tests/test_vpn_monitor.py    # 0.6 s, 16 tests
 harmony-panel/tests/test_vpn_state_process.py    # whole file; 5.5 s, 2 tests; renamed from VpnStateProcessTests.py, which no runner ran
-harmony-panel/tests/test_wireless_native.py    # 1 of 3 tests slow, 0.2 s of 0.5 s
+harmony-panel/tests/test_wireless_native.py
+    test_wireless_native.WirelessNativeTests.test_power_latest_intent_replays_only_after_correlated_settlement    # 1437 ms
     test_wireless_native.WirelessNativeTests.test_inline_prompt_survives_missing_entry_and_popup_lease_transfer    # 242 ms
 harmony-panel/tests/tst_AudioIcons.qml    # 2.1 s, 8 tests
 harmony-panel/tests/tst_AudioMenu.qml    # 8 of 28 tests slow, 5.9 s of 6.9 s
@@ -309,6 +310,7 @@ harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
     BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
 harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
 harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_observed_power_and_unknown    # 207 ms
     BluetoothPanel::test_back_clears_pin_and_advanced_single_clean_handoff    # 279 ms
     BluetoothPanel::test_busy_navigation_and_back_modality    # 323 ms
     BluetoothPanel::test_compact_primary_keyboard    # 325 ms

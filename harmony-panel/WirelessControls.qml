@@ -79,6 +79,9 @@ Column {
             Qt.callLater(restoreOperationFocus);
     }
     readonly property var observedPower: controller && controller.ready && adapter && typeof adapter.powered === "boolean" ? adapter.powered : null
+    readonly property var shownPower: bluetooth && controller && controller.powerIntent !== undefined && controller.powerIntent !== null ? controller.powerIntent : observedPower
+    readonly property bool powerChanging: bluetooth && controller && controller.powerIntent !== undefined && controller.powerIntent !== null
+    readonly property string powerStatus: powerChanging ? shownPower ? "Turning on…" : "Turning off…" : status === "Off" ? "" : status
     readonly property bool confirmedOff: flatBluetooth && observedPower === false
     onConfirmedOffChanged: {
         if (confirmedOff) {
@@ -91,7 +94,7 @@ Column {
             viewChanged();
         }
     }
-    readonly property bool powerReady: actionable && !!adapter && (!flatBluetooth || observedPower !== null)
+    readonly property bool powerReady: bluetooth ? !!controller && ownsLease && controller.ready && !!adapter && observedPower !== null : actionable && !!adapter && (!flatBluetooth || observedPower !== null)
     readonly property bool powered: flatBluetooth ? observedPower === true : !!adapter && adapter.powered
     readonly property string status: flatBluetooth && (!controller || !controller.ready || observedPower === null) ? "Unknown" : !adapter ? "Unavailable" : !powered ? "Off" : entries.some(item => item.connected) ? (bluetooth ? "On · " + entries.filter(item => item.connected).length + " connected" : "Connected") : "On"
     readonly property var displayedEntries: {
@@ -320,7 +323,9 @@ Column {
         request("connect", target, null);
     }
     function togglePower() {
-        if (powerReady)
+        if (powerReady && bluetooth)
+            controller.requestPower(adapterPath, !shownPower, lease);
+        else if (powerReady)
             request("power", adapterPath, !powered);
     }
     function selectEntry(path, anchor) {

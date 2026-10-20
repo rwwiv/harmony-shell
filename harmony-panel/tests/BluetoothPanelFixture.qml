@@ -17,6 +17,10 @@ Item {
         property bool pending: false
         property bool discovering: false
         property string errorText: ""
+        property var powerIntent: null
+        property string powerTarget: ""
+        property string powerOwner: ""
+        property string powerError: ""
         property var prompt: null
         property int requestId: 0
         property int leaseId: 0
@@ -100,9 +104,30 @@ Item {
                 }
             ]);
         }
+        function requestPower(target, value, owner) {
+            powerIntent = value;
+            powerTarget = target;
+            powerOwner = owner;
+            if (!busy && !pending)
+                request("power", target, value, owner);
+        }
         function ack() {
+            const last = calls[calls.length - 1];
+            if (last && last.action === "power") {
+                snapshot = Object.assign({}, snapshot, {
+                    adapters: snapshot.adapters.map(item => Object.assign({}, item, {
+                            powered: last.value
+                        }))
+                });
+            }
             pending = false;
             busy = false;
+            if (powerIntent !== null) {
+                if (snapshot.adapters.find(item => item.path === powerTarget).powered === powerIntent)
+                    powerIntent = null;
+                else
+                    request("power", powerTarget, powerIntent, powerOwner);
+            }
         }
         function promptFor(kind, id = "pairing-one") {
             return {
