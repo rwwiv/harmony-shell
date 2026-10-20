@@ -4,6 +4,7 @@ import Quickshell.Io
 
 BluetoothPowerControl {
     id: root
+    property string helperPath: Quickshell.shellPath("bluetooth_power.py")
     property var wirelessController: null
     transportBusy: powerProcess.running || (!!wirelessController && (!wirelessController.ready || wirelessController.busy))
 
@@ -39,7 +40,7 @@ BluetoothPowerControl {
             root.requestFinished("");
             return;
         }
-        powerProcess.command = ["timeout", "--kill-after=1s", "4s", "python3", "-B", Quickshell.shellPath("bluetooth_power.py"), adapter, powered ? "on" : "off"];
+        powerProcess.command = ["timeout", "--kill-after=1s", "4s", "python3", "-B", root.helperPath, adapter, powered ? "on" : "off"];
         powerProcess.running = true;
     }
     property Process power: Process {

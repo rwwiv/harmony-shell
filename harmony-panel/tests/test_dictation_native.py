@@ -542,8 +542,8 @@ Scope {
             root = Path(directory)
             for name in ("DictationState.qml", "DictationRouting.qml", "Dictation.js", "PanelSettings.qml", "Settings.js", "components"):
                 (root / name).symlink_to(PANEL / name)
-            binding = re.search(r'DictationState\s*\{\s*id: dictationService\s*active: ([^\n]+)',
-                                (PANEL / "shell.qml").read_text()).group(1)
+            binding = re.search(r'DictationState\s*\{[^}]*?\bactive: ([^\n]+)',
+                                (PANEL / "PanelShell.qml").read_text()).group(1)
             settings_path = root / "settings.json"
             settings_path.write_text('{}')
             (root / "fake.py").write_text('''import json,pathlib,sys

@@ -4,6 +4,7 @@ import Quickshell.Io
 
 Scope {
     id: root
+    property string helperPath: Quickshell.shellPath("wireless_control.py")
     property string kind: "bluetooth"
     property bool active: true
     property var snapshot: ({
@@ -87,7 +88,7 @@ Scope {
     }
     Process {
         id: process
-        command: ["python3", "-B", Quickshell.shellPath("wireless_control.py"), root.kind]
+        command: ["python3", "-B", root.helperPath, root.kind]
         stdinEnabled: true
         running: root.active
         onStarted: {

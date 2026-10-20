@@ -619,7 +619,7 @@ unit_command() {
             mapfile -t files < <(cd "$PANEL_DIR" && printf '%s\n' *.qml components/*.qml tests/*.qml \
                 components/tests/*.qml)
             UNIT_CWD=$PANEL_DIR
-            UNIT_CMD=(python3 -B "$TESTS_DIR/qmllint.py" -W 0 -I "$QT_IMPORTS" -i components/qmldir "${files[@]}" BatteryPresentation.js)
+            UNIT_CMD=(python3 -B "$TESTS_DIR/qmllint.py" -W 0 -I "$QT_IMPORTS" -i components/qmldir "${files[@]}" ../panel.qml ../notifications.qml BatteryPresentation.js)
             ;;
         lint-dmenu)
             UNIT_CWD=$ROOT_DIR/dmenu

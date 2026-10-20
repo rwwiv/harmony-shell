@@ -123,6 +123,24 @@ Scope {
             self.assertEqual(capture_menu.main(), 1)
             execute.assert_not_called()
 
+    def test_notification_windows_must_unmap_after_suppression_ack_before_capture(self):
+        for namespace in ("harmony-notifications", "harmony-notification-list"):
+            mapped = subprocess.CompletedProcess([], 0, json.dumps({
+                "DP-1": {"levels": {"3": [{"namespace": namespace}]}}
+            }), "")
+            released = subprocess.CompletedProcess([], 0, '{"DP-1": {"levels": {"3": []}}}', "")
+            with (self.subTest(namespace=namespace),
+                  patch.object(capture_menu.subprocess, "run", side_effect=[mapped, released]) as run,
+                  patch.object(capture_menu.time, "sleep")):
+                capture_menu.wait_for_overlay_release()
+                self.assertEqual(run.call_count, 2)
+            with (self.subTest(blocked=namespace),
+                  patch.object(capture_menu.subprocess, "run", return_value=mapped),
+                  patch.object(capture_menu.time, "monotonic", side_effect=[0, 0, 3]),
+                  patch.object(capture_menu.time, "sleep"),
+                  self.assertRaisesRegex(RuntimeError, "still mapped")):
+                capture_menu.wait_for_overlay_release()
+
     def test_legacy_display_geometry_handles_scale_and_all_rotations(self):
         with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
             root = Path(directory)
@@ -505,6 +523,8 @@ import "." as Panel
 Scope {
     id: root
     property int step: 0
+    property int barrierTicks: 0
+    QtObject { id: notificationBridge; property bool contextSynced: false }
     QtObject {
         id: controller
         property bool busy: false
@@ -515,6 +535,7 @@ Scope {
         signal actionFinished(bool success)
         function activate(mode, desktop, microphone) {
             calls++;
+            if (surface.notificationBridge && !surface.notificationBridge.contextSynced) throw new Error("Notification suppression was not acknowledged");
             if (!surface.launchPending) throw new Error("Notification suppression gap before activate");
             if (reject) return false;
             busy = true;
@@ -571,6 +592,7 @@ Scope {
                 surface.open(Quickshell.screens[0], "record");
                 if (surface.testView.desktopAudio || surface.testView.microphoneAudio || surface.handoffError || surface.presentedFailure) throw new Error("Fresh open retained draft or failure");
                 controller.reject = false;
+                surface.notificationBridge = notificationBridge;
                 root.step = 4;
                 surface.select("record", false, false);
             } else if (root.step === 4 && controller.busy) {
@@ -578,6 +600,18 @@ Scope {
                 root.step = 5;
                 controller.busy = false;
                 controller.actionFinished(true);
+                surface.notificationBarrierTimeoutMs = 160;
+                notificationBridge.contextSynced = false;
+                surface.open(Quickshell.screens[0], "screenshot");
+                surface.select("screenshot", false, false);
+            } else if (root.step === 4 && surface.launchPending) {
+                if (++root.barrierTicks === 8) {
+                    if (controller.calls !== 1) throw new Error("Capture bypassed pending notification context");
+                    notificationBridge.contextSynced = true;
+                }
+            } else if (root.step === 5 && surface.shown && !surface.launchPending) {
+                if (controller.calls !== 2) throw new Error("Unacknowledged notification suppression dispatched capture");
+                if (!surface.handoffError.includes("Notification service")) throw new Error("Suppression timeout was not surfaced");
                 console.log("CAPTURE_RETRY_OK"); Qt.quit();
             }
         }

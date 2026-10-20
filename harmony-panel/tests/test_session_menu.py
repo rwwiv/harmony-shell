@@ -178,6 +178,8 @@ class SessionTests(unittest.TestCase):
         with patch.object(session.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "true\n", "")) as run:
             session.open_menu()
         self.assertEqual([call.args[0][-1] for call in run.call_args_list], ["ready", "toggle"])
+        for call in run.call_args_list:
+            self.assertEqual(call.args[0][:6], ["quickshell", "ipc", "--path", str(Path.home() / ".config/quickshell/panel.qml"), "call", "--"])
 
     def test_failed_cold_start_never_toggles(self):
         with patch.object(session.subprocess, "run", side_effect=[subprocess.CompletedProcess([], 1, "", ""), subprocess.CalledProcessError(1, "fake systemctl")]) as run:

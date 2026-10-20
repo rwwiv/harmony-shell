@@ -15,6 +15,9 @@ Scope {
     required property var coordinator
     required property var sessionSurface
     property var recording: null
+    // Optional cross-process barrier; the legacy in-process path is unchanged.
+    property var notificationBridge: null
+    property int notificationBarrierTimeoutMs: 2500
     property string handoffError: ""
     property string presentedFailure: ""
     property bool shown: false
@@ -108,6 +111,16 @@ Scope {
             if (window.visible) {
                 console.error("harmony-panel capture: refused mapped-surface handoff");
                 root.reopen("Capture didn't start");
+                return;
+            }
+            if (root.notificationBridge && !root.notificationBridge.contextSynced) {
+                if (handoffClock.elapsedMs() >= root.notificationBarrierTimeoutMs) {
+                    console.error("harmony-shell capture: notification suppression was not acknowledged");
+                    root.reopen("Notification service isn't ready. Try again.");
+                } else {
+                    handoff.interval = 25;
+                    handoff.start();
+                }
                 return;
             }
             const request = root.selection;

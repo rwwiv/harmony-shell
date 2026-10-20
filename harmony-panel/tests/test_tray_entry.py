@@ -55,7 +55,7 @@ exec /usr/bin/timeout "$@"
                               env=self.env | env, capture_output=True, text=True, timeout=6)
 
     def assert_one_call(self):
-        config = self.root / ".config/quickshell/harmony-panel"
+        config = self.root / ".config/quickshell/panel.qml"
         self.assertEqual(self.calls(), [
             f"timeout --foreground --kill-after=1s 2s quickshell ipc --path {config} call -- tray toggle",
             f"ipc ipc --path {config} call -- tray toggle",

@@ -110,7 +110,7 @@ def execute(argv, needs_suspend=False, timeout=10):
 
 
 def open_menu(target="session", method="toggle"):
-    config = str(Path(__file__).resolve().parent)
+    config = str(Path.home() / ".config/quickshell/panel.qml")
     base = ["quickshell", "ipc", "--path", config, "call", "--", target]
 
     def call(method):

@@ -15,7 +15,7 @@ PANEL = Path(__file__).parents[1]
 
 class ControlsReminderHandoffTests(unittest.TestCase):
     def test_controls_handoff_uses_routing_on_owner_screen(self):
-        source = (PANEL / "shell.qml").read_text()
+        source = (PANEL / "PanelShell.qml").read_text()
         request = handoff.balanced_block(source, source.index("function requestReminder(screen)"))
         source = (PANEL / "PanelInstance.qml").read_text()
         handler = re.search(r"onReminderRequested:\s*([^\n]+)", source).group(1).strip()

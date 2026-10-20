@@ -5,6 +5,7 @@ import "Calendar.js" as Calendar
 
 Scope {
     id: root
+    property string helperPath: Quickshell.shellPath("calendar_monitor.py")
     property date now: new Date(NaN)
     property bool active: true
     property bool closing: false
@@ -80,7 +81,7 @@ Scope {
     }
     Process {
         id: worker
-        command: ["python3", "-B", Quickshell.shellPath("calendar_monitor.py")]
+        command: ["python3", "-B", root.helperPath]
         stdinEnabled: true
         running: root.active
         onStarted: root.send()

@@ -4,10 +4,17 @@ Standalone Quickshell 0.3.1 configuration. Manual launches use comparison mode;
 the prepared systemd unit enables primary-panel mode when the user activates it.
 Status monitoring is read-only; controls change settings only on explicit use.
 
+The supported entrypoints are `../panel.qml` and `../notifications.qml`, sharing
+the parent Quickshell configuration root while running as independent processes.
+This directory holds implementation and helper files; `PanelShell.qml` owns the
+shell composition. Its `shell.qml` is a compatibility launcher, not the systemd
+or IPC target. Helper paths are injected from the entrypoint so they do not
+depend on the process working directory or the former subfolder config root.
+
 Launch from a terminal:
 
 ```sh
-quickshell --no-duplicate --path ~/.config/quickshell/harmony-panel
+quickshell --no-duplicate --path ~/.config/quickshell/panel.qml
 ```
 
 A full-width, 38-logical-pixel-high bar appears directly below
@@ -77,7 +84,7 @@ If no comparison instance is running, skip the `quickshell kill` command.
 ```sh
 systemd-analyze --user verify ~/.config/systemd/user/harmony-panel.service
 systemctl --user daemon-reload
-quickshell kill --path ~/.config/quickshell/harmony-panel
+quickshell kill --path ~/.config/quickshell/panel.qml
 systemctl --user disable --now waybar.service
 systemctl --user enable --now harmony-panel.service
 systemctl --user status harmony-panel.service --no-pager
@@ -162,10 +169,10 @@ sync, browser handoff, and compositor layout remain user-run checks.
 one root-owned IPC target. The panel must already be running:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar toggle
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar hide
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar show
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- bar visible
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar toggle
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar hide
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar show
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar visible
 ```
 
 The `--` keeps Quickshell 0.3.1 from interpreting the `show` method as its CLI
@@ -176,7 +183,7 @@ the primary mode's 36px reservation. Services stay
 alive; showing does not reopen a popup or request focus. Repeated show/hide calls
 are harmless. Visibility is transient and starts shown on process startup.
 If IPC cannot find an instance, inspect `systemctl --user status harmony-panel.service`
-and `quickshell ipc --path ~/.config/quickshell/harmony-panel show`; the keybind
+and `quickshell ipc --path ~/.config/quickshell/panel.qml show`; the keybind
 does not launch another instance.
 
 ### Native OSD (staged, opt-in)
@@ -193,7 +200,7 @@ bar's reservation displaces Harmony; its screen-global OSD offset is not resolve
 After loading this panel revision in primary mode, run these yourself:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- osd ready
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- osd ready
 # Continue only when this prints true.
 mkdir -p ~/.config/harmony-panel
 touch ~/.config/harmony-panel/native-osd
@@ -444,8 +451,8 @@ a Walker fallback, or another standalone shell instance. Set
 the direct commands are:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- session ready
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- session toggle
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- session ready
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- session toggle
 ```
 
 Opening performs no capability probe or subprocess launch. Session actions are
@@ -734,7 +741,7 @@ missing panel, a malformed reply or timeout exits 2, without retry, service
 startup or Walker. It accepts no arguments and adds no binding.
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/harmony-panel call -- tray toggle
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- tray toggle
 ```
 
 The route first closes an already-open tray popover on any screen. Otherwise it
@@ -1653,44 +1660,40 @@ to one compositor session. Actual idle suppression, including with the bar
 hidden, still needs a user-run idle interval. External `idle-toggle` still stops
 or starts hypridle; it does not control this lock.
 
-DND without the native-notifications flag uses a root-owned persistent `toggle_monitor.py` process shared by all
-screens. Python 3 and PyGObject/Gio are required for the observers.
-JSON-lines stdin carries explicit boolean desired states; stdout carries confirmed
-state, status/action errors, busy state, and request acknowledgements. QML retains
-`refresh(true)` for existing toggle signals and exposes `setEnabled(bool)`;
-`refresh(false)` is a compatibility no-op. Queued clicks retain desired state,
-not an inversion applied to a later snapshot. There is no steady-state polling.
+DND belongs to the native notification owner: the primary shell, or the separate
+notification service when opted in. Other panel instances do not create a second
+DND writer. Python 3 and PyGObject/Gio support the bounded PipeWire metadata
+helper. Explicit changes synchronize `0 dnd-mode`; WirePlumber's existing
+`dnd-mode.lua` mutes new Notification, Alert and Event streams. Metadata failures
+remain visible without hiding confirmed DND state. The shell does not select or
+fall back to Mako as a notification backend.
 
-DND subscribes to Mako's Modes property changes, including invalidations. Mako
-remains the notification server. SetModes preserves unrelated modes and confirms
-readback even after a failed write; its whole-list API cannot provide atomic
-updates against simultaneous external mode writers. Each explicit DND action
-synchronizes PipeWire default metadata `0 dnd-mode` to the confirmed Mako state
-using `pw-metadata` with a three-second timeout. WirePlumber's existing
-`dnd-mode.lua` uses this key to mute new Notification, Alert, and Event streams.
-Metadata failure stays visible without hiding the confirmed Mako state. Passive
-observation never writes metadata. External `dnd-toggle` still synchronizes its
-own writes; raw external Mako mode changes do not synchronize metadata here.
+### Independent notification service
 
-All D-Bus calls have two-second deadlines and disable autoactivation. Owner loss
-and bus disconnects invalidate state, cancel in-flight calls, and never replay an
-interrupted action. Failed reads/connections recover with 1–30 second backoff;
-healthy observation is signal-driven. Process exit retries after five seconds;
-malformed stdout marks state unknown, drops queued intent, and ignores subsequent
-output from that process. The controller sends SIGTERM, escalates to SIGKILL after
-one second, and retains ownership until actual exit before scheduling recovery. Only
-explicit actions show progress. Action errors persist through observer updates
-until another action is attempted. Unknown state disables writes. Panel actions
-do not call shell toggle helpers, send their notifications, or signal Waybar.
-Existing external CLI helpers and their Waybar behavior are unchanged.
+With `notification-service` present under
+`$XDG_CONFIG_HOME/harmony-panel` (default `~/.config`), the primary shell observes
+the separate `harmony-notifications` Quickshell configuration. That service owns
+reception, notification windows, history, DND and all notification IPC handlers.
+The panel button requests history directly and observes scalar count/status
+signals; no notification population or action authority crosses processes.
+`harmony-menu` uses the corresponding HOME marker to target the service directly.
 
-### Staged native notifications backend
+Service history lives only in memory. Shell restarts leave the service's windows,
+timers and live actions intact; service restarts/logout lose history. The service
+never instantiates or imports the recovery journal. The regular OSD remains in
+the existing shell process. Shell popup/capture context is leased independently
+of notification state, and capture waits for suppression acknowledgment.
 
-Only the primary panel loads `NotificationState.qml`, and only when a startup
-check finds `$XDG_CONFIG_HOME/harmony-panel/native-notifications` (falling back
-to `~/.config`). Leave that file absent: the mako switch remains owner-run.
-Flagged primary panels now supply live cards and the list. There is no
-comparison-panel rehearsal switch. Without the file, Mako/ToggleState are unchanged.
+See [the service guide](../harmony-notifications/README.md) for IPC, staged units,
+owner-run cutover, rollback and native focus/capture checks. The new marker is
+opt-in; without it, the existing in-process backend below is unchanged.
+
+### Legacy in-process native notifications backend
+
+Native notifications are the default, with no native/Mako configuration switch.
+Without the separate-service marker, the primary shell loads
+`NotificationState.qml` and owns the cards and list. Comparison panels never
+claim notification ownership or create a DND writer.
 
 The server advertises body markup, actions, images and the three extra hints,
 but not persistence, hyperlinks, body images, action icons or inline replies.
@@ -1700,8 +1703,9 @@ Transient entries are listed while live, removed when they end, and never count
 as missed. Resident entries stay live after invoking an action. Coalescing and
 tag replacement retain one slot; an individual sender closing never orphans
 another coalesced live object. Read-only snapshots have no action authority,
-are capped at 50, survive QML reloads and disappear on process restart. Content
-is never logged or written to disk.
+are capped at 50 and survive QML reloads. Non-transient presentation also survives
+panel process restarts through the session journal described below, without
+native action authority. Notification contents are not logged.
 
 Known-ID replacements use notification property signals and individual action
 `textChanged` signals. Captions update in 0.3.2. Accepted native limit (owner,
@@ -1711,7 +1715,7 @@ hold, rather than restarting it. Unknown replacement IDs receive fresh IDs.
 src/services/notifications/notification.cpp:45-63,99-239, server.cpp:64-97,177-205;
 verified on a private bus, not live compositor or activation-token behavior]
 
-Under this flag, `NotificationDndState.qml` keeps `1` or `0` in
+`NotificationDndState.qml` keeps `1` or `0` in
 `$XDG_RUNTIME_DIR/harmony-panel/dnd`. With a kept file it never queries metadata
 at startup. With no file it seeds from a read-only, bounded `dnd-metadata get`;
 failure leaves DND Off and creates no file. An explicit change commits the file
@@ -1736,17 +1740,13 @@ private-bus fixture; that fixture also removes inherited AppImage library paths.
 Phase 0 menu wrappers are available as `harmony-menu notifications
 dismiss|dismiss-all|invoke|restore|history` and `harmony-menu dnd toggle`.
 They validate exactly two arguments before sourcing menu extensions. The first
-argument is case-insensitive; verbs are lowercase. The wrapper checks
-`~/.config/harmony-panel/native-notifications`, independent of `XDG_CONFIG_HOME`.
-With that file it sends one IPC call to `~/.config/quickshell/harmony-panel`,
-mapping `dismiss-all` to `dismissAll`. Only exit 0 with reply `true` succeeds;
+argument is case-insensitive; verbs are lowercase. The wrapper always uses native
+IPC, targeting `~/.config/quickshell/notifications.qml` when the HOME
+`notification-service` marker exists, otherwise `panel.qml`. It maps
+`dismiss-all` to `dismissAll`. Only exit 0 with reply `true` succeeds;
 other replies, failures and timeouts report exit 2 without retry, mako fallback
 or panel cold start. Calls use a 2s foreground timeout with a 1s kill deadline.
-Without the file it runs bounded `makoctl` commands, preserving their exit status:
-`dismiss`, `dismiss --all`, `invoke`, `restore`, or `mode -t do-not-disturb`.
-`history` instead reports unavailable with exit 2 and no mako command. This does
-not switch notification ownership, rewire bindings or add DND sound writes.
-The Phase 1 switch remains the owner's; C5.6b rewiring is not implemented here.
+The wrappers do not cold-start an owner, rewire bindings or write sound metadata.
 `test_notification_menu.py` exercises the actual wrapper only with a temporary
 HOME, private config/runtime directories and fake command boundaries.
 

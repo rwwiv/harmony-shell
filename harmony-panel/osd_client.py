@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-PANEL = Path(__file__).resolve().parent
+IPC_CONFIG = Path.home() / ".config/quickshell/panel.qml"
 ICONS = {
     "display-brightness-symbolic": "brightness",
     "keyboard-brightness-symbolic": "keyboard",
@@ -60,7 +60,7 @@ def rpc(method: str, *args: object) -> str:
             "quickshell",
             "ipc",
             "--path",
-            str(PANEL),
+            str(IPC_CONFIG),
             "call",
             "--",
             "osd",

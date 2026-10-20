@@ -160,7 +160,7 @@ touch "$HOME/started"
 ''')
         for name in ("walker", "launch-walker", "pgrep", "harmony-reminder"):
             self.executable(name, '#!/bin/bash\necho FORBIDDEN >>"$HOME/route-calls"\nexit 99\n')
-        return config
+        return config.parent / "panel.qml"
 
     def test_routes_warm_cold_and_ambiguous_results(self):
         config = self.prepare_route()

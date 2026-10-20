@@ -467,7 +467,7 @@ class OsdSurfaceTests(unittest.TestCase):
             "WlrLayershell.layer: root.osdFullscreen ? WlrLayer.Bottom : WlrLayer.Top",
             source,
         )
-        self.assertNotIn("FullscreenState", (PANEL / "shell.qml").read_text())
+        self.assertNotIn("FullscreenState", (PANEL / "PanelShell.qml").read_text())
         self.assertIn(
             "implicitHeight: root.barHeight",
             source,

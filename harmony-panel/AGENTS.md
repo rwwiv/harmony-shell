@@ -12,6 +12,13 @@ file holds only the workflow.
 Use offline fixtures for verification; do not exercise real session, connectivity,
 power, recording, or idle actions. See `README.md` for test commands.
 
+The process entrypoints are `../panel.qml` and `../notifications.qml`, under one
+common Quickshell config root. `PanelShell.qml` holds the shell implementation;
+this directory's `shell.qml` is only a compatibility launcher. Keep IPC selectors
+separate from helper directories, and inject helper paths from the entrypoints.
+Startup smoke tests must exercise the real entrypoint imports, not absolute
+`file:` imports that bypass Quickshell's config-root scanner.
+
 `bash tests/run_tests.sh` is the default test loop: lint, then every fast test, one process
 per test file, in about 75 s. `tests/tiers.txt` lists the slow tests, which wait for real
 frames, pixels or the clock; `slow` runs them (about 450 s), `lint` the linters, `gates` the six

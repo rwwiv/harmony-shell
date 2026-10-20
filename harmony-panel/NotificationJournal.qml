@@ -6,6 +6,8 @@ import "Notifications.js" as Rules
 
 Scope {
     id: root
+    // Only the legacy persistent state instantiates this I/O owner. Session-only
+    // state leaves its Loader inactive, including when a journal already exists.
     // XDG_RUNTIME_DIR is private to the login and outlives this panel process.
     readonly property string path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/harmony-notifications.json" : ""
     property string errorText: ""

@@ -2052,9 +2052,9 @@ fragment only while true, and an options row ([Desktop audio][switch]
 filled attention-red disc with "Stop recording", never the default target. A
 helper failure reopens the strip with its mode and one fragment.
 
-**Notifications** `native`. A Harmony notification
-server behind `~/.config/harmony-panel/native-notifications`, replacing mako only
-when the owner switches. Cards are news members in the news corner: no app name,
+**Notifications** `native`. Harmony's native notification server is the default,
+not a native/Mako configuration option. The `notification-service` marker moves
+the whole system into a separate Quickshell process. Cards are news members in the news corner: no app name,
 timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not
 disturb keeps the owner's semantics: only `notify-send` cards show, everything
 else is held, listed and counted missed. The notification list is a summoned
@@ -2062,10 +2062,10 @@ surface opened by the bell or `notifications history`; the unseen dot on 和 and
 the bell clears on its first mapped frame.
 
 Phase 0 adds `harmony-menu notifications dismiss|dismiss-all|invoke|restore|history`
-and `harmony-menu dnd toggle`, routed by the HOME enable file. Without it,
-commands use mako and history reports unavailable. Native failure never retries,
-falls back or starts the panel. The owner-run switch and C5.6b bindings remain
-separate; these wrappers alone do not change notification ownership.
+and `harmony-menu dnd toggle`, using native IPC directly to the owner selected by
+the HOME `notification-service` marker. Failure never retries, falls back to Mako
+or starts the panel. The process cutover remains owner-run; these wrappers alone
+do not change notification ownership.
 
 The flagged backend tracks native objects, coalesces repeat entries, keeps
 read-only snapshots across QML reloads, and restarts holds on observable
