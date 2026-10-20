@@ -428,6 +428,12 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   Keyboard activation shows its list without a fade; pointer activation retains
   the 100ms entrance. The first enabled action takes focus; closing restores
   focus immediately. The button's tooltip stays hidden while the list is open.
+  Action fields `text`, `enabled`, `pending`, `pendingText`, `blocked`,
+  `refusesPresses` and `description` may be callbacks for live request state
+  without replacing the menu model. `pending` and `refusesPresses` refuse
+  activation immediately; `blocked` changes label ink. Optional `keepOpen`
+  leaves the menu open after dispatch; default actions still close first.
+  The action callback receives its command item for confirmation clearance.
 - `PopupSelector`: filled 40px field with Quiet `label` above at attached spacing.
   `model` is an array of strings or objects named by `textRole` (label). Exposes
   `currentIndex`, `displayText`, `field`, `choiceList`, `dropdown`,

@@ -265,9 +265,17 @@ confirmed Off has no status phrase. Power failures sit under the header and name
 the failed request. Rows stay Blocked with that phrase until power is confirmed.
 The On overview uses plain
 connected/saved device rows. Names and status remain readable while actions are
-unavailable. Rows show name/status, quiet inline Connect/Disconnect, and `⋮` for
-secondary actions. Connected devices appear first; disconnected saved
-devices share one Saved devices heading and single-line rows with 4px between them.
+unavailable. Rows show name/status, equal-width compact Direct Connect/Disconnect,
+and a floating row `⋮` for Trust/Remove trust and Forget device. Progressive verbs
+and peer Blocked ink wait for the pending delay, while admission refuses peers
+immediately. Trust stays in its menu until confirmation; Escape or an outside
+press closes only the menu. Forget confirms inline with focused Quiet Cancel
+and compact filled Forget, clear of the just-closed menu item's rectangle.
+Failures take one name-column line, preserving the identity and pill positions.
+Connected devices appear first; disconnected saved
+devices share one Heading-style Saved devices disclosure and single-line rows
+with 4px between them. Devices uses the Heading style with Quiet Pair device.
+An empty current adapter shows No paired devices without a count or Saved section.
 Do not repeat Saved under each name. Battery, blocked, pending, and unknown
 status remains visible when relevant. Unsaved discovery entries retain inline
 Pair. Pair device attaches to the devices heading; Refresh/Stop searching stays

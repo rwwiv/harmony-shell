@@ -73,23 +73,34 @@ PopupIconButton {
                 model: root.actions
 
                 delegate: PopupCommand {
+                    id: command
                     required property var modelData
+                    function field(name, fallback) {
+                        const value = modelData[name];
+                        return typeof value === "function" ? value() : value === undefined ? fallback : value;
+                    }
 
                     objectName: modelData.objectName || "overflowAction"
                     width: dropdown.availableWidth
-                    text: modelData.text
+                    text: field("text", "")
                     horizontalAlignment: Text.AlignLeft
                     flat: true
                     ringInset: true
-                    enabled: modelData.enabled !== false
+                    pending: field("pending", false) || field("refusesPresses", false)
+                    pendingText: field("pendingText", "")
+                    enabled: field("enabled", true)
+                    label.color: field("blocked", false) ? PopupStyle.disabledText : textColor
                     animationsEnabled: root.animationsEnabled
                     cornerScale: root.cornerScale
-                    Accessible.description: modelData.description || ""
+                    Accessible.description: field("description", "")
                     onClicked: {
+                        if (pending || field("refusesPresses", false))
+                            return;
                         const action = modelData.action;
-                        dropdown.close();
+                        if (!modelData.keepOpen)
+                            dropdown.close();
                         if (typeof action === "function")
-                            action();
+                            action(command);
                     }
                 }
             }

@@ -9,6 +9,7 @@ Controls.Control {
     property bool animationsEnabled: true
     required property var controls
     required property var entry
+    readonly property string entryPath: entry.path
     readonly property bool flatBluetooth: controls.flatBluetooth
     readonly property real cornerRadius: controls.cornerRadius
     objectName: "wirelessCard-" + entry.path
@@ -46,9 +47,17 @@ Controls.Control {
     readonly property bool confirming: !!controls.confirmation && controls.confirmation.target === entry.path
     readonly property var prompt: controls.operationTarget === entry.path ? controls.prompt : null
     readonly property bool working: controls.queuedConnect === entry.path || (!!controls.controller && controls.controller.busy && controls.operationTarget === entry.path)
-    readonly property string primaryText: working ? (!controls.bluetooth && !entry.connected ? "Connecting…" : "Working…") : entry.blocked ? "Blocked" : entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect"
+    readonly property bool rowPending: flatBluetooth && !!controls.controller && (controls.controller.busy || controls.controller.pending)
+    readonly property bool primaryPending: working && ["connect", "disconnect", "pair"].includes(controls.operationAction)
+    readonly property bool trustPending: working && controls.operationAction === "trust"
+    readonly property string failureText: flatBluetooth && controls.operationTarget === entry.path && controls.actionError ? ({
+            connect: "Could not connect.",
+            disconnect: "Could not disconnect.",
+            trust: "Could not change trust."
+        }[controls.operationAction] || controls.actionError) : ""
+    readonly property string primaryText: working && !flatBluetooth ? (!controls.bluetooth && !entry.connected ? "Connecting…" : "Working…") : entry.blocked ? "Blocked" : entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect"
     readonly property string primaryAccessibleName: (entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect") + " " + entry.name
-    readonly property string primaryAccessibleDescription: controls.bluetooth && controls.powerChanging ? "Waiting: " + controls.powerStatus : working ? primaryText + " Operation pending" : entry.blocked ? "Blocked" : ""
+    readonly property string primaryAccessibleDescription: controls.bluetooth && controls.powerChanging ? "Waiting: " + controls.powerStatus : rowPending ? controls.waitingReason : working ? primaryText + " Operation pending" : entry.blocked ? "Blocked" : ""
     readonly property bool canConnect: (controls.bluetooth || entry.connected ? controls.actionable : controls.connectionActionable) && controls.powered && entry.available !== false && !entry.blocked && (controls.bluetooth || ["open", "psk"].includes(entry.security) || (entry.security === "8021x" && entry.saved))
     TextMetrics {
         id: nameMetrics
@@ -71,6 +80,10 @@ Controls.Control {
             password.clear();
         }
     }
+    onSelectedChanged: if (!selected && rowMore.opened)
+        rowMore.closeDropdown()
+    onTrustPendingChanged: if (!trustPending && rowMore.opened && !controls.actionError)
+        rowMore.closeDropdown()
     function activate(anchor) {
         if (!canConnect)
             return;
@@ -109,8 +122,8 @@ Controls.Control {
             PopupActionRow {
                 id: nameButton
                 objectName: "wirelessEntry-" + root.entry.path
-                width: parent.width - (more.visible ? more.width + parent.spacing : 0) - (bluetoothPrimary.visible ? bluetoothPrimary.width + parent.spacing : 0)
-                height: Math.max(root.flatBluetooth ? 44 : root.wifiChoice ? 52 : 36, labels.implicitHeight + topPadding + bottomPadding)
+                width: parent.width - (rowMore.visible ? rowMore.width + parent.spacing : more.visible ? more.width + parent.spacing : 0) - (bluetoothPrimary.visible ? bluetoothPrimary.width + parent.spacing : 0)
+                height: Math.max(root.flatBluetooth ? 44 : root.wifiChoice ? 52 : 36, labels.implicitHeight + topPadding + bottomPadding) + (rowFailure.visible ? rowFailure.height : 0)
                 compact: true
                 padding: 0
                 horizontalPadding: root.wifiChoice || root.current ? Style.innerInset : 0
@@ -141,7 +154,7 @@ Controls.Control {
                         id: labels
                         width: parent.width - (root.current ? 28 + Style.compactSpacing : 0)
                         spacing: root.wifiChoice ? 2 : Style.smallSpacing
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: (parent.height - (rowFailure.visible ? rowFailure.height : 0) - height) / 2
                         Row {
                             width: parent.width
                             spacing: Style.smallSpacing
@@ -178,6 +191,26 @@ Controls.Control {
                             color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
                         }
                     }
+                    Controls.Label {
+                        id: rowFailure
+                        objectName: "bluetoothRowError-" + root.entry.path
+                        width: parent.width
+                        y: parent.height - height
+                        visible: !!root.failureText
+                        text: root.failureText
+                        textFormat: Text.PlainText
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        Accessible.name: text
+                        font.pixelSize: Style.secondarySize
+                        color: PopupStyle.error
+                        PopupTooltip {
+                            target: rowFailure
+                            text: root.failureText
+                            textElided: rowFailure.truncated
+                            animationsEnabled: root.animationsEnabled
+                        }
+                    }
                     Item {
                         width: 28
                         height: parent.height
@@ -203,30 +236,86 @@ Controls.Control {
             PopupDetailCommand {
                 id: bluetoothPrimary
                 objectName: "bluetoothPrimary-" + root.entry.path
-                width: Math.min(parent.width * 0.43, Math.ceil(label.implicitWidth) + leftPadding + rightPadding)
-                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(root.controls.pillWidth, reservedLabelWidth + leftPadding + rightPadding)
+                y: (44 - height) / 2
                 cornerScale: root.controls.detailCornerScale
                 animationsEnabled: root.animationsEnabled
                 visible: root.flatBluetooth && root.controls.observedPower !== null && !root.confirming && !root.prompt
                 text: root.primaryText
+                pending: root.rowPending
+                pendingText: root.primaryPending ? root.controls.runningVerb + "…" : ""
+                label.color: root.rowPending && !root.primaryPending && root.controls.operationMarked ? PopupStyle.disabledText : textColor
                 Accessible.name: root.primaryAccessibleName
                 Accessible.description: root.primaryAccessibleDescription
-                enabled: root.canConnect
+                enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.powered && root.entry.available !== false && !root.entry.blocked
+                TapHandler {
+                    onPressedChanged: if (pressed)
+                        root.controls.recordPointer(bluetoothPrimary, point.position)
+                }
                 onClicked: root.activate()
+            }
+            PopupOverflow {
+                id: rowMore
+                objectName: (root.flatBluetooth ? "wirelessMore-" : "wirelessUnusedMore-") + root.entry.path
+                variant: "row"
+                name: "Actions for " + root.entry.name
+                description: name
+                width: 32
+                y: (44 - height) / 2
+                visible: root.flatBluetooth && (root.entry.saved || root.entry.connected)
+                enabled: !root.prompt && !root.confirming
+                animationsEnabled: root.animationsEnabled
+                cornerScale: root.controls.detailCornerScale
+                onOpenedChanged: {
+                    if (opened) {
+                        root.controls.selectedPath = root.entry.path;
+                        root.controls.selectedAnchor = rowMore;
+                    } else if (root.selected) {
+                        root.controls.selectedPath = "";
+                        root.controls.selectedAnchor = null;
+                    }
+                }
+                actions: !root.flatBluetooth ? [] : [
+                    {
+                        text: () => root && root.entry.trusted ? "Remove trust" : "Trust",
+                        objectName: "wirelessTrust-" + root.entryPath,
+                        pending: () => !!root && root.trustPending,
+                        enabled: () => !!root && !!root.controls.controller && root.controls.controller.ready && root.controls.observedPower !== null,
+                        pendingText: () => root && root.trustPending ? root.entry.trusted ? "Removing trust…" : "Trusting…" : "",
+                        refusesPresses: () => !root || !root.controls.actionable,
+                        blocked: () => !!root && root.rowPending && !root.trustPending && root.controls.operationMarked,
+                        description: () => root && root.rowPending ? root.controls.waitingReason : "",
+                        keepOpen: true,
+                        action: function () {
+                            root.controls.request("trust", root.entry.path, !root.entry.trusted);
+                        }
+                    },
+                    {
+                        text: "Forget device",
+                        objectName: "wirelessForget-" + root.entryPath,
+                        enabled: () => !!root && !!root.controls.controller && root.controls.controller.ready && root.controls.observedPower !== null,
+                        refusesPresses: () => !root || !root.controls.actionable,
+                        blocked: () => !!root && root.rowPending && root.controls.operationMarked,
+                        description: () => root && root.rowPending ? root.controls.waitingReason : "",
+                        action: function (command) {
+                            root.controls.ask("forget", root.entry, null, rowMore, command.mapToItem(null, Qt.rect(0, 0, command.width, command.height)));
+                        }
+                    }
+                ]
             }
             PopupActionRow {
                 id: more
                 circularHover: true
                 cornerRadius: root.cornerRadius
                 animationsEnabled: root.animationsEnabled
-                objectName: "wirelessMore-" + root.entry.path
+                objectName: (root.flatBluetooth ? "wirelessLegacyMore-" : "wirelessMore-") + root.entry.path
                 compact: true
                 width: root.flatBluetooth ? 32 : root.wifiChoice ? 36 : 28
                 font.pixelSize: root.flatBluetooth ? Style.popupDetailTextSize : Style.secondarySize
                 implicitHeight: root.flatBluetooth ? 32 : 36
                 horizontalPadding: Style.smallSpacing
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !root.current && (root.entry.saved || (root.flatBluetooth && root.entry.connected))
+                visible: !root.flatBluetooth && !root.current && root.entry.saved
                 text: root.current ? "" : "⋮"
                 contentItem: Item {
                     UtilityIcon {
@@ -279,7 +368,7 @@ Controls.Control {
             x: 0
             width: parent.width - 2 * x
             spacing: Style.compactSpacing
-            expanded: root.selected && !root.confirming && !root.prompt
+            expanded: !root.flatBluetooth && root.selected && !root.confirming && !root.prompt
             focusTarget: root.current ? nameButton : more
             Rectangle {
                 objectName: "wirelessActionsSeparator"
@@ -304,7 +393,7 @@ Controls.Control {
                 visible: root.controls.bluetooth && root.entry.saved
                 tonal: true
                 cornerRadius: root.cornerRadius
-                objectName: "wirelessTrust-" + root.entry.path
+                objectName: root.flatBluetooth ? "wirelessLegacyTrust-" + root.entry.path : "wirelessTrust-" + root.entry.path
                 text: root.entry.trusted ? "Remove trust" : "Trust"
                 enabled: root.controls.actionable
                 onClicked: root.controls.ask("trust", root.entry, !root.entry.trusted, more)
@@ -334,7 +423,7 @@ Controls.Control {
                 PopupActionRow {
                     id: forget
                     animationsEnabled: root.animationsEnabled
-                    objectName: "wirelessForget-" + root.entry.path
+                    objectName: root.flatBluetooth ? "wirelessLegacyForget-" + root.entry.path : "wirelessForget-" + root.entry.path
                     cornerRadius: root.cornerRadius
                     font.pixelSize: Style.primarySize
                     width: root.current ? (parent.width - parent.spacing) / 2 : parent.width
@@ -356,34 +445,82 @@ Controls.Control {
             spacing: Style.spacing
             onVisibleChanged: {
                 if (visible)
-                    cancelConfirmation.forceActiveFocus(Qt.TabFocusReason);
+                    (root.flatBluetooth ? cancelConfirmation : legacyCancelConfirmation).forceActiveFocus(Qt.TabFocusReason);
             }
             SelectableLabel {
+                id: confirmationQuestion
                 objectName: "wirelessConfirmationText"
                 width: parent.width
-                text: !root.confirming ? "" : root.controls.confirmation.action === "forget" ? (root.controls.bluetooth ? "Forget device?" : "Forget network?") : root.controls.confirmation.value ? "Trust device?" : "Remove trust?"
+                text: !root.confirming ? "" : root.flatBluetooth ? "Forget " + root.entry.name + "? Pair it again to reconnect." : root.controls.confirmation.action === "forget" ? (root.controls.bluetooth ? "Forget device?" : "Forget network?") : root.controls.confirmation.value ? "Trust device?" : "Remove trust?"
+                wrapMode: Text.Wrap
                 color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
                 font.pixelSize: Style.primarySize
             }
+            Item {
+                width: parent.width
+                visible: root.flatBluetooth
+                height: root.confirming && root.controls.confirmation.triggerRect ? Math.max(0, root.controls.confirmation.triggerRect.y + root.controls.confirmation.triggerRect.height - parent.mapToItem(null, 0, 0).y - confirmationQuestion.height - 2 * parent.spacing) : 0
+            }
+            Row {
+                id: confirmationPair
+                width: parent.width
+                visible: root.flatBluetooth
+                spacing: Style.compactSpacing
+                PopupFocusGroup {
+                    members: root.flatBluetooth ? [cancelConfirmation, confirmForget] : []
+                    axis: "horizontal"
+                    tabWalk: true
+                }
+                PopupCommand {
+                    id: cancelConfirmation
+                    cornerScale: root.controls.detailCornerScale
+                    animationsEnabled: root.animationsEnabled
+                    objectName: root.flatBluetooth ? "wirelessCancelConfirmation" : "wirelessUnusedCancelConfirmation"
+                    width: (parent.width - parent.spacing) / 2
+                    text: "Cancel"
+                    tier: root.flatBluetooth ? "quiet" : "direct"
+                    onClicked: root.controls.cancelConfirmation(cancelConfirmation.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
+                }
+                PopupDetailCommand {
+                    id: confirmForget
+                    animationsEnabled: root.animationsEnabled
+                    objectName: root.flatBluetooth ? "wirelessConfirm" : "wirelessUnusedConfirm"
+                    cornerScale: root.controls.detailCornerScale
+                    width: (parent.width - parent.spacing) / 2
+                    text: !root.confirming ? "Confirm" : root.controls.confirmation.action === "forget" ? "Forget" : root.controls.confirmation.value ? "Trust" : "Remove trust"
+                    enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.observedPower !== null
+                    pending: root.rowPending
+                    label.color: root.rowPending && root.controls.operationMarked ? PopupStyle.disabledText : textColor
+                    Accessible.description: root.rowPending ? root.controls.waitingReason : ""
+                    onClicked: {
+                        if (!root.controls.actionable)
+                            return;
+                        const value = root.controls.confirmation;
+                        root.controls.confirmation = null;
+                        root.controls.request(value.action, value.target, value.value);
+                    }
+                }
+            }
             Row {
                 width: parent.width
+                visible: !root.flatBluetooth
                 spacing: Style.compactSpacing
                 PopupActionRow {
-                    id: cancelConfirmation
+                    id: legacyCancelConfirmation
+                    objectName: root.flatBluetooth ? "wirelessLegacyCancelConfirmation" : "wirelessCancelConfirmation"
                     cornerRadius: root.cornerRadius
                     animationsEnabled: root.animationsEnabled
-                    objectName: "wirelessCancelConfirmation"
                     width: (parent.width - parent.spacing) / 2
                     grouped: true
                     tonal: true
                     fillOpacity: Math.max(0.8, PopupStyle.buttonFillOpacity)
                     text: "Cancel"
-                    onClicked: root.controls.cancelConfirmation(cancelConfirmation.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
+                    onClicked: root.controls.cancelConfirmation(visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
                 }
                 PopupActionRow {
-                    animationsEnabled: root.animationsEnabled
-                    objectName: "wirelessConfirm"
+                    objectName: root.flatBluetooth ? "wirelessLegacyConfirm" : "wirelessConfirm"
                     cornerRadius: root.cornerRadius
+                    animationsEnabled: root.animationsEnabled
                     width: (parent.width - parent.spacing) / 2
                     grouped: true
                     tonal: true
@@ -491,7 +628,7 @@ Controls.Control {
             tonal: true
             fillOpacity: Math.max(0.8, PopupStyle.buttonFillOpacity)
             implicitHeight: Math.max(36, contentItem.implicitHeight + topPadding + bottomPadding)
-            visible: root.working && !root.prompt
+            visible: root.working && !root.prompt && !(root.flatBluetooth && ["connect", "disconnect", "forget", "trust"].includes(root.controls.operationAction))
             text: root.controls.cancelRequested ? "Cancelling…" : "Cancel"
             enabled: !root.controls.cancelRequested
             onClicked: root.controls.cancelOperation()
@@ -499,7 +636,7 @@ Controls.Control {
         SelectableLabel {
             objectName: "wirelessEntryError"
             width: parent.width
-            visible: !!text && root.controls.operationTarget === root.entry.path
+            visible: !root.flatBluetooth && !!text && root.controls.operationTarget === root.entry.path
             text: root.controls.actionError
             wrapMode: Text.Wrap
             font.pixelSize: Style.secondarySize
@@ -510,7 +647,7 @@ Controls.Control {
         const stale = !controls.controller || !controls.controller.ready;
         if (stale || controls.observedPower === null)
             return "Unknown";
-        if (working)
+        if (working && !flatBluetooth)
             return controls.operationAction === "pair" ? "Pairing…" : "Working…";
         if (entry.blocked)
             return "Blocked";

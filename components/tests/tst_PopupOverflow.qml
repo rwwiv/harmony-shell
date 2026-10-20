@@ -8,10 +8,12 @@ TestCase {
 
     property int handoffs: 0
     property bool closedBeforeHandoff: false
+    property bool commandBusy: false
 
     function init() {
         handoffs = 0;
         closedBeforeHandoff = false;
+        commandBusy = false;
     }
 
     function test_keyboard_explicit_activation_and_escape_restore_focus() {
@@ -94,6 +96,38 @@ TestCase {
         overflow.variant = "row";
         compare(overflow.width, 32);
         compare(overflow.height, 32);
+    }
+    function test_dynamic_pending_action_stays_open_and_refuses_repeated_activation() {
+        const overflow = createTemporaryObject(factory, testCase);
+        overflow.actions = [
+            {
+                text: () => testCase.commandBusy ? "Trust" : "Remove trust",
+                objectName: "trustCommand",
+                pending: () => testCase.commandBusy,
+                pendingText: "Trusting…",
+                keepOpen: true,
+                action: command => {
+                    compare(command.objectName, "trustCommand");
+                    testCase.handoffs++;
+                    testCase.commandBusy = true;
+                }
+            }
+        ];
+        mouseClick(overflow);
+        const command = findChild(overflow.menuContent, "trustCommand");
+        mouseClick(command);
+        compare(handoffs, 1);
+        verify(overflow.opened);
+        verify(command.pending);
+        compare(command.label.text, "Trust");
+        tryCompare(command.label, "text", "Trusting…");
+        mouseClick(command);
+        command.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        compare(handoffs, 1);
+        verify(overflow.handleEscape());
+        verify(overflow.activeFocus);
+        verify(commandBusy);
     }
 
     name: "PopupOverflow"

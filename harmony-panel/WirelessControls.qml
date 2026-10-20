@@ -43,6 +43,34 @@ Column {
     property string connectionError: ""
     property int operationRequestId: -1
     property var retainedEntry: null
+    property real lastPointerAt: 0
+    property point lastPointerPosition: Qt.point(0, 0)
+    property string groupIdentity: ""
+    readonly property var platformHints: Qt.styleHints
+    readonly property string runningVerb: powerChanging ? powerStatus : ({
+            connect: "Connecting",
+            disconnect: "Disconnecting",
+            forget: "Forgetting",
+            trust: retainedEntry && retainedEntry.trusted ? "Removing trust from" : "Trusting",
+            pair: "Pairing"
+        }[operationAction] || "Working")
+    readonly property string waitingReason: powerChanging ? "Waiting: " + powerStatus : "Waiting: " + runningVerb + (retainedEntry ? " " + retainedEntry.name : "")
+    readonly property bool operationMarked: operationPending.marked
+    readonly property real pillWidth: Math.ceil(pillMetrics.advanceWidth) + 2 * Style.popupDetailInset
+    PopupPending {
+        id: operationPending
+        pending: !!root.controller && (root.controller.busy || root.controller.pending)
+    }
+    TextMetrics {
+        id: pillMetrics
+        font.pixelSize: Style.popupDetailTextSize
+        text: "Disconnecting…"
+    }
+    Timer {
+        id: regroupGuard
+        objectName: "bluetoothRegroupGuard"
+        interval: root.platformHints.mouseDoubleClickInterval
+    }
     readonly property bool bluetooth: kind === "bluetooth"
     readonly property bool overview: !showAvailable && !showSaved
     readonly property bool ownsLease: !!controller && !!lease && (!("lease" in controller) || controller.lease === lease)
@@ -140,6 +168,12 @@ Column {
         }
     }
     function syncEntries() {
+        const identity = displayedEntries.map(item => item.path + ":" + item.connected).join("|");
+        if (flatBluetooth && groupIdentity && groupIdentity !== identity && ["connect", "disconnect"].includes(operationAction) && Date.now() - lastPointerAt < platformHints.mouseDoubleClickInterval) {
+            regroupGuard.interval = Math.max(1, lastPointerAt + platformHints.mouseDoubleClickInterval - Date.now());
+            regroupGuard.restart();
+        }
+        groupIdentity = identity;
         // Keep delegates (and secure inputs) alive across observer snapshots.
         for (let i = 0; i < displayedEntries.length; ++i) {
             const item = displayedEntries[i];
@@ -162,6 +196,12 @@ Column {
         }
         if (rows.count > displayedEntries.length)
             rows.remove(displayedEntries.length, rows.count - displayedEntries.length);
+    }
+    function recordPointer(item, position) {
+        if (!regroupGuard.running) {
+            lastPointerAt = Date.now();
+            lastPointerPosition = item.mapToItem(inventory, position.x, position.y);
+        }
     }
     function chooseAdapter() {
         if (adapter)
@@ -232,6 +272,9 @@ Column {
         Qt.callLater(restoreOperationFocus);
     }
     function handleEscape() {
+        const overflow = selectedAnchor as PopupOverflow;
+        if (overflow && overflow.handleEscape())
+            return true;
         if (confirmation) {
             cancelConfirmation(Qt.TabFocusReason);
             return true;
@@ -289,8 +332,10 @@ Column {
         if (!actionable || !adapters.concat(entries).some(item => item.path === target))
             return;
         connectionError = "";
-        confirmation = null;
-        confirmationAnchor = null;
+        if (!flatBluetooth || (confirmation && confirmation.target === target)) {
+            confirmation = null;
+            confirmationAnchor = null;
+        }
         clearSecrets();
         cancelRequested = false;
         retainedEntry = entries.find(item => item.path === target) || null;
@@ -340,7 +385,7 @@ Column {
             confirmationAnchor.forceActiveFocus(reason);
         confirmationAnchor = null;
     }
-    function ask(action, item, value, anchor) {
+    function ask(action, item, value, anchor, triggerRect = null) {
         if (!actionable)
             return;
         confirmationAnchor = anchor || null;
@@ -350,7 +395,8 @@ Column {
         confirmation = {
             action: action,
             target: item.path,
-            value: value
+            value: value,
+            triggerRect: triggerRect
         };
     }
     Component.onDestruction: closed()
@@ -446,7 +492,7 @@ Column {
         x: root.flatBluetooth ? 0 : Style.innerInset
         width: parent.width - 2 * x
         visible: !!root.controller && root.controller.ready && !root.adapter
-        text: !root.controller || !root.controller.ready ? "Unavailable" : root.adapters.length ? "Select interface" : "No wireless adapter"
+        text: !root.controller || !root.controller.ready ? "Unavailable" : root.adapters.length ? "Select interface" : root.flatBluetooth ? "No Bluetooth adapter" : "No wireless adapter"
         color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
         font.pixelSize: Style.secondarySize
     }
@@ -463,16 +509,17 @@ Column {
         objectName: "bluetoothDevicesHeader"
         width: parent.width
         implicitHeight: Math.max(32, devicesHeading.implicitHeight, pairCommand.implicitHeight)
-        visible: root.flatBluetooth && root.overview && !root.confirmedOff
+        visible: root.flatBluetooth && root.overview && !root.confirmedOff && (!root.controller || !root.controller.ready || !!root.adapter)
         SelectableLabel {
             id: devicesHeading
             objectName: "bluetoothDevicesHeading"
             x: 0
             width: parent.width - x - pairCommand.width - Style.compactSpacing
             anchors.verticalCenter: parent.verticalCenter
-            text: "Devices" + (root.observedPower === true ? " · " + root.entries.filter(item => item.connected).length + " connected" : "")
-            font.pixelSize: Style.primarySize
-            color: PopupStyle.secondary
+            text: "Devices" + (root.observedPower === true && root.entries.some(item => item.saved || item.connected) ? " · " + root.entries.filter(item => item.connected).length + " connected" : "")
+            font.pixelSize: Style.groupHeadingSize
+            font.weight: Style.groupHeadingWeight
+            color: PopupStyle.foreground
         }
         PopupDetailCommand {
             id: pairCommand
@@ -483,6 +530,7 @@ Column {
             cornerScale: root.detailCornerScale
             animationsEnabled: root.animationsEnabled
             text: "Pair device"
+            tier: "quiet"
             onClicked: {
                 const reason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
                 root.selectedPath = "";
@@ -499,7 +547,7 @@ Column {
         width: parent.width
         height: 1
         color: PopupStyle.popupEdge
-        visible: root.flatBluetooth && root.overview && !root.confirmedOff
+        visible: root.flatBluetooth && root.overview && !root.confirmedOff && root.entries.some(item => item.saved || item.connected)
     }
     Item {
         width: parent.width
@@ -538,7 +586,7 @@ Column {
         implicitWidth: inventory.implicitWidth
         implicitHeight: inventory.implicitHeight
         width: inventory.width
-        visible: !root.confirmedOff && root.displayedEntries.length > 0
+        visible: !root.confirmedOff && (root.displayedEntries.length > 0 || (root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true))
     }
     Flickable {
         id: inventory
@@ -557,6 +605,17 @@ Column {
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
         interactive: contentHeight > height
+        MouseArea {
+            parent: inventory
+            anchors.fill: parent
+            z: 100
+            enabled: regroupGuard.running
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => {
+                const distance = root.platformHints.mouseDoubleClickDistance;
+                mouse.accepted = Math.abs(mouse.x - root.lastPointerPosition.x) <= distance && Math.abs(mouse.y - root.lastPointerPosition.y) <= distance;
+            }
+        }
         onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
         TouchpadScrollController {
             id: inventoryTouchpad
@@ -592,6 +651,15 @@ Column {
             x: -inventory.x
             width: root.flatBluetooth ? root.width : inventory.width - (inventory.interactive ? inventoryScrollbar.width + Style.compactSpacing : 0)
             spacing: root.flatBluetooth ? Style.smallSpacing : root.spacing
+            SelectableLabel {
+                objectName: "bluetoothEmptyDevices"
+                width: parent.width
+                visible: root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true && !root.entries.some(item => item.saved || item.connected)
+                text: "No paired devices"
+                font.pixelSize: Style.primarySize
+                color: PopupStyle.secondary
+                activeFocusOnTab: false
+            }
             Repeater {
                 model: rows
                 delegate: Column {
@@ -606,27 +674,21 @@ Column {
                         width: parent.width
                         height: savedDisclosure.visible && root.flatBluetooth && entryRow.index > 0 ? Style.popupGroupSpacing - inventoryRows.spacing : 0
                     }
-                    PopupCommand {
+                    PopupDisclosure {
                         id: savedDisclosure
                         objectName: "wirelessSection-Saved"
                         width: parent.width
                         visible: root.bluetooth && root.overview && !root.confirmedOff && entryRow.entryData.saved && !entryRow.entryData.connected && !root.displayedEntries.slice(0, entryRow.index).some(item => item.saved && !item.connected)
-                        text: root.flatBluetooth ? "Saved devices · " + root.entries.filter(item => item.saved && !item.connected).length : "Saved"
+                        text: root.flatBluetooth ? "Saved devices" : "Saved"
+                        heading: root.flatBluetooth
                         flat: true
-                        horizontalAlignment: Text.AlignLeft
                         disclosure: true
                         expanded: root.savedExpanded
-                        label.color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
-                        trailingComponent: Component {
-                            UtilityIcon {
-                                kind: root.savedExpanded ? "up" : "down"
-                                color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
-                            }
-                        }
+                        label.color: root.flatBluetooth ? PopupStyle.foreground : Style.secondary
                         cornerScale: root.detailCornerScale
                         animationsEnabled: root.animationsEnabled
                         implicitHeight: Math.max(32, contentItem.implicitHeight + topPadding + bottomPadding)
-                        font.pixelSize: Style.secondarySize
+                        font.pixelSize: root.flatBluetooth ? Style.groupHeadingSize : Style.secondarySize
                         leftPadding: root.flatBluetooth ? 0 : Style.popupCommandInset
                         rightPadding: root.flatBluetooth ? 0 : Style.popupCommandInset
                         onClicked: root.savedExpanded = !root.savedExpanded

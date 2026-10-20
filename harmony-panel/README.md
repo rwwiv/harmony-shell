@@ -1335,8 +1335,17 @@ python3 -B tests/render_popup_preview.py --panel controls-menu ~/Pictures/harmon
 The full Controls preview uses OpenGL RHI for masked VPN artwork. The existing
 `--panel controls` option remains the slider/switch shape comparison.
 
-Bluetooth uses plain connected/saved device rows with quiet inline Connect/Disconnect
-and `⋮` for secondary actions. Pair device attaches to the devices heading;
+Bluetooth uses plain connected/saved device rows with compact Direct Connect/Disconnect
+and a floating row `⋮` for Trust/Remove trust and Forget device. Trust runs in
+the menu; Forget opens an inline confirmation with focused Quiet Cancel and
+compact filled Forget. Pills reserve the widest pending label, refuse peer
+writes immediately and show pending verbs and Blocked ink after the pending delay.
+Failures use the row's name-column line without moving identity or its pill.
+Regrouping after Connect/Disconnect guards the second pointer click for the
+platform double-click interval. Pair device is Quiet beside the Heading-style
+Devices label; Saved devices is one Heading-style disclosure. A current, empty
+adapter shows No paired devices, without a count or Saved section.
+Pair device attaches to the devices heading;
 Refresh/Stop searching stays local to discovery. Bluetooth settings is quiet
 terminal navigation, superseding the right-aligned Pair/Advanced stack. Confirmed
 Off retains only header/power/settings; Unknown is distinct. On restores rows
@@ -1482,12 +1491,12 @@ the external-picker menus and previous Bluetooth power helper. Disabled native
 controllers do not launch processes.
 
 Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
-discovery, pairing, and confirmed Trust/Remove trust/Forget actions. PIN entry,
+discovery, pairing, Trust/Remove trust, and confirmed Forget actions. PIN entry,
 passkey display and matching-code confirmation stay inline. Pairing does not
 automatically trust a device or make the adapter discoverable. Discovery owns only
 this bus connection's reference, ends after 45 seconds while idle, and is released
 before pairing or when its popup closes. Other clients' discovery is not stopped.
-Connected and saved devices use plain rows with attached status, quiet inline
+Connected and saved devices use plain rows with attached status, compact Direct
 Connect/Disconnect, and `⋮` for secondary actions. Unpaired discovery entries retain
 inline Pair. **Pair device** attaches to the devices heading. **Bluetooth settings**
 is shared quiet terminal navigation, stays accessible, and releases owned work

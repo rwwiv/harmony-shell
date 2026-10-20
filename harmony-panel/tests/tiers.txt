@@ -87,6 +87,8 @@ components/tests/tst_PopupSelector.qml    # 7 of 20 tests slow, 3.1 s of 3.7 s
     PopupSelector::test_latest_intent_admission_is_opt_in_and_mark_waits_for_dispatch    # 681 ms
     PopupSelector::test_motion_policy_reaches_pending_helper    # 218 ms
     PopupSelector::test_pending_keeps_value_full_paint_and_accessible_text    # 667 ms
+components/tests/tst_PopupOverflow.qml
+    PopupOverflow::test_dynamic_pending_action_stays_open_and_refuses_repeated_activation    # 257 ms
 components/tests/tst_PopupSwitch.qml    # 1 of 10 tests slow, 0.3 s of 1.1 s
     PopupSwitch::test_own_press_travels_and_failure_returns    # 318 ms
 components/tests/tst_PopupTooltip.qml    # 4 of 14 tests slow, 3.3 s of 3.6 s
@@ -310,6 +312,14 @@ harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
     BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
 harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
 harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_confirmation_accept_and_cancel    # 234 ms
+    BluetoothPanel::test_failure_line_keeps_identity_and_pill_geometry    # 325 ms
+    BluetoothPanel::test_framed_header_retains_switch_target_in_margin    # 206 ms
+    BluetoothPanel::test_open_confirmation_and_menu_verbs_refuse_during_other_writes    # 404 ms
+    BluetoothPanel::test_pending_verbs_and_peer_blocking_start_at_distinct_frames    # 520 ms
+    BluetoothPanel::test_primary_accessible_names_include_device_and_pending_state    # 331 ms
+    BluetoothPanel::test_regroup_blocks_second_pointer_click_until_platform_interval    # 527 ms
+    BluetoothPanel::test_trust_remains_secondary_and_confirmed    # 338 ms
     BluetoothPanel::test_observed_power_and_unknown    # 207 ms
     BluetoothPanel::test_back_clears_pin_and_advanced_single_clean_handoff    # 279 ms
     BluetoothPanel::test_busy_navigation_and_back_modality    # 323 ms

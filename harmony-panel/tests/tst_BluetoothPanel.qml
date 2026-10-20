@@ -161,11 +161,11 @@ TestCase {
         const overflow = child("bluetoothOverflow");
         const more = child("wirelessMore-/device/headphones");
         const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
-        const caret = findChild(saved, "commandTrailing");
+        const caret = findChild(saved, "disclosureChevron");
         fuzzyCompare(overflow.mapToItem(panel, overflow.width - overflow.inkInsetEnd, 0).x, panel.width, 0.01);
         const center = panel.width - 16;
         fuzzyCompare(more.mapToItem(panel, more.width / 2, 0).x, center, 0.01);
-        fuzzyCompare(caret.mapToItem(panel, caret.width / 2, 0).x, center, 0.01);
+        fuzzyCompare(caret.mapToItem(panel, caret.width, 0).x, panel.width, 0.01);
         compare(center, panel.width - 16);
         compare(backend.calls.length, 0);
     }
@@ -254,11 +254,11 @@ TestCase {
         const overflow = findChild(menu, "bluetoothOverflow");
         const savedRow = findChild(menu, "wirelessCard-/device/keyboard");
         const saved = findChild(savedRow.parent.parent.parent, "wirelessSection-Saved");
-        const caret = findChild(saved, "commandTrailing");
+        const caret = findChild(saved, "disclosureChevron");
         compare(overflow.mapToItem(frame, overflow.width - overflow.inkInsetEnd, 0).x, frame.width - frame.contentPadding);
         const center = frame.width - 32;
         compare(more.mapToItem(frame, more.width / 2, 0).x, center);
-        compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
+        compare(caret.mapToItem(frame, caret.width, 0).x, frame.width - frame.contentPadding);
         fuzzyCompare(inkCenter(more, frame), center, 0.5);
         const rest = grabImage(frame);
         mouseMove(more, more.width / 2, more.height / 2);
@@ -357,7 +357,7 @@ TestCase {
         const name = findChild(menu, "wirelessNameLabel-/device/keyboard");
         const more = findChild(menu, "wirelessMore-/device/keyboard");
         const overflow = findChild(menu, "bluetoothOverflow");
-        const caret = findChild(saved, "commandTrailing");
+        const caret = findChild(saved, "disclosureChevron");
         verify(waitForRendering(frame));
         if (data.scrolling) {
             verify(inventory.interactive);
@@ -374,7 +374,7 @@ TestCase {
         compare(overflow.mapToItem(frame, overflow.width - overflow.inkInsetEnd, 0).x, frame.width - frame.contentPadding);
         const center = frame.width - 32;
         compare(more.mapToItem(frame, more.width / 2, 0).x, center);
-        compare(caret.mapToItem(frame, caret.width / 2, 0).x, center);
+        compare(caret.mapToItem(frame, caret.width, 0).x, frame.width - frame.contentPadding);
         const indicator = findChild(menu, "bluetoothInventoryScrollbar");
         tryVerify(() => !indicator.visible || indicator.contentItem.opacity === 0, 2 * Style.scrollIndicatorHold);
         const rest = grabImage(frame);
@@ -399,7 +399,7 @@ TestCase {
         compare(first, Math.round(paint.x), "Left padding must survive the inventory clip");
         compare(last + 1, Math.round(paint.x + paint.width));
         compare(first, frame.width - last - 1, "Visible feedback has equal surface margins");
-        verify(frame.contentPadding - first >= Style.popupDetailInset, "Label has visible leading breathing room");
+        compare(frame.contentPadding - first, Style.popupQuietPaintInsetX, "Shared disclosure breathing room survives clipping");
         verify(first >= Style.popupFeedbackClearance);
         compare(hover.pixel(first, Math.floor(paint.y)), rest.pixel(first, Math.floor(paint.y)), "Rounded corner stays clear");
         const above = Math.floor(inventory.mapToItem(frame, 0, 0).y) - 1;
@@ -488,7 +488,12 @@ TestCase {
             verify(command !== null, name);
             return command;
         }
-        const item = findChild(parent, name);
+        let item = findChild(parent, name);
+        if (!item && (name.startsWith("wirelessTrust-") || name.startsWith("wirelessForget-"))) {
+            const path = name.slice(name.indexOf("-") + 1);
+            const more = findChild(panel, "wirelessMore-" + path);
+            item = more ? findChild(more.menuContent, name) : null;
+        }
         verify(item !== null, name);
         return item;
     }
@@ -529,7 +534,7 @@ TestCase {
         verify(!child("wirelessMetadata-/device/keyboard").visible);
         const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
         verify(saved.visible);
-        compare(saved.text, "Saved devices · 1");
+        compare(saved.text, "Saved devices");
         verify(child("bluetoothPrimary-/device/headphones").visible);
         mouseClick(child("bluetoothPrimary-/device/headphones"));
         compare(backend.calls.length, 1);
@@ -605,7 +610,9 @@ TestCase {
         }
         compare(primary.text, "Disconnect");
         compare(child("bluetoothPrimary-/device/keyboard").text, "Connect");
-        verify(child("bluetoothPrimary-/device/keyboard").width < primary.width);
+        compare(child("bluetoothPrimary-/device/keyboard").width, primary.width);
+        compare(primary.width, actions.pillWidth);
+        compare(pair.tier, "quiet");
         compare(child("wirelessMore-/device/headphones").width, 32);
         compare(pair.parent.objectName, "bluetoothDevicesHeader");
         mouseClick(child("wirelessEntry-/device/headphones"));
@@ -767,7 +774,7 @@ TestCase {
         mouseClick(child("wirelessPower"));
         compare(child("wirelessPower").value, false);
         compare(backend.calls.length, 1);
-        verify(!child("bluetoothPrimary-/device/headphones").enabled);
+        verify(child("bluetoothPrimary-/device/headphones").pending);
         backend.ack();
         compare(backend.calls.length, 2);
         compare(backend.calls[1].action, "power");
@@ -783,10 +790,13 @@ TestCase {
         compare(disconnect.Accessible.name, "Disconnect " + child("wirelessEntry-/device/headphones").text);
         compare(connect.Accessible.name, "Connect " + child("wirelessEntry-/device/keyboard").text);
         mouseClick(connect);
-        compare(connect.text, "Working…");
+        compare(connect.text, "Connect");
+        wait(Style.pendingDelay + 20);
+        compare(connect.label.text, "Connecting…");
         verify(connect.Accessible.name.startsWith("Connect "));
-        compare(connect.Accessible.description, "Working… Operation pending");
-        verify(!connect.enabled);
+        compare(connect.Accessible.description, "Waiting: Connecting Desk keyboard");
+        verify(connect.pending);
+        mouseClick(connect);
         compare(backend.calls.length, 1);
     }
     function test_busy_navigation_and_back_modality() {
@@ -930,11 +940,12 @@ TestCase {
         wait(20);
         mouseClick(child("wirelessForget-/device/keyboard"));
         compare(backend.calls.length, 0);
-        compare(child("wirelessConfirmationText", row).text, "Forget device?");
+        compare(child("wirelessConfirmationText", row).text, "Forget Desk keyboard? Pair it again to reconnect.");
         wait(20);
         mouseClick(child("wirelessCancelConfirmation", row));
         compare(backend.calls.length, 0);
         wait(20);
+        mouseClick(child("wirelessMore-/device/keyboard"));
         mouseClick(child("wirelessForget-/device/keyboard"));
         wait(20);
         mouseClick(child("wirelessConfirm", row));
@@ -1215,13 +1226,229 @@ TestCase {
     function test_trust_remains_secondary_and_confirmed() {
         mouseClick(child("wirelessMore-/device/keyboard"));
         mouseClick(child("wirelessTrust-/device/keyboard"));
-        compare(backend.calls.length, 0);
-        compare(child("wirelessConfirmationText", child("wirelessCard-/device/keyboard")).text, "Remove trust?");
-        mouseClick(child("wirelessConfirm", child("wirelessCard-/device/keyboard")));
         compare(backend.calls.length, 1);
         compare(backend.calls[0].action, "trust");
         compare(backend.calls[0].target, "/device/keyboard");
         compare(backend.calls[0].value, false);
+        const more = child("wirelessMore-/device/keyboard");
+        verify(more.opened);
+        wait(Style.pendingDelay + 20);
+        compare(child("wirelessTrust-/device/keyboard").label.text, "Removing trust…");
+        backend.ack();
+        verify(!more.opened);
+        verify(more.activeFocus);
+    }
+    function test_pending_verbs_and_peer_blocking_start_at_distinct_frames() {
+        const connect = child("bluetoothPrimary-/device/keyboard");
+        const disconnect = child("bluetoothPrimary-/device/headphones");
+        const width = connect.width;
+        mouseClick(connect);
+        compare(connect.label.text, "Connect");
+        verify(connect.pending && disconnect.pending);
+        compare(disconnect.label.color, PopupStyle.foreground);
+        mouseClick(disconnect);
+        compare(backend.calls.length, 1);
+        wait(Style.pendingDelay + 20);
+        compare(connect.label.text, "Connecting…");
+        compare(disconnect.label.color, PopupStyle.disabledText);
+        compare(disconnect.Accessible.description, "Waiting: Connecting Desk keyboard");
+        compare(connect.width, width);
+        compare(disconnect.width, width);
+        backend.ack();
+        mouseClick(disconnect);
+        wait(Style.pendingDelay + 20);
+        compare(disconnect.label.text, "Disconnecting…");
+        compare(disconnect.width, width);
+    }
+    function test_forget_confirmation_clears_menu_rect_and_keeps_focus_group() {
+        const more = child("wirelessMore-/device/keyboard");
+        mouseClick(more);
+        const menuItem = child("wirelessForget-/device/keyboard");
+        const rect = menuItem.mapToItem(null, Qt.rect(0, 0, menuItem.width, menuItem.height));
+        mouseClick(menuItem);
+        const row = child("wirelessCard-/device/keyboard");
+        const confirm = child("wirelessConfirm", row);
+        const cancel = child("wirelessCancelConfirmation", row);
+        verify(!more.opened);
+        verify(cancel.activeFocus);
+        compare(cancel.tier, "quiet");
+        compare(confirm.tier, "direct");
+        const verb = confirm.mapToItem(null, Qt.rect(0, 0, confirm.width, confirm.height));
+        verify(verb.y >= rect.y + rect.height || verb.x >= rect.x + rect.width || verb.x + verb.width <= rect.x);
+        keyClick(Qt.Key_Right);
+        verify(confirm.activeFocus);
+        keyClick(Qt.Key_Left);
+        verify(cancel.activeFocus);
+        keyClick(Qt.Key_Escape);
+        if (actions.confirmation)
+            verify(panel.handleEscape());
+        verify(more.activeFocus);
+        compare(actions.confirmation, null);
+    }
+    function test_open_confirmation_and_menu_verbs_refuse_during_other_writes() {
+        const row = child("wirelessCard-/device/headphones");
+        actions.ask("forget", row.entry, null, child("wirelessMore-/device/headphones"));
+        mouseClick(child("bluetoothPrimary-/device/keyboard"));
+        const confirm = child("wirelessConfirm", row);
+        verify(confirm.pending);
+        mouseClick(confirm);
+        verify(actions.confirmation !== null);
+        const more = child("wirelessMore-/device/keyboard");
+        mouseClick(more);
+        const trust = child("wirelessTrust-/device/keyboard");
+        mouseClick(trust);
+        compare(backend.calls.length, 1);
+        wait(Style.pendingDelay + 20);
+        compare(confirm.label.color, PopupStyle.disabledText);
+        compare(trust.label.color, PopupStyle.disabledText);
+        compare(trust.label.text, "Remove trust");
+        compare(trust.Accessible.description, "Waiting: Connecting Desk keyboard");
+        backend.ack();
+        more.closeDropdown();
+        mouseClick(confirm);
+        compare(backend.calls.length, 2);
+        compare(backend.calls[1].action, "forget");
+        mouseClick(child("bluetoothPrimary-/device/keyboard"));
+        compare(backend.calls.length, 2);
+        compare(child("bluetoothPrimary-/device/keyboard").Accessible.description, "Waiting: Forgetting Studio headphones");
+    }
+    function test_trust_menu_closes_without_cancelling_request_data() {
+        return [
+            {
+                tag: "escape",
+                escape: true
+            },
+            {
+                tag: "outside",
+                escape: false
+            }
+        ];
+    }
+    function test_trust_menu_closes_without_cancelling_request(data) {
+        const more = child("wirelessMore-/device/keyboard");
+        mouseClick(more);
+        mouseClick(child("wirelessTrust-/device/keyboard"));
+        const cancels = backend.cancels;
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.slice()
+        });
+        verify(more.opened);
+        if (data.escape)
+            verify(panel.handleEscape());
+        else
+            mouseClick(suite, suite.width - 1, suite.height - 1);
+        verify(!more.opened);
+        compare(backend.cancels, cancels);
+        verify(backend.busy);
+        const peer = child("bluetoothPrimary-/device/headphones");
+        mouseClick(peer);
+        compare(backend.calls.length, 1);
+        compare(peer.Accessible.description, "Waiting: Removing trust from Desk keyboard");
+        backend.ack();
+        verify(!peer.pending);
+    }
+    function test_failure_line_keeps_identity_and_pill_geometry_data() {
+        return [
+            {
+                tag: "connect",
+                action: "connect",
+                path: "/device/keyboard",
+                text: "Could not connect."
+            },
+            {
+                tag: "disconnect",
+                action: "disconnect",
+                path: "/device/headphones",
+                text: "Could not disconnect."
+            },
+            {
+                tag: "trust",
+                action: "trust",
+                path: "/device/keyboard",
+                text: "Could not change trust."
+            }
+        ];
+    }
+    function test_failure_line_keeps_identity_and_pill_geometry(data) {
+        const name = child("wirelessNameLabel-" + data.path);
+        const pill = child("bluetoothPrimary-" + data.path);
+        const nameY = name.mapToItem(panel, 0, 0).y;
+        const pillY = pill.mapToItem(panel, 0, 0).y;
+        actions.request(data.action, data.path, true);
+        backend.errorText = "Synthetic failure";
+        backend.ack();
+        const error = child("bluetoothRowError-" + data.path);
+        verify(error.visible);
+        compare(error.text, data.text);
+        compare(error.lineCount, 1);
+        verify(error.implicitWidth <= error.width);
+        compare(error.color, PopupStyle.error);
+        compare(name.mapToItem(panel, 0, 0).y, nameY);
+        compare(pill.mapToItem(panel, 0, 0).y, pillY);
+    }
+    function test_empty_main_view_is_current_adapter_only() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: []
+        });
+        compare(child("bluetoothDevicesHeading").text, "Devices");
+        compare(child("bluetoothDevicesHeading").font.pixelSize, Style.groupHeadingSize);
+        compare(child("bluetoothDevicesHeading").font.weight, Style.groupHeadingWeight);
+        const empty = child("bluetoothEmptyDevices");
+        verify(empty.visible);
+        compare(empty.text, "No paired devices");
+        compare(empty.color, PopupStyle.secondary);
+        verify(!empty.activeFocusOnTab);
+        verify(!child("bluetoothInventoryDivider").visible);
+        verify(child("bluetoothPair").enabled);
+        backend.ready = false;
+        verify(!empty.visible);
+        backend.ready = true;
+        backend.snapshot = {
+            adapters: [],
+            entries: []
+        };
+        verify(!empty.visible);
+        verify(!child("bluetoothDevicesHeader").visible);
+    }
+    function test_long_forget_failure_stays_in_name_column_with_full_accessible_text() {
+        actions.request("forget", "/device/keyboard", null);
+        const message = "Synthetic forget failure with a very long explanation that cannot fit the name column";
+        backend.errorText = message;
+        backend.ack();
+        const error = child("bluetoothRowError-/device/keyboard");
+        verify(error.visible);
+        verify(error.truncated);
+        compare(error.elide, Text.ElideRight);
+        compare(error.lineCount, 1);
+        compare(error.text, message);
+        compare(error.Accessible.name, message);
+        compare(error.width, child("wirelessNameLabel-/device/keyboard").width);
+    }
+    function test_regroup_blocks_second_pointer_click_until_platform_interval() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(item => Object.assign({}, item, {
+                    connected: item.path !== "/device/nearby"
+                }))
+        });
+        const first = child("bluetoothPrimary-/device/headphones");
+        const point = first.mapToItem(panel, first.width / 2, first.height / 2);
+        mouseClick(panel, point.x, point.y);
+        compare(backend.calls.length, 1);
+        verify(actions.lastPointerAt > 0, "Inventory records the pointer press");
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(item => item.path === "/device/headphones" ? Object.assign({}, item, {
+                    connected: false
+                }) : item)
+        });
+        backend.ack();
+        wait(20);
+        verify(child("bluetoothRegroupGuard").running, "Regroup arms the platform-interval guard");
+        mouseClick(panel, point.x, point.y);
+        compare(backend.calls.length, 1);
+        wait(actions.platformHints.mouseDoubleClickInterval + 20);
+        mouseClick(panel, point.x, point.y);
+        compare(backend.calls.length, 2);
+        compare(backend.calls[1].target, "/device/keyboard");
     }
     function test_discovery_refresh_attaches_to_list_and_back_restores_pair() {
         mouseClick(child("bluetoothPair"));
@@ -1257,12 +1484,12 @@ TestCase {
         verify(pair.width < panel.width);
         verify(pair.height >= 32);
         compare(pair.label.lineCount, 1);
-        compare(pair.label.mapToItem(pair, 0, 0).x, Style.popupDetailInset);
+        compare(pair.label.mapToItem(pair, 0, 0).x, 0);
         if (!data.enlarged)
             compare(pair.font.pixelSize, 13);
         mouseMove(suite, suite.width - 1, suite.height - 1);
         wait(20);
-        verify(pair.background.color.a > 0);
+        compare(pair.background.color.a, 0);
         compare(advanced.background.color.a, 0);
         verify(advanced.height >= Style.popupCommandHeight);
         panel.cornerScale = 0;

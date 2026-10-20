@@ -248,7 +248,7 @@ on the bar's glyphs remain `pending: C5.13`.
   left for the next bar pass; a connected Wi-Fi with no strength reading keeps
   the full ripple, and the popup's details say "Signal Unknown".
 
-### 4. Confirm at the scope of the consequence `partial: C4.2b, C4.17b`
+### 4. Confirm at the scope of the consequence `partial: C4.17b`
 
 - *Rule:*
   - When an action needs confirming, confirm it at the scope of its
@@ -349,7 +349,7 @@ on the bar's glyphs remain `pending: C5.13`.
   picker) shows the choice on the row: the current network says "Connected" on
   its line. Battery has no Details disclosure.
 
-### 6. ⋮ means one thing `partial: C4.2b, C4.17b`
+### 6. ⋮ means one thing `partial: C4.17b`
 
 - *Rule:* ⋮ is a floating menu of verbs ("More actions"), anchored to itself,
   one per scope, never reflowing the surface; it holds what rule 2 sends there,
@@ -1908,7 +1908,7 @@ While a write that restarts Voxtype is in flight, the other fields are Blocked
 with "Restarting dictation…". Voxtype stays a standalone package: the group
 talks to it only through dictation_worker.py and the voxtype CLI.
 
-**Bluetooth** `partial: C4.2b, C4.2k, C4.2n`. Header "Bluetooth", then
+**Bluetooth** `partial: C4.2k, C4.2n`. Header "Bluetooth", then
 [power switch][⋮], with no status phrase at rest; the switch is optimistic, and
 the header carries a phrase only while your power request is in flight.
 "Devices · 1 connected" in the Heading style with Quiet "Pair device" at its
