@@ -31,8 +31,8 @@ hl = {
 local M = dofile(arg[1])
 assert(events[1] == "harmony-outside-v1|reset")
 function native(namespace, x, y, pid, monitor)
-  return {namespace = namespace or "harmony-panel-popover", x = (x or -1200) + 1200,
-    y = (y or -200) + 200, w = 400, h = 800, mapped = true,
+  return {namespace = namespace or "harmony-panel-popover", x = x or -1200,
+    y = y or -200, w = 400, h = 800, mapped = true,
     pid = pid or 10, monitor = {name = monitor or "left", x = -1200, y = -200, scale = 1.5}}
 end
 function surface(namespace, side, boxes)
@@ -71,6 +71,24 @@ assert(events[#events]:match("|press|%d+|0$"))
 assert(press(-500, 300) == 1) -- another monitor is outside
 ''')
 
+    def test_external_monitor_native_global_origin_is_not_added_twice(self):
+        self.run_lua('''
+-- Captured native layout: DP-1 begins at x=1536; its popup begins at x=3766.
+-- The input mask remains window-local, independently of monitor scale.
+layers = {{namespace = "harmony-panel-popover", x = 3766, y = 42,
+  w = 376, h = 1578, mapped = true, pid = 10,
+  monitor = {name = "DP-1", x = 1536, y = 0, scale = 1.3333333}}}
+local value = registration()
+value.surfaces[1].screen = "DP-1"
+register(value)
+assert(press(3814, 90) == 0) -- local (48,48), inside the popup
+assert(press(4200, 90) == 1) -- genuinely outside its input mask
+layers[#layers + 1] = {namespace = "harmony-panel", x = 1536, y = 0,
+  w = 2880, h = 38, mapped = true, pid = 10,
+  monitor = {name = "DP-1", x = 1536, y = 0, scale = 1.3333333}}
+assert(press(2000, 20) == 0) -- admitted bar, not another outside press
+''')
+
     def test_inner_outside_closes_only_inner_and_inside_is_untouched(self):
         self.run_lua('''
 layers = {native()}
@@ -84,6 +102,35 @@ assert(press(-500, 300) == 1)
 assert(events[#events]:match("|press|%d+|1$")) -- never cascades to root
 ''')
 
+    def test_global_origins_and_fractional_scales_for_cards_menus_and_bars(self):
+        for mx, my, lx, ly in ((0, 0, 100, 50), (1536, 0, 1800, 100),
+                               (-1200, -200, -1100, -150), (0, 900, 100, 950)):
+            for scale in (1, 1.25, 1.5, 2):
+                with self.subTest(origin=(mx, my), scale=scale):
+                    self.run_lua(f'''
+layers = {{{{namespace = "harmony-panel-popover", x = {lx}, y = {ly},
+  w = 400, h = 800, mapped = true, pid = 10,
+  monitor = {{name = "left", x = {mx}, y = {my}, scale = {scale}}}}}}}
+local value = registration()
+register(value)
+assert(press({lx + 30}, {ly + 20}) == 0)
+assert(press({lx + 230}, {ly + 20}) == 1)
+value.revision = 2
+value.inner = {{{{surface = surface(), rect = {{x = 250, y = 50, w = 100, h = 100}}}}}}
+register(value)
+assert(press({lx + 280}, {ly + 70}) == 0)
+assert(press({lx + 30}, {ly + 20}) == 1)
+assert(events[#events]:match("|press|%d+|1$"))
+value.revision = 3
+value.inner = {{}}
+register(value)
+layers[2] = {{namespace = "harmony-panel", x = {mx}, y = {my},
+  w = 1000, h = 800, mapped = true, pid = 10,
+  monitor = {{name = "left", x = {mx}, y = {my}, scale = {scale}}}}}
+assert(press({mx + 10}, {my + 10}) == 0)
+assert(press({mx + 10}, {my + 50}) == 1)
+''')
+
     def test_confirmation_footprint_and_monitor_identity_are_explicit(self):
         self.run_lua('''
 local value = registration()
@@ -93,7 +140,7 @@ layers = {native(), native(nil, 0, 0, 10, "other")}
 register(value)
 assert(press(-1170, -40) == 0) -- vacated confirmation region remains inside
 assert(press(-1170, 0) == 1)
-layers[1].monitor.x = nil
+layers[1].x = nil
 assert(press(-1170, 0) == 0) -- unknown coordinate space never dismisses
 ''')
 

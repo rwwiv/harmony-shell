@@ -93,11 +93,11 @@ end
 
 local function hit(value, surface, box, layers, point)
   local native = native_surface(value, surface, layers)
-  if not native or not finite(native.monitor.x) or not finite(native.monitor.y) then return nil end
-  -- Lua LayerSurface.x/y expose m_geometry, which is monitor-local in 0.56.2
-  -- (desktop/view/LayerSurface.cpp). Cursor coordinates are layout-global.
-  return contains(box, point.x - native.monitor.x - native.x,
-    point.y - native.monitor.y - native.y)
+  if not native or not finite(native.x) or not finite(native.y) then return nil end
+  -- Renderer::arrangeLayer stores layout-global m_geometry in 0.56.2.
+  -- Match ViewHitTester's cursor-to-layer translation, without another
+  -- monitor offset or scale conversion. Only the registered mask is local.
+  return contains(box, point.x - native.x, point.y - native.y)
 end
 
 local function classify(value, layers, point)
@@ -105,8 +105,8 @@ local function classify(value, layers, point)
   local resolved = {}
   for _, surface in ipairs(value.surfaces) do
     local native = native_surface(value, surface, layers)
-    if #surface.rects == 0 or not native or not finite(native.monitor.x)
-      or not finite(native.monitor.y) then return nil end
+    if #surface.rects == 0 or not native or not finite(native.x)
+      or not finite(native.y) then return nil end
     if resolved[native] then return nil end
     resolved[native] = true
   end
@@ -140,9 +140,8 @@ function M.press()
       shell = shell or name == "harmony-panel-popover"
       decision = decision or name:match("^harmony%-session") ~= nil
         or name:match("^harmony%-reminder") ~= nil or name == "harmony-capture"
-      if name == "harmony-panel" and layer.monitor
-        and finite(layer.monitor.x) and finite(layer.monitor.y)
-        and contains({x = layer.x + layer.monitor.x, y = layer.y + layer.monitor.y,
+      if name == "harmony-panel" and finite(layer.x) and finite(layer.y)
+        and contains({x = layer.x, y = layer.y,
         -- PanelInstance's explicit input mask is its full-width frame, 38
         -- logical pixels high. Do not admit an arbitrary native host's height.
         w = layer.w, h = 38}, point.x, point.y) then bar = true end
