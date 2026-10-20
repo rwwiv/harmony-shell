@@ -214,7 +214,7 @@ Scope {
         readonly property alias confirmCommand: confirm
         readonly property alias inputRegion: inputRegion
         readonly property real groupSpacing: Style.popupTaskSpacing * s
-        readonly property real footerSpacing: (groupSources ? 2 * Style.spaceGroup : Style.spaceRelated) * s
+        readonly property real footerSpacing: (groupSources ? Style.spaceGroup : Style.spaceRelated) * s
         readonly property real entriesHeight: groupSources ? Math.max(0, groups.reduce((sum, group) => sum + group.height + groupSpacing, -groupSpacing)) : slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
         readonly property real normalHeight: slots.length ? list.height + footerSpacing + clearTrigger.height : empty.height
         signal closeRequested
@@ -965,7 +965,7 @@ Scope {
         PopupDetailCommand {
             id: clearTrigger
             objectName: "notificationClearTrigger"
-            x: view.width - width
+            x: (view.width - width) / 2
             y: list.height + view.footerSpacing
             width: Math.min(view.width, Math.ceil(implicitWidth))
             visible: !view.confirming && view.slots.some(slot => slot.card)

@@ -1563,7 +1563,7 @@ invent guarantees the API does not give.
   older cards down from beneath it; collapsing brings them back underneath, at
   full opacity, over `m.disclosure`. Reversals retain their current positions;
   animation opt-out snaps. The list also adds received times, the red missed mark
-  and one content-sized, right-aligned
+  and one content-sized
   floating Clear all command below the entries, without a full-width backing.
   Its members yield to
   it on every screen, and it takes their arrivals.

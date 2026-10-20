@@ -1881,8 +1881,9 @@ inset × in the newest card's timestamp lane, with no extra backing or corner
 padding. It confirms clearing only that source; the timestamp returns on expansion.
 Expanded stacks end with Collapse ⌃ and a circular × to its right, separated by 4px.
 Their row sits 8·s below the last card; groups are separated by 24·s, and Clear
-all has 32·s of space above it. A source with one notification has no group
-controls or reserved corner/footer padding; its card retains individual dismissal.
+all is centred below the groups with 16·s of space above it. A source with one
+notification has no group controls or reserved corner/footer padding; its card
+retains individual dismissal.
 There is no column backdrop, extra top offset or added text shadow. Live cards
 and the flat-list opt-out are unchanged. Native appearance still requires owner
 verification.
@@ -1903,7 +1904,7 @@ keyboard navigation restores keyboard feedback.
 Entries are one roving keyboard stop, with
 non-wrapping arrows, Home/End, page navigation, repeat-safe dismissal and
 Menu/Shift+F10. Tab cycles through that entry, its shown commands and Clear all.
-Clear all is a right-aligned, content-sized floating button with 13px text,
+Clear all is a centred, content-sized floating button with 13px text,
 16px horizontal padding and a content-driven 32px minimum height, without the
 notification display-size boost. Hover fills its own pill inside the fine border,
 not a full-width card. It confirms at view scope, includes live entries and keeps

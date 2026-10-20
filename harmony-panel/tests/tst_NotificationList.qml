@@ -336,7 +336,8 @@ Item {
             compare(collapse.y - group.contentBottom, 8 * content.s);
             compare(group.height, collapse.y + collapse.height);
             compare(content.groups[1].y - group.y - group.height, 24 * content.s);
-            compare(content.footerCommand.y - content.listView.height, 32 * content.s);
+            compare(content.footerCommand.y - content.listView.height, 16 * content.s);
+            compare(content.footerCommand.x + content.footerCommand.width / 2, content.width / 2);
             compare(findChild(older, "notificationFrame").height, older.height);
             mouseMove(first, first.width - 24, 22);
             tryVerify(() => first.dismissControl.visible && first.dismissControl.enabled);
@@ -945,6 +946,38 @@ Item {
                 }
             ];
         }
+        function test_grouped_clear_all_stays_centred_and_close_to_short_or_scrolling_content_data() {
+            return [
+                {
+                    tag: "short",
+                    count: 1
+                },
+                {
+                    tag: "scrolling",
+                    count: 12
+                }
+            ];
+        }
+        function test_grouped_clear_all_stays_centred_and_close_to_short_or_scrolling_content(data) {
+            content.groupSources = true;
+            content.sizeBoost = 1.2247;
+            controller.entries = Array.from({
+                length: data.count
+            }, (_, index) => Object.assign(value(data.count - index), {
+                    appName: "Source " + index
+                }));
+            content.open(false);
+            content.frameSubmitted(true);
+            const button = content.footerCommand;
+            fuzzyCompare(button.x + button.width / 2, content.width / 2, 0.001);
+            fuzzyCompare(button.y - content.listView.height, 16 * content.s, 0.001);
+            fuzzyCompare(content.inputRegion.height, button.y + button.height, 0.001);
+            verify(button.y + button.height <= content.height);
+            if (data.count === 1)
+                compare(content.listView.height, content.entriesHeight);
+            else
+                verify(content.listView.height < content.entriesHeight);
+        }
         function test_clear_all_is_a_compact_floating_hover_pill(data) {
             content.sizeBoost = data.scale;
             populate(1);
@@ -953,7 +986,7 @@ Item {
             compare(findChild(content, "notificationListFooter"), null);
             compare(button.font.pixelSize, 13);
             verify(button.width < content.width / 2);
-            fuzzyCompare(button.x + button.width, content.width, 0.01);
+            fuzzyCompare(button.x + button.width / 2, content.width / 2, 0.01);
             fuzzyCompare(button.width, Math.ceil(button.implicitWidth), 0.01);
             compare(button.leftPadding, button.rightPadding);
             compare(button.leftPadding, 16);
