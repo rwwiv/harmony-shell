@@ -61,7 +61,6 @@ harmony-panel/tests/test_capture*.py
 harmony-panel/tests/test_toggle_*.py
 
 [notifications]
-harmony-panel/tests/tst_NotificationBackdrop.qml
 harmony-panel/tests/tst_Notifications.qml
 harmony-panel/tests/tst_NotificationCard.qml
 harmony-panel/tests/tst_NotificationFramePixels.qml

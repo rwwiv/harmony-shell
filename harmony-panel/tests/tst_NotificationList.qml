@@ -233,22 +233,22 @@ Item {
             verify(toggle.background.x >= 0);
             verify(toggle.background.width <= toggle.width);
             compare(group.stackDepth, 20 * content.s);
-            const slices = group.children.filter(child => child.objectName === "notificationSourceSlice");
-            const layers = slices.map(slice => findChild(slice, "notificationSourceLayer"));
-            compare(slices.length, 2);
-            verify(layers.every(layer => layer.border.color.a >= 0.2));
+            const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
+            compare(layers.length, 2);
+            verify(layers.every(layer => layer.edge.a >= 0.2));
             const front = findChild(group.slots[0].card, "notificationFrame");
             verify(layers.every(layer => Math.abs(layer.color.a - front.color.a) < 0.01));
             verify(layers[1].color.r < layers[0].color.r && layers[0].color.r < front.color.r);
-            verify(slices.every(slice => slice.clip && slice.y >= group.headerHeight + group.firstHeight));
-            compare(Math.abs(slices[1].y - slices[0].y), 10 * content.s);
+            verify(layers.every(layer => layer.y < group.headerHeight + group.firstHeight));
+            compare(layers[0].covers.length, 1);
+            compare(layers[1].covers.length, 2);
+            compare(Math.abs(layers[1].y - layers[0].y), 10 * content.s);
             group.sourceName = "A very long application name that must not cover the Clear command";
             verify(toggle.x + toggle.width + 8 * content.s <= group.clearControl.x);
             verify(toggle.width < toggle.implicitWidth);
         }
         function test_collapsed_backing_never_increases_front_card_opacity() {
             populateSources();
-            content.backdropEnabled = false;
             const card = content.groups[0].slots[0].card;
             const reference = createTemporaryQmlObject('import QtQuick; Rectangle { x: 600; y: 40; width: 40; height: 40 }', fixture);
             reference.color = findChild(card, "notificationFrame").color;
@@ -261,6 +261,73 @@ Item {
             fuzzyCompare(actual.r, expected.r, 0.01);
             fuzzyCompare(actual.g, expected.g, 0.01);
             fuzzyCompare(actual.b, expected.b, 0.01);
+        }
+        function test_source_heading_shares_one_frame_and_follows_newest_swipe() {
+            populateSources();
+            const group = content.groups[0];
+            const first = group.slots[0].card;
+            const older = group.slots[1].card;
+            const frame = findChild(first, "notificationFrame");
+            const heading = findChild(group, "notificationSourceHeading");
+            compare(first.frameTopExtension, group.headerHeight);
+            compare(frame.height, first.height + group.headerHeight);
+            compare(frame.mapToItem(group, 0, 0).y, first.frameOffset.y);
+            compare(older.frameTopExtension, 0);
+            first.swipeOffset = 40;
+            compare(heading.x, first.paintedItem.x);
+            first.swipeOffset = 0;
+            content.toggleSource(group.sourceKey);
+            compare(first.frameTopExtension, group.headerHeight);
+            compare(older.frameTopExtension, 0);
+            content.groupSources = false;
+            verify(content.slots.every(slot => slot.card.frameTopExtension === 0));
+        }
+        function test_attached_heading_join_and_rear_corners_have_no_gap_or_double_fill() {
+            populateSources();
+            const group = content.groups[0];
+            const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
+            const front = findChild(group.slots[0].card, "notificationFrame");
+            const samples = [
+                {
+                    x: 200,
+                    y: group.headerHeight + 1,
+                    color: front.color
+                },
+                {
+                    x: 10,
+                    y: group.headerHeight + group.firstHeight - 3,
+                    color: layers[0].color
+                },
+                {
+                    x: 150,
+                    y: group.headerHeight + group.firstHeight + 4,
+                    color: layers[0].color
+                },
+                {
+                    x: 150,
+                    y: group.headerHeight + group.firstHeight + 14,
+                    color: layers[1].color
+                }
+            ];
+            const references = samples.map((sample, index) => {
+                const reference = createTemporaryQmlObject('import QtQuick; Rectangle { x: 600; width: 40; height: 40 }', fixture);
+                reference.y = 40 + index * 50;
+                reference.color = sample.color;
+                return reference;
+            });
+            verify(waitForRendering(fixture));
+            const image = grabImage(fixture);
+            const scale = image.width / fixture.width;
+            for (let index = 0; index < samples.length; index++) {
+                const sample = samples[index];
+                const reference = references[index];
+                const point = group.mapToItem(fixture, sample.x, sample.y);
+                const actual = image.pixel(Math.floor(point.x * scale), Math.floor(point.y * scale));
+                const expected = image.pixel(Math.floor((reference.x + 20) * scale), Math.floor((reference.y + 20) * scale));
+                fuzzyCompare(actual.r, expected.r, 0.015, "red at " + JSON.stringify(sample));
+                fuzzyCompare(actual.g, expected.g, 0.015, "green at " + JSON.stringify(sample));
+                fuzzyCompare(actual.b, expected.b, 0.015, "blue at " + JSON.stringify(sample));
+            }
         }
         function test_clicking_collapsed_card_or_exposed_stack_expands_without_dismissal() {
             populateSources();
@@ -370,7 +437,7 @@ Item {
             verify(position > group.slots[0].y && position < group.slots[0].y + group.slots[0].height + 8 * content.s);
             verify(group.slots[1].cardClip.clip);
             verify(group.slots[1].cardClip.y >= group.slots[0].height);
-            fuzzyCompare(card.mapToItem(group.body, 0, 0).y, card.listY - group.y - group.headerHeight, 0.001);
+            fuzzyCompare(card.mapToItem(group.body, 0, 0).y, card.listY - group.y, 0.001);
             verify(!card.enabled);
             compare(card.opacity, 1);
             verify(following.y > resting);

@@ -105,15 +105,6 @@ Scope {
                 item: content.menuSurface
             }
         }
-        NotificationHistoryBackdrop {
-            objectName: "notificationHistoryBackdrop"
-            x: host.width - width
-            y: host.panel ? host.panel.popup.reservedHeight : 0
-            width: Math.max(0, host.width - content.x + Style.notificationHistoryBackdropInset)
-            height: Math.max(0, host.height - y)
-            z: -1
-            visible: host.visible && content.backdropEnabled && content.slots.some(slot => slot.card)
-        }
         Content {
             id: content
             controller: root.controller
@@ -122,10 +113,9 @@ Scope {
             frameDevicePixelRatio: host.devicePixelRatio
             focusFollowsPointer: root.services.settings?.snapshot?.interaction?.focusFollowsPointer === true
             groupSources: root.services.settings?.snapshot?.appearance?.notificationGrouping !== false
-            backdropEnabled: root.services.settings?.snapshot?.appearance?.notificationHistoryBackdrop !== false
             // The edge-fade texture must not acquire a second fractional translation.
             x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset, host.devicePixelRatio)
-            y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset + (root.services.settings?.snapshot?.appearance?.notificationHistoryBackdrop !== false ? Style.notificationHistoryTopOffset : 0), host.devicePixelRatio)
+            y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
             height: Math.max(1, host.height - y - 8)
             popupHost: host.contentItem
             resolveSourceName: value => {
@@ -184,8 +174,6 @@ Scope {
         property Item popupHost: view
         property var resolveIcon: name => name
         property var resolveSourceName: value => Rules.sourceName(value)
-        property bool backdropEnabled: true
-        readonly property bool floatingShadowsEnabled: backdropEnabled && view.GraphicsInfo.api !== GraphicsInfo.Software
         property bool shown: false
         property bool mapped: false
         property bool keyboardInput: false
@@ -295,13 +283,14 @@ Scope {
                         // Translucent material must not expose covered text.
                         // Move the whole card, clipping only what remains below
                         // the preceding card rather than fading its contents.
-                        slot.cardClip.y = position + covered;
+                        const heading = index === 0 ? group.headerHeight : 0;
+                        slot.cardClip.y = group.headerHeight + position + covered - heading;
                         slot.cardClip.width = group.body.width;
-                        slot.cardClip.height = Math.max(0, slot.height - covered) + 2 * frameClearance;
+                        slot.cardClip.height = Math.max(0, slot.height - covered) + heading + 2 * frameClearance;
                         slot.cardClip.z = group.slots.length - index;
                         slot.cardClip.visible = covered < slot.height && (index === 0 || group.expanded || group.animating);
                         slot.card.x = frameClearance;
-                        slot.card.y = frameClearance - covered;
+                        slot.card.y = frameClearance + heading - covered;
                         slot.card.listY = slot.y;
                         slot.card.visible = index === 0 || group.expanded || group.animating;
                         slot.card.enabled = index === 0 || (group.expanded && !group.animating);
@@ -989,12 +978,6 @@ Scope {
             label.wrapMode: Text.NoWrap
             label.elide: Text.ElideRight
             animationsEnabled: view.animationsEnabled
-            BarForegroundShadow {
-                parent: clearTrigger
-                z: -0.1
-                source: view.floatingShadowsEnabled ? clearTrigger.contentItem : null
-                visible: view.floatingShadowsEnabled
-            }
             background: Rectangle {
                 objectName: "notificationClearSurface"
                 radius: height / 2
@@ -1099,7 +1082,6 @@ Scope {
                 sizeBoost: view.s
                 frameClearance: view.frameClearance
                 animationsEnabled: view.animationsEnabled
-                shadowsEnabled: view.floatingShadowsEnabled
                 headingOpacity: entering ? view.entranceAmount : 1
                 onToggled: view.toggleSource(sourceKey)
                 onClearRequested: view.beginClear(sourceKey)
@@ -1132,6 +1114,7 @@ Scope {
         property bool menuFromEntry: false
         property real listY: y
         readonly property var sourceGroup: listOwner?.slots.find(slot => slot.key === entry.key)?.group || null
+        frameTopExtension: sourceGroup?.slots[0]?.card === card ? sourceGroup.headerHeight : 0
         readonly property bool selected: listOwner?.focusedKey === entry.key
         readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || expandControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
         readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
@@ -1187,7 +1170,10 @@ Scope {
             value: card.dismissAmount
         }
         PopupFocusRing {
-            parent: card.paintedItem
+            parent: card
+            x: card.paintedItem.x - extent
+            y: card.frameOffset.y - card.frameTopExtension - extent
+            height: card.height + card.frameTopExtension + 2 * extent
             targetRadius: 22 * card.sizeBoost
             inset: true
             active: card.keyboardFocused

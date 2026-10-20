@@ -14,7 +14,7 @@ Item {
     property bool animationsEnabled: true
     property bool entering: false
     property real headingOpacity: 1
-    property bool shadowsEnabled: false
+    readonly property var firstCard: slots[0]?.card || null
     property bool expanded: false
     property real reveal: 0
     readonly property bool animating: motion.running
@@ -60,6 +60,10 @@ Item {
         easing.type: Easing.InOutCubic
     }
     Item {
+        objectName: "notificationSourceHeading"
+        x: root.firstCard?.paintedItem.x || 0
+        y: root.firstCard?.frameOffset.y || 0
+        z: 1
         width: parent.width
         height: root.headerHeight
         opacity: root.headingOpacity
@@ -87,18 +91,6 @@ Item {
             onClicked: root.toggled()
             onActiveFocusChanged: if (activeFocus)
                 root.focused()
-            BarForegroundShadow {
-                parent: toggle
-                z: -0.1
-                source: root.shadowsEnabled ? toggle.contentItem : null
-                visible: root.shadowsEnabled
-            }
-            BarForegroundShadow {
-                parent: toggle
-                z: -0.1
-                source: root.shadowsEnabled ? sourceChevron : null
-                visible: root.shadowsEnabled
-            }
             Shape {
                 id: sourceChevron
                 objectName: "notificationSourceChevron"
@@ -132,38 +124,44 @@ Item {
             onClicked: root.clearRequested()
             onActiveFocusChanged: if (activeFocus)
                 root.focused()
-            BarForegroundShadow {
-                parent: clear
-                z: -0.1
-                source: root.shadowsEnabled ? clear.contentItem : null
-                visible: root.shadowsEnabled
-            }
         }
     }
     Repeater {
         model: root.stackedCount
-        Item {
+        NotificationStackLayer {
             required property int index
-            objectName: "notificationSourceSlice"
+            objectName: "notificationSourceLayer"
             z: -index
             x: (index + 1) * 6 * root.sizeBoost
-            // Draw only the exposed tip below the unfolding body. No backing
-            // paint overlaps the front card or another tier's translucent fill.
-            y: root.headerHeight + root.firstHeight + (root.fullHeight - root.firstHeight) * root.reveal + index * height
+            readonly property real frontShift: root.reveal === 0 ? root.firstCard?.paintedItem.x || 0 : 0
+            readonly property real frontOffsetY: root.reveal === 0 ? root.firstCard?.frameOffset.y || 0 : 0
+            readonly property real frontBottom: root.headerHeight + root.firstHeight + (root.fullHeight - root.firstHeight) * root.reveal + frontOffsetY
+            readonly property real step: root.stackStep * (1 - root.reveal)
+            y: frontBottom - height + (index + 1) * step
             width: Math.max(0, root.width - 2 * x)
-            height: root.stackStep * (1 - root.reveal)
-            clip: true
+            height: 44 * root.sizeBoost
+            radius: 22 * root.sizeBoost
+            color: Qt.darker(PopupStyle.osdSurface, 1 + (index + 1) * 0.08)
+            edge: PopupStyle.translucent(PopupStyle.foreground, 0.24)
             opacity: root.headingOpacity
-            Rectangle {
-                objectName: "notificationSourceLayer"
-                y: parent.height - height
-                width: parent.width
-                height: 44 * root.sizeBoost
-                radius: 22 * root.sizeBoost
-                color: Qt.darker(PopupStyle.osdSurface, 1 + (parent.index + 1) * 0.08)
-                border.width: Style.osdBorderWidth
-                border.color: PopupStyle.translucent(PopupStyle.foreground, 0.24)
-            }
+            visible: root.reveal < 1
+            covers: [
+                {
+                    x: frontShift - x,
+                    y: frontOffsetY - y,
+                    width: root.width,
+                    height: frontBottom - frontOffsetY,
+                    radius: radius
+                }
+            ].concat(index > 0 ? [
+                {
+                    x: 6 * root.sizeBoost - x,
+                    y: -step,
+                    width: root.width - 12 * root.sizeBoost,
+                    height: height,
+                    radius: radius
+                }
+            ] : [])
         }
     }
     MouseArea {
@@ -181,9 +179,9 @@ Item {
     Item {
         id: body
         x: -root.frameClearance
-        y: root.headerHeight - root.frameClearance
+        y: -root.frameClearance
         width: root.width + 2 * root.frameClearance
-        height: root.firstHeight + (root.fullHeight - root.firstHeight) * root.reveal + 2 * root.frameClearance
+        height: root.headerHeight + root.firstHeight + (root.fullHeight - root.firstHeight) * root.reveal + 2 * root.frameClearance
         clip: !root.expanded || root.animating
     }
 }

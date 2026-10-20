@@ -16,6 +16,9 @@ Item {
     property bool interactive: true
     // History can disclose a source stack without changing explicit commands.
     property bool disclosureOnClick: false
+    // History may attach its source heading above the newest card. The default
+    // keeps live/flat cards unchanged and never shifts their content or targets.
+    property real frameTopExtension: 0
     property bool bodyExpanded: false
     property real bodyRevealAmount: 0
     property bool bodyRevealFrozen: false
@@ -239,9 +242,9 @@ Item {
     Rectangle {
         objectName: "notificationFrame"
         x: root.swipeOffset + root.frameOffset.x
-        y: root.frameOffset.y
+        y: root.frameOffset.y - root.frameTopExtension
         width: root.width
-        height: root.height
+        height: root.height + root.frameTopExtension
         radius: 22 * root.sizeBoost
         color: PopupStyle.osdSurface
         border.width: Style.osdBorderWidth

@@ -13,27 +13,6 @@ TestCase {
     visible: true
     width: 400
     height: 600
-    function test_history_backdrop_defaults_on_and_validates_rollback_flag() {
-        compare(Settings.defaults().appearance.notificationHistoryBackdrop, true);
-        for (const enabled of [false, true]) {
-            const result = Settings.parse(JSON.stringify({
-                appearance: {
-                    notificationHistoryBackdrop: enabled
-                }
-            }));
-            verify(!result.error);
-            compare(result.snapshot.appearance.notificationHistoryBackdrop, enabled);
-            compare(Settings.parse(JSON.stringify(result.snapshot)).snapshot.appearance.notificationHistoryBackdrop, enabled);
-        }
-        for (const invalid of [null, 1, "false", [],
-            {}
-        ])
-            compare(Settings.parse(JSON.stringify({
-                appearance: {
-                    notificationHistoryBackdrop: invalid
-                }
-            })).error, "$.appearance.notificationHistoryBackdrop: expected boolean");
-    }
     function test_notification_grouping_defaults_on_and_false_restores_flat_list() {
         compare(Settings.defaults().appearance.notificationGrouping, true);
         compare(Settings.parse("{}").snapshot.appearance.notificationGrouping, true);

@@ -1557,9 +1557,7 @@ invent guarantees the API does not give.
   members' own component and material, adds no overall title or header, and groups
   notifications by source under compact disclosure/count headings with a scoped
   Clear command. Sources sort by their newest entry, newest first within each.
-  Collapsed sources show the newest card above visible stacked outlines. Rear
-  tiers paint only exposed tips at the card's translucency with progressively
-  darker RGB, never overlapping backing beneath the front card. Header
+  Collapsed sources show the newest card above visible stacked outlines. Header
   hover hugs the source label/count; clicking the card or exposed stack expands
   it without invoking a default action. Explicit card commands remain independent.
   Expanding drops
@@ -1567,14 +1565,7 @@ invent guarantees the API does not give.
   full opacity, over `m.disclosure`. Reversals retain their current positions;
   animation opt-out snaps. The list also adds received times, the red missed mark
   and one content-sized, right-aligned
-  floating Clear all command below the entries, without a full-width footer pill.
-  Nonempty history has an 80%-opaque, compositor-blurred backing across the
-  full column height, flush right, with 24px padding left of the cards. Its edges
-  are square and unfaded; cards retain their own rounded anatomy. History starts
-  16px lower; floating headings, carets and Clear commands use the bar's
-  dark foreground shadow. `appearance.notificationHistoryBackdrop: false`
-  restores the previous spacing and removes backing/shadows without changing
-  input bounds. Blur appearance remains owner-unverified.
+  floating Clear all command below the entries, without a full-width backing.
   Its members yield to
   it on every screen, and it takes their arrivals.
 - *Owner:* the card component owns anatomy, material and per-card gestures; the

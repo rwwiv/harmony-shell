@@ -1871,17 +1871,17 @@ The header hover fits its label/count. Clicking a collapsed card or the exposed
 stack expands it without invoking its default action; explicit actions and dismiss
 controls remain available. Rear tiers paint only their exposed tips, using the
 card's translucency with progressively darker tint and stronger outlines. Covered
-backing never accumulates beneath the front card.
+backing never accumulates beneath the front card. Rounded occlusion retains the
+rear tiers beside the front card's lower corners, rather than detaching them as
+horizontal slices.
 
-Nonempty history has a full-height, square-edged backing, flush to the right edge
-with 24px of padding left of the cards and no edge fade. The list sits 16px lower
-inside this backing. Its tint is 80% opaque; background blur comes from the
-existing compositor rule, not a captured wallpaper image.
-Floating source labels, carets and Clear commands reuse the bar's dark foreground
-shadow. Set `appearance.notificationHistoryBackdrop` to `false` to remove the
-backing, extra top offset and floating shadows. Input bounds are unchanged, and
-the empty state remains a content-sized pill. Compositor blur and edge appearance
-still require owner verification.
+Current visual trial: each source heading is attached to the newest card, sharing
+one continuous frame at the card's existing 75% opacity. Disclosure/name/count
+remain left and Quiet Clear right. The heading follows that card during a swipe;
+older cards retain their own frames when expanded. There is no column backdrop,
+extra top offset or added text shadow. Live cards and the flat-list opt-out are
+unchanged. This trial is not an addition to the design rules; native appearance
+still requires owner verification.
 
 The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed
