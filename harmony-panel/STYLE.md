@@ -935,8 +935,9 @@ Clear all is a content-sized, right-aligned floating Quiet command with unbooste
 target (not display-boosted), without a full-width stadium backing. Hover/press
 fills its whole pill inside the unchanged fine border. The confirmation and empty
 state use the card component with bell artwork. Confirmation uses compact Quiet
-Cancel and Direct Clear peers (32px targets, 28px pill paint, 13px text), with
-feedback contained inside their targets. The row follows the actual question/body
+Cancel and Direct Clear commands (32px targets, 28px pill paint, 13px text), each
+sized to its own label rather than equalized across tiers, with feedback contained
+inside its target. The row follows the actual question/body
 by 4·s, with 8·s below it, not a reserved empty consequence row. Confirmation keeps
 the old entries/footer input region and checks actual verb/trigger rectangles for
 clearance, shifting the row left before falling back below the old trigger.

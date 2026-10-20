@@ -264,7 +264,8 @@ Item {
             compare(confirm.font.pixelSize, 13);
             compare(cancel.height, 32);
             compare(confirm.height, 32);
-            compare(cancel.width, confirm.width);
+            compare(cancel.width, cancel.implicitWidth);
+            compare(confirm.width, confirm.implicitWidth);
             compare(cancel.background.height, 28);
             compare(confirm.background.height, 28);
             compare(cancel.background.radius, 14);
@@ -275,6 +276,10 @@ Item {
             const cancelBounds = cancel.background.mapToItem(confirmation, 0, 0);
             const confirmBounds = confirm.background.mapToItem(confirmation, 0, 0);
             verify(cancelBounds.x + cancel.background.width < confirmBounds.x);
+            content.cancelClear();
+            content.beginClear(content.groups[0].sourceKey);
+            compare(cancel.width, cancel.implicitWidth);
+            verify(cancel.width < confirm.width);
         }
         function test_source_disclosure_moves_cards_down_and_up_without_fading_and_reverses() {
             populateSources();

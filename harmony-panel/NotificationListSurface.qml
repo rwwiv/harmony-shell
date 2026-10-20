@@ -1011,7 +1011,6 @@ Scope {
                     text: qsTr("Cancel")
                     flat: true
                     tier: "quiet"
-                    width: Math.max(implicitWidth, confirm.implicitWidth)
                     leftPadding: Style.popupQuietFeedbackOutset
                     rightPadding: leftPadding
                     cornerScale: 1
@@ -1024,7 +1023,6 @@ Scope {
                     objectName: "notificationClearConfirm"
                     text: view.clearSourceKey ? qsTr("Clear source") : qsTr("Clear all")
                     tier: "direct"
-                    width: Math.max(implicitWidth, cancel.implicitWidth)
                     cornerScale: 1
                     label.wrapMode: Text.NoWrap
                     animationsEnabled: view.animationsEnabled
