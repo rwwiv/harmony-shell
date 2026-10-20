@@ -28,6 +28,18 @@ PanelWindow {
     property int generation: 0
     readonly property var menu: popupFrame.menu
     readonly property alias frame: popupFrame
+    readonly property string outsideSide: Placement.childSide(screen ? screen.width : 1000, parentPopup.margins.right, parentPopup.width, margins.left)
+    readonly property var outsideSurface: ({
+            window: root,
+            namespace: "harmony-panel-popover",
+            side: root.outsideSide,
+            items: [popupFrame, popupFrame.dropdownSurface, popupFrame.textMenuSurface, root.menu?.overflowSurface || null]
+        })
+    readonly property var outsideInnerLayers: popupFrame.outsideInnerLayers.map(layer => ({
+                surface: root.outsideSurface,
+                item: layer.item,
+                dismiss: layer.dismiss
+            }))
 
     signal dismissed
     signal openingFocusRequested(bool keyboard)

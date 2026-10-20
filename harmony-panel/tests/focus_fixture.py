@@ -5,7 +5,20 @@ from pathlib import Path
 PANEL = Path(__file__).parents[1]
 
 
+def install_outside_stub(root):
+    (root / "OutsidePressBroker.qml").write_text(
+        "import QtQuick\nQtObject { property bool enabled: false; property int opening: 0; "
+        "property var surfaces: []; property var innerLayers: []; property string role: ''; "
+        "property bool admitBars: true; property bool armed: false; "
+        "signal acknowledged; signal observedPress; signal dismissed; "
+        "onEnabledChanged: if (!enabled) armed = false; "
+        "onOpeningChanged: armed = false; onInnerLayersChanged: armed = false; "
+        "function acceptRegistration() { armed = enabled; acknowledged(); } }"
+    )
+
+
 def install_focus_handoff(root):
+    install_outside_stub(root)
     source = (PANEL / "NativeFocusHandoff.qml").read_text()
     source = source.replace("import Quickshell\n", "").replace("import Quickshell.Hyprland\n", "")
     source = source.replace("Scope {", "Item {").replace("HyprlandFocusGrab {", "FakeFocusGrab {")

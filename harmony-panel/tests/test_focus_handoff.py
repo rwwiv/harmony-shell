@@ -12,6 +12,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QJSEngine, QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtTest import QTest
+from focus_fixture import install_outside_stub
 
 PANEL = Path(__file__).parents[1]
 SHARED = PANEL.parent / "components"
@@ -23,6 +24,7 @@ class FocusHandoffTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory(prefix="focus-handoff-", dir="/tmp/opencode")
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
+        install_outside_stub(self.root)
         self.engine = QQmlEngine()
         self.components = []
         self.qml_errors = []
@@ -107,6 +109,106 @@ class FocusHandoffTests(unittest.TestCase):
         """)
         self.assertFalse(result.isError(), result.toString())
         self.assertTrue(result.toBool())
+
+    def test_outside_observer_dismisses_during_bootstrap_and_after_native_clear(self):
+        window = self.fixture('''
+            property int dismissals: 0
+            NativeFocusHandoff {
+                id: handoff; objectName: "handoff"; focusFollowsPointer: true
+                windows: [window]; targetWindow: window
+                outsideSurfaces: [{window: window, namespace: "harmony-test", items: []}]
+                onDismissed: { window.dismissals++; handoff.opened = false; }
+            }
+            function openKeyboard() { handoff.beginOpening(true, window); handoff.opened = true; }
+            function nativeClear() { handoff.nativeGrab.cleared(); }
+        ''')
+        handoff = window.findChild(QObject, "handoff")
+        observer = window.findChild(QObject, "outsidePressBroker")
+        window.openKeyboard()
+        self.assertFalse(handoff.property("active"))
+        QMetaObject.invokeMethod(observer, "acceptRegistration")
+        self.assertTrue(handoff.property("active"))
+        QMetaObject.invokeMethod(observer, "dismissed")
+        self.assertEqual(window.property("dismissals"), 1)
+        self.assertFalse(handoff.property("opened"))
+        window.openKeyboard()
+        QMetaObject.invokeMethod(observer, "acceptRegistration")
+        window.nativeClear()
+        self.assertFalse(handoff.property("active"))
+        self.assertTrue(handoff.property("opened"))
+        QMetaObject.invokeMethod(observer, "dismissed")
+        self.assertEqual(window.property("dismissals"), 2)
+        self.assertFalse(handoff.property("opened"))
+
+    def test_keyboard_bootstrap_grab_waits_for_outside_observer_registration(self):
+        window = self.fixture('''
+            property int dismissals: 0
+            NativeFocusHandoff {
+                id: handoff; objectName: "handoff"; focusFollowsPointer: true
+                windows: [window]; targetWindow: window
+                outsideSurfaces: [{window: window, namespace: "harmony-test", items: []}]
+                onDismissed: { window.dismissals++; handoff.opened = false; }
+            }
+            function openKeyboard() { handoff.beginOpening(true, window); handoff.opened = true; }
+            function mappingCallback() { handoff.requestFocus(window, false); }
+            function nativeClear() { handoff.nativeGrab.cleared(); }
+        ''')
+        handoff = window.findChild(QObject, "handoff")
+        observer = window.findChild(QObject, "outsidePressBroker")
+        window.openKeyboard()
+        self.assertFalse(handoff.property("active"))
+        # Even an early frame callback cannot intercept input before the ack.
+        window.mappingCallback()
+        self.assertFalse(handoff.property("active"))
+        QMetaObject.invokeMethod(observer, "acceptRegistration")
+        self.assertTrue(handoff.property("active"))
+        window.nativeClear()
+        QMetaObject.invokeMethod(observer, "observedPress")
+        QMetaObject.invokeMethod(observer, "dismissed")
+        self.assertEqual(window.property("dismissals"), 1)
+        self.assertFalse(handoff.property("opened"))
+
+    def test_bootstrap_outside_press_cannot_cascade_after_a_menu_closes(self):
+        window = self.fixture('''
+            property int dismissals: 0
+            property int innerDismissals: 0
+            NativeFocusHandoff {
+                id: handoff; objectName: "handoff"; focusFollowsPointer: true
+                windows: [window]; targetWindow: window
+                outsideSurfaces: [{window: window, namespace: "harmony-test", items: []}]
+                onDismissed: { window.dismissals++; handoff.opened = false; }
+            }
+            function openKeyboard() { handoff.beginOpening(true, window); handoff.opened = true; }
+            function menu() { handoff.outsideInnerLayers = [{dismiss: () => qtClosedMenu()}]; }
+            function qtClosedMenu() { window.innerDismissals++; handoff.outsideInnerLayers = []; }
+            function nativeClear() { handoff.nativeGrab.cleared(); }
+        ''')
+        observer = window.findChild(QObject, "outsidePressBroker")
+        handoff = window.findChild(QObject, "handoff")
+        for index, order in enumerate(("native-first", "qt-first", "observer-first", "escape-before-ack")):
+            with self.subTest(order=order):
+                window.openKeyboard()
+                window.menu()
+                if order != "escape-before-ack":
+                    QMetaObject.invokeMethod(observer, "acceptRegistration")
+                    self.assertTrue(handoff.property("active"))
+                if order == "native-first":
+                    window.nativeClear()
+                elif order == "observer-first":
+                    QMetaObject.invokeMethod(observer, "observedPress")
+                window.qtClosedMenu()
+                self.assertFalse(handoff.property("active"))
+                if order == "escape-before-ack":
+                    QMetaObject.invokeMethod(observer, "acceptRegistration")
+                window.nativeClear()
+                self.assertEqual(window.property("dismissals"), index)
+                # A subsequent, separately observed outside press still closes
+                # the parent. Menu credit must not persist across presses.
+                QMetaObject.invokeMethod(observer, "acceptRegistration")
+                QMetaObject.invokeMethod(observer, "observedPress")
+                QMetaObject.invokeMethod(observer, "dismissed")
+                self.assertEqual(window.property("dismissals"), index + 1)
+        self.assertEqual(window.property("innerDismissals"), 4)
 
     def test_outside_window_motion_yields_without_closing_and_can_rearm(self):
         window = self.fixture("""

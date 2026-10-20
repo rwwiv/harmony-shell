@@ -156,6 +156,14 @@ Scope {
         id: popupGrab
         focusFollowsPointer: root.focusFollowsPointer
         windows: [sharedPopup, connectivityPopup].concat(root.coordinator.bars)
+        outsideSurfaces: [sharedPopup.outsideSurface].concat(connectivityPopup.opened ? [connectivityPopup.outsideSurface] : [])
+        outsideInnerLayers: connectivityPopup.opened ? connectivityPopup.outsideInnerLayers.concat(sharedPopup.outsideInnerLayers, [
+            {
+                surface: connectivityPopup.outsideSurface,
+                item: connectivityPopup.frame,
+                dismiss: () => connectivityPopup.close(false)
+            }
+        ]) : sharedPopup.outsideInnerLayers
         opened: root.ownsPopup && sharedPopup.opened
         ready: opened && (!root.focusFollowsPointer || sharedPopup.mappedFrameSubmitted)
         onDismissed: {

@@ -28,6 +28,24 @@ PopupSurface {
     }
     readonly property Item dropdownSurface: menu && "dropdownSurface" in menu ? menu.dropdownSurface : null
     readonly property Item textMenuSurface: textMenu.surface
+    // Explicit item-popup ownership for native outside-press adapters. Do not
+    // synthesize Escape: menu handlers can also navigate or cancel a task.
+    readonly property var outsideInnerLayers: textMenuSurface ? [
+        {
+            item: textMenuSurface,
+            dismiss: () => root.closeTextContextMenu()
+        }
+    ] : menu && "overflowSurface" in menu && menu.overflowSurface ? [
+        {
+            item: menu.overflowSurface,
+            dismiss: () => menu.closeDropdown()
+        }
+    ] : dropdownSurface ? [
+        {
+            item: dropdownSurface,
+            dismiss: () => menu.closeDropdown()
+        }
+    ] : []
     readonly property Item loadedContent: content.item as Item
     readonly property var menu: content.item
     readonly property real feedbackGutter: menu && "frameFeedbackGutter" in menu ? Math.min(Style.popupQuietFeedbackOutset, Math.max(0, contentPadding - Style.popupFeedbackClearance)) : 0

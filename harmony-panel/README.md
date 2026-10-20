@@ -920,7 +920,8 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
   static dots in the caret slot after 200ms. Shared selector keys do not wrap;
   Space chooses on release, and Home/End reach the ends.
 - Escape closes an open dropdown first, then the main popover. Clicking outside
-  the dropdown closes it; outside the main popup dismisses the main popup. Slider keyboard controls and
+  an owned dropdown closes that layer only; at the root, outside the main popup
+  dismisses the main popup. Slider keyboard controls and
   Tab navigation use standard Qt controls.
 - Mute is the native no-confirmation case, like Battery's power mode and Keep
   awake. Each press writes the inverse of the API value once; popup and bar
@@ -1063,11 +1064,46 @@ rolling back to a settings parser that predates it.
 focus grabs and outside-click dismissal). With `true`, real pointer movement
 transfers keyboard focus between panel controls without activating them. Keyboard
 openings hold initial focus until pointer movement yields ownership to the
-compositor; leaving keeps the open UI visible. Presses/drags and owned dropdowns
+compositor; leaving keeps the open UI visible. Actual outside presses dismiss
+through the shared compositor observer described below. Presses/drags and owned dropdowns
 suspend retargeting. The separate search-modal launcher is unchanged. This is
 opt-in pending owner verification of native handoff/reentry; offscreen fixtures
 do not prove compositor behavior. Remove the key before rolling back to an older
 settings parser.
+
+### Outside presses with pointer-following focus
+
+Hyprland 0.56.2's Lua config must load the staged helper once, after its ordinary
+bindings (replace the path if this configuration is installed elsewhere):
+
+```lua
+dofile(os.getenv("HOME") .. "/.config/quickshell/harmony-panel/hyprland/outside_press.lua")
+```
+
+After installing the helper and QML, the owner reloads Hyprland with
+`hyprctl reload` and checks `hyprctl configerrors`. Nothing loads the helper or
+reloads the compositor automatically. Without it, an open pointer-following
+surface logs a missing registration acknowledgment; it does not silently switch
+back to a permanent native grab.
+
+The helper observes ordinary left/right/middle presses non-consumingly, without
+subprocesses, wheel/release bindings, input replay or overriding inhibitors and
+modifier-assisted window movement. Each popup group registers its actual input
+rectangles and nested menu, not its native host's often full-screen bounds.
+Compositor acknowledgments fence openings and module switches; layout revisions
+reject presses for retired menus and windows. A press outside an owned menu
+closes that menu only, with its existing focus return. Bars retain their explicit
+same-button close/module-switch behavior. Ordinary panel popups cover history
+without dismissing it, including while cross-process shell context is in flight.
+Unknown native identity keeps a surface open rather than guessing.
+
+Keyboard openings wait for the current observer acknowledgment before acquiring
+the initial native grab. A menu/layout revision releases that grab while its
+observer registration is unarmed. Once armed, an outside bootstrap press dismisses,
+but can be dismissal-only like legacy behavior; no click is replayed. After pointer
+handoff the observer does not grab or intercept input. Native delivery, focus
+reentry, screen transforms and stacking still require owner verification; offline
+tests prove classification and ordering, not physical click-through.
 
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
 seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings

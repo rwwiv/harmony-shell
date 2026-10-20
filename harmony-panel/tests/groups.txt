@@ -78,6 +78,7 @@ harmony-panel/tests/test_notification_session.py
 harmony-panel/tests/test_notification_service.py
 
 [session]
+harmony-panel/tests/test_outside_press.py
 harmony-panel/tests/test_focus_handoff.py
 harmony-panel/tests/tst_Session*.qml
 harmony-panel/tests/test_session_*.py

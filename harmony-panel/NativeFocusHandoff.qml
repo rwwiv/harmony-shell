@@ -15,12 +15,21 @@ Scope {
     property var requestedWindow: null
     property var state: Policy.begin(false)
     property var pressedWindows: []
+    property var outsideSurfaces: []
+    property var outsideInnerLayers: []
+    property string outsideRole: "panel"
+    property bool outsideAdmitBars: true
+    property int openingRevision: 0
+    // Never intercept a bootstrap press before the compositor observer can
+    // classify it. Layout/menu revisions temporarily release that grab too.
+    readonly property bool outsideReady: !focusFollowsPointer || !outsideSurfaces.length || outsideObserver.armed
     readonly property bool bootstrap: focusFollowsPointer && opened && state.bootstrap
     readonly property bool active: grab.active
     readonly property alias nativeGrab: grab
     signal dismissed
 
     function beginOpening(keyboard, target = null) {
+        openingRevision++;
         state = Policy.begin(keyboard);
         pressedWindows = [];
         requestedWindow = target;
@@ -32,7 +41,7 @@ Scope {
         else if (target)
             requestedWindow = target;
         const window = requestedWindow || targetWindow;
-        if (!opened || !ready || !window || focusFollowsPointer && !state.bootstrap)
+        if (!opened || !ready || !outsideReady || !window || focusFollowsPointer && !state.bootstrap)
             return;
         // Both commits are synchronous: choose keyboard focus, then admit all
         // pointer targets without changing it. Never defer half a transaction.
@@ -40,7 +49,7 @@ Scope {
         // A first-frame callback can precede the active binding's update.
         // Evaluate it synchronously while only the requested target is admitted,
         // and retain the binding so movement/close still releases ownership.
-        grab.active = Qt.binding(() => root.opened && root.ready && (!root.focusFollowsPointer || root.state.bootstrap));
+        grab.active = Qt.binding(() => root.opened && root.ready && root.outsideReady && (!root.focusFollowsPointer || root.state.bootstrap));
         grab.windows = Qt.binding(() => root.windows);
     }
 
@@ -70,7 +79,7 @@ Scope {
     HyprlandFocusGrab {
         id: grab
         windows: root.windows
-        active: root.opened && root.ready && (!root.focusFollowsPointer || root.state.bootstrap)
+        active: root.opened && root.ready && root.outsideReady && (!root.focusFollowsPointer || root.state.bootstrap)
         onCleared: {
             if (root.focusFollowsPointer) {
                 root.state = Policy.begin(false);
@@ -79,6 +88,24 @@ Scope {
                 root.dismissed();
             }
         }
+    }
+    OutsidePressBroker {
+        id: outsideObserver
+        objectName: "outsidePressBroker"
+        enabled: root.focusFollowsPointer && root.opened && root.ready && root.outsideSurfaces.length > 0
+        opening: root.openingRevision
+        surfaces: root.outsideSurfaces
+        innerLayers: root.outsideInnerLayers
+        role: root.outsideRole
+        admitBars: root.outsideAdmitBars
+        onAcknowledged: root.requestFocus(root.requestedWindow || root.targetWindow, false)
+        onObservedPress: {
+            // Release before dismissing a menu. A delayed native clear for this
+            // same press must not subsequently dismiss its parent as well.
+            root.state = Policy.begin(false);
+            root.pressedWindows = [];
+        }
+        onDismissed: root.dismissed()
     }
     Instantiator {
         model: root.bootstrap ? root.windows : []

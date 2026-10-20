@@ -5,6 +5,7 @@ inside the copied module, but never use an absolute ``file:`` import to reach
 the checkout.
 """
 
+import errno
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,7 @@ class RootEntrypointFixture(unittest.TestCase):
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="root-entrypoints-", dir="/tmp/opencode")
-        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(self.cleanup_directory)
         self.root = Path(self.temp.name)
         self.config = self.root / "config"
         self.runtime = self.root / "runtime"
@@ -51,6 +52,19 @@ class RootEntrypointFixture(unittest.TestCase):
         self.env["DBUS_SESSION_BUS_ADDRESS"] = bus.stdout.readline().strip()
         self.assertTrue(self.env["DBUS_SESSION_BUS_ADDRESS"].startswith("unix:path=" + str(self.root)))
         self.stage()
+
+    def cleanup_directory(self):
+        # The fake pw-metadata can finish its final append just after its owning
+        # QS process exits. Retry only that ENOTEMPTY teardown race, boundedly;
+        # children have already been stopped by the later-registered cleanup.
+        for attempt in range(20):
+            try:
+                self.temp.cleanup()
+                return
+            except OSError as error:
+                if error.errno != errno.ENOTEMPTY or attempt == 19:
+                    raise
+                time.sleep(.01)
 
     def cleanup(self):
         for process in reversed(self.children):
@@ -154,6 +168,33 @@ Scope {
 
 
 class RootEntrypointTests(RootEntrypointFixture):
+    def test_notifications_entrypoint_compiles_shared_outside_broker_in_private_root(self):
+        (self.panel / "NotificationDesktop.qml").write_text('''import QtQuick
+import Quickshell
+import Quickshell.Io
+Scope {
+    required property var services
+    required property var context
+    readonly property var notificationList: null
+    OutsidePressBroker { id: broker }
+    property Component focusComponent: Component { NativeFocusHandoff {} }
+    IpcHandler {
+        target: "outside-broker"
+        function snapshot(): string {
+            return JSON.stringify({armed: broker.armed, registered: broker.registered,
+                surfaces: JSON.parse(broker.layout).surfaces.length});
+        }
+    }
+}
+''')
+        process, log = self.launch("notifications.qml", "outside-broker")
+        try:
+            snapshot = json.loads(self.wait_ipc(process, "outside-broker", "snapshot", lambda value: value.startswith("{")))
+        except AssertionError:
+            self.fail(log.read_text())
+        self.assertEqual(snapshot, {"armed": False, "registered": False, "surfaces": 0})
+        self.assert_private_imports(log)
+
     def test_notifications_entrypoint_compiles_real_source_group_in_private_root(self):
         history_path = self.panel / "NotificationListSurface.qml"
         history = history_path.read_text()

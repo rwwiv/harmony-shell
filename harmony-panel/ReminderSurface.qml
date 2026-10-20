@@ -146,6 +146,20 @@ Scope {
         focusFollowsPointer: root.focusFollowsPointer
         targetWindow: root.window
         windows: root.window ? [root.window] : []
+        outsideRole: "decision"
+        outsideAdmitBars: false
+        outsideSurfaces: root.window ? [
+            {
+                window: root.window,
+                namespace: root.window.surfaceNamespace,
+                items: [frame, frame.menu.dropdownSurface, frame.menu.overflowSurface]
+            }
+        ] : []
+        outsideInnerLayers: frame.outsideInnerLayers.map(layer => ({
+                    surface: focusHandoff.outsideSurfaces[0],
+                    item: layer.item,
+                    dismiss: layer.dismiss
+                }))
         opened: root.shown
         ready: root.window !== null && root.window.visible && (!root.focusFollowsPointer || root.mappedFrameSubmitted)
         onDismissed: root.close()

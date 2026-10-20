@@ -1411,8 +1411,9 @@ invent guarantees the API does not give.
 
 - *Rule:* events and processes are passive: an empty input region, no keyboard
   focus, no grab, Ignore exclusion, never revealing or restacking the bar. A
-  decision takes OnDemand focus after its first mapped frame and a grab that
-  dismisses on an outside press, with an input region covering its painted
+  decision takes OnDemand focus after its first mapped frame and dismisses on an
+  outside press (a native grab in legacy mode, non-consuming compositor observation
+  with pointer-following focus), with an input region covering its painted
   parts and the gaps between them. News takes pointer input on its drawn cards
   only, never keyboard focus or a grab, and every action it offers is a Harmony
   IPC call. A member never changes class while mapped.
@@ -1551,7 +1552,7 @@ invent guarantees the API does not give.
 - *Rule:* when you summon a view that lists what members showed or show, it is a
   summoned surface: it takes the decision input contract, sits in its members'
   place and extends from there, lives until you close it, run a default action,
-  press outside (legacy focus mode) or open Session, Reminder or Capture. Panel
+  press outside or open Session, Reminder or Capture. Panel
   popups cover the list without closing it or resetting its scroll/focus state.
   It draws each item with the
   members' own component and material, adds no overall title or header, and groups

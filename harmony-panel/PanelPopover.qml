@@ -48,6 +48,17 @@ PanelWindow {
     readonly property Item loadedContent: frame.loadedContent
     // Different menu components provide an optional reset() hook.
     readonly property var menu: frame.menu
+    readonly property var outsideSurface: ({
+            window: root,
+            namespace: "harmony-panel-popover",
+            side: root.childPopup?.visible ? (root.childPopup.outsideSide === "left" ? "right" : "left") : "only",
+            items: [frame, frame.dropdownSurface, frame.textMenuSurface, root.menu?.overflowSurface || null]
+        })
+    readonly property var outsideInnerLayers: frame.outsideInnerLayers.map(layer => ({
+                surface: root.outsideSurface,
+                item: layer.item,
+                dismiss: layer.dismiss
+            }))
 
     signal dismissed
     signal openingFocusRequested(bool keyboard)

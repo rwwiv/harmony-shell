@@ -52,6 +52,11 @@ rule 7 and M11).
 
 ## API
 
+`PanelPopupFrame.outsideInnerLayers` exposes an open text menu, overflow or
+selector as `{item, dismiss}` records, innermost first. Native hosts pair those
+with their own window/region adapter. Dismissal uses the menu's existing close
+and focus-return path, not a synthesized Escape or a parent-surface close.
+
 `PanelStyle.js` exposes text jobs: `identitySize` 18, `contentSize` 15,
 `quietSize` 13 and `groupHeadingSize` 13. `groupHeadingWeight` is 600;
 `contentWeight` and `quietWeight` are 400 (Qt 6 numeric weights). Identity,

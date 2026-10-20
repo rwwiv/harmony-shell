@@ -49,3 +49,9 @@ function childLeft(screenWidth, rootLeft, rootWidth, childWidth, gap = 12) {
     const desired = fits(preferred) ? preferred : fits(alternate) ? alternate : preferred;
     return Math.max(0, Math.min(Math.max(0, screenWidth - childWidth), desired));
 }
+
+// Share the actual child placement with native-layer disambiguation. A root
+// near the left edge can put its child on the right, despite the helper's name.
+function childSide(screenWidth, rootRight, rootWidth, childLeft) {
+    return childLeft < screenWidth - rootRight - rootWidth ? "left" : "right";
+}

@@ -235,6 +235,15 @@ Scope {
         focusFollowsPointer: root.focusFollowsPointer
         targetWindow: window
         windows: [window]
+        outsideRole: "decision"
+        outsideAdmitBars: false
+        outsideSurfaces: [
+            {
+                window: window,
+                namespace: "harmony-capture",
+                items: [view]
+            }
+        ]
         opened: root.shown
         ready: window.visible && (!root.focusFollowsPointer || root.mappedFrameSubmitted)
         onDismissed: {

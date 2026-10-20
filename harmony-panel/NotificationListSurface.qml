@@ -152,6 +152,21 @@ Scope {
             opened: host.visible && content.shown && !root.popupOwnsFocus
             ready: host.visible && content.mapped && !root.popupOwnsFocus
             focusFollowsPointer: content.focusFollowsPointer
+            outsideRole: "history"
+            outsideSurfaces: [
+                {
+                    window: host,
+                    namespace: "harmony-notification-list",
+                    items: [content.inputRegion, content.menuSurface]
+                }
+            ]
+            outsideInnerLayers: content.menuSurface ? [
+                {
+                    surface: historyFocus.outsideSurfaces[0],
+                    item: content.menuSurface,
+                    dismiss: () => content.slots.find(slot => slot.card?.menuOpen)?.card.closeDropdown()
+                }
+            ] : []
             onDismissed: if (!root.popupOwnsFocus)
                 root.close()
         }
