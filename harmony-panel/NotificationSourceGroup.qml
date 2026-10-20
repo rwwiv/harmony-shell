@@ -68,10 +68,10 @@ Item {
         PopupDetailCommand {
             id: toggle
             objectName: "notificationSourceToggle"
-            x: 12 * root.sizeBoost
+            x: 12 * root.sizeBoost - Style.spaceRelated
             width: Math.min(implicitWidth, Math.max(0, clear.x - x - 8 * root.sizeBoost))
             text: root.sourceName + "  " + root.slots.length
-            leftPadding: 18
+            leftPadding: 18 + Style.spaceRelated
             rightPadding: Style.popupQuietFeedbackOutset
             horizontalAlignment: Text.AlignLeft
             flat: true
@@ -87,7 +87,8 @@ Item {
             onActiveFocusChanged: if (activeFocus)
                 root.focused()
             Shape {
-                x: 0
+                objectName: "notificationSourceChevron"
+                x: Style.spaceRelated
                 y: (toggle.height - height) / 2
                 width: 12
                 height: 12

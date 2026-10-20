@@ -192,6 +192,11 @@ Item {
             const toggle = group.toggleControl;
             verify(toggle.width < group.width / 2);
             compare(toggle.width, toggle.implicitWidth);
+            const chevron = findChild(toggle, "notificationSourceChevron");
+            verify(chevron);
+            compare(chevron.x, 8);
+            compare(toggle.x + chevron.x, 12 * content.s);
+            compare(toggle.x + toggle.leftPadding, 12 * content.s + 18);
             verify(toggle.background.x >= 0);
             verify(toggle.background.width <= toggle.width);
             compare(group.stackDepth, 20 * content.s);
