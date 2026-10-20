@@ -48,6 +48,7 @@ Window {
         id: content
         x: 100; y: 40; height: 320
         animationsEnabled: false
+        groupSources: false
         surfaceActive: true
         controller: fixtureController
     }
@@ -60,13 +61,18 @@ Window {
     readonly property int wheelDuration: content.scroll.wheelAnimation.duration
     readonly property bool momentum: content.scroll.momentumActive
     property real startOffset: 0
-    readonly property var wheelCard: content.slots.find(slot => slot.y >= content.listView.contentY)?.card || null
+    readonly property var wheelCard: content.visibleSlots().find(slot => slot.y >= content.listView.contentY)?.card || null
+    readonly property point sourcePoint: content.groups.length ? content.groups[0].toggleControl.mapToItem(window.contentItem, 20, 12) : Qt.point(0, 0)
     readonly property point headerPoint: wheelCard ? wheelCard.mapToItem(window.contentItem, 80, 20) : Qt.point(0, 0)
     readonly property point bodyPoint: wheelCard ? wheelCard.bodyViewport.mapToItem(window.contentItem, 15, 10) : Qt.point(0, 0)
     readonly property point caretPoint: wheelCard ? wheelCard.expandControl.mapToItem(window.contentItem, 12, 12) : Qt.point(0, 0)
     readonly property point gapPoint: wheelCard ? wheelCard.mapToItem(window.contentItem, 80, wheelCard.height + 4) : Qt.point(0, 0)
     function reset() { content.scroll.stop(); content.listView.contentY = startOffset; }
     function expandFirst() { content.slots[0].card.bodyExpanded = true; }
+    function enableGroups() {
+        fixtureController.entries = fixtureController.entries.map((entry, index) => Object.assign({}, entry, {appName: "Source " + Math.floor(index / 3)}));
+        content.groupSources = true;
+    }
     Component.onCompleted: {
         const entries = [];
         for (let key = 30; key > 0; --key)
@@ -118,6 +124,20 @@ Window {
                 self.assertEqual(self.window.property("wheelDuration"), 220)
                 QTest.qWait(320)
                 self.assertEqual(self.window.property("offset"), 240)
+
+    def test_grouped_history_wheel_scrolls_over_source_header_cards_and_stack_gap(self):
+        QMetaObject.invokeMethod(self.window, "enableGroups")
+        QTest.qWait(30)
+        for name in ("sourcePoint", "headerPoint", "bodyPoint", "gapPoint"):
+            with self.subTest(region=name):
+                QMetaObject.invokeMethod(self.window, "reset")
+                self.wheel(self.window.property(name), QPoint(0, -15), QPoint(0, -120),
+                           Qt.ScrollPhase.NoScrollPhase, self.touchpad)
+                self.assertEqual(self.window.property("targetOffset"), 240)
+                self.assertTrue(self.window.property("wheelAnimating"))
+                QTest.qWait(260)
+                self.assertEqual(self.window.property("offset"), 240)
+                self.assertFalse(self.window.property("momentum"))
 
     def test_touchpad_scrolls_over_header_body_caret_and_gap(self):
         for name in ("headerPoint", "bodyPoint", "caretPoint", "gapPoint"):

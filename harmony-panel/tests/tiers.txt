@@ -22,6 +22,7 @@
 harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; other tests total 1 ms
 harmony-panel/tests/test_notification_geometry.py    # 210 ms, offline production admission bindings
 harmony-panel/tests/test_notification_scroll.py
+    test_notification_scroll.NotificationScrollTests.test_grouped_history_wheel_scrolls_over_source_header_cards_and_stack_gap    # 1267 ms
     test_notification_scroll.NotificationScrollTests.test_captured_pixel_backed_notch_is_smooth_and_has_no_release_tail    # 1547 ms
     test_notification_scroll.NotificationScrollTests.test_captured_rapid_notches_accumulate_without_fling    # 1710 ms
     test_notification_scroll.NotificationScrollTests.test_mouse_wheel_scrolls_over_header_body_caret_and_gap    # 1167 ms
@@ -41,6 +42,8 @@ harmony-panel/tests/tst_NotificationStack.qml
     NotificationStack::test_caret_expands_and_collapses_frozen_incumbent_without_admitting_arrivals    # 215 ms
     NotificationStack::test_burst_joins_single_entrance_and_optout_clears_exit_pixels    # 209 ms
 harmony-panel/tests/tst_NotificationList.qml
+    NotificationList::test_source_disclosure_moves_cards_down_and_up_without_fading_and_reverses    # 594 ms
+    NotificationList::test_source_disclosure_queues_arrivals_and_keyboard_skips_collapsed_cards    # 204 ms
     NotificationList::test_animated_caret_tracks_history_viewport_footer_and_holds_arrivals_after_pointer_leave    # 527 ms
     NotificationList::test_history_animated_caret_reversal_keeps_current_height_and_footer    # 249 ms
     NotificationList::test_history_disclosure_optout_snaps_without_stale_layout    # 368 ms

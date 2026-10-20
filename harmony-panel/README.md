@@ -1000,6 +1000,7 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
     "trayGlyph": "layers",
     "trayBacking": "tile",
     "notificationDismissAnimation": "slide",
+    "notificationGrouping": true,
     "popup": {
       "text": {"foreground": "#D1D4D1", "secondary": "#B0B4AE"},
       "accent": {"enabled": true, "color": "#B77E64", "foreground": "#1C1917"}
@@ -1045,6 +1046,11 @@ finish after a swipe. A valid save changes subsequent exits without a restart;
 an exit already running keeps its selected mode. Unknown values reject the
 whole document. Add this key only after loading this version, and remove it
 before rolling back to an older parser. Leaving it out selects slide.
+
+`appearance.notificationGrouping` accepts a boolean, default `true`. Set it to
+`false` to restore the flat history list without changing live popups or expiry
+retention. A valid save switches the open list in place; remove this key before
+rolling back to a settings parser that predates it.
 
 `interaction.focusFollowsPointer` accepts a boolean, default `false` (legacy
 focus grabs and outside-click dismissal). With `true`, real pointer movement
@@ -1847,6 +1853,17 @@ native focus grab to the popup, avoiding competing grabs. It still excludes
 Session, Reminder and Capture. Opening pauses every live
 hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.
+
+History groups notifications by desktop-entry identity, falling back to application
+name. Sources sort by their newest entry; each source starts collapsed, showing its
+newest card, count and stacked outlines. The source disclosure drops older cards
+down from beneath the newest card and brings them back up on collapse over 180ms
+InOutCubic, without fading. Reversals are continuous; animation opt-out snaps.
+Each source's Clear confirms and dismisses only that source, including its live
+notifications. Expired notifications remain in history. Set
+`appearance.notificationGrouping` to `false` to restore the flat list; live popups
+are unchanged. Left/Right collapse/expand the focused source; Tab reaches its
+disclosure and Clear commands.
 
 The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed

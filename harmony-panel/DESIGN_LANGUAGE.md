@@ -1554,14 +1554,21 @@ invent guarantees the API does not give.
   press outside (legacy focus mode) or open Session, Reminder or Capture. Panel
   popups cover the list without closing it or resetting its scroll/focus state.
   It draws each item with the
-  members' own component and material, adds no title or header, and adds only
-  received times, the red missed mark and one content-sized, right-aligned
+  members' own component and material, adds no overall title or header, and groups
+  notifications by source under compact disclosure/count headings with a scoped
+  Clear command. Sources sort by their newest entry, newest first within each.
+  Collapsed sources show the newest card above a stacked outline. Expanding drops
+  older cards down from beneath it; collapsing brings them back underneath, at
+  full opacity, over `m.disclosure`. Reversals retain their current positions;
+  animation opt-out snaps. The list also adds received times, the red missed mark
+  and one content-sized, right-aligned
   floating Clear all command below the entries, without a full-width backing.
   Its members yield to
   it on every screen, and it takes their arrivals.
 - *Owner:* the card component owns anatomy, material and per-card gestures; the
-  list owns order, focus, scrolling, the time lane, read-only entries, the
-  footer and Clear all; the server owns liveness and expiry.
+  list owns grouping, source disclosure, scoped clear confirmation, order, focus,
+  scrolling, the time lane, read-only entries, the footer and Clear all; the server
+  owns liveness and expiry. Timeout retention is unchanged by grouping.
 - *Example:* the notification list, opened by the bell or
   `notifications history`.
 - *Counterexample:* `notifications restore` brings back one read-only card that

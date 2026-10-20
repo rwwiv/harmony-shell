@@ -48,6 +48,24 @@ TestCase {
         compare(Rules.replacementKey(value), Rules.replacementKey(Object.assign({}, value, {hints: {"x-canonical-private-synchronous": "tag"}})));
         compare(Rules.replacementKey({appName: "app"}), "");
     }
+    function test_source_groups_use_desktop_identity_then_app_name_without_mutation() {
+        const entries = [
+            {key: 1, received: 1, appName: "Mail", desktopEntry: "org.mail.desktop"},
+            {key: 2, received: 4, appName: "Other", desktopEntry: "org.other"},
+            {key: 3, received: 3, appName: "Renamed Mail", desktopEntry: "org.mail"},
+            {key: 4, received: 2, appName: "Mail"},
+            {key: 5, received: 5}
+        ];
+        const before = JSON.stringify(entries);
+        const groups = Rules.sourceGroups(entries);
+        compare(groups.map(group => group.key), ["app:", "desktop:org.other", "desktop:org.mail", "app:Mail"]);
+        compare(groups[0].name, "Notifications");
+        compare(groups[2].name, "Renamed Mail");
+        compare(groups[2].entries.map(entry => entry.key), [3, 1]);
+        compare(JSON.stringify(entries), before);
+        compare(Rules.sourceKey({appName: "org.mail"}), "app:org.mail");
+        compare(Rules.sourceKey({desktopEntry: " org.mail.desktop "}), "desktop:org.mail");
+    }
     function test_overflow_never_closes_and_preserves_critical() {
         const entries = [0, 1, 2, 3, 4, 5].map(key => ({key: key, urgency: key === 5 ? 2 : 1}));
         compare(Rules.overflow(entries, 5).map(value => value.key), [0, 1, 2, 3, 5]);
