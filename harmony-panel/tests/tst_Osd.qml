@@ -661,7 +661,8 @@ TestCase {
         // Workspace state is compositor-owned, unlike client-requested fullscreen.
         compare(Placement.fullscreen("A", [monitor], [active], active), false);
         active.workspace = {
-            id: -99
+            id: -99,
+            name: "special:scratchpad"
         };
         compare(Placement.fullscreen("A", [monitor], [active], active), true);
         active.wayland.fullscreen = false;

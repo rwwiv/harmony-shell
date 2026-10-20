@@ -557,6 +557,8 @@ The bar uses Top normally and Bottom while its screen has fullscreen content
 (or fullscreen placement is not yet known), with a fixed 38px native surface,
 input region, and primary reservation. This keeps remapped bars under existing
 fullscreen windows on Hyprland 0.56.2. One independent Overlay hosts all feedback per screen.
+The active-window fallback ignores other ordinary workspaces during workspace
+switches; only the current workspace or an active special workspace can use it.
 Feedback is horizontally centered, with its center at 80% of the screen's logical
 height in every bar/fullscreen mode. `OsdPlacement.js` owns the `centerY = 0.8`
 token; placement clamps to an 8px edge inset, reduced when the screen is too small.

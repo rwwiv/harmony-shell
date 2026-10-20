@@ -28,6 +28,11 @@ function fullscreen(screenName, monitors, toplevels, active) {
     if (!monitor || !monitor.activeWorkspace)
         return true;
     var workspace = monitor.activeWorkspace;
+    // activewindowv2 can lag workspacev2 (or retain the previous window on an
+    // empty workspace). A different ordinary workspace is not visible here.
+    var activeOnWorkspace = active && active.monitor === monitor
+        && (active.workspace === workspace
+            || active.workspace?.name?.startsWith("special:"));
     if (typeof workspace.hasFullscreen === "boolean") {
         // Native workspace objects can exist before their initial IPC readback.
         // Unknown placement uses standalone OSD, never delays bar mapping.
@@ -35,12 +40,12 @@ function fullscreen(screenName, monitors, toplevels, active) {
             return true;
         if (workspace.hasFullscreen)
             return true;
-        if (!active || active.monitor !== monitor || active.workspace === workspace)
+        if (!activeOnWorkspace || active.workspace === workspace)
             return false;
     }
     // The active window also covers an active special workspace. Other screens
     // use their own native workspace/window state, not the focused screen's state.
-    if (active && active.monitor === monitor)
+    if (activeOnWorkspace)
         return !active.wayland || active.wayland.fullscreen;
     return toplevels.some(window => window.monitor === monitor
         && window.workspace === monitor.activeWorkspace

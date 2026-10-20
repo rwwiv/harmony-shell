@@ -2135,6 +2135,9 @@ Bars map immediately according to bar IPC visibility. The bar chooses Top outsid
 fullscreen and Bottom for fullscreen or unknown state, via `OsdPlacement.fullscreen`.
 Primary bars reserve 38px even under fullscreen; explicit hiding unmaps the host
 and releases its reservation. No fullscreen helper or startup probe gates mapping.
+Workspace switches ignore an active toplevel retained from another ordinary
+workspace, so an empty or windowed destination restores Top before focus catches
+up. An active special workspace still participates in fullscreen placement.
 All OSD feedback uses one independent Overlay without promoting the bar; Hyprland
 retains its exit image after immediate unmapping. OSD placement stays centered at
 80% of screen height in normal, fullscreen, unknown and hidden-bar states.
