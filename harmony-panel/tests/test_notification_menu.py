@@ -48,7 +48,8 @@ exec "$@"
         self.executable("quickshell", 'printf "%s\\n" "$ACK"\nexit "$STATUS"\n')
         for name in ("makoctl", "qs", "systemctl", "hyprctl", "notify-send", "notification-send",
                      "walker", "launch-walker", "harmony-walker", "pgrep", "python3",
-                     "dnd-toggle", "toggle-notification-silencing", "dnd-metadata", "wpctl"):
+                      "dnd-toggle", "toggle-notification-silencing", "dnd-metadata", "wpctl",
+                      "pw-metadata", "pkill"):
             self.executable(name, "exit 99\n")
 
     def executable(self, name, body):
@@ -95,6 +96,33 @@ exec "$@"
                 command = self.native_command(target, verb)
                 command[3] = str(self.config.parent / "notifications.qml")
                 self.assert_route(command)
+
+    def test_dnd_toggle_and_toggle_notification_silencing_make_one_service_call(self):
+        self.service_marker.touch()
+        (self.bin / "bash").symlink_to("/bin/bash")
+        (self.bin / "harmony-menu").symlink_to(MENU)
+        command = self.native_command("dnd", "toggle")
+        command[3] = str(self.config.parent / "notifications.qml")
+        for name in ("dnd-toggle", "toggle-notification-silencing"):
+            for status, expected in (("0", 0), ("17", 2)):
+                with self.subTest(script=name, status=status):
+                    self.log.unlink(missing_ok=True)
+                    (self.root / "extension-calls").unlink(missing_ok=True)
+                    result = subprocess.run(
+                        [str(MENU.parent / name)], env=self.env | {"STATUS": status},
+                        capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    self.assert_route(command)
+
+    def test_live_hyprland_config_has_no_makoctl_or_toggle_dnd_binding(self):
+        for name in ("defaults/bindings/utilities.lua", "bindings/bindings.lua"):
+            path = Path.home() / ".config/hypr" / name
+            with self.subTest(path=path):
+                if not path.exists():
+                    self.skipTest(f"missing {path}")
+                text = path.read_text()
+                self.assertNotIn("makoctl", text)
+                self.assertNotIn("toggle-dnd", text)
 
     def test_native_bad_ack_and_failures_never_retry_fallback_or_cold_start(self):
         cases = [(ack, "0") for ack in ("false", "", "TRUE", "true extra", " true", "true ", "true\nfalse")]

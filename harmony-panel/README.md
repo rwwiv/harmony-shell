@@ -1783,6 +1783,10 @@ IPC, targeting `~/.config/quickshell/notifications.qml` when the HOME
 other replies, failures and timeouts report exit 2 without retry, mako fallback
 or panel cold start. Calls use a 2s foreground timeout with a 1s kill deadline.
 The wrappers do not cold-start an owner, rewire bindings or write sound metadata.
+`dnd-toggle` and `toggle-notification-silencing` forward to `harmony-menu dnd toggle`.
+The old notification and DND keybindings are removed, without replacements.
+Theme changes skip Mako's reload while the notification-service marker exists;
+the unused Waybar `mako-indicator` helper is retired.
 `test_notification_menu.py` exercises the actual wrapper only with a temporary
 HOME, private config/runtime directories and fake command boundaries.
 

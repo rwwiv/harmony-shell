@@ -391,11 +391,10 @@ invent guarantees the API does not give.
   latest intent, never confirmed state. The control component owns how each
   state looks: the optimistic form, the waiting mark and its delay, Blocked and
   Unknown. The caller owns the domain's words, which content depends on
-  confirmation, and the stale policy. Two entries write outside their
-  controller: the mute keys' shell helpers, whose flip is marked yours through
-  the OSD admission each makes next (C4.1a), and harmony-menu's Notifications
-  item, whose flips arrive as observations until C5.6b routes it through
-  ToggleState.
+  confirmation, and the stale policy. The mute keys' shell helpers write outside
+  their controller, with each flip marked yours through the OSD admission each
+  makes next (C4.1a). harmony-menu's Notifications item and both DND wrappers
+  route explicit intent through the notification service's DND controller.
 - *Example:* Tailscale's client switch moves to On on your press, and the status
   reads "Connecting…" from that frame. The routing group is content the
   connection unlocks, so it appears only on the frame Connected is confirmed;
