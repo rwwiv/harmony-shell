@@ -41,7 +41,12 @@ Item {
             function invokeEntry(value, identifier) {
                 if (!value || !value.members.length || !value.actions.some(action => action.identifier === identifier))
                     return false;
-                invocations = invocations.concat([{key: value.key, identifier: identifier}]);
+                invocations = invocations.concat([
+                    {
+                        key: value.key,
+                        identifier: identifier
+                    }
+                ]);
                 if (!value.resident)
                     entries = entries.filter(candidate => candidate !== value);
                 return true;
@@ -80,36 +85,56 @@ Item {
             contentSource = 'pragma ComponentBehavior: Bound\nimport QtQuick\nimport QtQuick.Controls.Basic as Controls\nimport ".."\nimport "../components"\nimport "../components/PanelStyle.js" as Style\nimport "../Notifications.js" as Rules\nimport "../NotificationFrame.js" as Frame\nItem { property alias content: content\n' + source.slice(start, source.lastIndexOf("}")) + '\nContent { id: content; x: 100; y: 40; height: 320; animationsEnabled: false; controller: parent.controller }\nproperty var controller: null\n}';
         }
         function value(key, live = false) {
-            return {key: key, received: new Date(2026, 9, 16, 12, key).getTime(), summary: "Message " + key, body: "", members: live ? [true] : [], actions: [], hints: {}, image: "", count: 1, missed: false, urgency: 1, expireTimeout: 5000};
+            return {
+                key: key,
+                received: new Date(2026, 9, 16, 12, key).getTime(),
+                summary: "Message " + key,
+                body: "",
+                members: live ? [true] : [],
+                actions: [],
+                hints: {},
+                image: "",
+                count: 1,
+                missed: false,
+                urgency: 1,
+                expireTimeout: 5000
+            };
         }
         function test_history_toggle_explicit_screen_and_ipc_defaults_share_open_close() {
-            const route = createTemporaryQmlObject('import QtQuick\nItem {\n'
-                + 'property bool shown: false; property var targetScreen: null\n'
-                + 'property var platform: ({screens: [{name: "first"}, {name: "focused"}, {name: "controls"}]})\n'
-                + 'property var compositor: ({focusedMonitor: {name: "focused"}})\n'
-                + 'property var controller: ({ready: true, listOpen: false})\n'
-                + 'property var opens: []; property int closes: 0; property int dismisses: 0; property int cancels: 0; property int yields: 0\n'
-                + 'property var window: ({viewContent: {open: keyboard => opens = opens.concat([{screen: targetScreen.name, keyboard: keyboard}]), close: () => closes++}})\n'
-                + 'property var coordinator: ({dismiss: () => dismisses++, hosts: [{popup: {cancelMapping: () => cancels++}, childPopup: {cancelMapping: () => cancels++}}]})\n'
-                + 'property var services: ({notificationSurfaces: [{close: () => yields++}]})\n'
-                + routingSource + '\n}', fixture, Qt.resolvedUrl("NotificationHistoryFixture.qml").toString());
+            const route = createTemporaryQmlObject('import QtQuick\nItem {\n' + 'property bool shown: false; property var targetScreen: null\n' + 'property var platform: ({screens: [{name: "first"}, {name: "focused"}, {name: "controls"}]})\n' + 'property var compositor: ({focusedMonitor: {name: "focused"}})\n' + 'property var controller: ({ready: true, listOpen: false})\n' + 'property var opens: []; property int closes: 0; property int dismisses: 0; property int cancels: 0; property int yields: 0\n' + 'property var window: ({viewContent: {open: keyboard => opens = opens.concat([{screen: targetScreen.name, keyboard: keyboard}]), close: () => closes++}})\n' + 'property var coordinator: ({dismiss: () => dismisses++, hosts: [{popup: {cancelMapping: () => cancels++}, childPopup: {cancelMapping: () => cancels++}}]})\n' + 'property var services: ({notificationSurfaces: [{close: () => yields++}]})\n' + routingSource + '\n}', fixture, Qt.resolvedUrl("NotificationHistoryFixture.qml").toString());
             verify(route);
             route.toggle(route.platform.screens[2], false);
             verify(route.shown && route.controller.listOpen);
-            compare(route.opens, [{screen: "controls", keyboard: false}]);
+            compare(route.opens, [
+                {
+                    screen: "controls",
+                    keyboard: false
+                }
+            ]);
             compare(route.dismisses, 0);
             compare(route.cancels, 0);
             compare(route.yields, 1);
             route.toggle();
             verify(!route.shown && !route.controller.listOpen);
             route.toggle();
-            compare(route.opens[1], {screen: "focused", keyboard: true});
+            compare(route.opens[1], {
+                screen: "focused",
+                keyboard: true
+            });
             route.close();
-            route.compositor = {focusedMonitor: null};
+            route.compositor = {
+                focusedMonitor: null
+            };
             route.toggle();
-            compare(route.opens[2], {screen: "first", keyboard: true});
+            compare(route.opens[2], {
+                screen: "first",
+                keyboard: true
+            });
             route.close();
-            route.controller = {ready: false, listOpen: false};
+            route.controller = {
+                ready: false,
+                listOpen: false
+            };
             route.toggle(route.platform.screens[2], true);
             verify(!route.shown);
             compare(route.opens.length, 3);
@@ -131,7 +156,9 @@ Item {
             mouseMove(fixture, 10, 10);
         }
         function populate(count) {
-            controller.entries = Array.from({length: count}, (_, index) => value(count - index));
+            controller.entries = Array.from({
+                length: count
+            }, (_, index) => value(count - index));
             content.open(true);
             content.frameSubmitted(true);
             content.forceActiveFocus();
@@ -140,9 +167,9 @@ Item {
         function populateSources() {
             content.groupSources = true;
             controller.entries = [7, 6, 5, 4, 3].map(key => Object.assign(value(key, key === 5), {
-                appName: [7, 5, 4].includes(key) ? "Mail" : "Chat",
-                desktopEntry: [7, 5, 4].includes(key) ? "org.mail" : "org.chat"
-            }));
+                    appName: [7, 5, 4].includes(key) ? "Mail" : "Chat",
+                    desktopEntry: [7, 5, 4].includes(key) ? "org.mail" : "org.chat"
+                }));
             content.open(true);
             content.frameSubmitted(true);
         }
@@ -179,7 +206,10 @@ Item {
             compare(controller.entries.length, 5);
             verify(group.clearControl.activeFocus);
             content.beginClear(group.sourceKey);
-            controller.entries = [Object.assign(value(8), {appName: "Mail", desktopEntry: "org.mail"})].concat(controller.entries);
+            controller.entries = [Object.assign(value(8), {
+                    appName: "Mail",
+                    desktopEntry: "org.mail"
+                })].concat(controller.entries);
             content.confirmCommand.clicked();
             compare(controller.dismissed.slice().sort(), [4, 5, 7, 8]);
             compare(controller.entries.map(entry => entry.appName), ["Chat", "Chat"]);
@@ -203,14 +233,34 @@ Item {
             verify(toggle.background.x >= 0);
             verify(toggle.background.width <= toggle.width);
             compare(group.stackDepth, 20 * content.s);
-            const layers = group.children.filter(child => child.objectName === "notificationSourceLayer");
-            compare(layers.length, 2);
+            const slices = group.children.filter(child => child.objectName === "notificationSourceSlice");
+            const layers = slices.map(slice => findChild(slice, "notificationSourceLayer"));
+            compare(slices.length, 2);
             verify(layers.every(layer => layer.border.color.a >= 0.2));
-            verify(layers.every(layer => layer.color.a === 1));
-            compare(Math.abs(layers[1].y - layers[0].y), 10 * content.s);
+            const front = findChild(group.slots[0].card, "notificationFrame");
+            verify(layers.every(layer => Math.abs(layer.color.a - front.color.a) < 0.01));
+            verify(layers[1].color.r < layers[0].color.r && layers[0].color.r < front.color.r);
+            verify(slices.every(slice => slice.clip && slice.y >= group.headerHeight + group.firstHeight));
+            compare(Math.abs(slices[1].y - slices[0].y), 10 * content.s);
             group.sourceName = "A very long application name that must not cover the Clear command";
             verify(toggle.x + toggle.width + 8 * content.s <= group.clearControl.x);
             verify(toggle.width < toggle.implicitWidth);
+        }
+        function test_collapsed_backing_never_increases_front_card_opacity() {
+            populateSources();
+            content.backdropEnabled = false;
+            const card = content.groups[0].slots[0].card;
+            const reference = createTemporaryQmlObject('import QtQuick; Rectangle { x: 600; y: 40; width: 40; height: 40 }', fixture);
+            reference.color = findChild(card, "notificationFrame").color;
+            verify(waitForRendering(content));
+            const image = grabImage(fixture);
+            const point = card.mapToItem(fixture, 200, card.height - 10);
+            const scale = image.width / fixture.width;
+            const expected = image.pixel(Math.floor((reference.x + 20) * scale), Math.floor((reference.y + 20) * scale));
+            const actual = image.pixel(Math.floor(point.x * scale), Math.floor(point.y * scale));
+            fuzzyCompare(actual.r, expected.r, 0.01);
+            fuzzyCompare(actual.g, expected.g, 0.01);
+            fuzzyCompare(actual.b, expected.b, 0.01);
         }
         function test_clicking_collapsed_card_or_exposed_stack_expands_without_dismissal() {
             populateSources();
@@ -231,8 +281,15 @@ Item {
         function test_collapsed_source_default_action_waits_for_expansion_but_action_button_does_not() {
             content.groupSources = true;
             controller.entries = [2, 1].map(key => Object.assign(value(key, true), {
-                appName: "Mail", actions: [{identifier: "default", text: "Open"}], resident: true
-            }));
+                    appName: "Mail",
+                    actions: [
+                        {
+                            identifier: "default",
+                            text: "Open"
+                        }
+                    ],
+                    resident: true
+                }));
             content.open(true);
             content.frameSubmitted(true);
             const group = content.groups[0];
@@ -247,11 +304,25 @@ Item {
             compare(controller.invocations, []);
             content.toggleSource(group.sourceKey);
             card.actionRow.children[0].clicked();
-            compare(controller.invocations, [{key: 2, identifier: "default"}]);
+            compare(controller.invocations, [
+                {
+                    key: 2,
+                    identifier: "default"
+                }
+            ]);
             verify(!group.expanded);
         }
         function test_clear_confirmation_uses_compact_bounded_pill_commands_data() {
-            return [{tag: "native", scale: 1}, {tag: "boosted", scale: 1.2247}];
+            return [
+                {
+                    tag: "native",
+                    scale: 1
+                },
+                {
+                    tag: "boosted",
+                    scale: 1.2247
+                }
+            ];
         }
         function test_clear_confirmation_uses_compact_bounded_pill_commands(data) {
             content.sizeBoost = data.scale;
@@ -337,7 +408,10 @@ Item {
             verify(!content.groups[0].expanded);
             content.animationsEnabled = true;
             content.toggleSource(content.groups[0].sourceKey);
-            controller.entries = [Object.assign(value(8), {appName: "Calendar", desktopEntry: "org.calendar"})].concat(controller.entries);
+            controller.entries = [Object.assign(value(8), {
+                    appName: "Calendar",
+                    desktopEntry: "org.calendar"
+                })].concat(controller.entries);
             compare(content.groups.length, 2);
             tryCompare(content, "frozen", false);
             tryVerify(() => content.groups.length === 3);
@@ -348,7 +422,10 @@ Item {
             const mail = content.groups[0];
             content.toggleSource(mail.sourceKey);
             content.focusEntry(5);
-            controller.entries = [Object.assign(value(8), {appName: "Chat", desktopEntry: "org.chat.desktop"})].concat(controller.entries);
+            controller.entries = [Object.assign(value(8), {
+                    appName: "Chat",
+                    desktopEntry: "org.chat.desktop"
+                })].concat(controller.entries);
             compare(content.groups.map(group => group.sourceName), ["Chat", "Mail"]);
             compare(content.groups[1], mail);
             verify(mail.expanded);
@@ -369,21 +446,29 @@ Item {
             compare(controller.entries.map(entry => entry.appName), ["Chat", "Chat"]);
         }
         function test_production_source_name_resolver_looks_up_desktop_then_sender_ids() {
-            const resolver = createTemporaryQmlObject('import QtQuick\nimport "../Notifications.js" as Rules\nQtObject {\n'
-                + 'id: fixture; property var lookups: []\n'
-                + 'property var names: ({"com.slack.Slack": {name:"Slack"}, "org.mail": {name:"Localized Mail"}})\n'
-                + 'function findEntry(id) { lookups = lookups.concat([id]); return names[id] || null; }\n'
-                + 'property var desktopEntries: ({byId: id => fixture.findEntry(id)})\n'
-                + 'property var resolveSourceName: ' + sourceNameResolverSource + '\n}', fixture, Qt.resolvedUrl("SourceNameResolverFixture.qml").toString());
+            const resolver = createTemporaryQmlObject('import QtQuick\nimport "../Notifications.js" as Rules\nQtObject {\n' + 'id: fixture; property var lookups: []\n' + 'property var names: ({"com.slack.Slack": {name:"Slack"}, "org.mail": {name:"Localized Mail"}})\n' + 'function findEntry(id) { lookups = lookups.concat([id]); return names[id] || null; }\n' + 'property var desktopEntries: ({byId: id => fixture.findEntry(id)})\n' + 'property var resolveSourceName: ' + sourceNameResolverSource + '\n}', fixture, Qt.resolvedUrl("SourceNameResolverFixture.qml").toString());
             verify(resolver);
-            compare(resolver.resolveSourceName({desktopEntry: " com.slack.Slack.desktop ", appName: "raw sender"}), "Slack");
+            compare(resolver.resolveSourceName({
+                desktopEntry: " com.slack.Slack.desktop ",
+                appName: "raw sender"
+            }), "Slack");
             compare(resolver.lookups, ["com.slack.Slack"]);
             resolver.lookups = [];
-            compare(resolver.resolveSourceName({desktopEntry: "missing", appName: "com.slack.Slack"}), "Slack");
+            compare(resolver.resolveSourceName({
+                desktopEntry: "missing",
+                appName: "com.slack.Slack"
+            }), "Slack");
             compare(resolver.lookups, ["missing", "com.slack.Slack"]);
-            compare(resolver.resolveSourceName({desktopEntry: "org.mail", appName: "Mail"}), "Localized Mail");
-            compare(resolver.resolveSourceName({appName: "org.example.Editor"}), "Editor");
-            compare(resolver.resolveSourceName({appName: "notify-send"}), "notify-send");
+            compare(resolver.resolveSourceName({
+                desktopEntry: "org.mail",
+                appName: "Mail"
+            }), "Localized Mail");
+            compare(resolver.resolveSourceName({
+                appName: "org.example.Editor"
+            }), "Editor");
+            compare(resolver.resolveSourceName({
+                appName: "notify-send"
+            }), "notify-send");
         }
         function test_source_collapse_clamps_bottom_and_runtime_rollback_restores_flat_cards() {
             content.groupSources = true;
@@ -524,7 +609,12 @@ Item {
             compare(mismatches, 0, "layered history perimeter mismatches, first: " + first);
         }
         function press(key, modifiers = Qt.NoModifier, repeat = false) {
-            const event = {key: key, modifiers: modifiers, isAutoRepeat: repeat, accepted: false};
+            const event = {
+                key: key,
+                modifiers: modifiers,
+                isAutoRepeat: repeat,
+                accepted: false
+            };
             content.handleKey(event);
             return event;
         }
@@ -538,7 +628,10 @@ Item {
         }
         function openGestureMenu(arrival = false, key = Qt.Key_Menu, modifiers = Qt.NoModifier) {
             const entry = value(1, true);
-            entry.actions = ["default", "one", "two", "three"].map(identifier => ({identifier: identifier, text: identifier}));
+            entry.actions = ["default", "one", "two", "three"].map(identifier => ({
+                        identifier: identifier,
+                        text: identifier
+                    }));
             controller.entries = [entry];
             content.open(true);
             content.frameSubmitted(true);
@@ -651,7 +744,16 @@ Item {
             fuzzyCompare(artwork.y + artwork.height / 2, title.y + title.height / 2, 0.01);
         }
         function test_empty_state_is_content_sized_centred_and_has_matching_input_bounds_data() {
-            return [{tag: "native", scale: 1}, {tag: "boosted", scale: 1.2247}];
+            return [
+                {
+                    tag: "native",
+                    scale: 1
+                },
+                {
+                    tag: "boosted",
+                    scale: 1.2247
+                }
+            ];
         }
         function test_empty_state_is_content_sized_centred_and_has_matching_input_bounds(data) {
             content.sizeBoost = data.scale;
@@ -983,7 +1085,7 @@ Item {
             content.animationsEnabled = false;
             tryCompare(card, "bodyRevealAmount", 1);
             verify(!card.bodyAnimating);
-            tryCompare(card, "height", card.naturalHeight);
+            tryVerify(() => card.height === card.naturalHeight);
             compare(content.slots[1].card.y, card.height + 8);
             compare(content.footerCommand.y, content.entriesHeight + 8);
             mouseClick(caret, caret.width / 2, caret.height / 2);
@@ -1033,7 +1135,12 @@ Item {
         function test_caret_keyboard_and_pointer_targets_do_not_invoke_notification() {
             const entry = value(2, true);
             entry.body = "Long notification body ".repeat(8);
-            entry.actions = [{identifier: "default", text: "Open"}];
+            entry.actions = [
+                {
+                    identifier: "default",
+                    text: "Open"
+                }
+            ];
             controller.entries = [entry, value(1)];
             content.open(true);
             content.frameSubmitted(true);
@@ -1205,7 +1312,12 @@ Item {
         function test_pointer_action_focus_preserves_activation_and_arrow_navigation() {
             content.focusFollowsPointer = true;
             const live = value(2, true);
-            live.actions = [{identifier: "one", text: "One"}];
+            live.actions = [
+                {
+                    identifier: "one",
+                    text: "One"
+                }
+            ];
             controller.entries = [live, value(1)];
             content.open(false);
             content.frameSubmitted(true);
@@ -1216,7 +1328,12 @@ Item {
             verify(action.activeFocus);
             compare(content.focusedKey, 2);
             keyClick(Qt.Key_Return);
-            compare(controller.invocations, [{key: 2, identifier: "one"}]);
+            compare(controller.invocations, [
+                {
+                    key: 2,
+                    identifier: "one"
+                }
+            ]);
             press(Qt.Key_Down);
             compare(content.focusedKey, 1);
             verify(content.focusedCard.activeFocus);
@@ -1241,7 +1358,10 @@ Item {
         }
         function test_live_default_handoff_other_actions_menu_and_tab_cycle() {
             const entry = value(1, true);
-            entry.actions = ["default", "one", "two", "three"].map(identifier => ({identifier: identifier, text: identifier}));
+            entry.actions = ["default", "one", "two", "three"].map(identifier => ({
+                        identifier: identifier,
+                        text: identifier
+                    }));
             entry.resident = true;
             controller.entries = [entry];
             content.open(true);
@@ -1267,11 +1387,19 @@ Item {
             tryCompare(content, "entriesHeight", card.height + 44 + 8);
             compare(content.focusedKey, 1);
             content.invoke(1, "one");
-            compare(controller.invocations, [{key: 1, identifier: "one"}]);
+            compare(controller.invocations, [
+                {
+                    key: 1,
+                    identifier: "one"
+                }
+            ]);
             compare(controller.entries.length, 2);
             compare(closes.count, 0);
             content.invoke(1);
-            compare(controller.invocations[1], {key: 1, identifier: "default"});
+            compare(controller.invocations[1], {
+                key: 1,
+                identifier: "default"
+            });
             compare(closes.count, 1);
         }
         function test_real_key_delete_once_and_empty_focus() {
@@ -1281,7 +1409,18 @@ Item {
             verify(findChild(content, "notificationListEmpty").activeFocus);
         }
         function test_menu_escape_without_arrival_returns_to_originating_entry_data() {
-            return [{tag: "Menu", key: Qt.Key_Menu, modifiers: Qt.NoModifier}, {tag: "ShiftF10", key: Qt.Key_F10, modifiers: Qt.ShiftModifier}];
+            return [
+                {
+                    tag: "Menu",
+                    key: Qt.Key_Menu,
+                    modifiers: Qt.NoModifier
+                },
+                {
+                    tag: "ShiftF10",
+                    key: Qt.Key_F10,
+                    modifiers: Qt.ShiftModifier
+                }
+            ];
         }
         function test_menu_escape_without_arrival_returns_to_originating_entry(row) {
             const card = openGestureMenu(false, row.key, row.modifiers);
@@ -1334,7 +1473,12 @@ Item {
         }
         function test_arrivals_preserve_card_and_action_focus_not_sizing_delegates() {
             const entry = value(1, true);
-            entry.actions = [{identifier: "one", text: "One"}];
+            entry.actions = [
+                {
+                    identifier: "one",
+                    text: "One"
+                }
+            ];
             controller.entries = [entry];
             content.open(true);
             content.frameSubmitted(true);
@@ -1366,8 +1510,15 @@ Item {
         }
         function test_snapshot_sanitization_cannot_retain_action_or_progress_authority() {
             const stale = value(1);
-            stale.actions = [{identifier: "default", text: "Open"}];
-            stale.hints = {value: 80};
+            stale.actions = [
+                {
+                    identifier: "default",
+                    text: "Open"
+                }
+            ];
+            stale.hints = {
+                value: 80
+            };
             stale.image = "image://native-notification/stale";
             controller.entries = [stale];
             content.open(true);
@@ -1385,11 +1536,23 @@ Item {
         function test_popup_open_and_toggle_leave_history_open() {
             const coordinator = createTemporaryObject(coordinatorFactory, fixture);
             const calls = [];
-            const popup = {opened: false};
-            popup.open = () => { popup.opened = true; calls.push("popup"); };
-            popup.close = () => { popup.opened = false; };
-            const host = {popup: popup, selectedControl: null};
-            coordinator.notificationList = {close: () => calls.push("list")};
+            const popup = {
+                opened: false
+            };
+            popup.open = () => {
+                popup.opened = true;
+                calls.push("popup");
+            };
+            popup.close = () => {
+                popup.opened = false;
+            };
+            const host = {
+                popup: popup,
+                selectedControl: null
+            };
+            coordinator.notificationList = {
+                close: () => calls.push("list")
+            };
             coordinator.toggle(host, fixture, "audio");
             compare(calls, ["popup"]);
             coordinator.toggle(host, fixture, "audio", true);

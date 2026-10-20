@@ -105,6 +105,15 @@ Scope {
                 item: content.menuSurface
             }
         }
+        NotificationHistoryBackdrop {
+            objectName: "notificationHistoryBackdrop"
+            x: host.width - width
+            y: host.panel ? host.panel.popup.reservedHeight : 0
+            width: Math.max(0, host.width - content.x + Style.notificationHistoryFadeLeft)
+            height: Math.max(0, host.height - y)
+            z: -1
+            visible: host.visible && content.backdropEnabled && content.slots.some(slot => slot.card)
+        }
         Content {
             id: content
             controller: root.controller
@@ -113,9 +122,10 @@ Scope {
             frameDevicePixelRatio: host.devicePixelRatio
             focusFollowsPointer: root.services.settings?.snapshot?.interaction?.focusFollowsPointer === true
             groupSources: root.services.settings?.snapshot?.appearance?.notificationGrouping !== false
+            backdropEnabled: root.services.settings?.snapshot?.appearance?.notificationHistoryBackdrop !== false
             // The edge-fade texture must not acquire a second fractional translation.
             x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset, host.devicePixelRatio)
-            y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
+            y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset + (root.services.settings?.snapshot?.appearance?.notificationHistoryBackdrop !== false ? Style.notificationHistoryTopOffset : 0), host.devicePixelRatio)
             height: Math.max(1, host.height - y - 8)
             popupHost: host.contentItem
             resolveSourceName: value => {
@@ -174,6 +184,8 @@ Scope {
         property Item popupHost: view
         property var resolveIcon: name => name
         property var resolveSourceName: value => Rules.sourceName(value)
+        property bool backdropEnabled: true
+        readonly property bool floatingShadowsEnabled: backdropEnabled && view.GraphicsInfo.api !== GraphicsInfo.Software
         property bool shown: false
         property bool mapped: false
         property bool keyboardInput: false
@@ -977,6 +989,12 @@ Scope {
             label.wrapMode: Text.NoWrap
             label.elide: Text.ElideRight
             animationsEnabled: view.animationsEnabled
+            BarForegroundShadow {
+                parent: clearTrigger
+                z: -0.1
+                source: view.floatingShadowsEnabled ? clearTrigger.contentItem : null
+                visible: view.floatingShadowsEnabled
+            }
             background: Rectangle {
                 objectName: "notificationClearSurface"
                 radius: height / 2
@@ -1081,6 +1099,7 @@ Scope {
                 sizeBoost: view.s
                 frameClearance: view.frameClearance
                 animationsEnabled: view.animationsEnabled
+                shadowsEnabled: view.floatingShadowsEnabled
                 headingOpacity: entering ? view.entranceAmount : 1
                 onToggled: view.toggleSource(sourceKey)
                 onClearRequested: view.beginClear(sourceKey)

@@ -14,6 +14,7 @@ Item {
     property bool animationsEnabled: true
     property bool entering: false
     property real headingOpacity: 1
+    property bool shadowsEnabled: false
     property bool expanded: false
     property real reveal: 0
     readonly property bool animating: motion.running
@@ -86,7 +87,20 @@ Item {
             onClicked: root.toggled()
             onActiveFocusChanged: if (activeFocus)
                 root.focused()
+            BarForegroundShadow {
+                parent: toggle
+                z: -0.1
+                source: root.shadowsEnabled ? toggle.contentItem : null
+                visible: root.shadowsEnabled
+            }
+            BarForegroundShadow {
+                parent: toggle
+                z: -0.1
+                source: root.shadowsEnabled ? sourceChevron : null
+                visible: root.shadowsEnabled
+            }
             Shape {
+                id: sourceChevron
                 objectName: "notificationSourceChevron"
                 x: Style.spaceRelated
                 y: (toggle.height - height) / 2
@@ -118,23 +132,38 @@ Item {
             onClicked: root.clearRequested()
             onActiveFocusChanged: if (activeFocus)
                 root.focused()
+            BarForegroundShadow {
+                parent: clear
+                z: -0.1
+                source: root.shadowsEnabled ? clear.contentItem : null
+                visible: root.shadowsEnabled
+            }
         }
     }
     Repeater {
         model: root.stackedCount
-        Rectangle {
+        Item {
             required property int index
-            objectName: "notificationSourceLayer"
+            objectName: "notificationSourceSlice"
             z: -index
             x: (index + 1) * 6 * root.sizeBoost
-            y: root.headerHeight + root.firstHeight - height + (index + 1) * root.stackStep
+            // Draw only the exposed tip below the unfolding body. No backing
+            // paint overlaps the front card or another tier's translucent fill.
+            y: root.headerHeight + root.firstHeight + (root.fullHeight - root.firstHeight) * root.reveal + index * height
             width: Math.max(0, root.width - 2 * x)
-            height: 44 * root.sizeBoost
-            radius: 22 * root.sizeBoost
-            color: PopupStyle.osdSolid
-            border.width: Style.osdBorderWidth
-            border.color: PopupStyle.translucent(PopupStyle.foreground, 0.24)
-            opacity: (1 - root.reveal) * root.headingOpacity
+            height: root.stackStep * (1 - root.reveal)
+            clip: true
+            opacity: root.headingOpacity
+            Rectangle {
+                objectName: "notificationSourceLayer"
+                y: parent.height - height
+                width: parent.width
+                height: 44 * root.sizeBoost
+                radius: 22 * root.sizeBoost
+                color: Qt.darker(PopupStyle.osdSurface, 1 + (parent.index + 1) * 0.08)
+                border.width: Style.osdBorderWidth
+                border.color: PopupStyle.translucent(PopupStyle.foreground, 0.24)
+            }
         }
     }
     MouseArea {

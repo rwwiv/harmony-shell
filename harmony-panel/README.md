@@ -1869,8 +1869,19 @@ are unchanged. Left/Right collapse/expand the focused source; Tab reaches its
 disclosure and Clear commands.
 The header hover fits its label/count. Clicking a collapsed card or the exposed
 stack expands it without invoking its default action; explicit actions and dismiss
-controls remain available. The stacked layers have opaque backing and stronger
-outlines so each layer remains visible.
+controls remain available. Rear tiers paint only their exposed tips, using the
+card's translucency with progressively darker tint and stronger outlines. Covered
+backing never accumulates beneath the front card.
+
+Nonempty history has a full-height wallpaper backing, flush to the right edge,
+with 80px left, 28px top and 48px bottom fades and rounded left fade contours.
+The list sits 16px lower inside this backing. Its tint is 43% opaque; wallpaper
+blur comes from the existing compositor rule, not a captured wallpaper image.
+Floating source labels, carets and Clear commands reuse the bar's dark foreground
+shadow. Set `appearance.notificationHistoryBackdrop` to `false` to remove the
+backing, extra top offset and floating shadows. Input bounds are unchanged, and
+the empty state remains a content-sized pill. Compositor blur and edge appearance
+still require owner verification.
 
 The list uses NotificationCard, absolute received times in the message's system
 font at unboosted 13px, opening-scoped missed

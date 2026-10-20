@@ -31,6 +31,11 @@ class NotificationGeometryTests(unittest.TestCase):
             match = re.search(rf"^            {name}: (.+)$", list_source, re.MULTILINE)
             self.assertIsNotNone(match, f"missing notification list {name} binding")
             bindings["list_" + name] = match[1]
+        backdrop = (PANEL / "NotificationListSurface.qml").read_text().split("        NotificationHistoryBackdrop {", 1)[1].split("\n        }", 1)[0]
+        for name in ("x", "y", "width", "height"):
+            match = re.search(rf"^            {name}: (.+)$", backdrop, re.MULTILINE)
+            self.assertIsNotNone(match, f"missing history backdrop {name} binding")
+            bindings["backdrop_" + name] = match[1].replace("content.", "history.")
         fixture = '''import QtQuick
 import QtTest
 import "." as Panel
@@ -111,6 +116,7 @@ TestCase {
     Item {
         id: host
         width: root.implicitWidth
+        height: root.implicitHeight
         property real devicePixelRatio: 2
         property var panel: root.panelInstance
         Item {
@@ -118,6 +124,14 @@ TestCase {
             width: 300
             x: HISTORY_X
             y: HISTORY_Y
+        }
+        Panel.NotificationHistoryBackdrop {
+            id: backing
+            visible: false
+            x: BACKDROP_X
+            y: BACKDROP_Y
+            width: BACKDROP_WIDTH
+            height: BACKDROP_HEIGHT
         }
     }
     function test_zero_and_default_backing_sizes_preserve_admitted_card() {
@@ -130,6 +144,13 @@ TestCase {
         compare(stack.edgeInset, 24);
         compare(stack.y, 62);
         compare(history.x, 1536 - history.width - 24);
+        compare(backing.x + backing.width, host.width);
+        compare(backing.y, fixturePopup.reservedHeight);
+        compare(backing.height, host.height - backing.y);
+        compare(backing.x, history.x - Style.notificationHistoryFadeLeft);
+        compare(history.y, stack.y + Style.notificationHistoryTopOffset);
+        fixtureServices.settings.snapshot.appearance.notificationHistoryBackdrop = false;
+        fixtureServices.settings.snapshot = Object.assign({}, fixtureServices.settings.snapshot);
         compare(history.y, stack.y);
         const expectedX = 1536 - stack.width - 24;
         for (const size of [0, 500, 960]) {
@@ -193,7 +214,9 @@ TestCase {
                                ("DISMISS_BINDING", bindings["dismissAnimation"]), ("TOP_BINDING", top[1]),
                                ("POPUP_BINDING", popup[1]),
                                ("LAYER_BINDING", layer[1].replace("WlrLayer.Top", '"top"').replace("WlrLayer.Overlay", '"overlay"')),
-                              ("HISTORY_X", bindings["list_x"]), ("HISTORY_Y", bindings["list_y"])):
+                              ("HISTORY_X", bindings["list_x"]), ("HISTORY_Y", bindings["list_y"]),
+                              ("BACKDROP_X", bindings["backdrop_x"]), ("BACKDROP_Y", bindings["backdrop_y"]),
+                              ("BACKDROP_WIDTH", bindings["backdrop_width"]), ("BACKDROP_HEIGHT", bindings["backdrop_height"])):
             fixture = fixture.replace(marker, value)
         # Keep this diagnostic's fixtures outside the reboot-volatile temp tree.
         state = Path.home() / ".local/state/harmony-panel/probes/notification-native/runs"

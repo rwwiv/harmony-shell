@@ -6,7 +6,7 @@ function defaults() {
     return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, studyLayout: true, launcherButton: false}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), interaction: Object.freeze({focusFollowsPointer: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, popup: Palette.defaults()})});
+    }), interaction: Object.freeze({focusFollowsPointer: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, notificationHistoryBackdrop: true, popup: Palette.defaults()})});
 }
 
 function keys(value, allowed, field) {
@@ -72,7 +72,7 @@ function parse(text) {
     const studyLayout = has(panel, "studyLayout") ? panel.studyLayout : fallback.panel.studyLayout;
     const launcherButton = has(panel, "launcherButton") ? panel.launcherButton : fallback.panel.launcherButton;
     const appearance = has(value, "appearance") ? value.appearance : {};
-    error = keys(appearance, ["roundedCorners", "heavy", "harmonySymbol", "trayGlyph", "trayBacking", "notificationDismissAnimation", "notificationGrouping", "popup"], "$.appearance");
+    error = keys(appearance, ["roundedCorners", "heavy", "harmonySymbol", "trayGlyph", "trayBacking", "notificationDismissAnimation", "notificationGrouping", "notificationHistoryBackdrop", "popup"], "$.appearance");
     if (error)
         return {error: error};
     if (has(appearance, "roundedCorners") && typeof appearance.roundedCorners !== "boolean")
@@ -89,6 +89,9 @@ function parse(text) {
     if (has(appearance, "notificationGrouping") && typeof appearance.notificationGrouping !== "boolean")
         return {error: "$.appearance.notificationGrouping: expected boolean"};
     const notificationGrouping = has(appearance, "notificationGrouping") ? appearance.notificationGrouping : fallback.appearance.notificationGrouping;
+    if (has(appearance, "notificationHistoryBackdrop") && typeof appearance.notificationHistoryBackdrop !== "boolean")
+        return {error: "$.appearance.notificationHistoryBackdrop: expected boolean"};
+    const notificationHistoryBackdrop = has(appearance, "notificationHistoryBackdrop") ? appearance.notificationHistoryBackdrop : fallback.appearance.notificationHistoryBackdrop;
     if (has(appearance, "trayGlyph") && !["layers", "circle"].includes(appearance.trayGlyph))
         return {error: "$.appearance.trayGlyph: expected layers or circle"};
     const trayGlyph = has(appearance, "trayGlyph") ? appearance.trayGlyph : fallback.appearance.trayGlyph;
@@ -127,5 +130,5 @@ function parse(text) {
     return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, studyLayout: studyLayout, launcherButton: launcherButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), interaction: Object.freeze({focusFollowsPointer: focusFollowsPointer}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, popup: Object.freeze(palette)})})};
+    }), interaction: Object.freeze({focusFollowsPointer: focusFollowsPointer}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, notificationHistoryBackdrop: notificationHistoryBackdrop, popup: Object.freeze(palette)})})};
 }
