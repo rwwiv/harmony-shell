@@ -13,6 +13,18 @@ TestCase {
     visible: true
     width: 400
     height: 600
+    function test_notification_grouping_defaults_on_and_false_restores_flat_list() {
+        compare(Settings.defaults().appearance.notificationGrouping, true);
+        compare(Settings.parse("{}").snapshot.appearance.notificationGrouping, true);
+        for (const enabled of [false, true]) {
+            const parsed = Settings.parse(JSON.stringify({appearance: {notificationGrouping: enabled}}));
+            verify(!parsed.error);
+            compare(parsed.snapshot.appearance.notificationGrouping, enabled);
+            compare(Settings.parse(JSON.stringify(parsed.snapshot)).snapshot.appearance.notificationGrouping, enabled);
+        }
+        for (const invalid of [null, 0, "false", [], {}])
+            compare(Settings.parse(JSON.stringify({appearance: {notificationGrouping: invalid}})).error, "$.appearance.notificationGrouping: expected boolean");
+    }
     function test_pointer_focus_defaults_to_legacy_and_validates_live_flag() {
         compare(Settings.defaults().interaction.focusFollowsPointer, false);
         compare(Settings.parse("{}").snapshot.interaction.focusFollowsPointer, false);

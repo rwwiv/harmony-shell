@@ -1,5 +1,26 @@
 .pragma library
 
+function sourceKey(value) {
+    const desktop = String(value.desktopEntry || "").trim().replace(/\.desktop$/, "");
+    return desktop ? "desktop:" + desktop : "app:" + String(value.appName || "").trim();
+}
+
+function sourceName(value) {
+    return String(value.appName || "").trim() || String(value.desktopEntry || "").trim().replace(/\.desktop$/, "") || "Notifications";
+}
+
+function sourceGroups(entries) {
+    const groups = new Map();
+    const sorted = entries.slice().sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key));
+    for (const value of sorted) {
+        const key = sourceKey(value);
+        if (!groups.has(key))
+            groups.set(key, {key: key, name: sourceName(value), entries: []});
+        groups.get(key).entries.push(value);
+    }
+    return Array.from(groups.values());
+}
+
 function lifetime(urgency, timeout) {
     return urgency === 2 || timeout === 0 ? 0 : timeout > 0 ? timeout : 5000;
 }

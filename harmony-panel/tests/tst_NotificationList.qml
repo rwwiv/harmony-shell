@@ -119,6 +119,7 @@ Item {
             wrapper.height = fixture.height;
             content = wrapper.content;
             verify(content);
+            content.groupSources = false;
             content.surfaceActive = true;
             closes.clear();
         }
@@ -132,6 +133,152 @@ Item {
             content.frameSubmitted(true);
             content.forceActiveFocus();
             content.focusEntry(controller.entries[0]?.key ?? null);
+        }
+        function populateSources() {
+            content.groupSources = true;
+            controller.entries = [7, 6, 5, 4, 3].map(key => Object.assign(value(key, key === 5), {
+                appName: [7, 5, 4].includes(key) ? "Mail" : "Chat",
+                desktopEntry: [7, 5, 4].includes(key) ? "org.mail" : "org.chat"
+            }));
+            content.open(true);
+            content.frameSubmitted(true);
+        }
+        function test_sources_collapse_by_identity_keep_newest_visible_and_preserve_cards() {
+            populateSources();
+            compare(content.groups.map(group => group.sourceName), ["Mail", "Chat"]);
+            compare(content.groups.map(group => group.slots.length), [3, 2]);
+            compare(content.visibleSlots().map(slot => slot.key), [7, 6]);
+            const group = content.groups[0];
+            const older = group.slots[1].card;
+            verify(!older.visible && !older.enabled);
+            const start = content.groups[1].y;
+            content.toggleSource(group.sourceKey);
+            compare(group.reveal, 1);
+            verify(older.visible && older.enabled);
+            compare(content.visibleSlots().map(slot => slot.key), [7, 5, 4, 6]);
+            verify(content.groups[1].y > start);
+            verify(older.listY > group.slots[0].card.listY);
+            content.toggleSource(group.sourceKey);
+            compare(group.reveal, 0);
+            compare(group.slots[1].card, older);
+            verify(!older.visible && !older.enabled);
+            compare(content.groups[1].y, start);
+        }
+        function test_source_clear_confirms_scope_includes_live_and_keeps_other_sources() {
+            populateSources();
+            const group = content.groups[0];
+            group.clearControl.clicked();
+            verify(content.confirming);
+            const confirmation = findChild(content, "notificationListConfirmation");
+            compare(confirmation.summary, "Clear notifications from Mail?");
+            verify(confirmation.body.includes("1"));
+            content.cancelClear();
+            compare(controller.entries.length, 5);
+            verify(group.clearControl.activeFocus);
+            content.beginClear(group.sourceKey);
+            controller.entries = [Object.assign(value(8), {appName: "Mail", desktopEntry: "org.mail"})].concat(controller.entries);
+            content.confirmCommand.clicked();
+            compare(controller.dismissed.slice().sort(), [4, 5, 7, 8]);
+            compare(controller.entries.map(entry => entry.appName), ["Chat", "Chat"]);
+            compare(content.groups.length, 1);
+            verify(!content.confirming);
+            content.beginClear();
+            content.confirmCommand.clicked();
+            compare(controller.entries.length, 0);
+        }
+        function test_source_disclosure_moves_cards_down_and_up_without_fading_and_reverses() {
+            populateSources();
+            content.animationsEnabled = true;
+            wait(120);
+            const group = content.groups[0];
+            const card = group.slots[1].card;
+            const following = content.groups[1];
+            const resting = following.y;
+            content.toggleSource(group.sourceKey);
+            verify(group.animating);
+            wait(60);
+            verify(group.reveal > 0 && group.reveal < 1);
+            const position = card.listY;
+            verify(position > group.slots[0].y && position < group.slots[0].y + group.slots[0].height + 8 * content.s);
+            verify(group.slots[1].cardClip.clip);
+            verify(group.slots[1].cardClip.y >= group.slots[0].height);
+            fuzzyCompare(card.mapToItem(group.body, 0, 0).y, card.listY - group.y - group.headerHeight, 0.001);
+            verify(!card.enabled);
+            compare(card.opacity, 1);
+            verify(following.y > resting);
+            content.toggleSource(group.sourceKey);
+            fuzzyCompare(card.listY, position, 0.001);
+            wait(60);
+            verify(card.listY < position);
+            tryCompare(group, "reveal", 0);
+            tryCompare(group, "animating", false);
+            compare(following.y, resting);
+            verify(!card.visible);
+            content.toggleSource(group.sourceKey);
+            tryCompare(group, "reveal", 1);
+            tryVerify(() => card.enabled);
+            verify(card.listY > position);
+            content.toggleSource(group.sourceKey);
+            wait(50);
+            content.animationsEnabled = false;
+            compare(group.reveal, 0);
+            verify(!group.animating);
+        }
+        function test_source_disclosure_queues_arrivals_and_keyboard_skips_collapsed_cards() {
+            populateSources();
+            content.focusEntry(7);
+            keyClick(Qt.Key_Down);
+            compare(content.focusedKey, 6);
+            content.focusEntry(7);
+            keyClick(Qt.Key_Right);
+            verify(content.groups[0].expanded);
+            keyClick(Qt.Key_Tab);
+            verify(content.groups[0].clearControl.activeFocus);
+            content.focusEntry(5);
+            keyClick(Qt.Key_Left);
+            compare(content.focusedKey, 7);
+            verify(!content.groups[0].expanded);
+            content.animationsEnabled = true;
+            content.toggleSource(content.groups[0].sourceKey);
+            controller.entries = [Object.assign(value(8), {appName: "Calendar", desktopEntry: "org.calendar"})].concat(controller.entries);
+            compare(content.groups.length, 2);
+            tryCompare(content, "frozen", false);
+            tryVerify(() => content.groups.length === 3);
+            compare(content.groups[0].sourceName, "Calendar");
+        }
+        function test_source_arrival_reorders_groups_without_resetting_expansion_or_focus() {
+            populateSources();
+            const mail = content.groups[0];
+            content.toggleSource(mail.sourceKey);
+            content.focusEntry(5);
+            controller.entries = [Object.assign(value(8), {appName: "Chat", desktopEntry: "org.chat.desktop"})].concat(controller.entries);
+            compare(content.groups.map(group => group.sourceName), ["Chat", "Mail"]);
+            compare(content.groups[1], mail);
+            verify(mail.expanded);
+            compare(content.focusedKey, 5);
+            verify(mail.slots[1].card.activeFocus);
+            compare(content.visibleSlots().map(slot => slot.key), [8, 7, 5, 4]);
+        }
+        function test_source_collapse_clamps_bottom_and_runtime_rollback_restores_flat_cards() {
+            content.groupSources = true;
+            populate(20);
+            const group = content.groups[0];
+            const first = group.slots[0].card;
+            content.toggleSource(group.sourceKey);
+            content.listView.contentY = content.scroll.maximumY;
+            verify(content.listView.contentY > 0);
+            content.toggleSource(group.sourceKey);
+            compare(content.scroll.maximumY, 0);
+            compare(content.listView.contentY, 0);
+            content.groupSources = false;
+            compare(content.groups.length, 0);
+            compare(content.visibleSlots().length, 20);
+            compare(content.slots[0].card, first);
+            verify(content.slots.every(slot => slot.card.visible && slot.card.enabled));
+            compare(content.slots[1].card.y, content.slots[0].height + 8 * content.s);
+            content.groupSources = true;
+            compare(content.groups.length, 1);
+            compare(content.visibleSlots().length, 1);
         }
         function test_received_time_uses_quiet_application_font_without_display_boost_data() {
             return [
@@ -708,6 +855,9 @@ Item {
             const card = content.slots[2].card;
             verify(waitForPolish(card));
             tryVerify(() => card.canExpandBody && card.height > 44);
+            // Body text and host layout polish separately. Do not click a caret
+            // whose centre is still outside the card's current input clip.
+            tryVerify(() => card.paintedItem.contains(card.expandControl.mapToItem(card.paintedItem, card.expandControl.width / 2, card.expandControl.height / 2)));
             content.refresh();
             content.listView.contentY = card.y - 12;
             const before = content.listView.contentY;

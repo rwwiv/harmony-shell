@@ -896,6 +896,24 @@ layout holds, including while an external screenshot tool owns focus.
 The opening freezes the date reference and missed-mark identities.
 Readonly entries have neither action authority nor a retained progress reading.
 
+Sources use the sender's desktop-entry identity (without `.desktop`), falling
+back to its application name. Source headings show a disclosure, name, count
+and scoped Clear. Groups sort by their newest entry; cards within each sort
+newest first. Each opening starts collapsed, showing its newest card and up to
+two stacked outlines. Expanding moves the older cards down from beneath the
+fixed newest card; collapsing brings them back up underneath. Card position,
+stack height and following groups move together over m.disclosure (180ms
+InOutCubic), without fading cards. Reversals start at current progress; animation
+opt-out snaps. Moving older cards cannot take input; collapsed cards are excluded
+from input, pointer focus and keyboard navigation. Source headers remain available
+for reversals, and arrivals wait for disclosure motion before regrouping.
+Left/Right collapse/expand the focused source; Tab includes its disclosure and
+Clear commands. Source Clear uses the existing confirmation surface and dismisses
+only entries with that source identity, including live entries and same-source
+arrivals before confirmation. Cancel returns to the source command if it survives.
+`appearance.notificationGrouping: false` restores the flat list without changing
+the notification backend, expiry retention, or live popup layout.
+
 Clear all is a content-sized, right-aligned floating Quiet command with unboosted
 13px text, 16px horizontal/4px vertical padding and the compact 32px minimum
 target (not display-boosted), without a full-width stadium backing. Hover/press

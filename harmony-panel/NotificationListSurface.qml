@@ -112,6 +112,7 @@ Scope {
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
             frameDevicePixelRatio: host.devicePixelRatio
             focusFollowsPointer: root.services.settings?.snapshot?.interaction?.focusFollowsPointer === true
+            groupSources: root.services.settings?.snapshot?.appearance?.notificationGrouping !== false
             // The edge-fade texture must not acquire a second fractional translation.
             x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset, host.devicePixelRatio)
             y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
@@ -157,7 +158,7 @@ Scope {
         property real sizeBoost: 1
         property real frameDevicePixelRatio: 0
         readonly property real frameClearance: frameDevicePixelRatio > 0 ? 1 / frameDevicePixelRatio : 0
-        readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || slots.some(slot => slot.card?.bodyAnimating)
+        readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || groups.some(group => group.animating) || slots.some(slot => slot.card?.bodyAnimating)
         property Item popupHost: view
         property var resolveIcon: name => name
         property bool shown: false
@@ -166,6 +167,12 @@ Scope {
         property bool keyboardNavigated: false
         property bool surfaceActive: Window.window?.active ?? false
         property bool focusFollowsPointer: false
+        property bool groupSources: true
+        property var groups: []
+        property string clearSourceKey: ""
+        property string clearSourceName: ""
+        property Item clearOrigin: null
+        readonly property var clearEntries: controller ? controller.entries.filter(value => !clearSourceKey || Rules.sourceKey(value) === clearSourceKey) : []
         property bool confirming: false
         property real keptHeight: 0
         property real confirmationPairY: 0
@@ -181,7 +188,7 @@ Scope {
         property bool refreshing: false
         property real entranceAmount: 1
         readonly property real s: sizeBoost
-        readonly property bool frozen: slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
+        readonly property bool frozen: groups.some(group => group.animating || (surfaceActive && group.hovered) || group.pressing) || slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
         readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
         readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         readonly property alias listView: list
@@ -191,7 +198,7 @@ Scope {
         readonly property alias cancelCommand: cancel
         readonly property alias confirmCommand: confirm
         readonly property alias inputRegion: inputRegion
-        readonly property real entriesHeight: slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
+        readonly property real entriesHeight: groupSources ? groups.reduce((sum, group) => sum + group.height + 16 * s, -16 * s) : slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
         readonly property real normalHeight: slots.length ? list.height + 8 * s + clearTrigger.height : empty.height
         signal closeRequested
         width: 300 * s
@@ -202,7 +209,153 @@ Scope {
         onConfirmingChanged: {
             replacement.restart();
             if (controller && mapped)
-                controller.drawnIds = confirming ? [] : slots.filter(slot => slot.card).map(slot => slot.key);
+                controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
+        }
+        onGroupSourcesChanged: if (shown) {
+            scrollController.stop();
+            clearGroups();
+            refresh();
+        }
+
+        function visibleSlots() {
+            return slots.filter(slot => slot.card && (!groupSources || !slot.group || slot.group.expanded || slot.group.slots[0] === slot));
+        }
+        function retireSlot(slot) {
+            if (slot.card) {
+                slot.card.closeDropdown();
+                slot.card.visible = false;
+                slot.card.destroy();
+                slot.card = null;
+            }
+            if (slot.cardClip) {
+                slot.cardClip.destroy();
+                slot.cardClip = null;
+            }
+        }
+        function clearGroups() {
+            for (const slot of slots) {
+                if (slot.card) {
+                    slot.card.parent = list.contentItem;
+                    slot.card.x = 0;
+                    slot.card.y = slot.y;
+                    slot.card.listY = slot.y;
+                    slot.card.visible = true;
+                    slot.card.enabled = true;
+                    slot.card.z = 0;
+                }
+                if (slot.cardClip) {
+                    slot.cardClip.destroy();
+                    slot.cardClip = null;
+                }
+                slot.group = null;
+            }
+            for (const group of groups)
+                group.destroy();
+            groups = [];
+        }
+        function arrangeGroups() {
+            let y = 0;
+            for (const group of groups) {
+                group.y = y;
+                let localY = 0;
+                let coveredBottom = 0;
+                for (let index = 0; index < group.slots.length; ++index) {
+                    const slot = group.slots[index];
+                    const position = localY * group.reveal;
+                    const covered = Math.max(0, coveredBottom - position);
+                    slot.y = y + group.headerHeight + position;
+                    if (slot.card && slot.cardClip) {
+                        // Translucent material must not expose covered text.
+                        // Move the whole card, clipping only what remains below
+                        // the preceding card rather than fading its contents.
+                        slot.cardClip.y = position + covered;
+                        slot.cardClip.width = group.body.width;
+                        slot.cardClip.height = Math.max(0, slot.height - covered) + 2 * frameClearance;
+                        slot.cardClip.z = group.slots.length - index;
+                        slot.cardClip.visible = covered < slot.height && (index === 0 || group.expanded || group.animating);
+                        slot.card.x = frameClearance;
+                        slot.card.y = frameClearance - covered;
+                        slot.card.listY = slot.y;
+                        slot.card.visible = index === 0 || group.expanded || group.animating;
+                        slot.card.enabled = index === 0 || (group.expanded && !group.animating);
+                    }
+                    coveredBottom = Math.max(coveredBottom, position + slot.height);
+                    localY += slot.height + 8 * s;
+                }
+                y += group.height + 16 * s;
+            }
+            const maximum = list.originY + Math.max(0, y - 16 * s - list.height);
+            list.contentY = Math.max(list.originY, Math.min(list.contentY, maximum));
+        }
+        function reconcileGroups(next, preserveOrder) {
+            const definitions = Rules.sourceGroups(next.filter(slot => slot.card).map(slot => entry(slot.key)));
+            const order = preserveOrder ? groups.map(group => group.sourceKey).concat(definitions.map(value => value.key).filter(key => !groups.some(group => group.sourceKey === key))) : definitions.map(value => value.key);
+            const arranged = [];
+            for (const key of order) {
+                const definition = definitions.find(value => value.key === key);
+                if (!definition)
+                    continue;
+                let group = groups.find(value => value.sourceKey === key);
+                if (!group) {
+                    group = sourceGroups.createObject(list.contentItem, {
+                        sourceKey: key,
+                        entering: animationsEnabled && !definition.entries[0].wasDrawn
+                    });
+                    if (!group) {
+                        console.error("harmony-panel notifications: source group creation failed");
+                        for (const value of definition.entries)
+                            retireSlot(next.find(slot => slot.key === value.key));
+                        continue;
+                    }
+                }
+                group.sourceName = definition.name;
+                const members = definition.entries.map(value => next.find(slot => slot.key === value.key));
+                // Freeze retains the current stack's order, just as the flat list
+                // keeps its reading anchor while a card or menu owns input.
+                group.slots = preserveOrder ? group.slots.filter(slot => members.includes(slot)).concat(members.filter(slot => !group.slots.includes(slot))) : members;
+                for (const slot of group.slots) {
+                    slot.group = group;
+                    if (!slot.cardClip) {
+                        slot.cardClip = cardClips.createObject(group.body);
+                        if (!slot.cardClip) {
+                            console.error("harmony-panel notifications: source card clip creation failed key=" + slot.key);
+                            retireSlot(slot);
+                            continue;
+                        }
+                    }
+                    slot.cardClip.parent = group.body;
+                    slot.card.parent = slot.cardClip;
+                }
+                group.slots = group.slots.filter(slot => slot.card);
+                if (!group.slots.length) {
+                    group.destroy();
+                    continue;
+                }
+                arranged.push(group);
+            }
+            for (const group of groups.filter(value => !arranged.includes(value)))
+                group.destroy();
+            groups = arranged;
+            arrangeGroups();
+            return arranged.reduce((all, group) => all.concat(group.slots), []);
+        }
+        function toggleSource(key) {
+            const group = groups.find(value => value.sourceKey === key);
+            if (!group)
+                return;
+            cancelFocusReturn();
+            scrollController.stop();
+            for (const slot of group.slots)
+                slot.card?.closeDropdown();
+            if (!group.expanded && !group.slots.length)
+                return;
+            const target = !group.expanded;
+            if (!target && group.slots.some(slot => slot.key === focusedKey))
+                focusedKey = group.slots[0]?.key ?? null;
+            group.setExpanded(target);
+            arrangeGroups();
+            group.toggleControl.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.MouseFocusReason);
+            controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
         }
 
         function open(keyboard = false) {
@@ -225,18 +378,18 @@ Scope {
             mapped = false;
             confirming = false;
             scrollController.stop();
-            for (const slot of slots) {
-                if (slot.card) {
-                    slot.card.closeDropdown();
-                    slot.card.destroy();
-                }
-            }
+            clearGroups();
+            for (const slot of slots)
+                retireSlot(slot);
             slots = [];
             list.contentY = list.originY;
             focusedKey = null;
             missedKeys = [];
             initialKeys = [];
             failedImages = [];
+            clearSourceKey = "";
+            clearSourceName = "";
+            clearOrigin = null;
             focus = false;
             entrance.stop();
             entranceAmount = 1;
@@ -262,17 +415,14 @@ Scope {
             const focusCard = focusedCard;
             refreshing = true;
             const old = slots.slice();
-            const anchor = old.find(slot => slot.y + slot.height > list.contentY - list.originY);
+            const anchor = visibleSlots().find(slot => slot.y + slot.height > list.contentY - list.originY);
             const anchorOffset = anchor ? anchor.y - (list.contentY - list.originY) : 0;
             const away = list.contentY > list.originY + 0.5;
             let next = old.slice();
             for (const slot of next) {
                 const value = entry(slot.key);
                 if (!value && slot.card) {
-                    slot.card.closeDropdown();
-                    slot.card.visible = false;
-                    slot.card.destroy();
-                    slot.card = null;
+                    retireSlot(slot);
                 } else if (value && slot.card) {
                     slot.card.entry = cardValue(value);
                     if (measureExpansion) {
@@ -323,10 +473,13 @@ Scope {
                 slot.y = y;
                 if (slot.card) {
                     slot.card.y = y;
+                    slot.card.listY = y;
                     slot.card.heldHeight = slot.height;
                 }
                 y += slot.height + 8 * s;
             }
+            if (groupSources)
+                next = reconcileGroups(next, frozen);
             const previousIndex = old.findIndex(slot => slot.key === focusedKey);
             slots = next;
             list.forceLayout();
@@ -334,8 +487,8 @@ Scope {
                 list.contentY = list.originY + next.find(slot => slot.key === anchor.key).y - anchorOffset;
             else
                 list.contentY = Math.max(list.originY, Math.min(list.contentY, list.originY + Math.max(0, list.contentHeight - list.height)));
-            if (!next.some(slot => slot.key === focusedKey && slot.card)) {
-                const live = next.filter(slot => slot.card);
+            if (!visibleSlots().some(slot => slot.key === focusedKey)) {
+                const live = visibleSlots();
                 focusedKey = live[Math.max(0, Math.min(previousIndex, live.length - 1))]?.key ?? null;
                 if (mapped && !confirming)
                     focusEntry(focusedKey, keyboardInput);
@@ -346,7 +499,7 @@ Scope {
                     if (!initialKeys.includes(value.key))
                         value.missed = false;
                 }
-                controller.drawnIds = confirming ? [] : next.filter(slot => slot.card).map(slot => slot.key);
+                controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
                 if (next.some(slot => !old.some(previous => previous.key === slot.key)) && animationsEnabled && !entrance.running) {
                     entranceAmount = 0;
                     entrance.start();
@@ -381,7 +534,13 @@ Scope {
                 return clearTrigger;
             if (!pointerContains(viewport, position))
                 return null;
-            for (const slot of slots) {
+            for (const group of groups) {
+                for (const control of [group.toggleControl, group.clearControl]) {
+                    if (pointerContains(control, position))
+                        return control;
+                }
+            }
+            for (const slot of visibleSlots()) {
                 const card = slot.card;
                 if (!card || !pointerContains(card.paintedItem, position))
                     continue;
@@ -453,7 +612,8 @@ Scope {
             cancelFocusReturn();
             keyboardInput = keyboard;
             focusedKey = key;
-            const card = slots.find(slot => slot.key === key)?.card;
+            const slot = visibleSlots().find(slot => slot.key === key);
+            const card = slot?.card;
             if (!card) {
                 empty.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
                 return;
@@ -462,10 +622,11 @@ Scope {
             card.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
             const inset = fade.revealInset;
             const start = list.contentY - list.originY;
-            if (card.y < start + inset)
-                list.contentY = list.originY + Math.max(0, card.y - inset);
-            else if (card.y + card.height > start + list.height - inset)
-                list.contentY = list.originY + Math.min(Math.max(0, list.contentHeight - list.height), card.y + card.height - list.height + inset);
+            const top = slot.group?.slots[0] === slot ? slot.group.y : slot.y;
+            if (top < start + inset)
+                list.contentY = list.originY + Math.max(0, top - inset);
+            else if (slot.y + card.height > start + list.height - inset)
+                list.contentY = list.originY + Math.min(Math.max(0, list.contentHeight - list.height), slot.y + card.height - list.height + inset);
         }
         function dismiss(key) {
             controller.dismissEntry(entry(key), true);
@@ -482,9 +643,15 @@ Scope {
             if (controller.invokeEntry(value, identifier) && identifier === "default")
                 closeRequested();
         }
-        function beginClear() {
+        function beginClear(sourceKey = "") {
+            clearSourceKey = sourceKey;
+            const group = groups.find(value => value.sourceKey === sourceKey);
+            clearSourceName = group?.sourceName || "";
+            clearOrigin = group?.clearControl || clearTrigger;
             keptHeight = normalHeight;
-            const oldTrigger = clearTrigger.mapToItem(view, 0, 0);
+            const oldTrigger = clearOrigin.mapToItem(view, 0, 0);
+            const oldWidth = clearOrigin.width;
+            const oldHeight = clearOrigin.height;
             for (const slot of slots)
                 slot.card?.closeDropdown();
             scrollController.stop();
@@ -492,20 +659,29 @@ Scope {
             // Reserve the possible two-line live consequence before taking input.
             confirmationPairY = Math.max(confirmation.naturalHeight, 44 * s + 2 * confirmationMetrics.height + 8 * s);
             const verb = confirm.mapToItem(view, 0, 0);
-            if (verb.x < oldTrigger.x + clearTrigger.width && verb.x + confirm.width > oldTrigger.x && verb.y < oldTrigger.y + clearTrigger.height && verb.y + confirm.height > oldTrigger.y)
-                confirmationPairY = oldTrigger.y + clearTrigger.height + 8 * s;
+            if (verb.x < oldTrigger.x + oldWidth && verb.x + confirm.width > oldTrigger.x && verb.y < oldTrigger.y + oldHeight && verb.y + confirm.height > oldTrigger.y)
+                confirmationPairY = oldTrigger.y + oldHeight + 8 * s;
             cancel.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
         }
         function cancelClear() {
             confirming = false;
-            clearTrigger.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+            const target = clearOrigin?.visible ? clearOrigin : clearTrigger.visible ? clearTrigger : empty;
+            target.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+            clearOrigin = null;
+            clearSourceKey = "";
+            clearSourceName = "";
         }
         function clearAll() {
-            for (const value of controller.entries.slice())
-                controller.dismissEntry(value, true);
+            for (const value of clearEntries.slice()) {
+                if (!controller.dismissEntry(value, true))
+                    console.warn("harmony-panel notifications: clear failed key=" + value.key);
+            }
             confirming = false;
+            clearOrigin = null;
+            clearSourceKey = "";
+            clearSourceName = "";
             refresh();
-            focusEntry(null);
+            focusEntry(visibleSlots()[0]?.key ?? null);
         }
         function commands() {
             if (!focusedCard)
@@ -514,7 +690,8 @@ Scope {
             return [focusedCard.expandControl].concat(actions).filter(item => item.visible && item.enabled && (item.objectName === "notificationExpand" || item.objectName === "notificationAction" || item.objectName === "notificationOverflow"));
         }
         function tab(backwards) {
-            const stops = [focusedCard || empty].concat(commands(), slots.some(slot => slot.card) ? [clearTrigger] : []);
+            const group = slots.find(slot => slot.key === focusedKey)?.group;
+            const stops = (group ? [group.toggleControl, group.clearControl] : []).concat([focusedCard || empty], commands(), slots.some(slot => slot.card) ? [clearTrigger] : []);
             const index = stops.findIndex(item => item.activeFocus);
             stops[(index + (backwards ? -1 : 1) + stops.length) % stops.length].forceActiveFocus(Qt.TabFocusReason);
         }
@@ -543,11 +720,18 @@ Scope {
                 tab(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier));
                 return;
             }
-            if (!focusedCard?.activeFocus && !(focusFollowsPointer && focusedCard?.focusWithin)) {
+            const group = slots.find(slot => slot.key === focusedKey)?.group;
+            if (group && [Qt.Key_Left, Qt.Key_Right].includes(event.key)) {
+                const expand = event.key === Qt.Key_Right;
+                if (group.expanded !== expand && !event.isAutoRepeat)
+                    toggleSource(group.sourceKey);
+                return;
+            }
+            if (!focusedCard?.activeFocus && !group?.toggleControl.activeFocus && !group?.clearControl.activeFocus && !(focusFollowsPointer && focusedCard?.focusWithin)) {
                 event.accepted = false;
                 return;
             }
-            const live = slots.filter(slot => slot.card);
+            const live = visibleSlots();
             let index = live.findIndex(slot => slot.key === focusedKey);
             if (event.key === Qt.Key_Up)
                 index--;
@@ -559,7 +743,7 @@ Scope {
                 index = live.length - 1;
             else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                 const direction = event.key === Qt.Key_PageUp ? -1 : 1;
-                const destination = focusedCard.y + direction * list.height;
+                const destination = (slots.find(slot => slot.key === focusedKey)?.y || 0) + direction * list.height;
                 while (index + direction >= 0 && index + direction < live.length && (direction > 0 ? live[index].y < destination : live[index].y > destination))
                     index += direction;
             } else if ([Qt.Key_Delete, Qt.Key_Backspace].includes(event.key)) {
@@ -642,6 +826,8 @@ Scope {
             duration: Style.popupMotionDuration
             easing.type: Easing.OutCubic
             onFinished: {
+                for (const group of view.groups)
+                    group.entering = false;
                 for (const slot of view.slots) {
                     if (slot.card)
                         slot.card.entering = false;
@@ -680,8 +866,8 @@ Scope {
                 id: list
                 x: view.frameClearance
                 y: view.frameClearance
-                model: view.slots
-                spacing: 8 * view.s
+                model: view.groupSources ? view.groups : view.slots
+                spacing: (view.groupSources ? 16 : 8) * view.s
                 delegate: Item {
                     required property var modelData
                     width: list.width
@@ -787,8 +973,8 @@ Scope {
             trailingLaneWidth: 0
             height: Math.max(naturalHeight + 40 * view.s, pair.y + pair.height + 4.4 * view.s)
             entry: ({
-                    summary: qsTr("Clear all notifications?"),
-                    body: view.controller?.entries.some(value => value.members.length) ? qsTr("Also dismisses %1 that are still active.").arg(view.controller.entries.filter(value => value.members.length).length) : "",
+                    summary: view.clearSourceKey ? qsTr("Clear notifications from %1?").arg(view.clearSourceName) : qsTr("Clear all notifications?"),
+                    body: view.clearEntries.some(value => value.members.length) ? qsTr("Also dismisses %1 that are still active.").arg(view.clearEntries.filter(value => value.members.length).length) : "",
                     members: [],
                     actions: [],
                     appIcon: view.bellArtwork
@@ -813,7 +999,7 @@ Scope {
                 PopupCommand {
                     id: confirm
                     objectName: "notificationClearConfirm"
-                    text: qsTr("Clear all")
+                    text: view.clearSourceKey ? qsTr("Clear source") : qsTr("Clear all")
                     tier: "direct"
                     height: 35.2 * view.s
                     font.pixelSize: 14 * view.s
@@ -826,6 +1012,36 @@ Scope {
             id: cards
             ListedCard {}
         }
+        Component {
+            id: sourceGroups
+            NotificationSourceGroup {
+                width: view.width
+                sizeBoost: view.s
+                frameClearance: view.frameClearance
+                animationsEnabled: view.animationsEnabled
+                headingOpacity: entering ? view.entranceAmount : 1
+                onToggled: view.toggleSource(sourceKey)
+                onClearRequested: view.beginClear(sourceKey)
+                onFocused: if (slots.length)
+                    view.focusedKey = slots[0].key
+                onGeometryChanged: view.arrangeGroups()
+                onAnimatingChanged: {
+                    view.arrangeGroups();
+                    if (!animating && view.shown)
+                        thaw.start();
+                }
+                Component.onCompleted: {
+                    toggleControl.Keys.forwardTo = [view];
+                    clearControl.Keys.forwardTo = [view];
+                }
+            }
+        }
+        Component {
+            id: cardClips
+            Item {
+                clip: true
+            }
+        }
     }
 
     component ListedCard: NotificationCard {
@@ -833,6 +1049,7 @@ Scope {
         property Content listOwner: null
         property bool entering: false
         property bool menuFromEntry: false
+        property real listY: y
         readonly property bool selected: listOwner?.focusedKey === entry.key
         readonly property bool focusWithin: activeFocus || dismissControl.activeFocus || expandControl.activeFocus || actionRow.children.some(item => item.activeFocus) || menuOpen
         readonly property bool keyboardFocused: selected && focusWithin && listOwner?.keyboardInput === true && listOwner?.surfaceActive === true
@@ -843,7 +1060,7 @@ Scope {
         readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
         sizeBoost: listOwner?.s || 1
         frameDevicePixelRatio: listOwner?.frameDevicePixelRatio || 0
-        frameOrigin: Qt.point(listOwner?.x || 0, (listOwner?.y || 0) + y - (listOwner?.listView.contentY || 0))
+        frameOrigin: Qt.point(listOwner?.x || 0, (listOwner?.y || 0) + listY - (listOwner?.listView.contentY || 0))
         frameAlignmentMoving: listOwner?.frameAlignmentMoving || false
         animationsEnabled: listOwner?.animationsEnabled !== false
         popupHost: listOwner?.popupHost || card
