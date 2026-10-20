@@ -25,7 +25,8 @@ class CalendarTest(unittest.TestCase):
 
         class Client:
             @staticmethod
-            def connect_sync(*_args):
+            def connect_sync(_source, _kind, wait_seconds, _cancel):
+                self_test.assertEqual(wait_seconds, 2)
                 return Client()
 
             def set_default_timezone(self, zone):
@@ -330,10 +331,12 @@ class CalendarV2Test(unittest.TestCase):
 
     def bridge(self, sources=(), collections=()):
         ECal, EDS, Gio, GLib, ICal = calendar.load_gi()
+        self_test = self
 
         class Client:
             @staticmethod
-            def connect_sync(source, *_args):
+            def connect_sync(source, _kind, wait_seconds, _cancel):
+                self_test.assertEqual(wait_seconds, 0xFFFFFFFF)
                 if source.failure == "connect":
                     raise ValueError("private connection detail")
                 client = Client()
@@ -450,6 +453,17 @@ class CalendarV2Test(unittest.TestCase):
         self.assertEqual(len(value["events"]), 1)
         self.assertTrue(value["offline"])
         self.assertEqual(value["accounts"], [])
+
+    def test_offline_empty_cache_is_ready_without_waiting_for_remote_connection(self):
+        source = self.source(online=False)
+        bridge, emitted, diagnostics = self.bridge([source])
+        self.collect(bridge, [source])
+        value = json.loads(emitted[-1])
+        self.assertEqual(value["status"], "ready")
+        self.assertEqual(value["events"], [])
+        self.assertTrue(value["offline"])
+        self.assertEqual(value["unreadable"], 0)
+        self.assertEqual(diagnostics, [])
 
     def test_source_failures_are_isolated_and_over_limit_source_is_unreadable(self):
         for failure in ("connect", "read", "limit"):

@@ -145,6 +145,10 @@ after a panel restart, including its old stale-as-Offline behavior and no range
 cache. The temporary flag remains until V35 and V36 pass.
 
 The helper accepts protocol v2 and retains protocol v1 for rollback.
+V2 opens EDS clients without waiting for their remote-connected state, then
+queries the available events. It does not request a refresh or bypass EDS;
+sync and account status remain separate from the read. V1 keeps its existing
+connection wait.
 V1 payloads and failure behavior are unchanged. V2 separates real collection
 accounts (`provider`, `state`, `selected`) from an aggregate `offline` boolean,
 so a selected offline client needs no invented account. An unrelated disconnected

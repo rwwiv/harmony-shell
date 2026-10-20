@@ -521,7 +521,9 @@ class Bridge:
         return accounts
 
     def read_source_v2(self, source, first, last, cancel, zone, display_zone):
-        client = self.ECal.Client.connect_sync(source, self.ECal.ClientSourceType.EVENTS, 2, cancel)
+        # EDS documents -1 as skipping the remote-connected wait. GI exposes
+        # guint32, so pass its unsigned representation, not 0 (which can wait).
+        client = self.ECal.Client.connect_sync(source, self.ECal.ClientSourceType.EVENTS, 0xFFFFFFFF, cancel)
         client.set_default_timezone(zone)
         start = int(datetime.combine(first, time(), display_zone).timestamp())
         end = int(datetime.combine(last, time(), display_zone).timestamp())
