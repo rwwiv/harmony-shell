@@ -25,6 +25,9 @@ if name == 'quickshell':
         if mode == 'hang': time.sleep(10)
         if mode == 'lost': sys.exit(1)
         if mode == 'absent':
+            print('No running instances for "' + os.environ['HOME'] + '/.config/quickshell/panel.qml"')
+            sys.exit(255)
+        if mode == 'oldabsent':
             print('No running instances for "' + os.environ['HOME'] + '/.config/quickshell/harmony-panel/shell.qml"')
             sys.exit(255)
         if mode == 'uncertain255': sys.exit(255)
@@ -91,6 +94,9 @@ class OsdFastTests(unittest.TestCase):
             check=False,
         )
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        for call in calls:
+            if call[0] == "quickshell":
+                self.assertEqual(call[1:4], ["ipc", "--path", str(self.root / ".config/quickshell/panel.qml")])
         self.assertEqual(list(self.root.glob("harmony-osd-ipc.*")), [])
         return result, calls
 
@@ -125,7 +131,7 @@ class OsdFastTests(unittest.TestCase):
             result, calls = self.invoke("--output-volume", "raise", MODE=mode)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(sum("audio" in c for c in calls), 1)
-        for mode in ("lost", "uncertain255", "hang", "true", "", "invalid", "busy"):
+        for mode in ("lost", "uncertain255", "oldabsent", "hang", "true", "", "invalid", "busy"):
             result, calls = self.invoke("--output-volume", "raise", MODE=mode)
             self.assertEqual(result.returncode, 1, (mode, result.stderr))
             self.assertEqual(len(calls), 1)

@@ -18,7 +18,7 @@ class RecordingCaptureHandoffTests(unittest.TestCase):
         panel = (PANEL / "PanelInstance.qml").read_text()
         corner = "CornerIndicators " + balanced_block(panel, panel.index("        CornerIndicators {"))
         host_handler = re.search(r"^    onCaptureRequested: (.+)$", panel, re.MULTILINE).group(1)
-        shell = (PANEL / "shell.qml").read_text()
+        shell = (PANEL / "PanelShell.qml").read_text()
         request = balanced_block(shell, shell.index("function requestCapture(screen, mode)"))
         fixture = '''import QtQuick
 import QtTest

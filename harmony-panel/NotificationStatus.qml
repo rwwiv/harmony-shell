@@ -1,0 +1,277 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Shell-side status/actions only. Notification data and IPC handlers live in
+// harmony-notifications, including all windows and native action authority.
+Scope {
+    id: root
+    property bool active: true
+    property string servicePath: Quickshell.shellPath("notifications.qml")
+    readonly property bool remote: true
+    property bool ready: false
+    property int unseen: 0
+    property bool historyShown: false
+    readonly property alias dndState: dnd
+    property string contextJson: '{"hosts":[],"captureActive":false,"exclusiveActive":false,"popupOwner":false}'
+    property string epoch: ""
+    property int revision: -1
+    property bool subscribed: false
+    property bool stopping: false
+    property int retryMs: 250
+    property string token: String(Quickshell.processId) + ":" + Date.now()
+    property int serial: 0
+    property string pendingContext: ""
+    property string acknowledgedContext: ""
+    readonly property bool contextSynced: ready && acknowledgedContext === contextJson
+    property var queued: []
+    property var current: null
+    property string commandReply: ""
+    property string queryReply: ""
+
+    function ipc(target, method, args) {
+        return ["timeout", "--foreground", "--kill-after=1s", "2s", "quickshell", "ipc", "--path", servicePath, "--any-display", "call", "--", target, method].concat(args);
+    }
+    function applyStatus(text, fromSignal) {
+        if (text.length > 8192)
+            return false;
+        let value;
+        try {
+            value = JSON.parse(text);
+        } catch (error) {
+            return false;
+        }
+        if (!value || typeof value.epoch !== "string" || !Number.isInteger(value.revision) || typeof value.ready !== "boolean" || !Number.isInteger(value.unseen) || value.unseen < 0 || !value.dnd)
+            return false;
+        if (epoch === value.epoch && value.revision < revision)
+            return true;
+        if (!fromSignal && subscribed && epoch && epoch !== value.epoch)
+            return true;
+        if (epoch && epoch !== value.epoch)
+            acknowledgedContext = "";
+        epoch = value.epoch;
+        revision = value.revision;
+        if (fromSignal) {
+            subscribed = true;
+            sync.stop();
+            syncDeadline.stop();
+        }
+        ready = subscribed && value.ready;
+        unseen = ready ? value.unseen : 0;
+        historyShown = value.historyShown === true;
+        for (const key of ["enabled", "shown", "loaded", "busy", "actionError", "errorText", "soundSyncFailed"])
+            if (value.dnd[key] !== undefined)
+                dnd[key] = value.dnd[key];
+        retryMs = 250;
+        if (ready)
+            Qt.callLater(queueContext);
+        return true;
+    }
+    function unavailable() {
+        if (queued.length)
+            console.warn("harmony-shell notifications: discarded queued commands after service disconnect count=" + queued.length);
+        ready = false;
+        unseen = 0;
+        historyShown = false;
+        subscribed = false;
+        epoch = "";
+        revision = -1;
+        acknowledgedContext = "";
+        pendingContext = "";
+        queued = [];
+        dnd.enabled = null;
+        dnd.shown = null;
+        dnd.errorText = "Notification service unavailable.";
+        sync.stop();
+        syncDeadline.stop();
+        if (active && !stopping && !reconnect.running) {
+            reconnect.interval = retryMs;
+            reconnect.start();
+            retryMs = Math.min(8000, retryMs * 2);
+        }
+    }
+    function rejectStream() {
+        console.warn("harmony-shell notifications: status subscription failed");
+        listener.running = false;
+        unavailable();
+    }
+    function queueContext() {
+        if (!active || !ready)
+            return;
+        pendingContext = contextJson;
+        Qt.callLater(flush);
+    }
+    function flush() {
+        if (!active || !ready || ipcProcess.running)
+            return;
+        if (pendingContext) {
+            const facts = JSON.parse(pendingContext);
+            const text = pendingContext;
+            pendingContext = "";
+            serial++;
+            current = {
+                target: "notifications",
+                method: "context",
+                context: text,
+                epoch: epoch,
+                args: [JSON.stringify(Object.assign({}, facts, {
+                        epoch: epoch,
+                        token: token,
+                        serial: serial
+                    }))]
+            };
+        } else if (queued.length) {
+            current = queued[0];
+            queued = queued.slice(1);
+        } else {
+            return;
+        }
+        commandReply = "";
+        ipcProcess.command = ipc(current.target, current.method, current.args);
+        ipcProcess.running = true;
+    }
+    function request(target, method, args) {
+        if (!active || !ready || queued.length >= 16)
+            return false;
+        queued = queued.concat([
+            {
+                target: target,
+                method: method,
+                args: args
+            }
+        ]);
+        Qt.callLater(flush);
+        return true;
+    }
+    function requestHistory(screenName, keyboard) {
+        return request("notifications", "historyOnScreen", [screenName, String(keyboard)]);
+    }
+    function queryStatus() {
+        if (active && !query.running) {
+            queryReply = "";
+            query.running = true;
+        }
+    }
+    function completed(code, status) {
+        const operation = current;
+        current = null;
+        const success = code === 0 && status === 0 && commandReply === "true";
+        if (operation?.context !== undefined) {
+            acknowledgedContext = success && ready && operation.epoch === epoch ? operation.context : "";
+        }
+        if (!success) {
+            dnd.actionError = "Notification service command failed.";
+            console.warn("harmony-shell notifications: IPC failed operation=" + (operation?.method || "unknown") + " exit=" + code);
+        }
+        Qt.callLater(flush);
+    }
+
+    onContextJsonChanged: Qt.callLater(queueContext)
+    onActiveChanged: {
+        if (active) {
+            listener.running = true;
+        } else {
+            reconnect.stop();
+            listener.running = false;
+            query.running = false;
+            ipcProcess.running = false;
+            unavailable();
+        }
+    }
+    Component.onCompleted: if (active)
+        listener.running = true
+    Component.onDestruction: stopping = true
+    QtObject {
+        id: dnd
+        property var enabled: null
+        property var shown: null
+        property bool loaded: false
+        property bool busy: false
+        readonly property bool actionBusy: busy || ipcProcess.running && root.current?.target === "dnd" || root.queued.some(operation => operation.target === "dnd")
+        property bool ownChange: false
+        property bool soundSyncFailed: false
+        property string actionError: ""
+        property string errorText: "Notification service unavailable."
+        function setEnabled(value) {
+            return typeof value === "boolean" && root.request("dnd", "set", [String(value)]);
+        }
+        function refresh(toggle) {
+            return toggle && typeof shown === "boolean" ? setEnabled(!shown) : false;
+        }
+    }
+    Process {
+        id: listener
+        command: ["quickshell", "ipc", "--path", root.servicePath, "--any-display", "listen", "notifications", "statusChanged"]
+        onStarted: {
+            root.subscribed = false;
+            sync.start();
+            syncDeadline.start();
+            root.queryStatus();
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                if (!root.applyStatus(line, true))
+                    root.rejectStream();
+            }
+        }
+        stderr: SplitParser {
+            onRead: line => console.warn("harmony-shell notifications: subscription", line.slice(0, 512))
+        }
+        onRunningChanged: if (!running && !root.stopping)
+            root.unavailable()
+    }
+    Process {
+        id: query
+        command: root.ipc("notifications", "status", [])
+        stdout: SplitParser {
+            onRead: line => root.queryReply = line
+        }
+        stderr: SplitParser {
+            onRead: line => console.warn("harmony-shell notifications: status query", line.slice(0, 512))
+        }
+        // qmllint disable signal-handler-parameters
+        onExited: (code, status) => {
+            if (code === 0 && status === 0 && root.queryReply)
+                root.applyStatus(root.queryReply, false);
+        }
+        // qmllint enable signal-handler-parameters
+    }
+    Process {
+        id: ipcProcess
+        stdout: SplitParser {
+            onRead: line => root.commandReply = line.trim()
+        }
+        stderr: SplitParser {
+            onRead: line => console.warn("harmony-shell notifications: command", line.slice(0, 512))
+        }
+        // qmllint disable signal-handler-parameters
+        onExited: (code, status) => root.completed(code, status)
+        // qmllint enable signal-handler-parameters
+        onRunningChanged: if (!running && root.current)
+            Qt.callLater(() => {
+                if (root.current && !ipcProcess.running)
+                    root.completed(-1, 1);
+            })
+    }
+    Timer {
+        id: reconnect
+        onTriggered: listener.running = true
+    }
+    Timer {
+        id: sync
+        interval: 200
+        repeat: true
+        onTriggered: root.queryStatus()
+    }
+    Timer {
+        id: syncDeadline
+        interval: 3000
+        onTriggered: root.rejectStream()
+    }
+    Timer {
+        interval: 2000
+        running: root.ready
+        repeat: true
+        onTriggered: root.queueContext()
+    }
+}

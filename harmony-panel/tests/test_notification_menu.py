@@ -1,4 +1,4 @@
-"""Phase 0 menu routes, using private HOME and fake command boundaries only."""
+"""Native menu routes, using private HOME and fake command boundaries only."""
 
 import os
 from pathlib import Path
@@ -20,10 +20,10 @@ class NotificationMenuTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        self.config = self.root / ".config/quickshell/harmony-panel"
-        self.config.mkdir(parents=True)
-        self.flag = self.root / ".config/harmony-panel/native-notifications"
-        self.flag.parent.mkdir()
+        self.config = self.root / ".config/quickshell/panel.qml"
+        self.config.parent.mkdir(parents=True)
+        self.service_marker = self.root / ".config/harmony-panel/notification-service"
+        self.service_marker.parent.mkdir()
         self.runtime = self.root / "runtime"
         self.runtime.mkdir()
         self.log = self.root / "calls"
@@ -46,8 +46,7 @@ shift 3
 exec "$@"
 ''')
         self.executable("quickshell", 'printf "%s\\n" "$ACK"\nexit "$STATUS"\n')
-        self.executable("makoctl", 'exit "$STATUS"\n')
-        for name in ("qs", "systemctl", "hyprctl", "notify-send", "notification-send",
+        for name in ("makoctl", "qs", "systemctl", "hyprctl", "notify-send", "notification-send",
                      "walker", "launch-walker", "harmony-walker", "pgrep", "python3",
                      "dnd-toggle", "toggle-notification-silencing", "dnd-metadata", "wpctl"):
             self.executable(name, "exit 99\n")
@@ -73,17 +72,11 @@ exec "$@"
         action = "dismissAll" if verb == "dismiss-all" else verb
         return ["quickshell", "ipc", "--path", str(self.config), "call", "--", target, action]
 
-    def legacy_command(self, target, verb):
-        if target == "dnd":
-            return ["makoctl", "mode", "-t", "do-not-disturb"]
-        return ["makoctl", "dismiss", "--all"] if verb == "dismiss-all" else ["makoctl", verb]
-
     def assert_route(self, command):
         self.assertEqual(self.calls(), [["timeout", *BOUNDS, *command], command])
         self.assertEqual((self.root / "extension-calls").read_text(), "sourced\n")
 
-    def test_enabled_routes_send_one_exact_bounded_ipc(self):
-        self.flag.touch()
+    def test_default_routes_send_one_exact_bounded_ipc_without_enable_file(self):
         for target, verb in ROUTES:
             for alias in (target, target.upper()):
                 with self.subTest(target=alias, verb=verb):
@@ -91,29 +84,20 @@ exec "$@"
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stderr, "")
                     self.assert_route(self.native_command(target, verb))
+        self.assertEqual(list(self.service_marker.parent.iterdir()), [])
 
-    def test_absent_flag_routes_to_mako_without_sound_or_state_writes(self):
+    def test_service_routes_go_directly_to_notification_owner_not_panel(self):
+        self.service_marker.touch()
         for target, verb in ROUTES:
-            if verb == "history":
-                continue
-            for alias in (target, target.upper()):
-                with self.subTest(target=alias, verb=verb):
-                    result = self.run_menu(alias, verb)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assert_route(self.legacy_command(target, verb))
-        self.assertFalse(self.flag.exists())
-        self.assertEqual(list(self.flag.parent.iterdir()), [])
-
-    def test_legacy_history_is_unavailable_without_any_command(self):
-        result = self.run_menu("notifications", "history")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("history is unavailable under mako", result.stderr)
-        self.assertEqual(self.calls(), [])
-        self.assertEqual((self.root / "extension-calls").read_text(), "sourced\n")
+            with self.subTest(target=target, verb=verb):
+                result = self.run_menu(target, verb)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                command = self.native_command(target, verb)
+                command[3] = str(self.config.parent / "notifications.qml")
+                self.assert_route(command)
 
     def test_native_bad_ack_and_failures_never_retry_fallback_or_cold_start(self):
-        self.flag.touch()
-        cases = [(ack, "0") for ack in ("false", "", "TRUE", "true extra", " true", "true\nfalse")]
+        cases = [(ack, "0") for ack in ("false", "", "TRUE", "true extra", " true", "true ", "true\nfalse")]
         cases += [("true", status) for status in ("1", "2", "124", "127", "137", "255")]
         for target, verb in ROUTES:
             for ack, status in cases:
@@ -126,7 +110,6 @@ exec "$@"
                     self.assert_route(self.native_command(target, verb))
 
     def test_native_diagnostic_bounds_untrusted_ack(self):
-        self.flag.touch()
         result = self.run_menu("notifications", "invoke", ACK="x" * 10000)
         self.assertEqual(result.returncode, 2)
         self.assertIn("not acknowledged; not retried", result.stderr)
@@ -134,62 +117,53 @@ exec "$@"
         self.assert_route(self.native_command("notifications", "invoke"))
 
     def test_timeout_failure_is_visible_without_dispatch_or_fallback(self):
-        for native in (False, True):
-            if native:
-                self.flag.touch()
+        for service in (False, True):
+            if service:
+                self.service_marker.touch()
             for target, verb in ROUTES:
-                if not native and verb == "history":
-                    continue
-                with self.subTest(native=native, target=target, verb=verb):
+                with self.subTest(service=service, target=target, verb=verb):
                     result = self.run_menu(target, verb, TIMEOUT_STATUS="124")
-                    self.assertEqual(result.returncode, 2 if native else 124)
-                    if native:
-                        self.assertIn("status 124", result.stderr)
-                        self.assertIn("not retried", result.stderr)
-                    command = self.native_command(target, verb) if native else self.legacy_command(target, verb)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("status 124", result.stderr)
+                    self.assertIn("not retried", result.stderr)
+                    command = self.native_command(target, verb)
+                    if service:
+                        command[3] = str(self.config.parent / "notifications.qml")
                     self.assertEqual(self.calls(), [["timeout", *BOUNDS, *command]])
 
-    def test_legacy_preserves_command_failure_status(self):
-        for target, verb in ROUTES:
-            if verb == "history":
-                continue
-            for status in ("1", "7", "124", "127", "137", "255"):
-                with self.subTest(target=target, verb=verb, status=status):
-                    result = self.run_menu(target, verb, STATUS=status)
-                    self.assertEqual(result.returncode, int(status))
-                    self.assert_route(self.legacy_command(target, verb))
-
     def test_invalid_vectors_reject_before_extensions_or_any_helper(self):
-        for native in (False, True):
-            if native:
-                self.flag.touch()
+        for service in (False, True):
+            if service:
+                self.service_marker.touch()
             for target in ("notifications", "NOTIFICATIONS", "dnd", "DND"):
                 valid = "dismiss" if target.lower() == "notifications" else "toggle"
                 vectors = [(), ("",), ("unknown",), (valid.upper(),), (valid, "extra"),
                            (valid, ""), ("--help",), ("dismissAll",), ("$(touch nope)",)]
                 for args in vectors:
-                    with self.subTest(native=native, target=target, args=args):
+                    with self.subTest(service=service, target=target, args=args):
                         result = self.run_menu(target, *args)
                         self.assertEqual(result.returncode, 2)
                         self.assertIn("Usage: harmony-menu " + target.lower(), result.stderr)
                         self.assertEqual(self.calls(), [])
                         self.assertFalse((self.root / "extension-calls").exists())
 
-    def test_home_flag_controls_routing_not_alternate_xdg_config(self):
+    def test_home_service_marker_controls_routing_not_alternate_xdg_config(self):
         alternate = self.root / "alternate/harmony-panel"
         alternate.mkdir(parents=True)
-        (alternate / "native-notifications").touch()
-        result = self.run_menu("dnd", "toggle", XDG_CONFIG_HOME=str(alternate.parent))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_route(self.legacy_command("dnd", "toggle"))
-        self.flag.touch()
+        (alternate / "notification-service").touch()
         result = self.run_menu("dnd", "toggle", XDG_CONFIG_HOME=str(alternate.parent))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_route(self.native_command("dnd", "toggle"))
-        self.flag.unlink()
+        self.service_marker.touch()
+        result = self.run_menu("dnd", "toggle", XDG_CONFIG_HOME=str(alternate.parent))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        command = self.native_command("dnd", "toggle")
+        command[3] = str(self.config.parent / "notifications.qml")
+        self.assert_route(command)
+        self.service_marker.unlink()
         result = self.run_menu("dnd", "toggle")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_route(self.legacy_command("dnd", "toggle"))
+        self.assert_route(self.native_command("dnd", "toggle"))
 
 
 if __name__ == "__main__":

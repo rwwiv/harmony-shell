@@ -4,6 +4,7 @@ import Quickshell.Io
 
 Scope {
     id: root
+    property string helperPath: Quickshell.shellPath("recording_status.py")
 
     property var active: null
     property bool lastKnownActive: false
@@ -54,7 +55,7 @@ Scope {
 
         id: process
 
-        command: ["timeout", "--kill-after=1s", "4s", "python3", "-B", Quickshell.shellPath("recording_status.py")]
+        command: ["timeout", "--kill-after=1s", "4s", "python3", "-B", root.helperPath]
         running: true
         onRunningChanged: {
             if (!running && !root.received) {

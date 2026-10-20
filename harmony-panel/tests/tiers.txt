@@ -242,7 +242,7 @@ harmony-panel/tests/test_notifications_native.py
     test_notifications_native.NotificationsNativeTests.test_coalesced_entry_ends_only_after_its_last_member    # 270 ms
     test_notifications_native.NotificationsNativeTests.test_transient_timeout_signals_before_removing_the_entry    # 394 ms
     test_notifications_native.NotificationsNativeTests.test_restored_snapshot_timeout_signals_expiry    # 532 ms
-    test_notifications_native.NotificationsNativeTests.test_absent_flag_does_not_claim_name_or_read_metadata
+    test_notifications_native.NotificationsNativeTests.test_primary_panel_is_native_without_enable_file
     test_notifications_native.NotificationsNativeTests.test_capabilities_replace_signals_caption_unknown_id_and_sender_close
     test_notifications_native.NotificationsNativeTests.test_coalesced_mixed_transient_sender_close_does_not_orphan_peer
     test_notifications_native.NotificationsNativeTests.test_coalesced_nonresident_action_closes_every_peer_without_snapshot
@@ -433,3 +433,11 @@ harmony-panel/tests/tst_Workspaces.qml    # 5 of 9 tests slow, 1.5 s of 1.7 s
     Workspaces::test_slide_model_changes_unknown_and_monitor_independence    # 377 ms
     Workspaces::test_slide_progress_reversal_stationary_labels_and_modes    # 203 ms
     Workspaces::test_zero_duration_settles_in_flight    # 275 ms
+
+# Private QS service lifecycle, native IPC and reload-memory contracts.
+harmony-panel/tests/test_notification_service.py
+harmony-panel/tests/test_notification_session.py
+harmony-panel/tests/test_notification_status.py
+harmony-panel/tests/test_common_root.py
+    test_common_root.RootEntrypointTests.test_notifications_entrypoint_loads_real_service_and_helper_from_private_copy
+    test_common_root.RootEntrypointTests.test_root_entrypoints_share_config_but_keep_ipc_and_notification_ownership_separate

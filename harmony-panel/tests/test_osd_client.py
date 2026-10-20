@@ -83,6 +83,9 @@ class OsdClientTests(unittest.TestCase):
             check=False,
         )
         calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        for call in calls:
+            if call[0] == "quickshell":
+                self.assertEqual(call[1:4], ["ipc", "--path", str(Path(self.env["HOME"]) / ".config/quickshell/panel.qml")])
         return result, calls
 
     def test_default_off_and_unavailable_preflight_preserve_legacy(self):
@@ -101,6 +104,16 @@ class OsdClientTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(calls[-1][0], "swayosd-client")
+
+    def test_xdg_native_marker_does_not_change_home_ipc_selector(self):
+        self.env.pop("HARMONY_NATIVE_OSD")
+        marker = Path(self.env["XDG_CONFIG_HOME"]) / "harmony-panel/native-osd"
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+        result, calls = self.invoke("--output-volume", "raise")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls[0][-1], "ready")
+        self.assertNotIn("swayosd-client", [call[0] for call in calls])
 
     def test_native_delta_precise_zero_and_mute_helpers(self):
         for action, expected in (

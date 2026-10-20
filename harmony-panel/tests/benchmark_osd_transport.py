@@ -31,20 +31,16 @@ def main():
         prefix="osd-bench-", dir="/tmp/opencode"
     ) as directory:
         root = Path(directory)
-        config = root / ".config/quickshell/harmony-panel"
-        config.mkdir(parents=True)
-        (config / "shell.qml").write_text(SOURCE)
-        (config / "osd_client.py").symlink_to(PANEL / "osd_client.py")
-        # Resolve() in the Python router selects the original panel path. The
-        # private client adapter replaces only that path, never the IPC payload.
+        config = root / ".config/quickshell/panel.qml"
+        config.parent.mkdir(parents=True)
+        config.write_text(SOURCE)
+        helpers = config.parent / "harmony-panel"
+        helpers.mkdir()
+        (helpers / "osd_client.py").symlink_to(PANEL / "osd_client.py")
         bin_dir = root / "bin"
         bin_dir.mkdir()
         qs = shutil.which("quickshell")
-        adapter = bin_dir / "quickshell"
-        adapter.write_text(
-            f'#!/bin/sh\nshift 3\nexec "{qs}" ipc --path "$FIXTURE_CONFIG" "$@"\n'
-        )
-        adapter.chmod(0o755)
+        (bin_dir / "quickshell").symlink_to(qs)
         reader = bin_dir / "wpctl"
         reader.write_text('#!/bin/sh\nprintf "Volume: 0.55\\n"\n')
         reader.chmod(0o755)
@@ -58,7 +54,6 @@ def main():
             "XDG_CACHE_HOME": str(root / "cache"),
             "PATH": str(bin_dir),
             "HOME": str(root),
-            "FIXTURE_CONFIG": str(config),
             "HARMONY_NATIVE_OSD": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
         }

@@ -4,6 +4,7 @@ import Quickshell.Io
 
 Scope {
     id: root
+    property string helperPath: Quickshell.shellPath("network_monitor.py")
     property var snapshot: ({
             available: false,
             connected: false,
@@ -11,7 +12,7 @@ Scope {
         })
     Process {
         id: monitor
-        command: ["python3", "-B", Quickshell.shellPath("network_monitor.py")]
+        command: ["python3", "-B", root.helperPath]
         running: true
         onRunningChanged: {
             if (!running) {

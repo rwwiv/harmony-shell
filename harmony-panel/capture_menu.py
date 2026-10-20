@@ -13,7 +13,9 @@ def wait_for_overlay_release():
 
     def contains_overlay(value):
         if isinstance(value, dict):
-            return value.get("namespace") == "harmony-capture" or any(
+            return value.get("namespace") in {
+                "harmony-capture", "harmony-notifications", "harmony-notification-list"
+            } or any(
                 contains_overlay(item) for item in value.values()
             )
         if isinstance(value, list):
@@ -38,7 +40,7 @@ def wait_for_overlay_release():
         if not contains_overlay(layers):
             return
         time.sleep(0.05)
-    raise RuntimeError("Capture overlay is still mapped; capture cancelled")
+    raise RuntimeError("Capture or notification overlay is still mapped; capture cancelled")
 
 
 def command(mode, desktop=False, microphone=False):

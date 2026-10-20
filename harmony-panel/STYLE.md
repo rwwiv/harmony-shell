@@ -776,14 +776,22 @@ failures become persistent news, never a reopened surface.
 ## Notification menu routing (Phase 0)
 
 `harmony-menu notifications dismiss|dismiss-all|invoke|restore|history` and
-`harmony-menu dnd toggle` route by the HOME enable file. Arguments are validated
+`harmony-menu dnd toggle` always use native IPC; the HOME `notification-service`
+marker chooses the separate service rather than the in-process owner. Arguments are validated
 before user extensions; valid routes retain normal extension sourcing. Native
 calls require `true` and exit 0, never retry or fall back, and fail with exit 2.
-Both command routes use a 2s foreground timeout and 1s kill deadline. Legacy
-commands preserve mako's status; history is unavailable with exit 2 and no call.
-These wrappers do not perform Phase 1, rewire bindings or synchronize DND sound.
+Both command routes use a 2s foreground timeout and 1s kill deadline. There is no
+Mako fallback. These wrappers do not rewire bindings or synchronize DND sound.
 
 ## Live notification cards
+
+The opt-in `notification-service` mode moves these hosts, their registry, history
+and native controller together into `harmony-notifications`. The panel has only
+an IPC status observer and history request; it neither hosts the cards nor handles
+notification IPC in that mode. Service restart loses session memory; restarting
+the panel does not change notification presentation or its hold budgets. Shell
+placement/popup/capture facts cross through a leased scalar context. Capture
+dispatch requires acknowledgment of the current suppression context.
 
 NotificationCard is service-free paint and pointer handling. BandRegistry owns
 the screen-local slots, freeze, admission and snapshot exits;

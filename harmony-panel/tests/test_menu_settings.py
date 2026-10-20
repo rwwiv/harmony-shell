@@ -124,7 +124,7 @@ if name == "launch-editor":
 
     def assert_single_bar_call(self):
         self.assertEqual(self.calls("quickshell"), [[
-            "quickshell", "ipc", "--path", str(self.root / ".config/quickshell/harmony-panel"),
+            "quickshell", "ipc", "--path", str(self.root / ".config/quickshell/panel.qml"),
             "call", "--", "bar", "toggle",
         ]])
         self.assertEqual({call[0] for call in self.calls()}, {"pgrep", "launch-walker", "quickshell"})

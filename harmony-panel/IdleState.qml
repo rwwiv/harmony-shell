@@ -5,6 +5,7 @@ import Quickshell.Io
 Scope {
     id: root
     property string intentHelper: "idle_intent.py"
+    property string helperDirectory: Quickshell.shellPath(".")
     property int persistenceTimeoutMs: 3000
     property bool loaded: false
     property bool pending: false
@@ -78,7 +79,7 @@ Scope {
 
     Process {
         id: process
-        command: ["python3", "-B", Quickshell.shellPath(root.intentHelper), root.operation].concat(root.operation === "save" ? [root.desired ? "true" : "false"] : [])
+        command: ["python3", "-B", root.helperDirectory + "/" + root.intentHelper, root.operation].concat(root.operation === "save" ? [root.desired ? "true" : "false"] : [])
         stdout: SplitParser {
             onRead: line => {
                 if (root.expired)
@@ -149,11 +150,13 @@ Scope {
     // Observe only. Never stop/start hypridle or infer saved intent from its state.
     ToggleState {
         id: daemon
+        helperDirectory: root.helperDirectory
         kind: "idle"
         operation: "Idle daemon"
     }
     IdleInhibition {
         id: inhibition
+        helperDirectory: root.helperDirectory
         enabled: persisted.enabled
     }
 }

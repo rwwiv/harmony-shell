@@ -4,6 +4,7 @@ import Quickshell.Io
 
 Scope {
     id: root
+    property string helperPath: Quickshell.shellPath("toggle_monitor.py")
     property bool enabled: false
     property bool shown: false
     property bool ownChange: false
@@ -136,7 +137,7 @@ Scope {
     }
     Process {
         id: metadata
-        command: ["timeout", "--kill-after=1s", "5s", "python3", "-B", Quickshell.shellPath("toggle_monitor.py"), "dnd-metadata", root.operation].concat(root.operation === "set" ? [root.sentDesired ? "true" : "false"] : [])
+        command: ["timeout", "--kill-after=1s", "5s", "python3", "-B", root.helperPath, "dnd-metadata", root.operation].concat(root.operation === "set" ? [root.sentDesired ? "true" : "false"] : [])
         stdout: SplitParser {
             onRead: line => {
                 try {

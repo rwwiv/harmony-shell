@@ -60,13 +60,12 @@ if fail:
 print("update: id:0 key:'dnd-mode' value:'"+((p/'seed').read_text() if (p/'seed').exists() else 'false')+"' type:'(null)'")
 """)
         fake.chmod(0o700)
-        for name in ["NotificationState.qml", "NotificationJournal.qml", "Notifications.js", "NotificationDndState.qml",
+        for name in ["NotificationState.qml", "NotificationStatus.qml", "NotificationJournal.qml", "Notifications.js", "NotificationDndState.qml",
                      "NotificationRouting.qml", "toggle_monitor.py"]:
             (self.root / name).symlink_to(PANEL / name)
-        # The production shell's entire startup flag and loader block, not a
-        # separately maintained approximation. The old monitor alone is faked.
-        (self.root / "DndState.qml").write_text('import QtQuick\nQtObject { property bool enabled: false }\n')
-        source = (PANEL / "shell.qml").read_text()
+        # The production shell's entire startup marker and loader block, not a
+        # separately maintained approximation.
+        source = (PANEL / "PanelShell.qml").read_text()
         start = source.index("    PersistentProperties {\n        id: notificationMemory")
         end = source.index("    IdleState {", start)
         self.startup = source[start:end].replace("NotificationRouting {", "NotificationRouting {\n                    id: fixtureRoute\n                    Component.onCompleted: root.routeForTest = fixtureRoute")
@@ -87,11 +86,7 @@ print("update: id:0 key:'dnd-mode' value:'"+((p/'seed').read_text() if (p/'seed'
                 if stream:
                     stream.close()
 
-    def start(self, primary=True, enabled=True, state=None):
-        if enabled:
-            flag = self.root / "config/harmony-panel/native-notifications"
-            flag.parent.mkdir(exist_ok=True)
-            flag.touch()
+    def start(self, primary=True, state=None):
         if state is not None:
             path = self.root / "runtime/harmony-panel/dnd"
             path.parent.mkdir(exist_ok=True)
@@ -102,8 +97,10 @@ import Quickshell.Io
 Scope {
     id: root
     readonly property bool primaryPanel: PRIMARY
+    property string panelDirectory: "PANELDIR"
+    property string notificationServicePath: ""
     property bool notificationCheckDone: !primaryPanel
-    property bool nativeNotifications: false
+    property bool notificationService: false
     readonly property var dndState: dndLoader.item
     property bool autoDraw: false
     property int fixtureRevision: 0
@@ -135,7 +132,7 @@ STARTUP
         function snapshot(): string {
             const n = notificationsLoader.item;
             const d = root.dndState;
-            return JSON.stringify({revision: root.fixtureRevision, checked: root.notificationCheckDone, native: root.nativeNotifications,
+            return JSON.stringify({revision: root.fixtureRevision, checked: root.notificationCheckDone, native: root.primaryPanel,
                 ready: n ? n.ready : false, enabled: d ? d.enabled : null, loaded: d ? d.loaded : false,
                  busy: d ? d.busy : false, shown: d ? d.shown : null,
                  actionError: d ? d.actionError : "", errorText: d ? d.errorText : "",
@@ -175,13 +172,13 @@ STARTUP
         }
     }
 }
-'''.replace("PRIMARY", "true" if primary else "false").replace("STARTUP", self.startup))
+'''.replace("PRIMARY", "true" if primary else "false").replace("PANELDIR", str(self.root)).replace("STARTUP", self.startup))
         self.log = (self.root / "quickshell.log").open("a+")
         self.addCleanup(self.log.close)
         self.process = subprocess.Popen(["quickshell", "--path", str(self.root)], env=self.env,
                                         stdout=self.log, stderr=subprocess.STDOUT)
         self.children.append(self.process)
-        return self.wait(lambda s: s["checked"] and (s["ready"] if primary and enabled else True))
+        return self.wait(lambda s: s["checked"] and (s["ready"] if primary else True))
 
     def ipc(self, target, method, *args, check=True):
         result = subprocess.run(["quickshell", "ipc", "--path", str(self.root), "call", "--", target, method, *args],
@@ -234,22 +231,26 @@ STARTUP
         self.process.wait(timeout=3)
         return self.start(state="0")
 
-    def test_flag_and_primary_are_both_required(self):
-        self.start(primary=False, enabled=True)
+    def test_secondary_panel_does_not_claim_name_or_read_metadata(self):
+        self.start(primary=False)
         result = self.connection.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
             "org.freedesktop.DBus", "NameHasOwner", self.GLib.Variant("(s)", (NAME,)), None,
             self.Gio.DBusCallFlags.NO_AUTO_START, 2000, None).unpack()
         self.assertEqual(result, (False,))
         self.assertFalse(self.snapshot()["native"])
-        self.assertEqual(self.calls(), [])
-
-    def test_absent_flag_does_not_claim_name_or_read_metadata(self):
-        self.start(enabled=False)
-        self.assertFalse(self.snapshot()["native"])
-        result = self.ipc("notifications", "ready", check=False)
-        self.assertEqual((result.stdout + result.stderr).strip(), "Target not found.")
+        self.assertIsNone(self.snapshot()["enabled"])
         self.assertEqual(self.snapshot()["entries"], [])
         self.assertEqual(self.calls(), [])
+        self.assertFalse((self.root / "runtime/harmony-panel/dnd").exists())
+
+    def test_primary_panel_is_native_without_enable_file(self):
+        self.assertFalse((self.root / "config/harmony-panel").exists())
+        self.start(state="0")
+        self.assertTrue(self.snapshot()["native"])
+        self.assertEqual(self.ipc("notifications", "ready").stdout.strip(), "true")
+        self.notify("native by default")
+        self.wait(lambda s: len(s["entries"]) == 1)
+        self.assertFalse((self.root / "config/harmony-panel").exists())
 
     def test_capabilities_replace_signals_caption_unknown_id_and_sender_close(self):
         self.start(state="0")

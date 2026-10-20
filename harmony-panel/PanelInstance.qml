@@ -56,7 +56,7 @@ Scope {
     readonly property alias popup: sharedPopup
     readonly property alias childPopup: connectivityPopup
     Loader {
-        active: root.services.primaryPanel === true && !!root.services.notificationState
+        active: root.services.primaryPanel === true && !!root.services.notificationState && root.services.notificationState.remote !== true
         sourceComponent: Component {
             NotificationSurface {
                 services: root.services
@@ -380,7 +380,12 @@ Scope {
                 notificationController: root.services.notificationState || null
                 onNotificationsRequested: keyboard => {
                     root.coordinator.dismiss(root);
-                    root.services.notificationList?.toggle(root.screen, keyboard);
+                    if (root.services.notificationState?.remote === true) {
+                        if (!root.services.notificationState.requestHistory(root.screen.name, keyboard))
+                            console.warn("harmony-shell notifications: history request not admitted screen=" + root.screen.name);
+                    } else {
+                        root.services.notificationList?.toggle(root.screen, keyboard);
+                    }
                 }
                 onCaptureRequested: mode => root.captureRequested(mode, root.screen)
                 onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)

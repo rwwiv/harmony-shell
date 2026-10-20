@@ -68,10 +68,15 @@ harmony-panel/tests/tst_NotificationFramePixels.qml
 harmony-panel/tests/tst_NotificationFeedback.qml
 harmony-panel/tests/tst_NotificationStack.qml
 harmony-panel/tests/tst_NotificationList.qml
+harmony-panel/tests/tst_NotificationShellContext.qml
+harmony-panel/tests/test_notification_status.py
+harmony-panel/tests/test_common_root.py
 harmony-panel/tests/test_notifications_native.py
 harmony-panel/tests/test_notification_menu.py
 harmony-panel/tests/test_notification_geometry.py
 harmony-panel/tests/test_notification_scroll.py
+harmony-panel/tests/test_notification_session.py
+harmony-panel/tests/test_notification_service.py
 
 [session]
 harmony-panel/tests/test_focus_handoff.py

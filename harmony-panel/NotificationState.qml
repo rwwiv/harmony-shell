@@ -11,6 +11,9 @@ Scope {
     id: root
     required property var dndState
     required property var memory
+    // Keep reload memory and native objects, but never recover across processes.
+    property bool sessionOnly: false
+    readonly property var journal: journalLoader.item
     property bool ready: false
     property var entries: []
     readonly property var listEntries: entries
@@ -43,11 +46,14 @@ Scope {
         if (memory.initialized || existingReloadMemory) {
             entries = JSON.parse(memory.snapshotsJson);
             reloadLive = JSON.parse(memory.liveJson);
-            journal.writable = memory.journalWritable;
+            if (!sessionOnly && journal)
+                journal.writable = memory.journalWritable;
             memory.initialized = true;
         } else {
-            entries = journal.read();
-            memory.journalWritable = journal.writable;
+            if (!sessionOnly && journal) {
+                entries = journal.read();
+                memory.journalWritable = journal.writable;
+            }
             memory.initialized = true;
         }
         for (const entry of entries) {
@@ -97,7 +103,7 @@ Scope {
                 };
         }
         memory.liveJson = JSON.stringify(live);
-        if (checkpoint && journalReady) {
+        if (checkpoint && journalReady && !sessionOnly && journal) {
             journal.save(entries);
             checkpointClock = holdClock.elapsedMs();
         }
@@ -148,7 +154,7 @@ Scope {
                     counting: false
                 });
                 entries.push(entry);
-                entries.sort((a, b) => b.received - a.received);
+                entries.sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key));
             }
         }
         refreshTraits(entry);
@@ -313,8 +319,10 @@ Scope {
     ElapsedTimer {
         id: holdClock
     }
-    NotificationJournal {
-        id: journal
+    Loader {
+        id: journalLoader
+        active: !root.sessionOnly
+        sourceComponent: NotificationJournal {}
     }
     Component.onCompleted: {
         // PersistentProperties restores after component construction, before
@@ -322,7 +330,7 @@ Scope {
         Qt.callLater(() => {
             if (!shuttingDown) {
                 restoreMemory();
-                journalReady = true;
+                journalReady = !sessionOnly && journal !== null;
                 publish();
             }
         });

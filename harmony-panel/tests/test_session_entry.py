@@ -21,9 +21,10 @@ class SessionEntryTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        self.config = self.root / ".config/quickshell/harmony-panel"
-        self.config.mkdir(parents=True)
-        shutil.copyfile(PANEL / "session_menu.py", self.config / "session_menu.py")
+        self.config = self.root / ".config/quickshell/panel.qml"
+        self.helpers = self.config.parent / "harmony-panel"
+        self.helpers.mkdir(parents=True)
+        shutil.copyfile(PANEL / "session_menu.py", self.helpers / "session_menu.py")
         self.log = self.root / "calls"
         self.env = os.environ | {
             "HOME": str(self.root), "XDG_RUNTIME_DIR": str(self.root),
@@ -81,7 +82,7 @@ exec /usr/bin/python3 "$@"
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), [
             f"ipc ipc --path {self.config} call -- session toggle",
-            f"python -B {self.config}/session_menu.py open",
+            f"python -B {self.helpers}/session_menu.py open",
             f"ipc ipc --path {self.config} call -- session ready",
             "service --user start --no-block harmony-panel.service",
             f"ipc ipc --path {self.config} call -- session ready",

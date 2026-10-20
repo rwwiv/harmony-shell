@@ -26,7 +26,7 @@ def balanced_block(source, start):
 
 
 def production_request_session():
-    source = (PANEL / "shell.qml").read_text()
+    source = (PANEL / "PanelShell.qml").read_text()
     marker = "function requestSession(screen, keyboard = false)"
     start = source.index(marker)
     return balanced_block(source, start)

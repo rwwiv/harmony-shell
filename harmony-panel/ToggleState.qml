@@ -5,6 +5,7 @@ import Quickshell.Io
 Scope {
     id: root
     property string helperFile: "toggle_monitor.py"
+    property string helperDirectory: Quickshell.shellPath(".")
     property string kind: "dnd"
     property string operation: "DND"
     property var enabled: null
@@ -79,7 +80,7 @@ Scope {
     Process {
         id: process
         objectName: "toggleProcess"
-        command: ["python3", "-B", Quickshell.shellPath(root.helperFile), root.kind]
+        command: ["python3", "-B", root.helperDirectory + "/" + root.helperFile, root.kind]
         stdinEnabled: true
         running: true
         onStarted: {

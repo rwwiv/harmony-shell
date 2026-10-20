@@ -6,6 +6,7 @@ Scope {
     id: root
     property bool enabled: false
     property string helperFile: "idle_inhibit.py"
+    property string helperDirectory: Quickshell.shellPath(".")
     property int startupTimeoutMs: 4000
     property int retryIntervalMs: 5000
     property bool ready: false
@@ -45,7 +46,7 @@ Scope {
     }
     Process {
         id: process
-        command: ["python3", "-B", Quickshell.shellPath(root.helperFile)]
+        command: ["python3", "-B", root.helperDirectory + "/" + root.helperFile]
         stdinEnabled: true
         onRunningChanged: {
             if (!running) {
