@@ -154,6 +154,54 @@ Scope {
 
 
 class RootEntrypointTests(RootEntrypointFixture):
+    def test_notifications_entrypoint_compiles_real_source_group_in_private_root(self):
+        history_path = self.panel / "NotificationListSurface.qml"
+        history = history_path.read_text()
+        start = history.index("    component Host: PanelWindow {")
+        end = history.index("    // qmllint enable uncreatable-type", start)
+        # Qt's offscreen platform has no PanelWindow backend. Replace only that
+        # native type, keeping Content and its sibling imports in their real file.
+        history_path.write_text(history[:start] + "    component Host: QtObject { required property var modelData }\n" + history[end:])
+        (self.panel / "NotificationDesktop.qml").write_text('''import QtQuick
+import Quickshell
+import Quickshell.Io
+Scope {
+    id: desktop
+    required property var services
+    required property var context
+    readonly property var notificationList: null
+    NotificationSourceGroup {
+        id: group
+        width: 300
+        sourceName: "Fixture"
+    }
+    property Component historyComponent: Component {
+        NotificationListSurface {
+            services: null
+            coordinator: null
+        }
+    }
+    IpcHandler {
+        target: "history-style"
+        function snapshot(): string {
+            return JSON.stringify({collapse: group.toggleControl.text,
+                clear: group.clearControl.glyph});
+        }
+    }
+}
+''')
+        process, log = self.launch("notifications.qml", "notification-group")
+        try:
+            self.assertEqual(self.wait_ipc(process, "notifications", "ready", lambda value: value == "true"), "true")
+        except AssertionError:
+            self.fail(log.read_text())
+        try:
+            snapshot = json.loads(self.wait_ipc(process, "history-style", "snapshot", lambda value: value.startswith("{")))
+        except AssertionError:
+            self.fail(log.read_text())
+        self.assertEqual(snapshot, {"collapse": "Collapse", "clear": "×"})
+        self.assert_private_imports(log)
+
     def test_panel_entrypoint_passes_private_root_paths(self):
         self.shadow_panel_shell()
         process, log = self.launch("panel.qml", "panel")
