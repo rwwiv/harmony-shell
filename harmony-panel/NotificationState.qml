@@ -35,6 +35,8 @@ Scope {
     property double checkpointClock: 0
     // Paint consumers capture the exit cause before the live entry disappears.
     signal entryEnded(var key, bool expired)
+    onListOpenChanged: if (listOpen)
+        dismissPopups()
 
     function restoreMemory() {
         if (memoryRestored)
@@ -162,6 +164,12 @@ Scope {
         entry.clock = holdClock.elapsedMs();
         entry.missed = entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled));
         publish();
+        // Arrivals while history is visible belong there, not in a deferred
+        // popup queue that resurfaces when the list closes.
+        if (listOpen)
+            // The server finishes registering the native object after its
+            // notification signal returns, so close it on the next turn.
+            Qt.callLater(() => root.dismissEntry(entry));
     }
     function update(notification) {
         const entry = entries.find(candidate => candidate.members.includes(notification));
@@ -261,6 +269,16 @@ Scope {
     }
     function drawnLive() {
         return entries.filter(entry => (entry.members.length || entry.recoveryPending) && drawnIds.includes(entry.key));
+    }
+    function dismissPopups() {
+        restoreMemory();
+        restored = null;
+        restoredRemaining = 0;
+        for (const entry of entries.slice()) {
+            if (entry.members.length || entry.recoveryPending)
+                dismissEntry(entry);
+        }
+        publish();
     }
     function dismissEntry(entry, fromList = false) {
         if (!entry || !entries.includes(entry))

@@ -1869,7 +1869,11 @@ Typed IPC targets `notifications` and `dnd` acknowledge admitted actions and
 defer mutation to the next event-loop turn. `ready` confirms this process owns
 the private/session-bus notification name, not merely that the name has an owner.
 `history` toggles the summoned list on the focused screen; no invisible list
-opens. The selected screen's registry supplies drawn identities; the other
+opens. Opening history dismisses active popups, including restored and recovered
+ones, without clearing their non-transient history snapshots. Notifications
+arriving while history is open are also dismissed into history, so closing the
+list never replays them. Transient notifications retain their no-history policy.
+The selected screen's registry supplies drawn identities; the other
 screen hosts never control the backend clock or list state. `notifications dismiss`,
 `dismissAll` and `invoke` never act on snapshots. Run
 `bash tests/run_tests.sh group lint notifications controls` while working,

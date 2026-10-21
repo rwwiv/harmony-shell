@@ -157,6 +157,7 @@ STARTUP
         function draw(value: bool): bool { root.autoDraw = value; return true; }
         function set(value: bool): bool { return root.dndState.setEnabled(value); }
         function pause(value: bool): bool { notificationsLoader.item.listOpen = value; return true; }
+        function freeze(value: bool): bool { notificationsLoader.item.frozen = value; return true; }
         function mapped(): bool { notificationsLoader.item.listMapped(); return true; }
         function frozen(value: bool): bool { notificationsLoader.item.frozen = value; return true; }
         function removeFirst(): bool {
@@ -548,7 +549,7 @@ STARTUP
         self.wait(lambda s: not s["busy"] and not s["enabled"] and not s["actionError"])
         self.assertEqual([call["argv"][-1] for call in self.calls()], ["true", "false"])
 
-    def test_hidden_lifetime_missed_critical_and_list_pause(self):
+    def test_history_dismisses_active_and_arrivals_without_removing_history(self):
         self.start(state="1")
         self.notify("held", timeout=150)
         state = self.wait(lambda s: s["entries"] and s["entries"][0]["live"] == 0)
@@ -556,15 +557,55 @@ STARTUP
         self.notify("critical", timeout=50, hints={"urgency": self.GLib.Variant("y", 2)})
         self.ipc("fixture", "pause", "true")
         self.notify("paused", timeout=100)
-        time.sleep(.3)
-        state = self.snapshot()
-        self.assertEqual(sum(e["live"] for e in state["entries"]), 2)
+        state = self.wait(lambda s: len(s["entries"]) == 3 and all(e["live"] == 0 for e in s["entries"]))
+        self.assertEqual({e["summary"] for e in state["entries"]}, {"held", "critical", "paused"})
         self.ipc("fixture", "mapped")
         self.assertEqual(self.snapshot()["unseen"], 0)
         self.ipc("fixture", "pause", "false")
-        self.wait(lambda s: sum(e["live"] for e in s["entries"]) == 1)
+        self.assertEqual(sum(e["live"] for e in self.snapshot()["entries"]), 0)
+        self.assertTrue(all(not event["expired"] for event in self.ended()[-2:]))
         self.assertEqual(self.ipc("dnd", "toggle").stdout.strip(), "true")
         self.wait(lambda s: not s["busy"] and not s["enabled"])
+
+    def test_history_dismisses_coalesced_sticky_and_restored_popups_but_new_arrivals_resume(self):
+        self.start(state="0")
+        self.notify("coalesced", actions=("default", "Open"))
+        self.notify("coalesced", actions=("default", "Open"))
+        self.notify("critical", hints={"urgency": self.GLib.Variant("y", 2)})
+        self.ipc("fixture", "pause", "true")
+        state = self.wait(lambda s: len(s["entries"]) == 2 and all(e["live"] == 0 for e in s["entries"]))
+        coalesced = next(e for e in state["entries"] if e["summary"] == "coalesced")
+        self.assertEqual(coalesced["count"], 2)
+        self.assertEqual(coalesced["actions"], [])
+        self.ipc("fixture", "pause", "false")
+        self.ipc("notifications", "restore")
+        self.wait(lambda s: s["restored"] is not None)
+        self.ipc("fixture", "pause", "true")
+        self.assertIsNone(self.snapshot()["restored"])
+        self.ipc("fixture", "pause", "false")
+        state = self.snapshot()
+        self.assertIsNone(state["restored"])
+        self.assertEqual(len(state["entries"]), 2)
+        self.notify("after history")
+        state = self.wait(lambda s: any(e["summary"] == "after history" and e["live"] == 1 for e in s["entries"]))
+        self.assertEqual(sum(e["live"] for e in state["entries"]), 1)
+
+    def test_history_retires_recovered_popup_without_deleting_snapshot_or_replaying_after_restart(self):
+        self.start(state="0")
+        self.notify("recovered sticky")
+        state = self.restart(kill=True)
+        recovered = state["entries"][0]
+        self.assertTrue(recovered["recoveryPending"])
+        self.ipc("fixture", "pause", "true")
+        self.ipc("fixture", "pause", "false")
+        state = self.snapshot()
+        self.assertEqual(len(state["entries"]), 1)
+        self.assertFalse(state["entries"][0]["recoveryPending"])
+        self.assertEqual(state["ended"], [{"key": recovered["key"], "expired": False}])
+        state = self.restart(kill=True)
+        self.assertEqual(len(state["entries"]), 1)
+        self.assertEqual(state["entries"][0]["summary"], "recovered sticky")
+        self.assertFalse(state["entries"][0]["recoveryPending"])
 
     def test_seed_then_explicit_file_before_metadata_and_latest_queue(self):
         (self.root / "seed").write_text("true")
@@ -713,11 +754,11 @@ STARTUP
         self.assertGreaterEqual(recovered["remaining"], before["remaining"])
         self.assertLessEqual(recovered["remaining"] - before["remaining"], 1100)
         self.ipc("fixture", "draw", "true")
-        self.ipc("fixture", "pause", "true")
+        self.ipc("fixture", "freeze", "true")
         budget = self.snapshot()["entries"][0]["remaining"]
         time.sleep(.2)
         self.assertEqual(self.snapshot()["entries"][0]["remaining"], budget)
-        self.ipc("fixture", "pause", "false")
+        self.ipc("fixture", "freeze", "false")
         state = self.wait(lambda s: not s["entries"][0]["recoveryPending"], timeout=4)
         self.assertEqual(state["ended"], [{"key": recovered["key"], "expired": True}])
         self.assertEqual(state["endedWhilePresent"], [True])
