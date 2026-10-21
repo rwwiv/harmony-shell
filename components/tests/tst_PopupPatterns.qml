@@ -481,7 +481,9 @@ Controls.Control {
             const label = findChild(row, "propertyLabel");
             compare(label.mapToItem(row, 0, 0).x, 12);
             compare(value.mapToItem(row, value.width, 0).x, 316);
-            compare(value.text, "—");
+            compare(value.text, "");
+            row.value = "Unknown";
+            compare(value.text, "Unknown");
             compare(value.font.family, fixture.font.family);
             row.font.family = "serif";
             compare(value.font.family, "serif");
@@ -531,7 +533,7 @@ Controls.Control {
                 verify(value.contentWidth <= value.width + 1);
                 compare(value.y, label.y);
                 if (i)
-                    compare(rows[i].y, rows[i - 1].y + rows[i - 1].height + 8);
+                    compare(rows[i].y, rows[i - 1].y + rows[i - 1].height + Style.spaceAttached);
             }
             verify(findChild(rows[0], "propertyValue").lineCount > 1);
             list.width = 180;

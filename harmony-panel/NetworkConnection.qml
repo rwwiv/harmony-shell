@@ -61,7 +61,7 @@ Control {
                 text: !root.current ? qsTr("Unknown") : root.connection.ssid || qsTr("Unknown SSID")
                 font.pixelSize: Style.primarySize
                 font.weight: Font.Normal
-                activeFocusOnTab: true
+                activeFocusOnTab: false
                 persistentSelection: true
             }
         }
@@ -75,7 +75,7 @@ Control {
         ColumnLayout {
             visible: root.current
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Style.spaceAttached
             Detail {
                 label: qsTr("IPv4")
                 value: root.addresses

@@ -315,38 +315,20 @@ Controls.Control {
                     Column {
                         objectName: "vpnAddressDetails"
                         width: parent.width
-                        spacing: Style.compactSpacing
-                        TextMetrics {
-                            id: addressLabelMetrics
-                            text: "IPv6"
-                            font.family: root.font.family
-                            font.pixelSize: Style.secondarySize
-                        }
+                        spacing: Style.spaceAttached
                         Repeater {
                             model: ["IPv4", "IPv6"]
-                            RowLayout {
+                            PropertyRow {
                                 id: addressRow
                                 required property string modelData
                                 objectName: modelData === "IPv4" ? "vpnIPv4Row" : "vpnIPv6Row"
                                 width: parent.width
-                                spacing: Style.compactSpacing
-                                SelectableLabel {
-                                    objectName: addressRow.modelData === "IPv4" ? "vpnIPv4Label" : "vpnIPv6Label"
-                                    Layout.preferredWidth: Math.ceil(addressLabelMetrics.advanceWidth)
-                                    Layout.alignment: Qt.AlignTop
-                                    text: addressRow.modelData
-                                    font.pixelSize: Style.secondarySize
-                                    color: PopupStyle.secondary
-                                }
-                                SelectableLabel {
-                                    objectName: addressRow.modelData === "IPv4" ? "vpnIPv4" : "vpnIPv6"
-                                    Layout.fillWidth: true
-                                    Layout.alignment: Qt.AlignTop
-                                    text: !root.snapshot ? "Unknown" : root.snapshot.ips.filter(ip => (ip.includes(":")) === (addressRow.modelData === "IPv6")).join("\n") || "No address"
-                                    font.pixelSize: Style.secondarySize
-                                    color: PopupStyle.foreground
-                                    wrapMode: Text.WrapAnywhere
-                                }
+                                horizontalPadding: 0
+                                label: modelData
+                                value: !root.snapshot ? "Unknown" : root.snapshot.ips.filter(ip => (ip.includes(":")) === (modelData === "IPv6")).join("\n") || "No address"
+                                labelItem.objectName: modelData === "IPv4" ? "vpnIPv4Label" : "vpnIPv6Label"
+                                valueItem.objectName: modelData === "IPv4" ? "vpnIPv4" : "vpnIPv6"
+                                valueItem.wrapMode: Text.WrapAnywhere
                             }
                         }
                     }

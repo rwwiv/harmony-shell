@@ -457,6 +457,7 @@ TestCase {
         compare(ssid.textFormat, TextEdit.PlainText);
         compare(ssid.background, null);
         verify(ssid.readOnly && ssid.selectByMouse && ssid.selectByKeyboard);
+        verify(!ssid.activeFocusOnTab);
         compare(ssid.mapToItem(panel, ssid.positionToRectangle(0).x, 0).x, leading);
         verify(!findChild(wifi, "connectionStatus").visible);
         for (const label of namedItems(wifi, "propertyLabel"))

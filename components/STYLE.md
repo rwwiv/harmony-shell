@@ -514,8 +514,13 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
 - `PropertyRow`: Control API plus string `label`/`value`, `monospace` (false),
   `labelColumnWidth` (min of 92px and 35% available width), and `stacked` (available width below 240px).
   Standalone rows have 12px horizontal padding.
-  Empty values display an em dash. Metadata is always plain text and wraps without
-  ellipsis. Labels are secondary; values are foreground and right-aligned.
+  Callers supply missing-value words, such as "Unknown" or "None"; empty values
+  stay empty. Metadata is always plain text and wraps without ellipsis. Labels
+  use Quiet secondary ink; values use Content foreground ink and align right.
+  Both are selectable, support the text context menu and are never Tab stops.
+  `labelItem` and `valueItem` expose the text controls for consumer names and wrapping.
+  Network omits an Interface row; its SSID is unlabelled selectable Content text,
+  also without a Tab stop. Battery's compact composition has no details rows.
 - `SelectableLabel`: read-only Basic.TextArea with label-like zero padding and no
   background. Clears Basic's extra left inset so text starts at the item's edge;
   alignment tests check the text origin, not just item bounds.
@@ -531,7 +536,7 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   its keyboard model. No extra native window or compositor focus grab.
 - `PropertyList`: Control API plus `rows: [{label, value, monospace?}]`,
   `labelColumnWidth` (same default as PropertyRow), and `stackThreshold` (240px).
-  Supplies the same label-column width to every row, with an 8px row gap.
+  Supplies the same label-column width to every row, with attached (4px) spacing.
   The list owns 12px horizontal padding; nested rows have zero additional padding.
   Missing/null label and value fields become empty strings; an empty list is 0px high.
 - `PopupListSurface`: square, borderless Control background using `listFill`, with
@@ -718,7 +723,7 @@ project's chosen interpretation, not literal KDE or Windows platform requirement
   separate host concern, handled by the panel's bootstrap-only handoff helper.
 - Property labels occupy 92px at normal width, capped at 35% of available width,
   then an 8px column gap. Values share the right edge. Rows are top-aligned,
-  at least 20px high, with 8px between rows. Long IPv6, MAC and SSID text wraps,
+  at least 20px high, with attached (4px) spacing. Long IPv6, MAC and SSID text wraps,
   including unbroken strings. Below 240px, label and value stack with a 4px gap;
   values remain right-aligned. Never use rich text for metadata.
 - Network opens plain Ethernet/Wi-Fi groups with selectable connection details:

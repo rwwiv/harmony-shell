@@ -440,6 +440,7 @@ harmony-panel/tests/tst_TrayStrip.qml    # 5 of 23 tests slow, 2.2 s of 3.6 s
     TrayStrip::test_well_geometry_and_live_switch    # 703 ms
     TrayStrip::test_well_scroll_background_stays_at_frame    # 202 ms
 harmony-panel/tests/tst_VpnPanel.qml    # 7 of 40 tests slow, 3.2 s of 5.0 s
+    VpnPanel::test_address_rows_align_labels_and_selectable_values    # 289 ms
     VpnPanel::test_account_is_direct_for_all_current_states_and_not_in_preferences    # 213 ms
     VpnPanel::test_account_mark_waits_for_own_dispatch_keeps_confirmed_text    # 520 ms
     VpnPanel::test_framed_details_content_alignment_and_target_clearance    # 1241 ms

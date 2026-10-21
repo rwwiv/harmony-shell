@@ -1728,7 +1728,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |
 | List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
 | Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
-| Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `partial: C4.14` |
+| Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `native` |
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
 | Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `native` |
 | Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `native` |
@@ -1791,7 +1791,7 @@ secondary, failure is the error ink).
   withdrawal makes the prompt leave on its frame. *Example:* a first Wi-Fi join.
   *Counterexample:* Tailscale sign-in belongs to the Tailscale app, and
   Reminder's minutes field is a draft with no target.
-- **Details rows and selectable values** `partial: C4.14`: when a surface shows
+- **Details rows and selectable values** `native`: when a surface shows
   a subject's readings as label and value pairs, each is one PropertyRow: the
   label in Quiet secondary, the value in Content size, right-aligned on the
   content edge, selectable but never a Tab stop, with Copy and Select all in its

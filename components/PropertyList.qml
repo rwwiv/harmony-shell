@@ -12,7 +12,7 @@ PopupListSurface {
     horizontalPadding: Style.innerInset
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     contentItem: Column {
-        spacing: Style.compactSpacing
+        spacing: Style.spaceAttached
         Repeater {
             model: root.rows
             PropertyRow {

@@ -701,10 +701,14 @@ TestCase {
         const ipv6 = control(f, "vpnIPv6");
         compare(ipv4.mapToItem(f.menu, 0, 0).x, ipv6.mapToItem(f.menu, 0, 0).x);
         verify(ipv4.mapToItem(f.menu, 0, 0).y >= tailnet.mapToItem(f.menu, 0, tailnet.height).y + 12);
-        verify(ipv6.mapToItem(f.menu, 0, 0).y >= ipv4.mapToItem(f.menu, 0, ipv4.height).y + 8);
+        const row4 = control(f, "vpnIPv4Row");
+        const row6 = control(f, "vpnIPv6Row");
+        compare(row6.y - row4.y - row4.height, Style.spaceAttached);
         for (const family of ["IPv4", "IPv6"]) {
             const addresses = control(f, "vpn" + family);
             const label = control(f, "vpn" + family + "Label");
+            verify(control(f, "vpn" + family + "Row") instanceof PropertyRow);
+            verify(!addresses.activeFocusOnTab && !label.activeFocusOnTab);
             const expected = data.ips.filter(ip => ip.includes(":") === (family === "IPv6")).join("\n") || "No address";
             compare(label.text, family);
             compare(label.mapToItem(f.menu, 0, 0).x, 0);
@@ -732,7 +736,8 @@ TestCase {
         f.menu.detailsExpanded = true;
         const address = control(f, "vpnIPv4");
         verify(waitForRendering(f.menu));
-        mouseDrag(address, 1, address.height / 2, 70, 0);
+        const start = address.positionToRectangle(0);
+        mouseDrag(address, start.x, start.y + start.height / 2, 70, 0);
         verify(address.selectedText.length > 0);
         f.controller.available = false;
         compare(control(f, "vpnIPv4").text, "Unknown");

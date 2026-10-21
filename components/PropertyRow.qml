@@ -10,10 +10,12 @@ Controls.Control {
     property bool monospace: false
     property real labelColumnWidth: Math.min(92, availableWidth * 0.35)
     property bool stacked: availableWidth < 240
+    property alias labelItem: labelText
+    property alias valueItem: valueText
 
     padding: 0
     horizontalPadding: Style.innerInset
-    implicitHeight: Math.max(20, stacked ? labelText.implicitHeight + Style.smallSpacing + valueText.implicitHeight : Math.max(labelText.implicitHeight, valueText.implicitHeight)) + topPadding + bottomPadding
+    implicitHeight: Math.max(20, stacked ? labelText.implicitHeight + Style.spaceAttached + valueText.implicitHeight : Math.max(labelText.implicitHeight, valueText.implicitHeight)) + topPadding + bottomPadding
 
     contentItem: Item {
         SelectableLabel {
@@ -33,12 +35,12 @@ Controls.Control {
 
             objectName: "propertyValue"
             x: root.stacked ? 0 : root.labelColumnWidth + Style.compactSpacing
-            y: root.stacked ? labelText.implicitHeight + Style.smallSpacing : 0
+            y: root.stacked ? labelText.implicitHeight + Style.spaceAttached : 0
             width: Math.max(0, parent.width - x)
-            text: root.value.length ? root.value : "—"
+            text: root.value
             textFormat: Text.PlainText
             font.family: root.monospace ? Style.monospaceFontFamily : root.font.family
-            font.pixelSize: Style.secondarySize
+            font.pixelSize: Style.contentSize
             color: PopupStyle.foreground
             horizontalAlignment: Text.AlignRight
             wrapMode: Text.Wrap
