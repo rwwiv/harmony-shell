@@ -368,7 +368,7 @@ on the bar's glyphs remain `pending: C5.13`.
 - *Counterexample:* tray app menus may contain check and radio state, because
   Harmony owns only their container.
 
-### 7. A closed state vocabulary `partial: C4.15`
+### 7. A closed state vocabulary `native`
 
 The UI presents useful state, not a backend health report (`native`). Routine
 observations stay quiet: no loading prose, dimming, flicker or layout shifts.
@@ -673,7 +673,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a switch whose controller is restarting shows "?" and
   refuses presses, because its value is not known.
 
-**Empty** `pending: C4.15`
+**Empty** `native`
 
 - *Rule:* when a collection's source is current and holds nothing, say so once,
   in the place its first item would take, as a fragment that names the kind.

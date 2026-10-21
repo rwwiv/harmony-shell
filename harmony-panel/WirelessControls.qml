@@ -101,6 +101,7 @@ Column {
     readonly property string actionError: connectionError || (controller && ownsLease && operationRequestId >= 0 && controller.requestId === operationRequestId && controller.errorText ? (controller.ready ? controller.errorText : "Change not confirmed. Retry when available.") : "")
     readonly property bool actionable: !!controller && ownsLease && controller.ready && !controller.busy && !("pending" in controller && controller.pending) && (!flatBluetooth || observedPower !== null)
     readonly property bool scanPending: !!controller && !bluetooth && ownsLease && controller.ready && operationAction === "scan" && controller.requestId === operationRequestId && (controller.busy || controller.pending)
+    readonly property bool inventoryEmpty: !!controller && controller.ready && !!adapter && powered && !overview && displayedEntries.length === 0 && !controller.discovering && !adapter.scanning && !(operationAction === "scan" && (controller.busy || controller.pending))
     readonly property bool connectionActionable: !queuedConnect && (actionable || scanPending)
     onActionableChanged: {
         if (actionable && queuedConnect)
@@ -588,7 +589,7 @@ Column {
         implicitWidth: inventory.implicitWidth
         implicitHeight: inventory.implicitHeight
         width: inventory.width
-        visible: !root.confirmedOff && (root.displayedEntries.length > 0 || (root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true))
+        visible: !root.confirmedOff && (root.displayedEntries.length > 0 || (root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true) || root.inventoryEmpty)
     }
     Flickable {
         id: inventory
@@ -658,8 +659,19 @@ Column {
                 width: parent.width
                 visible: root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true && !root.entries.some(item => item.saved || item.connected)
                 text: "No paired devices"
-                font.pixelSize: Style.primarySize
+                font.pixelSize: Style.quietSize
                 color: PopupStyle.secondary
+                activeFocusOnTab: false
+            }
+            SelectableLabel {
+                id: nearbyEmpty
+                objectName: "wirelessEmptyInventory"
+                x: root.flatBluetooth ? 0 : Style.innerInset
+                width: parent.width - 2 * x
+                visible: root.inventoryEmpty
+                text: root.showAvailable ? (root.bluetooth ? "No devices found" : "No nearby networks") : "No saved networks"
+                color: PopupStyle.secondary
+                font.pixelSize: Style.quietSize
                 activeFocusOnTab: false
             }
             Repeater {
@@ -714,14 +726,6 @@ Column {
                 }
             }
         }
-    }
-    SelectableLabel {
-        x: root.flatBluetooth ? 0 : Style.innerInset
-        width: parent.width - 2 * x
-        visible: !!root.controller && root.controller.ready && !root.overview && root.displayedEntries.length === 0
-        text: root.showAvailable ? (root.bluetooth ? "No nearby devices" : "No nearby networks") : "No saved networks"
-        color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
-        font.pixelSize: Style.secondarySize
     }
     PopupActionRow {
         id: savedButton

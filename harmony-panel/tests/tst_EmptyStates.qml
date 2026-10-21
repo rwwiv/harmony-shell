@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import ".." as Panel
+import "../components"
 import "../components/PanelStyle.js" as Style
 
 TestCase {
@@ -11,6 +12,51 @@ TestCase {
     width: 400
     height: 700
 
+    Component {
+        id: bluetoothComponent
+        BluetoothPanelFixture {}
+    }
+    function test_bluetooth_empty_inventory_is_quiet_current_and_in_the_first_row() {
+        const fixture = createTemporaryObject(bluetoothComponent, tests);
+        const menu = fixture.panel;
+        const backend = fixture.backend;
+        menu.reset();
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: []
+        });
+        const paired = findChild(menu, "bluetoothEmptyDevices");
+        verify(paired.visible);
+        compare(paired.font.pixelSize, Style.quietSize);
+        compare(paired.color, PopupStyle.secondary);
+        compare(paired.opacity, 1);
+        verify(!paired.activeFocusOnTab);
+        findChild(menu, "bluetoothPair").clicked();
+        const empty = findChild(menu, "wirelessEmptyInventory");
+        verify(!empty.visible, "No empty claim while the search request is pending");
+        backend.discovering = true;
+        backend.ack();
+        verify(!empty.visible, "No empty claim during discovery");
+        backend.discovering = false;
+        tryCompare(empty, "visible", true);
+        compare(empty.text, "No devices found");
+        compare(empty.font.pixelSize, Style.quietSize);
+        compare(empty.color, PopupStyle.secondary);
+        compare(empty.opacity, 1);
+        verify(!empty.activeFocusOnTab);
+        const region = findChild(menu, "bluetoothInventory");
+        compare(empty.mapToItem(region.contentItem, 0, 0).y, 0);
+        compare(empty.mapToItem(menu, 0, 0).x, 0);
+        compare(empty.mapToItem(menu, empty.width, 0).x, menu.width);
+        backend.ready = false;
+        tryCompare(empty, "visible", false);
+        backend.ready = true;
+        tryCompare(empty, "visible", true);
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            adapters: []
+        });
+        tryCompare(empty, "visible", false);
+        menu.closed();
+    }
     Component {
         id: audioComponent
         Panel.AudioMenu {
