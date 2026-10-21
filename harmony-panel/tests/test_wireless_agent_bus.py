@@ -23,6 +23,9 @@ class PrivateBusProxy:
     def __init__(self, connection):
         self.connection = connection
 
+    def call(self, *args):
+        return self.connection.call(*args)
+
     def call_sync(self, *args):
         result = self.connection.call_sync(*args)
         if args[3] == "GetConnectionUnixUser":
@@ -128,6 +131,27 @@ class PrivateAgentTests(unittest.TestCase):
             self.assertEqual([("fake-pin",)], results)
             self.assertIsNone(controller.prompt)
             self.assertTrue(helper.unregister_object(registration))
+            # Exercise the real async signature and callback context, not only
+            # the fake bus used by the worker's timing and scan cases.
+            results.clear()
+            def observed_call():
+                try:
+                    controller.call_observing(
+                        wireless.DBUS, "/org/freedesktop/DBus", wireless.DBUS,
+                        "GetId", "()", (), 2000, Gio.Cancellable())
+                    results.append("completed")
+                except Exception as error:
+                    failures.append(error)
+            worker = threading.Thread(target=observed_call)
+            worker.start()
+            deadline = time.monotonic() + 3
+            while worker.is_alive() and time.monotonic() < deadline:
+                context.iteration(False)
+                time.sleep(0.005)
+            worker.join(1)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual([], failures)
+            self.assertEqual(["completed"], results)
         finally:
             for connection in connections:
                 connection.close_sync(None)

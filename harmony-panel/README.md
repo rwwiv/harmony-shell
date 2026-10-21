@@ -1664,7 +1664,14 @@ use `ListView.Contain`, without an inset.
 Tailscale's account and exit-node lists keep their 180px cap without a peek until
 C4.3b moves them to `PopupSelector`.
 
-Writes serialize per backend and selection follows readback. Failed reads disable
+Writes serialize per backend and selection follows readback. The worker reads
+and publishes while a long operation awaits its reply, publishes after each
+readback refresh, and emits a one-second heartbeat while a write is active.
+Wi-Fi scans use a separate asynchronous read, without owning the write slot;
+their running state comes from the station reading, not the method reply.
+The current Network picker still queues a choice until its scan acknowledgement;
+C4.11g removes that UI-side queue.
+Failed reads disable
 writes requiring fresh state. Any retained backend snapshot is not permission to
 display stale Network SSID or metrics; affected presentation shows Unknown.
 An action failure or cancellation does not itself clear readiness. A background

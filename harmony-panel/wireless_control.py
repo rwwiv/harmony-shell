@@ -1,7 +1,7 @@
 """Private JSON-lines wireless controller. No import-time bus or radio access.
 
-One worker serializes reads/writes; GLib dispatches agent invocations while a
-Connect/Pair call waits. Only normalized snapshots and prompts reach stdout.
+One worker serializes writes and reads while asynchronous replies wait. GLib
+dispatches agent invocations. Only normalized snapshots and prompts reach stdout.
 Input values and arbitrary D-Bus errors must never be logged.
 """
 
@@ -298,7 +298,7 @@ class Controller:
         self.cancellable = None
         self.retired = False
 
-    def publish(self):
+    def publish(self, outcome=None):
         with self.lock:
             self.emit(
                 {
@@ -314,6 +314,7 @@ class Controller:
                     "requestId": self.request_id,
                     "prompt": self.prompt,
                     "discovering": bool(self.discovery),
+                    **(outcome or {}),
                 }
             )
 
@@ -371,6 +372,69 @@ class Controller:
         if uid != 0:
             raise PermissionError("Daemon UID")
         return owner
+
+    def scan(self, request):
+        """Wi-Fi scans hold no write slot and cannot cancel another request."""
+        adapter = next((item for item in self.snapshot["adapters"]
+                        if item["path"] == request["target"]), None)
+        if not adapter or not adapter["powered"]:
+            self.failure("scan", ControllerError("Gone"))
+            self.publish({"requestId": request["requestId"], "code": "Gone"})
+            return
+        if adapter["scanning"]:
+            self.publish()
+            return
+
+        def completed(connection, result, unused):
+            try:
+                connection.call_finish(result)
+            except Exception as error:  # noqa: BLE001 - sanitized read boundary
+                code = error_code(error, self.kind)
+                # iwd may have begun a scan between our reading and dispatch.
+                if code == "InProgress":
+                    return
+                self.failure("scan", error, code)
+                with self.lock:
+                    if self.request_id == request["requestId"] and not self.active:
+                        self.code = code
+                self.publish({"requestId": request["requestId"], "code": code})
+
+        self.bus.call(
+            self.owner, request["target"], STATION, "Scan", GLib.Variant("()", ()),
+            None, Gio.DBusCallFlags.NO_AUTO_START, 15000, None, completed, None,
+        )
+        self.publish()
+
+    def call_observing(self, *args):
+        """Keep observing while the operation's asynchronous reply is pending."""
+        done, errors = threading.Event(), []
+
+        def completed(connection, result, unused):
+            try:
+                connection.call_finish(result)
+            except Exception as error:  # noqa: BLE001 - returned to the worker
+                errors.append(error)
+            finally:
+                done.set()
+
+        destination, path, interface, method, signature, values, timeout, cancel = args
+        cancel = cancel or Gio.Cancellable()
+        self.bus.call(
+            destination, path, interface, method, GLib.Variant(signature, values),
+            None, Gio.DBusCallFlags.NO_AUTO_START, timeout, cancel, completed, None,
+        )
+        try:
+            while not done.wait(0.25):
+                if self.stop.is_set():
+                    cancel.cancel()
+                    return
+                self.refresh()
+                self.publish()
+        finally:
+            if not done.is_set():
+                cancel.cancel()
+        if errors:
+            raise errors[0]
 
     def refresh(self):
         owner = self.verified_owner()
@@ -623,6 +687,14 @@ class Controller:
                 "stopScan",
             }:
                 return
+            if self.kind == "wifi" and action == "scan":
+                if not self.ready or self.retired:
+                    return
+                # A read has its own correlation, never the write's identity.
+                self.request_id = value["requestId"]
+                self.code, self.error = "", ""
+                self.scan(value)
+                return
             self.request_id = value["requestId"]
             self.code = ""
             self.passphrase_sent = False
@@ -870,7 +942,7 @@ class Controller:
             )
         elif action == "scan":
             if adapter["scanning"] and self.kind == "wifi":
-                raise ValueError("Scan already in progress")
+                return
             if self.kind == "bluetooth" and self.discovery:
                 raise ValueError("Discovery already owned")
             interface, method = (
@@ -955,7 +1027,7 @@ class Controller:
         if action == "connect-hidden":
             op["authDeadline"] = time.monotonic() + timeout / 1000
         try:
-            self.call(
+            self.call_observing(
                 self.owner,
                 target,
                 interface,
@@ -986,6 +1058,7 @@ class Controller:
         deadline = time.monotonic() + (20 if action == "scan" else 8)
         while True:
             self.refresh()
+            self.publish()
             if self.confirmed(op):
                 return
             if op.get("cancelled"):
@@ -1187,6 +1260,13 @@ def main():
     worker = threading.Thread(target=controller.work, daemon=True)
     worker.start()
 
+    def heartbeat():
+        if controller.active:
+            controller.publish()
+        return True
+
+    heartbeat_id = GLib.timeout_add(1000, heartbeat)
+
     def shutdown():
         controller.shutdown()
         loop.quit()
@@ -1212,6 +1292,7 @@ def main():
     loop.run()
     controller.shutdown()
     worker.join(10)
+    GLib.source_remove(heartbeat_id)
     bus.signal_unsubscribe(subscription)
     if not bus.is_closed():
         bus.close_sync(None)

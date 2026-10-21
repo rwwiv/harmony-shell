@@ -481,7 +481,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
   queues: that write restarts nothing.
 
-**Reads hold no write slot** `pending: C4.11c, C4.2i`
+**Reads hold no write slot** `partial: C4.2i`
 
 - *Rule:* when a request only refreshes what a service reports (a Wi-Fi scan,
   Bluetooth discovery), it is a read. Commands and settings never wait for it,

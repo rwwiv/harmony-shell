@@ -58,6 +58,22 @@ def work_until_settled(controller):
 
 
 class FakeBus:
+    def call(self, *args):
+        *parameters, callback, user_data = args
+        def run():
+            try:
+                result = (self.call_sync(*parameters), None)
+            except Exception as error:
+                result = (None, error)
+            callback(self, result, user_data)
+        threading.Thread(target=run).start()
+
+    def call_finish(self, result):
+        value, error = result
+        if error:
+            raise error
+        return value
+
     def close_sync(self, cancellable):
         self.closed = True
 
@@ -662,6 +678,92 @@ class WirelessTests(unittest.TestCase):
 
 
 class WifiTests(unittest.TestCase):
+    def test_scan_holds_no_write_slot_and_connect_dispatches_during_it(self):
+        scan_started, release_scan, connect_started = (threading.Event() for _ in range(3))
+        def hold(path, interface, method, args):
+            if method == "Scan":
+                scan_started.set()
+                release_scan.wait(3)
+            elif method == "Connect":
+                connect_started.set()
+                self.bus.objects[self.station][wireless.STATION].update(
+                    State="connected", ConnectedNetwork=self.network)
+        self.bus.hook = hold
+        try:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            self.assertTrue(scan_started.wait(1))
+            self.assertIsNone(self.controller.active)
+            self.assertEqual(self.controller.tasks.qsize(), 0)
+            self.assertFalse(self.events[-1]["busy"])
+            self.controller.submit(dict(action="connect", target=self.network, requestId=2, lease="screen:1"))
+            work_until_settled(self.controller)
+            self.assertTrue(connect_started.is_set())
+            self.assertFalse(release_scan.is_set())
+        finally:
+            release_scan.set()
+
+    def test_scan_already_running_succeeds_without_dispatch(self):
+        self.bus.objects[self.station][wireless.STATION]["Scanning"] = True
+        self.controller.refresh()
+        self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+        self.assertFalse(any(call[3] == "Scan" for call in self.bus.calls))
+        self.assertFalse(self.events[-1]["busy"])
+        self.assertEqual(self.events[-1]["code"], "")
+        self.assertTrue(self.events[-1]["snapshot"]["adapters"][0]["scanning"])
+
+    def test_scan_reply_reports_only_correlated_failure_code(self):
+        completed = threading.Event()
+        def failed_scan(path, interface, method, args):
+            if method == "Scan":
+                raise wireless.Gio.DBusError.new_for_dbus_error("net.connman.iwd.PermissionDenied", "private")
+        self.bus.hook = failed_scan
+        emit = self.controller.emit
+        def record(value):
+            emit(value)
+            if value["code"] == "PermissionDenied":
+                completed.set()
+        self.controller.emit = record
+        with contextlib.redirect_stderr(io.StringIO()) as diagnostics:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            self.assertTrue(completed.wait(1))
+        event = next(item for item in self.events if item["code"] == "PermissionDenied")
+        self.assertEqual(event["requestId"], 1)
+        self.assertEqual(event["error"], "")
+        self.assertFalse(event["busy"])
+        self.assertEqual(json.loads(diagnostics.getvalue())["code"], "PermissionDenied")
+
+    def test_long_connect_publishes_readings_each_second_and_after_every_refresh(self):
+        release, started = threading.Event(), threading.Event()
+        def connect(path, interface, method, args):
+            if method == "Connect":
+                started.set()
+                release.wait(5)
+                self.bus.objects[self.station][wireless.STATION].update(
+                    State="connected", ConnectedNetwork=self.network)
+        self.bus.hook = connect
+        self.controller.submit(dict(action="connect", target=self.network, requestId=1, lease="screen:1"))
+        publications = []
+        emit = self.controller.emit
+        self.controller.emit = lambda value: (publications.append(time.monotonic()), emit(value))
+        worker = threading.Thread(target=lambda: work_until_settled(self.controller))
+        worker.start()
+        try:
+            self.assertTrue(started.wait(1))
+            for tick in range(3):
+                self.bus.objects[self.station][wireless.IWD + ".Device"]["Name"] = str(tick)
+                time.sleep(1)
+                self.assertEqual(self.events[-1]["snapshot"]["adapters"][0]["name"], str(tick))
+                self.assertLess(time.monotonic() - publications[-1], 1)
+            release.set()
+            worker.join(2)
+            self.assertFalse(worker.is_alive())
+            self.assertTrue(self.events[-1]["snapshot"]["entries"][0]["connected"])
+            self.assertGreaterEqual(len(publications), 10)
+        finally:
+            release.set()
+            self.controller.stop.set()
+            worker.join(3)
+
     def test_manual_authentication_expiry_publishes_deadline_and_keeps_terminal_cause(self):
         op = self.manual_operation()
         self.controller.resolve_manual_target(op)
