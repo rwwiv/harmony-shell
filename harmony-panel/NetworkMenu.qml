@@ -161,6 +161,9 @@ Control {
     function focusSafe() {
         if (!networkActions.opened || !visible || !Window.window || !Window.window.visible)
             return;
+        // A settled draft's failure event owns focus, not late prompt cleanup.
+        if (networkActions.submitted && networkActions.connectionContext && networkActions.connectionContext.outcome)
+            return;
         let target = networkActions.prompt && credentialHost && password.visible ? password : null;
         if (!target && picking) {
             for (let i = 0; i < nearbyNetworks.count; i++) {

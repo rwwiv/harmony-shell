@@ -832,6 +832,27 @@ TestCase {
         backend.ack();
         tryCompare(field, "selectedText", "synthetic-only");
     }
+    function test_deferred_prompt_focus_restoration_keeps_failed_draft_selected() {
+        connectPrompt("retain-selection");
+        const field = item("passwordField");
+        tryVerify(() => field.visible && field.activeFocus);
+        field.text = "synthetic-only";
+        panel.actions.respond("retain-selection", field.text);
+        backend.errorText = "Join failed";
+        backend.errorCode = "Failed";
+        backend.ack();
+        tryCompare(field, "selectedText", "synthetic-only");
+        verify(field.activeFocus);
+        Qt.callLater(panel.focusSafe);
+        wait(30);
+        compare(field.selectedText, "synthetic-only", "Late prompt cleanup must not clear failure selection");
+        verify(field.activeFocus);
+        const back = item("backAction");
+        back.forceActiveFocus(Qt.TabFocusReason);
+        Qt.callLater(panel.focusSafe);
+        wait(30);
+        verify(back.activeFocus, "Late cleanup must also respect subsequent user focus changes");
+    }
     function test_kept_password_has_one_cancel_and_no_selection_while_joining(data) {
         connectPrompt("one-cancel");
         const field = item("passwordField");
