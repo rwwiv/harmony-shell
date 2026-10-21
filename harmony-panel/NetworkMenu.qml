@@ -24,6 +24,7 @@ Control {
     property bool advancedDispatched: false
     property string lastEntryKey: ""
     property Item credentialHost: null
+    property string credentialRevision: ""
     readonly property alias actions: networkActions
     readonly property PopupOverflow overflowMenu: header.loadedTrailing as PopupOverflow
     readonly property Item dropdownSurface: overflowMenu ? overflowMenu.dropdownSurface : null
@@ -232,12 +233,16 @@ Control {
                 }
             });
         }
-        onPromptKeyChanged: Qt.callLater(() => {
-            if (root) {
-                root.attachCredentials();
-                root.focusSafe();
-            }
-        })
+        onPromptKeyChanged: {
+            if (networkActions.prompt && !networkActions.submitted)
+                root.credentialRevision = networkActions.prompt.id;
+            Qt.callLater(() => {
+                if (root) {
+                    root.attachCredentials();
+                    root.focusSafe();
+                }
+            });
+        }
         onConnectionContextChanged: Qt.callLater(() => {
             if (root) {
                 root.syncNearby();
@@ -510,7 +515,7 @@ Control {
         objectName: "credentialEntrance"
         animationsEnabled: root.animationsEnabled
         active: root.visible && root.enabled
-        revision: networkActions.prompt ? networkActions.prompt.id : networkActions.submitted && networkActions.connectionContext ? String(networkActions.connectionContext.requestId) : ""
+        revision: root.credentialRevision
     }
     ColumnLayout {
         id: credentials

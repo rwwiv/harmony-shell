@@ -769,6 +769,37 @@ TestCase {
         panel.actions.cancel();
         compare(field.text, "");
     }
+    function test_submitted_password_and_retry_keep_the_same_visible_prompt_without_refading() {
+        connectPrompt("stable-submit");
+        const field = item("passwordField");
+        const entrance = item("credentialEntrance");
+        const credentials = item("credentials");
+        tryVerify(() => field.visible && field.activeFocus);
+        tryCompare(entrance, "amount", 1);
+        const host = credentials.parent;
+        const height = credentials.height;
+        field.text = "synthetic-only";
+        mouseClick(item("submitPassword"));
+        compare(backend.responses, 1);
+        compare(entrance.amount, 1, "Submitting must not restart the entrance fade");
+        verify(!entrance.running);
+        compare(credentials.parent, host);
+        compare(credentials.height, height);
+        verify(field.visible && field.readOnly);
+        backend.errorText = "Join failed";
+        backend.errorCode = "Failed";
+        backend.ack();
+        tryVerify(() => !field.readOnly);
+        mouseClick(item("submitPassword"));
+        compare(backend.calls.length, 2);
+        compare(entrance.amount, 1, "Retrying must retain the submitted prompt");
+        backend.prompt = backend.promptFor("stable-retry", "Guest");
+        tryCompare(backend, "responses", 2);
+        compare(entrance.amount, 1, "Answering the retry prompt must not refade the kept draft");
+        verify(!entrance.running);
+        compare(credentials.parent, host);
+        compare(field.text, "synthetic-only");
+    }
     function test_power_off_after_back_mid_join_uses_ordinary_write() {
         connectPrompt("back-power");
         panel.back();
