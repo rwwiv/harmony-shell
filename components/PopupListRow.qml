@@ -9,6 +9,7 @@ Controls.Control {
     property string lane: "menu"
     property string text: ""
     property string statusText: ""
+    property string statusSource: "initial"
     property string errorText: ""
     property string readingText: ""
     property Component readingComponent: null
@@ -30,6 +31,7 @@ Controls.Control {
     property alias command: action
     property alias menu: more
     property alias nameLabel: name
+    property alias nameArea: nameRow
     property alias statusLabel: status
     property alias errorLabel: failure
     property alias tooltip: nameTooltip
@@ -46,6 +48,10 @@ Controls.Control {
     readonly property real nameWidth: Math.max(0, width - laneWidth - (actionWidth ? actionWidth + Style.spaceRelated : 0) - (readingWidth ? readingWidth + Style.spaceRelated : 0) - (laneWidth ? Style.spaceRelated : 0))
     readonly property real baseHeight: option ? Math.max(Style.popupDeviceHeight, name.implicitHeight + Style.spaceAttached + status.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
     property bool statusAtRest: false
+    onStatusTextChanged: if (statusSource === "observation")
+        statusAtRest = statusText.length > 0
+    onStatusSourceChanged: if (statusSource === "observation")
+        statusAtRest = statusText.length > 0
     property int menuReturnReason: Qt.MouseFocusReason
     property bool menuWasOpen: false
     property bool complete: false
@@ -129,6 +135,7 @@ Controls.Control {
     contentItem: Item {
         Item {
             id: nameRow
+            readonly property string text: root.text
             width: root.nameWidth
             height: name.implicitHeight
             y: root.option ? Style.spaceRelated : (root.baseHeight - height - (root.statusAtRest ? Style.spaceAttached + status.implicitHeight : 0)) / 2
@@ -139,7 +146,7 @@ Controls.Control {
             }
             Text {
                 id: name
-                width: nameTrailing.active ? Math.min(nameMetrics.advanceWidth, Math.max(0, parent.width - nameTrailing.width - Style.spaceAttached)) : parent.width
+                width: (nameTrailing.item as Item)?.visible ? Math.min(Math.ceil(Math.max(nameMetrics.width, nameMetrics.advanceWidth)), Math.max(0, parent.width - nameTrailing.width - Style.spaceAttached)) : parent.width
                 height: implicitHeight
                 text: root.text
                 textFormat: Text.PlainText

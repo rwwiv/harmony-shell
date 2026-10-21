@@ -508,8 +508,10 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   `commandText`, `commandPendingText` and the column's `commandWidth` feed the
   compact command. A lone row runs that command from Enter/Space; the pill is
   not a separate stop. Feedback grows down without moving the name or lane;
-  `statusText` present at creation supplies the rest two-line form. `command`,
-  `menu`, `nameLabel`, `statusLabel`, `errorLabel`, `tooltip` and `readingItem`
+  `statusText` present at creation supplies the rest two-line form.
+  `statusSource: "observation"` opts into the current status's rest form for
+  changing source readings; the default `"initial"` keeps feedback geometry.
+  `command`, `menu`, `nameArea`, `nameLabel`, `statusLabel`, `errorLabel`, `tooltip` and `readingItem`
   expose the owned controls/slots. `activated()` never mutates confirmed state.
   `popupHost`, `cornerScale` and `animationsEnabled` follow shared contracts.
   Unknown variants warn and draw nothing. Regions use `popupListMaximumHeight`

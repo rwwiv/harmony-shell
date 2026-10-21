@@ -1758,7 +1758,7 @@ secondary, failure is the error ink).
   ", secured". The reading slot draws the subject's own glyph under rules 3a and
   3b. *Example:* the Wi-Fi picker. *Counterexample:* Bluetooth's rows carry a
   command, because several devices can be connected at once.
-- **PopupListRow's action variant and a lone lane** `partial: C4.12b`:
+- **PopupListRow's action variant and a lone lane** `native`:
   when several rows can be active at once, a row is its name over an optional
   line, then a lane with one compact Direct command and, only in a view where
   some row has rare verbs, ⋮, whose slot is then reserved on every row. A line

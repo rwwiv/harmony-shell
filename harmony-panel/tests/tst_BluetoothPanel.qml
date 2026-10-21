@@ -523,6 +523,7 @@ TestCase {
         compare(child("popupHeader").height, 32);
         for (const path of ["/device/headphones", "/device/keyboard"]) {
             const row = child("wirelessCard-" + path);
+            verify(child("wirelessListRow-" + path) instanceof PopupListRow);
             compare(row.background.color.a, 0);
             const name = child("wirelessEntry-" + path);
             verify(name.enabled);
@@ -555,7 +556,7 @@ TestCase {
         const primary = child("bluetoothPrimary-/device/headphones");
         compare(battery.text, "· 0%");
         verify(battery.visible);
-        compare(battery.parent, name.parent);
+        compare(battery.parent.parent, name.parent);
         verify(battery.mapToItem(panel, 0, 0).x >= name.mapToItem(panel, name.width, 0).x + Style.smallSpacing);
         verify(primary.mapToItem(panel, 0, 0).x >= battery.mapToItem(panel, battery.width, 0).x + 8);
         compare(name.lineCount, 1);

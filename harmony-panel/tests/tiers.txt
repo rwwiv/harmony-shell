@@ -324,6 +324,7 @@ harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
     BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
 harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
 harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_battery_beside_identity_zero_and_exceptional_status    # 225 ms
     BluetoothPanel::test_confirmation_accept_and_cancel    # 234 ms
     BluetoothPanel::test_failure_line_keeps_identity_and_pill_geometry    # 325 ms
     BluetoothPanel::test_framed_header_retains_switch_target_in_margin    # 206 ms

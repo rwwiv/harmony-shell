@@ -316,6 +316,25 @@ Item {
             compare(item.command.y, commandY);
             compare(item.height, height + item.statusLabel.implicitHeight);
         }
+        function test_observed_status_uses_its_current_rest_form_without_feedback_growth() {
+            const item = row({
+                variant: "action",
+                statusSource: "observation",
+                statusText: "",
+                commandText: "Connect"
+            });
+            const height = item.height;
+            const singleY = item.nameLabel.mapToItem(item, 0, 0).y;
+            item.statusText = "Unknown";
+            verify(item.nameLabel.mapToItem(item, 0, 0).y < singleY);
+            compare(item.height, height);
+            item.statusText = "";
+            compare(item.nameLabel.mapToItem(item, 0, 0).y, singleY);
+            compare(item.height, height);
+            item.errorText = "Could not connect.";
+            compare(item.nameLabel.mapToItem(item, 0, 0).y, singleY);
+            compare(item.height, height + item.errorLabel.implicitHeight);
+        }
         function test_unknown_variant_warns_and_draws_nothing() {
             ignoreWarning("PopupListRow: unknown variant invalid");
             const item = row({

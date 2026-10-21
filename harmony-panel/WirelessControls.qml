@@ -12,7 +12,7 @@ Column {
     property bool flatPresentation: false
     property real detailCornerScale: PopupStyle.cornerScale
     property bool savedExpanded: true
-    property real maximumInventoryHeight: 352
+    property real maximumInventoryHeight: Style.popupListMaximumHeight
     property Component footerComponent: null
     readonly property bool flatBluetooth: flatPresentation && bluetooth
     property var leaseController: null
