@@ -935,19 +935,34 @@ class Controller:
         adapters = {item["path"]: item for item in self.snapshot["adapters"]}
         entries = {item["path"]: item for item in self.snapshot["entries"]}
         item = entries.get(target)
-        if target not in adapters and not item:
+        wifi_disconnect = self.kind == "wifi" and action == "disconnect"
+        wifi_forget = self.kind == "wifi" and action == "forget"
+        if self.verified_owner() != self.owner:
+            raise ControllerError("ServiceRestarted")
+        if wifi_forget:
+            if KNOWN not in self.objects.get(target, {}):
+                return
+        if not wifi_forget and target not in adapters and not item:
             raise ControllerError("Gone")
         adapter = (
             adapters.get(target)
-            if action in {"power", "scan", "stopScan", "connect-hidden"}
+            if wifi_disconnect or action in {"power", "scan", "stopScan", "connect-hidden"}
             else adapters.get(item["adapter"] if item else "")
         )
-        if not adapter or (not adapter["powered"] and action != "power"):
+        if wifi_disconnect:
+            if not isinstance(op["value"], str) or not op["value"].startswith("/"):
+                raise ValueError("Network path required")
+            if adapter and (adapter["state"] not in ("connected", "roaming")
+                            or adapter["network"] != op["value"]):
+                return
+        if not wifi_forget and (not adapter or (not adapter["powered"] and action != "power")):
             raise ValueError("Target unavailable or radio disabled")
-        if self.verified_owner() != self.owner:
-            raise ControllerError("ServiceRestarted")
         args, signature, timeout = (), "()", CALL_MS
-        if action == "connect-hidden":
+        if wifi_disconnect:
+            interface, method, timeout = STATION, "Disconnect", 15000
+        elif wifi_forget:
+            interface, method = KNOWN, "Forget"
+        elif action == "connect-hidden":
             if self.kind != "wifi" or STATION not in self.objects.get(target, {}):
                 raise ValueError("Station unavailable")
             target = self.resolve_manual_target(op)
@@ -1013,8 +1028,6 @@ class Controller:
                 if not item["connected"]:
                     raise ValueError("Connection changed")
                 method, timeout = "Disconnect", 15000
-                if self.kind == "wifi":
-                    target, interface = item["adapter"], STATION
             elif action == "pair" and self.kind == "bluetooth":
                 if item["saved"]:
                     raise ValueError("Already paired")
@@ -1035,10 +1048,6 @@ class Controller:
                         "(o)",
                     )
                     args = (op["target"],)
-                else:
-                    target, interface, method = item["known"], KNOWN, "Forget"
-                    if KNOWN not in self.objects.get(target, {}):
-                        raise ValueError("Saved network disappeared")
             else:
                 raise ValueError("Unsupported action")
         if action == "scan" and self.kind == "bluetooth":
@@ -1070,6 +1079,11 @@ class Controller:
                 self.cancellable,
             )
         except Exception as error:
+            if (wifi_disconnect and isinstance(error, GLib.Error)
+                    and Gio.DBusError.get_remote_error(error) == IWD + ".NotConnected"):
+                self.refresh()
+                self.publish()
+                return
             if timeout == OP_MS and (
                 isinstance(error, TimeoutError)
                 or (
@@ -1150,8 +1164,14 @@ class Controller:
         if action == "scan":
             return self.kind == "bluetooth" or (adapter and not adapter["scanning"])
         if action == "forget":
+            if self.kind == "wifi":
+                return not any(entry["saved"] and entry["known"] == op["target"]
+                               for entry in self.snapshot["entries"])
             return not item or not item["saved"]
         if action == "disconnect":
+            if self.kind == "wifi":
+                station = self.objects.get(op["target"], {}).get(STATION, {})
+                return station.get("State") == "disconnected" or station.get("ConnectedNetwork") != op["value"]
             return not item or not item["connected"]
         if action in ("connect", "pair", "trust"):
             key = {"connect": "connected", "pair": "saved", "trust": "trusted"}[action]

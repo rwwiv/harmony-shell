@@ -142,6 +142,158 @@ class FakeBus:
 
 
 class WirelessTests(unittest.TestCase):
+    def test_wifi_disconnect_guards_station_and_confirms_already_left_network(self):
+        for state, network in (("disconnected", "/old"), ("connecting", "/other"),
+                               ("connected", "/other"), ("roaming", "/other")):
+            with self.subTest(state=state, network=network):
+                bus = FakeBus({"/station": {
+                    wireless.IWD + ".Device": {"Powered": True},
+                    wireless.STATION: {"State": state, "ConnectedNetwork": network},
+                }})
+                events = []
+                controller = wireless.Controller("wifi", bus, events.append)
+                controller.refresh()
+                controller.submit(dict(action="disconnect", target="/station", value="/old",
+                                       requestId=1, lease="screen:1"))
+                self.assertEqual(work_until_settled(controller), "")
+                self.assertFalse(events[-1]["busy"])
+                self.assertEqual(events[-1]["code"], "")
+                self.assertEqual(events[-1]["snapshot"]["adapters"][0]["state"], state)
+                self.assertFalse(any(call[3] == "Disconnect" for call in bus.calls))
+
+    def test_wifi_disconnect_dispatches_only_matching_connected_station(self):
+        for state in ("connected", "roaming"):
+            with self.subTest(state=state):
+                objects = {"/station": {
+                    wireless.IWD + ".Device": {"Powered": True},
+                    wireless.STATION: {"State": state, "ConnectedNetwork": "/old"},
+                }}
+                bus = FakeBus(objects)
+                controller = wireless.Controller("wifi", bus, lambda value: None)
+                def disconnect(path, interface, method, args):
+                    if method == "Disconnect":
+                        objects[path][interface]["State"] = "disconnected"
+                bus.hook = disconnect
+                controller.run_action(dict(action="disconnect", target="/station", value="/old"))
+                writes = [call for call in bus.calls if call[3] == "Disconnect"]
+                self.assertEqual(writes, [(bus.owner, "/station", wireless.STATION,
+                                           "Disconnect", (), 15000)])
+                self.assertTrue(controller.confirmed(dict(action="disconnect", target="/station", value="/old")))
+
+    def test_wifi_disconnect_not_connected_reply_is_success(self):
+        objects = {"/station": {
+            wireless.IWD + ".Device": {"Powered": True},
+            wireless.STATION: {"State": "connected", "ConnectedNetwork": "/old"},
+        }}
+        bus = FakeBus(objects)
+        events = []
+        controller = wireless.Controller("wifi", bus, events.append)
+        controller.refresh()
+        def disconnect(path, interface, method, args):
+            if method == "Disconnect":
+                objects[path][interface]["State"] = "disconnected"
+                raise wireless.Gio.DBusError.new_for_dbus_error(wireless.IWD + ".NotConnected", "private")
+        bus.hook = disconnect
+        controller.submit(dict(action="disconnect", target="/station", value="/old",
+                               requestId=1, lease="screen:1"))
+        self.assertEqual(work_until_settled(controller), "")
+        self.assertEqual(events[-1]["error"], "")
+        self.assertEqual(events[-1]["code"], "")
+        self.assertEqual(events[-1]["snapshot"]["adapters"][0]["state"], "disconnected")
+
+    def test_wifi_forget_known_path_survives_range_loss_and_confirms_absence(self):
+        for in_range in (False, True):
+            for vanished in (False, True):
+                with self.subTest(in_range=in_range, vanished=vanished):
+                    objects = {"/station": {wireless.IWD + ".Device": {"Powered": True}}}
+                    if not vanished:
+                        objects["/known"] = {wireless.KNOWN: {"Name": "Private", "Type": "psk"}}
+                        if in_range:
+                            objects["/network"] = {wireless.NETWORK: {
+                                "Device": "/station", "Name": "Private", "Type": "psk", "KnownNetwork": "/known",
+                            }}
+                    bus = FakeBus(objects)
+                    controller = wireless.Controller("wifi", bus, lambda value: None)
+                    def forget(path, interface, method, args):
+                        if method == "Forget":
+                            del objects[path]
+                            if "/network" in objects:
+                                del objects["/network"][wireless.NETWORK]["KnownNetwork"]
+                    bus.hook = forget
+                    controller.run_action(dict(action="forget", target="/known", value=None))
+                    writes = [call[1:4] for call in bus.calls if call[3] == "Forget"]
+                    self.assertEqual(writes, [] if vanished else [("/known", wireless.KNOWN, "Forget")])
+                    self.assertTrue(controller.confirmed(dict(action="forget", target="/known")))
+
+    def test_wifi_forget_does_not_require_a_powered_or_present_adapter(self):
+        for adapter_present in (False, True):
+            with self.subTest(adapter_present=adapter_present):
+                objects = {"/known": {wireless.KNOWN: {"Name": "Private", "Type": "psk"}}}
+                if adapter_present:
+                    objects["/station"] = {wireless.IWD + ".Device": {"Powered": False}}
+                bus = FakeBus(objects)
+                controller = wireless.Controller("wifi", bus, lambda value: None)
+                def forget(path, interface, method, args):
+                    if method == "Forget":
+                        del objects[path]
+                bus.hook = forget
+                controller.run_action(dict(action="forget", target="/known", value=None))
+                self.assertEqual([call[1:4] for call in bus.calls if call[3] == "Forget"],
+                                 [("/known", wireless.KNOWN, "Forget")])
+
+    def test_wifi_disconnect_readback_waits_through_disconnecting_same_network(self):
+        objects = {"/station": {
+            wireless.IWD + ".Device": {"Powered": True},
+            wireless.STATION: {"State": "connected", "ConnectedNetwork": "/old"},
+        }}
+        bus = FakeBus(objects)
+        controller = wireless.Controller("wifi", bus, lambda value: None)
+        op = dict(action="disconnect", target="/station", value="/old")
+        def disconnect(path, interface, method, args):
+            if method == "Disconnect":
+                objects[path][interface]["State"] = "disconnecting"
+        bus.hook = disconnect
+        def complete(delay):
+            self.assertEqual(delay, .25)
+            self.assertFalse(controller.confirmed(op))
+            objects["/station"][wireless.STATION]["ConnectedNetwork"] = "/other"
+        with patch.object(controller.stop, "wait", side_effect=complete) as waiting:
+            controller.run_action(op)
+        waiting.assert_called_once()
+        self.assertTrue(controller.confirmed(op))
+
+    def test_wifi_disconnect_and_forget_publish_sanitized_remote_failure_codes(self):
+        for action in ("disconnect", "forget"):
+            for code in ("PermissionDenied", "Failed", "NotConnected", "NotFound"):
+                if action == "disconnect" and code == "NotConnected":
+                    continue  # The success case is covered separately.
+                with self.subTest(action=action, code=code):
+                    objects = {
+                        "/station": {wireless.IWD + ".Device": {"Powered": True},
+                                     wireless.STATION: {"State": "connected", "ConnectedNetwork": "/private"}},
+                        "/known": {wireless.KNOWN: {"Name": "private", "Type": "psk"}},
+                    }
+                    bus = FakeBus(objects)
+                    events = []
+                    controller = wireless.Controller("wifi", bus, events.append)
+                    controller.refresh()
+                    def fail(path, interface, method, args):
+                        raise wireless.Gio.DBusError.new_for_dbus_error(wireless.IWD + "." + code, "private-payload")
+                    bus.hook = fail
+                    controller.submit(dict(action=action, target="/station" if action == "disconnect" else "/known",
+                                           value="/private", requestId=1, lease="screen:1"))
+                    diagnostics = work_until_settled(controller)
+                    self.assertEqual(events[-1]["code"], code)
+                    self.assertEqual(json.loads(diagnostics)["code"], code)
+                    self.assertNotIn("private", diagnostics)
+
+    def test_bluetooth_disconnect_remains_device_targeted(self):
+        self.bus.objects[self.device][wireless.DEVICE]["Connected"] = True
+        self.operation("disconnect")
+        self.assertEqual(work_until_settled(self.controller), "")
+        writes = [call[1:4] for call in self.bus.calls if call[3] == "Disconnect"]
+        self.assertEqual(writes, [(self.device, wireless.DEVICE, "Disconnect")])
+
     def test_per_kind_remote_errors_publish_allowlisted_codes_without_payloads(self):
         expected = {
             "wifi": {

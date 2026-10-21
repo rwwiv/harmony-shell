@@ -8,6 +8,38 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_wifi_guarded_disconnect_and_known_forget_preserve_wire_targets(self):
+        self.run_fixture(
+            '''import json,sys
+def emit(request_id=0):
+    print(json.dumps(dict(snapshot=dict(adapters=[],entries=[]),ready=True,error='',code='',busy=False,requestId=request_id)),flush=True)
+emit()
+for action, target, value in [('disconnect','/station','/network'),('forget','/known',None)]:
+    request = json.loads(sys.stdin.readline())
+    assert (request['action'],request['target'],request['value']) == (action,target,value)
+    emit(request['requestId'])
+for line in sys.stdin: assert json.loads(line)['action'] == 'cancel'
+''',
+            '''
+property int step: 0
+property string owner: ""
+Panel.WirelessController { id: controller; kind: "wifi" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!controller.ready || controller.busy) return;
+    if (step === 0) {
+        owner = controller.acquire();
+        controller.request("disconnect", "/station", "/network", owner); step = 1;
+    } else if (step === 1) {
+        controller.request("forget", "/known", null, owner); step = 2;
+    } else {
+        if (controller.errorCode || controller.errorText || controller.requestId !== 2)
+            throw new Error("Guarded operation did not settle");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_unavailable_holds_across_three_failed_starts_and_clears_only_on_ready(self):
         for kind in ("bluetooth", "wifi"):
             with self.subTest(kind=kind):

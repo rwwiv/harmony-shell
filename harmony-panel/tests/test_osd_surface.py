@@ -512,11 +512,15 @@ class OsdSurfaceTests(unittest.TestCase):
         self.assertIn("focusable: false", standalone)
         self.assertIn("WlrLayershell.keyboardFocus: WlrKeyboardFocus.None", standalone)
         self.assertIn("exclusiveZone: 0", standalone)
-        self.assertIn("popupGrab.windows = [popup];", source)
+        self.assertIn("popupGrab.requestFocus(popup, explicitRequest);", source)
+        self.assertIn("NativeFocusHandoff {", source)
         self.assertIn(
-            "popupGrab.windows = Qt.binding(() => [sharedPopup, connectivityPopup].concat(root.coordinator.bars));",
+            "windows: [sharedPopup, connectivityPopup].concat(root.coordinator.bars)",
             source,
         )
+        handoff = (PANEL / "NativeFocusHandoff.qml").read_text()
+        self.assertIn("grab.windows = [window];", handoff)
+        self.assertIn("grab.windows = Qt.binding(() => root.windows);", handoff)
 
     def test_compositor_motion_matches_actual_dmenu_rule(self):
         source = (Path.home() / ".config/hypr/looknfeel.lua").read_text()
