@@ -103,7 +103,7 @@ TestCase {
         compare(motion.amount, 1);
         verify(!motion.running);
     }
-    function test_calendar_navigation_fades_month_and_agenda_without_waiting() {
+    function test_calendar_month_navigation_keeps_agenda_opaque_without_waiting() {
         const calendar = createTemporaryObject(calendarFactory, testCase);
         calendar.reset();
         const month = findChild(calendar, "calendarMonthEntrance");
@@ -112,12 +112,15 @@ TestCase {
         calendar.select(new Date(2026, 9, 5), true);
         compare(calendar.selectedDate.getMonth(), 9);
         compare(month.amount, 0);
-        compare(agenda.amount, 0);
+        compare(agenda.amount, 1);
         tryVerify(() => month.amount > 0 && month.amount < 1);
         tryCompare(month, "amount", 1);
         calendar.select(new Date(2026, 9, 6), true);
         compare(month.amount, 1);
         compare(agenda.amount, 0);
+        calendar.select(new Date(2026, 10, 6), true);
+        compare(month.amount, 0);
+        compare(agenda.amount, 1);
         calendar.animationsEnabled = false;
         compare(agenda.amount, 1);
         calendar.select(new Date(2026, 10, 6), true);

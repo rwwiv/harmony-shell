@@ -69,9 +69,10 @@ Controls.Control {
         if (focusDay)
             forceActiveFocus();
         selectedDate = date;
-        if (previousGrid !== firstDate.getTime())
+        if (previousGrid !== firstDate.getTime()) {
             monthEntrance.restart();
-        if (changed)
+            agendaEntrance.settle();
+        } else if (changed)
             agendaEntrance.restart();
         if (focusDay) {
             for (let i = 0; i < days.count; i++) {

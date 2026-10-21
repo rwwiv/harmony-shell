@@ -1196,8 +1196,10 @@ invent guarantees the API does not give.
   caller owns the revision key and its kind: deeper, back or replace.
 - *Example:* the tray submenu enters from the right and Back from the left;
   Network's picker and Bluetooth's Pair device adopt that travel.
-- *Counterexample:* Session's confirmation and Calendar's month change fade in
-  place on `m.content`, because they replace a view at the same level.
+- *Counterexample:* Session's confirmation and Calendar's month grid fade in
+  place on `m.content`, because they replace a view at the same level. Month
+  navigation keeps the agenda opaque; selecting another day within that month
+  retains its agenda content fade.
 
 ### M6. Interruptions retarget, replacements restart, repeats do nothing, close wins `native`
 

@@ -125,6 +125,8 @@ the footer. The thumb appears on content movement, hover, or drag and fades afte
 direct touchpad-controller movement does not rely on Qt's native flicking state.
 The selected month's six-week query already covers all five agenda days, including
 month/year boundaries. Days outside a received snapshot remain unavailable.
+Month navigation fades the grid, not the agenda. It also settles any in-progress
+day-selection fade so the event list does not flash transparent on a month change.
 GOA/EDS own authentication. Runtime dependencies are `python-gobject`,
 `evolution-data-server` (including ECal introspection), and `libical` introspection
 (4.0 on this system, 3.0 on older EDS). Account setup remains in Online Accounts.
