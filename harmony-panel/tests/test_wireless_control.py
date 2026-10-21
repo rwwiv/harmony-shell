@@ -126,6 +126,94 @@ class FakeBus:
 
 
 class WirelessTests(unittest.TestCase):
+    def test_per_kind_remote_errors_publish_allowlisted_codes_without_payloads(self):
+        expected = {
+            "wifi": {
+                "Failed", "Aborted", "NotAvailable", "InProgress", "PermissionDenied",
+                "InvalidFormat", "InvalidArguments", "AlreadyExists", "NotConnected",
+                "NoAgent", "NotConfigured", "NotSupported", "NotFound", "NotHidden",
+                "AlreadyProvisioned", "ServiceSetOverlap", "Timeout", "NoReply",
+            },
+            "bluetooth": {
+                "AccessDenied", "NotAuthorized", "NotReady", "NoAgent", "Busy", "InProgress",
+                "AuthenticationFailed", "AuthenticationRejected", "AuthenticationCanceled",
+                "NotSupported", "Timeout", "NoReply",
+            },
+        }
+        for kind, names in expected.items():
+            for name in expected["wifi"] | expected["bluetooth"] | {"synthetic-password"}:
+                with self.subTest(kind=kind, name=name):
+                    events = []
+                    controller = wireless.Controller(kind, FakeBus({}), events.append)
+                    controller.ready = True
+                    controller.submit(dict(action="power", target="/private", value=True,
+                                           requestId=1, lease="screen:1"))
+                    error = wireless.Gio.DBusError.new_for_dbus_error(
+                        "example.Error." + name, "synthetic-password")
+                    with patch.object(controller, "run_action", side_effect=error):
+                        diagnostics = work_until_settled(controller)
+                    code = name if name in names else "Unknown"
+                    self.assertEqual(events[-1]["code"], code)
+                    self.assertEqual(json.loads(diagnostics)["code"], code)
+                    self.assertTrue(events[-1]["error"])
+                    self.assertNotIn("synthetic-password", diagnostics)
+                    self.assertNotIn("/private", diagnostics)
+
+    def test_local_error_codes_publish_legacy_text_and_sanitized_diagnostics(self):
+        for error, code in (
+            (wireless.Deadline(), "Deadline"),
+            (wireless.Unconfirmed(), "Unconfirmed"),
+            (wireless.ControllerError("AgentUnavailable"), "AgentUnavailable"),
+            (wireless.ControllerError("Gone"), "Gone"),
+            (wireless.ControllerError("ServiceRestarted"), "ServiceRestarted"),
+        ):
+            with self.subTest(code=code):
+                self.setUp()
+                self.operation()
+                with patch.object(self.controller, "run_action", side_effect=error):
+                    diagnostics = work_until_settled(self.controller)
+                self.assertEqual(self.events[-1]["code"], code)
+                self.assertEqual(self.events[-1]["error"], wireless.LOCAL_ERRORS[code])
+                self.assertEqual(json.loads(diagnostics)["code"], code)
+
+    def test_missing_dispatch_target_publishes_gone(self):
+        self.operation(target="/missing")
+        work_until_settled(self.controller)
+        self.assertEqual(self.events[-1]["code"], "Gone")
+        self.assertFalse(any(call[3] == "Pair" for call in self.bus.calls))
+
+    def test_failed_background_read_does_not_replace_action_outcome(self):
+        self.controller.code = "AuthenticationFailed"
+        self.controller.error = wireless.ERROR_MESSAGES["AuthenticationFailed"]
+        self.bus.fail_read = True
+        work_until_settled(self.controller)
+        self.assertEqual(self.events[-1]["code"], "AuthenticationFailed")
+        self.assertEqual(self.events[-1]["error"], wireless.ERROR_MESSAGES["AuthenticationFailed"])
+
+    def test_rejected_attempt_resets_passphrase_delivery(self):
+        self.controller.kind = "wifi"
+        self.controller.code = "Unconfirmed"
+        self.controller.passphrase_sent = True
+        self.controller.ready = False
+        self.operation("connect")
+        self.assertEqual(self.events[-1]["code"], "Unknown")
+        self.assertFalse(self.events[-1]["passphraseSent"])
+
+    def test_operation_call_timeout_is_deadline_but_bus_timeout_stays_timeout(self):
+        for remote in (False, True):
+            with self.subTest(remote=remote):
+                self.setUp()
+                self.operation()
+                def fail(path, interface, method, args):
+                    if method == "Pair":
+                        if remote:
+                            raise wireless.Gio.DBusError.new_for_dbus_error(
+                                "org.bluez.Error.Timeout", "private")
+                        raise TimeoutError("private")
+                self.bus.hook = fail
+                work_until_settled(self.controller)
+                self.assertEqual(self.events[-1]["code"], "Timeout" if remote else "Deadline")
+
     def test_saved_wifi_without_scan_result_is_visible_but_not_connectable(self):
         objects = {
             "/station": {wireless.IWD + ".Device": {"Name": "wlan0", "Powered": True}},
@@ -426,6 +514,13 @@ class WirelessTests(unittest.TestCase):
         self.assertEqual("", self.controller.error)
         self.assertEqual("", output.getvalue())
 
+    def test_unexpected_agent_release_publishes_agent_unavailable(self):
+        self.controller.unregistering = False
+        self.controller.agent_call(None, self.bus.owner, self.controller.agent_path,
+                                   "", "Release", GLib.Variant("()", ()), Invocation())
+        self.assertEqual(self.events[-1]["code"], "AgentUnavailable")
+        self.assertEqual(self.events[-1]["error"], wireless.ERROR_MESSAGES["NoAgent"])
+
     def test_cancel_completed_pair_never_disconnects(self):
         op = self.operation()
         self.bus.objects[self.device][wireless.DEVICE]["Paired"] = True
@@ -464,8 +559,9 @@ class WirelessTests(unittest.TestCase):
                 raise TimeoutError("Registration reply lost")
 
         self.bus.hook = fail_registration
-        with self.assertRaises(TimeoutError):
+        with self.assertRaises(wireless.ControllerError) as raised:
             self.controller.run_action(self.operation())
+        self.assertEqual(raised.exception.code, "AgentUnavailable")
         self.assertTrue(self.controller.registered)
         self.controller.unregister_agent()
         self.assertIn("UnregisterAgent", [call[3] for call in self.bus.calls])
@@ -566,6 +662,23 @@ class WirelessTests(unittest.TestCase):
 
 
 class WifiTests(unittest.TestCase):
+    def test_manual_authentication_expiry_publishes_deadline_and_keeps_terminal_cause(self):
+        op = self.manual_operation()
+        self.controller.resolve_manual_target(op)
+        self.controller.register_agent()
+        op["dispatched"] = True
+        invocation = self.manual_prompt()
+        response = self.manual_response(self.controller.prompt)
+        op["authDeadline"] = 0
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.controller.response(response)
+        self.assertIsNotNone(invocation.error)
+        self.assertEqual(self.events[-1]["code"], "Deadline")
+        with patch.object(self.controller, "run_action", side_effect=RuntimeError("private")):
+            work_until_settled(self.controller)
+        self.assertEqual(self.events[-1]["code"], "Deadline")
+        self.assertFalse(self.events[-1]["passphraseSent"])
+
     def setUp(self):
         self.station, self.network = "/station", "/station/network"
         self.bus = FakeBus(
@@ -629,7 +742,8 @@ class WifiTests(unittest.TestCase):
         diagnostics = work_until_settled(self.controller)
         self.assertTrue(self.controller.ready)
         self.assertTrue(self.events[-1]["ready"])
-        self.assertIn("Stopped waiting", self.events[-1]["error"])
+        self.assertEqual("", self.events[-1]["error"])
+        self.assertEqual("Cancelled", self.events[-1]["code"])
         self.assertFalse(self.events[-1]["busy"])
         self.assertEqual(diagnostics, "")
         self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
@@ -1242,8 +1356,9 @@ class WifiTests(unittest.TestCase):
                 self.bus.owner = ":1.99"
 
         self.bus.hook = swap
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(wireless.ControllerError) as raised:
             self.controller.run_action(op)
+        self.assertEqual(raised.exception.code, "ServiceRestarted")
         self.controller.unregister_agent()
         self.assertFalse(any(call[3] == "Connect" for call in self.bus.calls))
 
@@ -1322,6 +1437,9 @@ class WifiTests(unittest.TestCase):
             invocation,
         )
         prompt = self.controller.prompt
+        self.assertFalse(self.controller.passphrase_sent)
+        self.controller.response(dict(lease="other", requestId=1, promptId=prompt["id"], value="synthetic-password"))
+        self.assertFalse(self.controller.passphrase_sent)
         self.controller.response(
             {
                 "lease": "screen",
@@ -1331,9 +1449,13 @@ class WifiTests(unittest.TestCase):
             }
         )
         self.assertEqual(("synthetic-password",), invocation.value)
+        self.assertTrue(self.events[-1]["passphraseSent"])
         self.assertIsNone(self.controller.prompt)
         self.assertIsNone(self.controller.invocation)
         self.assertNotIn("synthetic-password", json.dumps(self.events))
+        self.controller.active = None
+        self.controller.submit(dict(action="connect", target=self.network, requestId=2, lease="screen"))
+        self.assertFalse(self.events[-1]["passphraseSent"])
 
 
 if __name__ == "__main__":

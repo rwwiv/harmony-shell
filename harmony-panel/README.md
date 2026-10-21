@@ -1670,6 +1670,12 @@ display stale Network SSID or metrics; affected presentation shows Unknown.
 An action failure or cancellation does not itself clear readiness. A background
 read failure or retirement of the reading connection does; successful reads
 restore readiness independently of action outcomes.
+Each reply carries an allowlisted error code alongside the legacy failure text.
+Wi-Fi and Bluetooth have separate daemon-code allowlists; local deadlines,
+unconfirmed readback, agent loss, vanished targets and service restarts have
+distinct codes. Wi-Fi's `passphraseSent` reports only a delivered response in
+the current attempt. Cancellation reports `Cancelled` without a failure sentence.
+Diagnostics contain codes, never daemon error payloads or request arguments.
 D-Bus calls use unique daemon
 owners, prohibit autoactivation, and have two-second deadlines (15 seconds for
 scan/disconnect, 90 seconds for connect/pair), followed by bounded readback.

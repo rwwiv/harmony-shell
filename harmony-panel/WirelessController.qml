@@ -15,6 +15,8 @@ Scope {
     property bool busy: false
     property bool discovering: false
     property string errorText: ""
+    property string errorCode: ""
+    property bool passphraseSent: false
     property var prompt: null
     property int requestId: 0
     property int leaseId: 0
@@ -79,6 +81,8 @@ Scope {
         pending = true;
         busy = true;
         errorText = "";
+        errorCode = "";
+        passphraseSent = false;
         send({
             action: action,
             target: target,
@@ -158,6 +162,8 @@ Scope {
                     root.snapshot = value.snapshot;
                     root.ready = value.ready;
                     root.errorText = value.error;
+                    root.errorCode = typeof value.code === "string" ? value.code : "";
+                    root.passphraseSent = value.passphraseSent === true;
                     root.discovering = value.discovering === true;
                     if (value.requestId === root.requestId) {
                         root.pending = false;

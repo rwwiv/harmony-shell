@@ -8,6 +8,24 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_error_code_and_passphrase_attempt_reach_controller(self):
+        self.run_fixture(
+            '''import json,sys
+snapshot = dict(adapters=[], entries=[])
+print(json.dumps(dict(snapshot=snapshot,ready=True,error='Legacy failure',code='Unconfirmed',passphraseSent=True,busy=False,requestId=0)),flush=True)
+for line in sys.stdin: pass
+''',
+            '''
+Panel.WirelessController { id: controller; kind: "wifi" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (!controller.ready) return;
+    if (controller.errorCode !== "Unconfirmed" || !controller.passphraseSent || controller.errorText !== "Legacy failure")
+        throw new Error("Failure fields lost");
+    console.log("WIRELESS_OK"); Qt.quit();
+} }
+''',
+        )
+
     def run_fixture(self, helper, body):
         panel = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(

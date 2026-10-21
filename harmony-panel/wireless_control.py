@@ -30,6 +30,14 @@ CALL_MS = 2000
 OP_MS = 90000
 
 ERROR_MESSAGES = {
+    "Failed": "Wireless action failed or was not confirmed; retry or use external controls.",
+    "Aborted": "Wireless operation was aborted.",
+    "NotAvailable": "Radio unavailable or blocked.",
+    "PermissionDenied": "Permission denied by the wireless service.",
+    "InvalidFormat": "Invalid wireless request format.",
+    "InvalidArguments": "Invalid wireless request arguments.",
+    "AlreadyExists": "Wireless configuration already exists.",
+    "NotConnected": "Network is not connected.",
     "AccessDenied": "Permission denied by the wireless service.",
     "NotAuthorized": "Permission denied by the wireless service.",
     "NotReady": "Radio unavailable or blocked.",
@@ -49,8 +57,47 @@ ERROR_MESSAGES = {
     "NotHidden": "This network is visible. Scan and select its network entry.",
 }
 
+WIFI_ERRORS = frozenset({
+    "Failed", "Aborted", "NotAvailable", "InProgress", "PermissionDenied",
+    "InvalidFormat", "InvalidArguments", "AlreadyExists", "NotConnected",
+    "NoAgent", "NotConfigured", "NotSupported", "NotFound", "NotHidden",
+    "AlreadyProvisioned", "ServiceSetOverlap", "Timeout", "NoReply",
+})
+BLUETOOTH_ERRORS = frozenset({
+    "AccessDenied", "NotAuthorized", "NotReady", "NoAgent", "Busy", "InProgress",
+    "AuthenticationFailed", "AuthenticationRejected", "AuthenticationCanceled",
+    "NotSupported", "Timeout", "NoReply",
+})
+LOCAL_ERRORS = {
+    "Deadline": ERROR_MESSAGES["Timeout"],
+    "Unconfirmed": ERROR_MESSAGES["Timeout"],
+    "AgentUnavailable": ERROR_MESSAGES["NoAgent"],
+    "Gone": ERROR_MESSAGES["NoReply"],
+    "ServiceRestarted": ERROR_MESSAGES["NoReply"],
+    "Cancelled": "",
+    "Superseded": "",
+}
 
-def error_code(error):
+
+class Deadline(TimeoutError):
+    pass
+
+
+class Unconfirmed(TimeoutError):
+    pass
+
+
+class ControllerError(Exception):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+def error_code(error, kind):
+    if isinstance(error, (Deadline, Unconfirmed)):
+        return type(error).__name__
+    if isinstance(error, ControllerError):
+        return error.code if error.code in LOCAL_ERRORS else "Unknown"
     if isinstance(error, TimeoutError):
         return "Timeout"
     remote = (
@@ -58,7 +105,8 @@ def error_code(error):
     )
     code = (remote or "").rsplit(".", 1)[-1]
     # The allowlist prevents arbitrary error names becoming another data channel.
-    return code if code in ERROR_MESSAGES else "Unknown"
+    allowed = WIFI_ERRORS if kind == "wifi" else BLUETOOTH_ERRORS
+    return code if code in allowed else "Unknown"
 
 
 def agent_xml(kind):
@@ -232,7 +280,10 @@ class Controller:
         self.snapshot = {"adapters": [], "entries": []}
         self.ready = False
         self.error = ""
+        self.code = ""
+        self.passphrase_sent = False
         self.read_error = ""
+        self.read_code = ""
         self.active = None
         self.prompt = None
         self.invocation = None
@@ -254,6 +305,11 @@ class Controller:
                     "snapshot": self.snapshot,
                     "ready": self.ready,
                     "error": self.error or self.read_error,
+                    "code": self.code or self.read_code,
+                    **(
+                        {"passphraseSent": self.passphrase_sent}
+                        if self.kind == "wifi" else {}
+                    ),
                     "busy": self.active is not None,
                     "requestId": self.request_id,
                     "prompt": self.prompt,
@@ -261,7 +317,7 @@ class Controller:
                 }
             )
 
-    def failure(self, operation, error):
+    def failure(self, operation, error, code=None):
         # Deliberately omit exception text and all arguments/identifiers.
         print(
             json.dumps(
@@ -270,7 +326,7 @@ class Controller:
                     "backend": self.kind,
                     "requestId": self.request_id,
                     "error": type(error).__name__,
-                    "code": error_code(error),
+                    "code": code if code is not None else error_code(error, self.kind),
                 }
             ),
             file=sys.stderr,
@@ -324,7 +380,7 @@ class Controller:
             self.registered = False
             self.discovery = ""
             if self.active:
-                raise RuntimeError("Daemon owner changed")
+                raise ControllerError("ServiceRestarted")
         objects = self.call(owner, "/", OBJECTS, "GetManagedObjects")[0]
         ordered = {}
         if self.kind == "wifi":
@@ -336,12 +392,13 @@ class Controller:
                         owner, path, STATION, "GetOrderedNetworks"
                     )[0]
         if self.verified_owner() != owner:
-            raise RuntimeError("Daemon owner changed during read")
+            raise ControllerError("ServiceRestarted")
         snapshot = inventory(self.kind, objects, ordered)
         with self.lock:
             self.owner, self.objects, self.snapshot = owner, objects, snapshot
             self.ready = True
             self.read_error = ""
+            self.read_code = ""
 
     def owner_changed(
         self, connection, sender, path, interface, signal_name, parameters
@@ -358,6 +415,9 @@ class Controller:
                 self.active["ownerLost"] = True
                 self.cancellable.cancel()
             self.read_error = "Wireless daemon changed; operation interrupted."
+            self.read_code = "ServiceRestarted"
+            if self.active:
+                self.active["errorCode"] = "ServiceRestarted"
             self.publish()
 
     def reject_prompt(self):
@@ -393,7 +453,10 @@ class Controller:
                     if method == "Release":
                         self.registered = False
                         if not self.unregistering:
-                            self.error = "Wireless agent released; retry or use external controls."
+                            self.code = "AgentUnavailable"
+                            if op:
+                                op["errorCode"] = self.code
+                            self.error = LOCAL_ERRORS[self.code]
                     invocation.return_value(GLib.Variant("()", ()))
                     self.publish()
                     return
@@ -511,12 +574,19 @@ class Controller:
                         return
                     result = GLib.Variant("(s)", (answer,))
                 self.invocation.return_value(result)
+                if kind == "RequestPassphrase":
+                    self.passphrase_sent = True
                 self.invocation, self.prompt = None, None
                 self.error = ""
             except Exception as error:  # noqa: BLE001 - never let credential payloads reach a traceback
                 self.failure("agent-response", error)
                 self.reject_prompt()
-                self.error = "Authentication response rejected."
+                code = error_code(error, self.kind)
+                if code in LOCAL_ERRORS:
+                    op["errorCode"] = self.code = code
+                    self.error = LOCAL_ERRORS[code]
+                else:
+                    self.error = "Authentication response rejected."
             self.publish()
 
     def submit(self, value):
@@ -554,7 +624,10 @@ class Controller:
             }:
                 return
             self.request_id = value["requestId"]
+            self.code = ""
+            self.passphrase_sent = False
             if not self.ready or self.retired:
+                self.code = "Unknown"
                 self.error = "Wireless state changed; wait for a confirmed reading before retrying."
                 self.publish()
                 return
@@ -571,6 +644,8 @@ class Controller:
         with self.lock:
             if self.active and self.active["lease"] == lease:
                 self.active["cancelled"] = True
+                self.code = "Cancelled"
+                self.error = ""
                 self.reject_prompt()
                 self.cancellable.cancel()
             if self.discovery and self.discovery_lease == lease:
@@ -602,11 +677,10 @@ class Controller:
                 if self.kind == "bluetooth"
                 else (self.agent_path,),
             )
-        except Exception:
+        except Exception as error:
             # The daemon may have registered us despite a lost reply. Keep the
             # path and possible ownership until bounded cleanup in finally.
-            self.error = "Wireless agent registration failed; use external controls."
-            raise
+            raise ControllerError("AgentUnavailable") from error
 
     def unregister_agent(self):
         self.reject_prompt()
@@ -701,9 +775,9 @@ class Controller:
     def verify_manual_station(self, op):
         owner = op["operationOwner"]
         if time.monotonic() >= op.get("authDeadline", float("inf")):
-            raise TimeoutError("Manual authentication expired")
+            raise Deadline("Manual authentication expired")
         if self.owner != owner or self.verified_owner() != owner:
-            raise PermissionError("Manual operation owner changed")
+            raise ControllerError("ServiceRestarted")
         device = self.call(
             owner, op["target"], PROPS, "GetAll", "(s)", (IWD + ".Device",)
         )[0]
@@ -722,7 +796,7 @@ class Controller:
         ):
             raise PermissionError("Manual operation no longer owned")
         if time.monotonic() >= op.get("authDeadline", float("inf")):
-            raise TimeoutError("Manual authentication expired")
+            raise Deadline("Manual authentication expired")
 
     def verify_manual_target(self, op, target=None, require_psk=False):
         target = target or op.get("networkTarget")
@@ -757,6 +831,8 @@ class Controller:
         adapters = {item["path"]: item for item in self.snapshot["adapters"]}
         entries = {item["path"]: item for item in self.snapshot["entries"]}
         item = entries.get(target)
+        if target not in adapters and not item:
+            raise ControllerError("Gone")
         adapter = (
             adapters.get(target)
             if action in {"power", "scan", "stopScan", "connect-hidden"}
@@ -765,7 +841,7 @@ class Controller:
         if not adapter or (not adapter["powered"] and action != "power"):
             raise ValueError("Target unavailable or radio disabled")
         if self.verified_owner() != self.owner:
-            raise PermissionError("Owner changed")
+            raise ControllerError("ServiceRestarted")
         args, signature, timeout = (), "()", CALL_MS
         if action == "connect-hidden":
             if self.kind != "wifi" or STATION not in self.objects.get(target, {}):
@@ -871,7 +947,7 @@ class Controller:
             return
         if action == "connect-hidden":
             if self.verified_owner() != self.owner:
-                raise PermissionError("Owner changed")
+                raise ControllerError("ServiceRestarted")
             self.verify_manual_station(op)
             if op.get("networkTarget"):
                 self.verify_manual_target(op)
@@ -890,8 +966,17 @@ class Controller:
                 self.cancellable,
             )
         except Exception as error:
+            if timeout == OP_MS and (
+                isinstance(error, TimeoutError)
+                or (
+                    isinstance(error, GLib.Error)
+                    and not Gio.DBusError.get_remote_error(error)
+                    and error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.TIMED_OUT)
+                )
+            ):
+                raise Deadline("Operation deadline") from error
             if action == "connect-hidden":
-                self.error = ERROR_MESSAGES.get(error_code(error), self.error)
+                self.error = ERROR_MESSAGES.get(error_code(error, self.kind), self.error)
             raise
         if action == "scan" and self.kind == "bluetooth":
             self.discovery, self.discovery_lease = target, op["lease"]
@@ -906,7 +991,7 @@ class Controller:
             if op.get("cancelled"):
                 return
             if time.monotonic() >= deadline:
-                raise TimeoutError("Readback not confirmed")
+                raise Unconfirmed("Readback not confirmed")
             self.stop.wait(0.25)
 
     def confirmed(self, op):
@@ -980,9 +1065,9 @@ class Controller:
             # iwd has no operation-scoped cancel. Station.Disconnect after a read
             # can tear down a completed or another client's connection. Reject
             # outstanding credentials, stop waiting, and keep observing instead.
-            self.error = self.error or (
-                "Stopped waiting. Connection may still complete; check its state."
-            )
+            if op.get("cancelled"):
+                self.code = "Cancelled"
+                self.error = ""
 
     def retire(self):
         self.retired = True
@@ -1020,13 +1105,21 @@ class Controller:
                 if not op:
                     self.ready = False
                 if not op or not op.get("cancelled"):
-                    self.failure("action" if op else "read", error)
+                    code = (
+                        op.get("errorCode", error_code(error, self.kind))
+                        if op else error_code(error, self.kind)
+                    )
+                    self.failure("action" if op else "read", error, code)
                     if op:
-                        self.error = self.error or ERROR_MESSAGES.get(
-                            error_code(error),
-                            "Wireless action failed or was not confirmed; retry or use external controls.",
+                        self.code = code
+                        self.error = self.error or LOCAL_ERRORS.get(
+                            self.code, ERROR_MESSAGES.get(
+                                self.code,
+                                "Wireless action failed or was not confirmed; retry or use external controls.",
+                            )
                         )
                     else:
+                        self.read_code = code
                         self.read_error = "Wireless service unavailable."
             finally:
                 if op:

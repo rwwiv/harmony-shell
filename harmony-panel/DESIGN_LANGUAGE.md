@@ -828,7 +828,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a label sized to its current text moves the track's end when
   "99%" becomes "100%".
 
-### 9. Copy is a claim about state `partial: C4.2f, C4.11b`
+### 9. Copy is a claim about state `partial: C4.2f`
 
 - *Rule:* explain only consequences the control does not make obvious, only
   when the system guarantees them, and only at decision time or while degraded.
