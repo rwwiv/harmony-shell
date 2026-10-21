@@ -349,10 +349,12 @@ harmony-panel/tests/tst_BluetoothVpnRaster.qml    # 4 of 7 tests slow, 1.8 s of 
     BluetoothVpnRaster::test_bluetooth_deferred_startup    # 583 ms
     BluetoothVpnRaster::test_native_raster    # 501 ms
     BluetoothVpnRaster::test_vpn_shared_header_keeps_family_union_and_native_artwork    # 213 ms
-harmony-panel/tests/tst_Calendar.qml    # 5 of 19 tests slow, 7.3 s of 7.8 s; real scrollbar fade waits
+harmony-panel/tests/tst_Calendar.qml    # rendered agenda checks and real scrollbar fade waits
     Calendar::test_agenda_sticky_sections_wheel_and_reset    # 240 ms
     Calendar::test_day_sections_gaps_empty_status_and_single_layer_fill    # 2283 ms
     Calendar::test_height_cap_keeps_month_and_footer_visible    # 293 ms
+    Calendar::test_month_navigation_keeps_rendered_agenda    # 424 ms
+    Calendar::test_preload_cache_has_independent_record_byte_and_chunk_bounds    # 351 ms
     Calendar::test_scrollbar_pixels_controller_fade_interrupt_drag_and_keyboard    # 4280 ms
     Calendar::test_wrapped_titles_all_day_rows_and_day_heading_changes    # 250 ms
 harmony-panel/tests/tst_Connectivity.qml    # 1 of 9 tests slow, 0.2 s of 0.6 s

@@ -244,6 +244,9 @@ class Bridge:
         self.client_lock = threading.Lock()
         self.buffer = RangeBuffer()
         self.prefetch_idle = 0
+        self.replay_idle = 0
+        self.replay_owner = None
+        self.replay_keys = []
         self.refresh_invalidation = False
         self.watch_lost = False
         self.coverage_lost = False
@@ -263,12 +266,13 @@ class Bridge:
             "events": self.events,
         }
         if self.request["version"] == 2:
-            payload.update(accounts=self.accounts, offline=self.offline, unreadable=self.unreadable)
+            payload.update(accounts=self.accounts, offline=self.offline, unreadable=self.unreadable,
+                           generation=self.epoch)
             if reason or status in {"stale", "unavailable"}:
                 payload["reason"] = reason or self.last_failure or "no_calendars"
         text = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
         if len(text) > MAX_BYTES:
-            self.buffer.clear()
+            self.clear_buffer()
             self.events = []
             self.has_snapshot = False
             self.accounts = []
@@ -276,6 +280,73 @@ class Bridge:
             self.failure("output_limit")
             return
         self.emit(text)
+        if self.request["version"] == 2 and status == "ready":
+            self.queue_replay()
+
+    def cancel_replay(self):
+        if self.replay_idle:
+            self.GLib.source_remove(self.replay_idle)
+            self.replay_idle = 0
+        self.replay_owner = None
+        self.replay_keys = []
+
+    def clear_buffer(self):
+        self.cancel_replay()
+        self.buffer.clear()
+
+    def queue_replay(self):
+        self.cancel_replay()
+        if self.closed or not self.request or self.request["version"] != 2:
+            return
+        foreground = (self.request["first"], self.request["last"])
+        self.replay_keys = [key for key in self.buffer.ranges
+                            if key != foreground and key in self.buffer.chunks]
+        if self.replay_keys:
+            self.replay_owner = (self.request.copy(), self.epoch)
+            self.replay_idle = self.GLib.idle_add(
+                self.replay_held, self.replay_owner, priority=self.GLib.PRIORITY_LOW)
+
+    def publish_preload(self, request, epoch, key):
+        # Old writes already in the pipe are deliberately rejected by the UI.
+        # A held chunk can be admitted again only under the current foreground.
+        if (self.closed or request != self.request or epoch != self.epoch
+                or request["version"] != 2 or not self.has_snapshot or self.pending):
+            return False
+        held = self.buffer.chunks.get(key)
+        if held is None:
+            return False
+        events, client_offline, _size = held
+        accounts = list(self.account_state(self.selected_sources()).values())
+        payload = dict(version=2, id=request["id"], first=key[0], last=key[1], status="ready",
+                       events=events, accounts=accounts, unreadable=0, preload=True, generation=epoch,
+                       offline=client_offline or any(account["selected"] and account["state"] == "offline"
+                                                     for account in accounts))
+        text = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
+        if len(text) > MAX_BYTES:
+            self.diagnostic("prefetch_limit")
+            return False
+        self.emit(text)
+        return True
+
+    def replay_held(self, owner):
+        # Identity also fences a cancelled/replaced queue in the same epoch.
+        if owner is not self.replay_owner:
+            return False
+        self.replay_idle = 0
+        request, epoch = owner
+        if (self.closed or request != self.request or epoch != self.epoch
+                or not self.has_snapshot or self.pending):
+            self.cancel_replay()
+            return False
+        key = self.replay_keys.pop(0)
+        # Recheck membership and current account facts on each turn. At most one
+        # bounded reply per low-priority idle; input and foreground work go first.
+        self.publish_preload(request, epoch, key)
+        if self.replay_keys:
+            self.replay_idle = self.GLib.idle_add(self.replay_held, owner, priority=self.GLib.PRIORITY_LOW)
+        else:
+            self.replay_owner = None
+        return False
 
     def failure(self, operation):
         if operation != self.last_failure:
@@ -324,7 +395,7 @@ class Bridge:
             for handler in self.registry_handlers:
                 self.registry.disconnect(handler)
         self.registry_handlers.clear()
-        self.buffer.clear()
+        self.clear_buffer()
         if self.prefetch_idle:
             self.GLib.source_remove(self.prefetch_idle)
             self.prefetch_idle = 0
@@ -355,6 +426,7 @@ class Bridge:
                 first, last = parse_request(value)
                 if value == self.request:
                     continue
+                self.cancel_replay()
                 self.request = value
                 self.epoch += 1
                 self.events = []
@@ -420,7 +492,7 @@ class Bridge:
         self.source_generation += 1
         self.watch_failures = 0
         self.watch_source_status()
-        self.buffer.clear()
+        self.clear_buffer()
         self.events = []
         self.has_snapshot = False
         self.accounts = []
@@ -456,7 +528,7 @@ class Bridge:
         if self.request:
             if self.request["version"] == 2:
                 # A missed notification cannot keep a buffered chunk indefinitely.
-                self.buffer.clear()
+                self.clear_buffer()
                 self.refresh_invalidation = True
                 self.watch_failures = 0
                 self.cancel.cancel()
@@ -642,7 +714,7 @@ class Bridge:
 
     def invalidate_events(self, failure=None, retry=True):
         self.epoch += 1
-        self.buffer.clear()
+        self.clear_buffer()
         self.events = []
         self.has_snapshot = False
         self.accounts = []
@@ -957,7 +1029,7 @@ class Bridge:
             if key not in self.buffer.chunks:
                 self.buffer.attempted.discard(key)
         if coverage_lost and generation == self.source_generation and not self.closed:
-            self.buffer.clear()
+            self.clear_buffer()
             if not watch_lost and (epoch != self.epoch or cancelled):
                 # An ordinary read error also retires its authorizing view.
                 # A replacement view suppresses initial objects, so edits during
@@ -989,7 +1061,10 @@ class Bridge:
                 offline = client_offline or any(account["selected"] and account["state"] == "offline" for account in accounts)
                 self.account_dirty = False
             payload = dict(version=2, id=request["id"], first=request["first"], last=request["last"],
-                           status="ready", events=events, accounts=accounts, offline=offline, unreadable=unreadable)
+                           status="ready", events=events, accounts=accounts, offline=offline, unreadable=unreadable,
+                           generation=epoch)
+            if background:
+                payload["preload"] = True
             if len(json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode()) > MAX_BYTES:
                 failure = "output_limit"
             if background and failure == "output_limit":
@@ -1004,11 +1079,14 @@ class Bridge:
                     self.queue_prefetch()
                 return False
             if failure or unreadable:
+                self.cancel_replay()
                 self.buffer.chunks.clear()
                 self.publish("loading", "events_changed")
             elif has_sources:
                 self.buffer.put((request["first"], request["last"]), events, client_offline)
             if background:
+                if not failure and not unreadable and (request["first"], request["last"]) in self.buffer.chunks:
+                    self.publish_preload(self.request, epoch, (request["first"], request["last"]))
                 if failure or unreadable:
                     self.failure(failure or "calendar_read_failed")
                 if self.pending:

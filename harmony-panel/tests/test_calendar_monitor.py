@@ -19,7 +19,9 @@ class ManualLoop:
     """Run one GLib callback at a time; no clock or scheduler timing assertions."""
     def __init__(self, glib):
         self.TimeZone = glib.TimeZone
+        self.PRIORITY_LOW = glib.PRIORITY_LOW
         self.idles = {}
+        self.priorities = {}
         self.timers = {}
         self.serial = 0
 
@@ -28,8 +30,10 @@ class ManualLoop:
         queue[self.serial] = (callback, args)
         return self.serial
 
-    def idle_add(self, callback, *args):
-        return self.add(self.idles, callback, args)
+    def idle_add(self, callback, *args, priority=200):
+        ident = self.add(self.idles, callback, args)
+        self.priorities[ident] = priority
+        return ident
 
     def timeout_add(self, _ms, callback):
         return self.add(self.timers, callback, ())
@@ -38,10 +42,12 @@ class ManualLoop:
 
     def source_remove(self, ident):
         self.idles.pop(ident, None)
+        self.priorities.pop(ident, None)
         self.timers.pop(ident, None)
 
     def idle(self):
-        ident = next(iter(self.idles))
+        ident = min(self.idles, key=lambda ident: (self.priorities[ident], ident))
+        self.priorities.pop(ident)
         callback, args = self.idles.pop(ident)
         callback(*args)
 
@@ -647,7 +653,7 @@ class CalendarV2Test(unittest.TestCase):
                         self.assertEqual(diagnostics, [])
                 bridge.stop()
 
-    def test_buffer_prefetches_forward_and_backward_after_foreground_without_background_publication(self):
+    def test_buffer_prefetches_publish_bounded_correlated_chunks_without_replacing_foreground(self):
         source = self.source(objects=[self.component()])
         bridge, emitted, _, loop, jobs = self.buffered_bridge([source])
         bridge.schedule(navigation=True)
@@ -662,7 +668,19 @@ class CalendarV2Test(unittest.TestCase):
             self.finish_job(loop, jobs)
         self.assertEqual(len(bridge.buffer.chunks), 25)
         self.assertEqual(source.queries, 25)
-        self.assertEqual(len(emitted), 1)
+        self.assertEqual(len(emitted), 25)
+        foreground, *preloads = map(json.loads, emitted)
+        self.assertNotIn("preload", foreground)
+        self.assertEqual(foreground["generation"], bridge.epoch)
+        self.assertEqual({(value["first"], value["last"]) for value in preloads},
+                         set(bridge.buffer.ranges[1:]))
+        for value in preloads:
+            self.assertTrue(value["preload"])
+            self.assertEqual((value["id"], value["generation"], value["status"], value["unreadable"]),
+                             (bridge.request["id"], bridge.epoch, "ready", 0))
+        self.assertEqual(bridge.events, foreground["events"])
+        self.assertEqual((bridge.request["first"], bridge.request["last"]),
+                         (foreground["first"], foreground["last"]))
         self.assertEqual(len(source.connections), 1)
 
     def test_buffer_hit_publishes_immediately_without_query_and_uses_current_account_facts(self):
@@ -684,7 +702,10 @@ class CalendarV2Test(unittest.TestCase):
         self.assertTrue(bridge.cancel.is_cancelled())  # The old prefetch yields.
         publications = len(emitted)
         self.finish_job(loop, jobs)
-        self.assertEqual(len(emitted), publications)
+        replays = [json.loads(text) for text in emitted[publications:]]
+        self.assertEqual(len(replays), 1)
+        self.assertTrue(all(value["preload"] and value["id"] == 2
+                            and value["generation"] == bridge.epoch for value in replays))
         self.assertEqual(len(source.connections), 1)
 
     def test_uncached_foreground_preempts_prefetch_and_drops_superseded_result(self):
@@ -704,6 +725,127 @@ class CalendarV2Test(unittest.TestCase):
         self.assertNotIn((abandoned["first"], abandoned["last"]), bridge.buffer.chunks)
         self.finish_job(loop, jobs)
         self.assertEqual(json.loads(emitted[-1])["id"], 2)
+
+    def test_navigation_replays_already_emitted_chunks_under_new_request_without_queries(self):
+        source = self.source(objects=[self.component()])
+        bridge, emitted, _, loop, jobs = self.buffered_bridge([source])
+        bridge.schedule(navigation=True)
+        for _ in range(3):
+            self.finish_job(loop, jobs)
+        held_keys = set(bridge.buffer.chunks)
+        first, last = bridge.buffer.ranges[1]
+        next_request = bridge.request | {"id": 2, "first": first, "last": last}
+        queries = source.queries
+        self.assertTrue(self.feed(bridge, next_request))
+        foreground = json.loads(emitted[-1])
+        self.assertEqual((foreground["id"], foreground["status"]), (2, "ready"))
+        before = len(emitted)
+        replayed = []
+        while loop.idles:
+            # Each idle emits at most one bounded chunk, never a synchronous
+            # 25-chunk burst in the navigation/input callback.
+            count = len(emitted)
+            loop.idle()
+            self.assertLessEqual(len(emitted) - count, 1)
+            replayed.extend(json.loads(text) for text in emitted[count:])
+        self.assertEqual(len(emitted) - before, len(held_keys) - 1)
+        self.assertEqual({(value["first"], value["last"]) for value in replayed},
+                         held_keys - {(first, last)})
+        for value in replayed:
+            self.assertEqual(set(value), {"version", "id", "first", "last", "status", "events",
+                                         "accounts", "offline", "unreadable", "generation", "preload"})
+            self.assertEqual((value["id"], value["generation"], value["status"], value["preload"]),
+                             (2, bridge.epoch, "ready", True))
+            self.assertLessEqual(len(json.dumps(value, ensure_ascii=True).encode()), calendar.MAX_BYTES)
+        self.assertEqual(source.queries, queries)
+        self.assertEqual(bridge.events, foreground["events"])
+        self.assertEqual(bridge.request, next_request)
+        future = replayed[0]
+        self.assertTrue(self.feed(bridge, next_request | {
+            "id": 3, "first": future["first"], "last": future["last"]}))
+        self.assertEqual(json.loads(emitted[-1])["status"], "ready")
+        self.assertEqual(source.queries, queries, "Future visit must not reread a held chunk")
+
+    def test_installed_glib_low_priority_replay_callback_binding_without_opening_accounts(self):
+        bridge, emitted, _ = self.bridge([])
+        self.addCleanup(bridge.stop)
+        bridge.buffer.recenter(date.fromisoformat(bridge.request["first"]))
+        for key in bridge.buffer.ranges[:2]:
+            self.assertTrue(bridge.buffer.put(key, [], False))
+        bridge.has_snapshot = True
+        bridge.publish("ready")
+        self.assertEqual(len(emitted), 1)
+        context = bridge.GLib.MainContext.default()
+        while context.pending():
+            context.iteration(False)
+        self.assertEqual(len(emitted), 2)
+        replay = json.loads(emitted[-1])
+        self.assertTrue(replay["preload"])
+        self.assertEqual((replay["id"], replay["generation"]), (bridge.request["id"], bridge.epoch))
+        self.assertEqual((replay["first"], replay["last"]), bridge.buffer.ranges[1])
+
+    def test_replay_is_low_priority_and_cancelled_by_navigation_invalidation_refresh_and_stop(self):
+        for action in ("navigation", "sources", "events", "refresh", "stop"):
+            with self.subTest(action=action):
+                source = self.source(objects=[self.component()])
+                bridge, emitted, _, loop, jobs = self.buffered_bridge([source])
+                bridge.schedule(navigation=True)
+                for _ in range(2):
+                    self.finish_job(loop, jobs)
+                original = bridge.request.copy()
+                first, last = bridge.buffer.ranges[1]
+                self.assertTrue(self.feed(bridge, original | {"id": 2, "first": first, "last": last}))
+                owner, idle = bridge.replay_owner, bridge.replay_idle
+                self.assertIsNotNone(owner)
+                self.assertEqual(loop.priorities[idle], loop.PRIORITY_LOW)
+                if action == "navigation":
+                    self.assertTrue(self.feed(bridge, original | {"id": 3}))
+                elif action == "sources":
+                    bridge.sources_changed()
+                elif action == "events":
+                    bridge.invalidate_events()
+                elif action == "refresh":
+                    bridge.refresh()
+                else:
+                    bridge.stop()
+                self.assertNotIn(idle, loop.idles)
+                replacement = bridge.replay_owner
+                before = len(emitted)
+                bridge.replay_held(owner)  # A retired callback cannot touch its replacement.
+                self.assertEqual(len(emitted), before)
+                self.assertIs(bridge.replay_owner, replacement)
+                if action != "navigation":
+                    self.assertIsNone(replacement)
+                    self.assertEqual(bridge.replay_keys, [])
+
+    def test_replay_rechecks_chunk_membership_current_accounts_and_payload_byte_limit(self):
+        _, EDS, _, _, _ = calendar.load_gi()
+        account = self.source("account", collection=True, state=EDS.SourceConnectionStatus.CONNECTED)
+        source = self.source(parent="account", objects=[self.component()])
+        bridge, emitted, diagnostics, loop, jobs = self.buffered_bridge([source], [account])
+        bridge.schedule(navigation=True)
+        for _ in range(3):
+            self.finish_job(loop, jobs)
+        first, last = bridge.buffer.ranges[1]
+        self.assertTrue(self.feed(bridge, bridge.request | {"id": 2, "first": first, "last": last}))
+        foreground_events = bridge.events.copy()
+        evicted = bridge.replay_keys[0]
+        del bridge.buffer.chunks[evicted]
+        account.get_connection_status = lambda: EDS.SourceConnectionStatus.AWAITING_CREDENTIALS
+        before = len(emitted)
+        loop.drain()
+        replays = [json.loads(text) for text in emitted[before:]]
+        self.assertEqual(len(replays), 1)
+        self.assertNotEqual((replays[0]["first"], replays[0]["last"]), evicted)
+        self.assertEqual(replays[0]["accounts"], [{"provider": "google", "state": "signin", "selected": True}])
+        before = len(emitted)
+        with patch.object(calendar, "MAX_BYTES", 1):
+            self.assertFalse(bridge.publish_preload(bridge.request, bridge.epoch, (first, last)))
+        self.assertEqual(len(emitted), before)
+        self.assertEqual(diagnostics[-1], "prefetch_limit")
+        self.assertEqual(bridge.events, foreground_events)
+        self.assertTrue(bridge.has_snapshot)
+        self.assertIn((first, last), bridge.buffer.chunks)
 
     def test_prefetched_aggregate_overflow_from_valid_sources_preserves_healthy_foreground(self):
         sources = [self.source(name, objects=[self.component(name + "-current", "Current")]

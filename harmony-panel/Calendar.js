@@ -61,6 +61,9 @@ function validSnapshot(value) {
         && datePattern.test(value.first) && datePattern.test(value.last)
         && (value.version === 2 ? ["loading", "ready", "stale", "unavailable"] : ["ready", "stale", "unavailable"]).includes(value.status)
         && (value.version === 1 || (typeof value.offline === "boolean"
+            && (value.generation === undefined || Number.isSafeInteger(value.generation) && value.generation >= 0)
+            && (value.preload === undefined || value.preload === true && Number.isSafeInteger(value.generation)
+                && value.status === "ready" && value.unreadable === 0 && value.reason === undefined)
             && Number.isInteger(value.unreadable) && value.unreadable >= 0
             && Array.isArray(value.accounts) && value.accounts.every(account => account
                 && Object.keys(account).sort().join(",") === "provider,selected,state"
@@ -147,6 +150,21 @@ function cacheRange(cache, snapshot) {
 
 function heldRange(cache, first, last) {
     return cache.find(value => value.first === first && value.last === last) || null;
+}
+
+function cachePreload(cache, snapshot) {
+    const next = cache.filter(value => value.first !== snapshot.first || value.last !== snapshot.last)
+        .concat([snapshot]).slice(-25);
+    // Bound the UI's copy independently of the helper, including JS UTF-16 storage.
+    let records = 0;
+    let bytes = 0;
+    for (let i = next.length - 1; i >= 0; --i) {
+        records += next[i].events.length;
+        bytes += JSON.stringify(next[i].events).length * 2;
+        if (records > 8192 || bytes > 8 * 1024 * 1024)
+            return next.slice(i + 1);
+    }
+    return next;
 }
 
 function supportedRange(date) {

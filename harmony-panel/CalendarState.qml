@@ -19,6 +19,8 @@ Scope {
     property string lastCode: ""
     property string terminalCode: ""
     property var rangeCache: []
+    property var preloadCache: []
+    property double preloadGeneration: -1
     property int replyDeadlineMs: 35000
     property int idleDeadlineMs: 95000
     property int sendDelayMs: 150
@@ -40,7 +42,8 @@ Scope {
         first = begin;
         last = end;
         requestId = (requestId + 1) % 2147483647;
-        const held = protocolV2 ? Calendar.heldRange(rangeCache, first, last) : null;
+        const held = protocolV2 ? Calendar.heldRange(rangeCache, first, last) || Calendar.heldRange(preloadCache, first, last) : null;
+        preloadGeneration = -1;
         snapshot = held ? Object.assign({}, held, {
             id: requestId
         }) : waitingSnapshot();
@@ -84,6 +87,11 @@ Scope {
             lastCode = code;
         }
     }
+    function clearCaches() {
+        rangeCache = [];
+        preloadCache = [];
+        preloadGeneration = -1;
+    }
     function interrupt(code) {
         if (stopping)
             return;
@@ -91,7 +99,7 @@ Scope {
         stopping = true;
         deadline.stop();
         sendRange.stop();
-        rangeCache = [];
+        clearCaches();
         if (protocolV2)
             snapshot = waitingSnapshot();
         else
@@ -102,8 +110,19 @@ Scope {
     function receive(value) {
         if (!Calendar.validSnapshot(value) || value.version !== (protocolV2 ? 2 : 1))
             throw new Error("Invalid response");
+        if (protocolV2 && value.preload === true) {
+            // A speculative reply is never a foreground observation or heartbeat.
+            // Accept it only after that request's ready frame, in the same epoch.
+            if (value.id === requestId && preloadGeneration >= 0 && value.generation === preloadGeneration && !terminalCode) {
+                const date = new Date(value.first + "T12:00:00");
+                if (!Calendar.supportedRange(date) || Calendar.dateKey(date) !== value.first || Calendar.dateKey(Calendar.addDays(date, 42)) !== value.last)
+                    throw new Error("Invalid preload range");
+                preloadCache = Calendar.cachePreload(preloadCache, value);
+            }
+            return;
+        }
         if (protocolV2 && ["sources_changed", "events_changed"].includes(value.reason)) {
-            rangeCache = [];
+            clearCaches();
             snapshot = waitingSnapshot();
         }
         if (value.id !== requestId || value.first !== first || value.last !== last)
@@ -112,13 +131,17 @@ Scope {
             if (value.status !== "loading")
                 terminalCode = Calendar.terminalReason(value.reason) ? value.reason : "";
             if (terminalCode)
-                rangeCache = [];
+                clearCaches();
             if (terminalCode || failures >= 3 && value.status === "loading")
                 snapshot = waitingSnapshot();
             else if (value.status !== "loading" || !["ready", "stale"].includes(snapshot.status))
                 snapshot = value;
             if (!terminalCode)
                 rangeCache = Calendar.cacheRange(rangeCache, value);
+            if (value.status === "ready" && !terminalCode) {
+                preloadGeneration = value.generation ?? -1;
+                preloadCache = Calendar.cachePreload(preloadCache, value);
+            }
         } else {
             snapshot = value;
         }
@@ -164,7 +187,7 @@ Scope {
             if (!root.protocolV2)
                 root.failed();
             // Without the registry watcher, source/account membership is unknown.
-            root.rangeCache = [];
+            root.clearCaches();
             root.failures = Math.min(root.failures + 1, 6);
             root.snapshot = root.waitingSnapshot();
             if (root.active)
@@ -197,7 +220,7 @@ Scope {
                     root.logCode(value.operation);
                     if (root.protocolV2 && Calendar.terminalReason(value.operation)) {
                         root.terminalCode = value.operation;
-                        root.rangeCache = [];
+                        root.clearCaches();
                         root.snapshot = Calendar.emptySnapshot(root.first, root.last, "unavailable", value.operation);
                     } else if (!root.protocolV2) {
                         root.failed();

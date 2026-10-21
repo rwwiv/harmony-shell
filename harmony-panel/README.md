@@ -127,6 +127,8 @@ The selected month's six-week query already covers all five agenda days, includi
 month/year boundaries. Days outside a received snapshot remain unavailable.
 Month navigation fades the grid, not the agenda. It also settles any in-progress
 day-selection fade so the event list does not flash transparent on a month change.
+Completed helper prefetches reach the UI before navigation, so a buffered month
+does not collapse to the compact Unknown placeholder while its pipe reply arrives.
 GOA/EDS own authentication. Runtime dependencies are `python-gobject`,
 `evolution-data-server` (including ECal introspection), and `libical` introspection
 (4.0 on this system, 3.0 on older EDS). Account setup remains in Online Accounts.
@@ -212,9 +214,22 @@ not cross the protocol boundary.
 
 The v2 client keeps at most three recently used range snapshots in memory. A
 held range appears immediately and stays unmarked while its replacement loads;
-an unheld range is Unknown. A source-change loading reply invalidates every
-held range, even when its request has been superseded. Event-change loading replies
-do the same. Helper exit and watchdog
+it also holds up to 25 ready foreground or speculative chunks, independently
+bounded to 8,192 event records and 8 MiB of serialized event JSON measured as UTF-16.
+Speculative replies carry `preload: true`, the foreground request id, and its
+`generation` (the helper epoch). They enter only that generation's cache after
+its ready reply, never replace the visible snapshot or extend a watchdog, and
+never enter the v1 path. Navigation displays the exact requested range, not the
+old month's details. An unheld range is Unknown. A source-change loading reply
+invalidates every held range, even when its request has been superseded. Event-change loading replies
+do the same, fencing speculative replies until the next ready generation.
+After a ready foreground reply, the helper replays still-held chunks under that
+request and epoch, one bounded reply per low-priority idle turn. This replaces
+old-id preloads that reached the pipe before navigation but the UI correctly
+rejected afterward, without rereading EDS. New navigation, invalidation, refresh
+and shutdown cancel the replay queue; each turn rechecks chunk membership and
+current account facts before emitting, and input/foreground work takes priority.
+Helper exit, terminal diagnostics and watchdog
 termination also clear both the visible snapshot and cache. Restarting is
 Unknown until a reply; three consecutive starts without a usable reply become
 Unavailable, including after further navigation, until a usable reply arrives.

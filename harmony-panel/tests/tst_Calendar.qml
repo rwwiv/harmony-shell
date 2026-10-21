@@ -186,6 +186,59 @@ TestCase {
         event.title += "x";
         verify(!Calendar.validSnapshot(snapshot));
     }
+    function test_month_navigation_keeps_rendered_agenda() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        state.snapshot = {
+            first: "2026-09-01",
+            last: "2027-01-01",
+            status: "ready",
+            events: [
+                {
+                    title: "Rendered transition appointment",
+                    allDay: true,
+                    start: 0,
+                    end: 0,
+                    first: "2026-09-01",
+                    last: "2027-01-01"
+                }
+            ]
+        };
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            locale: Qt.locale("en_US")
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        waitForRendering(menu);
+        compare(agenda.height, 344);
+        for (const date of [new Date(2026, 10, 1), new Date(2026, 9, 1)]) {
+            agenda.forceActiveFocus(Qt.TabFocusReason);
+            agenda.positionViewAtEnd();
+            waitForRendering(menu);
+            menu.select(date, true);
+            const image = grabImage(menu);
+            compare(agenda.height, 344, "Navigation collapsed the populated agenda");
+            compare(agenda.currentIndex, 0);
+            fuzzyCompare(agenda.contentY, agenda.originY, 1);
+            let focusedDays = 0;
+            for (let i = 0; i < 42; ++i) {
+                const cell = findChild(menu, "calendarDay" + i);
+                if (cell.activeFocus) {
+                    verify(Calendar.sameDay(cell.date, date));
+                    focusedDays++;
+                }
+            }
+            compare(focusedDays, 1);
+            const origin = agenda.mapToItem(menu, 0, 0);
+            const base = image.pixel(0, 0);
+            let ink = 0;
+            for (let y = 50; y < 300; y++)
+                for (let x = 12; x < agenda.width - 12; x++)
+                    if (image.pixel(origin.x + x, origin.y + y) !== base)
+                        ink++;
+            verify(ink > 1000, "Rendered event list was blank after navigation: " + ink);
+        }
+    }
     function test_rolling_days_cover_boundaries_and_unknown_days() {
         const cases = [
             {
@@ -371,6 +424,57 @@ TestCase {
         verify(!Calendar.supportedRange(new Date(1970, 11, 1)));
         verify(!Calendar.supportedRange(new Date(2101, 0, 1)));
         verify(!Calendar.supportedRange(new Date(NaN)));
+    }
+    function test_preload_cache_has_independent_record_byte_and_chunk_bounds() {
+        let cache = [];
+        for (let i = 0; i < 30; ++i)
+            cache = Calendar.cachePreload(cache, {
+                first: String(i),
+                last: "end",
+                events: []
+            });
+        compare(cache.length, 25);
+        compare(cache[0].first, "5");
+        const previous = cache;
+        cache = Calendar.cachePreload(cache, cache[0]);
+        compare(previous[0].first, "5");
+        compare(cache[24].first, "5");
+        cache = [];
+        const records = Array.from({
+            length: 2048
+        }, () => ({
+                    title: "Bounded"
+                }));
+        for (let i = 0; i < 5; ++i)
+            cache = Calendar.cachePreload(cache, {
+                first: String(i),
+                last: "end",
+                events: records
+            });
+        compare(cache.length, 4);
+        compare(cache[0].first, "1");
+        cache = [];
+        const large = Array.from({
+            length: 2000
+        }, () => ({
+                    id: "a".repeat(64),
+                    title: "👩".repeat(160),
+                    allDay: true,
+                    first: "2026-10-01",
+                    last: "2026-10-02",
+                    spanFirst: "2026-10-01",
+                    spanLast: "2026-10-02",
+                    start: 0,
+                    end: 0
+                }));
+        for (let i = 0; i < 4; ++i)
+            cache = Calendar.cachePreload(cache, {
+                first: String(i),
+                last: "end",
+                events: large
+            });
+        verify(cache.length < 4, "Byte budget must apply before the event-record budget");
+        verify(cache.reduce((sum, value) => sum + JSON.stringify(value.events).length * 2, 0) <= 8 * 1024 * 1024);
     }
     function test_agenda_sticky_sections_wheel_and_reset() {
         const state = createTemporaryObject(eventStateComponent, testCase);
