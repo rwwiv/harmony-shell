@@ -50,6 +50,28 @@ function held(value, dnd) {
     return dnd && value.appName !== "notify-send";
 }
 
+function artworkIdentity(source) {
+    let value = String(source || "");
+    // Quickshell wraps image-path hints in its icon provider, whereas appIcon
+    // can still be a theme name or absolute filename. The fallback parameter
+    // does not change the identity of an icon that resolved successfully.
+    if (value.startsWith("image://icon/"))
+        value = value.slice("image://icon/".length).split("?fallback=")[0];
+    if (value.startsWith("file:///")) {
+        try {
+            value = decodeURIComponent(value.slice("file://".length));
+        } catch (_) {
+            // Preserve malformed URLs verbatim rather than guessing a match.
+        }
+    }
+    return value;
+}
+
+function previewImage(image, appIcon, artwork) {
+    const identity = artworkIdentity(image);
+    return identity && (identity === artworkIdentity(appIcon) || identity === artworkIdentity(artwork)) ? "" : String(image || "");
+}
+
 function missed(value, wasDrawn, hidden) {
     return !value.transient && !wasDrawn && hidden;
 }

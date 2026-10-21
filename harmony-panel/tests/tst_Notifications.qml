@@ -4,6 +4,21 @@ import "../Notifications.js" as Rules
 
 TestCase {
     name: "Notifications"
+    function test_preview_omits_only_matching_artwork_data() {
+        return [
+            {tag: "theme-name", image: "image://icon/mail?fallback=", icon: "mail", artwork: "image://icon/mail", expected: ""},
+            {tag: "file-url", image: "file:///icons/mail%20app.png", icon: "/icons/mail app.png", artwork: "", expected: ""},
+            {tag: "provider-file", image: "image://icon//icons/mail.png?fallback=", icon: "/icons/mail.png", artwork: "", expected: ""},
+            {tag: "desktop-fallback", image: "image://icon/mail?fallback=", icon: "", artwork: "image://icon/mail", expected: ""},
+            {tag: "distinct-photo", image: "file:///photos/mail.png", icon: "/icons/mail.png", artwork: "image://icon/mail", expected: "file:///photos/mail.png"},
+            {tag: "distinct-avatar", image: "image://qsimage/123", icon: "mail", artwork: "image://icon/mail", expected: "image://qsimage/123"},
+            {tag: "missing", image: "", icon: "mail", artwork: "image://icon/mail", expected: ""},
+            {tag: "malformed-url", image: "file:///photo%zz.png", icon: "mail", artwork: "", expected: "file:///photo%zz.png"}
+        ];
+    }
+    function test_preview_omits_only_matching_artwork(row) {
+        compare(Rules.previewImage(row.image, row.icon, row.artwork), row.expected);
+    }
     function test_lifetime_data() {
         const rows = [];
         for (const urgency of [0, 1, 2]) {

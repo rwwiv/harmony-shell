@@ -284,6 +284,32 @@ Item {
             card.paintedItem.clip = false;
             tryVerify(() => Qt.colorEqual(grabImage(scene).pixel(x, y), "red"));
         }
+        function test_duplicate_preview_has_no_reserved_height_and_distinct_image_returns() {
+            const icon = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>";
+            const photo = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='40'><rect width='80' height='40' fill='blue'/></svg>";
+            card.entry = value({appIcon: icon});
+            const artwork = findChild(card, "notificationArtwork");
+            const preview = findChild(card, "notificationImage");
+            tryCompare(artwork, "status", Image.Ready);
+            const iconOnlyHeight = card.height;
+            card.entry = value({appIcon: icon, image: icon});
+            verify(!preview.visible);
+            compare(preview.source.toString(), "");
+            compare(card.height, iconOnlyHeight);
+            verify(!card.hasExtra);
+            compare(card.artworkSource, icon);
+            card.entry = value({appIcon: icon, image: photo});
+            tryCompare(preview, "status", Image.Ready);
+            verify(preview.visible);
+            verify(card.height > iconOnlyHeight);
+            card.entry = value({appIcon: icon, image: icon});
+            verify(!preview.visible);
+            compare(card.height, iconOnlyHeight);
+            // The same card implementation serves read-only history entries.
+            card.entry = value({appIcon: icon, image: icon, members: []});
+            verify(!preview.visible);
+            compare(card.height, iconOnlyHeight);
+        }
         function test_popup_text_roles_ignore_card_geometry_boost_data() {
             return [
                 {

@@ -6,6 +6,7 @@ import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
 import "NotificationFrame.js" as Frame
+import "Notifications.js" as Rules
 
 Item {
     id: root
@@ -75,10 +76,11 @@ Item {
     readonly property string primaryArtwork: resolveIcon(entry.appIcon || "", entry.desktopEntry || "")
     property bool artworkFailed: false
     readonly property string artworkSource: artworkFailed ? resolveIcon("", entry.desktopEntry || "") : primaryArtwork
+    readonly property string previewSource: Rules.previewImage(entry.image, entry.appIcon, artworkSource)
     onPrimaryArtworkChanged: artworkFailed = false
     readonly property real readingLeft: 50.6 * sizeBoost
     readonly property real readingRight: 17.05 * sizeBoost
-    readonly property bool hasExtra: !!body || !!entry.image || entry.hints?.value !== undefined || (actions.length > 0 && !readOnly)
+    readonly property bool hasExtra: !!body || !!previewSource || entry.hints?.value !== undefined || (actions.length > 0 && !readOnly)
     readonly property real naturalHeight: hasExtra ? Math.max(44 * sizeBoost, contents.y + contents.height + (actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y)) : 44 * sizeBoost
     readonly property Item dropdownSurface: overflow.dropdownSurface
     readonly property Item paintedItem: paint
@@ -104,7 +106,7 @@ Item {
     }
     function nonBodyHeight() {
         let extra = 0;
-        if (entry.image)
+        if (previewSource)
             extra += preview.height + contents.spacing;
         if (entry.hints?.value !== undefined)
             extra += progress.height + contents.spacing;
@@ -426,10 +428,10 @@ Item {
             Image {
                 id: preview
                 objectName: "notificationImage"
-                visible: !!root.entry.image
+                visible: !!root.previewSource
                 width: parent.width
                 height: Math.min(88 * root.sizeBoost, sourceSize.height > 0 && sourceSize.width > 0 ? width * sourceSize.height / sourceSize.width : 88 * root.sizeBoost)
-                source: root.entry.image || ""
+                source: root.previewSource
                 fillMode: Image.PreserveAspectFit
                 layer.enabled: true
                 layer.effect: MultiEffect {
