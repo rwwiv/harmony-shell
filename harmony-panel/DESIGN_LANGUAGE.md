@@ -368,7 +368,7 @@ on the bar's glyphs remain `pending: C5.13`.
 - *Counterexample:* tray app menus may contain check and radio state, because
   Harmony owns only their container.
 
-### 7. A closed state vocabulary `partial: C4.11g, C4.15`
+### 7. A closed state vocabulary `partial: C4.15`
 
 The UI presents useful state, not a backend health report (`native`). Routine
 observations stay quiet: no loading prose, dimming, flicker or layout shifts.
@@ -406,7 +406,7 @@ invent guarantees the API does not give.
   the chosen row's line reads "Joining…". It becomes Disconnect only once the
   device is connected.
 
-**Value** `partial: C4.11g`
+**Value** `native`
 
 - *Rule:* a control shows confirmed state, including Off, and is never dimmed
   except in the unavailable form. The one exception is a two-state control you
@@ -548,7 +548,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a closed selector has no status line, so its three static
   dots sit in its caret slot.
 
-**Content the confirmation unlocks waits for confirmed state** `partial: C4.11g`
+**Content the confirmation unlocks waits for confirmed state** `native`
 
 - *Rule:* when content depends on a request's outcome, it keeps its confirmed
   form from your press until the request that decides it settles, and its
@@ -1092,7 +1092,7 @@ invent guarantees the API does not give.
   runs. That is action safety owned by the handoff, not motion: nothing
   animates during it, and the opt-out never shortens it.
 
-### M2. Readings jump; your own two-state changes move their indicator `partial: C4.11g`
+### M2. Readings jump; your own two-state changes move their indicator `native`
 
 - *Rule:*
   - **Readings jump:** a level, value, slider position, readout, count, text,

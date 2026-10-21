@@ -15,6 +15,13 @@ Item {
         property bool pending: false
         property bool discovering: false
         property string errorText: ""
+        property string errorCode: ""
+        property bool passphraseSent: false
+        property string requestAction: ""
+        property var powerIntent: null
+        property string powerTarget: ""
+        property string powerOwner: ""
+        property int powerRequestId: -1
         property var prompt: null
         property int requestId: 0
         property int leaseId: 0
@@ -29,6 +36,9 @@ Item {
                         name: "wlan0",
                         powered: true,
                         connected: true,
+                        state: "connected",
+                        network: "/network/studio",
+                        blocked: null,
                         scanning: false
                     }
                 ],
@@ -77,6 +87,7 @@ Item {
         function release(owner) {
             if (owner === lease) {
                 cancel(owner);
+                powerIntent = null;
                 lease = "";
             }
         }
@@ -87,11 +98,15 @@ Item {
             }
         }
         function request(action, target, value, owner) {
-            if (owner !== lease || busy || pending || !ready)
+            const supersedes = action === "connect" && requestAction === "connect" && owner === lease;
+            if (owner !== lease || ((busy || pending) && !supersedes) || !ready)
                 return;
-            pending = true;
-            busy = true;
+            requestAction = action;
+            pending = action !== "scan";
+            busy = action !== "scan";
             errorText = "";
+            errorCode = "";
+            passphraseSent = false;
             requestId++;
             calls = calls.concat([
                 {
@@ -105,6 +120,29 @@ Item {
         function ack() {
             pending = false;
             busy = false;
+            if (requestId === powerRequestId && errorText)
+                powerIntent = null;
+            flushPower();
+        }
+        function requestPower(target, value, owner) {
+            const adapter = snapshot.adapters.find(a => a.path === target);
+            if (!ready || owner !== lease || !adapter || typeof adapter.powered !== "boolean")
+                return;
+            powerIntent = value;
+            powerTarget = target;
+            powerOwner = owner;
+            flushPower();
+        }
+        function flushPower() {
+            if (powerIntent === null || busy || pending)
+                return;
+            const adapter = snapshot.adapters.find(a => a.path === powerTarget);
+            if (!ready || powerOwner !== lease || !adapter || typeof adapter.powered !== "boolean" || adapter.powered === powerIntent) {
+                powerIntent = null;
+                return;
+            }
+            request("power", powerTarget, powerIntent, powerOwner);
+            powerRequestId = requestId;
         }
         function promptFor(id, name) {
             return {
@@ -118,6 +156,7 @@ Item {
         function respond(owner, id, value) {
             if (owner === lease && prompt && prompt.id === id && value.length) {
                 responses++;
+                passphraseSent = true;
                 prompt = null;
             }
         }

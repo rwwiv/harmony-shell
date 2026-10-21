@@ -1618,7 +1618,9 @@ replaces the overview with a focused picker and starts discovery. **Back** cance
 owned work, clears secrets, and restores the overview; **Refresh** rescans only
 in the picker. **Network settings** is quiet terminal navigation, available in either view, including offline.
 There are no adapter selectors, tabs, diagnostic disclosures, or Saved/Manual subpages;
-Ethernet remains read-only. Power position follows readback, never the request.
+Ethernet remains read-only. Wi-Fi power shows your latest intent immediately,
+with one replay after the write in flight settles; dependent details still
+follow confirmed power. Unknown refuses presses.
 Known in-range networks connect from the same list as new networks. Password
 controls stay under their initiating entry, bound by request/lease/target identity.
 **Network settings** releases owned work and clears secrets before the existing Impala
@@ -1635,19 +1637,24 @@ neutral filled keyboard focus, and system-font text including addresses.
 Switch hit targets and credential fields remain 44px. The reviewed role defaults
 are shared through `components/PanelStyle.js`. Bluetooth retains its own composition.
 
-Opening the overview and telemetry updates never scan. Cancel releases its owned request; an
-already-dispatched iwd scan can still finish. Selecting during a scan queues one
-connection until acknowledgement, then revalidates adapter, identity, scope,
-availability, and lease. Adapter changes, Network settings, and closing clear the queue.
+Opening the overview and telemetry updates never scan. Cancel releases its owned
+join wait; an already-dispatched iwd scan can still finish. Selecting during a
+scan dispatches a connection at once. A newer choice supersedes the old join
+without blocking peer options. Rows use network paths as identity; becoming
+saved changes an attribute, not the delegate or its focus. A requested row holds
+its place and latest reading while it carries a request, prompt or outcome line.
 WPA-Personal passwords appear only when iwd requests them. Credential drafts
-survive same-prompt inventory refreshes but clear on prompt identity changes,
-controller/lease loss, submit, cancel, and close. Only backend readback establishes
-connection state.
+survive same-prompt inventory refreshes and stay read-only through a submitted
+join. Failure keeps and selects the draft. Join starts a new connect; only that
+retry's matching passphrase request receives the kept field contents, through
+the response channel, never the connect request. A new target, an unsubmitted
+prompt replacement, controller/lease loss, cancel and close clear the field.
+Only backend readback establishes connection state.
 Configured Enterprise networks can connect with their
 existing configuration; new Enterprise enrollment and additional Enterprise
 credential prompts remain external. Wi-Fi initially targets the first inventory
 entry, preserving that identity through telemetry refresh/reorder while present.
-Removal cancels scan/connect/prompt/queue ownership and clears secrets, then falls
+Removal cancels connect/prompt ownership and clears secrets, then falls
 back to the first remaining adapter without scanning. Power, details, and picker
 share this one target. Multi-adapter selection and a global radio UI are deferred.
 
@@ -1677,8 +1684,6 @@ from the wlan rfkill records matching its sysfs phy. A hard block takes preceden
 over a soft block. An unreadable tree yields null and one sanitized diagnostic
 per failure period. The monitor never writes rfkill; only the explicit Network
 settings handoff can lift a software block.
-The current Network picker still queues a choice until its scan acknowledgement;
-C4.11g removes that UI-side queue.
 Failed reads disable
 writes requiring fresh state. Any retained backend snapshot is not permission to
 display stale Network SSID or metrics; affected presentation shows Unknown.
@@ -1704,8 +1709,9 @@ requests default-agent ownership. Every registration gets a fresh object path;
 requests require the current daemon's unique bus owner and root UID, an active
 dispatched operation, and its exact device/network. Responses require matching
 operation, prompt and popup-lease IDs. Switching screens or closing the owning
-popup rejects outstanding credentials. Password fields use password echo and clear
-on submit, cancel and close; input travels only over private stdin and D-Bus,
+popup rejects outstanding credentials. Password fields use password echo;
+Wi-Fi keeps the submitted draft in its field, while Bluetooth retains its
+existing submit cleanup. Both clear on cancel and close. Input travels only over private stdin and D-Bus,
 not argv, files, environment, clipboard or logs. Display PINs/passkeys are prompt
 data, not log data.
 
@@ -1743,7 +1749,7 @@ Run this before handing off Network changes. It measures actual label/background
 bounds with long labels/enlarged text, shared leading edges, and the flat composition.
 It exercises live palette updates, per-adapter power,
 keyboard activation and focus restoration, bounded host scrolling,
-scan queue cancellation, adapter/target loss, settings-handoff cleanup, and prompt
+scan/write independence, join supersession, held rows, adapter/target loss, settings-handoff cleanup, and prompt
 identity/lease checks. Retained backend helpers still cover hidden-enrollment consent,
 exact SSID validation, and saved-target replacement. The native-scale preview renders
 only synthetic network data with the current popup palette, and refuses to
@@ -1794,11 +1800,10 @@ pointer coordinates through its translation. No outgoing entries are retained.
 
 ## Bluetooth and Tailscale
 
-Wi-Fi discovery keeps Connect available for listed, supported networks during a
-scan. Selecting one shows Connecting on that row and queues a single connection
-behind the scan acknowledgement. The target is revalidated before dispatch;
-closing/leaving the view, cancelling, losing ownership, or losing the controller
-discards the queued choice. Scanning remains indicated above the network list.
+Wi-Fi discovery keeps supported network choices available during a scan. A
+choice dispatches at once, and a second choice supersedes a waiting join.
+Closing, Back, cancellation and source or lease loss clear its owned context.
+Refresh reads Scanning from the station and has no scan-cancellation command.
 
 Keep awake holds one logind `idle` inhibitor in `block` mode through a root-owned
 `idle_inhibit.py` process. It requires no window and is independent of bar

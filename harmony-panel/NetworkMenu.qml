@@ -19,7 +19,6 @@ Control {
     property string iconProfile: "ripple"
     property string errorText: ""
     property var controller: null
-    property string preferredInterface: ""
     property Item popupHost: Overlay.overlay
     property int navigationFocusReason: Qt.OtherFocusReason
     property bool advancedDispatched: false
@@ -35,7 +34,7 @@ Control {
     readonly property var wifiConnection: observationsCurrent && wirelessCurrent && networkActions.adapter && networkActions.adapter.powered && networkActions.adapter.connected !== false ? connections.find(c => c.kind === "wifi" && c.interface === networkActions.adapter.name) || null : null
     readonly property int connectionCount: connections.filter(c => c.kind === "ethernet").length + (wifiConnection ? 1 : 0)
     readonly property string connectionKey: JSON.stringify(connections.filter(c => c.kind === "ethernet").map(c => JSON.stringify([c.kind, c.interface])).sort())
-    readonly property string nearbyKey: JSON.stringify(networkActions.entries.filter(e => e.available !== false).map(e => JSON.stringify([e.path, e.known])).sort())
+    readonly property string nearbyKey: JSON.stringify(networkActions.displayedEntries.filter(e => e.available !== false).map(e => JSON.stringify(e.path)).sort())
     readonly property bool connecting: !!(networkActions.ownsLease && controller && controller.busy && networkActions.operation === "connect" && !networkActions.prompt)
     signal actionRequested
     signal viewChanged
@@ -65,14 +64,23 @@ Control {
                 model.move(existing, i, 1);
         }
     }
+    function syncNearby() {
+        if (nearbyModel.count && networkActions.connectionContext && networkActions.validContext()) {
+            attachCredentials();
+            return;
+        }
+        syncIdentities(nearbyModel, JSON.parse(nearbyKey));
+        attachCredentials();
+        if (networkActions.prompt && credentialHost)
+            Qt.callLater(focusSafe);
+    }
     onConnectionKeyChanged: Qt.callLater(() => {
         if (root)
             root.syncIdentities(connectionModel, JSON.parse(root.connectionKey));
     })
     onNearbyKeyChanged: Qt.callLater(() => {
         if (root) {
-            root.syncIdentities(nearbyModel, JSON.parse(root.nearbyKey));
-            root.attachCredentials();
+            root.syncNearby();
         }
     })
     onImplicitHeightChanged: Qt.callLater(() => {
@@ -94,7 +102,6 @@ Control {
         Qt.callLater(focusSafe);
     }
     function back() {
-        networkActions.stopScan();
         networkActions.cancel();
         networkActions.pickerMode = false;
         networkActions.navigate("overview");
@@ -123,8 +130,7 @@ Control {
         if (overflowMenu && overflowMenu.handleEscape())
             return true;
         navigationFocusReason = reason === undefined ? Qt.TabFocusReason : reason;
-        if (networkActions.prompt || networkActions.queued || networkActions.scanOwned || connecting) {
-            networkActions.stopScan();
+        if (networkActions.prompt || connecting) {
             networkActions.cancel();
             Qt.callLater(focusSafe);
             return true;
@@ -138,8 +144,8 @@ Control {
     function attachCredentials() {
         let host = null;
         const context = networkActions.connectionContext;
-        if (networkActions.prompt && context && context.path) {
-            const key = JSON.stringify([context.path, context.known]);
+        if ((networkActions.prompt || networkActions.submitted) && context && context.path) {
+            const key = JSON.stringify(context.path);
             for (let i = 0; i < nearbyNetworks.count; i++) {
                 const row = nearbyNetworks.itemAt(i) as NearbyRow;
                 if (row && row.identityKey === key) {
@@ -213,7 +219,6 @@ Control {
     NetworkActions {
         id: networkActions
         controller: root.controller
-        preferredInterface: root.preferredInterface
         onClearSecret: if (password)
             password.text = ""
         onAdapterChanged: if (!adapter && opened)
@@ -233,6 +238,21 @@ Control {
                 root.focusSafe();
             }
         })
+        onConnectionContextChanged: Qt.callLater(() => {
+            if (root) {
+                root.syncNearby();
+                if (networkActions.submitted && !networkActions.connectionPending && networkActions.connectionContext && networkActions.connectionContext.outcome) {
+                    password.selectAll();
+                    password.forceActiveFocus(root.navigationFocusReason);
+                }
+            }
+        })
+        onRetryPassphrase: id => {
+            Qt.callLater(() => {
+                if (root && networkActions.prompt && networkActions.prompt.id === id && password.text.length)
+                    networkActions.respond(id, password.text);
+            });
+        }
     }
     component Copy: Label {
         Layout.fillWidth: true
@@ -252,7 +272,8 @@ Control {
         id: row
         required property string identityKey
         readonly property var identity: JSON.parse(identityKey)
-        readonly property var entry: networkActions.entries.find(e => e.path === identity[0] && e.known === identity[1]) || null
+        readonly property var entry: networkActions.displayedEntries.find(e => e.path === identity) || null
+        readonly property bool pending: networkActions.connectionPending && !!networkActions.connectionContext && networkActions.connectionContext.path === identity
         readonly property alias credentialSlot: entryCredentials
         readonly property alias command: command
         objectName: "nearbyRow"
@@ -263,9 +284,10 @@ Control {
             objectName: "nearbyEntry"
             text: row.entry ? row.entry.name : ""
             flat: true
-            secondaryText: !row.entry ? "" : !root.wirelessCurrent || !networkActions.adapter ? qsTr("Unknown") : !networkActions.adapter.powered ? qsTr("Last seen") : row.entry.connected ? qsTr("Connected") : row.identityKey === root.lastEntryKey && networkActions.queued ? qsTr("Waiting for scan to finish…") : row.identityKey === root.lastEntryKey && root.connecting ? qsTr("Joining network…") : row.entry.security === "open" ? qsTr("Open network") : row.entry.security === "psk" ? qsTr("Password required") : qsTr("Enterprise network")
+            secondaryText: !row.entry ? "" : !root.wirelessCurrent || !networkActions.adapter ? qsTr("Unknown") : !networkActions.adapter.powered ? qsTr("Last seen") : row.entry.connected ? qsTr("Connected") : row.pending ? qsTr("Joining network…") : row.entry.security === "open" ? qsTr("Open network") : row.entry.security === "psk" ? qsTr("Password required") : qsTr("Enterprise network")
+            pending: row.pending
             // Connected rows are readable list entries, not disabled commands.
-            enabled: !!row.entry && (row.entry.connected || (networkActions.ready && networkActions.adapter.powered && (networkActions.idle || networkActions.scanOwned)))
+            enabled: !!row.entry && (row.entry.connected || (networkActions.canChoose && networkActions.adapter.powered))
             onClicked: {
                 root.lastEntryKey = row.identityKey;
                 if (row.entry.connected)
@@ -281,15 +303,15 @@ Control {
             Layout.fillWidth: true
             Layout.margins: Style.popupSectionSpacing
             implicitHeight: credentials.parent === this ? credentials.implicitHeight : 0
-            visible: credentials.parent === this && !!networkActions.prompt
+            visible: credentials.parent === this && (!!networkActions.prompt || networkActions.submitted)
         }
         Copy {
             visible: row.identityKey === root.lastEntryKey && text.length > 0
-            text: networkActions.localError || (root.controller ? root.controller.errorText : "")
+            text: networkActions.localError || (networkActions.connectionContext && networkActions.connectionContext.path === row.identity ? networkActions.connectionContext.outcome || "" : "")
         }
         Action {
             objectName: "cancelConnection"
-            visible: row.identityKey === root.lastEntryKey && !networkActions.prompt && (!!networkActions.queued || root.connecting)
+            visible: row.identityKey === root.lastEntryKey && !networkActions.prompt && root.connecting
             text: qsTr("Cancel")
             onClicked: {
                 networkActions.cancel();
@@ -379,8 +401,9 @@ Control {
                 NetworkPower {
                     objectName: "wifiPower"
                     interfaceName: networkActions.adapter ? networkActions.adapter.name : ""
-                    powered: networkActions.ready ? networkActions.adapter.powered : null
-                    enabled: networkActions.idle
+                    powered: networkActions.shownPower
+                    pending: networkActions.pending
+                    enabled: networkActions.ready
                     animationsEnabled: root.animationsEnabled
                     onClicked: networkActions.power(networkActions.adapterPath)
                 }
@@ -458,19 +481,9 @@ Control {
                     delegate: NearbyRow {}
                 }
             }
-            Action {
-                objectName: "cancelOperation"
-                visible: networkActions.scanOwned
-                text: qsTr("Cancel")
-                onClicked: {
-                    networkActions.stopScan();
-                    networkActions.cancel();
-                    root.focusSafe();
-                }
-            }
             Copy {
                 objectName: "networkFeedback"
-                visible: text.length > 0 && !networkActions.entries.some(e => e.available !== false && JSON.stringify([e.path, e.known]) === root.lastEntryKey)
+                visible: text.length > 0 && !networkActions.displayedEntries.some(e => e.available !== false && JSON.stringify(e.path) === root.lastEntryKey)
                 text: networkActions.localError || (root.controller ? root.controller.errorText : "") || root.errorText
             }
         }
@@ -483,8 +496,8 @@ Control {
                 id: refresh
                 objectName: "refreshAction"
                 visible: root.picking
-                text: networkActions.scanOwned ? qsTr("Scanning…") : qsTr("Refresh")
-                enabled: networkActions.idle && networkActions.adapter.powered
+                text: networkActions.scanning ? qsTr("Scanning…") : qsTr("Refresh")
+                enabled: networkActions.idle && networkActions.adapter.powered && !networkActions.scanning
                 onClicked: {
                     root.lastEntryKey = "";
                     networkActions.scan();
@@ -497,7 +510,7 @@ Control {
         objectName: "credentialEntrance"
         animationsEnabled: root.animationsEnabled
         active: root.visible && root.enabled
-        revision: networkActions.prompt ? networkActions.prompt.id : ""
+        revision: networkActions.prompt ? networkActions.prompt.id : networkActions.submitted && networkActions.connectionContext ? String(networkActions.connectionContext.requestId) : ""
     }
     ColumnLayout {
         id: credentials
@@ -505,7 +518,7 @@ Control {
         objectName: "credentials"
         parent: root.credentialHost || root
         width: parent.width
-        visible: !!root.credentialHost && !!networkActions.prompt
+        visible: !!root.credentialHost && (!!networkActions.prompt || networkActions.submitted)
         enabled: visible
         spacing: 8
         Copy {
@@ -524,16 +537,21 @@ Control {
             selectByMouse: true
             color: PopupStyle.foreground
             font.pixelSize: Style.primarySize
-            visible: !!networkActions.prompt && networkActions.prompt.kind === "RequestPassphrase"
+            visible: networkActions.submitted || (!!networkActions.prompt && networkActions.prompt.kind === "RequestPassphrase")
             echoMode: TextInput.Password
+            readOnly: networkActions.submitted && networkActions.connectionPending
             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
             Accessible.name: qsTr("Wi-Fi password")
             background: Rectangle {
                 radius: Style.popupInnerRadius * root.cornerScale
                 color: PopupStyle.buttonColor(parent.enabled, false, parent.activeFocus, false, parent.activeFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity)
             }
-            onAccepted: if (text.length)
-                networkActions.respond(promptId, text)
+            onAccepted: if (text.length && !readOnly) {
+                if (networkActions.prompt)
+                    networkActions.respond(promptId, text);
+                else
+                    networkActions.joinDraft();
+            }
         }
         Copy {
             visible: !!networkActions.prompt && networkActions.prompt.kind !== "RequestPassphrase"
@@ -554,8 +572,13 @@ Control {
                 objectName: "submitPassword"
                 text: qsTr("Join")
                 visible: password.visible
-                enabled: password.text.length > 0
-                onClicked: networkActions.respond(password.promptId, password.text)
+                enabled: password.text.length > 0 && !password.readOnly
+                onClicked: {
+                    if (networkActions.prompt)
+                        networkActions.respond(password.promptId, password.text);
+                    else
+                        networkActions.joinDraft();
+                }
             }
         }
     }

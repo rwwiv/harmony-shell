@@ -49,6 +49,10 @@ TestCase {
         property int requestId: 0
         property string lease: ""
         property bool pending: false
+        property bool optimisticPower: false
+        property var powerIntent: null
+        property string powerTarget: ""
+        property string powerOwner: ""
         property int cancellations: 0
         function acquire() {
             lease = "lease:" + (++serial);
@@ -72,6 +76,14 @@ TestCase {
                     lease: lease
                 }
             ]);
+        }
+        function requestPower(target, value, owner) {
+            if (optimisticPower) {
+                powerIntent = value;
+                powerTarget = target;
+                powerOwner = owner;
+            }
+            request("power", target, value, owner);
         }
         function respond(lease, id, value) {
             requests = requests.concat([
@@ -122,6 +134,8 @@ TestCase {
         controller.prompt = null;
         controller.busy = false;
         controller.pending = false;
+        controller.optimisticPower = false;
+        controller.powerIntent = null;
         controller.ready = true;
         controller.errorText = "";
         controls.reset();
@@ -1287,7 +1301,7 @@ TestCase {
         compare(power.background.radius, 11.25);
         frame.menu.closed();
     }
-    function test_wifi_power_readback_and_picker_scroll_clamp() {
+    function test_wifi_power_intent_and_picker_scroll_clamp() {
         for (let i = 0; i < 12; i++)
             addEntry("/saved" + i, {
                 saved: true
@@ -1296,6 +1310,7 @@ TestCase {
             x: 380
         });
         frame.menu.reset();
+        controller.optimisticPower = true;
         wait(20);
         const power = findChild(frame.menu, "wifiPower");
         verify(power.enabled && power.checked);
@@ -1303,10 +1318,12 @@ TestCase {
         keyClick(Qt.Key_Space);
         compare(controller.requests[0].action, "power");
         compare(controller.requests[0].value, false);
-        verify(power.checked);
+        verify(!power.checked && power.pending);
         controller.pending = true;
-        verify(!power.enabled);
+        verify(power.enabled);
         controller.pending = false;
+        controller.powerIntent = null;
+        verify(power.checked && !power.pending, "A failed request returns to observed power");
         wait(20);
         frame.menu.chooseNetwork();
         wait(20);

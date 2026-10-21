@@ -83,8 +83,9 @@ Scope {
             return;
         requestAction = action;
         requestOwner = owner;
-        pending = true;
-        busy = true;
+        const reading = kind === "wifi" && action === "scan";
+        pending = !reading;
+        busy = !reading;
         errorText = "";
         errorCode = "";
         passphraseSent = false;
@@ -95,7 +96,8 @@ Scope {
             lease: owner,
             requestId: ++requestId
         });
-        deadline.restart();
+        if (!reading)
+            deadline.restart();
     }
     function cancel(owner) {
         if (owner !== lease)

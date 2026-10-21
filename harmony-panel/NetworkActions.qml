@@ -8,33 +8,34 @@ Item {
     property bool opened: false
     property bool pickerMode: false
     property string adapterPath: ""
-    property string preferredInterface: ""
     property string page: "overview"
-    property string selectedPath: ""
-    property string selectedKnown: ""
-    property var queued: null
     property var hiddenProposal: null
-    property bool scanOwned: false
-    property int scanTimeoutMs: 18000
+    property bool submitted: false
+    property bool retrying: false
     property string localError: ""
     property string operation: ""
     property var connectionContext: null
     readonly property var adapters: controller && controller.snapshot ? controller.snapshot.adapters : []
     readonly property var adapter: adapters.find(a => a.path === adapterPath) || null
     readonly property var entries: controller && controller.snapshot ? controller.snapshot.entries.filter(e => e.adapter === adapterPath) : []
-    readonly property var selected: entries.find(e => e.path === selectedPath && e.known === selectedKnown) || null
+    readonly property var displayedEntries: connectionContext && validContext() && connectionContext.entry && !entries.some(e => e.path === connectionContext.path) ? entries.concat([connectionContext.entry]) : entries
     readonly property bool ownsLease: !!controller && !!owner && owner === controller.lease
     readonly property bool ready: !!controller && ownsLease && controller.ready && !!adapter
     readonly property bool idle: !!controller && ready && !controller.busy && !controller.pending
+    readonly property bool canChoose: ready && (idle || operation === "connect")
+    readonly property bool connectionPending: !!connectionContext && ownsLease && !!controller && connectionContext.requestId === controller.requestId && (controller.busy || controller.pending)
+    readonly property bool pending: ready && controller.powerIntent !== undefined && controller.powerIntent !== null && controller.powerTarget === adapterPath && controller.powerOwner === owner
+    readonly property var shownPower: ready ? pending ? controller.powerIntent : adapter.powered : null
+    readonly property bool scanning: ready && adapter.scanning === true
     readonly property var rawPrompt: controller && ownsLease && controller.ready && controller.prompt && controller.prompt.lease === owner ? controller.prompt : null
     readonly property var prompt: rawPrompt && validContext() && rawPrompt.requestId === connectionContext.requestId ? rawPrompt : null
     readonly property string promptKey: prompt ? prompt.lease + ":" + prompt.id + ":" + prompt.kind : ""
     signal clearSecret
+    signal retryPassphrase(string id)
 
     function chooseAdapter() {
         if (adapter)
             return;
-        queued = null;
         selectAdapter(adapters.length ? adapters[0].path : "");
     }
     function open() {
@@ -53,19 +54,12 @@ Item {
         pickerMode = true;
         navigate("nearby");
     }
-    function selectPickerAdapter(path) {
-        if (!opened || !adapters.some(a => a.path === path))
-            return;
-        selectAdapter(path);
-        localError = "";
-    }
     function close() {
         pickerMode = false;
         connectionContext = null;
-        queued = null;
         hiddenProposal = null;
-        scanOwned = false;
-        scanDeadline.stop();
+        submitted = false;
+        retrying = false;
         clearSecret();
         if (leaseController && owner)
             leaseController.release(owner);
@@ -74,46 +68,38 @@ Item {
         opened = false;
     }
     function navigate(next) {
-        queued = null;
         if (next !== "confirm-hidden")
             hiddenProposal = null;
         localError = "";
-        if (page === "nearby" && next !== "nearby")
-            stopScan();
         if (rawPrompt || (connectionContext && connectionContext.page !== next))
             cancel();
         page = next;
         if (next === "nearby")
             scan();
     }
-    function stopScan() {
-        scanDeadline.stop();
-        if (controller && scanOwned && ownsLease)
-            controller.cancel(owner);
-        scanOwned = false;
-    }
     function scan() {
-        if (page !== "nearby" || !idle || !adapter.powered || queued)
+        if (page !== "nearby" || !idle || !adapter.powered || scanning)
             return;
         const previous = controller.requestId;
         controller.request("scan", adapterPath, null, owner);
         if (controller.requestId !== previous + 1)
             return;
         localError = "";
-        scanOwned = true;
-        operation = "scan";
-        scanDeadline.restart();
+    }
+    function clearConnection() {
+        connectionContext = null;
+        submitted = false;
+        retrying = false;
+        clearSecret();
     }
     function cancel() {
-        queued = null;
-        connectionContext = null;
+        clearConnection();
         operation = "";
-        clearSecret();
         if (controller && ownsLease)
             controller.cancel(owner);
     }
     function selectAdapter(path) {
-        if (path === adapterPath)
+        if (path === adapterPath || (path && !adapters.some(a => a.path === path)))
             return;
         leaveManagement();
         adapterPath = path;
@@ -121,67 +107,47 @@ Item {
             page = "nearby";
     }
     function leaveManagement() {
-        stopScan();
         cancel();
-        selectedPath = "";
-        selectedKnown = "";
         hiddenProposal = null;
         page = "overview";
-    }
-    function navigateAdapter(path, next) {
-        if (!opened || !ownsLease || !controller.ready || (next !== "overview" && next !== "nearby" && next !== "saved"))
-            return;
-        const target = adapters.find(a => a.path === path);
-        if (!target || (next === "nearby" && !target.powered))
-            return;
-        selectAdapter(path);
-        if (ready && adapterPath === path)
-            navigate(next);
     }
     function canConnect(entry) {
         return !!entry && entry.available !== false && !entry.connected && !entry.blocked && (entry.security === "open" || entry.security === "psk" || (entry.security === "8021x" && entry.saved));
     }
     function connectEntry(path) {
         const entry = entries.find(e => e.path === path);
-        if (!ready || !adapter.powered || !canConnect(entry))
-            return;
-        if (!idle && !scanOwned)
+        if (!canChoose || !adapter.powered || !canConnect(entry) || (connectionPending && connectionContext.path === path))
             return;
         localError = "";
-        queued = {
-            path: path,
-            adapter: adapterPath,
-            owner: owner,
-            page: page,
-            known: entry.known
-        };
-        if (scanOwned)
-            stopScan();
-        flush();
-    }
-    function flush() {
-        if (!queued || !idle)
-            return;
-        const q = queued;
-        queued = null;
-        const entry = entries.find(e => e.path === q.path && e.known === q.known);
-        if (q.owner !== owner || q.adapter !== adapterPath || q.page !== page || !adapter.powered || !canConnect(entry))
-            return;
         dispatchConnect("connect", entry.path, null, {
             path: entry.path,
-            known: entry.known,
+            entry: entry,
             page: page
         });
     }
     function validContext() {
         const context = connectionContext;
-        return !!controller && !!context && ready && context.owner === owner && context.adapter === adapterPath && context.requestId === controller.requestId && (!context.path || entries.some(e => e.path === context.path && e.known === context.known && e.available !== false));
+        return !!controller && !!context && ready && context.owner === owner && context.adapter === adapterPath && (context.requestId === controller.requestId || !!context.outcome) && (!context.path || entries.some(e => e.path === context.path) || controller.busy || controller.pending || rawPrompt || !!context.outcome || !!controller.errorText);
     }
     function validateContext() {
         if (!controller || !opened || !ownsLease)
             return;
+        if (connectionContext && connectionContext.outcome && connectionContext.requestId !== controller.requestId)
+            return;
+        if (rawPrompt && validContext() && (connectionContext.obsoletePrompts || []).indexOf(rawPrompt.requestId) >= 0)
+            return;
         if (connectionContext && !controller.busy && !controller.pending && !rawPrompt) {
-            connectionContext = null;
+            const code = controller.errorCode || "";
+            if (controller.errorText && code !== "Cancelled" && code !== "Superseded") {
+                connectionContext = Object.assign({}, connectionContext, {
+                    outcome: controller.errorText
+                });
+            } else {
+                connectionContext = null;
+                submitted = false;
+                clearSecret();
+            }
+            retrying = false;
             return;
         }
         if ((connectionContext && !validContext()) || (rawPrompt && (!validContext() || rawPrompt.requestId !== connectionContext.requestId))) {
@@ -189,30 +155,47 @@ Item {
             localError = qsTr("This connection changed. Choose the network again to retry.");
         }
     }
+    function refreshContext() {
+        const entry = connectionContext ? entries.find(e => e.path === connectionContext.path) : null;
+        if (entry && entry !== connectionContext.entry)
+            connectionContext = Object.assign({}, connectionContext, {
+                entry: entry
+            });
+        validateContext();
+    }
     function dispatchConnect(action, target, value, context) {
         const previous = controller.requestId;
-        operation = "connect";
+        const obsoletePrompts = connectionPending ? (connectionContext.obsoletePrompts || []).concat([connectionContext.requestId]) : [];
+        const keptDraft = submitted && connectionContext && context.path === connectionContext.path;
+        if (!keptDraft)
+            clearSecret();
         controller.request(action, target, value, owner);
         // The controller returns undefined; only its incremented request ID acknowledges dispatch.
         if (controller.requestId !== previous + 1)
             return;
+        operation = "connect";
+        submitted = !!keptDraft;
+        retrying = !!keptDraft;
         connectionContext = Object.assign({}, context, {
             owner: owner,
             adapter: adapterPath,
-            requestId: controller.requestId
+            requestId: controller.requestId,
+            obsoletePrompts: obsoletePrompts
         });
     }
-    function manage(entry) {
-        selectedPath = entry.path;
-        selectedKnown = entry.known;
-        navigate("saved-entry");
-    }
-    function forget() {
-        if (!idle || !selected || !selected.saved)
+    function forget(path) {
+        if (!idle || !entries.some(e => e.saved && e.known === path))
             return;
+        clearConnection();
         operation = "forget";
-        controller.request("forget", selected.path, null, owner);
-        navigate("saved");
+        controller.request("forget", path, null, owner);
+    }
+    function disconnect() {
+        if (!idle || !adapter.network || !adapter.connected)
+            return;
+        clearConnection();
+        operation = "disconnect";
+        controller.request("disconnect", adapterPath, adapter.network, owner);
     }
     function validSsid(value) {
         if (!value || /[\u0000-\u001f\u007f]/.test(value))
@@ -262,9 +245,11 @@ Item {
     }
     function power(path) {
         const target = adapters.find(a => a.path === (path || adapterPath));
-        if (idle && target) {
+        if (ready && target && typeof target.powered === "boolean") {
+            if (!connectionPending)
+                clearConnection();
             operation = "power";
-            controller.request("power", target.path, !target.powered, owner);
+            controller.requestPower(target.path, !(pending && target.path === adapterPath ? shownPower : target.powered), owner);
         }
     }
     function respond(id, value) {
@@ -272,56 +257,49 @@ Item {
             clearSecret();
             return;
         }
+        submitted = true;
         controller.respond(owner, id, value);
-        clearSecret();
+    }
+    function joinDraft() {
+        if (submitted && connectionContext && idle)
+            connectEntry(connectionContext.path);
     }
     onControllerChanged: {
         if (opened)
             close();
     }
     onAdaptersChanged: chooseAdapter()
-    onEntriesChanged: Qt.callLater(validateContext)
+    onEntriesChanged: Qt.callLater(refreshContext)
     onRawPromptChanged: Qt.callLater(validateContext)
     onIdleChanged: {
         if (idle) {
-            operation = "";
-            scanOwned = false;
-            scanDeadline.stop();
             Qt.callLater(() => {
-                if (root) {
+                if (root)
                     validateContext();
-                    flush();
-                }
             });
         }
     }
     onOwnsLeaseChanged: {
         if (!ownsLease) {
             connectionContext = null;
-            queued = null;
             hiddenProposal = null;
-            stopScan();
+            submitted = false;
+            retrying = false;
             clearSecret();
         }
     }
     onReadyChanged: {
         if (!ready) {
-            connectionContext = null;
-            queued = null;
+            cancel();
             hiddenProposal = null;
-            stopScan();
+        }
+    }
+    onPromptKeyChanged: {
+        if (prompt && retrying) {
+            retrying = false;
+            retryPassphrase(prompt.id);
+        } else if (!submitted)
             clearSecret();
-        }
     }
-    onPromptKeyChanged: clearSecret()
     Component.onDestruction: close()
-    Timer {
-        id: scanDeadline
-        interval: root.scanTimeoutMs
-        onTriggered: {
-            root.queued = null;
-            root.stopScan();
-            root.localError = qsTr("Scan timed out. Try again.");
-        }
-    }
 }

@@ -29,7 +29,6 @@ ModuleButton {
     menuComponent: NetworkMenu {
         animationsEnabled: root.animationsEnabled
         controller: root.controller
-        preferredInterface: root.snapshot ? root.snapshot.interface || "" : ""
         networkState: root.view
         iconProfile: root.iconProfile
         errorText: root.errorText

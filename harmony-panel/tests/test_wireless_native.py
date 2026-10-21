@@ -8,6 +8,39 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_wifi_scan_does_not_block_connect_before_acknowledgement(self):
+        self.run_fixture(
+            '''import json,sys
+snapshot = dict(adapters=[], entries=[])
+def emit(request_id=0, busy=False):
+    print(json.dumps(dict(snapshot=snapshot,ready=True,error='',busy=busy,requestId=request_id)),flush=True)
+emit()
+scan = json.loads(sys.stdin.readline())
+join = json.loads(sys.stdin.readline())
+assert scan['action'] == 'scan' and join['action'] == 'connect'
+assert join['requestId'] == scan['requestId'] + 1
+emit(scan['requestId'])
+emit(join['requestId'])
+for line in sys.stdin: assert json.loads(line)['action'] == 'cancel'
+''',
+            '''
+property int step: 0
+Panel.WirelessController { id: controller; kind: "wifi" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        const owner = controller.acquire();
+        controller.request("scan", "/station", null, owner);
+        if (controller.busy || controller.pending) throw new Error("Scan holds frontend write slot");
+        controller.request("connect", "/network", null, owner);
+        if (controller.requestId !== 2 || !controller.busy) throw new Error("Choice waited for scan acknowledgement");
+        step = 1;
+    } else if (step === 1 && !controller.busy) {
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_only_same_lease_wifi_connect_supersedes_while_busy(self):
         self.run_fixture(
             '''import json,sys,time

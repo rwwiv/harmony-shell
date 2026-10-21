@@ -612,6 +612,15 @@ Mouse navigation restores focus without keyboard-focus highlighting; Escape and
 keyboard navigation retain a visible focus target. Never manufacture a Tab focus
 reason for a pointer-driven return. Hover styling remains tied to pointer position.
 
+Network's power switch binds controller-owned latest intent and stays live while
+known. Requested power does not unlock dependent content. Its picker dispatches
+choices during scans, and a second choice supersedes the first wait. Path-only
+row identity survives becoming saved; a request, prompt or outcome holds its row
+and position. The Wi-Fi field keeps a submitted draft read-only, selects it on
+failure, and answers only the matching passphrase request of an explicit retry.
+No credential enters a connect request. Forget and Disconnect are guarded action
+APIs; their visible controls land with the later Network presentation pass.
+
 ### Historical Network/Audio presentation record (superseded)
 
 This older composition and paint description is retained for provenance only.
