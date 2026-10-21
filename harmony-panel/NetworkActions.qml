@@ -34,6 +34,7 @@ Item {
     signal clearSecret
     signal retryPassphrase(string id)
     signal credentialRejected
+    signal connectionFailed(int requestId)
 
     function chooseAdapter() {
         if (adapter)
@@ -147,9 +148,12 @@ Item {
         if (connectionContext && !controller.busy && !controller.pending && !rawPrompt) {
             const code = controller.errorCode || "";
             if (controller.errorText && code !== "Cancelled" && code !== "Superseded") {
+                const firstFailure = !connectionContext.outcome;
                 connectionContext = Object.assign({}, connectionContext, {
                     outcome: controller.errorText
                 });
+                if (firstFailure)
+                    connectionFailed(connectionContext.requestId);
             } else {
                 connectionContext = null;
                 submitted = false;

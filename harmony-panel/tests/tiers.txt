@@ -398,6 +398,7 @@ harmony-panel/tests/tst_MenuLayout.qml    # 3 of 10 tests slow, 1.1 s of 1.7 s
     MenuLayout::test_frame_padding_and_scroll_endpoints    # 418 ms
     MenuLayout::test_profiles_fit_with_selection_and_error    # 327 ms
 harmony-panel/tests/tst_NetworkPanel.qml    # 2 of 44 tests slow, 0.5 s of 3.5 s
+    NetworkPanel::test_failure_selects_once_and_refresh_preserves_cursor_selection_and_focus    # 220 ms
     NetworkPanel::test_kept_password_has_one_cancel_and_no_selection_while_joining    # 219 ms
     NetworkPanel::test_backend_validation_rejection_keeps_draft_editable    # 214 ms
     NetworkPanel::test_failed_observations_clear_details_and_recover_without_dispatch    # 266 ms

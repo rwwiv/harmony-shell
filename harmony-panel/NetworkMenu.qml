@@ -244,14 +244,17 @@ Control {
             });
         }
         onConnectionContextChanged: Qt.callLater(() => {
-            if (root) {
+            if (root)
                 root.syncNearby();
-                if (networkActions.submitted && !networkActions.connectionPending && networkActions.connectionContext && networkActions.connectionContext.outcome) {
+        })
+        onConnectionFailed: requestId => {
+            Qt.callLater(() => {
+                if (root && networkActions.submitted && !networkActions.connectionPending && networkActions.connectionContext && networkActions.connectionContext.requestId === requestId && networkActions.connectionContext.outcome) {
                     password.selectAll();
                     password.forceActiveFocus(root.navigationFocusReason);
                 }
-            }
-        })
+            });
+        }
         onRetryPassphrase: id => {
             Qt.callLater(() => {
                 if (root && networkActions.prompt && networkActions.prompt.id === id && password.text.length)

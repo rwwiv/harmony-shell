@@ -1661,6 +1661,8 @@ same connect clears the previous draft and accepts a fresh answer; it never
 automatically resends the rejected password.
 The retained password form owns the only Cancel while joining. Submit and retry
 clear the password selection; rejection or failure selects it for correction.
+Selection is triggered once by a failed request, never by inventory or outcome
+refreshes, which preserve the user's cursor, selection and focus.
 Only backend readback establishes connection state.
 Configured Enterprise networks can connect with their
 existing configuration; new Enterprise enrollment and additional Enterprise

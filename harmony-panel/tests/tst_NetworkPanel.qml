@@ -799,6 +799,39 @@ TestCase {
     function test_kept_password_has_one_cancel_and_no_selection_while_joining_data() {
         return [{tag: "enter", keyboard: true}, {tag: "button", keyboard: false}];
     }
+    function test_failure_selects_once_and_refresh_preserves_cursor_selection_and_focus() {
+        connectPrompt("select-once");
+        const field = item("passwordField");
+        tryVerify(() => field.visible && field.activeFocus);
+        field.text = "synthetic-only";
+        panel.actions.respond("select-once", field.text);
+        backend.errorText = "Join failed";
+        backend.errorCode = "Failed";
+        backend.ack();
+        tryCompare(field, "selectedText", "synthetic-only");
+        field.deselect();
+        field.cursorPosition = 4;
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[1].signal = 54;
+        backend.snapshot = snapshot;
+        wait(30);
+        compare(field.selectedText, "", "A refresh must not repeat failure selection");
+        compare(field.cursorPosition, 4);
+        verify(field.activeFocus);
+        const back = item("backAction");
+        back.forceActiveFocus(Qt.TabFocusReason);
+        backend.errorText = "Join failed with updated details";
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        wait(30);
+        verify(back.activeFocus, "An outcome refresh must not steal focus");
+        compare(field.selectedText, "");
+        mouseClick(item("submitPassword"));
+        compare(backend.calls.length, 2);
+        backend.errorText = "Join failed";
+        backend.errorCode = "Failed";
+        backend.ack();
+        tryCompare(field, "selectedText", "synthetic-only");
+    }
     function test_kept_password_has_one_cancel_and_no_selection_while_joining(data) {
         connectPrompt("one-cancel");
         const field = item("passwordField");
