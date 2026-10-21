@@ -8,6 +8,52 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_unavailable_holds_across_three_failed_starts_and_clears_only_on_ready(self):
+        for kind in ("bluetooth", "wifi"):
+            with self.subTest(kind=kind):
+                self.run_fixture(
+                    '''import json,time
+from pathlib import Path
+counter = Path(__file__).with_name('attempts')
+attempt = int(counter.read_text()) + 1 if counter.exists() else 1
+counter.write_text(str(attempt))
+print(json.dumps(dict(snapshot=dict(adapters=[],entries=[],attempt=attempt),ready=attempt == 4,error='',busy=False,requestId=0)),flush=True)
+if attempt == 4: time.sleep(.2)
+''',
+                    '''
+property bool sawUnavailable: false
+property bool sawReady: false
+property bool sawUnknown: false
+Panel.WirelessController { id: controller; kind: "KIND" }
+Connections { target: controller
+    function onUnavailableChanged() {
+        if (controller.unavailable) sawUnavailable = true;
+        else if (sawUnavailable && !controller.ready)
+            throw new Error("Unavailable flickered during a retry");
+    }
+}
+Timer { interval: 5; running: true; repeat: true; onTriggered: {
+    if (controller.ready) {
+        if (controller.unavailable || controller.snapshot.attempt !== 4 || !sawUnavailable)
+            throw new Error("Ready did not clear unavailable after three failures");
+        sawReady = true;
+    }
+    if (sawReady && !controller.ready && controller.snapshot.attempt === 4) {
+        if (controller.unavailable) throw new Error("A previously ready helper must restart as Unknown");
+        if (controller.errorText !== "Wireless controller unavailable; use external controls.")
+            throw new Error("Legacy copy changed");
+        sawUnknown = true;
+    }
+    if (controller.snapshot.attempt >= 5 && controller.unavailable) {
+        if (!sawReady || !sawUnknown || controller.ready)
+            throw new Error("Failed restart did not become unavailable");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+'''.replace("KIND", kind),
+                    timeout=26,
+                )
+
     def test_wifi_scan_does_not_block_connect_before_acknowledgement(self):
         self.run_fixture(
             '''import json,sys
@@ -100,7 +146,7 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
 ''',
         )
 
-    def run_fixture(self, helper, body):
+    def run_fixture(self, helper, body, timeout=12):
         panel = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(
             prefix="wireless-native-", dir="/tmp/opencode"
@@ -131,7 +177,7 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
                 env=env,
                 capture_output=True,
                 text=True,
-                timeout=12,
+                timeout=timeout,
                 check=False,
             )
             output = result.stdout + result.stderr
@@ -283,7 +329,7 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
             """
 Panel.WirelessController { id: controller; active: false }
 Timer { interval: 100; running: true; onTriggered: {
-    if (controller.ready || controller.busy) throw new Error("Disabled controller active");
+    if (controller.ready || controller.busy || controller.unavailable) throw new Error("Disabled controller active");
     console.log("WIRELESS_OK"); Qt.quit();
 } }
 """,

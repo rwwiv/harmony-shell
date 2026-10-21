@@ -619,7 +619,7 @@ invent guarantees the API does not give.
   "Battery · Unknown". Audio's output selector puts the mark in its own caret
   slot, because the value it shows is what waits.
 
-**Never ready means unavailable** `pending: C4.11h`
+**Never ready means unavailable** `native`
 
 - *Rule:* when a WirelessController helper (Wi-Fi's or Bluetooth's) exits before
   any ready reading since its last start, the controls it feeds are unavailable,

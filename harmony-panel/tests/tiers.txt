@@ -289,6 +289,8 @@ harmony-panel/tests/test_wireless_control.py
     test_wireless_control.WirelessTests.test_failed_background_read_does_not_replace_action_outcome    # 1001 ms
     test_wireless_control.WifiTests.test_long_connect_publishes_readings_each_second_and_after_every_refresh    # 3002 ms
 harmony-panel/tests/test_wireless_native.py
+    test_wireless_native.WirelessNativeTests.test_unavailable_holds_across_three_failed_starts_and_clears_only_on_ready    # two kinds, production 5s retry, about 41s
+    test_wireless_native.WirelessNativeTests.test_wifi_scan_does_not_block_connect_before_acknowledgement    # 206 ms
     test_wireless_native.WirelessNativeTests.test_power_latest_intent_replays_only_after_correlated_settlement    # 1437 ms
     test_wireless_native.WirelessNativeTests.test_inline_prompt_survives_missing_entry_and_popup_lease_transfer    # 242 ms
 harmony-panel/tests/tst_AudioIcons.qml    # 2.1 s, 8 tests

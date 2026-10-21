@@ -12,6 +12,8 @@ Scope {
             entries: []
         })
     property bool ready: false
+    property bool unavailable: false
+    property bool readyThisStart: false
     property bool busy: false
     property bool discovering: false
     property string errorText: ""
@@ -139,10 +141,13 @@ Scope {
         running: root.active
         onStarted: {
             root.failed = false;
+            root.readyThisStart = false;
             healthDeadline.restart();
         }
         onRunningChanged: {
             if (!running) {
+                if (!root.readyThisStart)
+                    root.unavailable = true;
                 root.ready = false;
                 root.powerIntent = null;
                 root.busy = false;
@@ -168,6 +173,10 @@ Scope {
                     healthDeadline.restart();
                     root.snapshot = value.snapshot;
                     root.ready = value.ready;
+                    if (value.ready) {
+                        root.readyThisStart = true;
+                        root.unavailable = false;
+                    }
                     root.errorText = value.error;
                     root.errorCode = typeof value.code === "string" ? value.code : "";
                     root.passphraseSent = value.passphraseSent === true;

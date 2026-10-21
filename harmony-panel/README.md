@@ -1599,6 +1599,12 @@ The installed Python/Gio bindings are used, without NetworkManager or a new
 dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to restore
 the external-picker menus and previous Bluetooth power helper. Disabled native
 controllers do not launch processes.
+The shared controller's `unavailable` flag becomes true when a helper exits
+without a ready reading in that start, holds across the unchanged five-second
+retries, and clears only on a ready reading. An exit after a ready reading is
+Unknown instead; the first failed restart then becomes unavailable. The later
+Bluetooth and Network presentation passes consume this flag; the current
+failure sentence remains unchanged.
 
 Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
 discovery, pairing, Trust/Remove trust, and confirmed Forget actions. PIN entry,
