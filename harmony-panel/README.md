@@ -1672,6 +1672,11 @@ their running state comes from the station reading, not the method reply.
 Both wireless inventory and the monitor's station record carry the station's
 `state` and its `network` path while connecting, connected or roaming. Connecting
 does not claim a connected link or expose its SSID as confirmed telemetry.
+Every Wi-Fi interface also carries `blocked: "soft" | "hard" | null`, read
+from the wlan rfkill records matching its sysfs phy. A hard block takes precedence
+over a soft block. An unreadable tree yields null and one sanitized diagnostic
+per failure period. The monitor never writes rfkill; only the explicit Network
+settings handoff can lift a software block.
 The current Network picker still queues a choice until its scan acknowledgement;
 C4.11g removes that UI-side queue.
 Failed reads disable

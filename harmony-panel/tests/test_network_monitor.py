@@ -3,8 +3,10 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -394,10 +396,28 @@ class RuntimeTests(unittest.TestCase):
         self.speed = patch.object(monitor, "link_speed_for", return_value=1000)
         self.speed.start()
         self.addCleanup(self.speed.stop)
+        self.rfkill = patch.object(monitor, "rfkill_for", return_value=None)
+        self.rfkill.start()
+        self.addCleanup(self.rfkill.stop)
         self.glib_unix = Mock()
         self.glib_unix.signal_add.side_effect = [23, 24]
         self.output = io.StringIO()
         self.instance = monitor.Monitor(Mock(), self.glib, self.glib_unix, self.output)
+
+    def test_rfkill_failure_is_null_and_logged_once_until_recovery(self):
+        self.instance.iwd.snapshot = Mock(return_value=monitor.stations(objects("disconnected")))
+        with patch.object(monitor, "device_facts", return_value={"wireless": True}), \
+                patch.object(monitor, "rfkill_for", side_effect=[PermissionError("private"), PermissionError("private"), "soft", PermissionError("private")]), \
+                patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            results = []
+            for _ in range(4):
+                with patch.object(monitor, "ip_json", side_effect=[[link("wlan0", False)], [], [], []]):
+                    results.append(self.instance.collect())
+        self.assertEqual([value["interfaces"][0]["blocked"] for value in results], [None, None, "soft", None])
+        self.assertEqual([value["blocked"] for value in results], [None, None, "soft", None])
+        records = [json.loads(line) for line in stderr.getvalue().splitlines()]
+        self.assertEqual(records, [dict(level="warning", operation="rfkill_read", error="PermissionError")] * 2)
+
 
     def test_per_interface_diagnostic_failure_does_not_hide_wired_details(self):
         self.instance.iwd.snapshot = Mock(return_value=monitor.stations(objects()))
@@ -617,6 +637,86 @@ class RuntimeTests(unittest.TestCase):
         self.instance.iwd.close.assert_called_once()
         removed = {call.args[0] for call in self.glib.source_remove.call_args_list}
         self.assertEqual(removed, {21, 22, 23, 24})
+
+
+class RfkillTests(unittest.TestCase):
+    def test_network_state_forwards_blocked_interface_without_a_new_property(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+            root = Path(directory)
+            (root / "runtime").mkdir(mode=0o700)
+            (root / "NetworkState.qml").symlink_to(SCRIPT.parent / "NetworkState.qml")
+            (root / "network_monitor.py").write_text(
+                "import json,time\nprint(json.dumps(dict(available=True,connected=False,kind='wifi',blocked='hard',interfaces=[dict(interface='wlan0',blocked='hard')])),flush=True)\ntime.sleep(2)\n")
+            (root / "shell.qml").write_text('''import QtQuick
+import Quickshell
+import "." as Panel
+Scope {
+    Panel.NetworkState { id: state }
+    Timer { interval: 10; running: true; repeat: true; onTriggered: {
+        if (!state.snapshot.available) return;
+        if (state.snapshot.blocked !== "hard" || state.snapshot.interfaces[0].blocked !== "hard")
+            throw new Error("rfkill reading lost");
+        console.log("RFKILL_OK"); Qt.quit();
+    } }
+}
+''')
+            env = os.environ | dict(QT_QPA_PLATFORM="offscreen", XDG_RUNTIME_DIR=str(root / "runtime"),
+                                    XDG_CACHE_HOME=str(root / "cache"), XDG_STATE_HOME=str(root / "state"))
+            env.pop("WAYLAND_DISPLAY", None)
+            result = subprocess.run(["quickshell", "--path", str(root)], env=env,
+                                    capture_output=True, text=True, timeout=5, check=False)
+            output = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, output)
+            self.assertIn("RFKILL_OK", output)
+            self.assertNotIn("Error:", output)
+
+    def test_matching_phy_block_states_are_read_only(self):
+        for soft, hard, expected in ((0, 0, None), (1, 0, "soft"), (0, 1, "hard"), (1, 1, "hard")):
+            with self.subTest(soft=soft, hard=hard), tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+                root = Path(directory)
+                phy = root / "devices/phy0"
+                phy.mkdir(parents=True)
+                device = root / "class/net/wlan0"
+                device.mkdir(parents=True)
+                (device / "phy80211").symlink_to(phy)
+                entry = root / "class/rfkill/rfkill0"
+                entry.mkdir(parents=True)
+                (entry / "device").symlink_to(phy)
+                for field, value in (("type", "wlan"), ("soft", str(soft)), ("hard", str(hard))):
+                    (entry / field).write_text(value)
+                original_open = Path.open
+                def read_only(path, mode="r", *args, **kwargs):
+                    self.assertEqual(mode, "r")
+                    return original_open(path, mode, *args, **kwargs)
+                with patch.object(Path, "open", read_only):
+                    self.assertEqual(monitor.rfkill_for("wlan0", root), expected)
+
+    def test_foreign_phy_and_non_wlan_records_never_block_interface(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+            root = Path(directory)
+            phy = root / "devices/phy0"
+            phy.mkdir(parents=True)
+            device = root / "class/net/wlan0"
+            device.mkdir(parents=True)
+            (device / "phy80211").symlink_to(phy)
+            foreign = root / "devices/phy1"
+            foreign.mkdir()
+            for name, kind in (("rfkill0", "wlan"), ("rfkill1", "bluetooth")):
+                entry = root / "class/rfkill" / name
+                entry.mkdir(parents=True)
+                (entry / "device").symlink_to(foreign)
+                for field, value in (("type", kind), ("soft", "1"), ("hard", "1")):
+                    (entry / field).write_text(value)
+            self.assertIsNone(monitor.rfkill_for("wlan0", root))
+
+    def test_unreadable_rfkill_tree_propagates_without_claiming_unblocked(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+            root = Path(directory)
+            phy = root / "class/net/wlan0/phy80211"
+            phy.mkdir(parents=True)
+            with patch.object(Path, "iterdir", side_effect=PermissionError("private")):
+                with self.assertRaises(PermissionError):
+                    monitor.rfkill_for("wlan0", root)
 
 
 if __name__ == "__main__":

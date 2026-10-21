@@ -289,6 +289,27 @@ def link_speed_for(name):
     return value if 0 < value < 0xFFFFFFFF else None
 
 
+def rfkill_for(name, sysfs=Path("/sys")):
+    """Read only the wlan rfkill records belonging to this interface's phy."""
+    if not name or "/" in name or name in (".", ".."):
+        raise ValueError("Invalid interface")
+    try:
+        phy = (sysfs / "class/net" / name / "phy80211").resolve(strict=True)
+    except FileNotFoundError:
+        return None
+    soft, hard = False, False
+    for entry in (sysfs / "class/rfkill").iterdir():
+        if (entry / "type").read_text().strip() != "wlan":
+            continue
+        if (entry / "device").resolve(strict=True) != phy:
+            continue
+        flags = [(entry / field).read_text().strip() for field in ("soft", "hard")]
+        if any(value not in ("0", "1") for value in flags):
+            raise ValueError("Invalid rfkill reading")
+        soft, hard = soft or flags[0] == "1", hard or flags[1] == "1"
+    return "hard" if hard else "soft" if soft else None
+
+
 class Iwd:
     """Private Gio bus connection; all iwd calls target a pinned unique owner."""
 
@@ -497,6 +518,7 @@ class Monitor:
         self.pending = None
         self.sources = []
         self.stopped = False
+        self.rfkill_failed = False
 
     def emit(self, status):
         if status == self.last or self.stopped:
@@ -593,7 +615,16 @@ class Monitor:
                 log_failure("interface_facts", error)
                 partial = True
         status = choose_status(links, addresses, routes if routes_known else [], facts, wifi, partial)
+        rfkill_failed = False
         for item in status["interfaces"]:
+            if item["kind"] == "wifi":
+                item["blocked"] = None
+                try:
+                    item["blocked"] = rfkill_for(item["interface"])
+                except (OSError, ValueError) as error:
+                    if not self.rfkill_failed and not rfkill_failed:
+                        log_failure("rfkill_read", error)
+                    rfkill_failed = True
             if not item["connected"]:
                 continue
             try:
@@ -605,6 +636,7 @@ class Monitor:
             except Exception as error:
                 log_failure("interface_details", error)
                 item["message"] = "Connected locally; some details unavailable"
+        self.rfkill_failed = rfkill_failed
         selected = next((item for item in status["interfaces"]
                          if item["interface"] == status["interface"]), None)
         if selected:
