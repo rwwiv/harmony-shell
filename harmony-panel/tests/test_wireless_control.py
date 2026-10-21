@@ -43,6 +43,20 @@ class Invocation:
         self.done.set()
 
 
+def work_until_settled(controller):
+    emit = controller.emit
+
+    def finish(value):
+        emit(value)
+        if not value["busy"]:
+            controller.stop.set()
+
+    controller.emit = finish
+    with contextlib.redirect_stderr(io.StringIO()) as output:
+        controller.work()
+    return output.getvalue()
+
+
 class FakeBus:
     def close_sync(self, cancellable):
         self.closed = True
@@ -291,6 +305,11 @@ class WirelessTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.controller.refresh()
         self.assertEqual(previous, self.controller.snapshot)
+        work_until_settled(self.controller)
+        self.assertFalse(self.controller.ready)
+        self.assertEqual(self.controller.read_error, "Wireless service unavailable.")
+        self.assertEqual(previous, self.controller.snapshot)
+        self.assertFalse(self.events[-1]["ready"])
 
     def test_write_success_readback_failure_does_not_claim_connected(self):
         self.bus.objects[self.device][wireless.DEVICE]["Paired"] = True
@@ -301,10 +320,22 @@ class WirelessTests(unittest.TestCase):
                 self.bus.fail_read = True
 
         self.bus.hook = lose_readback
-        with self.assertRaises(TimeoutError):
-            self.controller.run_action(self.operation("connect"))
+        self.operation("connect")
+        work_until_settled(self.controller)
         self.assertFalse(self.controller.snapshot["entries"][0]["connected"])
         self.assertTrue(self.bus.objects[self.device][wireless.DEVICE]["Connected"])
+        self.assertTrue(self.controller.ready)
+        self.assertTrue(self.events[-1]["ready"])
+        self.assertTrue(self.events[-1]["error"])
+
+    def test_failed_pair_before_dispatch_keeps_readiness(self):
+        self.operation("pair", target="/missing")
+        work_until_settled(self.controller)
+        self.assertTrue(self.controller.ready)
+        self.assertTrue(self.events[-1]["ready"])
+        self.assertTrue(self.events[-1]["error"])
+        self.assertFalse(self.controller.retired)
+        self.assertFalse(any(call[3] == "Pair" for call in self.bus.calls))
 
     def test_error_logs_exclude_arbitrary_exception_text(self):
         output = io.StringIO()
@@ -422,6 +453,7 @@ class WirelessTests(unittest.TestCase):
         self.controller.cancel_remote(op)
         self.assertTrue(self.bus.closed)
         self.assertTrue(self.controller.retired)
+        self.assertFalse(self.controller.ready)
         self.assertFalse(
             any(call[3] in ("CancelPairing", "Disconnect") for call in self.bus.calls)
         )
@@ -556,6 +588,51 @@ class WifiTests(unittest.TestCase):
             "wifi", self.bus, lambda value: self.events.append(copy.deepcopy(value))
         )
         self.controller.refresh()
+
+    def test_failed_wifi_connect_keeps_readiness(self):
+        def fail_connect(path, interface, method, args):
+            if method == "Connect":
+                raise RuntimeError("private connection failure")
+
+        self.bus.hook = fail_connect
+        self.controller.submit(
+            {
+                "action": "connect",
+                "target": self.network,
+                "requestId": 1,
+                "lease": "screen:1",
+            }
+        )
+        work_until_settled(self.controller)
+        self.assertTrue(self.controller.ready)
+        self.assertTrue(self.events[-1]["ready"])
+        self.assertTrue(self.events[-1]["error"])
+        self.assertFalse(self.events[-1]["busy"])
+        self.assertFalse(self.controller.retired)
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+
+    def test_cancelled_wifi_connect_keeps_readiness(self):
+        def cancel_connect(path, interface, method, args):
+            if method == "Connect":
+                self.controller.cancel("screen:1")
+                raise RuntimeError("cancelled call")
+
+        self.bus.hook = cancel_connect
+        self.controller.submit(
+            {
+                "action": "connect",
+                "target": self.network,
+                "requestId": 1,
+                "lease": "screen:1",
+            }
+        )
+        diagnostics = work_until_settled(self.controller)
+        self.assertTrue(self.controller.ready)
+        self.assertTrue(self.events[-1]["ready"])
+        self.assertIn("Stopped waiting", self.events[-1]["error"])
+        self.assertFalse(self.events[-1]["busy"])
+        self.assertEqual(diagnostics, "")
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
 
     def manual_operation(self, ssid="Test network", security="psk"):
         self.controller.submit(
@@ -1151,7 +1228,7 @@ class WifiTests(unittest.TestCase):
         self.assertIsNone(self.controller.invocation)
         self.assertIsNone(self.controller.active)
         self.assertFalse(self.controller.registered)
-        self.assertFalse(self.controller.ready)
+        self.assertTrue(self.controller.ready)
         self.assertNotIn("Test network", stderr.getvalue())
         self.assertNotIn("synthetic-password", stderr.getvalue())
         self.assertEqual(sum(call[3] == "Connect" for call in self.bus.calls), 1)

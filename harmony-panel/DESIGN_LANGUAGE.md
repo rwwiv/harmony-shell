@@ -591,7 +591,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a selector's peer options are never Blocked by its own
   pending choice.
 
-**Unknown, by source and after you navigate** `partial: C4.11a, C4.2k, C4.17a`
+**Unknown, by source and after you navigate** `partial: C4.2k, C4.17a`
 
 - *Rule:* "?" or "Unknown", and nothing derived from it is claimed. A two-state
   control whose value is unknown is not optimistic: it refuses presses until

@@ -284,6 +284,8 @@ harmony-panel/tests/test_tray_source.py    # 0.8 s, 1 test
 harmony-panel/tests/test_vpn_controller.py    # whole file; slowest test_real_process_fake_path_serializes_json_lines 360 to 520 ms; the other tests take under 60 ms
 harmony-panel/tests/test_vpn_monitor.py    # 0.6 s, 16 tests
 harmony-panel/tests/test_vpn_state_process.py    # whole file; 5.5 s, 2 tests; renamed from VpnStateProcessTests.py, which no runner ran
+harmony-panel/tests/test_wireless_control.py
+    test_wireless_control.WirelessTests.test_read_failure_retains_confirmed_snapshot    # 1001 ms
 harmony-panel/tests/test_wireless_native.py
     test_wireless_native.WirelessNativeTests.test_power_latest_intent_replays_only_after_correlated_settlement    # 1437 ms
     test_wireless_native.WirelessNativeTests.test_inline_prompt_survives_missing_entry_and_popup_lease_transfer    # 242 ms

@@ -1667,6 +1667,9 @@ C4.3b moves them to `PopupSelector`.
 Writes serialize per backend and selection follows readback. Failed reads disable
 writes requiring fresh state. Any retained backend snapshot is not permission to
 display stale Network SSID or metrics; affected presentation shows Unknown.
+An action failure or cancellation does not itself clear readiness. A background
+read failure or retirement of the reading connection does; successful reads
+restore readiness independently of action outcomes.
 D-Bus calls use unique daemon
 owners, prohibit autoactivation, and have two-second deadlines (15 seconds for
 scan/disconnect, 90 seconds for connect/pair), followed by bounded readback.

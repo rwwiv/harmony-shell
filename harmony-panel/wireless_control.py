@@ -1017,7 +1017,8 @@ class Controller:
                 if self.discovery and time.monotonic() >= self.discovery_until:
                     self.stop_discovery()
             except Exception as error:  # noqa: BLE001 - worker reports sanitized failures and retains state
-                self.ready = False
+                if not op:
+                    self.ready = False
                 if not op or not op.get("cancelled"):
                     self.failure("action" if op else "read", error)
                     if op:
@@ -1026,9 +1027,7 @@ class Controller:
                             "Wireless action failed or was not confirmed; retry or use external controls.",
                         )
                     else:
-                        self.read_error = (
-                            "Wireless service unavailable; last confirmed state shown."
-                        )
+                        self.read_error = "Wireless service unavailable."
             finally:
                 if op:
                     self.reject_prompt()
