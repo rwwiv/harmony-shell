@@ -534,7 +534,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
   queues, because neither makes the other moot.
 
-**An option row's progressive verb takes its status line** `pending: C4.12a`
+**An option row's progressive verb takes its status line** `native`
 
 - *Rule:* when the control is an option row (the row is the option, a selector),
   its name never changes. After `t.pendingDelay`, its progressive verb replaces
@@ -771,7 +771,7 @@ invent guarantees the API does not give.
 - *Counterexample:* " · Offline" on every Calendar day heading restates the
   header's status, so it goes.
 
-### 8. Feedback never moves the next target `partial: C4.2l, C4.12a, C4.17b`
+### 8. Feedback never moves the next target `partial: C4.2l, C4.17b`
 
 - *Rule:*
   - A control reserves its widest state label.
@@ -977,7 +977,7 @@ invent guarantees the API does not give.
   group. A switch in the lane before a ⋮ keeps the lane's spacing, so
   Bluetooth's power switch sits further in than Tailscale's.
 
-### 13. Names grow according to their role `partial: C4.12a`
+### 13. Names grow according to their role `native`
 
 - *Rule:* a name that distinguishes otherwise identical controls wraps to two
   lines, with the distinguishing part first. List-row names stay on one line and
@@ -1726,7 +1726,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Continuous control | `VolumeSlider` | neutral fill, unknown with no fill and no thumb, target lock | `native` |
 | Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `native` |
 | Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |
-| List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `pending: C4.12a` |
+| List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `native` |
 | Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `native` |
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
@@ -1748,7 +1748,7 @@ secondary, failure is the error ink).
 - **Group headings, dividers and gaps:** an optional group takes its boundary
   with it when it disappears (rule 12).
 - **The placement test:** rule 2, then rule 15.
-- **PopupListRow's option variant** `pending: C4.12a`: when picking a row makes
+- **PopupListRow's option variant** `native`: when picking a row makes
   it the one current item, the whole row is the option: name over one status
   line, a reading slot, then a 32 lane reserved on every row that holds only the
   row's ⋮ where rows carry rare verbs. The current item says so on its line in
@@ -1758,7 +1758,7 @@ secondary, failure is the error ink).
   ", secured". The reading slot draws the subject's own glyph under rules 3a and
   3b. *Example:* the Wi-Fi picker. *Counterexample:* Bluetooth's rows carry a
   command, because several devices can be connected at once.
-- **PopupListRow's action variant and a lone lane** `pending: C4.12a, C4.12b`:
+- **PopupListRow's action variant and a lone lane** `partial: C4.12b`:
   when several rows can be active at once, a row is its name over an optional
   line, then a lane with one compact Direct command and, only in a view where
   some row has rare verbs, ⋮, whose slot is then reserved on every row. A line
@@ -1769,7 +1769,7 @@ secondary, failure is the error ink).
   inert row has no lane. *Example:* Bluetooth's main view, [Disconnect][⋮] on
   every row, and Pair device, [Pair] alone. *Counterexample:* the Wi-Fi
   picker's rows are options.
-- **Keys for a single lane command** `pending: C4.12a`: when a list's rows are
+- **Keys for a single lane command** `native`: when a list's rows are
   one focus group and a row's lane holds exactly one command, Enter or Space on
   the current row runs it, that command is never its own Tab stop, and
   cross-axis arrows do nothing. *Example:* Enter on a meeting row runs Join.

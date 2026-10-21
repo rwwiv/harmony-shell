@@ -75,6 +75,9 @@ components/tests/tst_PopupFocus.qml    # 2 of 8 tests slow, 0.7 s of 1.4 s
     PopupFocus::test_keyboard_transfer_stops_momentum_and_wheel_travel    # 317 ms
 components/tests/tst_PopupHeader.qml    # 0.4 s, 1 test
 components/tests/tst_PopupIconButton.qml    # 0.5 s, 2 tests
+components/tests/tst_PopupListRow.qml
+    PopupListRow::test_action_reserves_progressive_width_at_rest_and_waits_for_dispatch    # 507 ms
+    PopupListRow::test_pending_delay_keeps_name_and_confirmed_mark_and_refuses_repeat    # 889 ms
 components/tests/tst_PopupPatterns.qml    # 1 of 12 tests slow, 0.3 s of 0.6 s
     PopupPatterns::test_rendered_rest_group_hover_contrast    # 281 ms
 components/tests/tst_PopupPending.qml    # 2.9 s, 4 tests

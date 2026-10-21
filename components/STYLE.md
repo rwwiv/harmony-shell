@@ -492,6 +492,28 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   caller's grid; the owner resets it on grid leave. `immediate` exposes a current
   cell failure without delay, still respecting press/suppression/availability.
   Both default false; ordinary tooltip behavior remains unchanged.
+- `PopupListRow`: named `option` (default) and `action` variants. `text`,
+  `statusText`, `errorText` and `readingText` are caller-owned words;
+  `readingComponent` is the option's 16px glyph slot, and `nameTrailingComponent`
+  is inline annotation. Option rows reserve the 32px menu lane on every row,
+  outdent feedback/hit paint 6px, inset their focus ring and expose `current` as
+  checked without a mark. `actions` uses PopupOverflow's entries. The menu target
+  never chooses the option; Menu, Shift+F10 and right-click return focus to the
+  row with modality kept. `pending`/`inFlight` retain full paint and refuse
+  activation; the status takes `pendingText` after `pendingDelay`. `inert`
+  options stay focusable and refuse activation; `blocked` also supplies
+  `blockedReason`. The reading word is announced only if the line omits it.
+  Action lanes are named `menu` (default, reserves the menu slot), `command`
+  (one command at the content edge) or `none`; there are no layout booleans.
+  `commandText`, `commandPendingText` and the column's `commandWidth` feed the
+  compact command. A lone row runs that command from Enter/Space; the pill is
+  not a separate stop. Feedback grows down without moving the name or lane;
+  `statusText` present at creation supplies the rest two-line form. `command`,
+  `menu`, `nameLabel`, `statusLabel`, `errorLabel`, `tooltip` and `readingItem`
+  expose the owned controls/slots. `activated()` never mutates confirmed state.
+  `popupHost`, `cornerScale` and `animationsEnabled` follow shared contracts.
+  Unknown variants warn and draw nothing. Regions use `popupListMaximumHeight`
+  (352px); the row does not create or own a scrolling region.
 - `PopupPending`: nonvisual request timing with `pending` (false), `inFlight`
   (bound to `pending` by default), and read-only `marked`. The mark appears after
   `pendingDelay` from dispatch, never while queued, and clears on settlement.

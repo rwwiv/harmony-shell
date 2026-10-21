@@ -1,0 +1,284 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import "PanelStyle.js" as Style
+
+Controls.Control {
+    id: root
+    property string variant: "option"
+    property string lane: "menu"
+    property string text: ""
+    property string statusText: ""
+    property string errorText: ""
+    property string readingText: ""
+    property Component readingComponent: null
+    property Component nameTrailingComponent: null
+    property var actions: []
+    property bool current: false
+    property bool inert: false
+    property bool blocked: false
+    property string blockedReason: ""
+    property bool pending: false
+    property bool inFlight: pending
+    property string pendingText: ""
+    property bool animationsEnabled: true
+    property real cornerScale: PopupStyle.cornerScale
+    property Item popupHost: Controls.Overlay.overlay
+    property string commandText: ""
+    property string commandPendingText: pendingText
+    property real commandWidth: action.implicitWidth
+    property alias command: action
+    property alias menu: more
+    property alias nameLabel: name
+    property alias statusLabel: status
+    property alias errorLabel: failure
+    property alias tooltip: nameTooltip
+    property alias readingItem: reading.item
+    readonly property alias pointerMotion: motion
+    readonly property bool validVariant: variant === "option" || variant === "action"
+    readonly property bool option: variant === "option"
+    readonly property bool lone: !option && lane === "command"
+    readonly property bool marked: waiting.marked
+    readonly property bool hasMenuLane: option || !inert && lane === "menu"
+    readonly property real laneWidth: hasMenuLane ? Style.popupTrailingActionWidth : 0
+    readonly property real actionWidth: !option && !inert && lane !== "none" ? commandWidth : 0
+    readonly property real readingWidth: option ? Style.popupListReadingSize : 0
+    readonly property real nameWidth: Math.max(0, width - laneWidth - (actionWidth ? actionWidth + Style.spaceRelated : 0) - (readingWidth ? readingWidth + Style.spaceRelated : 0) - (laneWidth ? Style.spaceRelated : 0))
+    readonly property real baseHeight: option ? Math.max(Style.popupDeviceHeight, name.implicitHeight + Style.spaceAttached + status.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
+    property bool statusAtRest: false
+    property int menuReturnReason: Qt.MouseFocusReason
+    property bool menuWasOpen: false
+    property bool complete: false
+    signal activated
+
+    function activate() {
+        if (enabled && !inert && !blocked && !pending && validVariant) {
+            if (option)
+                activated();
+            else if (lone && action.visible && action.enabled)
+                action.clicked();
+        }
+    }
+    function openMenu(reason) {
+        if (!more.visible || !more.enabled)
+            return;
+        menuReturnReason = reason;
+        if (!more.opened) {
+            more.keyboardOpen = reason !== Qt.MouseFocusReason;
+            more.clicked();
+        }
+    }
+    function handleKey(event) {
+        const activation = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
+        const context = event.key === Qt.Key_Menu || event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier);
+        event.accepted = option && context || activation && (option || lone);
+        if (event.isAutoRepeat)
+            return;
+        if (option && context)
+            openMenu(Qt.TabFocusReason);
+        else if (activation && (option || lone))
+            activate();
+    }
+    Component.onCompleted: {
+        complete = true;
+        statusAtRest = statusText.length > 0;
+        if (!validVariant)
+            console.warn("PopupListRow: unknown variant", variant);
+    }
+    onVariantChanged: if (complete && !validVariant)
+        console.warn("PopupListRow: unknown variant", variant)
+    padding: 0
+    implicitHeight: validVariant ? baseHeight + (!option && errorText ? failure.implicitHeight : 0) + (!option && !statusAtRest && statusText ? status.implicitHeight : 0) : 0
+    visible: validVariant
+    focusPolicy: option || lone ? Qt.StrongFocus : Qt.NoFocus
+    Accessible.role: option ? Accessible.RadioButton : lone ? Accessible.Button : Accessible.StaticText
+    Accessible.name: lone && commandText ? commandText + " " + text : text
+    Accessible.checkable: option
+    Accessible.checked: option && current
+    Accessible.description: {
+        const line = option ? status.text : [statusText, errorText].filter(Boolean).join(". ");
+        return [line, readingText && !line.includes(readingText) ? readingText : "", blocked ? blockedReason : "", pending ? "Pending" : ""].filter(Boolean).join(" · ");
+    }
+    Keys.onPressed: event => handleKey(event)
+    PopupPending {
+        id: waiting
+        pending: root.pending
+        inFlight: root.inFlight
+    }
+    PointerMotion {
+        id: motion
+        animationsEnabled: root.animationsEnabled
+        interactive: root.enabled && !root.pending && !root.blocked && !root.inert
+        visualFocus: root.visualFocus
+        hovered: optionPointer.containsMouse
+        pressed: optionPointer.pressed
+    }
+    background: Rectangle {
+        x: -Style.popupQuietPaintInsetX
+        width: root.width + 2 * Style.popupQuietPaintInsetX
+        height: root.height
+        visible: root.option
+        radius: Style.popupInnerRadius * root.cornerScale
+        color: root.pending || root.blocked || root.inert ? "transparent" : motion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
+        PopupFocusRing {
+            active: root.visualFocus
+            inset: true
+            targetRadius: parent.radius
+        }
+    }
+    contentItem: Item {
+        Item {
+            id: nameRow
+            width: root.nameWidth
+            height: name.implicitHeight
+            y: root.option ? Style.spaceRelated : (root.baseHeight - height - (root.statusAtRest ? Style.spaceAttached + status.implicitHeight : 0)) / 2
+            TextMetrics {
+                id: nameMetrics
+                font: name.font
+                text: root.text
+            }
+            Text {
+                id: name
+                width: nameTrailing.active ? Math.min(nameMetrics.advanceWidth, Math.max(0, parent.width - nameTrailing.width - Style.spaceAttached)) : parent.width
+                height: implicitHeight
+                text: root.text
+                textFormat: Text.PlainText
+                font.pixelSize: Style.contentSize
+                color: root.blocked ? PopupStyle.disabledText : PopupStyle.foreground
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+                Accessible.ignored: root.option || root.lone
+            }
+            Loader {
+                id: nameTrailing
+                x: name.width + Style.spaceAttached
+                y: name.baselineOffset - ((item as Item)?.baselineOffset ?? 0)
+                active: root.nameTrailingComponent !== null
+                sourceComponent: root.nameTrailingComponent
+            }
+        }
+        Text {
+            id: status
+            width: root.nameWidth
+            y: root.option || root.statusAtRest ? nameRow.y + nameRow.height + Style.spaceAttached : root.baseHeight
+            visible: root.option || text.length > 0
+            text: root.option ? root.errorText || (waiting.marked && root.pendingText ? root.pendingText : root.statusText) : root.statusText
+            textFormat: Text.PlainText
+            font.pixelSize: Style.quietSize
+            color: root.option && root.errorText ? PopupStyle.error : root.blocked ? PopupStyle.disabledText : PopupStyle.secondary
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+            Accessible.ignored: root.option || root.lone
+        }
+        Text {
+            id: failure
+            width: root.nameWidth
+            y: root.baseHeight + (!root.statusAtRest && root.statusText ? status.implicitHeight : 0)
+            visible: !root.option && root.errorText.length > 0
+            text: root.errorText
+            textFormat: Text.PlainText
+            font.pixelSize: Style.quietSize
+            color: PopupStyle.error
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+        Loader {
+            id: reading
+            x: root.width - root.laneWidth - Style.spaceRelated - width
+            y: (root.baseHeight - height) / 2
+            width: root.readingWidth
+            height: width
+            active: root.option && root.readingComponent !== null
+            sourceComponent: root.readingComponent
+        }
+        PopupDetailCommand {
+            id: action
+            x: root.width - root.laneWidth - (root.laneWidth ? Style.spaceRelated : 0) - width
+            y: (root.baseHeight - height) / 2
+            width: root.commandWidth
+            visible: !root.option && !root.inert && root.lane !== "none" && root.commandText.length > 0
+            text: root.commandText
+            pending: root.pending || root.blocked
+            inFlight: root.inFlight
+            pendingText: root.commandPendingText
+            cornerScale: root.cornerScale
+            animationsEnabled: root.animationsEnabled
+            focusPolicy: root.lone ? Qt.NoFocus : Qt.StrongFocus
+            Accessible.ignored: root.lone
+            Accessible.name: root.commandText + " " + root.text
+            Accessible.description: root.blocked ? root.blockedReason : root.pending ? root.commandPendingText || "Pending" : ""
+            PopupFocusRing {
+                objectName: "loneCommandFocusRing"
+                parent: action.background
+                active: root.lone && root.visualFocus
+                targetRadius: action.paintRadius * root.cornerScale
+            }
+            onClicked: if (!root.inert && !root.blocked && !root.pending)
+                root.activated()
+        }
+        PopupOverflow {
+            id: more
+            x: root.width - width
+            y: (root.baseHeight - height) / 2
+            width: Style.popupTrailingActionWidth
+            variant: "row"
+            actions: root.actions
+            visible: root.hasMenuLane && root.actions.length > 0
+            popupHost: root.popupHost
+            cornerScale: root.cornerScale
+            animationsEnabled: root.animationsEnabled
+            name: "More actions for " + root.text
+            focusPolicy: root.option ? Qt.NoFocus : Qt.StrongFocus
+            Accessible.ignored: root.option
+            TapHandler {
+                onPressedChanged: if (pressed)
+                    root.menuReturnReason = Qt.MouseFocusReason
+            }
+            onOpenedChanged: {
+                if (opened) {
+                    root.menuWasOpen = true;
+                } else if (root.menuWasOpen) {
+                    root.menuWasOpen = false;
+                    if (root.option)
+                        Qt.callLater(() => {
+                            if (more.activeFocus)
+                                root.forceActiveFocus(root.menuReturnReason);
+                        });
+                }
+            }
+        }
+        MouseArea {
+            id: optionPointer
+            x: -Style.popupQuietPaintInsetX
+            width: root.width + 2 * Style.popupQuietPaintInsetX - (more.visible ? more.width + Style.popupQuietPaintInsetX : 0)
+            height: root.height
+            visible: root.option
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => {
+                root.forceActiveFocus(Qt.MouseFocusReason);
+                if (mouse.button === Qt.RightButton)
+                    root.openMenu(Qt.MouseFocusReason);
+                else
+                    root.activate();
+            }
+        }
+    }
+    PopupTooltip {
+        id: nameTooltip
+        target: name
+        anchorItem: name
+        host: root.popupHost
+        text: root.text
+        textElided: name.truncated
+        hovered: nameHover.hovered
+        keyboardFocus: root.visualFocus
+        pressed: optionPointer.pressed
+        suppressed: more.opened || !name.truncated
+        animationsEnabled: root.animationsEnabled
+    }
+    HoverHandler {
+        id: nameHover
+        parent: name
+    }
+}
