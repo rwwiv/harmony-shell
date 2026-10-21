@@ -8,6 +8,47 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_only_same_lease_wifi_connect_supersedes_while_busy(self):
+        self.run_fixture(
+            '''import json,sys,time
+snapshot = dict(adapters=[], entries=[])
+def emit(request_id=0, busy=False, code=''):
+    print(json.dumps(dict(snapshot=snapshot,ready=True,error='',code=code,busy=busy,requestId=request_id)),flush=True)
+emit()
+first = json.loads(sys.stdin.readline())
+assert first['action'] == 'connect'
+emit(first['requestId'], True)
+second = json.loads(sys.stdin.readline())
+assert second['action'] == 'connect' and second['target'] == '/second' and second['lease'] == first['lease']
+assert second['requestId'] == first['requestId'] + 1
+emit(first['requestId'], False, 'Superseded')
+time.sleep(.05)
+emit(second['requestId'])
+for line in sys.stdin: assert json.loads(line)['action'] == 'cancel'
+''',
+            '''
+property int step: 0
+property string owner: ""
+Panel.WirelessController { id: controller; kind: "wifi" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        owner = controller.acquire();
+        controller.request("connect", "/first", null, owner);
+        controller.request("connect", "/foreign", null, "other");
+        controller.request("scan", "/station", null, owner);
+        controller.request("power", "/station", false, owner);
+        if (controller.requestId !== 1) throw new Error("Unrelated request preempted");
+        controller.request("connect", "/second", null, owner);
+        if (controller.requestId !== 2 || !controller.busy) throw new Error("New choice refused");
+        step = 1;
+    } else if (step === 1 && !controller.busy) {
+        if (controller.errorCode || controller.requestId !== 2) throw new Error("Moot settlement completed newer choice");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_error_code_and_passphrase_attempt_reach_controller(self):
         self.run_fixture(
             '''import json,sys

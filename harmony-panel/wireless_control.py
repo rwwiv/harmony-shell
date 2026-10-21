@@ -285,6 +285,7 @@ class Controller:
         self.read_error = ""
         self.read_code = ""
         self.active = None
+        self.successor = None
         self.prompt = None
         self.invocation = None
         self.registered = False
@@ -295,6 +296,7 @@ class Controller:
         self.discovery_lease = ""
         self.discovery_until = 0
         self.request_id = 0
+        self.last_accepted_id = 0
         self.cancellable = None
         self.retired = False
 
@@ -665,9 +667,8 @@ class Controller:
             return
         with self.lock:
             if (
-                self.active
-                or type(value.get("requestId")) is not int
-                or value["requestId"] <= self.request_id
+                type(value.get("requestId")) is not int
+                or value["requestId"] <= self.last_accepted_id
             ):
                 return
             if (
@@ -687,36 +688,62 @@ class Controller:
                 "stopScan",
             }:
                 return
+            if self.active:
+                if not (
+                    self.kind == "wifi" and action == "connect"
+                    and self.active["action"] == "connect"
+                    and value["lease"] == self.active["lease"]
+                    and not self.active.get("ownerLost")
+                    and (not self.active.get("cancelled") or self.active.get("superseded"))
+                ):
+                    return
+                if self.successor:
+                    self.publish({"requestId": self.successor["requestId"],
+                                  "code": "Superseded", "error": "", "busy": False})
+                self.successor = dict(value)
+                self.last_accepted_id = value["requestId"]
+                self.active["superseded"] = True
+                self.cancel(value["lease"], superseding=True)
+                return
             if self.kind == "wifi" and action == "scan":
                 if not self.ready or self.retired:
                     return
                 # A read has its own correlation, never the write's identity.
                 self.request_id = value["requestId"]
+                self.last_accepted_id = value["requestId"]
                 self.code, self.error = "", ""
                 self.scan(value)
                 return
-            self.request_id = value["requestId"]
-            self.code = ""
-            self.passphrase_sent = False
-            if not self.ready or self.retired:
-                self.code = "Unknown"
-                self.error = "Wireless state changed; wait for a confirmed reading before retrying."
-                self.publish()
-                return
-            self.active = {
-                key: value.get(key)
-                for key in ("action", "requestId", "lease", "target", "value")
-            }
-            self.cancellable = Gio.Cancellable()
-            self.error = ""
-            self.tasks.put_nowait(self.active)
-            self.publish()
+            self.last_accepted_id = value["requestId"]
+            self.start_write(value)
 
-    def cancel(self, lease):
+    def start_write(self, value):
+        self.request_id = value["requestId"]
+        self.code = ""
+        self.passphrase_sent = False
+        if not self.ready or self.retired:
+            self.code = "Unknown"
+            self.error = "Wireless state changed; wait for a confirmed reading before retrying."
+            self.publish()
+            return
+        self.active = {
+            key: value.get(key)
+            for key in ("action", "requestId", "lease", "target", "value")
+        }
+        self.cancellable = Gio.Cancellable()
+        self.error = ""
+        self.tasks.put_nowait(self.active)
+        self.publish()
+
+    def cancel(self, lease, superseding=False):
         with self.lock:
+            if self.successor and self.successor["lease"] == lease and not superseding:
+                # Keep its correlation until the old wait has really released
+                # the write slot, but never dispatch the cancelled intent.
+                self.successor["cancelled"] = True
             if self.active and self.active["lease"] == lease:
                 self.active["cancelled"] = True
-                self.code = "Cancelled"
+                self.code = "Superseded" if self.active.get("superseded") else "Cancelled"
                 self.error = ""
                 self.reject_prompt()
                 self.cancellable.cancel()
@@ -1139,7 +1166,7 @@ class Controller:
             # can tear down a completed or another client's connection. Reject
             # outstanding credentials, stop waiting, and keep observing instead.
             if op.get("cancelled"):
-                self.code = "Cancelled"
+                self.code = "Superseded" if op.get("superseded") else "Cancelled"
                 self.error = ""
 
     def retire(self):
@@ -1199,7 +1226,17 @@ class Controller:
                     self.reject_prompt()
                     with self.lock:
                         self.active, self.cancellable = None, None
-                self.publish()
+                        self.publish()
+                        successor, self.successor = self.successor, None
+                        if successor and successor.get("cancelled"):
+                            self.request_id = successor["requestId"]
+                            self.code, self.error = "Cancelled", ""
+                            self.passphrase_sent = False
+                            self.publish()
+                        elif successor and not self.stop.is_set():
+                            self.start_write(successor)
+                else:
+                    self.publish()
         for operation in (self.unregister_agent, self.stop_discovery):
             try:
                 operation()

@@ -518,7 +518,7 @@ invent guarantees the API does not give.
   "Pairing…": a press on a read's own command is not a navigation, and a command
   never queues.
 
-**A newer request that makes the running one moot goes first** `pending: C4.11d`
+**A newer request that makes the running one moot goes first** `native`
 
 - *Rule:* when your new request would make the one in flight moot (a later
   choice in a one-of-N list, or a setting the caller declares removes its

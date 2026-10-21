@@ -1705,7 +1705,13 @@ Cancellation never uses global `CancelPairing` or iwd's station-wide `Disconnect
 Bluetooth retires its caller connection to release its own pending pairing and
 then reconnects the helper. Wi-Fi rejects outstanding credential requests and
 stops waiting: an already-dispatched connection or shared scan may still finish.
-Its resulting state remains observable. Network does not invent a per-interface
+Its resulting state remains observable.
+When a Wi-Fi join is waiting, a newer connect from the same lease rejects its
+prompt and supersedes its wait without disconnecting the station. The old
+request reports `Superseded` with no sentence, and the newer write starts after
+the old wait's cleanup. Other requests and other leases cannot preempt it.
+Leaving the picker cancels the wait; power Off then uses the ordinary write slot.
+Network does not invent a per-interface
 disconnect command; Wi-Fi power remains explicit. Ambiguous agent registration is cleaned up before another operation;
 unconfirmed unregister retires the connection rather than leaving a stale agent.
 

@@ -17,6 +17,8 @@ Scope {
     property string errorText: ""
     property string errorCode: ""
     property bool passphraseSent: false
+    property string requestAction: ""
+    property string requestOwner: ""
     property var prompt: null
     property int requestId: 0
     property int leaseId: 0
@@ -76,8 +78,11 @@ Scope {
             process.write(JSON.stringify(value) + "\n");
     }
     function request(action, target, value, owner) {
-        if (!ready || busy || pending || (owner !== lease && owner !== "tile"))
+        const supersedes = kind === "wifi" && action === "connect" && requestAction === "connect" && requestOwner === owner && owner === lease;
+        if (!ready || ((busy || pending) && !supersedes) || (owner !== lease && owner !== "tile"))
             return;
+        requestAction = action;
+        requestOwner = owner;
         pending = true;
         busy = true;
         errorText = "";

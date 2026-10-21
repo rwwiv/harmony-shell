@@ -678,6 +678,96 @@ class WirelessTests(unittest.TestCase):
 
 
 class WifiTests(unittest.TestCase):
+    def test_new_choice_rejects_prompt_and_dispatches_without_station_disconnect(self):
+        other = self.station + "/other"
+        self.bus.objects[other] = {wireless.NETWORK: dict(
+            Device=self.station, Name="Other", Type="open")}
+        first_prompt, finished = threading.Event(), threading.Event()
+        competitor_done = threading.Event()
+        competitors = []
+        invocations = []
+        emit = self.controller.emit
+        def record(value):
+            emit(value)
+            if value["requestId"] == 1 and not value["busy"]:
+                def compete():
+                    self.controller.submit(dict(action="power", target=self.station,
+                                                requestId=3, lease="other", value=False))
+                    competitor_done.set()
+                competitor = threading.Thread(target=compete)
+                competitors.append(competitor)
+                competitor.start()
+            if value["requestId"] == 2 and not value["busy"]:
+                finished.set()
+                self.controller.stop.set()
+        self.controller.emit = record
+        def join(path, interface, method, args):
+            if method != "Connect":
+                return
+            if path == self.network:
+                invocations.append(self.manual_prompt())
+                first_prompt.set()
+                deadline = time.monotonic() + 3
+                while not self.controller.cancellable.is_cancelled() and time.monotonic() < deadline:
+                    time.sleep(.005)
+                raise RuntimeError("cancelled private call")
+            self.bus.objects[self.station][wireless.STATION].update(
+                State="connected", ConnectedNetwork=other)
+            competitor_done.wait(1)
+        self.bus.hook = join
+        self.controller.submit(dict(action="connect", target=self.network, requestId=1, lease="screen:manual"))
+        worker = threading.Thread(target=self.controller.work)
+        worker.start()
+        try:
+            self.assertTrue(first_prompt.wait(1))
+            self.controller.submit(dict(action="connect", target=other, requestId=2, lease="screen:manual"))
+            self.assertIsNotNone(invocations[0].error)
+            self.assertTrue(finished.wait(2))
+            worker.join(2)
+            moot = [value for value in self.events if value["requestId"] == 1 and not value["busy"]]
+            self.assertEqual(moot[-1]["code"], "Superseded")
+            self.assertEqual(moot[-1]["error"], "")
+            self.assertEqual([call[1] for call in self.bus.calls if call[3] == "Connect"], [self.network, other])
+            self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+            self.assertEqual(self.events[-1]["code"], "")
+            self.assertEqual(self.controller.request_id, 2)
+            self.assertFalse(any(call[3] == "Set" for call in self.bus.calls))
+        finally:
+            self.controller.shutdown()
+            worker.join(4)
+            for competitor in competitors:
+                competitor.join(2)
+            self.assertFalse(worker.is_alive())
+
+    def test_new_choice_requires_same_lease_and_scan_never_preempts(self):
+        self.controller.submit(dict(action="connect", target=self.network, requestId=1, lease="screen:1"))
+        first = self.controller.active
+        for action, lease in (("connect", "other"), ("scan", "screen:1"), ("power", "screen:1")):
+            self.controller.submit(dict(action=action, target=self.station, requestId=2, lease=lease))
+            self.assertIs(self.controller.active, first)
+            self.assertIsNone(self.controller.successor)
+            self.assertFalse(first.get("cancelled"))
+
+    def test_close_drops_successor_and_cancelled_join_allows_ordinary_power_off(self):
+        self.controller.submit(dict(action="connect", target=self.network, requestId=1, lease="screen:1"))
+        self.controller.submit(dict(action="connect", target=self.network, requestId=2, lease="screen:1"))
+        self.assertIsNotNone(self.controller.successor)
+        self.controller.cancel("screen:1")
+        self.assertTrue(self.controller.successor["cancelled"])
+        work_until_settled(self.controller)
+        self.assertIsNone(self.controller.successor)
+        self.assertEqual(self.events[-1]["requestId"], 2)
+        self.assertEqual(self.events[-1]["code"], "Cancelled")
+        self.assertFalse(self.events[-1]["busy"])
+        self.controller.stop.clear()
+        self.controller.submit(dict(action="connect", target=self.network, requestId=2, lease="screen:1"))
+        self.assertIsNone(self.controller.active)
+        self.controller.submit(dict(action="power", target=self.station, value=False, requestId=3, lease="screen:1"))
+        work_until_settled(self.controller)
+        self.assertFalse(self.controller.snapshot["adapters"][0]["powered"])
+        self.assertEqual(sum(call[3] == "Set" for call in self.bus.calls), 1)
+        self.assertFalse(any(call[3] == "Disconnect" for call in self.bus.calls))
+
     def test_scan_holds_no_write_slot_and_connect_dispatches_during_it(self):
         scan_started, release_scan, connect_started = (threading.Event() for _ in range(3))
         def hold(path, interface, method, args):
