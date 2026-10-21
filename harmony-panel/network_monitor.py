@@ -155,10 +155,13 @@ def stations(objects):
         station = interfaces.get(STATION)
         if not device.get("Name") or station is None:
             continue
-        connected = station.get("State") in ("connected", "roaming")
-        network = station.get("ConnectedNetwork") if connected else None
+        state = station.get("State")
+        if state not in ("disconnected", "connecting", "connected", "disconnecting", "roaming"):
+            state = None
+        connected = state in ("connected", "roaming")
+        network = station.get("ConnectedNetwork") if connected or state == "connecting" else None
         result[device["Name"]] = {
-            "path": path, "connected": connected, "network": network,
+            "path": path, "connected": connected, "network": network, "state": state,
             "name": objects.get(network, {}).get(NETWORK, {}).get("Name", ""),
             "diagnostic": DIAGNOSTIC in interfaces,
         }

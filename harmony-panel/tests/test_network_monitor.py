@@ -40,6 +40,14 @@ def fake_glib():
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_station_phase_and_network_are_readings_not_connected_claims(self):
+        for state in ("disconnected", "connecting", "connected", "disconnecting", "roaming", None, "private"):
+            with self.subTest(state=state):
+                station = monitor.stations(objects(state))["wlan0"]
+                self.assertEqual(station["state"], None if state == "private" else state)
+                self.assertEqual(station["connected"], state in ("connected", "roaming"))
+                self.assertEqual(station["network"], "/network" if state in ("connecting", "connected", "roaming") else None)
+
     def test_import_has_no_collection_side_effects(self):
         assert spec is not None
         with patch("subprocess.run") as run, patch("socket.socket") as socket, \

@@ -188,7 +188,10 @@ def inventory(kind, objects, ordered):
             if device.get("Mode", "station") != "station":
                 continue
             station = interfaces.get(STATION, {})
-            connected = station.get("State") in ("connected", "roaming")
+            state = station.get("State")
+            if state not in ("disconnected", "connecting", "connected", "disconnecting", "roaming"):
+                state = None
+            connected = state in ("connected", "roaming")
             adapters.append(
                 {
                     "path": path,
@@ -196,6 +199,8 @@ def inventory(kind, objects, ordered):
                     "powered": bool(device.get("Powered")),
                     "scanning": bool(station.get("Scanning")),
                     "connected": connected,
+                    "state": state,
+                    "network": station.get("ConnectedNetwork") if connected or state == "connecting" else None,
                 }
             )
             for network_path, strength in ordered.get(path, []):

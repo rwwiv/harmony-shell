@@ -678,6 +678,18 @@ class WirelessTests(unittest.TestCase):
 
 
 class WifiTests(unittest.TestCase):
+    def test_station_phase_and_network_are_readings_not_connected_claims(self):
+        for state in ("disconnected", "connecting", "connected", "disconnecting", "roaming", None, "private"):
+            with self.subTest(state=state):
+                self.bus.objects[self.station][wireless.STATION].update(
+                    State=state, ConnectedNetwork=self.network)
+                self.controller.refresh()
+                adapter = self.controller.snapshot["adapters"][0]
+                self.assertEqual(adapter["state"], None if state == "private" else state)
+                self.assertEqual(adapter["connected"], state in ("connected", "roaming"))
+                self.assertEqual(adapter["network"], self.network if state in ("connecting", "connected", "roaming") else None)
+                self.assertEqual(self.controller.snapshot["entries"][0]["connected"], adapter["connected"])
+
     def test_new_choice_rejects_prompt_and_dispatches_without_station_disconnect(self):
         other = self.station + "/other"
         self.bus.objects[other] = {wireless.NETWORK: dict(
