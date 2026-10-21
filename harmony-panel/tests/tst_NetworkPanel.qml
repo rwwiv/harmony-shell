@@ -647,8 +647,44 @@ TestCase {
         backend.errorCode = "PermissionDenied";
         backend.ack();
         verify(power.checked && !power.pending);
-        compare(item("overviewFeedback").text, "Power denied");
+        tryCompare(item("overviewFeedback"), "text", "Power denied");
         compare(backend.calls.length, 1);
+    }
+    function test_join_failure_stays_in_picker_and_does_not_leak_into_overview() {
+        connectPrompt("scoped-failure");
+        const field = item("passwordField");
+        tryVerify(() => field.visible && field.activeFocus);
+        field.text = "synthetic-only";
+        panel.actions.respond("scoped-failure", field.text);
+        backend.errorText = "Wireless action failed or was not confirmed; retry or use external controls.";
+        backend.errorCode = "Failed";
+        backend.ack();
+        tryVerify(() => panel.actions.connectionContext && !!panel.actions.connectionContext.outcome);
+        compare(panel.actions.connectionContext.outcome, backend.errorText);
+        verify(namedItems(row("/network/guest"), "").some(control => control.text === backend.errorText && control.visible));
+        panel.back();
+        wait(20);
+        verify(!panel.picking);
+        compare(item("overviewFeedback").text, "");
+        verify(!item("overviewFeedback").visible);
+        verify(backend.errorText.length > 0, "Presentation must not erase the backend outcome");
+        panel.reset();
+        wait(20);
+        compare(item("overviewFeedback").text, "", "Reopening must not resurrect a join failure");
+    }
+    function test_late_abandoned_join_failure_does_not_appear_in_overview() {
+        connectPrompt("late-failure");
+        panel.back();
+        backend.errorText = "Late join failure";
+        backend.errorCode = "Failed";
+        backend.ack();
+        wait(20);
+        compare(item("overviewFeedback").text, "");
+        verify(!item("overviewFeedback").visible);
+        backend.ready = false;
+        backend.errorText = "Wireless controller unavailable; use external controls.";
+        tryCompare(item("overviewFeedback"), "text", backend.errorText);
+        verify(item("overviewFeedback").visible, "Controller lifecycle failure remains visible");
     }
     function test_first_join_known_attribute_preserves_row_focus_and_feedback() {
         picker();

@@ -32,6 +32,7 @@ Control {
     readonly property var connections: networkState.connections || []
     readonly property bool observationsCurrent: networkState.available !== false
     readonly property bool wirelessCurrent: !!controller && controller.ready
+    readonly property string controllerHealthError: controller && !wirelessCurrent && typeof controller.errorText === "string" && controller.errorText.indexOf("Wireless controller ") === 0 ? controller.errorText : ""
     readonly property var wifiConnection: observationsCurrent && wirelessCurrent && networkActions.adapter && networkActions.adapter.powered && networkActions.adapter.connected !== false ? connections.find(c => c.kind === "wifi" && c.interface === networkActions.adapter.name) || null : null
     readonly property int connectionCount: connections.filter(c => c.kind === "ethernet").length + (wifiConnection ? 1 : 0)
     readonly property string connectionKey: JSON.stringify(connections.filter(c => c.kind === "ethernet").map(c => JSON.stringify([c.kind, c.interface])).sort())
@@ -441,7 +442,7 @@ Control {
             }
             Copy {
                 objectName: "overviewFeedback"
-                text: (root.controller ? root.controller.errorText : "") || root.errorText
+                text: networkActions.powerError || root.controllerHealthError || root.errorText
                 visible: text.length > 0
             }
             Action {

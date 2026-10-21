@@ -14,6 +14,7 @@ Item {
     property string respondedPromptId: ""
     property bool retrying: false
     property string localError: ""
+    property string powerError: ""
     property string operation: ""
     property var connectionContext: null
     readonly property var adapters: controller && controller.snapshot ? controller.snapshot.adapters : []
@@ -48,6 +49,7 @@ Item {
         owner = controller ? controller.acquire() : "";
         page = "overview";
         localError = "";
+        powerError = "";
         operation = "";
         chooseAdapter();
     }
@@ -258,6 +260,7 @@ Item {
     function power(path) {
         const target = adapters.find(a => a.path === (path || adapterPath));
         if (ready && target && typeof target.powered === "boolean") {
+            powerError = "";
             if (!connectionPending)
                 clearConnection();
             operation = "power";
@@ -290,6 +293,8 @@ Item {
             Qt.callLater(() => {
                 if (root)
                     validateContext();
+                if (root && ownsLease && controller.requestId === controller.powerRequestId && controller.powerOwner === owner && controller.powerTarget === adapterPath)
+                    powerError = controller.errorText;
             });
         }
     }

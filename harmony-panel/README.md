@@ -1664,6 +1664,9 @@ clear the password selection; rejection or failure selects it for correction.
 Selection is triggered once by a failed request, never by inventory or outcome
 refreshes, which preserve the user's cursor, selection and focus.
 Late prompt cleanup also leaves a settled draft's focus alone.
+Join failures belong to their picker row and never fall back into the overview,
+including after Back, reopening or a late abandoned result. The overview keeps
+owned power failures and controller-lifecycle or settings-handoff failures.
 Only backend readback establishes connection state.
 Configured Enterprise networks can connect with their
 existing configuration; new Enterprise enrollment and additional Enterprise
