@@ -1727,7 +1727,7 @@ frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
 | Overflow | `PopupOverflow` on `PopupIconButton` | the floating menu, focus, "More actions", ink on the edge; variants header, row, and the quiet icon (the button alone) | `native` |
 | Tooltip | `PopupTooltip` | `t.tooltip`, placement clamped to its host's column, wrap at 280, never cut off; a control's literal name, a cut-off name's full text, or a tray cell's app text | `native` |
 | List row | `PopupListRow` | whole-row paint and hit area, name over one status line, a reading slot, the lane, one-line names with a tooltip, the progressive verb on the line, the focus ring inset 1 | `native` |
-| Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `pending: C4.13` |
+| Credential prompt | `PopupCredentialPrompt` | placement in the asking row, the 44 field, validation, the [Cancel][verb] pair, the draft's lifetime; variants `passphrase`, `pin`, `passkey`, `confirm-code`, `display` | `native` |
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `native` |
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
 | Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `native` |
@@ -1776,7 +1776,7 @@ secondary, failure is the error ink).
   *Counterexample:* Bluetooth's main-view rows hold a command and a ⋮, so Enter
   would be ambiguous; an option row's Enter chooses it, and its ⋮ opens with
   Menu or Shift+F10.
-- **PopupCredentialPrompt** `pending: C4.13`: when the backend asks for a secret
+- **PopupCredentialPrompt** `native`: when the backend asks for a secret
   or a code for one request of yours, the prompt sits inside the asking row under
   its line at related spacing, bound to (lease, request, target, prompt id); a
   mismatch drops it and clears the draft. Focus moves to the field on its first

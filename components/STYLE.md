@@ -492,6 +492,26 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   caller's grid; the owner resets it on grid leave. `immediate` exposes a current
   cell failure without delay, still respecting press/suppression/availability.
   Both default false; ordinary tooltip behavior remains unchanged.
+- `PopupCredentialPrompt`: standalone inline credential form, not a controller.
+  `variant` is `passphrase` (default), `pin`, `passkey`, `confirm-code` or
+  `display`. Callers bind `lease`, `requestId`, `target`, `promptId`,
+  `contextCurrent` and `controllerReady`; identity changes/loss withdraw and
+  clear the field. `code` and `displayText` supply device copy. `open()` starts
+  fresh; `failed(message)` selects a keeping draft without stealing outside
+  focus; `success()`, `back()`, `closed()` and `withdraw()` clear it.
+  `responseRequested(value, retry)` is the only draft output; it never logs.
+  Passphrase/PIN stay read-only after submission; passkey leaves immediately.
+  `responseWithdrawable` defaults off for Wi-Fi and on for BlueZ. `cancel()`
+  emits `cancelled`; `dismissed(reason)` reports departures. `returnFocus`
+  supplies the requesting row. `pointerInFreezeZone` retains an inert departure
+  gap until false, including any drawn validation line. The list owns that
+  zone, reveals `revealRequested(bottom)`, and appends `validationRoom` after
+  its last row to avoid moving the caret when a validation line appears.
+  `active` controls presentation, `animationsEnabled` controls the content fade.
+  `field`, `cancelCommand`, `commitCommand`, `focusGroup`, `entrance` expose
+  owned controls for integration. Commit validates and sends once per fresh
+  press; arrows navigate Cancel/verb, Tab enters on the verb. The enum owns
+  draft lifetime. No consumers adopt the prompt in this entry.
 - `PopupListRow`: named `option` (default) and `action` variants. `text`,
   `statusText`, `errorText` and `readingText` are caller-owned words;
   `readingComponent` is the option's 16px glyph slot, and `nameTrailingComponent`
