@@ -155,8 +155,19 @@ Item {
         }
         function respond(owner, id, value) {
             if (owner === lease && prompt && prompt.id === id && value.length) {
+                const length = unescape(encodeURIComponent(value)).length;
+                if (length < 8 || length > 63 || value.indexOf("\u0000") >= 0) {
+                    const rejected = prompt;
+                    prompt = null;
+                    Qt.callLater(() => {
+                        errorText = "Invalid credential length or format.";
+                        prompt = rejected;
+                    });
+                    return;
+                }
                 responses++;
                 passphraseSent = true;
+                errorText = "";
                 prompt = null;
             }
         }

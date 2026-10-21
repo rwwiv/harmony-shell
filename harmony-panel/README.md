@@ -1655,6 +1655,10 @@ join. Failure keeps and selects the draft. Join starts a new connect; only that
 retry's matching passphrase request receives the kept field contents, through
 the response channel, never the connect request. A new target, an unsubmitted
 prompt replacement, controller/lease loss, cancel and close clear the field.
+If the backend rejects a response but keeps the same prompt, the draft becomes
+editable and selected with that rejection beside it. A new prompt ID within the
+same connect clears the previous draft and accepts a fresh answer; it never
+automatically resends the rejected password.
 Only backend readback establishes connection state.
 Configured Enterprise networks can connect with their
 existing configuration; new Enterprise enrollment and additional Enterprise

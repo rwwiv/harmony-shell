@@ -749,10 +749,6 @@ TestCase {
         compare(backend.responses, 1);
         compare(field.text, "synthetic-only");
         verify(field.readOnly && field.visible);
-        backend.prompt = backend.promptFor("unasked", "Guest");
-        wait(20);
-        compare(backend.responses, 1, "No retry press means no automatic response");
-        backend.prompt = null;
         backend.errorText = "Join failed";
         backend.errorCode = "Failed";
         backend.ack();
@@ -799,6 +795,47 @@ TestCase {
         verify(!entrance.running);
         compare(credentials.parent, host);
         compare(field.text, "synthetic-only");
+    }
+    function test_backend_validation_rejection_keeps_draft_editable_data() {
+        return [{tag: "short", value: "short"}, {tag: "oversized-utf8", value: "é".repeat(32)}];
+    }
+    function test_backend_validation_rejection_keeps_draft_editable(data) {
+        connectPrompt("validation");
+        const field = item("passwordField");
+        tryVerify(() => field.visible && field.activeFocus);
+        field.text = data.value;
+        mouseClick(item("submitPassword"));
+        tryVerify(() => backend.prompt && !field.readOnly);
+        compare(backend.responses, 0);
+        compare(field.text, data.value);
+        compare(field.selectedText, data.value);
+        compare(panel.actions.localError, "Invalid credential length or format.");
+        verify(field.activeFocus);
+        field.text = "corrected-password";
+        keyClick(Qt.Key_Return);
+        compare(backend.responses, 1);
+        compare(panel.actions.localError, "");
+        verify(field.readOnly);
+        compare(backend.calls.length, 1);
+    }
+    function test_same_attempt_reprompt_is_editable_and_never_resends_the_previous_draft() {
+        connectPrompt("first-password");
+        const field = item("passwordField");
+        tryVerify(() => field.visible && field.activeFocus);
+        field.text = "synthetic-only";
+        panel.actions.respond("first-password", field.text);
+        compare(backend.responses, 1);
+        const request = backend.requestId;
+        backend.prompt = backend.promptFor("second-password", "Guest");
+        tryVerify(() => !field.readOnly && field.visible);
+        compare(field.text, "", "A new prompt ID clears the old credential");
+        compare(backend.responses, 1, "No automatic resubmission inside the same Connect");
+        field.text = "corrected-password";
+        mouseClick(item("submitPassword"));
+        compare(backend.responses, 2);
+        compare(backend.requestId, request);
+        compare(backend.calls.length, 1);
+        verify(field.readOnly);
     }
     function test_power_off_after_back_mid_join_uses_ordinary_write() {
         connectPrompt("back-power");

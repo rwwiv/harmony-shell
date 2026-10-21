@@ -258,6 +258,10 @@ Control {
                     networkActions.respond(id, password.text);
             });
         }
+        onCredentialRejected: {
+            password.selectAll();
+            password.forceActiveFocus(root.navigationFocusReason);
+        }
     }
     component Copy: Label {
         Layout.fillWidth: true

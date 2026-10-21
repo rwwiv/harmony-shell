@@ -11,6 +11,7 @@ Item {
     property string page: "overview"
     property var hiddenProposal: null
     property bool submitted: false
+    property string respondedPromptId: ""
     property bool retrying: false
     property string localError: ""
     property string operation: ""
@@ -32,6 +33,7 @@ Item {
     readonly property string promptKey: prompt ? prompt.lease + ":" + prompt.id + ":" + prompt.kind : ""
     signal clearSecret
     signal retryPassphrase(string id)
+    signal credentialRejected
 
     function chooseAdapter() {
         if (adapter)
@@ -89,6 +91,7 @@ Item {
     function clearConnection() {
         connectionContext = null;
         submitted = false;
+        respondedPromptId = "";
         retrying = false;
         clearSecret();
     }
@@ -132,6 +135,11 @@ Item {
     function validateContext() {
         if (!controller || !opened || !ownsLease)
             return;
+        if (submitted && prompt && prompt.id === respondedPromptId && controller.errorText) {
+            submitted = false;
+            localError = controller.errorText;
+            credentialRejected();
+        }
         if (connectionContext && connectionContext.outcome && connectionContext.requestId !== controller.requestId)
             return;
         if (rawPrompt && validContext() && (connectionContext.obsoletePrompts || []).indexOf(rawPrompt.requestId) >= 0)
@@ -258,6 +266,8 @@ Item {
             return;
         }
         submitted = true;
+        respondedPromptId = id;
+        localError = "";
         controller.respond(owner, id, value);
     }
     function joinDraft() {
@@ -298,6 +308,9 @@ Item {
         if (prompt && retrying) {
             retrying = false;
             retryPassphrase(prompt.id);
+        } else if (prompt && prompt.id !== respondedPromptId) {
+            submitted = false;
+            clearSecret();
         } else if (!submitted)
             clearSecret();
     }
