@@ -1659,6 +1659,8 @@ If the backend rejects a response but keeps the same prompt, the draft becomes
 editable and selected with that rejection beside it. A new prompt ID within the
 same connect clears the previous draft and accepts a fresh answer; it never
 automatically resends the rejected password.
+The retained password form owns the only Cancel while joining. Submit and retry
+clear the password selection; rejection or failure selects it for correction.
 Only backend readback establishes connection state.
 Configured Enterprise networks can connect with their
 existing configuration; new Enterprise enrollment and additional Enterprise

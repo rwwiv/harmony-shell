@@ -796,6 +796,47 @@ TestCase {
         compare(credentials.parent, host);
         compare(field.text, "synthetic-only");
     }
+    function test_kept_password_has_one_cancel_and_no_selection_while_joining_data() {
+        return [{tag: "enter", keyboard: true}, {tag: "button", keyboard: false}];
+    }
+    function test_kept_password_has_one_cancel_and_no_selection_while_joining(data) {
+        connectPrompt("one-cancel");
+        const field = item("passwordField");
+        tryVerify(() => field.visible && field.activeFocus);
+        field.text = "synthetic-only";
+        field.selectAll();
+        compare(field.selectedText, field.text);
+        if (data.keyboard)
+            keyClick(Qt.Key_Return);
+        else
+            mouseClick(item("submitPassword"));
+        compare(backend.responses, 1);
+        verify(field.readOnly && field.visible);
+        compare(field.selectedText, "", "A submitted draft must not remain selected");
+        verify(item("cancelPassword").visible);
+        verify(!item("cancelConnection").visible, "The retained form already owns Cancel");
+        compare(namedItems(panel, "cancelPassword").filter(control => control.visible).length + namedItems(panel, "cancelConnection").filter(control => control.visible).length, 1);
+        backend.errorText = "Join failed";
+        backend.errorCode = "Failed";
+        backend.ack();
+        tryCompare(field, "selectedText", "synthetic-only");
+        verify(!field.readOnly);
+        if (data.keyboard)
+            keyClick(Qt.Key_Return);
+        else
+            mouseClick(item("submitPassword"));
+        verify(field.readOnly);
+        compare(field.selectedText, "", "Retry must clear the failure's selection");
+        verify(item("cancelPassword").visible && !item("cancelConnection").visible);
+        backend.prompt = backend.promptFor("one-cancel-retry", "Guest");
+        tryCompare(backend, "responses", 2);
+        compare(field.selectedText, "");
+        compare(field.text, "synthetic-only");
+        const cancelled = backend.cancels;
+        mouseClick(item("cancelPassword"));
+        compare(backend.cancels, cancelled + 1);
+        compare(field.text, "");
+    }
     function test_backend_validation_rejection_keeps_draft_editable_data() {
         return [{tag: "short", value: "short"}, {tag: "oversized-utf8", value: "é".repeat(32)}];
     }

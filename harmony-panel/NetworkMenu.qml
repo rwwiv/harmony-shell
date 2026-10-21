@@ -320,7 +320,7 @@ Control {
         }
         Action {
             objectName: "cancelConnection"
-            visible: row.identityKey === root.lastEntryKey && !networkActions.prompt && root.connecting
+            visible: row.identityKey === root.lastEntryKey && !networkActions.prompt && !networkActions.submitted && root.connecting
             text: qsTr("Cancel")
             onClicked: {
                 networkActions.cancel();
@@ -556,6 +556,7 @@ Control {
                 color: PopupStyle.buttonColor(parent.enabled, false, parent.activeFocus, false, parent.activeFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity)
             }
             onAccepted: if (text.length && !readOnly) {
+                deselect();
                 if (networkActions.prompt)
                     networkActions.respond(promptId, text);
                 else
@@ -583,6 +584,7 @@ Control {
                 visible: password.visible
                 enabled: password.text.length > 0 && !password.readOnly
                 onClicked: {
+                    password.deselect();
                     if (networkActions.prompt)
                         networkActions.respond(password.promptId, password.text);
                     else
