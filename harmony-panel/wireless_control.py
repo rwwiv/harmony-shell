@@ -74,7 +74,17 @@ BLUETOOTH_ERRORS = frozenset({
     "AccessDenied", "NotAuthorized", "NotReady", "NoAgent", "Busy", "InProgress",
     "AuthenticationFailed", "AuthenticationRejected", "AuthenticationCanceled",
     "NotSupported", "Timeout", "NoReply",
+    "InvalidArguments", "Failed", "AlreadyExists", "AuthenticationTimeout",
+    "ConnectionAttemptFailed", "UnknownObject", "AlreadyConnected",
 })
+BLUETOOTH_MESSAGES = {
+    "InProgress": "Bluetooth is busy. Try again.",
+    "NotReady": "Bluetooth isn't ready. Try again.",
+    "AuthenticationTimeout": "Pairing timed out. Try again.",
+    "ConnectionAttemptFailed": "Could not reach it. Try again.",
+    "UnknownObject": "Device not found. Try again.",
+    "AlreadyConnected": "Device is already connected.",
+}
 LOCAL_ERRORS = {
     "Deadline": ERROR_MESSAGES["Timeout"],
     "Unconfirmed": ERROR_MESSAGES["Timeout"],
@@ -1141,12 +1151,16 @@ class Controller:
                 self.cancellable,
             )
         except Exception as error:
-            if (wifi_disconnect and isinstance(error, GLib.Error)
+            if (self.kind == "bluetooth" and action == "scan"
+                    and error_code(error, self.kind) == "InProgress"):
+                # Observe the running search below, rather than report failure.
+                pass
+            elif (wifi_disconnect and isinstance(error, GLib.Error)
                     and Gio.DBusError.get_remote_error(error) == IWD + ".NotConnected"):
                 self.refresh()
                 self.publish()
                 return
-            if timeout == OP_MS and (
+            elif timeout == OP_MS and (
                 isinstance(error, TimeoutError)
                 or (
                     isinstance(error, GLib.Error)
@@ -1155,9 +1169,10 @@ class Controller:
                 )
             ):
                 raise Deadline("Operation deadline") from error
-            if action == "connect-hidden":
-                self.error = ERROR_MESSAGES.get(error_code(error, self.kind), self.error)
-            raise
+            else:
+                if action == "connect-hidden":
+                    self.error = ERROR_MESSAGES.get(error_code(error, self.kind), self.error)
+                raise
         if action == "scan" and self.kind == "bluetooth":
             self.discovery, self.discovery_lease = target, op["lease"]
             self.discovery_until = (
@@ -1299,8 +1314,11 @@ class Controller:
                     self.failure("action" if op else "read", error, code)
                     if op:
                         self.code = code
+                        messages = dict(ERROR_MESSAGES)
+                        if self.kind == "bluetooth":
+                            messages.update(BLUETOOTH_MESSAGES)
                         self.error = self.error or LOCAL_ERRORS.get(
-                            self.code, ERROR_MESSAGES.get(
+                            self.code, messages.get(
                                 self.code,
                                 "Wireless action failed or was not confirmed; retry or use external controls.",
                             )

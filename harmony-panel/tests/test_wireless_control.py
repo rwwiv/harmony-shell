@@ -191,6 +191,34 @@ class BluetoothRfkillTests(unittest.TestCase):
 
 
 class WirelessTests(unittest.TestCase):
+    def test_bluetooth_discovery_in_progress_observes_running_search_as_success(self):
+        def discovery(path, interface, method, args):
+            if method == "StartDiscovery":
+                self.bus.objects[self.adapter][wireless.ADAPTER]["Discovering"] = True
+                raise wireless.Gio.DBusError.new_for_dbus_error(
+                    wireless.BLUEZ + ".Error.InProgress", "private")
+        self.bus.hook = discovery
+        self.operation("scan", self.adapter)
+        self.assertEqual(work_until_settled(self.controller), "")
+        self.assertEqual(self.events[-1]["code"], "")
+        self.assertEqual(self.events[-1]["error"], "")
+        self.assertTrue(self.events[-1]["snapshot"]["adapters"][0]["scanning"])
+        self.assertTrue(self.events[-1]["discovering"])
+
+    def test_bluetooth_busy_and_not_ready_legacy_copy_is_kind_specific(self):
+        for code, expected in (("InProgress", "Bluetooth is busy. Try again."),
+                               ("NotReady", "Bluetooth isn't ready. Try again.")):
+            with self.subTest(code=code):
+                self.operation()
+                error = wireless.Gio.DBusError.new_for_dbus_error(
+                    wireless.BLUEZ + ".Error." + code, "private")
+                with patch.object(self.controller, "run_action", side_effect=error):
+                    work_until_settled(self.controller)
+                self.assertEqual(self.events[-1]["code"], code)
+                self.assertEqual(self.events[-1]["error"], expected)
+                self.controller.stop.clear()
+                self.controller.last_accepted_id = 0
+
     def test_bluetooth_rfkill_failure_is_null_and_logged_once_until_recovery(self):
         with patch.object(wireless, "bluetooth_rfkill", side_effect=[
             PermissionError("private"), PermissionError("private"), "soft", PermissionError("private"),
@@ -443,6 +471,8 @@ class WirelessTests(unittest.TestCase):
                 "AccessDenied", "NotAuthorized", "NotReady", "NoAgent", "Busy", "InProgress",
                 "AuthenticationFailed", "AuthenticationRejected", "AuthenticationCanceled",
                 "NotSupported", "Timeout", "NoReply",
+                "InvalidArguments", "Failed", "AlreadyExists", "AuthenticationTimeout",
+                "ConnectionAttemptFailed", "UnknownObject", "AlreadyConnected",
             },
         }
         for kind, names in expected.items():
