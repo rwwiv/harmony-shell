@@ -146,8 +146,8 @@ TestCase {
             {
                 tag: "bluetooth",
                 component: bluetooth,
-                propertyName: "errorText",
-                labelName: "bluetoothError",
+                propertyName: "failure",
+                labelName: "bluetoothHandoffError",
                 command: ""
             },
             {
@@ -172,7 +172,7 @@ TestCase {
         });
         verify(frame);
         const menu = frame.menu;
-        menu[data.propertyName] = "Synthetic actionable feedback";
+        menu[data.propertyName] = data.tag === "bluetooth" ? "start" : "Synthetic actionable feedback";
         verify(waitForRendering(frame));
         const label = findChild(menu, data.labelName);
         verify(label && label.visible);

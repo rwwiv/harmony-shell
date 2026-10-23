@@ -38,6 +38,49 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
 ''',
         )
 
+    def test_invalidated_reader_drops_its_previous_absent_daemon_claim_immediately(self):
+        self.run_fixture(
+            '''import json,sys
+print(json.dumps(dict(snapshot=dict(adapters=[],entries=[]),ready=False,service='absent',error='',busy=False,requestId=0)),flush=True)
+for line in sys.stdin: pass
+''',
+            '''
+Panel.WirelessController { id: controller; kind: "bluetooth" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (controller.service !== "absent") return;
+    controller.invalidate();
+    if (controller.service || !controller.failed || controller.ready)
+        throw new Error("Invalid reader retained a daemon-absence claim");
+    console.log("WIRELESS_OK"); Qt.quit();
+} }
+''',
+        )
+
+    def test_bluetooth_service_absence_is_forwarded_and_cleared_on_recovery(self):
+        self.run_fixture(
+            '''import json,sys
+def emit(ready,service):
+    print(json.dumps(dict(snapshot=dict(adapters=[],entries=[]),ready=ready,service=service,error='',busy=False,requestId=0)),flush=True)
+emit(False,'absent')
+assert json.loads(sys.stdin.readline())['action'] == 'probe'
+emit(True,'')
+for line in sys.stdin: pass
+''',
+            '''
+property int step: 0
+Panel.WirelessController { id: controller; kind: "bluetooth" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.service === "absent") {
+        if (controller.ready || controller.unavailable) throw new Error("Absence became a helper failure");
+        controller.send({action: "probe"}); step = 1;
+    } else if (step === 1 && controller.ready) {
+        if (controller.service) throw new Error("Absence survived recovery");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_bluetooth_scan_does_not_hold_pair_before_start_acknowledgement(self):
         self.run_fixture(
             '''import json,sys

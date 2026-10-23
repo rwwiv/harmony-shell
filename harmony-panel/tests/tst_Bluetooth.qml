@@ -231,12 +231,14 @@ Rectangle {
             compare(spy.count, 0);
             menu.reset();
             tryCompare(menu, "activeFocus", true);
-            const list = findChild(menu, "bluetoothDevices");
+            const list = findChild(menu, "bluetoothReadings");
             compare(list.x, 0);
             compare(list.width, 328);
-            compare(list.rows.length, 1);
-            compare(list.rows[0].label, button.view.devices[0].name);
-            compare(list.rows[0].value, button.view.devices[0].status);
+            const row = findChild(menu, "bluetoothReading-" + button.view.devices[0].name);
+            verify(row !== null);
+            compare(row.text, button.view.devices[0].name);
+            compare(row.statusText, button.view.devices[0].status);
+            compare(row.lane, "none");
             verify(button.hint.length < button.view.summary.length);
             button.secondaryRequested();
             compare(spy.count, 0);
@@ -255,7 +257,8 @@ Rectangle {
             compare(spy.signalArguments[0][0], ["launch-bluetooth"]);
             verify(!menu.dropdownSurface);
             button.errorText = "Launcher failed";
-            compare(findChild(menu, "bluetoothError").text, "Launcher failed");
+            button.failure = "exit";
+            compare(findChild(menu, "bluetoothHandoffError").text, "Bluetooth settings exited with an error.");
             button.snapshot = null;
             compare(menu.bluetoothState.status, "Bluetooth unavailable");
             compare(menu.bluetoothState.devices.length, 0);

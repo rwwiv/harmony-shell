@@ -587,7 +587,7 @@ unit_command() {
             else
                 UNIT_CMD=("${QML_ENV[@]}")
             fi
-            if [[ $rel == harmony-panel/tests/tst_TrayItemIcon.qml || $rel == harmony-panel/tests/tst_NotificationList.qml ]]; then
+            if [[ $rel == harmony-panel/tests/tst_TrayItemIcon.qml || $rel == harmony-panel/tests/tst_NotificationList.qml || $rel == harmony-panel/tests/tst_CommandRunner.qml ]]; then
                 # These fixtures read production QML without loading native services.
                 UNIT_CMD+=(QML_XHR_ALLOW_FILE_READ=1)
             fi

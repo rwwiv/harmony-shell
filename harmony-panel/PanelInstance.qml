@@ -116,6 +116,7 @@ Scope {
             controller: root.services.bluetoothWireless || null
             bluetoothState: BluetoothView.view(root.services.bluetoothState.snapshot)
             errorText: root.services.bluetoothState.errorText || root.services.bluetoothActions.errorText
+            failure: root.services.bluetoothActions.failure
             onActionRequested: {
                 root.coordinator.dismiss(root);
                 root.services.bluetoothActions.run(["launch-bluetooth"]);
@@ -455,6 +456,7 @@ Scope {
                 snapshot: root.services.bluetoothState.snapshot
                 anyPopupOpen: root.coordinator.visible
                 errorText: root.services.bluetoothActions.errorText
+                failure: root.services.bluetoothActions.failure
                 popupActive: root.ownsPopup && root.coordinator.current === bluetoothButton && sharedPopup.opened
                 onPopupRequested: root.coordinator.toggle(root, bluetoothButton, "bluetooth", bluetoothButton.closeRequested)
                 onActionRequested: command => {

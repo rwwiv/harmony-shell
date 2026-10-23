@@ -13,6 +13,7 @@ Scope {
         })
     property bool ready: false
     property bool unavailable: false
+    property string service: ""
     property bool readyThisStart: false
     property bool busy: false
     property bool discovering: false
@@ -135,6 +136,7 @@ Scope {
         prompt = null;
     }
     function invalidate() {
+        service = "";
         powerIntent = null;
         failed = true;
         scanPending = false;
@@ -161,6 +163,7 @@ Scope {
                 if (!root.readyThisStart)
                     root.unavailable = true;
                 root.ready = false;
+                root.service = "";
                 root.powerIntent = null;
                 root.busy = false;
                 root.pending = false;
@@ -186,6 +189,7 @@ Scope {
                     healthDeadline.restart();
                     root.snapshot = value.snapshot;
                     root.ready = value.ready;
+                    root.service = typeof value.service === "string" ? value.service : "";
                     if (value.ready) {
                         root.readyThisStart = true;
                         root.unavailable = false;

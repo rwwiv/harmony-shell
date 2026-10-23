@@ -57,6 +57,28 @@ function view(snapshot) {
     };
 }
 
+function controllerView(snapshot, path) {
+    const adapters = snapshot ? snapshot.adapters || [] : [];
+    if (!adapters.length)
+        return {available: true, power: "off", connected: false, devices: []};
+    const adapter = adapters.find(item => item.path === path);
+    if (!adapter)
+        return view(null);
+    const blocked = adapter.powerState === "off-blocked" || adapter.blocked === "hard";
+    const known = blocked || typeof adapter.powerState === "string" && typeof adapter.powered === "boolean";
+    return view({adapters: [{
+        name: adapter.name,
+        state: blocked ? "blocked" : !known ? "unknown" : adapter.powered ? "on" : "off",
+        devices: (snapshot.entries || []).filter(item => item.adapter === path && item.connected).map(item => ({
+            name: item.name,
+            address: item.address,
+            state: "connected",
+            batteryAvailable: item.battery !== undefined && item.battery !== null,
+            battery: item.battery / 100
+        }))
+    }]});
+}
+
 function glyph(state) {
     // ~/.config/waybar/config.jsonc: format, format-off, format-connected.
     // Waybar hides no-controller; retain an unavailable affordance here because

@@ -81,7 +81,8 @@ TestCase {
                 }
             })
         property var bluetoothActions: ({
-                errorText: ""
+                errorText: "",
+                failure: ""
             })
         property var networkActions: ({
                 errorText: ""

@@ -305,7 +305,7 @@ on the bar's glyphs remain `pending: C5.13`.
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
 
-### H1. A handoff closes its popup `partial: C4.2k, C4.16b, C4.17a`
+### H1. A handoff closes its popup `partial: C4.16b, C4.17a`
 
 - *Rule:*
   - When a command hands off to another app or surface and the launch starts,
@@ -591,7 +591,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a selector's peer options are never Blocked by its own
   pending choice.
 
-**Unknown, by source and after you navigate** `partial: C4.2k, C4.17a`
+**Unknown, by source and after you navigate** `partial: C4.17a`
 
 - *Rule:* "?" or "Unknown", and nothing derived from it is claimed. A two-state
   control whose value is unknown is not optimistic: it refuses presses until
@@ -640,7 +640,7 @@ invent guarantees the API does not give.
   starts with no reply. Dictation's worker follows an optional group's presence
   instead, because its empty reading cannot say which fields exist.
 
-**Unavailable** `partial: C4.2k, C4.17a`
+**Unavailable** `partial: C4.17a`
 
 - *Rule:* said once, with dependent controls hidden. When the source names what
   is missing (zero adapters), say it once as a Quiet line where the missing
@@ -1910,7 +1910,7 @@ While a write that restarts Voxtype is in flight, the other fields are Blocked
 with "Restarting dictation…". Voxtype stays a standalone package: the group
 talks to it only through dictation_worker.py and the voxtype CLI.
 
-**Bluetooth** `partial: C4.2k, C4.2n`. Header "Bluetooth", then
+**Bluetooth** `partial: C4.2n`. Header "Bluetooth", then
 [power switch][⋮], with no status phrase at rest; the switch is optimistic, and
 the header carries a phrase only while your power request is in flight.
 "Devices · 1 connected" in the Heading style with Quiet "Pair device" at its

@@ -267,7 +267,7 @@ Scope {
         property var bluetoothState: ({snapshot: null})
         property var networkState: ({snapshot: null})
         property var batteryState: ({snapshot: null})
-        property var bluetoothActions: ({errorText: ""})
+        property var bluetoothActions: ({errorText: "", failure: ""})
         property var networkActions: ({errorText: ""})
         property var batteryActions: ({errorText: ""})
         property var powerProfiles: ({profiles: [], activeProfile: "", busy: false, errorText: ""})

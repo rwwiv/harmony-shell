@@ -7,6 +7,7 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
+    property string failure: ""
     readonly property var view: BluetoothView.view(snapshot)
     hint: hintMetrics.elidedText
 
@@ -30,6 +31,7 @@ ModuleButton {
         bluetoothState: root.view
         iconProfile: root.iconProfile
         errorText: root.errorText
+        failure: root.failure
         onActionRequested: root.actionRequested(["launch-bluetooth"])
     }
 }

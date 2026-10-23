@@ -57,7 +57,7 @@ Controls.Control {
             disconnect: "Could not disconnect.",
             trust: "Could not change trust."
         }[controls.operationAction] || controls.actionError) : ""
-    readonly property string primaryText: working && !flatBluetooth ? (!controls.bluetooth && !entry.connected ? "Connecting…" : "Working…") : entry.blocked ? "Blocked" : entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect"
+    readonly property string primaryText: working && !flatBluetooth ? (!controls.bluetooth && !entry.connected ? "Connecting…" : "Working…") : entry.blocked && !flatBluetooth ? "Blocked" : entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect"
     readonly property string primaryAccessibleName: (entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect") + " " + entry.name
     readonly property string primaryAccessibleDescription: controls.bluetooth && controls.powerChanging ? "Waiting: " + controls.powerStatus : rowPending ? controls.waitingReason : working ? primaryText + " Operation pending" : entry.blocked ? "Blocked" : ""
     readonly property bool canConnect: (controls.bluetooth || entry.connected ? controls.actionable : controls.connectionActionable) && controls.powered && entry.available !== false && !entry.blocked && (controls.bluetooth || ["open", "psk"].includes(entry.security) || (entry.security === "8021x" && entry.saved))
@@ -145,7 +145,7 @@ Controls.Control {
             visible: root.flatBluetooth
             width: parent.width
             variant: "action"
-            lane: root.entry.saved || root.entry.connected ? "menu" : "command"
+            lane: root.entry.blocked ? "none" : root.entry.saved || root.entry.connected ? "menu" : "command"
             text: root.entry.name
             statusText: root.deviceStatus()
             statusSource: "observation"
@@ -172,13 +172,13 @@ Controls.Control {
             command.Accessible.ignored: false
             command.Accessible.name: root.primaryAccessibleName
             command.Accessible.description: root.primaryAccessibleDescription
-            command.visible: root.flatBluetooth && root.controls.observedPower !== null && !root.confirming && !root.prompt
+            command.visible: root.flatBluetooth && !root.entry.blocked && root.controls.observedPower !== null && !root.confirming && !root.prompt
             command.enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.powered && root.entry.available !== false && !root.entry.blocked
             command.label.color: root.rowPending && !root.primaryPending && root.controls.operationMarked ? PopupStyle.disabledText : command.textColor
             menu.objectName: (root.flatBluetooth ? "wirelessMore-" : "wirelessUnusedMore-") + root.entry.path
             menu.name: "Actions for " + root.entry.name
             menu.description: menu.name
-            menu.enabled: !root.prompt && !root.confirming
+            menu.enabled: !root.entry.blocked && !root.prompt && !root.confirming
             onActivated: root.activate()
             nameTrailingComponent: Component {
                 Controls.Label {
@@ -679,12 +679,12 @@ Controls.Control {
     }
     function deviceStatus() {
         const stale = !controls.controller || !controls.controller.ready;
-        if (stale || controls.observedPower === null)
+        if (stale || !flatBluetooth && controls.observedPower === null)
             return "Unknown";
         if (working && !flatBluetooth)
             return controls.operationAction === "pair" ? "Pairing…" : "Working…";
         if (entry.blocked)
-            return "Blocked";
+            return flatBluetooth ? "Blocked · Unblock with bluetoothctl" : "Blocked";
         if (entry.available === false)
             return "Out of range";
         return "";

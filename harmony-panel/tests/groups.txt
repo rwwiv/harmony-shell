@@ -115,6 +115,7 @@ harmony-panel/tests/test_header_optical.py
 harmony-panel/tests/test_workspace_native.py
 
 [shared]
+harmony-panel/tests/tst_CommandRunner.qml
 # Style, motion, popup frames, settings and the checks that read the QML sources.
 harmony-panel/tests/tst_CornerSettings.qml
 harmony-panel/tests/tst_EmptyStates.qml

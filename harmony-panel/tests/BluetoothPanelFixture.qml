@@ -10,9 +10,24 @@ Item {
     property alias backend: backend
     property int handoffs: 0
     property bool cleanHandoff: false
+    property var observer: ({
+            available: true,
+            power: "on",
+            connected: true,
+            devices: [
+                {
+                    name: "Observer headphones",
+                    state: "connected",
+                    status: "Connected · 74%",
+                    battery: 74
+                }
+            ]
+        })
     QtObject {
         id: backend
         property bool ready: true
+        property bool unavailable: false
+        property string service: ""
         property bool busy: false
         property bool pending: false
         property bool discovering: false
@@ -37,6 +52,7 @@ Item {
                         path: "/adapter/one",
                         name: "Bluetooth adapter",
                         powered: true,
+                        powerState: "on",
                         scanning: false
                     }
                 ],
@@ -120,7 +136,8 @@ Item {
             if (last && last.action === "power") {
                 snapshot = Object.assign({}, snapshot, {
                     adapters: snapshot.adapters.map(item => Object.assign({}, item, {
-                            powered: last.value
+                            powered: last.value,
+                            powerState: last.value ? "on" : "off"
                         }))
                 });
             }
@@ -163,13 +180,7 @@ Item {
         controller: backend
         animationsEnabled: false
         iconProfile: "ripple"
-        bluetoothState: ({
-                available: backend.ready,
-                power: menuPanel.actions.observedPower === true ? "on" : menuPanel.actions.observedPower === false ? "off" : "unknown",
-                connected: backend.snapshot.entries.some(e => e.connected),
-                status: "On",
-                devices: []
-            })
+        bluetoothState: fixture.observer
         onActionRequested: {
             fixture.handoffs++;
             fixture.cleanHandoff = !backend.lease && !backend.prompt && !backend.discovering;

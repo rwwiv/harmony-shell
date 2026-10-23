@@ -7,6 +7,7 @@ Scope {
     property string operation: "panel action"
     property int timeoutSeconds: 10
     property string errorText: ""
+    property string failure: ""
     property bool attempted: false
     property bool started: false
 
@@ -16,6 +17,7 @@ Scope {
             return;
         }
         errorText = "";
+        failure = "";
         attempted = true;
         started = false;
         // Launch helpers detach their interactive applications via setsid/uwsm.
@@ -31,6 +33,7 @@ Scope {
             if (!running && root.attempted && !root.started) {
                 root.attempted = false;
                 root.errorText = "Could not start " + root.operation + ".";
+                root.failure = "start";
                 console.error("harmony-panel: action failed to start:", root.operation);
             }
         }
@@ -47,6 +50,7 @@ Scope {
             root.attempted = false;
             if (exitCode !== 0 || exitStatus !== 0) {
                 root.errorText = "Could not complete " + root.operation + ".";
+                root.failure = "exit";
                 console.error("harmony-panel: action failed:", root.operation, exitCode, exitStatus);
             }
         }

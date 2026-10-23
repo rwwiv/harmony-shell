@@ -16,10 +16,6 @@ Column {
     property Component footerComponent: null
     readonly property bool flatBluetooth: flatPresentation && bluetooth
     property var leaseController: null
-    property var lastSnapshot: ({
-            adapters: [],
-            entries: []
-        })
     property real cornerRadius: Style.radius
     objectName: "wirelessControls"
     property var controller: null
@@ -82,14 +78,10 @@ Column {
     readonly property bool bluetooth: kind === "bluetooth"
     readonly property bool overview: !showAvailable && !showSaved
     readonly property bool ownsLease: !!controller && !!lease && (!("lease" in controller) || controller.lease === lease)
-    readonly property var observedSnapshot: controller && controller.ready ? controller.snapshot : flatBluetooth && controller ? lastSnapshot : ({
+    readonly property var observedSnapshot: controller && controller.ready ? controller.snapshot : ({
             adapters: [],
             entries: []
         })
-    onObservedSnapshotChanged: {
-        if (controller && controller.ready)
-            lastSnapshot = controller.snapshot;
-    }
     readonly property var adapters: observedSnapshot.adapters
     readonly property var adapter: adapters.find(item => item.path === adapterPath) || null
     readonly property var entries: observedSnapshot.entries.filter(item => item.adapter === adapterPath)
@@ -104,8 +96,8 @@ Column {
         }
     }
     readonly property var prompt: controller && ownsLease && controller.ready && controller.prompt && controller.prompt.lease === lease && controller.prompt.requestId === operationRequestId && retainedEntry && (!flatBluetooth || (controller.requestId === operationRequestId && retainedEntry.path === operationTarget && retainedEntry.adapter === adapterPath && entries.some(item => item.path === operationTarget))) ? controller.prompt : null
-    readonly property string actionError: connectionError || (controller && ownsLease && operationRequestId >= 0 && controller.requestId === operationRequestId && controller.errorText ? (controller.ready ? controller.errorText : "Change not confirmed. Retry when available.") : "")
-    readonly property bool actionable: !!controller && ownsLease && controller.ready && !controller.busy && !("pending" in controller && controller.pending) && (!flatBluetooth || observedPower !== null)
+    readonly property string actionError: connectionError || (controller && ownsLease && operationRequestId >= 0 && controller.requestId === operationRequestId && controller.errorText ? controller.ready ? controller.errorText : flatBluetooth ? "" : "Change not confirmed. Retry when available." : "")
+    readonly property bool actionable: !!controller && ownsLease && controller.ready && !controller.busy && !("pending" in controller && controller.pending) && (!flatBluetooth || observedPower !== null && !powerBlocked)
     readonly property bool scanPending: !!controller && !bluetooth && ownsLease && controller.ready && operationAction === "scan" && controller.requestId === operationRequestId && (controller.busy || controller.pending)
     readonly property bool inventoryEmpty: !!controller && controller.ready && !!adapter && powered && !overview && displayedEntries.length === 0 && !controller.discovering && !adapter.scanning && !("scanPending" in controller && controller.scanPending) && !(operationAction === "scan" && (controller.busy || controller.pending))
     readonly property bool connectionActionable: !queuedConnect && (actionable || scanPending)
@@ -117,23 +109,21 @@ Column {
         if (actionable && cancelRequested)
             Qt.callLater(restoreOperationFocus);
     }
-    readonly property var observedPower: controller && controller.ready && adapter && typeof adapter.powered === "boolean" ? adapter.powered : null
-    readonly property var shownPower: bluetooth && controller && controller.powerIntent !== undefined && controller.powerIntent !== null ? controller.powerIntent : observedPower
+    readonly property bool powerBlocked: flatBluetooth && !!adapter && (adapter.powerState === "off-blocked" || adapter.blocked === "hard")
+    readonly property var observedPower: powerBlocked ? false : controller && controller.ready && adapter && typeof adapter.powered === "boolean" && (!flatBluetooth || typeof adapter.powerState === "string") ? adapter.powered : null
+    readonly property var shownPower: powerBlocked ? false : bluetooth && controller && controller.ready && controller.powerIntent !== undefined && controller.powerIntent !== null ? controller.powerIntent : observedPower
     readonly property bool powerChanging: bluetooth && controller && controller.powerIntent !== undefined && controller.powerIntent !== null
     readonly property string powerStatus: powerChanging ? shownPower ? "Turning on…" : "Turning off…" : status === "Off" ? "" : status
     readonly property bool confirmedOff: flatBluetooth && observedPower === false
     onConfirmedOffChanged: {
         if (confirmedOff) {
-            const restoreFocus = showAvailable || !!prompt || !!confirmation || !!selectedPath;
             clearTarget();
             showAvailable = false;
             showSaved = false;
-            if (restoreFocus)
-                Qt.callLater(() => (advancedLoader.item as Item)?.forceActiveFocus(Qt.OtherFocusReason));
             viewChanged();
         }
     }
-    readonly property bool powerReady: bluetooth ? !!controller && ownsLease && controller.ready && !!adapter && observedPower !== null : actionable && !!adapter && (!flatBluetooth || observedPower !== null)
+    readonly property bool powerReady: bluetooth ? !!controller && ownsLease && controller.ready && !!adapter && observedPower !== null && !powerBlocked : actionable && !!adapter && (!flatBluetooth || observedPower !== null)
     readonly property bool powered: flatBluetooth ? observedPower === true : !!adapter && adapter.powered
     readonly property string status: flatBluetooth && (!controller || !controller.ready || observedPower === null) ? "Unknown" : !adapter ? "Unavailable" : !powered ? "Off" : entries.some(item => item.connected) ? (bluetooth ? "On · " + entries.filter(item => item.connected).length + " connected" : "Connected") : "On"
     readonly property var displayedEntries: {
@@ -149,7 +139,14 @@ Column {
     signal viewChanged
     spacing: flatBluetooth ? Style.popupSectionSpacing : !bluetooth && !overview ? Style.smallSpacing : Style.spacing
     visible: controller !== null
-    onAdaptersChanged: chooseAdapter()
+    onAdaptersChanged: {
+        chooseAdapter();
+        if (flatBluetooth && controller && controller.ready && adapters.length === 0) {
+            clearTarget();
+            showAvailable = false;
+            showSaved = false;
+        }
+    }
     onDisplayedEntriesChanged: syncEntries()
     onOverviewChanged: {
         inventoryTouchpad.stop();
@@ -159,10 +156,6 @@ Column {
     onControllerChanged: {
         if (flatBluetooth && leaseController && leaseController !== controller) {
             closed();
-            lastSnapshot = controller && controller.ready ? controller.snapshot : {
-                adapters: [],
-                entries: []
-            };
         }
     }
     onOwnsLeaseChanged: {
@@ -526,7 +519,7 @@ Column {
         objectName: "bluetoothDevicesHeader"
         width: parent.width
         implicitHeight: Math.max(32, devicesHeading.implicitHeight, pairCommand.implicitHeight)
-        visible: root.flatBluetooth && root.overview && !root.confirmedOff && (!root.controller || !root.controller.ready || !!root.adapter)
+        visible: root.flatBluetooth && root.overview && !root.confirmedOff && !!root.controller && root.controller.ready && !!root.adapter
         SelectableLabel {
             id: devicesHeading
             objectName: "bluetoothDevicesHeading"
@@ -644,7 +637,7 @@ Column {
             width: 8
         }
         Connections {
-            target: inventory.Window.window
+            target: inventory ? inventory.Window.window : null
             function onActiveFocusItemChanged() {
                 const focused = inventory.Window.window.activeFocusItem;
                 if (!focused || !inventory.interactive)
@@ -789,7 +782,7 @@ Column {
     }
     Column {
         width: parent.width
-        visible: root.flatBluetooth && (root.overview || root.showAvailable)
+        visible: root.flatBluetooth && root.adapters.length > 0 && (root.overview || root.showAvailable)
         Item {
             width: parent.width
             height: root.confirmedOff ? 0 : Style.popupGroupSpacing - root.spacing

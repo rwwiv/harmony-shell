@@ -22,6 +22,284 @@ TestCase {
         BluetoothPanelFixture {}
     }
     Component {
+        id: buttonComponent
+        BluetoothButton {}
+    }
+    function visibleTextCount(item, text) {
+        let count = item.visible && item.text === text ? 1 : 0;
+        for (const child of item.children || [])
+            count += visibleTextCount(child, text);
+        return count;
+    }
+    function test_controller_header_wins_then_observer_readings_replace_all_controller_rows() {
+        fixture.observer = Object.assign({}, fixture.observer, {
+            power: "off",
+            connected: false
+        });
+        const header = child("popupHeader");
+        compare(header.loadedIcon.bluetoothState.power, "on");
+        fixture.observer = Object.assign({}, fixture.observer, {
+            power: "on",
+            connected: true
+        });
+        backend.powerIntent = true;
+        backend.ready = false;
+        compare(header.loadedIcon.bluetoothState.power, "on");
+        compare(child("bluetoothStatus").text, "");
+        compare(child("wirelessPower").value, null);
+        verify(!child("wirelessPower").enabled);
+        verify(!findChild(panel, "wirelessCard-/device/headphones"));
+        verify(!findChild(panel, "wirelessCard-/device/keyboard"));
+        const reading = child("bluetoothReading-Observer headphones");
+        verify(reading instanceof PopupListRow);
+        compare(reading.lane, "none");
+        verify(!reading.command.visible && !reading.menu.visible);
+        compare(reading.focusPolicy, Qt.NoFocus);
+        compare(child("bluetoothFallbackDevicesHeading").text, "Devices · 1 connected");
+        fixture.observer = {
+            available: false,
+            power: "unknown",
+            devices: []
+        };
+        compare(header.loadedIcon.bluetoothState.available, false);
+        compare(child("bluetoothStatus").text, "Unknown");
+        compare(visibleTextCount(panel, "Unknown"), 1);
+        verify(!child("bluetoothFallbackHeading").visible);
+        compare(backend.calls.length, 0);
+    }
+    function test_absent_daemon_and_missing_adapter_are_known_distinct_states() {
+        backend.ready = false;
+        backend.service = "absent";
+        const header = child("popupHeader");
+        compare(header.loadedIcon.bluetoothState.power, "off");
+        compare(child("bluetoothStatus").text, "Not running");
+        compare(child("bluetoothStateExplanation").text, "Start the bluetooth service to use Bluetooth.");
+        compare(child("bluetoothStateExplanation").color, PopupStyle.secondary);
+        compare(child("bluetoothStateExplanation").font.pixelSize, Style.quietSize);
+        const power = child("wirelessPower");
+        compare(power.value, false);
+        verify(!power.enabled);
+        verify(!child("switchUnknown", power).visible);
+        verify(!child("bluetoothReadings").visible);
+        backend.service = "";
+        backend.snapshot = {
+            adapters: [],
+            entries: []
+        };
+        backend.ready = true;
+        compare(child("bluetoothStatus").text, "");
+        compare(header.loadedIcon.bluetoothState.power, "off");
+        verify(!findChild(panel, "wirelessPower"));
+        compare(visibleTextCount(panel, "No Bluetooth adapter"), 1);
+        compare(visibleTextCount(panel, "Unknown"), 0);
+        verify(!child("bluetoothDevicesHeader").visible);
+        verify(!child("bluetoothFallbackHeading").visible);
+        compare(backend.calls.length, 0);
+    }
+    function test_blocked_adapter_has_one_reason_and_focuses_only_its_recovery_data() {
+        return [
+            {
+                tag: "soft",
+                kind: "soft"
+            },
+            {
+                tag: "hard",
+                kind: "hard"
+            }
+        ];
+    }
+    function test_blocked_adapter_has_one_reason_and_focuses_only_its_recovery(data) {
+        changeAdapter({
+            powered: false,
+            powerState: "off-blocked",
+            blocked: data.kind
+        });
+        const power = child("wirelessPower");
+        compare(power.value, false);
+        verify(!power.enabled);
+        verify(child("switchTrack", power).visible);
+        verify(!child("switchUnknown", power).visible);
+        compare(child("bluetoothStatus").text, "Blocked");
+        compare(child("popupHeader").loadedIcon.bluetoothState.power, "blocked");
+        verify(!actions.actionable);
+        verify(!child("bluetoothDevicesHeader").visible);
+        const action = child("bluetoothBodyAction");
+        if (data.kind === "soft") {
+            verify(action.visible);
+            compare(action.text, "Unblock in Bluetooth settings");
+            compare(action.tier, "quiet");
+            compare(action.label.mapToItem(panel, 0, 0).x, 0);
+            compare(action.mapToItem(panel, 0, 0).y - child("popupHeader").height, Style.spaceRelated);
+            tryVerify(() => action.activeFocus);
+            compare(child("bluetoothStateExplanation").text, "");
+            mouseClick(action);
+            compare(fixture.handoffs, 1);
+            verify(fixture.cleanHandoff);
+        } else {
+            verify(!action.visible);
+            compare(child("bluetoothStateExplanation").text, "Use the Bluetooth hardware switch or key.");
+            compare(child("bluetoothStateExplanation").color, PopupStyle.secondary);
+            compare(child("bluetoothStateExplanation").mapToItem(panel, 0, 0).y - child("popupHeader").height, Style.spaceRelated);
+            tryVerify(() => child("bluetoothOverflow").activeFocus);
+        }
+        compare(backend.calls.length, 0);
+    }
+    function test_missing_power_state_never_claims_off_or_a_software_block() {
+        changeAdapter({
+            powered: false,
+            powerState: null,
+            blocked: "soft"
+        });
+        compare(child("wirelessPower").value, null);
+        verify(!child("wirelessPower").enabled);
+        compare(child("bluetoothStatus").text, "Unknown");
+        verify(!child("bluetoothBodyAction").visible);
+        verify(!child("popupHeader").loadedIcon.bluetoothState.available);
+        compare(visibleTextCount(panel, "Unknown"), 1);
+    }
+    function test_terminal_source_loss_leaves_no_task_rows_and_uses_main_recovery_focus_data() {
+        return [
+            {
+                tag: "unavailable",
+                source: "unavailable",
+                focus: "bluetoothFallbackAction"
+            },
+            {
+                tag: "absent",
+                source: "absent",
+                focus: "bluetoothOverflow"
+            },
+            {
+                tag: "no-adapter",
+                source: "no-adapter",
+                focus: "bluetoothOverflow"
+            }
+        ];
+    }
+    function test_terminal_source_loss_leaves_no_task_rows_and_uses_main_recovery_focus(data) {
+        child("bluetoothPair").clicked();
+        verify(actions.showAvailable);
+        backend.ack();
+        if (data.source === "no-adapter") {
+            backend.snapshot = {
+                adapters: [],
+                entries: []
+            };
+        } else {
+            backend.ready = false;
+            if (data.source === "absent")
+                backend.service = "absent";
+            else
+                backend.unavailable = true;
+        }
+        verify(actions.overview);
+        verify(!findChild(panel, "wirelessCard-/device/nearby"));
+        tryVerify(() => child(data.focus).activeFocus);
+        compare(visibleTextCount(panel, "Unknown"), 0);
+    }
+    function test_unavailable_holds_three_failed_starts_and_recovers_before_unknown_restart() {
+        backend.ready = false;
+        backend.unavailable = true;
+        let height = -1;
+        for (let i = 0; i < 3; ++i) {
+            backend.errorText = "Wireless controller unavailable; use external controls.";
+            wait(0);
+            verify(!findChild(panel, "wirelessPower"));
+            compare(child("bluetoothStateExplanation").text, "Bluetooth controls unavailable");
+            compare(child("bluetoothStateExplanation").color, PopupStyle.secondary);
+            compare(child("bluetoothFallbackAction").text, "Open Bluetooth settings");
+            verify(child("bluetoothReading-Observer headphones").visible);
+            if (height < 0)
+                height = panel.implicitHeight;
+            compare(panel.implicitHeight, height);
+        }
+        tryVerify(() => child("bluetoothFallbackAction").activeFocus);
+        backend.unavailable = false;
+        backend.ready = true;
+        verify(child("wirelessCard-/device/headphones").visible);
+        backend.ready = false;
+        compare(child("bluetoothFallbackAction").text, "Pair device");
+        compare(child("bluetoothStateExplanation").text, "");
+        compare(child("wirelessPower").value, null);
+        verify(!backend.unavailable);
+    }
+    function test_flag_zero_keeps_readings_and_settings_without_an_unavailable_line() {
+        panel.controller = null;
+        verify(!panel.showPower);
+        tryVerify(() => !findChild(panel, "wirelessPower"));
+        verify(child("bluetoothReading-Observer headphones").visible);
+        verify(!findChild(panel, "bluetoothAdapters"));
+        compare(child("bluetoothStateExplanation").text, "");
+        const action = child("bluetoothFallbackAction");
+        compare(action.text, "Open Bluetooth settings");
+        tryVerify(() => action.activeFocus);
+        fixture.observer = {
+            available: false,
+            power: "unknown",
+            devices: []
+        };
+        verify(action.visible);
+        compare(child("bluetoothStatus").text, "Unknown");
+        compare(visibleTextCount(panel, "Unknown"), 1);
+        mouseClick(action);
+        compare(fixture.handoffs, 1);
+        verify(fixture.cleanHandoff);
+    }
+    function test_saved_blocked_device_has_no_lane_or_nonverb_pill() {
+        backend.snapshot = Object.assign({}, backend.snapshot, {
+            entries: backend.snapshot.entries.map(entry => entry.path === "/device/keyboard" ? Object.assign({}, entry, {
+                    blocked: true
+                }) : entry)
+        });
+        const row = child("wirelessListRow-/device/keyboard");
+        compare(row.statusText, "Blocked · Unblock with bluetoothctl");
+        compare(row.lane, "none");
+        verify(!row.command.visible && !row.menu.visible);
+        verify(!row.statusLabel.truncated);
+        compare(row.nameWidth, row.width);
+        compare(backend.calls.length, 0);
+    }
+    function test_handoff_failure_survives_reopen_under_header_until_the_next_attempt_data() {
+        return [
+            {
+                tag: "start",
+                kind: "start",
+                text: "Could not open Bluetooth settings."
+            },
+            {
+                tag: "exit",
+                kind: "exit",
+                text: "Bluetooth settings exited with an error."
+            }
+        ];
+    }
+    function test_handoff_failure_survives_reopen_under_header_until_the_next_attempt(data) {
+        panel.closed();
+        panel.errorText = "Legacy sentence must not choose the failure copy.";
+        panel.failure = data.kind;
+        panel.reset();
+        const line = child("bluetoothHandoffError");
+        compare(line.text, data.text);
+        compare(line.color, PopupStyle.error);
+        compare(visibleTextCount(panel, data.text), 1);
+        verify(!findChild(panel, "bluetoothError"));
+        const header = child("popupHeader");
+        verify(line.mapToItem(panel, 0, 0).y >= header.mapToItem(panel, 0, header.height).y);
+        verify(line.mapToItem(panel, 0, line.height).y <= child("bluetoothDevicesHeader").mapToItem(panel, 0, 0).y);
+        panel.closed();
+        panel.reset();
+        compare(line.text, data.text);
+        panel.failure = "";
+        verify(!line.visible);
+        const button = createTemporaryObject(buttonComponent, suite, {
+            failure: data.kind
+        });
+        const menu = createTemporaryObject(button.menuComponent, suite);
+        compare(menu.failure, data.kind);
+        button.failure = "";
+        compare(menu.failure, "");
+    }
+    Component {
         id: frameComponent
         PanelPopupFrame {
             width: 360
@@ -498,6 +776,10 @@ TestCase {
         return item;
     }
     function changeAdapter(values) {
+        if (values.powered !== undefined && values.powerState === undefined)
+            values = Object.assign({
+                powerState: values.powered === null ? null : values.powered ? "on" : "off"
+            }, values);
         backend.snapshot = Object.assign({}, backend.snapshot, {
             adapters: backend.snapshot.adapters.map(a => Object.assign({}, a, values))
         });
@@ -570,11 +852,12 @@ TestCase {
                     blocked: true
                 } : {}))
         });
-        compare(child("wirelessMetadata-/device/headphones").text, "Blocked");
+        compare(child("wirelessMetadata-/device/headphones").text, "Blocked · Unblock with bluetoothctl");
         verify(!primary.enabled);
         backend.ready = false;
-        compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
-        verify(!battery.visible);
+        verify(!findChild(panel, "wirelessCard-/device/headphones"));
+        verify(!findChild(panel, "bluetoothBattery-/device/headphones"));
+        verify(child("bluetoothReading-Observer headphones").visible);
     }
     function test_saved_disclosure_inventory_spacing_and_reset() {
         const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
@@ -730,9 +1013,9 @@ TestCase {
         verify(!power.enabled);
         backend.ready = false;
         compare(power.value, null);
-        compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
-        compare(child("bluetoothStatus").text, "Unknown");
-        verify(!child("bluetoothPrimary-/device/headphones").enabled);
+        verify(!findChild(panel, "wirelessCard-/device/headphones"));
+        compare(child("bluetoothStatus").text, "");
+        verify(child("bluetoothReading-Observer headphones").visible);
     }
     function test_two_power_presses_hold_latest_value_and_replay_once() {
         const power = child("wirelessPower");
@@ -767,7 +1050,10 @@ TestCase {
         verify(error.visible);
         compare(error.text, backend.powerError);
         verify(error.y >= child("popupHeader").y + child("popupHeader").height);
-        verify(error.y + error.height <= actions.y);
+        if (actions.visible)
+            verify(error.y + error.height <= actions.y);
+        else
+            compare(error.y + error.height, panel.implicitHeight);
     }
     function test_power_press_during_connect_waits_then_sends_once() {
         mouseClick(child("bluetoothPrimary-/device/keyboard"));
@@ -876,12 +1162,13 @@ TestCase {
         verify(child("detailsAction").visible);
         verify(child("wirelessPower").enabled);
         verify(panel.implicitHeight < height);
+        compare(panel.implicitHeight, child("popupHeader").height);
         compare(backend.calls.length, 0);
         backend.ready = false;
         verify(!actions.confirmedOff);
-        verify(child("wirelessCard-/device/headphones").visible);
-        compare(child("wirelessMetadata-/device/headphones").text, "Unknown");
-        compare(child("bluetoothStatus").text, "Unknown");
+        verify(!findChild(panel, "wirelessCard-/device/headphones"));
+        verify(child("bluetoothReading-Observer headphones").visible);
+        compare(child("bluetoothStatus").text, "");
         backend.ready = true;
         changeAdapter({
             powered: true
@@ -905,7 +1192,7 @@ TestCase {
         verify(cleared);
         compare(backend.prompt, null);
         verify(!backend.discovering);
-        verify(child("bluetoothOverflow").activeFocus);
+        tryVerify(() => child("wirelessPower").activeFocus);
         verify(child("detailsAction").visible);
         verify(!child("bluetoothPair").visible);
     }
@@ -1227,15 +1514,13 @@ TestCase {
     }
     function test_unknown_disables_writes_without_stale_status() {
         backend.ready = false;
-        compare(child("bluetoothStatus").text, "Unknown");
+        compare(child("bluetoothStatus").text, "");
         for (const path of ["/device/headphones", "/device/keyboard"]) {
-            compare(child("wirelessMetadata-" + path).text, "Unknown");
-            verify(!child("bluetoothPrimary-" + path).enabled);
-            verify(!child("bluetoothPrimary-" + path).visible);
-            mouseClick(child("bluetoothPrimary-" + path));
+            verify(!findChild(panel, "wirelessCard-" + path));
         }
+        verify(child("bluetoothReading-Observer headphones").visible);
         verify(!child("wirelessPower").enabled);
-        mouseClick(child("bluetoothPair"));
+        mouseClick(child("bluetoothFallbackAction"));
         verify(actions.showAvailable);
         verify(!child("bluetoothRefresh").enabled);
         compare(backend.calls.length, 0);

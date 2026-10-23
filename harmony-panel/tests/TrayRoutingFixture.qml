@@ -39,7 +39,7 @@ TestCase {
         property var bluetoothState: ({snapshot: null, enabled: null, canToggle: false, actionBusy: false})
         property var networkState: ({snapshot: {available: false}})
         property var batteryState: ({snapshot: {ready: true, present: true, percentage: 0.5, state: "Discharging", onBattery: true}})
-        property var bluetoothActions: ({errorText: ""})
+        property var bluetoothActions: ({errorText: "", failure: ""})
         property var networkActions: ({errorText: ""})
         property var batteryActions: ({errorText: ""})
         property var powerProfiles: ({profiles: [], activeProfile: ""})

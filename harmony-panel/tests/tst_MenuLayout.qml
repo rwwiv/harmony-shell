@@ -161,7 +161,7 @@ Item {
                     tag: "bluetooth",
                     component: bluetooth,
                     props: {},
-                    count: 1
+                    count: 2
                 },
                 {
                     tag: "vpn",
@@ -235,7 +235,7 @@ Item {
                 }
                 mouseMove(row, row.width / 2, row.height / 2);
                 tryCompare(row, "hovered", true);
-                const quiet = command ? row.flat : !row.tonal;
+                const quiet = command ? row.quiet : !row.tonal;
                 const hoverColor = command || quiet ? Shared.PopupStyle.hoverFill : Style.buttonHover;
                 if (command || quiet)
                     tryVerify(() => row.background.color.a > 0, 5000);
@@ -256,7 +256,7 @@ Item {
                 } else if (command && row.horizontalAlignment === Text.AlignHCenter) {
                     fuzzyCompare(row.label.mapToItem(row, row.label.width / 2, 0).x, row.width / 2, 0.5);
                 } else {
-                    compare(row.label.mapToItem(row, 0, 0).x, row instanceof Shared.PopupDisclosure ? 0 : 12);
+                    compare(row.label.mapToItem(row, 0, 0).x, row instanceof Shared.PopupDisclosure || row instanceof Shared.PopupDetailCommand && row.quiet ? 0 : 12);
                 }
                 const last = trailing.active ? trailing : row.label;
                 const rightInset = row.width - last.mapToItem(row, last.width, 0).x;
@@ -290,7 +290,7 @@ Item {
                 mouseMove(fixture, 350, 750);
                 tryCompare(row, "hovered", false);
                 verify(!row.visualFocus);
-                const restingTransparent = row.grouped || row.compact || (command && row.flat) || row instanceof Shared.PopupDisclosure;
+                const restingTransparent = row.grouped || row.compact || (command && row.quiet) || row instanceof Shared.PopupDisclosure;
                 if (restingTransparent)
                     tryCompare(row.background, "color", "#00000000");
                 else
@@ -474,12 +474,16 @@ Item {
                     "component": bluetooth,
                     "props": {
                         "bluetoothState": {
+                            "available": true,
+                            "power": "on",
                             "status": "Connected",
-                            "devices": [],
-                            "adapterRows": Array(20).fill({
-                                label: "Adapter",
-                                value: "Off"
-                            })
+                            "devices": Array.from({
+                                length: 20
+                            }, (_, index) => ({
+                                        name: "Headphones " + index,
+                                        state: "connected",
+                                        status: "Connected"
+                                    }))
                         }
                     }
                 },
@@ -892,7 +896,7 @@ Item {
                 {
                     tag: "bluetooth",
                     component: bluetooth,
-                    error: "bluetoothError",
+                    error: "bluetoothHandoffError",
                     props: {}
                 },
                 {
@@ -908,11 +912,13 @@ Item {
 
         function test_all_popup_errors_wrap_and_reset_does_not_arm_actions(data) {
             const menu = createTemporaryObject(data.component, fixture, data.props);
-            const message = "<b>Error</b>: " + "unbroken".repeat(60);
+            const message = data.tag === "bluetooth" ? "Bluetooth settings exited with an error." : "<b>Error</b>: " + "unbroken".repeat(60);
             if (data.tag === "audio")
                 menu.mixerError = message;
             else
                 menu.errorText = message;
+            if (data.tag === "bluetooth")
+                menu.failure = "exit";
             menu.width = 220;
             menu.font.family = "DejaVu Sans";
             menu.reset();
@@ -1000,23 +1006,23 @@ Item {
             const menu = createTemporaryObject(bluetooth, fixture, {
                 bluetoothState: Bluetooth.view(native)
             });
-            const adapters = findChild(menu, "bluetoothAdapters");
-            const devices = findChild(menu, "bluetoothDevices");
+            const devices = findChild(menu, "bluetoothReadings");
             verify(devices.visible);
             verify(waitForRendering(menu));
-            const label = findChild(adapters, "propertyLabel");
-            compare(label.textFormat, Text.PlainText);
-            verify(label.lineCount > 1);
-            const value = findChild(adapters, "propertyValue");
-            compare(value.horizontalAlignment, Text.AlignRight);
-            compare(value.mapToItem(adapters, value.width, 0).x, adapters.width);
+            verify(!findChild(menu, "bluetoothAdapters"), "Flag 0 has no adapter details");
+            const reading = findChild(menu, "bluetoothReading-Headphones");
+            verify(reading instanceof Shared.PopupListRow);
+            compare(reading.text, "Headphones");
+            compare(reading.statusText, "Connected · 80%");
+            compare(reading.lane, "none");
+            compare(reading.nameLabel.textFormat, Text.PlainText);
+            compare(reading.nameLabel.mapToItem(devices, reading.nameLabel.width, 0).x, devices.width);
             native.adapters[0].state = "off";
             menu.bluetoothState = Bluetooth.view(native);
             verify(waitForRendering(menu));
             verify(!devices.visible);
-            compare(devices.rows.length, 0);
-            verify(!adapters.visible, "Confirmed Off must hide adapter details as well as device rows");
-            compare(adapters.rows[0].value, "Off");
+            verify(!findChild(menu, "bluetoothReading-Headphones"));
+            verify(findChild(menu, "bluetoothFallbackAction").visible, "Flag 0 keeps settings available when Off");
             const header = findChild(menu, "popupHeader");
             const overflow = findChild(menu, "bluetoothOverflow");
             verify(overflow.visible);
@@ -1029,11 +1035,10 @@ Item {
             menu.bluetoothState = Bluetooth.view(native);
             verify(waitForRendering(menu));
             verify(devices.visible);
-            compare(devices.rows[0].label, "Headphones");
+            compare(findChild(menu, "bluetoothReading-Headphones").text, "Headphones");
             menu.bluetoothState = Bluetooth.view(null);
-            tryCompare(adapters, "visible", false);
-            compare(adapters.rows.length, 0);
-            compare(devices.rows.length, 0);
+            tryCompare(devices, "visible", false);
+            verify(!findChild(menu, "bluetoothReading-Headphones"));
         }
 
         Component {

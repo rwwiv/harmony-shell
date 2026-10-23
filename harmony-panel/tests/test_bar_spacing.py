@@ -56,7 +56,7 @@ Scope {
         property var notificationList: ({toggle: (screen, keyboard) => notificationCalls = notificationCalls.concat([{screen: screen.name, keyboard: keyboard, popupVisible: root.coordinator.visible}])})
         property var networkState: ({snapshot: {available: true, connected: true, kind: "ethernet", signal: 100}})
         property var batteryState: ({snapshot: {ready: true, present: true, percentage: 1, state: "FullyCharged", onBattery: false, holdSnapshot: {known: true, holding: true}}})
-        property var bluetoothActions: ({errorText: ""})
+        property var bluetoothActions: ({errorText: "", failure: ""})
         property var networkActions: ({errorText: ""})
         property var batteryActions: ({errorText: ""})
         property var powerProfiles: ({profiles: [], activeProfile: ""})

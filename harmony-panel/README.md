@@ -1459,9 +1459,20 @@ Pair device attaches to the devices heading;
 Refresh/Stop searching stays local to discovery. Bluetooth settings is quiet
 terminal navigation, superseding the right-aligned Pair/Advanced stack. Confirmed
 Off retains only header/power/settings; Unknown is distinct. On restores rows
-without scanning. Labels have no trailing ellipses. Pair device opens discovery
+without scanning. The header and connected readings use the controller while
+current, then the independent Bluetooth observer. Controller rows never remain
+visible after that source is lost. A starting controller shows a "?" switch and
+keeps Pair device navigation available when the observer has a current adapter.
+An absent daemon reads Not running; a current empty adapter inventory says
+No Bluetooth adapter once, with no switch. Software and hardware blocks show
+Blocked with an unavailable Off switch and their distinct recovery command or
+line. Native controls disabled by configuration keep observer readings and
+Open Bluetooth settings, without an unavailable explanation.
+Labels have no trailing ellipses. Pair device opens discovery
 with local pairing prompts; Bluetooth settings stays visible and hands off to the
 existing external controls after ownership cleanup.
+Settings launch failures appear under the header on the next opening, chosen
+from CommandRunner's typed start/exit failure and cleared by the next attempt.
 Tailscale uses the shared header with status/dot and the client switch on the ink
 edge. Account is a filled selector in the main body; Exit node is a labelled
 filled field beside its routing toggle. Connection details holds individually
@@ -1603,8 +1614,10 @@ The shared controller's `unavailable` flag becomes true when a helper exits
 without a ready reading in that start, holds across the unchanged five-second
 retries, and clears only on a ready reading. An exit after a ready reading is
 Unknown instead; the first failed restart then becomes unavailable. The later
-Bluetooth and Network presentation passes consume this flag; the current
-failure sentence remains unchanged.
+Network presentation pass still has to consume this flag. Bluetooth shows
+observer readings, Bluetooth controls unavailable and Open Bluetooth settings
+steadily across retries; its switch and controller rows hide. The underlying
+shared controller failure sentence remains unchanged until Network's pass.
 
 Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
 discovery, pairing, Trust/Remove trust, and confirmed Forget actions. PIN entry,
