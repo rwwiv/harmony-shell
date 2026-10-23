@@ -33,6 +33,7 @@ Item {
         property bool discovering: false
         property bool scanPending: false
         property string errorText: ""
+        property string errorCode: ""
         property var powerIntent: null
         property string powerTarget: ""
         property string powerOwner: ""
@@ -110,6 +111,8 @@ Item {
         function request(action, target, value, owner) {
             if (owner !== lease || busy || pending || !ready)
                 return;
+            errorText = "";
+            errorCode = "";
             pending = action !== "scan";
             scanPending = action === "scan";
             busy = action !== "scan";

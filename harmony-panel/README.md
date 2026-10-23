@@ -1455,8 +1455,15 @@ Regrouping after Connect/Disconnect guards the second pointer click for the
 platform double-click interval. Pair device is Quiet beside the Heading-style
 Devices label; Saved devices is one Heading-style disclosure. A current, empty
 adapter shows No paired devices, without a count or Saved section.
-Pair device attaches to the devices heading;
-Refresh/Stop searching stays local to discovery. Bluetooth settings is quiet
+Pair device opens a navigator sub-view with Back and Bluetooth settings, without
+a power switch. Nearby devices heads one capped 352px region. Refresh reserves
+Searching… and refuses presses while discovery runs; leaving ends Harmony's
+search. Named rows sort case-insensitively before unnamed rows, with addresses
+breaking ties. The list is one Tab stop; arrows move between rows without wrap,
+and Enter or Space runs its lone Pair command. Arrivals and reorders wait while
+the pointer is in the rows plus 16px or a prompt is open. A confirmed pair and
+connect returns to Devices; a partial success holds its row until Back.
+Bluetooth settings is quiet
 terminal navigation, superseding the right-aligned Pair/Advanced stack. Confirmed
 Off retains only header/power/settings; Unknown is distinct. On restores rows
 without scanning. The header and connected readings use the controller while

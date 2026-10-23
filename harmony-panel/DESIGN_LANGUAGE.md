@@ -481,7 +481,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
   queues: that write restarts nothing.
 
-**Reads hold no write slot** `partial: C4.2l`
+**Reads hold no write slot** `native`
 
 - *Rule:* when a request only refreshes what a service reports (a Wi-Fi scan,
   Bluetooth discovery), it is a read. Commands and settings never wait for it,
@@ -498,7 +498,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Bluetooth's Pair ends discovery before it starts: the write
   still does not wait, it ends the read.
 
-**A navigation read waits for its chance** `partial: C4.2l`
+**A navigation read waits for its chance** `native`
 
 - *Rule:* when a navigation would start a read while a write is running or the
   read's controller is not current, the read starts on the first frame it can,
@@ -771,7 +771,7 @@ invent guarantees the API does not give.
 - *Counterexample:* " · Offline" on every Calendar day heading restates the
   header's status, so it goes.
 
-### 8. Feedback never moves the next target `partial: C4.2l, C4.17b`
+### 8. Feedback never moves the next target `partial: C4.17b`
 
 - *Rule:*
   - A control reserves its widest state label.
@@ -1265,7 +1265,7 @@ invent guarantees the API does not give.
   never replays an existing card's entrance. Only new cards slide; a burst joins
   one running entrance rather than restarting it.
 
-### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.2l, C4.16a, C4.17b`
+### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.16a, C4.17b`
 
 - *Rule:* when you open space at a spot (a disclosure, results growing under a
   query you typed), height and revealed opacity animate together on
@@ -1924,7 +1924,7 @@ stays, inert, with "Blocked · Unblock with bluetoothctl". Confirmed Off keeps
 only the header, the switch and ⋮; On restores the inventory without scanning.
 It opens from its own bar module, and Bluetooth settings is a handoff.
 
-**Bluetooth's Pair device** `pending: C4.2l, C4.2m`. A sub-view, [Back] Pair
+**Bluetooth's Pair device** `partial: C4.2m`. A sub-view, [Back] Pair
 device … [⋮], entered with depth travel. "Nearby devices" heads the list with
 Refresh, which reads "Searching…" and refuses presses while BlueZ discovers;
 leaving the view ends Harmony's search, and a search otherwise ends by itself.

@@ -84,6 +84,8 @@ target with `actions: [{text, action, enabled?, description?, objectName?}]`,
 surface in their host input mask and retain their own cancellation/lease cleanup.
 Escape restores trigger focus without dispatching an action.
 
+`PopupHeader.backControl` exposes the navigator's Back control for caller-owned
+focus restoration; it is null outside a navigator header.
 Headers add no horizontal padding inside the panel's content inset. Fixed-family
 icon ink starts at the body's leading edge, with the optical gap measured from
 ink to title, not from the transparent artwork canvas. Header trailing controls

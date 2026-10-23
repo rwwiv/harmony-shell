@@ -9,6 +9,7 @@ Controls.Control {
     id: root
     property bool animationsEnabled: true
     readonly property string contentTransitionKey: wireless.showAvailable ? "discovery" : wireless.showSaved ? "saved" : "overview"
+    property string contentTransitionDirection: "replace"
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     readonly property alias actions: wireless
@@ -29,7 +30,7 @@ Controls.Control {
     readonly property bool serviceAbsent: !!controller && controller.service === "absent"
     readonly property var headerState: serviceAbsent ? BluetoothView.controllerView(null, "") : controllerCurrent ? BluetoothView.controllerView(controller.snapshot, wireless.adapterPath) : bluetoothState
     readonly property bool controllerBody: controllerCurrent && !!wireless.adapter && !wireless.confirmedOff
-    readonly property bool showPower: !!controller && !controlsUnavailable && !(controllerCurrent && wireless.adapters.length === 0)
+    readonly property bool showPower: !wireless.showAvailable && !!controller && !controlsUnavailable && !(controllerCurrent && wireless.adapters.length === 0)
     readonly property string bodyCommand: serviceAbsent ? "" : wireless.powerBlocked && wireless.adapter.blocked === "soft" ? "Unblock in Bluetooth settings" : !controller || controlsUnavailable ? "Open Bluetooth settings" : ""
     readonly property string headerStatus: serviceAbsent ? "Not running" : controllerCurrent && !wireless.adapters.length ? "" : wireless.powerBlocked || headerState.power === "blocked" ? "Blocked" : controllerCurrent && wireless.powerChanging ? wireless.powerStatus : !headerState.available || controllerCurrent && wireless.observedPower === null ? "Unknown" : ""
     onControllerBodyChanged: if (!controllerBody && presentationActive)
@@ -80,6 +81,10 @@ Controls.Control {
     function focusBodyFallback() {
         if (!presentationActive || controllerBody)
             return;
+        if (wireless.showAvailable) {
+            wireless.focusBack(Qt.OtherFocusReason);
+            return;
+        }
         if (bodyAction.visible)
             bodyAction.forceActiveFocus(Qt.OtherFocusReason);
         else if (fallbackAction.visible && bodyCommand)
@@ -104,8 +109,17 @@ Controls.Control {
             id: header
             objectName: "popupHeader"
             width: parent.width
-            title: "Bluetooth"
-            subtitle: root.headerStatus
+            title: wireless.showAvailable ? "Pair device" : "Bluetooth"
+            subtitle: wireless.showAvailable ? "" : root.headerStatus
+            navigation: wireless.showAvailable ? "back" : ""
+            backName: "Back to Bluetooth"
+            onBackRequested: wireless.leaveDiscovery(backControl && backControl.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
+            Binding {
+                target: header.backControl
+                property: "objectName"
+                value: "wirelessDiscoveryBack"
+                when: header.backControl !== null
+            }
             trailingComponent: Component {
                 Row {
                     property alias overflow: menuOverflow
@@ -119,7 +133,7 @@ Controls.Control {
                         id: menuOverflow
                         anchors.verticalCenter: parent.verticalCenter
                         objectName: "bluetoothOverflow"
-                        description: qsTr("Bluetooth settings")
+                        description: wireless.showAvailable ? "Bluetooth settings. Devices in bluetui. Lifts a software block first." : qsTr("Bluetooth settings")
                         popupHost: root.popupHost
                         animationsEnabled: root.animationsEnabled
                         cornerScale: root.cornerScale
@@ -127,7 +141,7 @@ Controls.Control {
                             {
                                 text: "Bluetooth settings",
                                 objectName: "detailsAction",
-                                description: "Open external Bluetooth controls",
+                                description: "Devices in bluetui. Lifts a software block first.",
                                 action: function () {
                                     root.advanced();
                                 }
@@ -175,10 +189,23 @@ Controls.Control {
             detailCornerScale: root.cornerScale
             cornerRadius: Style.popupInnerRadius * root.cornerScale
             onViewChanged: {
+                if (!root)
+                    return;
                 root.detailsExpanded = false;
                 if (!root.controllerBody && root.presentationActive)
-                    Qt.callLater(root.focusBodyFallback);
+                    Qt.callLater(() => {
+                        if (root)
+                            root.focusBodyFallback();
+                    });
                 root.viewChanged();
+            }
+            onBackFocusRequested: reason => {
+                if (header.backControl)
+                    header.backControl.forceActiveFocus(reason);
+            }
+            onNavigationStarting: direction => {
+                if (root)
+                    root.contentTransitionDirection = direction;
             }
         }
         PopupDetailCommand {
@@ -220,6 +247,8 @@ Controls.Control {
                     if (root.bodyCommand)
                         root.advanced();
                     else
+                        wireless.discoveryFocusReason = fallbackAction.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
+                    if (!root.bodyCommand)
                         wireless.showAvailable = true;
                 }
             }

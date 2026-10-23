@@ -1110,7 +1110,7 @@ TestCase {
         backend.ack();
         verify(panel.handleEscape());
         verify(actions.overview);
-        verify(child("bluetoothPair").visualFocus);
+        tryVerify(() => child("bluetoothPair").visualFocus);
     }
     function test_discovery_reentry_never_sends_stop_and_reads_adapter_search() {
         backend.discovering = true;
@@ -1118,11 +1118,13 @@ TestCase {
         compare(backend.calls.length, 1);
         compare(backend.calls[0].action, "scan");
         compare(backend.busy, false);
-        compare(child("wirelessSection-Available").text, "Available");
+        compare(child("wirelessSection-Available").text, "Nearby devices");
         changeAdapter({
             scanning: true
         });
-        compare(child("wirelessSection-Available").text, "Searching for devices…");
+        compare(child("wirelessSection-Available").text, "Nearby devices");
+        wait(Style.pendingDelay + 20);
+        compare(child("bluetoothRefresh").label.text, "Searching…");
         mouseClick(child("wirelessDiscoveryBack"));
         backend.discovering = true;
         mouseClick(child("bluetoothPair"));
@@ -1214,7 +1216,7 @@ TestCase {
         });
         wait(1);
         compare(child("wirelessPassword", child("wirelessCard-/device/nearby")), field);
-        compare(child("wirelessPassword", child("wirelessCard-/device/another")).text, "");
+        verify(!findChild(panel, "wirelessCard-/device/another"), "Arrivals wait while a prompt is open");
         compare(field.text, "1234");
         backend.prompt = backend.promptFor("RequestPinCode", "replacement");
         compare(field.text, "");
@@ -1786,6 +1788,7 @@ TestCase {
     function test_discovery_refresh_attaches_to_list_and_back_restores_pair() {
         mouseClick(child("bluetoothPair"));
         backend.ack();
+        wait(actions.platformHints.mouseDoubleClickInterval + 20);
         const refresh = child("bluetoothRefresh");
         const row = child("wirelessCard-/device/nearby");
         verify(refresh.mapToItem(panel, 0, refresh.height).y <= row.mapToItem(panel, 0, 0).y);
@@ -1853,7 +1856,7 @@ TestCase {
         compare(backend.calls.length, 1);
         compare(backend.calls[0].action, "scan");
         compare(backend.calls[0].target, "/adapter/one");
-        verify(child("wirelessDiscoveryBack").visualFocus);
+        tryVerify(() => child("wirelessCard-/device/nearby").visualFocus);
     }
     function test_controller_null_advanced_fallback() {
         panel.controller = null;

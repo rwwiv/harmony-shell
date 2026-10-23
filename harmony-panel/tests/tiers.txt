@@ -329,7 +329,21 @@ harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
     BatteryMenu::test_frame_surface_and_scroll_close_integration    # 242 ms
     BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
 harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
+harmony-panel/tests/tst_BluetoothDiscovery.qml
+    BluetoothDiscovery::test_forced_return_focus
+    BluetoothDiscovery::test_inventory_cap
+    BluetoothDiscovery::test_navigation_wait_shows_write_reason_after_delay_and_blocks_rows
+    BluetoothDiscovery::test_pair_return_guards_the_second_pointer_click_on_real_main_view_inventory
+    BluetoothDiscovery::test_real_frame_depth_direction
+    BluetoothDiscovery::test_refresh_rejects_pre_ack_repeats_and_entry_double_click
+    BluetoothDiscovery::test_search_reads_discovering_refuses_refresh_and_has_no_stop_verb
+harmony-panel/tests/tst_BluetoothNearbyRows.qml
+    BluetoothNearbyRows::test_blocked_device_keeps_full_line_and_focus_but_no_action
 harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_discovery_refresh_attaches_to_list_and_back_restores_pair
+    BluetoothPanel::test_forget_confirmation_clears_menu_rect_and_keeps_focus_group
+    BluetoothPanel::test_forget_motion_keeps_confirmation_target_and_cancel_immediate
+    BluetoothPanel::test_header_ink_edge_and_inventory_center_lane
     BluetoothPanel::test_terminal_source_loss_leaves_no_task_rows_and_uses_main_recovery_focus
     BluetoothPanel::test_absent_daemon_and_missing_adapter_are_known_distinct_states
     BluetoothPanel::test_blocked_adapter_has_one_reason_and_focuses_only_its_recovery

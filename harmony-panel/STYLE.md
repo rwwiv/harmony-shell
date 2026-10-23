@@ -278,8 +278,12 @@ with 4px between them. Devices uses the Heading style with Quiet Pair device.
 An empty current adapter shows No paired devices without a count or Saved section.
 Do not repeat Saved under each name. Battery, blocked, pending, and unknown
 status remains visible when relevant. Unsaved discovery entries retain inline
-Pair. Pair device attaches to the devices heading; Refresh/Stop searching stays
-local to discovery. Bluetooth settings uses shared quiet terminal navigation.
+Pair. Pair device attaches to the devices heading and opens a navigator header
+with Back and settings, no power switch. Nearby devices and a Quiet Refresh sit
+above the 352px region. Searching… reserves its width and refuses another read;
+no Stop command is drawn. Rows abut, use one roving list stop and a lone Pair
+lane, and keep arrivals and reorders frozen under the pointer or an open prompt.
+Bluetooth settings uses shared quiet terminal navigation.
 This supersedes the right-aligned Pair/Advanced footer stack.
 Pair device opens discovery rather than scanning on overview open;
 pairing prompts and confirmations remain attached to their device. Secondary device

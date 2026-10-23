@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import "PanelStyle.js" as Style
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Templates as Templates
 
 Controls.Control {
     id: root
@@ -35,6 +36,7 @@ Controls.Control {
     readonly property real trailingInkInset: lastInkItem && lastInkItem.inkInsetEnd !== undefined ? lastInkItem.inkInsetEnd : 0
     readonly property real trailingSpace: cluster.width > 0 ? Math.max(0, cluster.width - trailingInkInset) + Style.compactSpacing : 0
     readonly property var loadedIcon: iconLoader.item
+    readonly property Templates.Control backControl: navigationLoader.item ? (navigationLoader.item as Item).children[0] as Templates.Control : null
     property real iconSlotSize: iconSize + 2 * Style.smallSpacing
     property real iconSlotHeight: iconSlotSize
     property real iconSize: 40
