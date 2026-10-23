@@ -195,6 +195,7 @@ class PrivateAgentTests(unittest.TestCase):
             controller.pairing_bus = helper
             controller.agent_path = wireless.AGENT_PATH + "/test_generation"
             controller.registered = True
+            controller.phase = "pairing"
             controller.active = {
                 "action": "pair",
                 "target": "/device",

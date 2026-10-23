@@ -351,6 +351,8 @@ class Controller:
         self.error = ""
         self.code = ""
         self.passphrase_sent = False
+        self.phase = ""
+        self.code_sent = False
         self.read_error = ""
         self.read_code = ""
         self.active = None
@@ -381,7 +383,7 @@ class Controller:
                     "code": self.code or self.read_code,
                     **(
                         {"passphraseSent": self.passphrase_sent}
-                        if self.kind == "wifi" else {}
+                        if self.kind == "wifi" else {"phase": self.phase, "codeSent": self.code_sent}
                     ),
                     "busy": self.active is not None,
                     "requestId": self.request_id,
@@ -637,6 +639,7 @@ class Controller:
                     or op["action"] not in expected
                     or op.get("cancelled")
                     or op.get("ownerLost")
+                    or (self.kind == "bluetooth" and self.phase != "pairing")
                     or not values
                 ):
                     raise PermissionError("Unrelated agent request")
@@ -740,6 +743,8 @@ class Controller:
                 self.invocation.return_value(result)
                 if kind == "RequestPassphrase":
                     self.passphrase_sent = True
+                elif kind in ("RequestPinCode", "RequestPasskey"):
+                    self.code_sent = True
                 self.invocation, self.prompt = None, None
                 self.error = ""
             except Exception as error:  # noqa: BLE001 - never let credential payloads reach a traceback
@@ -819,6 +824,8 @@ class Controller:
         self.request_id = value["requestId"]
         self.code = ""
         self.passphrase_sent = False
+        self.code_sent = False
+        self.phase = "pairing" if self.kind == "bluetooth" and value["action"] == "pair" else ""
         if not self.ready or self.retired:
             self.code = "Unknown"
             self.error = "Wireless state changed; wait for a confirmed reading before retrying."
@@ -1049,11 +1056,11 @@ class Controller:
         self.verify_manual_station(op)
         op.update(networkTarget=target, security=security)
 
-    def run_action(self, op):
+    def run_action(self, op, phase_action=None):
         self.refresh()
         if op.get("cancelled") or op.get("ownerLost") or self.retired:
             return
-        target, action = op["target"], op["action"]
+        target, action = op["target"], phase_action or op["action"]
         adapters = {item["path"]: item for item in self.snapshot["adapters"]}
         entries = {item["path"]: item for item in self.snapshot["entries"]}
         item = entries.get(target)
@@ -1151,8 +1158,6 @@ class Controller:
                     raise ValueError("Connection changed")
                 method, timeout = "Disconnect", 15000
             elif action == "pair" and self.kind == "bluetooth":
-                if item["saved"]:
-                    raise ValueError("Already paired")
                 self.stop_discovery()
                 self.register_agent()
                 method, timeout = "Pair", OP_MS
@@ -1201,9 +1206,12 @@ class Controller:
                 self.cancellable,
             )
         except Exception as error:
-            if (self.kind == "bluetooth" and action == "scan"
-                    and error_code(error, self.kind) == "InProgress"):
-                # Observe the running search below, rather than report failure.
+            if (self.kind == "bluetooth" and (
+                (action == "scan" and error_code(error, self.kind) == "InProgress")
+                or (action == "pair" and error_code(error, self.kind) == "AlreadyExists")
+                or (action == "connect" and error_code(error, self.kind) == "AlreadyConnected")
+            )):
+                # Observe the daemon's idempotent success below.
                 pass
             elif (wifi_disconnect and isinstance(error, GLib.Error)
                     and Gio.DBusError.get_remote_error(error) == IWD + ".NotConnected"):
@@ -1232,7 +1240,13 @@ class Controller:
         while True:
             self.refresh()
             self.publish()
-            if self.confirmed(op):
+            confirmed_op = dict(op, action=action) if phase_action else op
+            if self.confirmed(confirmed_op):
+                if action == "pair" and not op.get("cancelled") and not op.get("ownerLost"):
+                    self.phase = "connecting"
+                    self.reject_prompt()
+                    self.publish()
+                    self.run_action(op, "connect")
                 return
             if op.get("cancelled"):
                 return

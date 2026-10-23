@@ -195,6 +195,91 @@ class BluetoothRfkillTests(unittest.TestCase):
 
 
 class WirelessTests(unittest.TestCase):
+    def test_cancel_during_post_pair_connect_readback_uses_live_request(self):
+        def incomplete(path, interface, method, args):
+            if method == "Connect":
+                self.bus.objects[self.device][wireless.DEVICE]["Connected"] = False
+        self.bus.hook = incomplete
+        op = self.operation()
+        original_refresh = self.controller.refresh
+        def refresh():
+            original_refresh()
+            if self.controller.phase == "connecting" and any(call[3] == "Connect" for call in self.bus.calls):
+                self.controller.cancel("screen:1")
+                self.controller.snapshot["entries"][0]["connected"] = False
+        with patch.object(self.controller, "refresh", side_effect=refresh):
+            self.controller.run_action(op)
+        self.controller.unregister_agent()
+        self.assertTrue(op["cancelled"])
+        self.assertEqual(self.controller.code, "Cancelled")
+        self.assertTrue(self.controller.ready)
+
+    def test_pair_then_connect_publishes_phases_and_idempotent_success(self):
+        for pair_exists, connected in ((False, False), (True, False), (False, True)):
+            with self.subTest(pair_exists=pair_exists, connected=connected):
+                self.setUp()
+                def complete(path, interface, method, args):
+                    if method == "Pair" and pair_exists:
+                        self.bus.objects[self.device][wireless.DEVICE]["Paired"] = True
+                        raise wireless.Gio.DBusError.new_for_dbus_error(
+                            wireless.BLUEZ + ".Error.AlreadyExists", "private")
+                    if method == "Connect" and connected:
+                        self.bus.objects[self.device][wireless.DEVICE]["Connected"] = True
+                        raise wireless.Gio.DBusError.new_for_dbus_error(
+                            wireless.BLUEZ + ".Error.AlreadyConnected", "private")
+                self.bus.hook = complete
+                self.operation()
+                self.assertEqual(work_until_settled(self.controller), "")
+                self.assertEqual([call[3] for call in self.bus.calls if call[3] in ("Pair", "Connect")],
+                                 ["Pair", "Connect"])
+                phases = [event["phase"] for event in self.events]
+                self.assertLess(phases.index("pairing"), phases.index("connecting"))
+                self.assertEqual(self.events[-1]["phase"], "connecting")
+                self.assertEqual(self.events[-1]["code"], "")
+                self.assertTrue(self.events[-1]["snapshot"]["entries"][0]["connected"])
+                self.assertFalse(any(call[3] == "Set" for call in self.bus.calls))
+
+    def test_pair_partial_connect_failure_keeps_connecting_phase_and_rejects_prompts(self):
+        rejected = []
+        def fail(path, interface, method, args):
+            if method == "Connect":
+                rejected.append(self.agent("RequestPinCode").error)
+                raise wireless.Gio.DBusError.new_for_dbus_error(
+                    wireless.BLUEZ + ".Error.NotReady", "private")
+        self.bus.hook = fail
+        self.operation()
+        diagnostics = work_until_settled(self.controller)
+        self.assertEqual(len(rejected), 1)
+        self.assertTrue(rejected[0])
+        self.assertEqual(self.events[-1]["phase"], "connecting")
+        self.assertEqual(self.events[-1]["code"], "NotReady")
+        self.assertTrue(self.events[-1]["snapshot"]["entries"][0]["saved"])
+        self.assertFalse(self.events[-1]["snapshot"]["entries"][0]["connected"])
+        self.assertNotIn("private", diagnostics)
+
+    def test_pair_code_sent_tracks_only_accepted_pin_or_passkey_in_this_attempt(self):
+        for method, value, expected in (("RequestPinCode", "fixture-pin", True),
+                                         ("RequestPasskey", "123456", True),
+                                         ("RequestConfirmation", True, False)):
+            with self.subTest(method=method):
+                self.setUp()
+                self.operation()
+                self.controller.registered = True
+                invocation = self.agent(method)
+                prompt = self.controller.prompt
+                self.assertFalse(self.events[-1]["codeSent"])
+                self.controller.response(dict(lease="wrong", requestId=1, promptId=prompt["id"], value=value))
+                self.assertFalse(self.controller.code_sent)
+                self.controller.response(dict(lease="screen:1", requestId=1, promptId=prompt["id"], value=value))
+                self.assertTrue(invocation.done.is_set())
+                self.assertEqual(self.events[-1]["codeSent"], expected)
+                self.controller.active = None
+                self.controller.tasks.get_nowait()
+                self.controller.submit(dict(action="pair", target=self.device, value=None,
+                                            requestId=2, lease="screen:1"))
+                self.assertFalse(self.events[-1]["codeSent"])
+                self.assertEqual(self.events[-1]["phase"], "pairing")
+
     def test_bluetooth_discovery_in_progress_observes_running_search_as_success(self):
         def discovery(path, interface, method, args):
             if method == "StartDiscovery":
@@ -624,6 +709,7 @@ class WirelessTests(unittest.TestCase):
             lambda value: self.events.append(copy.deepcopy(value)),
         )
         self.controller.refresh()
+        self.controller.phase = "pairing"
         self.controller.agent_path = wireless.AGENT_PATH
 
     def operation(self, action="pair", target=None):
