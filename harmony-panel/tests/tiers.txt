@@ -290,6 +290,8 @@ harmony-panel/tests/test_vpn_controller.py    # whole file; slowest test_real_pr
 harmony-panel/tests/test_vpn_monitor.py    # 0.6 s, 16 tests
 harmony-panel/tests/test_vpn_state_process.py    # whole file; 5.5 s, 2 tests; renamed from VpnStateProcessTests.py, which no runner ran
 harmony-panel/tests/test_wireless_control.py
+    test_wireless_control.WirelessTests.test_ambiguous_discovery_start_keeps_cleanup_reference_without_invalidating_reader
+    test_wireless_control.WirelessTests.test_bluetooth_discovery_in_progress_observes_running_search_as_success
     test_wireless_control.WirelessTests.test_bluetooth_owner_lookup_failure_is_not_absence
     test_wireless_control.WirelessTests.test_read_failure_retains_confirmed_snapshot    # 1001 ms
     test_wireless_control.WirelessTests.test_failed_background_read_does_not_replace_action_outcome    # 1001 ms
@@ -327,6 +329,8 @@ harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
     BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
 harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
 harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_discovery_reentry_never_sends_stop_and_reads_adapter_search
+    BluetoothPanel::test_navigation_search_waits_once_for_readiness_or_write_and_not_after_back
     BluetoothPanel::test_battery_beside_identity_zero_and_exceptional_status    # 225 ms
     BluetoothPanel::test_confirmation_accept_and_cancel    # 234 ms
     BluetoothPanel::test_failure_line_keeps_identity_and_pill_geometry    # 325 ms

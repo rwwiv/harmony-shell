@@ -826,6 +826,45 @@ TestCase {
         verify(actions.overview);
         verify(child("bluetoothPair").visualFocus);
     }
+    function test_discovery_reentry_never_sends_stop_and_reads_adapter_search() {
+        backend.discovering = true;
+        mouseClick(child("bluetoothPair"));
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "scan");
+        compare(backend.busy, false);
+        compare(child("wirelessSection-Available").text, "Available");
+        changeAdapter({
+            scanning: true
+        });
+        compare(child("wirelessSection-Available").text, "Searching for devices…");
+        mouseClick(child("wirelessDiscoveryBack"));
+        backend.discovering = true;
+        mouseClick(child("bluetoothPair"));
+        compare(backend.calls.length, 2);
+        verify(backend.calls.every(call => call.action === "scan"));
+    }
+    function test_navigation_search_waits_once_for_readiness_or_write_and_not_after_back() {
+        for (const source of ["ready", "busy"]) {
+            backend.calls = [];
+            backend[source] = source === "busy";
+            child("bluetoothPair").clicked();
+            compare(backend.calls.length, 0);
+            backend[source] = source === "ready";
+            tryVerify(() => backend.calls.length === 1);
+            compare(backend.calls[0].action, "scan");
+            backend.ack();
+            wait(0);
+            compare(backend.calls.length, 1);
+            actions.leaveDiscovery();
+            backend.calls = [];
+            backend[source] = source === "busy";
+            child("bluetoothPair").clicked();
+            actions.leaveDiscovery();
+            backend[source] = source === "ready";
+            wait(0);
+            compare(backend.calls.length, 0);
+        }
+    }
     function test_confirmed_off_is_compact_unknown_is_not_off() {
         const height = panel.implicitHeight;
         changeAdapter({

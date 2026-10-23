@@ -85,7 +85,7 @@ Scope {
             return;
         requestAction = action;
         requestOwner = owner;
-        const reading = kind === "wifi" && action === "scan";
+        const reading = action === "scan";
         pending = !reading;
         busy = !reading;
         errorText = "";

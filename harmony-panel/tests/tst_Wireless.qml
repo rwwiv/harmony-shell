@@ -196,7 +196,7 @@ TestCase {
         controller.discovering = data.kind === "bluetooth";
         controller.snapshot = Object.assign({}, controller.snapshot, {
             adapters: controller.snapshot.adapters.map(item => Object.assign({}, item, {
-                    scanning: data.kind === "wifi"
+                    scanning: true
                 }))
         });
         compare(findChild(controls, "wirelessSection-Available").text, data.kind === "bluetooth" ? "Searching for devices…" : "Scanning…");

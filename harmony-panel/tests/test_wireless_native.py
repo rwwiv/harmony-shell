@@ -8,6 +8,38 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_bluetooth_scan_does_not_hold_pair_before_start_acknowledgement(self):
+        self.run_fixture(
+            '''import json,sys
+def emit(request_id=0):
+    print(json.dumps(dict(snapshot=dict(adapters=[],entries=[]),ready=True,error='',busy=False,requestId=request_id)),flush=True)
+emit()
+scan = json.loads(sys.stdin.readline())
+pair = json.loads(sys.stdin.readline())
+assert scan['action'] == 'scan' and pair['action'] == 'pair'
+assert pair['requestId'] == scan['requestId'] + 1
+emit(scan['requestId'])
+emit(pair['requestId'])
+for line in sys.stdin: assert json.loads(line)['action'] == 'cancel'
+''',
+            '''
+property int step: 0
+Panel.WirelessController { id: controller; kind: "bluetooth" }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        const owner = controller.acquire();
+        controller.request("scan", "/adapter", null, owner);
+        if (controller.busy || controller.pending) throw new Error("Discovery holds frontend write slot");
+        controller.request("pair", "/device", null, owner);
+        if (controller.requestId !== 2 || !controller.busy) throw new Error("Pair waited for discovery");
+        step = 1;
+    } else if (step === 1 && !controller.busy) {
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_wifi_guarded_disconnect_and_known_forget_preserve_wire_targets(self):
         self.run_fixture(
             '''import json,sys

@@ -33,6 +33,12 @@ Column {
     property var confirmation: null
     property Item confirmationAnchor: null
     property bool showAvailable: false
+    property bool navigationScanRequested: false
+    onShowAvailableChanged: {
+        navigationScanRequested = bluetooth && showAvailable;
+        if (navigationScanRequested)
+            flushDiscovery();
+    }
     property bool showSaved: false
     property bool cancelRequested: false
     property string operationTarget: ""
@@ -104,6 +110,8 @@ Column {
     readonly property bool inventoryEmpty: !!controller && controller.ready && !!adapter && powered && !overview && displayedEntries.length === 0 && !controller.discovering && !adapter.scanning && !(operationAction === "scan" && (controller.busy || controller.pending))
     readonly property bool connectionActionable: !queuedConnect && (actionable || scanPending)
     onActionableChanged: {
+        if (actionable && navigationScanRequested)
+            Qt.callLater(flushDiscovery);
         if (actionable && queuedConnect)
             Qt.callLater(flushConnection);
         if (actionable && cancelRequested)
@@ -347,6 +355,12 @@ Column {
         controller.request(action, target, value, lease);
         operationRequestId = controller.requestId;
     }
+    function flushDiscovery() {
+        if (!navigationScanRequested || !showAvailable || !actionable || observedPower !== true)
+            return;
+        navigationScanRequested = false;
+        request("scan", adapterPath, null);
+    }
     function activate(item, anchor) {
         // Resolve the current snapshot again: discovery may have changed this row.
         const entry = entries.find(candidate => candidate.path === item.path);
@@ -539,8 +553,6 @@ Column {
                 root.selectedPath = "";
                 root.showSaved = false;
                 root.showAvailable = true;
-                if (root.actionable && root.observedPower === true)
-                    root.request(root.controller.discovering ? "stopScan" : "scan", root.adapterPath, null);
                 backButton.forceActiveFocus(reason);
             }
         }
@@ -562,7 +574,7 @@ Column {
             x: root.flatBluetooth ? 0 : Style.innerInset
             width: parent.width - 2 * x - (refreshCommand.visible ? refreshCommand.width + Style.compactSpacing : 0)
             anchors.verticalCenter: parent.verticalCenter
-            text: root.flatBluetooth && root.observedPower === null ? "Unknown" : !root.controller || !root.controller.ready ? "Unavailable" : root.scanPending || root.controller.discovering || (root.adapter && root.adapter.scanning) ? (root.bluetooth ? "Searching for devices…" : "Scanning…") : "Available"
+            text: root.flatBluetooth && root.observedPower === null ? "Unknown" : !root.controller || !root.controller.ready ? "Unavailable" : root.scanPending || (root.adapter && root.adapter.scanning) ? (root.bluetooth ? "Searching for devices…" : "Scanning…") : "Available"
             color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
             font.pixelSize: Style.secondarySize
         }
@@ -767,10 +779,11 @@ Column {
         // Entering the list is navigation; only Refresh/Stop searching is a write.
         enabled: root.overview || (root.actionable && root.powered && (root.bluetooth || !root.adapter.scanning))
         onClicked: {
+            const entering = !root.showAvailable;
             root.selectedPath = "";
             root.showSaved = false;
             root.showAvailable = true;
-            if (root.actionable && root.powered && (root.bluetooth || !root.adapter.scanning))
+            if ((!root.bluetooth || !entering) && root.actionable && root.powered && (root.bluetooth || !root.adapter.scanning))
                 root.request(root.bluetooth && root.controller.discovering ? "stopScan" : "scan", root.adapterPath, null);
         }
     }

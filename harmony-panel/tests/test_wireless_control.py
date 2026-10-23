@@ -962,8 +962,8 @@ class WirelessTests(unittest.TestCase):
         self.assertTrue(self.controller.ready)
 
     def test_discovery_stop_only_owned_reference(self):
-        op = self.operation("scan", self.adapter)
-        self.controller.run_action(op)
+        self.operation("scan", self.adapter)
+        self.assertIsNone(self.controller.active)
         self.controller.cancel("other")
         self.assertGreater(self.controller.discovery_until, time.monotonic())
         self.controller.cancel("screen:1")
@@ -972,6 +972,123 @@ class WirelessTests(unittest.TestCase):
         self.controller.stop_discovery()
         self.assertEqual(1, sum(call[3] == "StopDiscovery" for call in self.bus.calls))
         self.assertFalse(any(call[3] == "Set" for call in self.bus.calls))
+
+    def test_discovery_reentry_renews_owned_reference_without_stop_or_duplicate_start(self):
+        started = threading.Event()
+        self.bus.hook = lambda path, interface, method, args: started.set() if method == "StartDiscovery" else None
+        self.operation("scan", self.adapter)
+        self.assertTrue(started.wait(1))
+        self.controller.cancel("screen:1")
+        self.assertEqual(self.controller.discovery_until, 0)
+        self.controller.submit(dict(action="scan", target=self.adapter, value=None,
+                                    lease="screen:1", requestId=2))
+        self.assertGreater(self.controller.discovery_until, time.monotonic() + 44)
+        self.controller.stop_discovery(expired_only=True)
+        self.assertEqual(sum(call[3] == "StartDiscovery" for call in self.bus.calls), 1)
+        self.assertFalse(any(call[3] == "StopDiscovery" for call in self.bus.calls))
+
+    def test_navigation_discovery_waits_for_write_or_readiness_once_and_cancel_drops_it(self):
+        for unavailable, cancel in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(unavailable=unavailable, cancel=cancel):
+                self.setUp()
+                started = threading.Event()
+                self.bus.hook = lambda path, interface, method, args: started.set() if method == "StartDiscovery" else None
+                if unavailable:
+                    self.controller.ready = False
+                else:
+                    self.operation("trust")
+                self.controller.submit(dict(action="scan", target=self.adapter, value=None,
+                                            lease="screen:1", requestId=2))
+                self.assertIsNotNone(self.controller.pending_discovery)
+                self.assertFalse(any(call[3] == "StartDiscovery" for call in self.bus.calls))
+                if cancel:
+                    self.controller.cancel("screen:1")
+                self.controller.active = None
+                self.controller.refresh()
+                self.controller.pump_discovery()
+                if not cancel:
+                    self.assertTrue(started.wait(1))
+                self.assertEqual(sum(call[3] == "StartDiscovery" for call in self.bus.calls), 0 if cancel else 1)
+
+    def test_pair_dispatches_while_discovery_start_reply_is_pending_and_late_reply_stays_moot(self):
+        callbacks = []
+        original = self.bus.call
+        def start(*args):
+            if args[3] == "StartDiscovery":
+                callbacks.append(args[-2])
+            else:
+                original(*args)
+        with patch.object(self.bus, "call", side_effect=start):
+            self.operation("scan", self.adapter)
+            self.assertFalse(self.events[-1]["busy"])
+            self.controller.submit(dict(action="pair", target=self.device, value=None,
+                                        lease="screen:1", requestId=2))
+            self.assertEqual(work_until_settled(self.controller), "")
+            self.assertTrue(any(call[3] == "Pair" for call in self.bus.calls))
+            callbacks[0](self.bus, (Result(()), None), None)
+        self.assertEqual(self.events[-1]["requestId"], 2)
+        self.assertEqual(self.events[-1]["code"], "")
+        self.assertFalse(self.events[-1]["discovering"])
+
+    def test_discovery_failure_keeps_its_code_but_never_relabels_a_newer_write(self):
+        for newer in (False, True):
+            with self.subTest(newer=newer):
+                self.setUp()
+                callbacks = []
+                with patch.object(self.bus, "call", side_effect=lambda *args: callbacks.append(args[-2])):
+                    self.operation("scan", self.adapter)
+                if newer:
+                    self.controller.submit(dict(action="trust", target=self.device, value=True,
+                                                lease="screen:1", requestId=2))
+                error = wireless.Gio.DBusError.new_for_dbus_error(wireless.BLUEZ + ".Error.NotReady", "private")
+                with contextlib.redirect_stderr(io.StringIO()) as output:
+                    callbacks[0](self.bus, (None, error), None)
+                self.assertEqual(self.events[-1]["code"], "" if newer else "NotReady")
+                self.assertEqual(self.events[-1]["busy"], newer)
+                self.assertNotIn("private", output.getvalue())
+                self.assertEqual(self.controller.discovery, "")
+                self.controller.stop_discovery()
+                self.assertFalse(any(call[3] == "StopDiscovery" for call in self.bus.calls))
+
+    def test_failed_discovery_completion_after_reentry_belongs_to_renewed_request(self):
+        callbacks = []
+        with patch.object(self.bus, "call", side_effect=lambda *args: callbacks.append(args[-2])):
+            self.operation("scan", self.adapter)
+            self.controller.cancel("screen:1")
+            self.controller.submit(dict(action="scan", target=self.adapter, value=None,
+                                        lease="screen:1", requestId=2))
+        self.assertEqual(len(callbacks), 1)
+        error = wireless.Gio.DBusError.new_for_dbus_error(wireless.BLUEZ + ".Error.NotReady", "private")
+        with contextlib.redirect_stderr(io.StringIO()):
+            callbacks[0](self.bus, (None, error), None)
+        self.assertEqual(self.events[-1]["requestId"], 2)
+        self.assertEqual(self.events[-1]["code"], "NotReady")
+        self.assertFalse(self.events[-1]["discovering"])
+        self.assertTrue(self.events[-1]["ready"])
+
+    def test_ambiguous_discovery_start_keeps_cleanup_reference_without_invalidating_reader(self):
+        callbacks = []
+        with patch.object(self.bus, "call", side_effect=lambda *args: callbacks.append(args[-2])):
+            self.operation("scan", self.adapter)
+        with contextlib.redirect_stderr(io.StringIO()):
+            callbacks[0](self.bus, (None, TimeoutError("private")), None)
+        self.assertTrue(self.controller.discovery)
+        def failed_stop(path, interface, method, args):
+            if method == "StopDiscovery":
+                raise wireless.Gio.DBusError.new_for_dbus_error(wireless.BLUEZ + ".Error.Failed", "private")
+        self.bus.hook = failed_stop
+        work_until_settled(self.controller)
+        self.assertTrue(self.events[-1]["ready"])
+
+    def test_foreign_discovery_reads_running_without_owning_its_reference(self):
+        self.bus.objects[self.adapter][wireless.ADAPTER]["Discovering"] = True
+        self.controller.refresh()
+        self.controller.publish()
+        self.assertTrue(self.events[-1]["snapshot"]["adapters"][0]["scanning"])
+        self.assertFalse(self.events[-1]["discovering"])
+        self.controller.cancel("screen:1")
+        self.controller.stop_discovery()
+        self.assertFalse(any(call[3] == "StopDiscovery" for call in self.bus.calls))
 
     def test_unsolicited_authorization_rejected(self):
         self.operation()

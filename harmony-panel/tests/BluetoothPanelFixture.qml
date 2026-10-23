@@ -92,8 +92,8 @@ Item {
         function request(action, target, value, owner) {
             if (owner !== lease || busy || pending || !ready)
                 return;
-            pending = true;
-            busy = true;
+            pending = action !== "scan";
+            busy = action !== "scan";
             requestId++;
             calls = calls.concat([
                 {

@@ -481,7 +481,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
   queues: that write restarts nothing.
 
-**Reads hold no write slot** `partial: C4.2i`
+**Reads hold no write slot** `partial: C4.2l`
 
 - *Rule:* when a request only refreshes what a service reports (a Wi-Fi scan,
   Bluetooth discovery), it is a read. Commands and settings never wait for it,
@@ -498,7 +498,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Bluetooth's Pair ends discovery before it starts: the write
   still does not wait, it ends the read.
 
-**A navigation read waits for its chance** `pending: C4.2i`
+**A navigation read waits for its chance** `partial: C4.2l`
 
 - *Rule:* when a navigation would start a read while a write is running or the
   read's controller is not current, the read starts on the first frame it can,

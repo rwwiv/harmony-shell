@@ -367,6 +367,8 @@ class Controller:
         self.discovery = ""
         self.discovery_lease = ""
         self.discovery_until = 0
+        self.pending_discovery = None
+        self.discovery_start = None
         self.request_id = 0
         self.last_accepted_id = 0
         self.cancellable = None
@@ -481,6 +483,60 @@ class Controller:
         )
         self.publish()
 
+    def pump_discovery(self):
+        with self.lock:
+            request = self.pending_discovery
+            if not request or self.active or not self.ready or self.retired:
+                return
+            self.pending_discovery = None
+            self.request_id = request["requestId"]
+            adapter = next((item for item in self.snapshot["adapters"]
+                            if item["path"] == request["target"]), None)
+            if not adapter or not adapter["powered"]:
+                self.failure("scan", ControllerError("Gone"))
+                self.publish({"requestId": request["requestId"], "code": "Gone"})
+                return
+            if self.discovery == request["target"]:
+                self.discovery_lease = request["lease"]
+                self.discovery_until = time.monotonic() + 45
+                if self.discovery_start:
+                    self.discovery_start.update(request)
+                self.publish()
+                return
+            self.discovery, self.discovery_lease = request["target"], request["lease"]
+            self.discovery_until = time.monotonic() + 45
+            self.discovery_start = request
+
+            def completed(connection, result, unused):
+                try:
+                    connection.call_finish(result)
+                except Exception as error:
+                    with self.lock:
+                        if self.discovery_start is not request:
+                            return
+                        code = error_code(error, self.kind)
+                        if code != "InProgress":
+                            wanted = self.discovery_until > 0
+                            self.discovery_until = 0
+                            remote = Gio.DBusError.get_remote_error(error) if isinstance(error, GLib.Error) else ""
+                            if remote and code not in ("Timeout", "NoReply"):
+                                self.discovery, self.discovery_lease = "", ""
+                            self.failure("scan", error, code)
+                            if wanted and self.request_id == request["requestId"] and not self.active:
+                                self.code = code
+                                self.error = BLUETOOTH_MESSAGES.get(code, ERROR_MESSAGES.get(code, ERROR_MESSAGES["Failed"]))
+                                self.publish()
+                finally:
+                    with self.lock:
+                        if self.discovery_start is request:
+                            self.discovery_start = None
+                        self.publish()
+
+            self.bus.call(self.owner, request["target"], ADAPTER, "StartDiscovery",
+                          GLib.Variant("()", ()), None, Gio.DBusCallFlags.NO_AUTO_START,
+                          15000, None, completed, None)
+            self.publish()
+
     def call_observing(self, *args):
         """Keep observing while the operation's asynchronous reply is pending."""
         done, errors = threading.Event(), []
@@ -533,6 +589,7 @@ class Controller:
             self.reject_prompt()
             self.registered = False
             self.discovery = ""
+            self.discovery_start = None
             if self.active:
                 raise ControllerError("ServiceRestarted")
         objects = self.call(owner, "/", OBJECTS, "GetManagedObjects")[0]
@@ -564,6 +621,7 @@ class Controller:
             self.ready = True
             self.read_error = ""
             self.read_code = ""
+        self.pump_discovery()
 
     def owner_changed(
         self, connection, sender, path, interface, signal_name, parameters
@@ -576,6 +634,7 @@ class Controller:
             self.reject_prompt()
             self.registered = False
             self.discovery = ""
+            self.discovery_start = None
             if self.active:
                 self.active["ownerLost"] = True
                 self.cancellable.cancel()
@@ -791,6 +850,14 @@ class Controller:
                 "stopScan",
             }:
                 return
+            if self.kind == "bluetooth" and action == "scan":
+                self.last_accepted_id = value["requestId"]
+                if not self.active:
+                    self.request_id = value["requestId"]
+                    self.code, self.error = "", ""
+                self.pending_discovery = dict(value)
+                self.pump_discovery()
+                return
             if self.active:
                 if not (
                     self.kind == "wifi" and action == "connect"
@@ -842,6 +909,8 @@ class Controller:
 
     def cancel(self, lease, superseding=False):
         with self.lock:
+            if self.pending_discovery and self.pending_discovery["lease"] == lease:
+                self.pending_discovery = None
             if self.successor and self.successor["lease"] == lease and not superseding:
                 # Keep its correlation until the old wait has really released
                 # the write slot, but never dispatch the cancelled intent.
@@ -953,12 +1022,16 @@ class Controller:
             deadline.cancel()
             deadline.join()
 
-    def stop_discovery(self):
-        if self.discovery and not self.retired:
-            path = self.discovery
-            self.call(self.owner, path, ADAPTER, "StopDiscovery")
-            self.discovery = ""
-            self.discovery_lease = ""
+    def stop_discovery(self, expired_only=False):
+        with self.lock:
+            if expired_only and time.monotonic() < self.discovery_until:
+                return
+            if self.discovery and not self.retired:
+                path = self.discovery
+                self.call(self.owner, path, ADAPTER, "StopDiscovery")
+                self.discovery = ""
+                self.discovery_lease = ""
+                self.discovery_start = None
 
     def resolve_manual_target(self, op):
         try:
@@ -1119,8 +1192,10 @@ class Controller:
         elif action == "scan":
             if adapter["scanning"] and self.kind == "wifi":
                 return
-            if self.kind == "bluetooth" and self.discovery:
-                raise ValueError("Discovery already owned")
+            if self.kind == "bluetooth" and self.discovery == target:
+                self.discovery_lease = op["lease"]
+                self.discovery_until = time.monotonic() + 45
+                return
             interface, method = (
                 (ADAPTER, "StartDiscovery")
                 if self.kind == "bluetooth"
@@ -1366,7 +1441,10 @@ class Controller:
                 else:
                     self.refresh()
                 if self.discovery and time.monotonic() >= self.discovery_until:
-                    self.stop_discovery()
+                    try:
+                        self.stop_discovery(expired_only=True)
+                    except Exception as error:
+                        self.failure("stop-discovery", error)
             except Exception as error:  # noqa: BLE001 - worker reports sanitized failures and retains state
                 if not op:
                     self.ready = False
@@ -1404,6 +1482,7 @@ class Controller:
                             self.publish()
                         elif successor and not self.stop.is_set():
                             self.start_write(successor)
+                        self.pump_discovery()
                 else:
                     self.publish()
         for operation in (self.unregister_agent, self.stop_discovery):
