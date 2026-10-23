@@ -8,6 +8,36 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_discovery_pending_has_no_empty_claim_and_holds_no_pair_write_slot(self):
+        self.run_fixture(
+            '''import json,sys
+def emit(request_id=0):
+    print(json.dumps(dict(snapshot=dict(adapters=[dict(path='/adapter',powered=True,powerState='on')],entries=[]),ready=True,error='',busy=False,requestId=request_id)),flush=True)
+emit()
+scan = json.loads(sys.stdin.readline())
+pair = json.loads(sys.stdin.readline())
+assert scan['action'] == 'scan' and pair['action'] == 'pair'
+emit(scan['requestId'])
+emit(pair['requestId'])
+for line in sys.stdin: assert json.loads(line)['action'] == 'cancel'
+''',
+            '''
+property int step: 0
+Panel.WirelessController { id: controller; kind: "bluetooth" }
+Panel.WirelessControls { id: controls; controller: controller; flatPresentation: true; width: 328 }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        controls.reset(); controls.showAvailable = true;
+        if (controls.inventoryEmpty) { console.log("EMPTY_BEFORE_DISCOVERY_REPLY"); Qt.quit(); return; }
+        if (controller.busy || controller.pending) throw new Error("Discovery holds a write slot");
+        controller.request("pair", "/device", null, controls.lease); step = 1;
+    } else if (step === 1 && !controller.busy && !controller.scanPending) {
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_bluetooth_scan_does_not_hold_pair_before_start_acknowledgement(self):
         self.run_fixture(
             '''import json,sys

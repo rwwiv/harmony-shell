@@ -16,6 +16,8 @@ Scope {
     property bool readyThisStart: false
     property bool busy: false
     property bool discovering: false
+    property bool scanPending: false
+    property int scanRequestId: -1
     property string errorText: ""
     property string errorCode: ""
     property bool passphraseSent: false
@@ -86,6 +88,13 @@ Scope {
         requestAction = action;
         requestOwner = owner;
         const reading = action === "scan";
+        if (kind === "bluetooth" && reading) {
+            scanPending = true;
+            scanRequestId = requestId + 1;
+        } else if (!reading) {
+            scanPending = false;
+            scanRequestId = -1;
+        }
         pending = !reading;
         busy = !reading;
         errorText = "";
@@ -104,6 +113,8 @@ Scope {
     function cancel(owner) {
         if (owner !== lease)
             return;
+        scanPending = false;
+        scanRequestId = -1;
         send({
             action: "cancel",
             lease: owner
@@ -126,6 +137,7 @@ Scope {
     function invalidate() {
         powerIntent = null;
         failed = true;
+        scanPending = false;
         ready = false;
         prompt = null;
         errorText = "Wireless controller interrupted; state not confirmed.";
@@ -154,6 +166,7 @@ Scope {
                 root.pending = false;
                 root.prompt = null;
                 root.discovering = false;
+                root.scanPending = false;
                 deadline.stop();
                 healthDeadline.stop();
                 killDeadline.stop();
@@ -181,6 +194,8 @@ Scope {
                     root.errorCode = typeof value.code === "string" ? value.code : "";
                     root.passphraseSent = value.passphraseSent === true;
                     root.discovering = value.discovering === true;
+                    if (value.requestId === root.scanRequestId)
+                        root.scanPending = false;
                     if (value.requestId === root.requestId) {
                         root.pending = false;
                         root.busy = value.busy;

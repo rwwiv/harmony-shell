@@ -107,7 +107,7 @@ Column {
     readonly property string actionError: connectionError || (controller && ownsLease && operationRequestId >= 0 && controller.requestId === operationRequestId && controller.errorText ? (controller.ready ? controller.errorText : "Change not confirmed. Retry when available.") : "")
     readonly property bool actionable: !!controller && ownsLease && controller.ready && !controller.busy && !("pending" in controller && controller.pending) && (!flatBluetooth || observedPower !== null)
     readonly property bool scanPending: !!controller && !bluetooth && ownsLease && controller.ready && operationAction === "scan" && controller.requestId === operationRequestId && (controller.busy || controller.pending)
-    readonly property bool inventoryEmpty: !!controller && controller.ready && !!adapter && powered && !overview && displayedEntries.length === 0 && !controller.discovering && !adapter.scanning && !(operationAction === "scan" && (controller.busy || controller.pending))
+    readonly property bool inventoryEmpty: !!controller && controller.ready && !!adapter && powered && !overview && displayedEntries.length === 0 && !controller.discovering && !adapter.scanning && !("scanPending" in controller && controller.scanPending) && !(operationAction === "scan" && (controller.busy || controller.pending))
     readonly property bool connectionActionable: !queuedConnect && (actionable || scanPending)
     onActionableChanged: {
         if (actionable && navigationScanRequested)

@@ -16,6 +16,7 @@ Item {
         property bool busy: false
         property bool pending: false
         property bool discovering: false
+        property bool scanPending: false
         property string errorText: ""
         property var powerIntent: null
         property string powerTarget: ""
@@ -86,6 +87,7 @@ Item {
             cancels++;
             prompt = null;
             discovering = false;
+            scanPending = false;
             pending = false;
             busy = false;
         }
@@ -93,6 +95,7 @@ Item {
             if (owner !== lease || busy || pending || !ready)
                 return;
             pending = action !== "scan";
+            scanPending = action === "scan";
             busy = action !== "scan";
             requestId++;
             calls = calls.concat([
@@ -112,6 +115,7 @@ Item {
                 request("power", target, value, owner);
         }
         function ack() {
+            scanPending = false;
             const last = calls[calls.length - 1];
             if (last && last.action === "power") {
                 snapshot = Object.assign({}, snapshot, {
