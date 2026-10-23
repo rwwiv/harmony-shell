@@ -195,7 +195,7 @@ on the bar's glyphs remain `pending: C5.13`.
   are peers, so each is an ordinary Direct command at the column's full width,
   with no Priority.
 
-### 3a. One glyph per meaning `partial: C4.2n, C5.13`
+### 3a. One glyph per meaning `partial: C5.13`
 
 - *Rule:* when two places depict the same thing (a battery, Wi-Fi's signal, the
   microphone, a mute, Session's power, a state Harmony does not know), they draw
@@ -1910,7 +1910,7 @@ While a write that restarts Voxtype is in flight, the other fields are Blocked
 with "Restarting dictation…". Voxtype stays a standalone package: the group
 talks to it only through dictation_worker.py and the voxtype CLI.
 
-**Bluetooth** `partial: C4.2n`. Header "Bluetooth", then
+**Bluetooth** `native`. Header "Bluetooth", then
 [power switch][⋮], with no status phrase at rest; the switch is optimistic, and
 the header carries a phrase only while your power request is in flight.
 "Devices · 1 connected" in the Heading style with Quiet "Pair device" at its

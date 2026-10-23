@@ -13,6 +13,7 @@ Item {
     property bool charging: false
     property bool holding: false
     property string iconProfile: "ripple"
+    property real fontScale: 1
     property color color: "#e0e0e0"
     property color fillColor: color
     readonly property bool showPlug: available && holding && !charging
@@ -35,7 +36,7 @@ Item {
         anchors.fill: parent
         visible: !Icons.IconStyle.heavy && !root.ripple
         text: Battery.glyph(root.available, root.percentage, root.charging, root.holding)
-        fontSize: 16
+        fontSize: 16 * root.fontScale
         fontFamily: "JetBrainsMono Nerd Font"
         color: root.color
     }
@@ -44,7 +45,8 @@ Item {
         visible: !Icons.IconStyle.heavy && root.ripple
         width: 26
         height: 18
-        anchors.centerIn: parent
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
         scale: Math.min(1, root.width / 26, root.height / 18)
 
         Item {
@@ -155,7 +157,8 @@ Item {
         }
     }
     HeavyIcon {
-        anchors.centerIn: parent
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
         visible: Icons.IconStyle.heavy
         scale: Math.min(1, root.width / 26, root.height / 18)
         kind: !root.available ? "battery-unknown" : root.charging ? "battery-charging" : root.showPlug ? "battery-hold" : "battery-level"

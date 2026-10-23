@@ -296,6 +296,12 @@ A passkey clears and departs on commit. Prompt departures keep inert space under
 the pointer; validation room and the command pair are revealed within the list.
 Back cancels a pending pair, with no separate pending Cancel row. Outcome copy
 comes from the correlated error code, phase and codeSent flag, not backend prose.
+Connected device rows put BatteryIcon after Connected on the Quiet status line,
+not a percentage beside the name. Its 19.5 by 13.5 box scales the case to 9px
+high, with its bottom on the text baseline; case and fill share secondary ink.
+The percentage lives in the row's accessible description. BatteryIcon.fontScale
+defaults to 1, preserving existing bar/font callers, and device rows opt into
+0.75. Fractional artwork centering keeps that small case on the baseline.
 
 Tailscale uses PopupHeader with status/dot and the client switch's ink on the edge.
 Account is a filled selector in the main body; Exit node is a labelled filled

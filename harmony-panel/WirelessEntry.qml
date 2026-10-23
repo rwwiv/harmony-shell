@@ -14,11 +14,15 @@ Controls.Control {
     readonly property bool nearby: flatBluetooth && controls.showAvailable
     readonly property bool partialPair: nearby && "partialEntries" in controls && controls.partialEntries.some(item => item.path === entry.path)
     readonly property string nearbyName: entry.named === false ? "Unnamed device" : entry.name
+    readonly property bool connectedReading: flatBluetooth && entry.connected && !entry.blocked && !!controls.controller && controls.controller.ready && controls.observedPower === true
+    readonly property bool hasDeviceBattery: connectedReading && typeof entry.battery === "number" && Number.isFinite(entry.battery) && entry.battery >= 0 && entry.battery <= 100
+    readonly property string connectedTail: connectedReading && typeof controls.collisionTail === "function" ? controls.collisionTail(entry, bluetoothRow.nameWidth) : ""
+    readonly property string connectedDescription: "Connected" + (hasDeviceBattery ? ", battery " + entry.battery + "%" : "") + (connectedTail ? ", " + (entry.address || connectedTail) : "")
     readonly property string nearbyMetadata: nearby && typeof controls.nearbyStatus === "function" ? controls.nearbyStatus(entry) : ""
-    readonly property bool nearbyHasStatus: !!nearbyMetadata || !!entry.blocked
+    readonly property bool nearbyHasStatus: !!nearbyMetadata || !!entry.blocked || connectedReading
     onNearbyHasStatusChanged: if (nearby && bluetoothRow)
         bluetoothRow.statusAtRest = nearbyHasStatus
-    readonly property real nearbyBaseHeight: nearbyMetadata || entry.blocked ? Math.max(53.2, bluetoothRow.nameLabel.implicitHeight + Style.spaceAttached + bluetoothRow.statusLabel.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
+    readonly property real nearbyBaseHeight: nearbyMetadata || entry.blocked || connectedReading ? Math.max(53.2, bluetoothRow.nameLabel.implicitHeight + Style.spaceAttached + bluetoothRow.statusLabel.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
     readonly property var bluetoothPrimary: bluetoothRow.command
     readonly property var rowMore: bluetoothRow.menu
     readonly property alias credentialPrompt: credential
@@ -189,7 +193,7 @@ Controls.Control {
     Accessible.ignored: !nearby || !!entry.departed
     Accessible.role: nearby ? Accessible.Button : Accessible.NoRole
     Accessible.name: nearby && !entry.blocked && !prompt && !credentialShowing ? primaryText + " " + nearbyName : nearby ? nearbyName : ""
-    Accessible.description: nearby ? [bluetoothRow.statusText, credentialShowing ? credentialWait : primaryAccessibleDescription].filter(Boolean).join(" · ") : ""
+    Accessible.description: nearby ? [connectedReading ? connectedDescription : bluetoothRow.statusText, connectedReading ? failureText : "", credentialShowing ? credentialWait : rowPending ? primaryAccessibleDescription : ""].filter(Boolean).join(" · ") : ""
     Keys.onPressed: event => {
         event.accepted = nearby && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
         if (event.accepted && !event.isAutoRepeat)
@@ -244,7 +248,7 @@ Controls.Control {
         }[controls.operationAction] || controls.actionError) : ""
     readonly property string primaryText: working && !flatBluetooth ? (!controls.bluetooth && !entry.connected ? "Connecting…" : "Working…") : entry.blocked && !flatBluetooth ? "Blocked" : entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect"
     readonly property string primaryAccessibleName: (entry.connected ? "Disconnect" : controls.bluetooth && !entry.saved ? "Pair" : "Connect") + " " + entry.name
-    readonly property string primaryAccessibleDescription: controls.bluetooth && controls.powerChanging ? "Waiting: " + controls.powerStatus : rowPending ? controls.waitingReason : working ? primaryText + " Operation pending" : entry.blocked ? "Blocked" : ""
+    readonly property string primaryAccessibleDescription: controls.bluetooth && controls.powerChanging ? "Waiting: " + controls.powerStatus : rowPending ? controls.waitingReason : working ? primaryText + " Operation pending" : connectedReading ? connectedDescription : entry.blocked ? "Blocked" : ""
     readonly property bool canConnect: (controls.bluetooth || entry.connected ? controls.actionable : controls.connectionActionable) && controls.powered && entry.available !== false && !entry.blocked && (controls.bluetooth || ["open", "psk"].includes(entry.security) || (entry.security === "8021x" && entry.saved))
     TextMetrics {
         id: nameMetrics
@@ -344,11 +348,11 @@ Controls.Control {
             variant: "action"
             lane: root.entry.blocked ? "none" : root.nearby ? "command" : root.entry.saved || root.entry.connected ? "menu" : "command"
             text: root.nearby ? root.nearbyName : root.entry.name
-            statusText: root.nearby ? root.entry.blocked ? root.deviceStatus() : root.failureText || root.nearbyMetadata : root.deviceStatus()
+            statusText: root.connectedReading ? "Connected" : root.nearby ? root.entry.blocked ? root.deviceStatus() : root.failureText || root.nearbyMetadata : root.deviceStatus()
             statusSource: root.nearby ? "initial" : "observation"
             statusAtRest: root.nearby ? root.nearbyHasStatus : !!statusText
-            errorText: root.nearby ? "" : root.failureText
-            implicitHeight: root.nearby ? root.nearbyBaseHeight + (!root.nearbyMetadata && !root.entry.blocked && root.failureText ? statusLabel.implicitHeight : 0) : baseHeight + (errorText ? errorLabel.implicitHeight : 0) + (!statusAtRest && statusText ? statusLabel.implicitHeight : 0)
+            errorText: root.nearby && !root.connectedReading ? "" : root.failureText
+            implicitHeight: root.nearby ? root.nearbyBaseHeight + (root.connectedReading && errorText ? errorLabel.implicitHeight : !root.nearbyMetadata && !root.entry.blocked && root.failureText ? statusLabel.implicitHeight : 0) : baseHeight + (errorText ? errorLabel.implicitHeight : 0) + (!statusAtRest && statusText ? statusLabel.implicitHeight : 0)
             inert: root.nearby && (root.entry.blocked || root.entry.available === false)
             blocked: root.nearby && root.rowPending && root.controls.operationTarget !== root.entry.path && root.controls.operationMarked
             blockedReason: root.nearby ? root.primaryAccessibleDescription : ""
@@ -361,15 +365,18 @@ Controls.Control {
             focusPolicy: Qt.NoFocus
             Accessible.role: Accessible.StaticText
             Accessible.name: root.entry.name
+            Accessible.description: [root.connectedReading ? root.connectedDescription : statusText, errorText].filter(Boolean).join(" · ")
             Accessible.ignored: root.nearby
             nameArea.objectName: (root.flatBluetooth ? "wirelessEntry-" : "wirelessUnusedEntry-") + root.entry.path
             nameArea.y: ((root.nearby ? root.nearbyBaseHeight : baseHeight) - nameArea.height - (statusAtRest ? Style.spaceAttached + statusLabel.implicitHeight : 0)) / 2
             nameArea.Accessible.ignored: root.nearby
             nameArea.Accessible.name: root.entry.name
-            nameArea.Accessible.description: [root.entry.battery !== undefined && root.entry.battery !== null ? "· " + root.entry.battery + "%" : "", root.deviceStatus()].filter(text => !!text).join(" · ") + (root.working ? " · Operation pending" : "")
+            nameArea.Accessible.description: (root.connectedReading ? root.connectedDescription : root.deviceStatus()) + (root.working ? " · Operation pending" : "")
             nameLabel.objectName: (root.flatBluetooth ? "wirelessNameLabel-" : "wirelessUnusedName-") + root.entry.path
             nameLabel.Accessible.ignored: root.nearby
             statusLabel.objectName: (root.flatBluetooth ? "wirelessMetadata-" : "wirelessUnusedMetadata-") + root.entry.path
+            statusLabel.visible: !root.connectedReading && !!statusLabel.text
+            statusLabel.Accessible.ignored: root.connectedReading
             statusLabel.y: statusAtRest ? nameArea.y + nameArea.height + Style.spaceAttached : root.nearby ? root.nearbyBaseHeight : baseHeight
             statusLabel.color: root.nearby && root.failureText && !root.entry.blocked ? PopupStyle.error : blocked ? PopupStyle.disabledText : PopupStyle.secondary
             errorLabel.objectName: (root.flatBluetooth ? "bluetoothRowError-" : "wirelessUnusedError-") + root.entry.path
@@ -389,13 +396,56 @@ Controls.Control {
             menu.description: menu.name
             menu.enabled: !root.entry.blocked && !root.prompt && !root.confirming
             onActivated: root.activate()
-            nameTrailingComponent: Component {
-                Controls.Label {
-                    objectName: "bluetoothBattery-" + root.entry.path
-                    visible: !root.nearby && root.controls.observedPower === true && root.controls.controller && root.controls.controller.ready && root.entry.battery !== undefined && root.entry.battery !== null
-                    text: visible ? "· " + root.entry.battery + "%" : ""
-                    font.pixelSize: Style.secondarySize
+            Row {
+                objectName: "bluetoothConnectedLine-" + root.entry.path
+                parent: bluetoothRow.statusLabel.parent
+                y: bluetoothRow.statusLabel.y
+                width: bluetoothRow.nameWidth
+                visible: root.connectedReading
+                Text {
+                    id: connectedPrefix
+                    objectName: "bluetoothConnectedPrefix-" + root.entry.path
+                    text: root.hasDeviceBattery ? "Connected · " : "Connected"
+                    width: prefixMetrics.advanceWidth
+                    font.pixelSize: Style.quietSize
                     color: PopupStyle.secondary
+                    Accessible.ignored: true
+                    TextMetrics {
+                        id: prefixMetrics
+                        font: connectedPrefix.font
+                        text: connectedPrefix.text
+                    }
+                }
+                BatteryIcon {
+                    objectName: "bluetoothBattery-" + root.entry.path
+                    width: 19.5
+                    height: 13.5
+                    y: connectedPrefix.baselineOffset - 11.25
+                    visible: root.hasDeviceBattery
+                    available: root.hasDeviceBattery
+                    percentage: root.hasDeviceBattery ? root.entry.battery : 0
+                    iconProfile: root.controls.iconProfile || "ripple"
+                    fontScale: 0.75
+                    color: PopupStyle.secondary
+                    fillColor: PopupStyle.secondary
+                    charging: false
+                    holding: false
+                }
+                Text {
+                    id: connectedTailLabel
+                    objectName: "bluetoothConnectedTail-" + root.entry.path
+                    width: Math.max(0, parent.width - x)
+                    text: root.connectedTail ? " · " + root.connectedTail : ""
+                    font.pixelSize: Style.quietSize
+                    color: PopupStyle.secondary
+                    elide: Text.ElideRight
+                    Accessible.ignored: true
+                    PopupTooltip {
+                        target: connectedTailLabel
+                        text: root.entry.address || root.connectedTail
+                        textElided: connectedTailLabel.truncated
+                        animationsEnabled: root.animationsEnabled
+                    }
                 }
             }
             actions: root.nearby || !(root.entry.saved || root.entry.connected) ? [] : [

@@ -1641,6 +1641,12 @@ inline Pair. **Pair device** attaches to the devices heading. **Bluetooth settin
 is shared quiet terminal navigation, stays accessible, and releases owned work
 before opening the existing Bluetooth launcher.
 
+Connected device batteries use BatteryIcon in a 19.5 by 13.5 box on the Quiet
+Connected line, with neutral case and fill and no charging badges or level hues.
+The percentage is accessible description text only; no battery source leaves
+Connected without a glyph. Observer-only reading rows use the same form, while
+the bar's Bluetooth hint retains its percentage text.
+
 Network opens connection details and targeted Wi-Fi power. **Choose network**, a
 local quiet command with a 40px minimum target,
 replaces the overview with a focused picker and starts discovery. **Back** cancels

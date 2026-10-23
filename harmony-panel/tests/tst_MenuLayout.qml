@@ -1013,7 +1013,13 @@ Item {
             const reading = findChild(menu, "bluetoothReading-Headphones");
             verify(reading instanceof Shared.PopupListRow);
             compare(reading.text, "Headphones");
-            compare(reading.statusText, "Connected · 80%");
+            compare(reading.statusText, "Connected");
+            compare(reading.Accessible.description, "Connected, battery 80%");
+            const battery = findChild(menu, "bluetoothReadingBattery-Headphones");
+            verify(battery.visible);
+            compare(battery.percentage, 80);
+            compare(battery.width, 19.5);
+            compare(battery.height, 13.5);
             compare(reading.lane, "none");
             compare(reading.nameLabel.textFormat, Text.PlainText);
             compare(reading.nameLabel.mapToItem(devices, reading.nameLabel.width, 0).x, devices.width);

@@ -350,7 +350,7 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
             (root / "WirelessController.qml").symlink_to(
                 panel / "WirelessController.qml"
             )
-            for name in ("WirelessControls.qml", "WirelessEntry.qml", "UtilityIcon.qml", "GlyphIcon.qml", "CustomIcon.qml", "AudioIcons.js", "components"):
+            for name in ("WirelessControls.qml", "WirelessEntry.qml", "UtilityIcon.qml", "GlyphIcon.qml", "CustomIcon.qml", "AudioIcons.js", "BatteryIcon.qml", "Battery.js", "HeavyIcon.qml", "assets", "components"):
                 (root / name).symlink_to(panel / name)
             (root / "wireless_control.py").write_text(helper)
             (root / "shell.qml").write_text(

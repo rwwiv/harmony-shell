@@ -816,7 +816,7 @@ TestCase {
             mouseClick(name);
             compare(backend.calls.length, 0);
         }
-        compare(child("wirelessMetadata-/device/headphones").text, "");
+        compare(child("wirelessMetadata-/device/headphones").text, "Connected");
         compare(child("wirelessMetadata-/device/keyboard").text, "");
         verify(!child("wirelessMetadata-/device/keyboard").visible);
         const saved = child("wirelessSection-Saved", child("wirelessCard-/device/keyboard").parent.parent.parent);
@@ -831,7 +831,7 @@ TestCase {
         mouseClick(child("bluetoothPrimary-/device/keyboard"));
         compare(backend.calls[1].action, "connect");
     }
-    function test_battery_beside_identity_zero_and_exceptional_status() {
+    function test_battery_on_connected_line_zero_and_exceptional_status() {
         backend.snapshot = Object.assign({}, backend.snapshot, {
             entries: backend.snapshot.entries.map(e => Object.assign({}, e, e.connected ? {
                     battery: 0
@@ -839,17 +839,20 @@ TestCase {
         });
         const name = child("wirelessNameLabel-/device/headphones");
         const battery = child("bluetoothBattery-/device/headphones");
+        const prefix = child("bluetoothConnectedPrefix-/device/headphones");
         const primary = child("bluetoothPrimary-/device/headphones");
-        compare(battery.text, "· 0%");
+        compare(battery.percentage, 0);
+        compare(prefix.text, "Connected · ");
         verify(battery.visible);
-        compare(battery.parent.parent, name.parent);
-        verify(battery.mapToItem(panel, 0, 0).x >= name.mapToItem(panel, name.width, 0).x + Style.smallSpacing);
+        verify(prefix.mapToItem(panel, 0, 0).y >= name.mapToItem(panel, 0, name.height).y + Style.spaceAttached);
         verify(primary.mapToItem(panel, 0, 0).x >= battery.mapToItem(panel, battery.width, 0).x + 8);
         compare(name.lineCount, 1);
         verify(!name.truncated);
         compare(child("wirelessCard-/device/headphones").height, 44);
-        compare(battery.mapToItem(panel, 0, battery.baselineOffset).y, name.mapToItem(panel, 0, name.baselineOffset).y);
-        compare(child("wirelessMetadata-/device/headphones").text, "");
+        const outline = child("batteryOutline", battery);
+        fuzzyCompare(outline.mapToItem(panel, 0, outline.height).y, prefix.mapToItem(panel, 0, prefix.baselineOffset).y, 0.01);
+        compare(child("wirelessMetadata-/device/headphones").text, "Connected");
+        compare(primary.Accessible.description, "Connected, battery 0%");
         verify(!child("bluetoothBattery-/device/keyboard").visible);
         backend.snapshot = Object.assign({}, backend.snapshot, {
             entries: backend.snapshot.entries.map(e => Object.assign({}, e, e.connected ? {

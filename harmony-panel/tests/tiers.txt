@@ -331,6 +331,9 @@ harmony-panel/tests/tst_BatteryMenu.qml    # 2 of 20 tests slow, 0.6 s of 1.1 s
     BatteryMenu::test_frame_surface_and_scroll_close_integration    # 242 ms
     BatteryMenu::test_profile_request_has_no_pending_or_invented_value    # 406 ms
 harmony-panel/tests/tst_Bluetooth.qml    # 0.5 s, 6 tests
+harmony-panel/tests/tst_BluetoothDeviceBattery.qml
+    BluetoothDeviceBattery::test_absence_and_level_updates_keep_lane_and_name_geometry
+    BluetoothDeviceBattery::test_levels_use_one_quiet_outline_and_fill_without_badges
 harmony-panel/tests/tst_BluetoothDiscovery.qml
     BluetoothDiscovery::test_forced_return_focus
     BluetoothDiscovery::test_inventory_cap
@@ -355,6 +358,10 @@ harmony-panel/tests/tst_BluetoothPairingOutcomes.qml
     BluetoothPairingOutcomes::test_failure_codes_have_exact_subject_owned_copy
     BluetoothPairingOutcomes::test_restart_outcome_stays_unknown_until_current_then_uses_row_or_heading
 harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 12.9 s; settle waits in child()
+    BluetoothPanel::test_controller_header_wins_then_observer_readings_replace_all_controller_rows
+    BluetoothPanel::test_power_press_during_connect_waits_then_sends_once
+    BluetoothPanel::test_inventory_edge_fade_tracks_extent_and_preserves_ramp_click
+    BluetoothPanel::test_missing_power_state_never_claims_off_or_a_software_block
     BluetoothPanel::test_discovery_refresh_attaches_to_list_and_back_restores_pair
     BluetoothPanel::test_forget_confirmation_clears_menu_rect_and_keeps_focus_group
     BluetoothPanel::test_forget_motion_keeps_confirmation_target_and_cancel_immediate
@@ -367,7 +374,7 @@ harmony-panel/tests/tst_BluetoothPanel.qml    # 20 of 42 tests slow, 10.2 s of 1
     BluetoothPanel::test_trust_menu_closes_without_cancelling_request
     BluetoothPanel::test_discovery_reentry_never_sends_stop_and_reads_adapter_search
     BluetoothPanel::test_navigation_search_waits_once_for_readiness_or_write_and_not_after_back
-    BluetoothPanel::test_battery_beside_identity_zero_and_exceptional_status    # 225 ms
+    BluetoothPanel::test_battery_on_connected_line_zero_and_exceptional_status    # 225 ms
     BluetoothPanel::test_confirmation_accept_and_cancel    # 234 ms
     BluetoothPanel::test_failure_line_keeps_identity_and_pill_geometry    # 325 ms
     BluetoothPanel::test_framed_header_retains_switch_target_in_margin    # 206 ms
@@ -441,6 +448,7 @@ harmony-panel/tests/tst_HeavyFamily.qml    # 1 of 5 tests slow, 0.4 s of 0.7 s
 harmony-panel/tests/tst_Idle.qml    # 0.4 s, 5 tests
 harmony-panel/tests/tst_LauncherButton.qml    # 0.5 s, 2 tests
 harmony-panel/tests/tst_MenuLayout.qml    # 3 of 10 tests slow, 1.1 s of 1.7 s
+    MenuLayout::test_all_popup_errors_wrap_and_reset_does_not_arm_actions
     MenuLayout::test_audio_expanded_lists_fit_and_scroll_with_compact_controls    # 318 ms
     MenuLayout::test_frame_padding_and_scroll_endpoints    # 418 ms
     MenuLayout::test_profiles_fit_with_selection_and_error    # 327 ms

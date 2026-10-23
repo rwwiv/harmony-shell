@@ -10,6 +10,7 @@ Column {
     id: root
     property bool animationsEnabled: true
     property bool flatPresentation: false
+    property string iconProfile: "ripple"
     property real detailCornerScale: PopupStyle.cornerScale
     property bool savedExpanded: true
     property real maximumInventoryHeight: Style.popupListMaximumHeight
@@ -352,16 +353,25 @@ Column {
         const address = entry.address || "";
         const line = [types[entry.icon] || "", entry.named === false ? address : ""].filter(Boolean);
         const width = Math.max(0, root.width - pillWidth - Style.spaceRelated);
+        const tail = collisionTail(entry, width);
+        if (entry.named !== false && tail)
+            line.push(tail);
+        return line.join(" · ");
+    }
+    function collisionTail(entry, width) {
+        const address = entry.address || "";
+        if (!address)
+            return "";
         const shown = nearbyMetrics.elidedText(entry.name, Text.ElideRight, width);
         const rendered = [];
         for (let i = 0; i < rows.count; ++i)
             rendered.push(rows.get(i).entryData);
         const collisions = rendered.filter(item => item.path !== entry.path && nearbyMetrics.elidedText(item.name, Text.ElideRight, width) === shown);
-        if (entry.named !== false && collisions.length && address) {
+        if (collisions.length) {
             const tail = address.split(":").slice(-2).join(":");
-            line.push(collisions.some(item => (item.address || "").endsWith(tail)) ? address : "…" + tail);
+            return collisions.some(item => (item.address || "").endsWith(tail)) ? address : "…" + tail;
         }
-        return line.join(" · ");
+        return "";
     }
     function pairingFailure(entry) {
         if (!nearbyView || !controller || !controller.ready || !ownsLease)

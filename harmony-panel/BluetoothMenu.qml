@@ -182,6 +182,7 @@ Controls.Control {
         WirelessControls {
             id: wireless
             animationsEnabled: root.animationsEnabled
+            iconProfile: root.iconProfile
             width: parent.width
             controller: root.controller
             visible: root.controllerCurrent && !confirmedOff || (!!root.controller && !root.controlsUnavailable && !root.serviceAbsent && showAvailable)
@@ -260,16 +261,55 @@ Controls.Control {
             Repeater {
                 model: root.bluetoothState.devices || []
                 PopupListRow {
+                    id: readingRow
                     required property var modelData
+                    readonly property bool connectedReading: modelData.state === "connected"
+                    readonly property bool hasBattery: connectedReading && typeof modelData.battery === "number" && Number.isFinite(modelData.battery) && modelData.battery >= 0 && modelData.battery <= 100
                     width: parent.width
                     objectName: "bluetoothReading-" + modelData.name
                     variant: "action"
                     lane: "none"
                     focusPolicy: Qt.NoFocus
                     text: modelData.name
-                    statusText: modelData.status
+                    statusText: connectedReading ? "Connected" : (modelData.status || "").split(" · ")[0]
                     statusSource: "observation"
                     Accessible.role: Accessible.StaticText
+                    Accessible.description: statusText + (hasBattery ? ", battery " + modelData.battery + "%" : "")
+                    statusLabel.visible: !connectedReading && !!statusText
+                    statusLabel.Accessible.ignored: connectedReading
+                    Row {
+                        parent: readingRow.statusLabel.parent
+                        y: readingRow.statusLabel.y
+                        visible: readingRow.connectedReading
+                        Text {
+                            id: readingPrefix
+                            text: readingRow.hasBattery ? "Connected · " : "Connected"
+                            width: readingMetrics.advanceWidth
+                            font.pixelSize: Style.quietSize
+                            color: PopupStyle.secondary
+                            Accessible.ignored: true
+                            TextMetrics {
+                                id: readingMetrics
+                                text: readingPrefix.text
+                                font: readingPrefix.font
+                            }
+                        }
+                        BatteryIcon {
+                            objectName: "bluetoothReadingBattery-" + readingRow.modelData.name
+                            width: 19.5
+                            height: 13.5
+                            y: readingPrefix.baselineOffset - 11.25
+                            visible: readingRow.hasBattery
+                            available: readingRow.hasBattery
+                            percentage: readingRow.hasBattery ? readingRow.modelData.battery : 0
+                            iconProfile: root.iconProfile
+                            fontScale: 0.75
+                            color: PopupStyle.secondary
+                            fillColor: PopupStyle.secondary
+                            charging: false
+                            holding: false
+                        }
+                    }
                 }
             }
         }
