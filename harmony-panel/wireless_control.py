@@ -29,6 +29,12 @@ KNOWN = IWD + ".KnownNetwork"
 CALL_MS = 2000
 OP_MS = 90000
 
+BLUETOOTH_ICONS = frozenset({
+    "audio-headset", "audio-headphones", "audio-card", "input-keyboard",
+    "input-mouse", "input-gaming", "input-tablet", "phone", "computer",
+    "video-display", "camera-photo", "camera-video", "printer", "multimedia-player",
+})
+
 ERROR_MESSAGES = {
     "Failed": "Wireless action failed or was not confirmed; retry or use external controls.",
     "Aborted": "Wireless operation was aborted.",
@@ -156,11 +162,14 @@ def inventory(kind, objects, ordered):
                         "path": path,
                         "name": item.get("Alias", "Bluetooth"),
                         "powered": bool(item.get("Powered")),
+                        "powerState": item.get("PowerState"),
                         "scanning": bool(item.get("Discovering")),
                     }
                 )
             if DEVICE in interfaces:
                 item = interfaces[DEVICE]
+                address = item.get("Address", "").replace("-", ":")
+                alias = item.get("Alias", "")
                 entries.append(
                     {
                         "path": path,
@@ -168,6 +177,11 @@ def inventory(kind, objects, ordered):
                         "name": item.get("Alias")
                         or item.get("Name")
                         or "Unnamed device",
+                        "named": bool(item.get("Name") or (
+                            alias and alias.casefold() != address.replace(":", "-").casefold()
+                        )),
+                        "address": address,
+                        "icon": item.get("Icon") if item.get("Icon") in BLUETOOTH_ICONS else None,
                         "connected": bool(item.get("Connected")),
                         "saved": bool(item.get("Paired")),
                         "trusted": bool(item.get("Trusted")),

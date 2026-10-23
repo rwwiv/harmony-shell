@@ -142,6 +142,44 @@ class FakeBus:
 
 
 class WirelessTests(unittest.TestCase):
+    def test_bluetooth_inventory_publishes_allowlisted_icons_only(self):
+        icons = {
+            "audio-headset", "audio-headphones", "audio-card", "input-keyboard",
+            "input-mouse", "input-gaming", "input-tablet", "phone", "computer",
+            "video-display", "camera-photo", "camera-video", "printer", "multimedia-player",
+        }
+        for icon in (*sorted(icons), "unlisted", None):
+            with self.subTest(icon=icon):
+                result = wireless.inventory("bluetooth", {
+                    "/device": {wireless.DEVICE: {"Icon": icon}},
+                }, {})
+                self.assertEqual(result["entries"][0]["icon"], icon if icon in icons else None)
+
+    def test_bluetooth_inventory_distinguishes_names_from_address_alias(self):
+        for fields, named in (
+            ({"Alias": "AA-BB-CC-DD-EE-FF"}, False),
+            ({"Alias": "aa-bb-cc-dd-ee-ff"}, False),
+            ({"Name": "Headphones", "Alias": "AA-BB-CC-DD-EE-FF"}, True),
+            ({"Alias": "Headphones"}, True),
+            ({}, False),
+        ):
+            with self.subTest(fields=fields):
+                result = wireless.inventory("bluetooth", {
+                    "/device": {wireless.DEVICE: dict(fields, Address="AA:BB:CC:DD:EE:FF")},
+                }, {})
+                self.assertEqual(result["entries"][0]["named"], named)
+                self.assertEqual(result["entries"][0]["address"], "AA:BB:CC:DD:EE:FF")
+
+    def test_bluetooth_inventory_preserves_power_state_or_unknown(self):
+        for state in ("on", "off", "off-blocked", "off-enabling", "on-disabling", None):
+            with self.subTest(state=state):
+                fields = {"Powered": True}
+                if state is not None:
+                    fields["PowerState"] = state
+                result = wireless.inventory("bluetooth", {"/adapter": {wireless.ADAPTER: fields}}, {})
+                self.assertEqual(result["adapters"][0]["powerState"], state)
+                self.assertTrue(result["adapters"][0]["powered"])
+
     def test_wifi_disconnect_guards_station_and_confirms_already_left_network(self):
         for state, network in (("disconnected", "/old"), ("connecting", "/other"),
                                ("connected", "/other"), ("roaming", "/other")):
