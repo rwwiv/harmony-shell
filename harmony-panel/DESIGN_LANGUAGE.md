@@ -1924,7 +1924,7 @@ stays, inert, with "Blocked · Unblock with bluetoothctl". Confirmed Off keeps
 only the header, the switch and ⋮; On restores the inventory without scanning.
 It opens from its own bar module, and Bluetooth settings is a handoff.
 
-**Bluetooth's Pair device** `partial: C4.2m`. A sub-view, [Back] Pair
+**Bluetooth's Pair device** `native`. A sub-view, [Back] Pair
 device … [⋮], entered with depth travel. "Nearby devices" heads the list with
 Refresh, which reads "Searching…" and refuses presses while BlueZ discovers;
 leaving the view ends Harmony's search, and a search otherwise ends by itself.

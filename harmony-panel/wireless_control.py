@@ -353,6 +353,7 @@ class Controller:
         self.passphrase_sent = False
         self.phase = ""
         self.code_sent = False
+        self.prompt_withdrawal = 0
         self.read_error = ""
         self.read_code = ""
         self.active = None
@@ -385,7 +386,7 @@ class Controller:
                     "code": self.code or self.read_code,
                     **(
                         {"passphraseSent": self.passphrase_sent}
-                        if self.kind == "wifi" else {"phase": self.phase, "codeSent": self.code_sent}
+                        if self.kind == "wifi" else {"phase": self.phase, "codeSent": self.code_sent, "promptWithdrawal": self.prompt_withdrawal}
                     ),
                     "busy": self.active is not None,
                     "requestId": self.request_id,
@@ -674,6 +675,7 @@ class Controller:
             with self.lock:
                 op = self.active
                 if method in ("Cancel", "Release"):
+                    self.prompt_withdrawal += 1
                     self.reject_prompt()
                     if method == "Release":
                         self.registered = False

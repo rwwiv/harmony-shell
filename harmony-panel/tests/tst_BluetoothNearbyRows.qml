@@ -32,6 +32,16 @@ TestCase {
             property var operationAnchor: null
             property string queuedConnect: ""
             property string actionError: ""
+            property string lease: "fixture:1"
+            property string adapterPath: "/adapter/one"
+            property int operationRequestId: 0
+            property bool ownsLease: true
+            property bool backendActionable: true
+            property bool pointerInInventory: false
+            property var credentialOwner: null
+            property string credentialKind: ""
+            readonly property bool hasCredential: !!credentialOwner && credentialOwner.credentialShowing
+            property var partialEntries: []
             property bool operationMarked: false
             property bool powerChanging: false
             property string powerStatus: ""
@@ -49,10 +59,19 @@ TestCase {
                 property bool ready: true
                 property bool busy: false
                 property bool pending: false
+                property string phase: ""
+                property string errorCode: ""
+                property string errorText: ""
+                property bool codeSent: false
+                property int requestId: 0
+                property var prompt: null
             }
             signal clearSecrets
             function nearbyStatus(entry) {
                 return metadata[entry.path] || "";
+            }
+            function pairingFailure(entry) {
+                return operationTarget === entry.path ? actionError : "";
             }
             function recordPointer(anchor, position) {
             }

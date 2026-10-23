@@ -350,6 +350,7 @@ TestCase {
         entries([device("/alpha", "alpha"), device("/pair", "Aardvark", {
                 saved: true
             }), device("/last", "Zulu")]);
+        backend.phase = "connecting";
         backend.errorText = "Paired. Could not connect.";
         backend.ack();
         compare(actions.showAvailable, true);
@@ -404,6 +405,7 @@ TestCase {
         entries(backend.snapshot.entries.map(item => item.path === "/device/nearby" ? Object.assign({}, item, {
                 saved: true
             }) : item));
+        backend.phase = "connecting";
         backend.errorText = "Connect failed after pairing";
         backend.ack();
         compare(actions.partialEntries.length, 1);
@@ -519,13 +521,14 @@ TestCase {
         backend.ack();
         child("bluetoothPrimary-/device/nearby").clicked();
         backend.prompt = backend.promptFor("RequestPinCode");
-        tryVerify(() => child("wirelessPassword").activeFocus);
+        const row = child("wirelessCard-/device/nearby");
+        tryVerify(() => row.credentialPrompt.field.activeFocus);
         const cancels = backend.cancels;
         verify(panel.handleEscape());
         compare(backend.prompt, null);
         verify(actions.showAvailable);
         compare(backend.cancels, cancels + 1);
-        tryVerify(() => child("bluetoothPrimary-/device/nearby").activeFocus);
+        tryVerify(() => row.activeFocus);
         verify(panel.handleEscape());
         tryVerify(() => actions.overview && child("bluetoothPair").activeFocus);
         compare(panel.handleEscape(), false);

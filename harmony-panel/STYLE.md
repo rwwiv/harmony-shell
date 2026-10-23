@@ -289,6 +289,13 @@ Pair device opens discovery rather than scanning on overview open;
 pairing prompts and confirmations remain attached to their device. Secondary device
 actions retain confirmed Forget/Trust. Bluetooth settings stays accessible in either view and
 releases owned work before the existing external Bluetooth handoff.
+Bluetooth's asking row uses PopupCredentialPrompt's PIN, passkey, confirm-code
+and display variants. The PIN remains read-only after a response, selects after
+authentication failure and answers only an explicitly authorized matching retry.
+A passkey clears and departs on commit. Prompt departures keep inert space under
+the pointer; validation room and the command pair are revealed within the list.
+Back cancels a pending pair, with no separate pending Cancel row. Outcome copy
+comes from the correlated error code, phase and codeSent flag, not backend prose.
 
 Tailscale uses PopupHeader with status/dot and the client switch's ink on the edge.
 Account is a filled selector in the main body; Exit node is a labelled filled

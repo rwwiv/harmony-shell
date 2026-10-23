@@ -8,6 +8,64 @@ from pathlib import Path
 
 
 class WirelessNativeTests(unittest.TestCase):
+    def test_pair_phase_and_code_sent_precede_settlement_and_reset_on_request_and_loss(self):
+        self.run_fixture(
+            '''import json,sys
+def emit(request_id=0,busy=False,phase='',sent=False,error='',code='',withdrawal=0):
+    print(json.dumps(dict(snapshot=dict(adapters=[],entries=[]),ready=True,error=error,code=code,busy=busy,requestId=request_id,phase=phase,codeSent=sent,promptWithdrawal=withdrawal)),flush=True)
+emit()
+pair = json.loads(sys.stdin.readline())
+assert pair['action'] == 'pair'
+request_id = pair['requestId']
+emit(request_id,True,'pairing')
+assert json.loads(sys.stdin.readline())['action'] == 'advance'
+emit(request_id,True,'pairing',True)
+assert json.loads(sys.stdin.readline())['action'] == 'advance'
+emit(request_id,True,'connecting',True,withdrawal=1)
+assert json.loads(sys.stdin.readline())['action'] == 'advance'
+emit(request_id,False,'connecting',True,'Pair outcome','AuthenticationFailed',1)
+retry = json.loads(sys.stdin.readline())
+assert retry['action'] == 'pair' and retry['requestId'] > request_id
+emit(retry['requestId'],withdrawal=1)
+for line in sys.stdin: pass
+''',
+            '''
+property int step: 0
+property bool settledWithMetadata: false
+Panel.WirelessController { id: controller; kind: "bluetooth" }
+Connections { target: controller; function onBusyChanged() {
+    if (!controller.busy && controller.errorCode === "AuthenticationFailed")
+        settledWithMetadata = controller.phase === "connecting" && controller.codeSent && controller.replyRequestId === controller.requestId;
+} }
+Timer { interval: 10; running: true; repeat: true; onTriggered: {
+    if (step === 0 && controller.ready) {
+        if (controller.phase || controller.codeSent) throw new Error("Non-default initial metadata");
+        controller.request("pair", "/device", null, controller.acquire()); step = 1;
+    } else if (step === 1 && controller.phase === "pairing" && controller.busy) {
+        if (controller.codeSent) throw new Error("Code sent before response");
+        controller.send({action:"advance"}); step = 2;
+    } else if (step === 2 && controller.codeSent) {
+        if (controller.phase !== "pairing") throw new Error("Unexpected response phase");
+        controller.send({action:"advance"}); step = 3;
+    } else if (step === 3 && controller.phase === "connecting") {
+        if (!controller.codeSent || !controller.busy || controller.promptWithdrawal !== 1) throw new Error("Lost live phase metadata");
+        controller.send({action:"advance"}); step = 4;
+    } else if (step === 4 && !controller.busy) {
+        if (!settledWithMetadata) throw new Error("Settled before outcome metadata");
+        controller.request("pair", "/device", null, controller.lease);
+        if (controller.phase || controller.codeSent || controller.promptWithdrawal !== 1) throw new Error("Previous attempt leaked into retry");
+        step = 5;
+    } else if (step === 5 && !controller.busy) {
+        if (controller.phase || controller.codeSent || controller.replyRequestId !== controller.requestId)
+            throw new Error("Fresh reply retained old metadata");
+        controller.invalidate();
+        if (controller.phase || controller.codeSent) throw new Error("Lost helper retained metadata");
+        console.log("WIRELESS_OK"); Qt.quit();
+    }
+} }
+''',
+        )
+
     def test_discovery_pending_has_no_empty_claim_and_holds_no_pair_write_slot(self):
         self.run_fixture(
             '''import json,sys

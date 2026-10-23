@@ -34,6 +34,10 @@ Item {
         property bool scanPending: false
         property string errorText: ""
         property string errorCode: ""
+        property string phase: ""
+        property bool codeSent: false
+        property int replyRequestId: requestId
+        property int promptWithdrawal: 0
         property var powerIntent: null
         property string powerTarget: ""
         property string powerOwner: ""
@@ -113,6 +117,8 @@ Item {
                 return;
             errorText = "";
             errorCode = "";
+            phase = action === "pair" ? "pairing" : "";
+            codeSent = false;
             pending = action !== "scan";
             scanPending = action === "scan";
             busy = action !== "scan";
@@ -168,6 +174,8 @@ Item {
                 return;
             responses++;
             lastResponse = value;
+            if (["RequestPinCode", "RequestPasskey"].includes(prompt.kind))
+                codeSent = true;
             prompt = null;
         }
     }

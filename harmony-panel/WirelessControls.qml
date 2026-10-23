@@ -34,6 +34,21 @@ Column {
     property bool discoveryEntered: false
     property string announcement: ""
     property int nearbyIndex: 0
+    property var credentialOwner: null
+    property string credentialKind: ""
+    property string restartTarget: ""
+    readonly property bool hasCredential: !!credentialOwner && credentialOwner.credentialShowing === true
+    readonly property bool pointerInInventory: inventoryHover.hovered
+    property real heldCredentialRoom: 0
+    readonly property real credentialValidationRoom: nearbyView && !!controller && controller.ready ? hasCredential ? credentialOwner.credentialPrompt.validationRoom : pointerInInventory ? heldCredentialRoom : 0 : 0
+    onHasCredentialChanged: {
+        if (hasCredential)
+            heldCredentialRoom = credentialOwner.credentialPrompt.validationRoom;
+        else if (!pointerInInventory)
+            heldCredentialRoom = 0;
+    }
+    onPointerInInventoryChanged: if (!pointerInInventory && !hasCredential)
+        heldCredentialRoom = 0
     Keys.onPressed: event => {
         event.accepted = false;
         if (!nearbyView || ![Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End, Qt.Key_Left, Qt.Key_Right].includes(event.key))
@@ -47,13 +62,14 @@ Column {
         peers[next].forceActiveFocus(Qt.TabFocusReason);
     }
     readonly property bool nearbyView: flatBluetooth && showAvailable
-    readonly property bool inventoryFrozen: nearbyView && !!controller && controller.ready && (inventoryHover.hovered || !!prompt)
+    readonly property bool inventoryFrozen: nearbyView && !!controller && controller.ready && (inventoryHover.hovered || !!prompt || hasCredential)
     property bool inventoryCurrent: false
     onInventoryFrozenChanged: if (!inventoryFrozen)
         syncEntries()
     property bool navigationScanRequested: false
     onShowAvailableChanged: {
         if (showAvailable) {
+            heldCredentialRoom = 0;
             navigationStarting("deeper");
             inventoryCurrent = false;
             discoveryEntered = false;
@@ -84,17 +100,17 @@ Column {
             disconnect: "Disconnecting",
             forget: "Forgetting",
             trust: retainedEntry && retainedEntry.trusted ? "Removing trust from" : "Trusting",
-            pair: "Pairing"
+            pair: controller && controller.phase === "connecting" ? "Connecting" : "Pairing"
         }[operationAction] || "Working")
     readonly property string waitingReason: powerChanging ? "Waiting: " + powerStatus : "Waiting: " + (nearbyView && operationAction === "trust" ? "Trusting" : runningVerb) + (retainedEntry ? " " + retainedEntry.name : "")
-    readonly property bool operationMarked: operationPending.marked
+    readonly property bool operationMarked: operationPending.marked || hasCredential
     readonly property bool navigationBlocked: nearbyView && navigationScanRequested && !!controller && (controller.busy || controller.pending)
-    readonly property bool rowWritePending: nearbyView && !!controller && (controller.busy || controller.pending)
+    readonly property bool rowWritePending: nearbyView && !!controller && (controller.busy || controller.pending || hasCredential)
     readonly property bool searchObserved: !!adapter && adapter.scanning === true
     property bool ownSearch: false
     readonly property bool searchMarked: searchObserved && (!ownSearch || searchPending.marked)
     readonly property string searchError: nearbyView && operationAction === "scan" && actionError ? controller && controller.errorCode === "Deadline" ? "Search timed out" : "Could not search" : ""
-    readonly property string searchStatus: searchError || (navigationBlocked && operationMarked ? (operationAction === "trust" ? "Trusting" : runningVerb) + "…" : "")
+    readonly property string searchStatus: controller && controller.ready && controller.errorCode === "ServiceRestarted" && restartTarget && !displayedEntries.some(item => item.path === restartTarget) ? "Service restarted" : searchError || (navigationBlocked && operationMarked ? (operationAction === "trust" ? "Trusting" : runningVerb) + "…" : "")
     PopupPending {
         id: searchPending
         objectName: "bluetoothSearchPending"
@@ -140,9 +156,11 @@ Column {
             }
         }
     }
-    readonly property var prompt: controller && ownsLease && controller.ready && controller.prompt && controller.prompt.lease === lease && controller.prompt.requestId === operationRequestId && retainedEntry && (!flatBluetooth || (controller.requestId === operationRequestId && retainedEntry.path === operationTarget && retainedEntry.adapter === adapterPath && entries.some(item => item.path === operationTarget))) ? controller.prompt : null
-    readonly property string actionError: connectionError || (controller && ownsLease && operationRequestId >= 0 && controller.requestId === operationRequestId && controller.errorText ? controller.ready ? controller.errorText : flatBluetooth ? "" : "Change not confirmed. Retry when available." : "")
-    readonly property bool actionable: !!controller && ownsLease && controller.ready && !controller.busy && !("pending" in controller && controller.pending) && (!flatBluetooth || observedPower !== null && !powerBlocked)
+    readonly property var prompt: controller && ownsLease && controller.ready && controller.prompt && controller.prompt.lease === lease && controller.prompt.requestId === operationRequestId && retainedEntry && (!flatBluetooth || (controller.requestId === operationRequestId && retainedEntry.path === operationTarget && retainedEntry.adapter === adapterPath && (nearbyView || entries.some(item => item.path === operationTarget)))) ? controller.prompt : null
+    readonly property bool requestOutcomeCurrent: !!controller && (!flatBluetooth || !("replyRequestId" in controller) || controller.replyRequestId === operationRequestId)
+    readonly property string actionError: connectionError || (controller && ownsLease && requestOutcomeCurrent && operationRequestId >= 0 && controller.requestId === operationRequestId && controller.errorText ? controller.ready ? controller.errorText : flatBluetooth ? "" : "Change not confirmed. Retry when available." : "")
+    readonly property bool backendActionable: !!controller && ownsLease && controller.ready && !controller.busy && !("pending" in controller && controller.pending) && (!flatBluetooth || observedPower !== null && !powerBlocked)
+    readonly property bool actionable: backendActionable && !hasCredential
     readonly property bool scanPending: !!controller && !bluetooth && ownsLease && controller.ready && operationAction === "scan" && controller.requestId === operationRequestId && (controller.busy || controller.pending)
     readonly property bool inventoryEmpty: !!controller && controller.ready && !!adapter && powered && !overview && displayedEntries.length === 0 && !controller.discovering && !adapter.scanning && !("scanPending" in controller && controller.scanPending) && !(operationAction === "scan" && (controller.busy || controller.pending))
     readonly property bool connectionActionable: !queuedConnect && (actionable || scanPending)
@@ -162,6 +180,7 @@ Column {
     readonly property bool confirmedOff: flatBluetooth && observedPower === false
     onConfirmedOffChanged: {
         if (confirmedOff) {
+            heldCredentialRoom = 0;
             partialEntries = [];
             navigationStarting("replace");
             clearTarget();
@@ -214,6 +233,7 @@ Column {
     }
     onOwnsLeaseChanged: {
         if (!ownsLease) {
+            closeCredential("loss");
             queuedConnect = "";
             clearSecrets();
         }
@@ -242,7 +262,7 @@ Column {
             reconcileNearbyFocus();
             return;
         }
-        if (nearbyView && operationTarget && retainedEntry && (prompt || controller.busy || actionError)) {
+        if (nearbyView && controller && operationTarget && retainedEntry && (prompt || controller.busy || actionError)) {
             let oldIndex = -1;
             for (let i = 0; i < rows.count; ++i)
                 if (rows.get(i).entryData.path === operationTarget)
@@ -343,6 +363,66 @@ Column {
         }
         return line.join(" · ");
     }
+    function pairingFailure(entry) {
+        if (!nearbyView || !controller || !controller.ready || !ownsLease)
+            return "";
+        if (entry.path === restartTarget && controller.errorCode === "ServiceRestarted")
+            return "Service restarted. Try again.";
+        if (cancelRequested)
+            return "";
+        if (partialEntries.some(item => item.path === entry.path) && !(controller.busy && operationTarget === entry.path))
+            return "Paired. Could not connect.";
+        if (entry.path !== operationTarget || !requestOutcomeCurrent || !actionError || controller.errorCode === "Cancelled")
+            return "";
+        if (controller.phase === "connecting")
+            return "Paired. Could not connect.";
+        const code = controller.errorCode || "";
+        if (code === "AuthenticationFailed")
+            return controller.codeSent ? credentialKind === "pin" ? "Could not pair. Check the PIN." : "Could not pair. Check the code." : "Could not pair. Try again.";
+        return ({
+                AuthenticationRejected: "Pairing rejected. Try again.",
+                AuthenticationCanceled: "Pairing cancelled. Try again.",
+                AuthenticationTimeout: "Pairing timed out. Try again.",
+                Deadline: "Pairing timed out. Try again.",
+                ConnectionAttemptFailed: "Could not reach it. Try again.",
+                InProgress: "Bluetooth is busy. Try again.",
+                Busy: "Bluetooth is busy. Try again.",
+                NotReady: "Bluetooth isn't ready. Try again.",
+                UnknownObject: "Device not found. Try again.",
+                Gone: "Device not found. Try again.",
+                NoAgent: "Could not ask for the code.",
+                AgentUnavailable: "Could not ask for the code.",
+                NotAuthorized: "Not allowed by the service.",
+                AccessDenied: "Not allowed by the service.",
+                Unconfirmed: "Not confirmed. It may still pair.",
+                Timeout: "Not confirmed. It may still pair.",
+                NoReply: "Not confirmed. It may still pair.",
+                ServiceRestarted: "Service restarted. Try again."
+            }[code] || "Could not pair. Try again.");
+    }
+    function closeCredential(reason) {
+        if (credentialOwner)
+            credentialOwner.closeCredential(reason);
+        credentialOwner = null;
+    }
+    function settleCredential() {
+        if (credentialOwner)
+            credentialOwner.settleCredential();
+    }
+    function scheduleCredentialSettlement() {
+        Qt.callLater(() => {
+            if (root)
+                root.settleCredential();
+        });
+    }
+    function revealCredential(item, bottom) {
+        Qt.callLater(() => {
+            if (!item || !hasCredential || credentialOwner.credentialPrompt !== item)
+                return;
+            const end = item.mapToItem(inventoryRows, 0, bottom).y;
+            inventory.contentY = Math.max(0, Math.min(inventory.contentHeight - inventory.height, Math.max(inventory.contentY, end - inventory.height)));
+        });
+    }
     function nearbyRows() {
         const result = [];
         for (let i = 0; i < rowRepeater.count; ++i) {
@@ -400,6 +480,10 @@ Column {
         syncEntries();
     }
     function closed() {
+        heldCredentialRoom = 0;
+        closeCredential("close");
+        credentialKind = "";
+        restartTarget = "";
         partialEntries = [];
         navigationStarting("replace");
         inventoryCurrent = false;
@@ -447,6 +531,7 @@ Column {
         }
     }
     function cancelOperation(reason = Qt.OtherFocusReason) {
+        closeCredential("cancel");
         queuedConnect = "";
         clearSecrets();
         cancelRequested = true;
@@ -463,6 +548,8 @@ Column {
             cancelConfirmation(Qt.TabFocusReason);
             return true;
         }
+        if (hasCredential && credentialOwner.handleCredentialEscape())
+            return true;
         if (prompt || (!nearbyView && ownsLease && controller.busy && !cancelRequested)) {
             cancelOperation(Qt.TabFocusReason);
             return true;
@@ -494,6 +581,10 @@ Column {
         savedButton.forceActiveFocus(reason);
     }
     function leaveDiscovery(reason = Qt.OtherFocusReason) {
+        heldCredentialRoom = 0;
+        closeCredential("back");
+        credentialKind = "";
+        restartTarget = "";
         partialEntries = [];
         navigationStarting("back");
         cancelOperation();
@@ -514,7 +605,7 @@ Column {
         else
             discoveryButton.forceActiveFocus(reason);
     }
-    function request(action, target, value) {
+    function request(action, target, value, credentialRetry = false) {
         if (action === "connect" && scanPending && !queuedConnect && entries.some(item => item.path === target)) {
             queuedConnect = target;
             retainedEntry = entries.find(item => item.path === target);
@@ -522,8 +613,12 @@ Column {
             return;
         }
         const heldConnect = nearbyView && action === "connect" && partialEntries.some(item => item.path === target);
-        if (!actionable || !heldConnect && !adapters.concat(entries).some(item => item.path === target))
+        const ownedRetry = credentialRetry && backendActionable && hasCredential && credentialOwner.entry.path === target && credentialOwner.entry.adapter === adapterPath && action === "pair";
+        if (!(actionable || ownedRetry) || !(heldConnect || ownedRetry) && !adapters.concat(entries).some(item => item.path === target))
             return;
+        if (!credentialRetry)
+            credentialKind = "";
+        restartTarget = "";
         connectionError = "";
         if (!flatBluetooth || (confirmation && confirmation.target === target)) {
             confirmation = null;
@@ -531,7 +626,7 @@ Column {
         }
         clearSecrets();
         cancelRequested = false;
-        retainedEntry = entries.find(item => item.path === target) || null;
+        retainedEntry = entries.find(item => item.path === target) || (ownedRetry ? credentialOwner.entry : null);
         operationTarget = target;
         operationAction = action;
         controller.request(action, target, value, lease);
@@ -602,9 +697,36 @@ Column {
     }
     Component.onDestruction: closed()
     Connections {
+        target: root.credentialOwner ? root.credentialOwner.credentialPrompt : null
+        function onValidationRoomChanged() {
+            const current = root.credentialOwner ? root.credentialOwner.credentialPrompt : null;
+            if (current && current.showing)
+                root.heldCredentialRoom = current.validationRoom;
+        }
+    }
+    Connections {
         target: root.controller
+        ignoreUnknownSignals: true
+        function onPhaseChanged() {
+            root.scheduleCredentialSettlement();
+        }
+        function onErrorCodeChanged() {
+            root.scheduleCredentialSettlement();
+        }
+        function onPromptChanged() {
+            root.scheduleCredentialSettlement();
+        }
+        function onPromptWithdrawalChanged() {
+            root.scheduleCredentialSettlement();
+        }
+        function onPendingChanged() {
+            root.scheduleCredentialSettlement();
+        }
         function onReadyChanged() {
             if (!root.controller.ready) {
+                root.heldCredentialRoom = 0;
+                if (root.nearbyView && root.operationTarget && root.operationAction === "pair")
+                    root.restartTarget = root.operationTarget;
                 root.partialEntries = [];
                 root.inventoryCurrent = false;
             }
@@ -619,9 +741,10 @@ Column {
             }
         }
         function onBusyChanged() {
+            root.scheduleCredentialSettlement();
             if (root.queuedConnect)
                 return;
-            if (root.nearbyView && !root.cancelRequested && root.controller.ready && !root.controller.busy && root.controller.errorText && root.controller.requestId === root.operationRequestId && ["pair", "connect"].includes(root.operationAction)) {
+            if (root.nearbyView && !root.cancelRequested && root.controller.ready && !root.controller.busy && root.controller.errorText && root.requestOutcomeCurrent && root.controller.requestId === root.operationRequestId && (root.controller.phase === "connecting" || root.partialEntries.some(item => item.path === root.operationTarget)) && ["pair", "connect"].includes(root.operationAction)) {
                 const entry = root.entries.find(item => item.path === root.operationTarget);
                 if (entry && entry.saved && !entry.connected && !root.partialEntries.some(item => item.path === entry.path))
                     root.partialEntries = root.partialEntries.concat([entry]);
@@ -928,6 +1051,10 @@ Column {
                 id: rowRepeater
                 model: rows
                 delegate: EntryRow {}
+            }
+            Item {
+                width: parent.width
+                height: root.credentialValidationRoom
             }
         }
     }

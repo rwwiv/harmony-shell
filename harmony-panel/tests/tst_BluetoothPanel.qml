@@ -397,7 +397,8 @@ TestCase {
         findChild(frame.menu, "bluetoothPrimary-/device/nearby").clicked();
         backend.prompt = backend.promptFor("RequestPinCode");
         const row = findChild(frame.menu, "wirelessCard-/device/nearby");
-        const motion = findChild(row, "wirelessPromptEntrance");
+        row.settleCredential();
+        const motion = row.credentialPrompt.entrance;
         compare(motion.amount, 0);
         tryVerify(() => motion.amount > 0 && motion.amount < 1);
         frame.menu.actions.cancelOperation();
@@ -794,7 +795,10 @@ TestCase {
         compare(backend.calls[1].action, "pair");
         backend.prompt = backend.promptFor(kind);
         wait(1);
-        verify(child("wirelessPrompt").visible);
+        tryVerify(() => credential().showing);
+    }
+    function credential(parent = panel) {
+        return child("wirelessCredential-/device/nearby", parent);
     }
     function test_overview_plain_rows_and_explicit_operations() {
         compare(backend.calls.length, 0);
@@ -1180,7 +1184,7 @@ TestCase {
     }
     function test_power_off_leaves_discovery_and_clears_prompt() {
         pair();
-        const field = child("wirelessPassword");
+        const field = credential().field;
         field.text = "1234";
         let cleared = false;
         field.textChanged.connect(function () {
@@ -1201,7 +1205,7 @@ TestCase {
     function test_pin_identity_refresh_reorder_and_response() {
         pair();
         const row = child("wirelessCard-/device/nearby");
-        const field = child("wirelessPassword", row);
+        const field = credential(row).field;
         field.text = "1234";
         backend.snapshot = Object.assign({}, backend.snapshot, {
             entries: backend.snapshot.entries.concat([
@@ -1215,32 +1219,34 @@ TestCase {
             ]).reverse()
         });
         wait(1);
-        compare(child("wirelessPassword", child("wirelessCard-/device/nearby")), field);
+        compare(credential(child("wirelessCard-/device/nearby")).field, field);
         verify(!findChild(panel, "wirelessCard-/device/another"), "Arrivals wait while a prompt is open");
         compare(field.text, "1234");
         backend.prompt = backend.promptFor("RequestPinCode", "replacement");
-        compare(field.text, "");
+        tryCompare(field, "text", "");
         field.text = "5678";
-        mouseClick(child("wirelessRespond", row));
+        mouseClick(credential(row).commitCommand);
         compare(backend.responses, 1);
         compare(backend.lastResponse, "5678");
-        compare(field.text, "");
+        compare(field.text, "5678");
+        verify(field.readOnly);
     }
     function test_confirmation_accept_and_cancel() {
         pair("RequestConfirmation");
-        compare(child("wirelessCode").text, "123456");
-        verify(!child("wirelessPassword").visible);
-        mouseClick(child("wirelessRespond"));
+        compare(child("credentialCode", credential()).text, "123456");
+        verify(!credential().field.visible);
+        mouseClick(credential().commitCommand);
         compare(backend.lastResponse, true);
         backend.prompt = backend.promptFor("RequestConfirmation", "second");
         const cancels = backend.cancels;
-        mouseClick(child("wirelessCancelPrompt"));
+        tryVerify(() => credential().showing);
+        mouseClick(credential().cancelCommand);
         compare(backend.cancels, cancels + 1);
         compare(backend.prompt, null);
     }
     function test_back_clears_pin_and_advanced_single_clean_handoff() {
         pair();
-        child("wirelessPassword").text = "1234";
+        credential().field.text = "1234";
         mouseClick(child("wirelessDiscoveryBack"));
         verify(actions.overview);
         compare(backend.prompt, null);
@@ -1251,7 +1257,8 @@ TestCase {
         backend.ack();
         mouseClick(child("bluetoothPrimary-/device/nearby"));
         backend.prompt = backend.promptFor("RequestPinCode");
-        const field = child("wirelessPassword");
+        tryVerify(() => credential().showing);
+        const field = credential().field;
         field.text = "9999";
         panel.actionRequested.connect(function () {
             compare(field.text, "");
@@ -1329,7 +1336,7 @@ TestCase {
     }
     function test_loss_clears_secrets(data) {
         pair();
-        const field = child("wirelessPassword");
+        const field = credential().field;
         field.text = "1234";
         if (data.loss === "device")
             backend.snapshot = Object.assign({}, backend.snapshot, {
@@ -1346,7 +1353,11 @@ TestCase {
             backend.lease = "other-owner";
         else
             backend.ready = false;
-        compare(actions.prompt, null);
+        if (data.loss === "device") {
+            verify(actions.prompt !== null);
+            compare(field.text, "1234");
+        } else
+            compare(actions.prompt, null);
         compare(backend.responses, 0);
         if (data.loss === "lease" || data.loss === "freshness")
             compare(field.text, "");
@@ -1548,15 +1559,15 @@ TestCase {
     }
     function test_prompt_cancel_restores_visible_inline_pair() {
         pair();
-        const field = child("wirelessPassword");
+        const field = credential().field;
         field.text = "1234";
         verify(panel.handleEscape());
         wait(40);
         compare(field.text, "");
         const primary = child("bluetoothPrimary-/device/nearby");
         verify(primary.visible);
-        verify(primary.activeFocus);
-        verify(primary.visualFocus);
+        const row = child("wirelessCard-/device/nearby");
+        verify(row.activeFocus);
     }
     function test_trust_remains_secondary_and_confirmed() {
         mouseClick(child("wirelessMore-/device/keyboard"));
@@ -1870,7 +1881,7 @@ TestCase {
         pair();
         const row = child("wirelessCard-/device/nearby");
         const name = child("wirelessNameLabel-/device/nearby");
-        const field = child("wirelessPassword", row);
+        const field = credential(row).field;
         verify(!child("bluetoothPrimary-/device/nearby").visible);
         compare(field.mapToItem(row, 0, 0).x, 0);
         compare(field.width, row.width);

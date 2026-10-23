@@ -1628,7 +1628,10 @@ shared controller failure sentence remains unchanged until Network's pass.
 
 Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
 discovery, pairing, Trust/Remove trust, and confirmed Forget actions. PIN entry,
-passkey display and matching-code confirmation stay inline. Pairing does not
+passkey display and matching-code confirmation use PopupCredentialPrompt inline.
+Pair confirms pairing and then connects; the verb changes to Connecting… and a
+confirmed connection returns to Devices. A partial success keeps Connect and its
+outcome in the asking row until departure. Pairing does not
 automatically trust a device or make the adapter discoverable. Discovery owns only
 this bus connection's reference, ends after 45 seconds while idle, and is released
 before pairing or when its popup closes. Other clients' discovery is not stopped.
@@ -1748,8 +1751,14 @@ requests require the current daemon's unique bus owner and root UID, an active
 dispatched operation, and its exact device/network. Responses require matching
 operation, prompt and popup-lease IDs. Switching screens or closing the owning
 popup rejects outstanding credentials. Password fields use password echo;
-Wi-Fi keeps the submitted draft in its field, while Bluetooth retains its
-existing submit cleanup. Both clear on cancel and close. Input travels only over private stdin and D-Bus,
+Wi-Fi and Bluetooth PIN fields keep the submitted draft read-only through their
+request. An authentication failure selects a PIN; only an explicit Pair retry
+may answer the matching new PIN request with that draft. Bluetooth passkeys clear
+and leave on commit. PIN and passkey fields stay masked; agent-provided codes
+use the confirm-code or display prompt. A withdrawal removes the Bluetooth prompt,
+leaving an inert gap while the pointer stays in the list. Bluetooth drafts also clear on
+success, Cancel, Escape, Back, close, source or lease loss, and unrelated identity
+changes. Input travels only over private stdin and D-Bus,
 not argv, files, environment, clipboard or logs. Display PINs/passkeys are prompt
 data, not log data.
 

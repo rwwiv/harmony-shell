@@ -21,6 +21,10 @@ Scope {
     property int scanRequestId: -1
     property string errorText: ""
     property string errorCode: ""
+    property string phase: ""
+    property bool codeSent: false
+    property int replyRequestId: 0
+    property int promptWithdrawal: 0
     property bool passphraseSent: false
     property string requestAction: ""
     property string requestOwner: ""
@@ -100,6 +104,8 @@ Scope {
         busy = !reading;
         errorText = "";
         errorCode = "";
+        phase = "";
+        codeSent = false;
         passphraseSent = false;
         send({
             action: action,
@@ -136,6 +142,8 @@ Scope {
         prompt = null;
     }
     function invalidate() {
+        phase = "";
+        codeSent = false;
         service = "";
         powerIntent = null;
         failed = true;
@@ -160,6 +168,8 @@ Scope {
         }
         onRunningChanged: {
             if (!running) {
+                root.phase = "";
+                root.codeSent = false;
                 if (!root.readyThisStart)
                     root.unavailable = true;
                 root.ready = false;
@@ -196,6 +206,10 @@ Scope {
                     }
                     root.errorText = value.error;
                     root.errorCode = typeof value.code === "string" ? value.code : "";
+                    root.phase = typeof value.phase === "string" ? value.phase : "";
+                    root.codeSent = value.codeSent === true;
+                    root.replyRequestId = value.requestId;
+                    root.promptWithdrawal = Number.isInteger(value.promptWithdrawal) ? value.promptWithdrawal : 0;
                     root.passphraseSent = value.passphraseSent === true;
                     root.discovering = value.discovering === true;
                     if (value.requestId === root.scanRequestId)

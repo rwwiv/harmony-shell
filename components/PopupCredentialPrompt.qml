@@ -361,6 +361,7 @@ Controls.Control {
     }
     PopupPending {
         id: waiting
+        animationsEnabled: root.animationsEnabled
         pending: root.submitted
     }
     PopupFocusGroup {

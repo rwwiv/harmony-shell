@@ -209,6 +209,7 @@ class WirelessTests(unittest.TestCase):
             self.assertEqual(prompt["entered"], entered)
             self.assertEqual(prompt["code"], "123456")
             self.assertTrue(prompt["display"])
+            self.assertEqual(self.events[-1]["promptWithdrawal"], 0)
         self.assertEqual(len(set(ids)), 1)
         cancelled = Invocation()
         self.controller.agent_call(None, self.bus.owner, self.controller.agent_path, "",
@@ -218,10 +219,34 @@ class WirelessTests(unittest.TestCase):
         self.assertIsNone(self.controller.prompt)
         self.assertEqual(self.events[-1]["code"], "")
         self.assertTrue(self.events[-1]["ready"])
+        self.assertEqual(self.events[-1]["promptWithdrawal"], 1)
         # A later display after withdrawal is a new prompt, not a revived one.
         self.controller.agent_call(None, self.bus.owner, self.controller.agent_path, "",
                                    "DisplayPasskey", GLib.Variant("(ouq)", (self.device, 123456, 0)), Invocation())
         self.assertNotEqual(self.events[-1]["prompt"]["id"], ids[0])
+        self.assertEqual(self.events[-1]["promptWithdrawal"], 1)
+
+    def test_pin_response_null_is_not_a_withdrawal_but_later_agent_cancel_is(self):
+        self.operation()
+        self.controller.registered = True
+        invocation = self.agent("RequestPinCode")
+        prompt = self.controller.prompt
+        self.controller.response(dict(lease="screen:1", requestId=1,
+                                      promptId=prompt["id"], value="fixture-pin"))
+        self.assertTrue(invocation.done.is_set())
+        self.assertIsNone(self.events[-1]["prompt"])
+        self.assertTrue(self.events[-1]["codeSent"])
+        self.assertEqual(self.events[-1]["promptWithdrawal"], 0)
+        cancelled = Invocation()
+        self.controller.agent_call(self.controller.pairing_bus, self.bus.owner,
+                                   self.controller.agent_path, "", "Cancel",
+                                   GLib.Variant("()", ()), cancelled)
+        self.assertEqual(cancelled.value, ())
+        self.assertIsNone(self.events[-1]["prompt"])
+        self.assertEqual(self.events[-1]["promptWithdrawal"], 1)
+        self.assertTrue(self.events[-1]["busy"])
+        self.assertTrue(self.events[-1]["ready"])
+        self.assertFalse(self.controller.active.get("cancelled"))
 
     def test_cancel_during_post_pair_connect_readback_uses_live_request(self):
         def incomplete(path, interface, method, args):

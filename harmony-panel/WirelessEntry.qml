@@ -21,14 +21,175 @@ Controls.Control {
     readonly property real nearbyBaseHeight: nearbyMetadata || entry.blocked ? Math.max(53.2, bluetoothRow.nameLabel.implicitHeight + Style.spaceAttached + bluetoothRow.statusLabel.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
     readonly property var bluetoothPrimary: bluetoothRow.command
     readonly property var rowMore: bluetoothRow.menu
+    readonly property alias credentialPrompt: credential
+    readonly property bool credentialShowing: credential.showing
+    property var credentialContext: null
+    property var credentialBridge: null
+    readonly property string credentialKind: credentialContext ? credentialContext.kind : ""
+    readonly property bool credentialSourceCurrent: !!credentialContext && nearby && controls.controller === credentialContext.controller && controls.controller.ready && controls.ownsLease && controls.lease === credentialContext.lease && controls.adapterPath === credentialContext.adapter && entry.adapter === credentialContext.adapter && controls.observedPower === true && entry.path === credentialContext.target && controls.operationTarget === credentialContext.target && controls.operationAction === "pair"
+    readonly property string credentialWait: credentialKind === "RequestPinCode" ? "Pairing: enter the PIN below" : credentialKind === "RequestPasskey" ? "Pairing: enter the code below" : credentialKind === "RequestConfirmation" ? "Pairing: check the code below" : "Pairing: enter the code on the device"
+    onPromptChanged: scheduleCredential()
+    onCredentialSourceCurrentChanged: {
+        if (credentialContext && !credentialSourceCurrent)
+            credential.clearDraft();
+        scheduleCredential();
+    }
+    function scheduleCredential() {
+        Qt.callLater(() => {
+            if (root)
+                root.settleCredential();
+        });
+    }
+    onCredentialShowingChanged: {
+        if (credentialShowing)
+            controls.credentialOwner = root;
+        else if (controls.credentialOwner === root)
+            controls.credentialOwner = null;
+    }
+    function closeCredential(reason) {
+        credentialBridge = null;
+        if (reason === "success")
+            credential.success();
+        else if (reason === "back")
+            credential.back();
+        else if (reason === "withdraw")
+            credential.withdraw();
+        else
+            credential.closed();
+        credentialContext = null;
+        if (controls.credentialOwner === root)
+            controls.credentialOwner = null;
+    }
+    function handleCredentialEscape() {
+        return credentialShowing && credential.cancel();
+    }
+    function matchingCredential(candidate, requestId) {
+        return credentialSourceCurrent && controls.operationRequestId === requestId && controls.controller.requestId === requestId && candidate && candidate.lease === credentialContext.lease && candidate.requestId === requestId;
+    }
+    function settleCredential() {
+        const candidate = prompt;
+        if (credentialContext) {
+            if (!credentialSourceCurrent) {
+                closeCredential("withdraw");
+                return;
+            }
+            if (("promptWithdrawal" in controls.controller ? controls.controller.promptWithdrawal : 0) !== credentialContext.withdrawal) {
+                closeCredential("withdraw");
+                return;
+            }
+            const expected = credentialBridge ? credentialBridge.requestId : credentialContext.requestId;
+            if (controls.controller.requestId !== expected || controls.operationRequestId !== expected) {
+                closeCredential("withdraw");
+                return;
+            }
+            if (controls.controller.prompt && !candidate) {
+                closeCredential("withdraw");
+                return;
+            }
+            if (controls.controller.phase === "connecting") {
+                closeCredential("success");
+                return;
+            }
+            if (candidate) {
+                if (!matchingCredential(candidate, expected)) {
+                    closeCredential("withdraw");
+                    return;
+                }
+                if (credentialBridge) {
+                    if (candidate.kind !== "RequestPinCode") {
+                        closeCredential("withdraw");
+                    } else {
+                        credentialContext = Object.assign({}, credentialContext, {
+                            requestId: expected,
+                            responseId: candidate.id
+                        });
+                        credentialBridge = null;
+                        controls.controller.respond(controls.lease, candidate.id, credential.field.text);
+                    }
+                    return;
+                }
+                if (candidate.id === credentialContext.responseId && candidate.kind === credentialContext.kind) {
+                    credential.code = candidate.code || "";
+                    return;
+                }
+                closeCredential("withdraw");
+            } else if (credential.submitted && credential.variant === "pin") {
+                if (controls.controller.busy || controls.controller.pending)
+                    return;
+                if (controls.controller.errorCode === "AuthenticationFailed" && controls.controller.codeSent) {
+                    credential.failed("");
+                    return;
+                }
+                closeCredential(controls.controller.errorCode ? "withdraw" : "success");
+                return;
+            } else if (credential.retry && !credentialBridge) {
+                return;
+            } else if (credentialBridge && (controls.controller.busy || controls.controller.pending)) {
+                return;
+            } else {
+                closeCredential("withdraw");
+                return;
+            }
+        }
+        if (!nearby || !candidate || !controls.controller || !controls.controller.ready || !controls.ownsLease || controls.observedPower !== true || candidate.lease !== controls.lease || candidate.requestId !== controls.operationRequestId || controls.controller.requestId !== candidate.requestId)
+            return;
+        const variant = ({
+                RequestPinCode: "pin",
+                RequestPasskey: "passkey",
+                RequestConfirmation: "confirm-code",
+                DisplayPinCode: "display",
+                DisplayPasskey: "display"
+            })[candidate.kind];
+        if (!variant)
+            return;
+        credentialContext = {
+            controller: controls.controller,
+            lease: controls.lease,
+            adapter: controls.adapterPath,
+            target: entry.path,
+            requestId: candidate.requestId,
+            originalRequestId: candidate.requestId,
+            withdrawal: "promptWithdrawal" in controls.controller ? controls.controller.promptWithdrawal : 0,
+            promptId: candidate.id,
+            responseId: candidate.id,
+            kind: candidate.kind
+        };
+        credential.variant = variant;
+        controls.credentialKind = variant;
+        credential.code = candidate.code || "";
+        credential.open();
+    }
+    function respondCredential(value, retry) {
+        if (!credentialSourceCurrent)
+            return closeCredential("withdraw");
+        if (retry) {
+            if (credential.variant !== "pin" || !controls.backendActionable || controls.controller.requestId !== credentialContext.requestId)
+                return closeCredential("withdraw");
+            const next = controls.controller.requestId + 1;
+            credentialBridge = {
+                requestId: next
+            };
+            controls.request("pair", entry.path, null, true);
+            if (controls.controller.requestId !== next || controls.operationRequestId !== next)
+                closeCredential("withdraw");
+            else
+                credentialContext = Object.assign({}, credentialContext, {
+                    requestId: next
+                });
+            return;
+        }
+        if (!matchingCredential(prompt, credentialContext.requestId) || prompt.id !== credentialContext.responseId || prompt.kind !== credentialContext.kind)
+            return closeCredential("withdraw");
+        controls.controller.respond(controls.lease, prompt.id, credential.variant === "passkey" ? String(value) : value);
+    }
     readonly property real cornerRadius: controls.cornerRadius
     objectName: "wirelessCard-" + entry.path
     opacity: nearby && entry.departed ? 0 : 1
     focusPolicy: nearby ? Qt.StrongFocus : Qt.NoFocus
     Accessible.ignored: !nearby || !!entry.departed
     Accessible.role: nearby ? Accessible.Button : Accessible.NoRole
-    Accessible.name: nearby && !entry.blocked && !prompt ? primaryText + " " + nearbyName : nearby ? nearbyName : ""
-    Accessible.description: nearby ? [bluetoothRow.statusText, primaryAccessibleDescription].filter(Boolean).join(" · ") : ""
+    Accessible.name: nearby && !entry.blocked && !prompt && !credentialShowing ? primaryText + " " + nearbyName : nearby ? nearbyName : ""
+    Accessible.description: nearby ? [bluetoothRow.statusText, credentialShowing ? credentialWait : primaryAccessibleDescription].filter(Boolean).join(" · ") : ""
     Keys.onPressed: event => {
         event.accepted = nearby && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
         if (event.accepted && !event.isAutoRepeat)
@@ -73,10 +234,10 @@ Controls.Control {
     readonly property bool confirming: !!controls.confirmation && controls.confirmation.target === entry.path
     readonly property var prompt: controls.operationTarget === entry.path ? controls.prompt : null
     readonly property bool working: controls.queuedConnect === entry.path || (!!controls.controller && controls.controller.busy && controls.operationTarget === entry.path)
-    readonly property bool rowPending: flatBluetooth && !!controls.controller && (controls.controller.busy || controls.controller.pending)
+    readonly property bool rowPending: flatBluetooth && !!controls.controller && (controls.controller.busy || controls.controller.pending || nearby && controls.hasCredential)
     readonly property bool primaryPending: working && ["connect", "disconnect", "pair"].includes(controls.operationAction)
     readonly property bool trustPending: working && controls.operationAction === "trust"
-    readonly property string failureText: partialPair && !working ? "Paired. Could not connect." : flatBluetooth && controls.operationTarget === entry.path && controls.actionError ? nearby && entry.saved && !entry.connected ? "Paired. Could not connect." : ({
+    readonly property string failureText: nearby ? controls.pairingFailure(entry) : partialPair && !working ? "Paired. Could not connect." : flatBluetooth && controls.operationTarget === entry.path && controls.actionError ? ({
             connect: "Could not connect.",
             disconnect: "Could not disconnect.",
             trust: "Could not change trust."
@@ -220,7 +381,7 @@ Controls.Control {
             tooltip.keyboardFocus: root.nearby ? root.visualFocus : visualFocus
             command.Accessible.name: root.primaryAccessibleName
             command.Accessible.description: root.primaryAccessibleDescription
-            command.visible: root.flatBluetooth && !root.entry.blocked && root.controls.observedPower !== null && !root.confirming && !root.prompt
+            command.visible: root.flatBluetooth && !root.entry.blocked && root.controls.observedPower !== null && !root.confirming && !root.prompt && !root.credentialShowing
             command.enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.powered && root.entry.available !== false && !root.entry.blocked
             command.label.color: root.rowPending && !root.primaryPending && root.controls.operationMarked ? PopupStyle.disabledText : command.textColor
             menu.objectName: (root.flatBluetooth ? "wirelessMore-" : "wirelessUnusedMore-") + root.entry.path
@@ -617,14 +778,44 @@ Controls.Control {
                 }
             }
         }
+        PopupCredentialPrompt {
+            id: credential
+            objectName: "wirelessCredential-" + root.entry.path
+            width: parent.width
+            active: false
+            visible: showing || departureHeight > 0
+            lease: root.credentialContext ? root.credentialContext.lease : ""
+            requestId: root.credentialContext ? root.credentialContext.originalRequestId : 0
+            target: root.credentialContext ? root.credentialContext.target : ""
+            promptId: root.credentialContext ? root.credentialContext.promptId : ""
+            contextCurrent: root.credentialContext !== null
+            controllerReady: !!root.controls.controller && root.controls.controller.ready
+            pointerInFreezeZone: root.controls.pointerInInventory
+            animationsEnabled: root.animationsEnabled
+            returnFocus: root
+            displayText: root.credentialKind === "DisplayPinCode" || root.entry.icon === "input-keyboard" ? "Type this code on the keyboard, then press Enter." : "Enter this code on the device."
+            onResponseRequested: (value, retry) => root.respondCredential(value, retry)
+            onCancelled: {
+                root.closeCredential("cancel");
+                root.controls.cancelOperation();
+                root.forceActiveFocus(Qt.OtherFocusReason);
+                Qt.callLater(() => {
+                    if (root && root.nearby && root.visible && root.enabled)
+                        root.forceActiveFocus(Qt.OtherFocusReason);
+                });
+            }
+            onRevealRequested: bottom => root.controls.revealCredential(credential, bottom)
+            onImplicitHeightChanged: if (showing)
+                root.controls.revealCredential(credential, implicitHeight + validationRoom)
+        }
         Column {
             x: 0
             width: parent.width - 2 * x
-            visible: !!root.prompt
+            visible: !root.nearby && !!root.prompt
             opacity: promptEntrance.amount
             spacing: Style.spacing
             SelectableLabel {
-                objectName: "wirelessPrompt"
+                objectName: root.nearby ? "wirelessLegacyPrompt" : "wirelessPrompt"
                 width: parent.width
                 text: !root.prompt ? "" : root.prompt.kind === "RequestConfirmation" ? "Confirm code" : root.prompt.display ? "Enter on device" : root.prompt.kind === "RequestPassphrase" ? "Password" : "PIN / passkey"
                 color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
@@ -633,7 +824,7 @@ Controls.Control {
             SelectableLabel {
                 width: parent.width
                 visible: !!root.prompt && !!root.prompt.code
-                objectName: "wirelessCode"
+                objectName: root.nearby ? "wirelessLegacyCode" : "wirelessCode"
                 text: root.prompt ? root.prompt.code || "" : ""
                 color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
                 font.family: root.flatBluetooth ? root.font.family : Style.monospaceFontFamily
@@ -641,7 +832,7 @@ Controls.Control {
             }
             Controls.TextField {
                 id: password
-                objectName: "wirelessPassword"
+                objectName: root.nearby ? "wirelessLegacyPassword" : "wirelessPassword"
                 width: parent.width
                 visible: !!root.prompt && !root.prompt.display && root.prompt.kind !== "RequestConfirmation"
                 onVisibleChanged: {
@@ -672,7 +863,7 @@ Controls.Control {
                 spacing: Style.compactSpacing
                 PopupActionRow {
                     id: cancelPrompt
-                    objectName: "wirelessCancelPrompt"
+                    objectName: root.nearby ? "wirelessLegacyCancelPrompt" : "wirelessCancelPrompt"
                     animationsEnabled: root.animationsEnabled
                     width: (parent.width - parent.spacing) / 2
                     grouped: true
@@ -684,7 +875,7 @@ Controls.Control {
                 }
                 PopupActionRow {
                     animationsEnabled: root.animationsEnabled
-                    objectName: "wirelessRespond"
+                    objectName: root.nearby ? "wirelessLegacyRespond" : "wirelessRespond"
                     cornerRadius: root.cornerRadius
                     width: (parent.width - parent.spacing) / 2
                     grouped: true
@@ -702,7 +893,7 @@ Controls.Control {
         }
         PopupActionRow {
             animationsEnabled: root.animationsEnabled
-            objectName: "wirelessCancel"
+            objectName: root.nearby ? "wirelessLegacyCancel" : "wirelessCancel"
             cornerRadius: root.cornerRadius
             font.pixelSize: Style.primarySize
             width: parent.width
@@ -710,7 +901,7 @@ Controls.Control {
             tonal: true
             fillOpacity: Math.max(0.8, PopupStyle.buttonFillOpacity)
             implicitHeight: Math.max(36, contentItem.implicitHeight + topPadding + bottomPadding)
-            visible: root.working && !root.prompt && !(root.flatBluetooth && ["connect", "disconnect", "forget", "trust"].includes(root.controls.operationAction))
+            visible: !root.nearby && root.working && !root.prompt && !(root.flatBluetooth && ["connect", "disconnect", "forget", "trust"].includes(root.controls.operationAction))
             text: root.controls.cancelRequested ? "Cancelling…" : "Cancel"
             enabled: !root.controls.cancelRequested
             onClicked: root.controls.cancelOperation()
