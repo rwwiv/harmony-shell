@@ -195,6 +195,34 @@ class BluetoothRfkillTests(unittest.TestCase):
 
 
 class WirelessTests(unittest.TestCase):
+    def test_display_passkey_updates_entered_without_changing_identity_and_cancel_withdraws(self):
+        self.operation()["dispatched"] = True
+        self.controller.registered = True
+        ids = []
+        for entered in (0, 2, 6):
+            invocation = Invocation()
+            self.controller.agent_call(None, self.bus.owner, self.controller.agent_path, "",
+                                       "DisplayPasskey", GLib.Variant("(ouq)", (self.device, 123456, entered)), invocation)
+            self.assertEqual(invocation.value, ())
+            prompt = self.events[-1]["prompt"]
+            ids.append(prompt["id"])
+            self.assertEqual(prompt["entered"], entered)
+            self.assertEqual(prompt["code"], "123456")
+            self.assertTrue(prompt["display"])
+        self.assertEqual(len(set(ids)), 1)
+        cancelled = Invocation()
+        self.controller.agent_call(None, self.bus.owner, self.controller.agent_path, "",
+                                   "Cancel", GLib.Variant("()", ()), cancelled)
+        self.assertEqual(cancelled.value, ())
+        self.assertIsNone(self.events[-1]["prompt"])
+        self.assertIsNone(self.controller.prompt)
+        self.assertEqual(self.events[-1]["code"], "")
+        self.assertTrue(self.events[-1]["ready"])
+        # A later display after withdrawal is a new prompt, not a revived one.
+        self.controller.agent_call(None, self.bus.owner, self.controller.agent_path, "",
+                                   "DisplayPasskey", GLib.Variant("(ouq)", (self.device, 123456, 0)), Invocation())
+        self.assertNotEqual(self.events[-1]["prompt"]["id"], ids[0])
+
     def test_cancel_during_post_pair_connect_readback_uses_live_request(self):
         def incomplete(path, interface, method, args):
             if method == "Connect":

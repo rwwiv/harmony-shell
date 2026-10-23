@@ -734,14 +734,20 @@ class Controller:
                         else ""
                     )
                 )
+                previous = self.prompt
+                same_display = (method == "DisplayPasskey" and previous
+                                and previous["kind"] == method
+                                and previous["requestId"] == op["requestId"]
+                                and previous["lease"] == op["lease"])
                 self.prompt = {
-                    "id": uuid.uuid4().hex,
+                    "id": previous["id"] if same_display else uuid.uuid4().hex,
                     "requestId": op["requestId"],
                     "lease": op["lease"],
                     "kind": method,
                     "code": code,
                     "name": op.get("name", ""),
                     "display": display,
+                    **({"entered": values[2]} if method == "DisplayPasskey" else {}),
                 }
                 if display:
                     invocation.return_value(GLib.Variant("()", ()))
