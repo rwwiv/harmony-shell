@@ -161,6 +161,23 @@ def agent_xml(kind):
     return f'<node><interface name="{interface}">{body}</interface></node>'
 
 
+def pairing_connection():
+    cancel = Gio.Cancellable()
+    deadline = threading.Timer(3, cancel.cancel)
+    deadline.start()
+    try:
+        address = Gio.dbus_address_get_for_bus_sync(Gio.BusType.SYSTEM, cancel)
+        connection = Gio.DBusConnection.new_for_address_sync(
+            address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+            | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, cancel,
+        )
+        connection.set_exit_on_close(False)
+        return connection
+    finally:
+        deadline.cancel()
+        deadline.join()
+
+
 def bluetooth_rfkill(adapter, sysfs=Path("/sys")):
     """Read this adapter's radio and platform Bluetooth switches only."""
     soft, hard = False, False
@@ -344,6 +361,7 @@ class Controller:
         self.unregistering = False
         self.agent_path = ""
         self.export_id = 0
+        self.pairing_bus = None
         self.discovery = ""
         self.discovery_lease = ""
         self.discovery_until = 0
@@ -399,8 +417,9 @@ class Controller:
         args=(),
         timeout=CALL_MS,
         cancellable=None,
+        connection=None,
     ):
-        return self.bus.call_sync(
+        return (connection or self.bus).call_sync(
             destination,
             path,
             interface,
@@ -474,7 +493,8 @@ class Controller:
 
         destination, path, interface, method, signature, values, timeout, cancel = args
         cancel = cancel or Gio.Cancellable()
-        self.bus.call(
+        connection = self.pairing_bus if self.kind == "bluetooth" and method == "Pair" else self.bus
+        connection.call(
             destination, path, interface, method, GLib.Variant(signature, values),
             None, Gio.DBusCallFlags.NO_AUTO_START, timeout, cancel, completed, None,
         )
@@ -584,6 +604,7 @@ class Controller:
         try:
             if (
                 path != self.agent_path
+                or (self.kind == "bluetooth" and connection != self.pairing_bus)
                 or sender != self.owner
                 or self.verified_owner() != sender
             ):
@@ -837,7 +858,13 @@ class Controller:
         # registration from authorizing a new operation on the same target.
         self.agent_path = AGENT_PATH + "/g" + uuid.uuid4().hex
         info = Gio.DBusNodeInfo.new_for_xml(agent_xml(self.kind))
-        self.export_id = self.bus.register_object(
+        if self.kind == "bluetooth":
+            try:
+                self.pairing_bus = pairing_connection()
+            except Exception as error:
+                raise ControllerError("AgentUnavailable") from error
+        connection = self.pairing_bus or self.bus
+        self.export_id = connection.register_object(
             self.agent_path, info.interfaces[0], self.agent_call, None, None
         )
         # Mark before RegisterAgent returns: daemon may call us immediately.
@@ -852,6 +879,7 @@ class Controller:
                 (self.agent_path, "KeyboardDisplay")
                 if self.kind == "bluetooth"
                 else (self.agent_path,),
+                connection=connection,
             )
         except Exception as error:
             # The daemon may have registered us despite a lost reply. Keep the
@@ -879,6 +907,7 @@ class Controller:
                         "UnregisterAgent",
                         "(o)",
                         (self.agent_path,),
+                        connection=self.pairing_bus,
                     )
                 except Exception as error:
                     remote = (
@@ -887,14 +916,35 @@ class Controller:
                         else ""
                     )
                     if remote not in (BLUEZ + ".Error.DoesNotExist", IWD + ".NotFound"):
-                        self.retire()
+                        if self.kind != "bluetooth":
+                            self.retire()
                         raise
         finally:
             if self.export_id:
-                self.bus.unregister_object(self.export_id)
+                (self.pairing_bus or self.bus).unregister_object(self.export_id)
                 self.export_id = 0
+            if self.kind == "bluetooth":
+                self.close_pairing_connection()
             self.agent_path = ""
             self.unregistering = False
+
+    def close_pairing_connection(self):
+        connection, self.pairing_bus = self.pairing_bus, None
+        if connection is None:
+            return
+        self.reject_prompt()
+        self.registered = False
+        if self.export_id:
+            connection.unregister_object(self.export_id)
+            self.export_id = 0
+        cancel = Gio.Cancellable()
+        deadline = threading.Timer(2, cancel.cancel)
+        deadline.start()
+        try:
+            connection.close_sync(cancel)
+        finally:
+            deadline.cancel()
+            deadline.join()
 
     def stop_discovery(self):
         if self.discovery and not self.retired:
@@ -1260,9 +1310,9 @@ class Controller:
             return
         if op["action"] == "pair":
             # BlueZ binds the bonding-request disconnect watch to Pair's sender.
-            # Retiring that connection cancels only our pending bonding request;
+            # Closing that connection cancels only our pending bonding request;
             # CancelPairing itself is global and can race another client's Pair.
-            self.retire()
+            self.close_pairing_connection()
         elif op["action"] in ("connect", "connect-hidden") and self.kind == "wifi":
             # iwd has no operation-scoped cancel. Station.Disconnect after a read
             # can tear down a completed or another client's connection. Reject

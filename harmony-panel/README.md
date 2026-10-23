@@ -1734,8 +1734,11 @@ not argv, files, environment, clipboard or logs. Display PINs/passkeys are promp
 data, not log data.
 
 Cancellation never uses global `CancelPairing` or iwd's station-wide `Disconnect`.
-Bluetooth retires its caller connection to release its own pending pairing and
-then reconnects the helper. Wi-Fi rejects outstanding credential requests and
+Bluetooth exports its agent, registers it and sends Pair on a fresh per-pairing
+bus connection. Cancellation closes only that connection, including after a PIN
+response; the reading connection stays open and readiness is unchanged. The next
+pairing gets a new connection, and callbacks must arrive on that connection as
+well as from the pinned daemon owner. Wi-Fi rejects outstanding credential requests and
 stops waiting: an already-dispatched connection or shared scan may still finish.
 Its resulting state remains observable.
 When a Wi-Fi join is waiting, a newer connect from the same lease rejects its
@@ -1745,7 +1748,8 @@ the old wait's cleanup. Other requests and other leases cannot preempt it.
 Leaving the picker cancels the wait; power Off then uses the ordinary write slot.
 Network does not invent a per-interface
 disconnect command; Wi-Fi power remains explicit. Ambiguous agent registration is cleaned up before another operation;
-unconfirmed unregister retires the connection rather than leaving a stale agent.
+unconfirmed unregister closes the pairing connection for Bluetooth and retires
+the controller connection for Wi-Fi, rather than leaving a stale agent.
 
 Fast Network gate (changed-file QML lint and focused synthetic tests):
 

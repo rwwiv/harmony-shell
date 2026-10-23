@@ -84,11 +84,13 @@ class FakeBus:
     def unregister_object(self, registration):
         return True
 
-    def __init__(self, objects):
+    def __init__(self, objects, parent=None):
+        self.parent = parent
         self.owner = ":1.8"
         self.uid = 0
         self.objects = objects
-        self.calls = []
+        self.calls = parent.calls if parent else []
+        self.own_calls = []
         self.fail_read = False
         self.hook = None
         self.closed = False
@@ -107,6 +109,7 @@ class FakeBus:
     ):
         args = parameters.unpack()
         self.calls.append((destination, path, interface, method, args, timeout))
+        self.own_calls.append(self.calls[-1])
         if timeout <= 0:
             raise AssertionError("Unbounded call")
         if method == "GetNameOwner":
@@ -129,8 +132,9 @@ class FakeBus:
             )
         if method == "GetAll":
             return Result((self.objects[path][args[0]],))
-        if self.hook:
-            self.hook(path, interface, method, args)
+        hook = self.parent.hook if self.parent else self.hook
+        if hook:
+            hook(path, interface, method, args)
         if method == "Set":
             self.objects[path][args[0]][args[1]] = args[2]
         if method == "Pair":
@@ -590,6 +594,14 @@ class WirelessTests(unittest.TestCase):
         rfkill = patch.object(wireless, "bluetooth_rfkill", return_value=None)
         rfkill.start()
         self.addCleanup(rfkill.stop)
+        self.pairing_buses = []
+        def connect():
+            bus = FakeBus(self.bus.objects, self.bus)
+            self.pairing_buses.append(bus)
+            return bus
+        pairing = patch.object(wireless, "pairing_connection", side_effect=connect)
+        pairing.start()
+        self.addCleanup(pairing.stop)
         self.adapter = "/org/bluez/hci0"
         self.device = self.adapter + "/dev_fake"
         self.bus = FakeBus(
@@ -637,7 +649,7 @@ class WirelessTests(unittest.TestCase):
         invocation = Invocation()
         with contextlib.redirect_stderr(io.StringIO()):
             self.controller.agent_call(
-                None,
+                self.controller.pairing_bus,
                 sender,
                 self.controller.agent_path,
                 "",
@@ -804,12 +816,20 @@ class WirelessTests(unittest.TestCase):
     def test_pair_uses_same_connection_agent_and_confirms_readback(self):
         op = self.operation()
         self.controller.run_action(op)
+        connection = self.controller.pairing_bus
         self.controller.unregister_agent()
         methods = [call[3] for call in self.bus.calls]
         self.assertLess(methods.index("RegisterAgent"), methods.index("Pair"))
         self.assertIn("UnregisterAgent", methods)
         self.assertNotIn("RequestDefaultAgent", methods)
         self.assertTrue(self.controller.snapshot["entries"][0]["saved"])
+        self.assertIsNot(connection, self.bus)
+        self.assertTrue(connection.closed)
+        self.assertFalse(self.bus.closed)
+        self.assertEqual([call[3] for call in connection.own_calls],
+                         ["RegisterAgent", "Pair", "UnregisterAgent"])
+        self.assertFalse(any(call[3] in ("RegisterAgent", "Pair", "UnregisterAgent")
+                             for call in self.bus.own_calls))
         self.assertTrue(
             all(
                 call[0] == ":1.8"
@@ -817,6 +837,43 @@ class WirelessTests(unittest.TestCase):
                 if call[3] in ("Pair", "RegisterAgent")
             )
         )
+
+    def test_pairing_rejects_read_connection_callbacks_and_next_attempt_is_fresh(self):
+        self.operation()["dispatched"] = True
+        self.controller.register_agent()
+        first = self.controller.pairing_bus
+        with contextlib.redirect_stderr(io.StringIO()):
+            invocation = Invocation()
+            self.controller.agent_call(self.bus, self.bus.owner, self.controller.agent_path,
+                                       "", "RequestPinCode", GLib.Variant("(o)", (self.device,)), invocation)
+        self.assertIsNotNone(invocation.error)
+        self.assertIsNone(self.controller.prompt)
+        self.controller.unregister_agent()
+        self.controller.register_agent()
+        self.assertIsNot(self.controller.pairing_bus, first)
+        self.assertTrue(first.closed)
+        self.controller.unregister_agent()
+
+    def test_cancel_after_pin_response_preserves_readiness_and_read_connection(self):
+        op = self.operation()
+        self.controller.register_agent()
+        invocation = self.agent("RequestPinCode")
+        prompt = self.controller.prompt
+        self.controller.response(dict(lease="screen:1", requestId=1,
+                                      promptId=prompt["id"], value="fixture-pin"))
+        self.assertEqual(invocation.value, ("fixture-pin",))
+        connection = self.controller.pairing_bus
+        self.controller.cancel("screen:1")
+        self.controller.cancel_remote(op)
+        self.controller.unregister_agent()
+        self.assertTrue(connection.closed)
+        self.assertFalse(self.bus.closed)
+        self.assertTrue(self.controller.ready)
+        self.assertFalse(self.controller.stop.is_set())
+        self.assertEqual(self.controller.code, "Cancelled")
+        self.assertIsNone(self.controller.prompt)
+        self.controller.refresh()
+        self.assertTrue(self.controller.ready)
 
     def test_discovery_stop_only_owned_reference(self):
         op = self.operation("scan", self.adapter)
@@ -880,13 +937,16 @@ class WirelessTests(unittest.TestCase):
             )
         )
 
-    def test_cancel_dispatched_pair_retires_only_calling_connection(self):
+    def test_cancel_dispatched_pair_closes_only_pairing_connection(self):
         op = self.operation()
+        self.controller.register_agent()
         op["dispatched"] = True
+        connection = self.controller.pairing_bus
         self.controller.cancel_remote(op)
-        self.assertTrue(self.bus.closed)
-        self.assertTrue(self.controller.retired)
-        self.assertFalse(self.controller.ready)
+        self.assertTrue(connection.closed)
+        self.assertFalse(self.bus.closed)
+        self.assertFalse(self.controller.retired)
+        self.assertTrue(self.controller.ready)
         self.assertFalse(
             any(call[3] in ("CancelPairing", "Disconnect") for call in self.bus.calls)
         )
@@ -906,8 +966,9 @@ class WirelessTests(unittest.TestCase):
         self.assertFalse(self.controller.registered)
         self.assertEqual("", self.controller.agent_path)
 
-    def test_failed_unregister_retires_connection(self):
+    def test_failed_bluetooth_unregister_closes_pairing_connection_only(self):
         self.controller.register_agent()
+        connection = self.controller.pairing_bus
 
         def fail_unregister(path, interface, method, args):
             if method == "UnregisterAgent":
@@ -916,8 +977,10 @@ class WirelessTests(unittest.TestCase):
         self.bus.hook = fail_unregister
         with self.assertRaises(TimeoutError):
             self.controller.unregister_agent()
-        self.assertTrue(self.bus.closed)
-        self.assertTrue(self.controller.stop.is_set())
+        self.assertTrue(connection.closed)
+        self.assertFalse(self.bus.closed)
+        self.assertFalse(self.controller.stop.is_set())
+        self.assertTrue(self.controller.ready)
 
     def test_old_agent_registration_path_is_rejected(self):
         self.operation()["dispatched"] = True
