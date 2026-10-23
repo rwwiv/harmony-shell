@@ -298,6 +298,7 @@ class Controller:
         self.objects = {}
         self.snapshot = {"adapters": [], "entries": []}
         self.ready = False
+        self.service_state = None
         self.error = ""
         self.code = ""
         self.passphrase_sent = False
@@ -325,6 +326,7 @@ class Controller:
                 {
                     "snapshot": self.snapshot,
                     "ready": self.ready,
+                    **({"service": self.service_state} if self.kind == "bluetooth" else {}),
                     "error": self.error or self.read_error,
                     "code": self.code or self.read_code,
                     **(
@@ -458,7 +460,20 @@ class Controller:
             raise errors[0]
 
     def refresh(self):
-        owner = self.verified_owner()
+        try:
+            owner = self.verified_owner()
+        except Exception as error:
+            self.service_state = None
+            if (self.kind != "bluetooth" or not isinstance(error, GLib.Error)
+                    or Gio.DBusError.get_remote_error(error) != DBUS + ".Error.NameHasNoOwner"):
+                raise
+            with self.lock:
+                self.service_state = "absent"
+                self.ready = False
+                self.reject_prompt()
+                self.read_error, self.read_code = "", ""
+            return
+        self.service_state = None
         if self.owner and self.owner != owner:
             self.ready = False
             self.reject_prompt()

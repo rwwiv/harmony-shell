@@ -142,6 +142,40 @@ class FakeBus:
 
 
 class WirelessTests(unittest.TestCase):
+    def test_bluetooth_absent_service_keeps_polling_and_recovers(self):
+        error = wireless.Gio.DBusError.new_for_dbus_error(
+            wireless.DBUS + ".Error.NameHasNoOwner", "private")
+        original = self.bus.call_sync
+        def absent(*args):
+            if args[3] == "GetNameOwner":
+                raise error
+            return original(*args)
+        with patch.object(self.bus, "call_sync", side_effect=absent):
+            for _ in range(3):
+                self.controller.refresh()
+                self.controller.publish()
+                self.assertEqual(self.events[-1]["service"], "absent")
+                self.assertFalse(self.events[-1]["ready"])
+                self.assertEqual(self.events[-1]["error"], "")
+                self.assertFalse(self.controller.stop.is_set())
+                self.assertFalse(self.bus.closed)
+        self.controller.refresh()
+        self.controller.publish()
+        self.assertIsNone(self.events[-1]["service"])
+        self.assertTrue(self.events[-1]["ready"])
+
+    def test_bluetooth_owner_lookup_failure_is_not_absence(self):
+        self.controller.service_state = "absent"
+        error = wireless.Gio.DBusError.new_for_dbus_error(
+            wireless.DBUS + ".Error.AccessDenied", "private")
+        with patch.object(self.bus, "call_sync", side_effect=error):
+            diagnostics = work_until_settled(self.controller)
+        self.assertIsNone(self.events[-1]["service"])
+        self.assertFalse(self.events[-1]["ready"])
+        self.assertEqual(self.events[-1]["error"], "Wireless service unavailable.")
+        self.assertEqual(json.loads(diagnostics)["operation"], "read")
+        self.assertNotIn("private", diagnostics)
+
     def test_bluetooth_inventory_publishes_allowlisted_icons_only(self):
         icons = {
             "audio-headset", "audio-headphones", "audio-card", "input-keyboard",
