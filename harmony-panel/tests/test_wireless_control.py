@@ -5,6 +5,7 @@ import copy
 import importlib.util
 import io
 import json
+import tempfile
 import threading
 import time
 import unittest
@@ -141,7 +142,71 @@ class FakeBus:
         return Result(())
 
 
+class BluetoothRfkillTests(unittest.TestCase):
+    def test_adapter_and_platform_blocks_are_read_only_and_hard_wins(self):
+        for name in ("hci0", "tpacpi_bluetooth_sw"):
+            for soft, hard, expected in ((0, 0, None), (1, 0, "soft"), (0, 1, "hard"), (1, 1, "hard")):
+                with self.subTest(name=name, soft=soft, hard=hard), tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+                    root = Path(directory)
+                    entry = root / "class/rfkill/rfkill0"
+                    entry.mkdir(parents=True)
+                    device = root / "devices/platform/switch"
+                    device.mkdir(parents=True)
+                    (entry / "device").symlink_to(device)
+                    for field, value in (("type", "bluetooth"), ("name", name), ("soft", str(soft)), ("hard", str(hard))):
+                        (entry / field).write_text(value)
+                    original = Path.open
+                    def read_only(path, mode="r", *args, **kwargs):
+                        self.assertEqual(mode, "r")
+                        return original(path, mode, *args, **kwargs)
+                    with patch.object(Path, "open", read_only):
+                        self.assertEqual(wireless.bluetooth_rfkill("/org/bluez/hci0", root), expected)
+
+    def test_foreign_radios_are_ignored_and_platform_hard_overrides_adapter_soft(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+            root = Path(directory)
+            device = root / "devices/platform/switch"
+            device.mkdir(parents=True)
+            for number, name, kind, soft, hard in (
+                (0, "hci1", "bluetooth", 1, 1), (1, "wlan0", "wlan", 1, 1),
+                (2, "hci0", "bluetooth", 0, 0), (3, "switch", "bluetooth", 0, 0),
+            ):
+                entry = root / "class/rfkill" / ("rfkill" + str(number))
+                entry.mkdir(parents=True)
+                (entry / "device").symlink_to(device)
+                for field, value in (("name", name), ("type", kind), ("soft", str(soft)), ("hard", str(hard))):
+                    (entry / field).write_text(value)
+            self.assertIsNone(wireless.bluetooth_rfkill("/org/bluez/hci0", root))
+            (root / "class/rfkill/rfkill2/soft").write_text("1")
+            (root / "class/rfkill/rfkill3/hard").write_text("1")
+            self.assertEqual(wireless.bluetooth_rfkill("/org/bluez/hci0", root), "hard")
+
+    def test_unreadable_or_invalid_tree_does_not_claim_unblocked(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
+            with self.assertRaises(OSError):
+                wireless.bluetooth_rfkill("/org/bluez/hci0", Path(directory))
+            with patch.object(Path, "iterdir", side_effect=PermissionError("private")):
+                with self.assertRaises(PermissionError):
+                    wireless.bluetooth_rfkill("/org/bluez/hci0", Path(directory))
+
+
 class WirelessTests(unittest.TestCase):
+    def test_bluetooth_rfkill_failure_is_null_and_logged_once_until_recovery(self):
+        with patch.object(wireless, "bluetooth_rfkill", side_effect=[
+            PermissionError("private"), PermissionError("private"), "soft", PermissionError("private"),
+        ]), contextlib.redirect_stderr(io.StringIO()) as output:
+            for expected in (None, None, "soft", None):
+                self.controller.refresh()
+                self.controller.publish()
+                self.assertTrue(self.events[-1]["ready"])
+                self.assertEqual(self.events[-1]["snapshot"]["adapters"][0]["blocked"], expected)
+        records = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertEqual(record["operation"], "rfkill_read")
+            self.assertEqual(record["error"], "PermissionError")
+        self.assertNotIn("private", output.getvalue())
+
     def test_bluetooth_absent_service_keeps_polling_and_recovers(self):
         error = wireless.Gio.DBusError.new_for_dbus_error(
             wireless.DBUS + ".Error.NameHasNoOwner", "private")
@@ -492,6 +557,9 @@ class WirelessTests(unittest.TestCase):
         )
 
     def setUp(self):
+        rfkill = patch.object(wireless, "bluetooth_rfkill", return_value=None)
+        rfkill.start()
+        self.addCleanup(rfkill.stop)
         self.adapter = "/org/bluez/hci0"
         self.device = self.adapter + "/dev_fake"
         self.bus = FakeBus(

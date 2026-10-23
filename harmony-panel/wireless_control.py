@@ -6,6 +6,7 @@ Input values and arbitrary D-Bus errors must never be logged.
 """
 
 import json
+from pathlib import Path
 import queue
 import signal
 import sys
@@ -148,6 +149,26 @@ def agent_xml(kind):
         )
         body += f'<method name="{name}">{args}</method>'
     return f'<node><interface name="{interface}">{body}</interface></node>'
+
+
+def bluetooth_rfkill(adapter, sysfs=Path("/sys")):
+    """Read this adapter's radio and platform Bluetooth switches only."""
+    soft, hard = False, False
+    for entry in (sysfs / "class/rfkill").iterdir():
+        if (entry / "type").read_text().strip() != "bluetooth":
+            continue
+        name = (entry / "name").read_text().strip()
+        if name != adapter.rsplit("/", 1)[-1]:
+            if name.startswith("hci"):
+                continue
+            device = (entry / "device").resolve(strict=True)
+            if sysfs / "devices/platform" not in device.parents:
+                continue
+        flags = [(entry / field).read_text().strip() for field in ("soft", "hard")]
+        if any(value not in ("0", "1") for value in flags):
+            raise ValueError("Invalid rfkill reading")
+        soft, hard = soft or flags[0] == "1", hard or flags[1] == "1"
+    return "hard" if hard else "soft" if soft else None
 
 
 def inventory(kind, objects, ordered):
@@ -299,6 +320,7 @@ class Controller:
         self.snapshot = {"adapters": [], "entries": []}
         self.ready = False
         self.service_state = None
+        self.rfkill_failed = False
         self.error = ""
         self.code = ""
         self.passphrase_sent = False
@@ -494,6 +516,17 @@ class Controller:
         if self.verified_owner() != owner:
             raise ControllerError("ServiceRestarted")
         snapshot = inventory(self.kind, objects, ordered)
+        if self.kind == "bluetooth":
+            rfkill_failed = False
+            for adapter in snapshot["adapters"]:
+                adapter["blocked"] = None
+                try:
+                    adapter["blocked"] = bluetooth_rfkill(adapter["path"])
+                except (OSError, ValueError) as error:
+                    if not self.rfkill_failed and not rfkill_failed:
+                        self.failure("rfkill_read", error)
+                    rfkill_failed = True
+            self.rfkill_failed = rfkill_failed
         with self.lock:
             self.owner, self.objects, self.snapshot = owner, objects, snapshot
             self.ready = True
