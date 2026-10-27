@@ -425,6 +425,24 @@ Controls.Control {
             compare(header.titleLabel.width, 328);
         }
 
+        function test_navigator_propagates_live_motion_optout_to_both_buttons() {
+            const header = createTemporaryObject(headerComponent, fixture, {
+                width: 328,
+                title: "October 2026",
+                navigation: "sequence"
+            });
+            const previous = findChild(header, "headerPrevious");
+            const next = findChild(header, "headerNext");
+            verify(previous.animationsEnabled);
+            verify(next.animationsEnabled);
+            header.navigationAnimationsEnabled = false;
+            verify(!previous.animationsEnabled);
+            verify(!next.animationsEnabled);
+            header.navigationAnimationsEnabled = true;
+            verify(previous.animationsEnabled);
+            verify(next.animationsEnabled);
+        }
+
         function test_action_wraps_and_requests_without_mutating_expansion() {
             const row = createTemporaryObject(actionComponent, fixture, {
                 "width": 328,

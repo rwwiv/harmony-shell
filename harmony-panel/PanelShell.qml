@@ -112,6 +112,7 @@ Scope {
         id: calendarService
         helperPath: root.panelDirectory + "/calendar_monitor.py"
         protocolV2: Quickshell.env("HARMONY_CALENDAR_V2") !== "0"
+        monthFadeTogether: panelSettings.snapshot.appearance.calendarMonthFadeTogether !== false
         now: clock.date
         active: Quickshell.env("HARMONY_CALENDAR_EVENTS") !== "0"
     }

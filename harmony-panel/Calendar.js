@@ -55,6 +55,84 @@ function agendaRows(snapshot, first, count) {
     return rows;
 }
 
+function dayHeading(date, now, locale) {
+    const prefix = sameDay(date, now) ? "Today · "
+        : sameDay(date, addDays(now, 1)) ? "Tomorrow · " : "";
+    return prefix + date.toLocaleDateString(locale, "dddd, MMM d");
+}
+
+function monthTitles(date, locale) {
+    return Array.from({length: 12}, (_, month) =>
+        day(date.getFullYear(), month, 1).toLocaleDateString(locale, "MMMM yyyy"));
+}
+
+function eventTime(event, date, now, locale, selectedDate) {
+    if (event.allDay) {
+        const first = event.spanFirst || event.first;
+        const last = event.spanLast || event.last;
+        const parts = last.split("-").map(Number);
+        const inclusiveEnd = addDays(day(parts[0], parts[1] - 1, parts[2]), -1);
+        const firstAgendaDay = selectedDate ? dateKey(selectedDate) : first;
+        if (first < dateKey(inclusiveEnd) && dateKey(date) === (first > firstAgendaDay ? first : firstAgendaDay))
+            return "All day · ends " + inclusiveEnd.toLocaleDateString(locale, "ddd, MMM d");
+        return "All day";
+    }
+    const start = new Date(event.start);
+    const end = new Date(event.end);
+    const time = value => value.toLocaleTimeString(locale, "hh:mm AP");
+    if (event.start === event.end)
+        return time(start);
+    // The exclusive end at midnight still belongs to the preceding day.
+    const lastDay = new Date(event.end - 1);
+    if (!sameDay(start, lastDay)) {
+        if (sameDay(date, start))
+            return time(start) + " · ends " + end.toLocaleDateString(locale, "ddd, MMM d") + ", " + time(end);
+        return sameDay(date, lastDay) ? "Until " + time(end) : "All day";
+    }
+    if (sameDay(date, now) && event.start <= now.getTime() && now.getTime() < event.end)
+        return "Now · until " + time(end);
+    return time(start) + " \u2013 " + time(end);
+}
+
+function presentation(snapshot) {
+    const state = snapshotState(snapshot);
+    const result = {status: "", conditions: [], listVisible: true, loading: state.kind === "unknown"};
+    const condition = (text, error, accounts) => ({text: text, error: error, accounts: accounts});
+    if (result.loading)
+        return result;
+    result.listVisible = snapshot.status !== "unavailable";
+    if (state.kind === "unavailable" || state.kind === "no-calendars") {
+        result.listVisible = false;
+        result.conditions.push(state.kind === "no-calendars"
+            ? condition("No calendars to show.", false, true)
+            : snapshot.reason === "calendar_read_failed"
+                ? condition("Couldn't read calendars.", true, false)
+                : condition("Events unavailable", false, false));
+        return result;
+    }
+    if (state.accounts.length) {
+        const provider = state.accounts[0].provider === "google" ? "Google" : "Account";
+        result.status = state.accounts.length > 1 ? state.accounts.length + " accounts need sign-in"
+            : provider + " needs sign-in";
+    } else if (state.kind === "offline") {
+        result.status = "Offline";
+    }
+    if (snapshot.status === "unavailable" && snapshot.reason === "calendar_read_failed")
+        result.conditions.push(condition("Couldn't read calendars.", true, false));
+    else if (state.refreshFailed && snapshot.version !== 1)
+        result.conditions.push(condition("Couldn't refresh events.", true, false));
+    if (state.unreadable)
+        result.conditions.push(condition("Couldn't read " + state.unreadable
+            + (state.unreadable === 1 ? " calendar." : " calendars."), true, false));
+    if (state.accounts.length) {
+        const subject = state.accounts.length > 1 ? "Some" : state.accounts[0].provider === "google" ? "Google" : "Account";
+        result.conditions.push(condition(subject + (state.accounts.some(account => account.selected)
+            ? " events can't update." : " events aren't shown."), false, true));
+    }
+    result.conditions = result.conditions.slice(0, 2);
+    return result;
+}
+
 function validSnapshot(value) {
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     return value && [1, 2].includes(value.version) && Number.isInteger(value.id)

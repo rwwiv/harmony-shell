@@ -103,29 +103,61 @@ TestCase {
         compare(motion.amount, 1);
         verify(!motion.running);
     }
-    function test_calendar_month_navigation_keeps_agenda_opaque_without_waiting() {
-        const calendar = createTemporaryObject(calendarFactory, testCase);
+    function test_calendar_month_navigation_comparison_data() {
+        return [
+            {
+                tag: "together",
+                together: true
+            },
+            {
+                tag: "opaque",
+                together: false
+            }
+        ];
+    }
+    function test_calendar_month_navigation_comparison(data) {
+        const state = Qt.createQmlObject('import QtQuick; QtObject { property var snapshot: ({first: "2026-08-01", last: "2027-01-01", status: "ready", events: []}); function requestRange(date) {} }', testCase);
+        const calendar = createTemporaryObject(calendarFactory, testCase, {
+            calendarState: state,
+            monthFadeTogether: data.together
+        });
         calendar.reset();
         const month = findChild(calendar, "calendarMonthEntrance");
         const agenda = findChild(calendar, "calendarAgendaEntrance");
+        const group = findChild(calendar, "calendarAgendaGroup");
         compare(month.amount, 1);
         calendar.select(new Date(2026, 9, 5), true);
         compare(calendar.selectedDate.getMonth(), 9);
         compare(month.amount, 0);
         compare(agenda.amount, 1);
-        tryVerify(() => month.amount > 0 && month.amount < 1);
-        tryCompare(month, "amount", 1);
+        compare(group.opacity, data.together ? 0 : 1);
         calendar.select(new Date(2026, 9, 6), true);
         compare(month.amount, 1);
         compare(agenda.amount, 0);
+        compare(group.opacity, 0);
         calendar.select(new Date(2026, 10, 6), true);
+        compare(month.amount, 0);
+        compare(agenda.amount, 1);
+        tryVerify(() => month.amount > 0 && month.amount < 1);
+        tryCompare(month, "amount", 1);
+        calendar.select(new Date(2026, 10, 7), true);
+        compare(month.amount, 1);
+        compare(agenda.amount, 0);
+        compare(group.opacity, 0);
+        calendar.select(new Date(2026, 11, 7), true);
         compare(month.amount, 0);
         compare(agenda.amount, 1);
         calendar.animationsEnabled = false;
         compare(agenda.amount, 1);
-        calendar.select(new Date(2026, 10, 6), true);
+        compare(group.opacity, 1);
+        calendar.select(new Date(2026, 11, 7), true);
         compare(month.amount, 1);
         compare(agenda.amount, 1);
+        calendar.animationsEnabled = true;
+        calendar.select(new Date(2026, 11, 6), true, true);
+        compare(month.amount, 1);
+        compare(agenda.amount, 1);
+        state.destroy();
     }
     function test_capture_custom_background_fades_pointer_and_keyboard_is_immediate() {
         const button = createTemporaryObject(captureFactory, testCase);
@@ -156,16 +188,17 @@ TestCase {
         }
         const height = calendar.height;
         const x = day.x;
+        const chip = findChild(day, "calendarChip");
         mouseMove(day, 10, 10);
-        verify(day.background.color !== Shared.PopupStyle.buttonHover);
-        tryCompare(day.background, "color", Shared.PopupStyle.buttonHover);
+        verify(chip.color !== Shared.PopupStyle.buttonHover);
+        tryCompare(chip, "color", Shared.PopupStyle.buttonHover);
         calendar.select(day.date, false);
         verify(day.Accessible.checked);
         tryVerify(() => day.selectionAmount > 0 && day.selectionAmount < 1);
         day.forceActiveFocus(Qt.TabFocusReason);
         const ring = findChild(day, "popupFocusRing");
         verify(ring.visible);
-        verify(ring.inset);
+        verify(!ring.inset);
         compare(ring.border.width, 2);
         compare(ring.border.color, Qt.rgba(238 / 255, 241 / 255, 238 / 255, 0.78));
         calendar.animationsEnabled = false;

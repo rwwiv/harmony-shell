@@ -111,24 +111,37 @@ enabled, selected Evolution Data Server calendars. Google Calendar opens in the
 browser for editing; Harmony never creates, edits or deletes calendar objects.
 Opening starts today; selecting a date starts the five-day range there. Day headings
 stick while scrolling, with the shared touchpad controller and discrete wheel steps.
-Populated agendas cap at 344px (a 360×712px popup at the default font); short hosts
-shrink the agenda first, keeping the six-week 36px-cell month grid and footer fixed.
-Extremely short hosts retain a 64px agenda and use the outer frame's scrolling.
-Entirely empty ranges retain a compact placeholder. Square day sections use a 12%
-warm-neutral fill, 16px day gaps, and 8px event gaps. Headers use 14px semibold text;
-titles use 14px system text and times use 13px monospace, including “All day.”
-Empty days occupy one 36px header. Titles align with day headings without agenda
-markers; month-grid event dots remain. Sticky headings clip both event ink and
-section fill underneath to avoid doubling the translucent background.
-Compact Open calendar and Today actions share
-the footer. The thumb appears on content movement, hover, or drag and fades afterward;
-direct touchpad-controller movement does not rely on Qt's native flicking state.
+Events mode reserves a 360×712px card, even for empty or unavailable results.
+The agenda takes the height left below the six-week 36px-cell grid and above the
+fixed footer. A wrapping header status takes space from the agenda, not the footer.
+Short hosts shrink the agenda to one heading plus one row; below that floor the
+outer frame scrolls. The navigator header puts previous and next before the month,
+with tooltips naming each direction and descriptions naming the target month.
+Status wrapping is measured against all twelve localized month titles for the year.
+Day headings use Heading text (13px, weight 600), with Today or Tomorrow when true,
+and No events in the trailing slot only when the day is known empty. There is no
+section fill or inset. Event titles use Content text (15px system), one line with
+a tooltip when cut; times use Quiet text (13px Dank Mono), formatted `hh:mm AP`.
+An ongoing one-day event reads Now · until followed by its end time. Multi-day
+all-day events name their inclusive end on their first visible agenda day only.
+Day gaps are 16px and event gaps 8px. Sticky headings clip rows beneath them.
+Quiet Open Google Calendar and Go to today commands share the footer, with 32px
+targets and Content-size labels. The shared indicator appears on movement,
+hover or drag and hides after its hold without a fade.
 The selected month's six-week query already covers all five agenda days, including
-month/year boundaries. Days outside a received snapshot remain unavailable.
-Month navigation fades the grid, not the agenda. It also settles any in-progress
-day-selection fade so the event list does not flash transparent on a month change.
+month/year boundaries. Days outside a received snapshot remain Unknown.
+Pointer month navigation fades the grid and agenda together on one content entrance.
+`appearance.calendarMonthFadeTogether: false` selects the comparison form: only the grid fades,
+and the agenda stays opaque, settling any previous day-selection fade. The default
+is together. This boolean applies live through the existing settings file, without
+a restart. Changing it settles current motion rather than replaying a transition.
+Within a month, pointer selection fades the agenda and swaps the chip immediately;
+date-only selection blends the chip. Keyboard changes paint immediately without
+fades, including autorepeat. Today's outline remains as an inner ring when selected.
+An outside-month day press guards the replacement grid against its second
+double-click; the stationary month arrows still accept two presses as two months.
 Completed helper prefetches reach the UI before navigation, so a buffered month
-does not collapse to the compact Unknown placeholder while its pipe reply arrives.
+stays unmarked while its pipe reply arrives.
 GOA/EDS own authentication. Runtime dependencies are `python-gobject`,
 `evolution-data-server` (including ECal introspection), and `libical` introspection
 (4.0 on this system, 3.0 on older EDS). Account setup remains in Online Accounts.
@@ -137,8 +150,10 @@ One root-owned `calendar_monitor.py` process receives bounded six-week ranges ov
 stdin. ECal expands recurrence, exclusions and detached exceptions; timed events
 use the local timezone, all-day dates keep their exclusive end. Reads run away
 from the UI, refresh every minute, and have a 25-second helper deadline plus a
-panel watchdog. Navigation never waits. Source changes immediately discard old
-details. Failed v2 refreshes retain an in-memory snapshot marked as a failed
+panel watchdog. Navigation never waits. Source changes immediately discard the
+reader's old snapshot. Changed agenda rows from background refreshes wait while
+the pointer is in the region plus 16px; a navigation reply bypasses that hold.
+Failed v2 refreshes retain an in-memory snapshot marked as a failed
 read, independently of Offline; unknown results never say “No events.” A helper
 exit clears details because source
 membership can no longer be watched. Nothing is persisted by Harmony; EDS may maintain
@@ -244,9 +259,23 @@ not UTF-16 units, matching the helper's bound.
 
 `Calendar.snapshotState` separates Ready, Unknown, Offline, Needs action,
 Refresh failed, unreadable calendars, Unavailable and No calendars. Needs action
-retains each sign-in account's provider and selected-calendar fact. The menu's
-recomposition is still pending: it continues to use the raw status, so loading
-currently reads Events unavailable and sign-in alone no longer reads Offline.
+retains each sign-in account's provider and selected-calendar fact.
+`Calendar.presentation` maps those facts to one header status and at most two
+condition lines inside the reserved agenda region, with failures first. Sign-in
+takes precedence over Offline in the header. Its line says Google or Account
+events aren't shown when none of the sign-in accounts owns a selected calendar,
+otherwise events can't update; multiple accounts use Some events. A failed refresh
+keeps rows with "Couldn't refresh events."; unreadable counts name the affected
+calendars. A read failure without held data says "Couldn't read calendars." and hides
+the list. "Events unavailable" and "No calendars to show." also hide the list.
+Open Online Accounts and handoff dismissal remain pending C4.16b; condition lines
+stand alone and Open Google Calendar still leaves the popup open.
+Unknown shows five headings with no empty claims; after 200ms the first heading's
+trailing slot carries static waiting dots. A held range never gains a waiting mark.
+An unchanged refresh preserves rows, current row and scroll position; changes
+wait while the pointer is in the agenda's 16px freeze margin, except navigation replies.
+Left and Right do nothing inside the agenda; Page keys scroll without moving the
+current row, hiding its tooltip when it leaves the viewport.
 The private offscreen `test_calendar_state_native.py` fixtures exercise the
 shell's actual CalendarState flag binding with fake helpers, never EDS accounts.
 
@@ -257,14 +286,15 @@ without an underlying error. GOA reported calendar access enabled and no attenti
 needed; both Secret Service collections were unlocked. The rejection's underlying
 cause (for example, revoked consent or missing permissions) remains unknown.
 Google event delivery needs account/EDS credential recovery outside Harmony.
-No sign-in or account changes were performed. Empty agendas use one text row;
-populated agendas retain their bounded scrolling viewport.
+No sign-in or account changes were performed. Empty agendas keep all five headings
+inside the same bounded viewport as populated agendas.
 
 Focused offline checks (synthetic events only):
 
 ```sh
 python3 -B -m unittest discover -s tests -p test_calendar_monitor.py -v
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Calendar.qml
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_CalendarPresentation.qml
 /usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml CalendarState.qml CalendarMenu.qml ClockButton.qml PanelInstance.qml shell.qml
 python3 -B tests/render_calendar_preview.py ~/Pictures/harmony-calendar-agenda-refined.png
 ```
@@ -1119,6 +1149,7 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
     "trayBacking": "tile",
     "notificationDismissAnimation": "slide",
     "notificationGrouping": true,
+    "calendarMonthFadeTogether": true,
     "popup": {
       "text": {"foreground": "#D1D4D1", "secondary": "#B0B4AE"},
       "accent": {"enabled": true, "color": "#B77E64", "foreground": "#1C1917"}
@@ -1169,6 +1200,11 @@ before rolling back to an older parser. Leaving it out selects slide.
 `false` to restore the flat history list without changing live popups or expiry
 retention. A valid save switches the open list in place; remove this key before
 rolling back to a settings parser that predates it.
+
+`appearance.calendarMonthFadeTogether` accepts a boolean, default `true`. It
+compares a combined month-grid/agenda fade with an opaque agenda (`false`). It
+applies live and settles any current transition. Add it only after loading this
+version, and remove it before rolling back to a parser that predates the key.
 
 `interaction.focusFollowsPointer` accepts a boolean, default `false` (legacy
 focus grabs and outside-click dismissal). With `true`, real pointer movement

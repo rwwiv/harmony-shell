@@ -314,7 +314,9 @@ selected fill and directional reveal; closed controls keep their existing geomet
   circles remain circles. Inset rings shrink by 1px per side, with radius floored
   at zero. Commands ring their paint; `ringInset` selects clipped menu geometry.
   Icon buttons inherit the circular command ring. Switches ring only their track;
-  choice rows and Calendar cells/rows/headings use inset rings. Sliders retain
+  choice rows use inset rings. Calendar chips, rows and headings use outset rings
+  in reserved feedback room, with the agenda clipped vertically by a padded host.
+  Sliders retain
   their sliderFocus fill object independently. Wireless fields explicitly use
   activeFocus, so their ring also appears after pointer focus. Focus fills stay;
   this component replaces only legacy focus borders, not selection or urgent
@@ -371,8 +373,9 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
    `titleFitText` (the title by default) plus the gap and status fit before the
    trailing cluster. Otherwise it wraps at the title-text edge on a second line.
    `navigation` is empty, back or sequence; signals are `backRequested`,
-   `previousRequested`, `nextRequested`. Navigation names and descriptions come
-   from `backName`, `previousName`, `nextName`, `previousDescription` and
+    `previousRequested`, `nextRequested`. Navigation names and descriptions come
+    from the caller; `navigationAnimationsEnabled` (default true) propagates to both buttons.
+    Their properties are `backName`, `previousName`, `nextName`, `previousDescription` and
    `nextDescription`; Back's tooltip stays Back. The title edge is 27 for Back,
    59 for previous/next, and the first glyph's ink meets the leading edge.
    `stateControlComponent` then `overflowComponent` form the trailing cluster,

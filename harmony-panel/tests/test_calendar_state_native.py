@@ -23,7 +23,7 @@ def emit(request, status='ready', **extra):
 
 
 class CalendarStateNativeTests(unittest.TestCase):
-    def run_fixture(self, helper, body, *, flag=None, setup="", images=False):
+    def run_fixture(self, helper, body, *, flag=None, setup="", images=False, month_fade=True):
         panel = Path(__file__).resolve().parents[1]
         # Exercise the actual shell's startup flag binding, not a copy in the test.
         block = re.search(r"^    CalendarState \{.*?^    \}",
@@ -40,6 +40,8 @@ class CalendarStateNativeTests(unittest.TestCase):
                 'id: root\nproperty string panelDirectory: ' + json.dumps(directory) + '\n'
                 'property alias state: calendarService\n'
                 'QtObject { id: clock; property date date: new Date(NaN) }\n'
+                'QtObject { id: panelSettings; property var snapshot: ({appearance: {calendarMonthFadeTogether: '
+                + json.dumps(month_fade) + '}}) }\n'
                 + block + '\nComponent.onCompleted: {\n'
                 'state.replyDeadlineMs = 1500; state.idleDeadlineMs = 3000;\n'
                 'state.retryBaseMs = 50; state.sendDelayMs = 5; state.killDeadlineMs = 50;\n'
@@ -173,7 +175,22 @@ Timer { interval: 35; running: true; repeat: true; onTriggered: {
         capture("after", () => { console.log("CALENDAR_OK"); Qt.quit(); });
     }
 } }
-'''.replace("OFFSETS", json.dumps(offsets)), images=tuple(ranges[i][0] for i in offsets))
+'''.replace("OFFSETS", json.dumps(offsets)), images=tuple(ranges[i][0] for i in offsets), month_fade=False)
+
+    def test_month_comparison_setting_reaches_the_reader_and_changes_live(self):
+        self.run_fixture(
+            "for line in sys.stdin: emit(json.loads(line))",
+            '''Timer { interval: 20; running: true; onTriggered: {
+    if (state.monthFadeTogether !== true)
+        throw new Error("Together setting did not reach the reader");
+    panelSettings.snapshot = {appearance: {calendarMonthFadeTogether: false}};
+    if (state.monthFadeTogether !== false)
+        throw new Error("Opaque comparison did not reach the reader live");
+    panelSettings.snapshot = {appearance: {calendarMonthFadeTogether: true}};
+    if (state.monthFadeTogether !== true)
+        throw new Error("Together comparison did not recover live");
+    console.log("CALENDAR_OK"); Qt.quit();
+} }''')
 
     def test_preloads_are_correlated_and_invalidated_during_navigation(self):
         for reason in ("sources_changed", "events_changed"):

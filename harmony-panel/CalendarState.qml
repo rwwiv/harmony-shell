@@ -9,6 +9,7 @@ Scope {
     property date now: new Date(NaN)
     property bool active: true
     property bool protocolV2: true
+    property bool monthFadeTogether: true
     property bool closing: false
     property bool stopping: false
     property int requestId: 0

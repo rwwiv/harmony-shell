@@ -35,7 +35,7 @@ TestCase {
             Item {
                 id: swatches
                 anchors.fill: parent
-                layer.enabled: parent.view.layer.enabled
+                layer.enabled: parent.view.parent.layer.enabled
                 layer.effect: ListEdgeFade {
                     fadeSize: Style.scrollEdgeFadeSize
                     fadeTop: swatches.parent.fade.fadeTop
@@ -71,7 +71,10 @@ TestCase {
         id: eventStateComponent
         QtObject {
             property int requests: 0
+            property bool monthFadeTogether: true
             property string requestedFirst: ""
+            property string first: ""
+            property var requestedSnapshot: null
             property var snapshot: ({
                     first: "2026-09-27",
                     last: "2026-11-08",
@@ -81,6 +84,9 @@ TestCase {
             function requestRange(date) {
                 requests++;
                 requestedFirst = Calendar.dateKey(date);
+                first = requestedFirst;
+                if (requestedSnapshot !== null)
+                    snapshot = requestedSnapshot;
             }
         }
     }
@@ -94,7 +100,10 @@ TestCase {
         compare(state.requestedFirst, "2026-09-27");
         wait(0);
         const height = menu.implicitHeight;
-        compare(findChild(menu, "calendarAgendaEmpty").text, "No events");
+        compare(findChild(menu, "calendarAgenda").count, 5);
+        compare(findChild(menu, "calendarAgendaDayDate").text, "No events");
+        compare(findChild(menu, "calendarAgenda").itemAtIndex(0).Accessible.name, "Thursday, Oct 1");
+        compare(findChild(menu, "calendarAgenda").itemAtIndex(0).Accessible.description, "No events");
         const entries = [];
         for (let i = 0; i < 12; i++)
             entries.push({
@@ -114,11 +123,15 @@ TestCase {
         };
         const agenda = findChild(menu, "calendarAgenda");
         tryCompare(agenda, "count", 27);
+        compare(agenda.Accessible.name, "Agenda, Thursday, Oct 1 to Monday, Oct 5");
+        compare(agenda.itemAtIndex(0).Accessible.name, "<b>Synthetic event</b> 0");
+        compare(agenda.itemAtIndex(0).Accessible.description, "Thursday, Oct 1, " + menu.eventTime(entries[0], new Date(2026, 9, 1)));
         verify(findChild(menu, "calendarDay4").hasEvents);
+        compare(findChild(menu, "calendarDay4").Accessible.description, "Today, 12 events");
         verify(findChild(menu, "calendarDay5").hasEvents);
         verify(!findChild(menu, "calendarDay6").hasEvents);
-        tryVerify(() => menu.implicitHeight > height);
-        compare(agenda.height, 344);
+        compare(menu.implicitHeight, height);
+        compare(agenda.height, 326);
         verify(agenda.contentHeight > agenda.height);
         agenda.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_End);
@@ -132,14 +145,16 @@ TestCase {
         };
         compare(menu.agendaStatus, "stale");
         compare(menu.agendaRows.filter(row => row.event !== null).length, 24);
-        verify(findChild(findChild(menu, "calendarAgendaDayHeading"), "calendarAgendaDayLabel").text.includes("Offline"));
+        compare(findChild(menu, "calendarHeader").status, "Offline");
+        verify(!findChild(menu, "calendarAgendaDayLabel").text.includes("Offline"));
         state.snapshot = {
             first: "2026-09-27",
             last: "2026-11-08",
             status: "stale",
             events: []
         };
-        compare(findChild(menu, "calendarAgendaEmpty").text, "Events offline");
+        compare(agenda.count, 5);
+        compare(findChild(menu, "calendarHeader").status, "Offline");
         tryCompare(menu, "implicitHeight", height);
         state.snapshot = {
             first: "2026-09-27",
@@ -148,7 +163,8 @@ TestCase {
             events: []
         };
         verify(!menu.hasAgendaEvents);
-        compare(findChild(menu, "calendarAgendaEmpty").text, "Events unavailable");
+        compare(findChild(menu, "calendarCondition").text, "Events unavailable");
+        verify(!agenda.visible);
         verify(!findChild(menu, "calendarDay4").hasEvents);
         menu.select(new Date(2026, 10, 1), false);
         compare(state.requestedFirst, "2026-11-01");
@@ -206,18 +222,19 @@ TestCase {
         const menu = createTemporaryObject(menuComponent, testCase, {
             now: new Date(2026, 9, 1),
             calendarState: state,
+            monthFadeTogether: false,
             locale: Qt.locale("en_US")
         });
         const agenda = findChild(menu, "calendarAgenda");
         waitForRendering(menu);
-        compare(agenda.height, 344);
+        compare(agenda.height, 326);
         for (const date of [new Date(2026, 10, 1), new Date(2026, 9, 1)]) {
             agenda.forceActiveFocus(Qt.TabFocusReason);
             agenda.positionViewAtEnd();
             waitForRendering(menu);
             menu.select(date, true);
             const image = grabImage(menu);
-            compare(agenda.height, 344, "Navigation collapsed the populated agenda");
+            compare(agenda.height, 326, "Navigation collapsed the populated agenda");
             compare(agenda.currentIndex, 0);
             fuzzyCompare(agenda.contentY, agenda.originY, 1);
             let focusedDays = 0;
@@ -523,7 +540,7 @@ TestCase {
         const heading = pinnedHeading(agenda);
         verify(heading !== null);
         compare(heading.section, "2026-10-01");
-        // Translucent headings must not expose event ink while pinned.
+        // Transparent headings must not expose event ink while pinned.
         const origin = agenda.mapToItem(menu, 0, 0);
         const before = grabImage(menu);
         agenda.contentY += 5;
@@ -546,7 +563,7 @@ TestCase {
         menu.closed();
         verify(!controller.momentumActive);
         menu.select(new Date(2026, 9, 2), false);
-        tryCompare(agenda, "count", 0);
+        tryCompare(agenda, "count", 5);
         menu.reset();
         tryCompare(agenda, "count", 14);
         tryVerify(() => Math.abs(agenda.contentY - agenda.originY) < 1);
@@ -607,6 +624,9 @@ TestCase {
         const agenda = findChild(menu, "calendarAgenda");
         const controller = findChild(menu, "calendarTouchpadScrollController");
         const bar = findChild(menu, "calendarAgendaScrollBar");
+        compare(bar.parent, menu, "The indicator must stay outside the clipped agenda texture");
+        compare(bar.mapToItem(menu, 0, 0).y, agenda.mapToItem(menu, 0, 0).y);
+        compare(bar.mapToItem(menu, bar.width, 0).x, agenda.mapToItem(menu, agenda.width, 0).x);
         mouseMove(testCase, 410, 690);
         wait(850);
         compare(bar.contentItem.opacity, 0);
@@ -648,6 +668,9 @@ TestCase {
         mouseRelease(bar, bar.width / 2, thumbY + 25);
         mouseMove(testCase, 410, 690);
         tryCompare(bar.contentItem, "opacity", 0, 1200);
+        verify(!bar.hovered);
+        verify(!bar.pressed);
+        verify(!bar.held);
 
         agenda.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Home);
@@ -694,7 +717,9 @@ TestCase {
         }
         const fade = findChild(menu, "popupEdgeFadeEffect");
         verify(fade !== null);
-        verify(agenda.layer.enabled);
+        verify(agenda.parent.layer.enabled);
+        verify(agenda.parent.clip);
+        verify(!agenda.clip);
         verify(!fade.fadeTop);
         verify(fade.fadeBottom);
         agenda.positionViewAtIndex(Math.floor(agenda.count / 2), ListView.Beginning);
@@ -776,7 +801,7 @@ TestCase {
         menu.reset();
         wait(0);
         const height = menu.implicitHeight;
-        mouseClick(findChild(menu, "nextMonth"));
+        mouseClick(findChild(menu, "headerNext"));
         assertDate(menu.selectedDate, 2024, 2, 29);
         compare(menu.implicitHeight, height);
         menu.now = new Date(2024, 2, 1, 0, 0);
@@ -787,7 +812,8 @@ TestCase {
         assertDate(menu.selectedDate, 2024, 2, 1);
         verify(today.today && today.selected && today.activeFocus);
         menu.reset();
-        verify(menu.activeFocus);
+        verify(today.activeFocus);
+        verify(!today.visualFocus);
     }
     function test_keyboard_week_month_year_and_escape_once() {
         const host = createTemporaryObject(escapeHost, testCase);
@@ -815,8 +841,8 @@ TestCase {
         verify(!findChild(menu, "calendarToday").enabled);
         compare(findChild(menu, "calendarMonthHeading").text, "Clock unavailable");
         verify(!findChild(menu, "calendarWeb").enabled);
-        verify(!findChild(menu, "previousMonth").enabled);
-        verify(!findChild(menu, "nextMonth").enabled);
+        verify(!findChild(menu, "headerPrevious").enabled);
+        verify(!findChild(menu, "headerNext").enabled);
         menu.now = new Date(2026, 8, 29);
         verify(menu.available);
         assertDate(menu.selectedDate, 2026, 8, 29);
@@ -831,11 +857,14 @@ TestCase {
         compare(findChild(menu, "calendarMonthHeading").font.pixelSize, 18);
         compare(menu.popupRadius, 8);
         mouseMove(testCase, 410, 510);
-        for (const name of ["previousMonth", "nextMonth", "calendarToday"]) {
+        for (const name of ["headerPrevious", "headerNext", "calendarToday"]) {
             const button = findChild(menu, name);
             compare(button.background.color.a, 0);
-            compare(button.background.border.width, 0);
-            verify(button.width < 80);
+            if (name === "calendarToday")
+                compare(button.width, button.contentItem.implicitWidth);
+            else
+                compare(button.width, Style.popupTrailingActionWidth);
+            verify(!findChild(button, "popupFocusRing").visible);
             mouseMove(button);
             verify(button.hovered);
             compare(button.background.color, PopupStyle.hoverFill);
@@ -843,25 +872,28 @@ TestCase {
             mouseMove(testCase, 410, 510);
             button.forceActiveFocus(Qt.TabFocusReason);
             verify(button.visualFocus);
-            compare(button.background.border.width, 1);
+            const ring = findChild(button, "popupFocusRing");
+            verify(ring.visible);
+            compare(ring.border.width, Style.focusRingWidth);
+            compare(ring.border.color, Style.focusRingColor);
             fuzzyCompare(button.background.color.a, 0.03, 0.001);
             compare(button.textColor, PopupStyle.quietHoverText);
             menu.reset();
         }
-        const previous = findChild(menu, "previousMonth");
+        const previous = findChild(menu, "headerPrevious");
         previous.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Space);
         assertDate(menu.selectedDate, 2026, 8, 1);
-        mouseClick(findChild(menu, "nextMonth"));
+        mouseClick(findChild(menu, "headerNext"));
         assertDate(menu.selectedDate, 2026, 9, 1);
-        mouseClick(findChild(menu, "nextMonth"));
+        mouseClick(findChild(menu, "headerNext"));
         assertDate(menu.selectedDate, 2026, 10, 1);
         findChild(menu, "calendarToday").forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Space);
         assertDate(menu.selectedDate, 2026, 9, 1);
         verify(findChild(menu, "calendarDay4").activeFocus);
     }
-    function test_footer_failure_wraps_without_overlapping_today() {
+    function test_footer_labels_remain_stable_without_overlapping_today() {
         const state = createTemporaryObject(eventStateComponent, testCase);
         const menu = createTemporaryObject(menuComponent, testCase, {
             now: new Date(2026, 8, 30),
@@ -873,18 +905,21 @@ TestCase {
         const heading = findChild(menu, "calendarMonthHeading");
         const footer = findChild(menu, "calendarWeb");
         const today = findChild(menu, "calendarToday");
-        compare(footer.text, "Open calendar");
+        compare(footer.text, "Open Google Calendar");
+        compare(footer.Accessible.name, footer.text);
+        compare(today.text, "Go to today");
         footer.launchFailed = true;
         wait(0);
-        compare(footer.text, "Couldn't open browser");
+        // C4.16b adds the failure line. C4.16a keeps both command labels.
+        compare(footer.text, "Open Google Calendar");
         verify(footer.x + footer.width < today.x);
         verify(footer.height <= footer.parent.height);
         verify(today.x + today.width <= menu.width);
         const height = menu.implicitHeight;
         const gridY = findChild(menu, "calendarDay0").mapToItem(menu, 0, 0).y;
-        mouseClick(findChild(menu, "nextMonth"));
+        mouseClick(findChild(menu, "headerNext"));
         compare(heading.text, menu.selectedDate.toLocaleDateString(menu.locale, "MMMM yyyy"));
-        compare(footer.text, "Couldn't open browser");
+        compare(footer.text, "Open Google Calendar");
         compare(menu.implicitHeight, height);
         compare(findChild(menu, "calendarDay0").mapToItem(menu, 0, 0).y, gridY);
     }
@@ -915,11 +950,16 @@ TestCase {
         const positions = [];
         for (let i = 0; i < 42; i++) {
             const cell = findChild(menu, "calendarDay" + i);
-            compare(cell.height, 36);
-            compare(cell.width, 328 / 7);
+            compare(cell.height, Style.calendarCellHeight);
+            compare(cell.width, Style.contentWidth / 7);
             positions.push(cell.mapToItem(menu, 0, 0));
             compare(findChild(cell, "calendarEventDot").visible, cell.hasEvents);
-            compare(findChild(cell, "calendarEventDot").width, 4);
+            compare(findChild(cell, "calendarEventDot").width, Style.calendarDotSize);
+            const chip = findChild(cell, "calendarChip");
+            compare(chip.width, Style.calendarChipWidth);
+            compare(chip.height, Style.calendarChipHeight);
+            compare(chip.y, (cell.height - chip.height) / 2);
+            compare(chip.radius, Style.calendarChipRadius * menu.cornerScale);
         }
         for (const limit of [600, 488, 680]) {
             menu.maximumHeight = limit;
@@ -932,9 +972,9 @@ TestCase {
         }
         menu.maximumHeight = 100;
         wait(50);
-        compare(findChild(menu, "calendarAgenda").height, 64);
+        compare(findChild(menu, "calendarAgenda").height, Style.calendarAgendaMinimum);
     }
-    function test_wrapped_titles_all_day_rows_and_day_heading_changes() {
+    function test_single_line_titles_all_day_rows_and_day_heading_changes() {
         const state = createTemporaryObject(eventStateComponent, testCase);
         const base = {
             start: 0,
@@ -950,7 +990,7 @@ TestCase {
                     title: "Studio day",
                     allDay: true
                 }), Object.assign({}, base, {
-                    title: "A deliberately long synthetic appointment title that wraps onto more than one line",
+                    title: "A deliberately long synthetic appointment title that must be elided on one line",
                     allDay: false,
                     start: new Date(2026, 9, 1, 9).getTime(),
                     end: new Date(2026, 9, 5, 10).getTime()
@@ -965,13 +1005,26 @@ TestCase {
         const agenda = findChild(menu, "calendarAgenda");
         tryCompare(agenda, "count", 10);
         wait(50);
-        verify(agenda.itemAtIndex(1).height > agenda.itemAtIndex(0).height + 20);
         const eventContent = agenda.itemAtIndex(0).children[0].children[0];
+        const longContent = agenda.itemAtIndex(1).children[0].children[0];
+        compare(longContent.height, Style.calendarEventHeight);
+        compare(longContent.height, eventContent.height);
+        const title = longContent.contentItem.children[0];
+        const time = longContent.contentItem.children[1];
+        compare(title.wrapMode, Text.NoWrap);
+        compare(time.wrapMode, Text.NoWrap);
+        compare(title.elide, Text.ElideRight);
+        verify(title.truncated);
+        compare(time.font.family, Style.monospaceFontFamily);
+        const tooltip = findChild(longContent, "calendarEventTooltip");
+        compare(tooltip.text, title.text);
+        compare(tooltip.descriptionPlainText, time.text);
+        verify(tooltip.textElided);
         const dayLabel = findChild(findChild(menu, "calendarAgendaDayHeading"), "calendarAgendaDayLabel");
         compare(eventContent.contentItem.mapToItem(agenda, 0, 0).x, dayLabel.mapToItem(agenda, 0, 0).x);
         agenda.positionViewAtIndex(2, ListView.Beginning);
         tryCompare(agenda, "currentSection", "2026-10-02");
-        // A translucent sticky heading remains legible after the day changes too.
+        // A transparent sticky heading remains legible after the day changes too.
         agenda.contentY += 12;
         wait(50);
         const origin = agenda.mapToItem(menu, 0, 0);
@@ -988,15 +1041,650 @@ TestCase {
             now: new Date(2024, 1, 29),
             locale: Qt.locale("en_US")
         });
-        findChild(menu, "previousMonth").forceActiveFocus(Qt.TabFocusReason);
+        findChild(menu, "headerPrevious").forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Tab);
-        verify(findChild(menu, "nextMonth").activeFocus);
+        verify(findChild(menu, "headerNext").activeFocus);
         keyClick(Qt.Key_Tab);
         verify(findChild(menu, "calendarDay32").activeFocus);
         keyClick(Qt.Key_Tab);
         verify(findChild(menu, "calendarToday").activeFocus);
     }
-    function test_day_sections_gaps_empty_status_and_single_layer_fill() {
+    function test_events_tab_chain_keeps_empty_agenda_stop() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            locale: Qt.locale("en_US"),
+            calendarState: state
+        });
+        findChild(menu, "headerPrevious").forceActiveFocus(Qt.TabFocusReason);
+        for (const name of ["headerNext", "calendarDay4", "calendarAgenda", "calendarWeb", "calendarToday"]) {
+            keyClick(Qt.Key_Tab);
+            verify(findChild(menu, name).activeFocus, name + " must be a single Tab stop");
+        }
+        for (const name of ["calendarWeb", "calendarAgenda", "calendarDay4", "headerNext", "headerPrevious"]) {
+            keyClick(Qt.Key_Tab, Qt.ShiftModifier);
+            verify(findChild(menu, name).activeFocus, name + " must be reachable in reverse");
+        }
+    }
+    function test_date_keys_are_scoped_to_selected_day_and_never_fade() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            locale: Qt.locale("en_US"),
+            calendarState: state
+        });
+        menu.reset();
+        verify(findChild(menu, "calendarDay4").activeFocus);
+        verify(!findChild(menu, "calendarDay4").visualFocus);
+        for (let i = 0; i < 35; ++i) {
+            keyClick(Qt.Key_Right);
+            compare(findChild(menu, "calendarMonthEntrance").amount, 1);
+            compare(findChild(menu, "calendarAgendaEntrance").amount, 1);
+        }
+        assertDate(menu.selectedDate, 2026, 10, 5);
+        verify(findChild(menu, "calendarDay4").activeFocus);
+        verify(findChild(menu, "calendarDay4").visualFocus);
+        compare(findChild(menu, "calendarDay4").selectionAmount, 1);
+        for (const name of ["headerPrevious", "headerNext", "calendarWeb", "calendarToday", "calendarAgenda"]) {
+            findChild(menu, name).forceActiveFocus(Qt.TabFocusReason);
+            for (const key of [Qt.Key_Left, Qt.Key_Right]) {
+                keyClick(key);
+                assertDate(menu.selectedDate, 2026, 10, 5);
+            }
+        }
+        const agenda = findChild(menu, "calendarAgenda");
+        const index = agenda.currentIndex;
+        for (const key of [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space]) {
+            keyClick(key);
+            compare(agenda.currentIndex, index);
+            assertDate(menu.selectedDate, 2026, 10, 5);
+        }
+        menu.reset(true);
+        wait(0);
+        const today = findChild(menu, "calendarDay4");
+        verify(today.activeFocus && today.visualFocus);
+        const ring = findChild(today, "calendarTodayInnerRing");
+        verify(ring.visible);
+        compare(ring.width, Style.calendarChipWidth - 2 * Style.calendarTodayInset);
+        compare(ring.height, Style.calendarChipHeight - 2 * Style.calendarTodayInset);
+        mouseClick(findChild(menu, "calendarDay5"));
+        verify(!findChild(menu, "calendarDay5").visualFocus);
+        verify(!ring.visible);
+        compare(findChild(today, "calendarChip").border.width, 1);
+    }
+    function test_outside_day_double_click_is_guarded_but_month_arrows_repeat() {
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            locale: Qt.locale("en_US"),
+            animationsEnabled: false
+        });
+        const outside = findChild(menu, "calendarDay35");
+        wait(0);
+        const position = outside.mapToItem(menu, outside.width / 2, outside.height / 2);
+        mouseClick(menu, position.x, position.y);
+        assertDate(menu.selectedDate, 2026, 10, 1);
+        mouseClick(menu, position.x, position.y);
+        assertDate(menu.selectedDate, 2026, 10, 1);
+        verify(findChild(menu, "calendarDay0").activeFocus);
+        verify(!findChild(menu, "calendarDay0").visualFocus);
+        const next = findChild(menu, "headerNext");
+        mouseClick(next);
+        mouseClick(next);
+        assertDate(menu.selectedDate, 2027, 0, 1);
+        verify(next.activeFocus);
+    }
+    function test_month_fade_together_is_default_and_comparison_is_explicit() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state
+        });
+        verify(menu.monthFadeTogether);
+        const month = findChild(menu, "calendarMonthEntrance");
+        const day = findChild(menu, "calendarAgendaEntrance");
+        const group = findChild(menu, "calendarAgendaGroup");
+        menu.select(new Date(2026, 10, 1), true, false);
+        compare(month.amount, 0);
+        compare(day.amount, 1);
+        compare(group.opacity, month.amount);
+        tryCompare(month, "amount", 1);
+        menu.monthFadeTogether = false;
+        menu.select(new Date(2026, 9, 1), true, false);
+        compare(month.amount, 0);
+        compare(day.amount, 1);
+        compare(group.opacity, 1);
+        menu.closed();
+        compare(month.amount, 1);
+        compare(group.opacity, 1);
+    }
+    function test_page_scroll_keeps_current_row_and_hides_its_tooltip_offscreen() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const events = Array.from({
+            length: 30
+        }, (_, i) => ({
+                    id: "tooltip-" + i,
+                    title: "A long synthetic appointment title whose complete text needs a tooltip " + i,
+                    allDay: true,
+                    start: 0,
+                    end: 0,
+                    first: "2026-10-01",
+                    last: "2026-10-02"
+                }));
+        events[0] = Object.assign({}, events[0], {
+            title: "Meeting",
+            allDay: false,
+            start: new Date(2026, 9, 1, 22, 5).getTime(),
+            end: new Date(2026, 9, 5, 4, 40).getTime(),
+            last: "2026-10-06"
+        });
+        state.snapshot = Object.assign({}, state.snapshot, {
+            events: events
+        });
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false,
+            locale: Qt.locale("en_US"),
+            width: 240
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        mouseMove(testCase, 410, 690);
+        agenda.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Home);
+        wait(0);
+        const tooltip = findChild(agenda.itemAtIndex(0), "calendarEventTooltip");
+        const content = agenda.itemAtIndex(0).children[0].children[0].contentItem;
+        verify(!content.children[0].truncated, "A short title must not cause this tooltip");
+        verify(content.children[1].truncated, "The time line alone must qualify the tooltip");
+        compare(tooltip.text, content.children[0].text);
+        compare(tooltip.descriptionPlainText, content.children[1].text);
+        verify(tooltip.textElided);
+        verify(!tooltip.suppressed);
+        tryCompare(tooltip, "visible", true);
+        keyClick(Qt.Key_PageDown);
+        compare(agenda.currentIndex, 0);
+        verify(tooltip.suppressed);
+        verify(!tooltip.visible);
+        keyClick(Qt.Key_PageUp);
+        compare(agenda.currentIndex, 0);
+        verify(!tooltip.suppressed);
+        tryCompare(tooltip, "visible", true);
+    }
+    function calendarHeadings(item) {
+        let result = item.objectName === "calendarAgendaDayHeading" ? [item] : [];
+        for (const child of item.children || [])
+            result = result.concat(calendarHeadings(child));
+        return result;
+    }
+    function test_unknown_slots_pending_delay_fast_reply_and_held_navigation() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        state.snapshot = Object.assign({}, state.snapshot, {
+            version: 2,
+            status: "loading"
+        });
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false,
+            locale: Qt.locale("en_US")
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        function checkUnknown(marked) {
+            compare(agenda.count, 5);
+            compare(agenda.Accessible.description, "Loading");
+            const headings = calendarHeadings(agenda);
+            const keys = new Set();
+            let visibleMarks = 0;
+            for (const heading of headings) {
+                keys.add(heading.section);
+                compare(findChild(heading, "calendarAgendaDayDate").text, "");
+                const dot = findChild(heading, "waitingDot");
+                verify(dot !== null);
+                if (dot.visible) {
+                    compare(heading.section, "2026-10-01", "Only the first heading may carry the waiting mark");
+                    visibleMarks++;
+                }
+            }
+            compare(keys.size, 5);
+            compare(visibleMarks > 0, marked);
+            for (let i = 0; i < 42; ++i)
+                verify(!findChild(menu, "calendarDay" + i).hasEvents);
+        }
+        wait(0);
+        checkUnknown(false);
+        wait(120);
+        checkUnknown(false);
+        state.snapshot = Object.assign({}, state.snapshot, {
+            status: "ready"
+        });
+        wait(Style.pendingDelay);
+        compare(agenda.Accessible.description, "");
+        for (const heading of calendarHeadings(agenda)) {
+            compare(findChild(heading, "calendarAgendaDayDate").text, "No events");
+            verify(!findChild(heading, "waitingDot").visible, "A 120ms reply must never reveal a late mark");
+        }
+        state.snapshot = Object.assign({}, state.snapshot, {
+            status: "loading"
+        });
+        wait(0);
+        checkUnknown(false);
+        wait(Style.pendingDelay + 20);
+        checkUnknown(true);
+        const dot = calendarHeadings(agenda).map(heading => findChild(heading, "waitingDot")).find(item => item.visible);
+        const position = dot.mapToItem(menu, 0, 0);
+        const opacity = dot.opacity;
+        wait(60);
+        compare(dot.mapToItem(menu, 0, 0), position);
+        compare(dot.opacity, opacity, "The waiting mark must remain static");
+        const event = {
+            id: "held",
+            title: "Held appointment",
+            allDay: true,
+            start: 0,
+            end: 0,
+            first: "2026-10-01",
+            last: "2026-10-06"
+        };
+        state.snapshot = Object.assign({}, state.snapshot, {
+            status: "ready",
+            events: [event]
+        });
+        // CalendarState exposes the held ready snapshot while a read runs.
+        menu.select(new Date(2026, 9, 2), true, true);
+        wait(Style.pendingDelay + 20);
+        compare(agenda.Accessible.description, "");
+        compare(menu.agendaRows.filter(row => row.event !== null).length, 4);
+        for (const heading of calendarHeadings(agenda))
+            verify(!findChild(heading, "waitingDot").visible, "A held range must stay unmarked");
+    }
+    function test_all_months_and_data_states_keep_card_and_footer_geometry() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 0, 1),
+            locale: Qt.locale("en_US"),
+            calendarState: state,
+            animationsEnabled: false
+        });
+        const states = [
+            {
+                status: "ready",
+                events: []
+            },
+            {
+                status: "ready",
+                offline: true,
+                events: []
+            },
+            {
+                status: "ready",
+                accounts: [
+                    {
+                        provider: "google",
+                        state: "signin",
+                        selected: false
+                    }
+                ],
+                events: []
+            },
+            {
+                status: "ready",
+                unreadable: 1,
+                events: []
+            },
+            {
+                status: "stale",
+                reason: "calendar_read_failed",
+                events: []
+            },
+            {
+                status: "loading",
+                events: []
+            },
+            {
+                status: "unavailable",
+                reason: "registry_unavailable",
+                events: []
+            },
+            {
+                status: "unavailable",
+                reason: "no_calendars",
+                events: []
+            },
+            {
+                status: "ready",
+                events: [
+                    {
+                        id: "stable",
+                        title: "Studio day",
+                        allDay: true,
+                        start: 0,
+                        end: 0,
+                        first: "2026-01-01",
+                        last: "2027-01-01"
+                    }
+                ]
+            }
+        ];
+        let footerY = -1;
+        for (const sample of states) {
+            state.snapshot = Object.assign({
+                version: 2,
+                first: "2025-12-01",
+                last: "2027-02-01",
+                accounts: [],
+                offline: false,
+                unreadable: 0
+            }, sample);
+            let headerHeight = -1;
+            let gridY = -1;
+            for (let month = 0; month < 12; ++month) {
+                menu.select(new Date(2026, month, 1), false, true);
+                wait(0);
+                compare(menu.implicitHeight, Style.calendarContentHeight);
+                const footer = findChild(menu, "calendarFooter");
+                compare(footer.y, Style.calendarContentHeight - footer.height);
+                const header = findChild(menu, "calendarHeader");
+                const dayY = findChild(menu, "calendarDay0").mapToItem(menu, 0, 0).y;
+                if (footerY < 0)
+                    footerY = footer.y;
+                if (headerHeight < 0) {
+                    headerHeight = header.height;
+                    gridY = dayY;
+                }
+                compare(footer.y, footerY, "Footer moved for " + sample.status + ", month " + month);
+                compare(header.height, headerHeight, "Status wrap changed across months");
+                compare(dayY, gridY, "Grid moved across months within one status");
+                compare(findChild(menu, "calendarAgenda").count, 5);
+                const indicator = findChild(menu, "calendarAgendaScrollBar");
+                compare(indicator.visible, findChild(menu, "calendarAgenda").visible && indicator.size < 1);
+            }
+        }
+    }
+    function test_comparison_setting_changes_live_without_replaying_motion() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state
+        });
+        const month = findChild(menu, "calendarMonthEntrance");
+        const group = findChild(menu, "calendarAgendaGroup");
+        verify(menu.monthFadeTogether);
+        menu.select(new Date(2026, 10, 1), false);
+        compare(group.opacity, 0);
+        state.monthFadeTogether = false;
+        compare(month.amount, 1);
+        compare(group.opacity, 1);
+        menu.select(new Date(2026, 11, 1), false);
+        compare(month.amount, 0);
+        compare(group.opacity, 1);
+        state.monthFadeTogether = true;
+        compare(month.amount, 1);
+        compare(group.opacity, 1);
+        menu.select(new Date(2027, 0, 1), false);
+        compare(group.opacity, 0);
+        menu.animationsEnabled = false;
+        compare(group.opacity, 1);
+    }
+    function test_unsupported_year_replaces_previous_conditions_without_a_request() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        state.snapshot = Object.assign({}, state.snapshot, {
+            version: 2,
+            accounts: [
+                {
+                    provider: "google",
+                    state: "signin",
+                    selected: false
+                }
+            ],
+            offline: false,
+            unreadable: 0
+        });
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false
+        });
+        compare(findChild(menu, "calendarHeader").status, "Google needs sign-in");
+        const requests = state.requests;
+        menu.select(new Date(2101, 0, 1), true, true);
+        compare(state.requests, requests);
+        compare(findChild(menu, "calendarHeader").status, "");
+        compare(findChild(menu, "calendarCondition").text, "Events unavailable");
+        verify(!findChild(menu, "calendarAgenda").visible);
+        compare(menu.implicitHeight, Style.calendarContentHeight);
+        for (let i = 0; i < 42; ++i)
+            verify(!findChild(menu, "calendarDay" + i).hasEvents);
+    }
+    function test_refresh_holds_in_the_margin_outside_the_clipped_viewport() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const event = {
+            id: "first",
+            title: "First",
+            allDay: true,
+            start: 0,
+            end: 0,
+            first: "2026-10-01",
+            last: "2026-10-02"
+        };
+        state.snapshot = Object.assign({}, state.snapshot, {
+            events: [event]
+        });
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false
+        });
+        wait(0);
+        const agenda = findChild(menu, "calendarAgenda");
+        const top = agenda.mapToItem(menu, 0, 0).y;
+        mouseMove(menu, 40, top - Style.calendarFreezeMargin / 2);
+        state.snapshot = Object.assign({}, state.snapshot, {
+            events: [event, Object.assign({}, event, {
+                    id: "second",
+                    title: "Second"
+                })]
+        });
+        verify(menu.refreshHeld);
+        compare(agenda.count, 5);
+        mouseMove(menu, 40, top - Style.calendarFreezeMargin - 1);
+        tryCompare(agenda, "count", 6);
+        verify(!menu.refreshHeld);
+    }
+    function test_middle_event_focus_ring_has_a_rendered_top_border() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        state.snapshot = Object.assign({}, state.snapshot, {
+            events: Array.from({
+                length: 8
+            }, (_, i) => ({
+                        id: "ring-" + i,
+                        title: "Ring " + i,
+                        allDay: true,
+                        start: 0,
+                        end: 0,
+                        first: "2026-10-01",
+                        last: "2026-10-02"
+                    }))
+        });
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        wait(0);
+        agenda.currentIndex = 4;
+        verify(waitForRendering(menu));
+        const before = grabImage(menu);
+        agenda.forceActiveFocus(Qt.TabFocusReason);
+        verify(waitForRendering(menu));
+        const entry = agenda.itemAtIndex(4);
+        verify(entry !== null);
+        const origin = entry.mapToItem(menu, 0, 0);
+        const after = grabImage(menu);
+        let changed = 0;
+        const extent = Style.focusRingOffset + Style.focusRingWidth;
+        for (let y = Math.ceil(origin.y - extent); y < origin.y - Style.focusRingOffset; ++y)
+            for (let x = Style.spaceRelated; x < entry.width - Style.spaceRelated; ++x)
+                if (before.pixel(origin.x + x, y) !== after.pixel(origin.x + x, y))
+                    ++changed;
+        verify(changed > entry.width / 2, "The complete ring top must paint above its row");
+    }
+    function test_refresh_keeps_model_identity_selection_and_scroll_and_freezes_under_pointer() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const events = Array.from({
+            length: 24
+        }, (_, i) => ({
+                    id: "stable-" + i,
+                    title: "Appointment " + i,
+                    allDay: true,
+                    start: 0,
+                    end: 0,
+                    first: "2026-10-01",
+                    last: "2026-10-02"
+                }));
+        state.snapshot = Object.assign({}, state.snapshot, {
+            events: events
+        });
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        mouseMove(testCase, 410, 690);
+        agenda.forceActiveFocus(Qt.TabFocusReason);
+        for (let i = 0; i < 5; ++i)
+            keyClick(Qt.Key_Down);
+        wait(0);
+        const model = agenda.model;
+        const current = agenda.itemAtIndex(agenda.currentIndex);
+        const index = agenda.currentIndex;
+        const eventId = current.modelData.event.id;
+        const position = agenda.contentY;
+        state.snapshot = Object.assign({}, state.snapshot);
+        wait(0);
+        compare(agenda.model, model);
+        compare(agenda.itemAtIndex(index), current);
+        compare(agenda.currentIndex, index);
+        compare(agenda.contentY, position);
+        mouseMove(agenda, 40, 80);
+        const changed = events.slice();
+        changed.unshift(Object.assign({}, events[0], {
+            id: "arrived",
+            title: "Arrived while hovered"
+        }));
+        state.snapshot = Object.assign({}, state.snapshot, {
+            events: changed
+        });
+        wait(0);
+        verify(menu.refreshHeld);
+        compare(agenda.count, 28);
+        compare(agenda.itemAtIndex(index), current);
+        compare(agenda.contentY, position);
+        mouseMove(testCase, 410, 690);
+        tryCompare(agenda, "count", 29);
+        verify(!menu.refreshHeld);
+        compare(agenda.model, model);
+        // The refresh may insert above us, but keeps the current event identity.
+        compare(agenda.itemAtIndex(agenda.currentIndex), current);
+        compare(agenda.itemAtIndex(agenda.currentIndex).modelData.event.id, eventId);
+        compare(agenda.currentIndex, index + 1);
+        compare(agenda.contentY, position);
+    }
+    function test_background_invalidations_freeze_presentation_and_dots_until_pointer_leaves() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const event = {
+            id: "freeze",
+            title: "Held appointment",
+            allDay: true,
+            start: 0,
+            end: 0,
+            first: "2026-10-01",
+            last: "2026-10-02"
+        };
+        const ready = Object.assign({}, state.snapshot, {
+            version: 2,
+            status: "ready",
+            events: [event]
+        });
+        state.snapshot = ready;
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false,
+            locale: Qt.locale("en_US")
+        });
+        const agenda = findChild(menu, "calendarAgenda");
+        for (const reason of ["events_changed", "sources_changed"]) {
+            mouseMove(testCase, 410, 690);
+            state.snapshot = Object.assign({}, ready);
+            wait(0);
+            verify(findChild(menu, "calendarDay4").hasEvents);
+            mouseMove(agenda, 40, 80);
+            state.snapshot = Object.assign({}, ready, {
+                status: "loading",
+                reason: reason,
+                events: []
+            });
+            wait(0);
+            verify(menu.refreshHeld, reason + " must wait while the pointer uses the agenda");
+            verify(menu.hasAgendaEvents);
+            compare(agenda.Accessible.description, "");
+            verify(findChild(menu, "calendarDay4").hasEvents, "Held dots and rows must describe the same snapshot");
+            compare(findChild(menu, "calendarAgendaDayDate").text, "");
+            mouseMove(testCase, 410, 690);
+            tryCompare(menu, "refreshHeld", false);
+            verify(!menu.hasAgendaEvents);
+            verify(!findChild(menu, "calendarDay4").hasEvents);
+            compare(agenda.Accessible.description, "Loading");
+            for (const heading of calendarHeadings(agenda))
+                compare(findChild(heading, "calendarAgendaDayDate").text, "");
+        }
+    }
+    function test_cached_navigation_reply_bypasses_pointer_freeze() {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        const held = {
+            version: 2,
+            first: "2026-09-01",
+            last: "2027-01-01",
+            status: "ready",
+            events: [
+                {
+                    id: "held",
+                    title: "Held appointment",
+                    allDay: true,
+                    start: 0,
+                    end: 0,
+                    first: "2026-09-01",
+                    last: "2027-01-01"
+                }
+            ]
+        };
+        state.snapshot = held;
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            calendarState: state,
+            animationsEnabled: false
+        });
+        state.requestedSnapshot = Object.assign({}, held);
+        menu.select(new Date(2026, 10, 1), true, true);
+        const agenda = findChild(menu, "calendarAgenda");
+        wait(0);
+        compare(menu.agendaRows[0].event.id, "held");
+        mouseMove(agenda, 40, 80);
+        state.snapshot = Object.assign({}, held, {
+            events: [Object.assign({}, held.events[0], {
+                    id: "fresh",
+                    title: "Fresh navigation reply"
+                })]
+        });
+        wait(0);
+        verify(!menu.refreshHeld, "A reply to navigation must not wait behind the pointer");
+        compare(menu.agendaRows[0].event.id, "fresh");
+        compare(agenda.itemAtIndex(0).modelData.event.title, "Fresh navigation reply");
+        mouseMove(testCase, 410, 690);
+    }
+    function test_day_sections_gaps_empty_status_and_transparent_fill() {
         const state = createTemporaryObject(eventStateComponent, testCase);
         state.snapshot = {
             first: "2026-09-27",
@@ -1050,7 +1738,10 @@ TestCase {
         const second = agenda.itemAtIndex(1);
         const firstContent = first.children[0].children[0];
         const secondContent = second.children[0].children[0];
-        compare(secondContent.contentItem.mapToItem(agenda, 0, 0).y - firstContent.contentItem.mapToItem(agenda, 0, firstContent.contentItem.height).y, 8);
+        compare(secondContent.contentItem.mapToItem(agenda, 0, 0).y - firstContent.contentItem.mapToItem(agenda, 0, firstContent.contentItem.height).y, Style.spaceRelated);
+        compare(firstContent.padding, 0);
+        compare(firstContent.contentItem.mapToItem(agenda, 0, 0).x, 0);
+        compare(firstContent.height, Style.calendarEventHeight);
         compare(firstContent.contentItem.children[1].text, "All day");
         verify(firstContent.contentItem.children[1].visible);
         const origin = agenda.mapToItem(menu, 0, 0);
@@ -1061,17 +1752,18 @@ TestCase {
         const fill = pixel(initial, 2, 2);
         const gapY = Math.round(second.y + secondContent.height - agenda.contentY);
         const base = pixel(initial, 2, gapY + 1);
-        verify(fill !== base, "Fill/gap colors: " + fill + "/" + base + "; second y/height/content/y: " + second.y + "/" + second.height + "/" + secondContent.height + "/" + agenda.contentY + "; gap " + gapY);
-        for (let y = gapY; y < gapY + 16; y++)
+        compare(menu.daySectionFill.a, 0);
+        compare(fill, base, "Headings, rows and gaps share the transparent ground");
+        for (let y = gapY; y < gapY + Style.spaceGroup; y++)
             compare(pixel(initial, 2, y), base, "Interday gap must stay transparent");
-        compare(pixel(initial, 2, gapY + 16), fill);
+        compare(pixel(initial, 2, gapY + Style.spaceGroup), fill);
 
         // Sweep through event, gap, and empty-day transitions. Each scanline has
-        // zero or one section fill, never stacked inline/sticky backgrounds.
+        // no section fill, including beneath the inline and sticky headings.
         menu.maximumHeight = 432;
         wait(50);
         if (agenda.GraphicsInfo.api !== GraphicsInfo.Software)
-            verify(agenda.layer.enabled);
+            verify(agenda.parent.layer.enabled);
         const reference = createTemporaryObject(fillReferenceComponent, testCase, {
             view: agenda,
             menu: menu,
@@ -1080,13 +1772,21 @@ TestCase {
             y: agenda.mapToItem(testCase, 0, 0).y
         });
         const controller = findChild(menu, "calendarTouchpadScrollController");
+        function hideInk(item) {
+            if (item.text !== undefined && item.font !== undefined)
+                item.opacity = 0;
+            for (const child of item.children || [])
+                hideInk(child);
+        }
         for (let offset = 0; offset <= controller.maximumY - controller.minimumY; offset += 7) {
             agenda.contentY = agenda.originY + offset;
+            // No inset remains, so remove text ink only for this fill sweep.
+            hideInk(agenda);
             wait(20);
             const image = grabImage(menu);
             const expected = grabImage(reference);
             for (let y = 0; y < agenda.height; y++)
-                verify(pixel(image, 2, y) === expected.pixel(2, y) || pixel(image, 2, y) === expected.pixel(6, y), "Double fill at scroll " + offset + ", y " + y);
+                compare(pixel(image, 2, y), expected.pixel(6, y), "Section fill at scroll " + offset + ", y " + y);
         }
         agenda.positionViewAtEnd();
         wait(50);
@@ -1102,12 +1802,15 @@ TestCase {
         }
         const empty = headingFor(agenda, "2026-10-03");
         verify(empty !== null);
-        compare(empty.height, 36);
-        compare(findChild(empty, "calendarAgendaDayLabel").text, "Saturday  Oct 3");
+        compare(empty.height, Style.calendarHeadingHeight);
+        compare(findChild(empty, "calendarAgendaDayLabel").text, "Saturday, Oct 3");
+        compare(findChild(empty, "calendarAgendaDayLabel").font.pixelSize, Style.groupHeadingSize);
+        compare(findChild(empty, "calendarAgendaDayLabel").font.weight, Style.groupHeadingWeight);
+        compare(findChild(empty, "calendarAgendaDayLabel").x, 0);
         compare(findChild(empty, "calendarAgendaDayDate").text, "No events");
         const unknown = headingFor(agenda, "2026-10-05");
         verify(unknown !== null);
-        compare(findChild(unknown, "calendarAgendaDayDate").text, "Events unavailable");
+        compare(findChild(unknown, "calendarAgendaDayDate").text, "");
         agenda.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_End);
         compare(agenda.currentIndex, 5);

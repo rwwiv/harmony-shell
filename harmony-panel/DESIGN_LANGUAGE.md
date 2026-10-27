@@ -711,7 +711,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's routing group leaves on the frame Off is
   confirmed, because your own request decides it, not a capability learned.
 
-**Needs action** `pending: C4.16a, C4.17b`
+**Needs action** `partial: C4.17b`
 
 - *Rule:* the known condition is stated once, with a pointer to where it gets
   fixed. An option in an open list that can be completed only outside Harmony
@@ -739,7 +739,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Session's five commands share one failure line under the
   list, because one request runs at a time and they are peers of one subject.
 
-**Stale** `partial: C4.16a`
+**Stale** `native`
 
 - *Rule:* stale is a qualifier the domain owns. Network turns stale values into
   Unknown (`native`): failed relevant reads show Unknown and suppress the
@@ -747,8 +747,9 @@ invent guarantees the API does not give.
   Calendar keeps its cached events: it says "Offline" once in the header's
   status, with no time, when a client is offline or a collection that owns a
   selected calendar is not connected; a collection awaiting credentials is
-  Needs action ("Google needs sign-in", with Open Online Accounts); a failed
-  read after a success keeps the snapshot with one error-ink line; a helper
+  Needs action ("Google needs sign-in", with Open Online Accounts
+  `pending: C4.16b`); a failed read after a success keeps the snapshot with one
+  error-ink line; a helper
   exit clears the snapshot. No copy says "as of" or "last updated".
 - *Owner:* the helper reports each collection's state; CalendarState maps it;
   the menu draws it.
@@ -757,7 +758,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a stale signal level is no longer a fact, but a cached
   meeting still is, so Network and Calendar take different policies.
 
-**Each fact once** `partial: C4.16a`
+**Each fact once** `native`
 
 - *Rule:* opacity never carries a state on its own, and each fact is said once
   per surface. The bar's marks may repeat what a popup says, but no surface says
@@ -1120,7 +1121,7 @@ invent guarantees the API does not give.
     unknown, partial, unavailable or disabled; a member's or reading's error
     form; membership in a one-of-N set from keys. When the same change already
     moves something, its indicator swaps on the frame: one change, one motion.
-  - **A press that sets a selection** `pending: C4.16a` blends on `m.state`
+  - **A press that sets a selection** `native` blends on `m.state`
     only if that press moves nothing else; when it also replaces content, which
     fades in place, the membership swaps on the frame.
 - *Owner:* the component owns the indicator's forms, tokens and gate (ready,
@@ -1138,7 +1139,7 @@ invent guarantees the API does not give.
   reading, so its fill jumps. The Audio popup's mute track is a control, so it
   jumps for a device's flip that the bar blends.
 
-### M3. Frequency decides `partial: C4.16a`
+### M3. Frequency decides `native`
 
 - *Rule:* when an input can arrive again before its feedback would finish (a
   key, autorepeat, arrows, volume keys, wheel notches, repeated dismissals), its
@@ -1196,10 +1197,12 @@ invent guarantees the API does not give.
   caller owns the revision key and its kind: deeper, back or replace.
 - *Example:* the tray submenu enters from the right and Back from the left;
   Network's picker and Bluetooth's Pair device adopt that travel.
-- *Counterexample:* Session's confirmation and Calendar's month grid fade in
-  place on `m.content`, because they replace a view at the same level. Month
-  navigation keeps the agenda opaque; selecting another day within that month
-  retains its agenda content fade.
+- *Counterexample:* Session's confirmation and Calendar's month grid and agenda
+  fade in place on `m.content`, because they replace a view at the same level.
+  Month navigation fades grid and agenda together by default; the comparison
+  setting `appearance.calendarMonthFadeTogether: false` keeps the agenda opaque
+  instead. It applies live and settles current motion. Selecting another day within that month retains its
+  agenda content fade in either form.
 
 ### M6. Interruptions retarget, replacements restart, repeats do nothing, close wins `native`
 
@@ -1265,7 +1268,7 @@ invent guarantees the API does not give.
   never replays an existing card's entrance. Only new cards slide; a burst joins
   one running entrance rather than restarting it.
 
-### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.16a, C4.17b`
+### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.17b`
 
 - *Rule:* when you open space at a spot (a disclosure, results growing under a
   query you typed), height and revealed opacity animate together on
@@ -2012,15 +2015,16 @@ failure line, mapped from a reason code, grows the card downward and clears on
 dismissal. A fresh opening has no stale error. Confirming closes Session at admission. The compositor alone
 fades it.
 
-**Calendar** `pending: C4.16a`. The approved composition stays: header, six-week
+**Calendar** `native`. The approved composition stays: header, six-week
 grid, five-day agenda, footer. The header is the navigator variant, [‹][›]
 October 2026 [status], with no state control and no ⋮. The card is a fixed 712
 in events mode, so the footer never moves; the agenda region takes what is
 left and scrolls. Day headings start "Today ·" and "Tomorrow ·", and the event
 in progress reads "Now · until 10:45 AM". Titles stay on one line with a
-tooltip. The footer holds "Go to today" and "Open Google Calendar", which
-closes the popup on a started launch; its failure sits directly above the
-footer. Join is `pending: C4.16d`; the keyboard twin is `pending: C4.18a`.
+tooltip. The footer holds "Go to today" and "Open Google Calendar". Closing on
+a started launch and a failure directly above the footer are `pending: C4.16b`,
+as is Open Online Accounts on a condition line. Join is `pending: C4.16d`;
+the keyboard twin is `pending: C4.18a`.
 
 **Network's overview** `pending: C4.17a`. Details first: Wi-Fi first, with its
 switch on the heading at group scope, then Ethernet below a divider, so docking

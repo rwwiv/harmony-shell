@@ -505,8 +505,15 @@ offscreen vsync configuration.
 [native-v0.3.1: /usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes:508-521; src/core/elapsedtimer.hpp:12-44; Qt 6.12 src/qmlmeta/types/qqmltimer.cpp:247-257,299-316 and src/quick/scenegraph/qsgcontext.cpp:154-181, read and run offscreen, C4.8-investigation/RESULTS.md; live Wayland handoff remains owner verification]
 A pending entrance cannot revive a closed surface.
 
-Calendar selection, known inverse state, and existing selection marks use 120ms
-visual feedback. Partial tray checks stay immediate. Slider pointer colors animate,
+Calendar's pointer selection blends its chip on the 120ms state token only in
+date-only mode. In events mode the chip swaps immediately and the agenda fades
+on the content token; month navigation fades grid and agenda together by default.
+`appearance.calendarMonthFadeTogether: false` keeps the agenda opaque during month
+changes for comparison. The setting applies live and settles current motion.
+Keyboard selection and autorepeat never
+fade, and data arrivals never replay an entrance. Known inverse state and existing
+selection marks retain their 120ms visual feedback. Partial tray checks stay
+immediate. Slider pointer colors animate,
 but slider values, thumb positions, readouts, text, and status artwork do not.
 Functional scroll momentum remains independent; popups use one shared indicator
 with a 450ms hold (`t.scrollHold`), hiding at once without a fade.
@@ -753,7 +760,21 @@ wide as "100%" and starts where its slider ends, so the slider's end stays put
 as the value changes. This composition applies the same related-content
 grouping principles, not a literal GNOME/KDE layout. Shared components encode
 roles, not a requirement to add a card to every panel.
-Calendar and Session retain their existing compositions.
+Calendar keeps its header, six-week grid, five-day agenda and footer composition,
+with a navigator PopupHeader and Quiet PopupCommand footer. Events mode reserves
+712px including the frame; the agenda yields height to wrapped status and keeps
+the footer stationary. The header measures the widest rendered localized month
+title, not the longest string, to keep wrapping stable across all twelve months.
+Grid chips inset 4px, use radius 4 times corner scale, and keep today's outline as
+an inner ring under selection. Agenda headings have no fill or inset; titles are
+single-line Content and time lines are Quiet Dank Mono `hh:mm AP`, with a tooltip
+for a cut title or time. Condition lines reserve at most two rows inside the region,
+failures first. Sign-in precedes Offline in the header, and neither repeats on
+day headings. Unknown keeps headings, claims no empty days and delays its first
+heading's static waiting mark by 200ms. Refreshes sync by day and event identity,
+preserving scroll and current row, and wait under the pointer's 16px freeze margin
+unless they answer navigation. Handoff closing and account commands remain
+pending C4.16b. Session retains its existing composition.
 See the shared guide for reusable APIs and remaining legacy surfaces.
 
 ### Current feedback policy

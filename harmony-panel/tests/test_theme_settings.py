@@ -120,6 +120,17 @@ class ThemeSettingsTests(unittest.TestCase):
                     self.assertEqual(recovered["snapshot"]["appearance"]["popup"]["text"]["foreground"], defaults["appearance"]["popup"]["text"]["foreground"])
                     self.assertEqual(recovered["hover"], initial["hover"])
                     self.assertEqual(recovered["selected"], initial["selected"])
+                    self.assertTrue(defaults["appearance"]["calendarMonthFadeTogether"])
+                    save({"appearance": {"calendarMonthFadeTogether": False}})
+                    opaque = expect(lambda result: not result["error"] and
+                                    result["snapshot"]["appearance"]["calendarMonthFadeTogether"] is False)
+                    save({"appearance": {"calendarMonthFadeTogether": "false"}})
+                    rejected = expect(lambda result: result["error"].endswith(
+                        "$.appearance.calendarMonthFadeTogether: expected boolean"))
+                    self.assertEqual(rejected["snapshot"], opaque["snapshot"])
+                    save({})
+                    expect(lambda result: not result["error"] and
+                           result["snapshot"]["appearance"]["calendarMonthFadeTogether"] is True)
                 finally:
                     process.terminate()
                     try:

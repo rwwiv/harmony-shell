@@ -13,6 +13,28 @@ TestCase {
     visible: true
     width: 400
     height: 600
+    function test_calendar_month_comparison_defaults_together_and_validates_boolean() {
+        compare(Settings.defaults().appearance.calendarMonthFadeTogether, true);
+        compare(Settings.parse("{}").snapshot.appearance.calendarMonthFadeTogether, true);
+        for (const enabled of [false, true]) {
+            const parsed = Settings.parse(JSON.stringify({
+                appearance: {
+                    calendarMonthFadeTogether: enabled
+                }
+            }));
+            compare(parsed.error || "", "");
+            compare(parsed.snapshot.appearance.calendarMonthFadeTogether, enabled);
+            compare(Settings.parse(JSON.stringify(parsed.snapshot)).snapshot.appearance.calendarMonthFadeTogether, enabled);
+        }
+        for (const invalid of [null, 0, "false", [],
+            {}
+        ])
+            compare(Settings.parse(JSON.stringify({
+                appearance: {
+                    calendarMonthFadeTogether: invalid
+                }
+            })).error, "$.appearance.calendarMonthFadeTogether: expected boolean");
+    }
     function test_notification_grouping_defaults_on_and_false_restores_flat_list() {
         compare(Settings.defaults().appearance.notificationGrouping, true);
         compare(Settings.parse("{}").snapshot.appearance.notificationGrouping, true);

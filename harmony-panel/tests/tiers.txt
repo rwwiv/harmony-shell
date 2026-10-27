@@ -409,14 +409,20 @@ harmony-panel/tests/tst_BluetoothVpnRaster.qml    # 4 of 7 tests slow, 1.8 s of 
     BluetoothVpnRaster::test_bluetooth_deferred_startup    # 583 ms
     BluetoothVpnRaster::test_native_raster    # 501 ms
     BluetoothVpnRaster::test_vpn_shared_header_keeps_family_union_and_native_artwork    # 213 ms
+harmony-panel/tests/tst_MotionCoverage.qml
+    MotionCoverage::test_calendar_month_navigation_comparison    # 334 ms
+    MotionCoverage::test_calendar_selection_and_pointer_keep_geometry_and_focus    # 202 ms
 harmony-panel/tests/tst_Calendar.qml    # rendered agenda checks and real scrollbar fade waits
+    Calendar::test_all_months_and_data_states_keep_card_and_footer_geometry    # 200 ms or more
+    Calendar::test_unknown_slots_pending_delay_fast_reply_and_held_navigation    # 200 ms or more
+    Calendar::test_date_keys_are_scoped_to_selected_day_and_never_fade    # 227 ms
     Calendar::test_agenda_sticky_sections_wheel_and_reset    # 240 ms
-    Calendar::test_day_sections_gaps_empty_status_and_single_layer_fill    # 2283 ms
+    Calendar::test_day_sections_gaps_empty_status_and_transparent_fill    # 2283 ms
     Calendar::test_height_cap_keeps_month_and_footer_visible    # 293 ms
     Calendar::test_month_navigation_keeps_rendered_agenda    # 424 ms
     Calendar::test_preload_cache_has_independent_record_byte_and_chunk_bounds    # 351 ms
     Calendar::test_scrollbar_pixels_controller_fade_interrupt_drag_and_keyboard    # 4280 ms
-    Calendar::test_wrapped_titles_all_day_rows_and_day_heading_changes    # 250 ms
+    Calendar::test_single_line_titles_all_day_rows_and_day_heading_changes    # 250 ms
 harmony-panel/tests/tst_Connectivity.qml    # 1 of 9 tests slow, 0.2 s of 0.6 s
     Connectivity::test_connectivity_errors_preserve_bar_artwork_and_accessible_status    # 241 ms
 harmony-panel/tests/tst_Controls.qml    # 1 of 7 tests slow, 5.0 s of 5.3 s

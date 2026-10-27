@@ -10,6 +10,7 @@ Controls.Control {
     property alias title: headerTitleLabel.text
     property alias subtitle: headerSubtitleLabel.text
     property bool titleMonospace: false
+    property bool navigationAnimationsEnabled: true
     property string navigation: ""
     property string backName: "Back"
     property string previousName: "Previous"
@@ -96,6 +97,7 @@ Controls.Control {
                 Row {
                     PopupIconButton {
                         id: previousButton
+                        animationsEnabled: root.navigationAnimationsEnabled
                         objectName: "headerPrevious"
                         kind: "previous"
                         name: root.navigation === "back" ? root.backName : root.previousName
@@ -112,6 +114,7 @@ Controls.Control {
                     }
                     PopupIconButton {
                         id: nextButton
+                        animationsEnabled: root.navigationAnimationsEnabled
                         objectName: "headerNext"
                         visible: root.navigation === "sequence"
                         kind: "next"
