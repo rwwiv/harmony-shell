@@ -66,6 +66,7 @@ Scope {
         }
     }
     readonly property Item trayControl: content.loadedContent?.trayControl ?? null
+    readonly property alias calendarControl: clockButton
     // Keep the hidden menu alive while its action handler finishes (notably Mixer).
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
@@ -140,6 +141,18 @@ Scope {
         }
         sharedPopup.keyboardOpening = keyboard;
         coordinator.toggle(root, control, "tray");
+        if (!sharedPopup.opened)
+            sharedPopup.keyboardOpening = false;
+        return sharedPopup.opened;
+    }
+
+    function openCalendar(keyboard) {
+        if (!clockButton.visible) {
+            sharedPopup.keyboardOpening = false;
+            return false;
+        }
+        sharedPopup.keyboardOpening = keyboard;
+        coordinator.toggle(root, clockButton, "calendar");
         if (!sharedPopup.opened)
             sharedPopup.keyboardOpening = false;
         return sharedPopup.opened;

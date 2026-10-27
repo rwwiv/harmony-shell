@@ -51,6 +51,7 @@ class PopupAnimationTests(unittest.TestCase):
                 "MotionPropagationFixture.qml",
                 "SessionFocusFixture.qml",
                 "TrayRoutingFixture.qml",
+                "CalendarRoutingFixture.qml",
             ):
                 shutil.copytree(PANEL / "assets", root / "assets")
                 for path in PANEL.iterdir():
@@ -135,7 +136,7 @@ Item {
                     "    property real implicitWidth: 0\n    property real implicitHeight: 0\n    width: implicitWidth",
                 )
             (root / "FakePanelWindow.qml").write_text(window)
-            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml"):
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml", "CalendarRoutingFixture.qml"):
                 # Keep production bindings, loaders, menu factories and lifecycle;
                 # replace only platform surfaces/grabs, never connect to Wayland.
                 for name in (
@@ -220,7 +221,7 @@ Item {
                 PANEL / "tests" / fixture,
                 root / fixture,
             )
-            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml"):
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml", "CalendarRoutingFixture.qml"):
                 # Tooling sees the real source layout; staged inert hosts live
                 # beside this copied fixture inside its private virtual root.
                 target = root / fixture

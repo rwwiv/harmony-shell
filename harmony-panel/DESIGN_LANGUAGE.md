@@ -1003,7 +1003,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.18a, C4.18b`
+### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.18b`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -2030,7 +2030,7 @@ keeps the popup open on failure, with its condition text replaced by the retry
 line. A retry clears its failure, and a fresh opening clears both failure channels.
 Closed popups ignore late runner results. Native focus and window matching remain
 owner verification V36. Join is `pending: C4.16d`;
-the keyboard twin is `pending: C4.18a`.
+the keyboard twin is `native`: `calendar toggle` and `harmony-menu calendar`.
 
 **Network's overview** `pending: C4.17a`. Details first: Wi-Fi first, with its
 switch on the heading at group scope, then Ethernet below a divider, so docking

@@ -351,6 +351,15 @@ Scope {
         id: barVisibility
         coordinator: popovers
     }
+    CalendarRouting {
+        coordinator: popovers
+        sessionSurface: sessionHost
+        captureSurface: captureHost
+        reminderHost: reminderSurface
+        screens: Quickshell.screens
+        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        barShown: barVisibility.shown
+    }
     TrayRouting {
         coordinator: popovers
         sessionSurface: sessionHost

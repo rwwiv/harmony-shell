@@ -1355,6 +1355,27 @@ TestCase {
         verify(!ring.visible);
         compare(findChild(today, "calendarChip").border.width, 1);
     }
+    function test_keyboard_reset_has_today_focus_and_ring_before_the_first_frame_pointer_clears_it() {
+        const menu = createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            locale: Qt.locale("en_US")
+        });
+        menu.select(new Date(2026, 10, 12), true, true);
+        menu.reset(true);
+        const today = findChild(menu, "calendarDay4");
+        const ring = findChild(today, "popupFocusRing");
+        verify(today.today && today.selected && today.activeFocus);
+        compare(today.focusReason, Qt.TabFocusReason);
+        verify(today.visualFocus && ring.visible);
+        waitForRendering(today);
+        verify(today.visualFocus && ring.visible);
+        menu.reset(false);
+        verify(today.activeFocus);
+        compare(today.focusReason, Qt.MouseFocusReason);
+        verify(!today.visualFocus && !ring.visible);
+        waitForRendering(today);
+        verify(!today.visualFocus && !ring.visible);
+    }
     function test_outside_day_double_click_is_guarded_but_month_arrows_repeat() {
         const menu = createTemporaryObject(menuComponent, testCase, {
             now: new Date(2026, 9, 1),

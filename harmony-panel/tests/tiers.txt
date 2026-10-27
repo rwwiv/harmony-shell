@@ -19,6 +19,8 @@
 # in either list, so leave it where it is.
 
 
+harmony-panel/tests/test_calendar_entry.py    # real two-second wrapper deadline; other tests total under 100 ms
+harmony-panel/tests/test_calendar_routing_native.py    # private offscreen production hosts, about 1 s
 harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; other tests total 1 ms
 harmony-panel/tests/test_notification_geometry.py    # 210 ms, offline production admission bindings
 harmony-panel/tests/test_notification_scroll.py
@@ -413,6 +415,12 @@ harmony-panel/tests/tst_MotionCoverage.qml
     MotionCoverage::test_calendar_month_navigation_comparison    # 334 ms
     MotionCoverage::test_calendar_selection_and_pointer_keep_geometry_and_focus    # 202 ms
 harmony-panel/tests/tst_Calendar.qml    # rendered agenda checks and real scrollbar fade waits
+    Calendar::test_keyboard_week_month_year_and_escape_once    # 255 ms
+    Calendar::test_middle_event_focus_ring_has_a_rendered_top_border    # 202 ms
+    Calendar::test_month_fade_together_is_default_and_comparison_is_explicit    # 265 ms
+    Calendar::test_nested_agenda_wheel_does_not_scroll_popup    # 201 ms
+    Calendar::test_quiet_controls_retain_hover_focus_and_activation    # 327 ms
+    Calendar::test_selection_today_midnight_and_stable_month_height    # 226 ms
     Calendar::test_accounts_pending_label_waits_for_delay_without_moving_targets    # 259 ms
     Calendar::test_all_months_and_data_states_keep_card_and_footer_geometry    # 200 ms or more
     Calendar::test_unknown_slots_pending_delay_fast_reply_and_held_navigation    # 200 ms or more

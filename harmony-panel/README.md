@@ -109,6 +109,22 @@ For Harmony restart use `systemctl --user restart harmony-panel.service`.
 The clock calendar shows event dots and a five-day rolling agenda from
 enabled, selected Evolution Data Server calendars. Google Calendar opens in the
 browser for editing; Harmony never creates, edits or deletes calendar objects.
+`harmony-menu calendar` sends one `calendar toggle` request to the running panel:
+
+```sh
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- calendar toggle
+```
+
+The keyboard route opens on the focused screen, falling back to the first, with
+focus and its ring on today. A second call closes Calendar on any screen before
+checking opening guards. Opening refuses while the bar or that screen's clock is
+hidden, no host exists, or Capture is busy or committed to its handoff. Admission
+closes Session, Capture and Reminder before opening the shared popover. Another
+popover switches in place on that screen or closes on the previous screen.
+The wrapper accepts no argument, has a two-second deadline and one-second kill
+grace, exits 0 only for `true`, and exits 2 otherwise without a retry, Walker or
+cold start. No keyboard binding is installed.
+
 Opening starts today; selecting a date starts the five-day range there. Day headings
 stick while scrolling, with the shared touchpad controller and discrete wheel steps.
 Events mode reserves a 360×712px card, even for empty or unavailable results.

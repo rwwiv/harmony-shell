@@ -181,6 +181,8 @@ Controls.Control {
         accountsFailed = false;
         dayPressUntil = 0;
         resetting = false;
+        // Reacquire day focus even when reset keeps the same selected cell.
+        forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason);
         focusSelected(keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason);
     }
     function select(date, focusDay, keyboard) {
