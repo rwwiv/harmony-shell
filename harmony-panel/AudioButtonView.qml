@@ -81,11 +81,19 @@ Shared.BarIconSlot {
         }
         Text {
             anchors.centerIn: parent
-            visible: !Icons.IconStyle.heavy && (!root.available || !!root.actionError)
+            visible: !Icons.IconStyle.heavy && (!!root.actionError || (!root.available && root.iconProfile !== "ripple"))
             text: root.actionError ? "!" : "?"
             font.family: "Dank Mono"
             font.pixelSize: 16
             color: !root.available ? "#888888" : root.muted ? "#4a4a4a" : root.hovered ? "#ffffff" : "#e0e0e0"
+        }
+        CustomIcon {
+            anchors.centerIn: parent
+            width: 18
+            height: 18
+            visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && !root.available && !root.actionError
+            kind: "unknown"
+            color: "#888888"
         }
         HeavyIcon {
             anchors.centerIn: parent

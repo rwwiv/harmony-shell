@@ -339,8 +339,9 @@ class BarSpacingTests(unittest.TestCase):
         )
         self.assertEqual([m["width"] for m in modules], [38, 38, 38, 38, 38, 38, 78])
         # Mochiy at 14px ink height; .925-width Ethernet and battery stay unchanged.
-        # Tailscale and Bluetooth draw their unavailable glyphs (null snapshots).
-        self.assertEqual(gaps, [28, 32, 29, 26, 24, 18, 8, 7])
+        # Tailscale and Bluetooth now share CustomIcon's 7px unknown ink,
+        # replacing the font's 6px ink at the same unchanged slot centres.
+        self.assertEqual(gaps, [28, 31, 28, 26, 24, 18, 8, 7])
         centers = [m["x"] + m["iconCenterX"] for m in modules]
         self.assertEqual([b - a for a, b in pairwise(centers)], [38] * 6)
         battery = result["batteryIcon"]

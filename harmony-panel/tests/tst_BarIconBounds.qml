@@ -417,7 +417,8 @@ Rectangle {
                 } : {
                     "vpn": [12, 14],
                     "bluetooth": [14, 12],
-                    "wifi": [17, 17],
+                    // Same contour, now full-ink hairline rather than dim fill.
+                    "wifi": [17, 18],
                     "ethernet": [14, 14],
                     "microphone": [10, 14],
                     "speaker": [18, 15],
@@ -441,7 +442,8 @@ Rectangle {
             if (!data.unknown)
                 fuzzyCompare(ink.height, data.kind === "battery" && data.profile === "ripple" ? 12 : 14, 1, "documented optical-height tolerance");
 
-            fuzzyCompare((ink.top + ink.bottom + 1) / 2, icon.y + icon.height / 2, 0.75, "ink centered in root");
+            const sharedUnknown = data.profile === "ripple" && data.unknown && data.kind !== "battery";
+            fuzzyCompare((ink.top + ink.bottom + 1) / 2, icon.y + icon.height / 2 - (sharedUnknown ? 1 : 0), 0.75, "ink follows the centred shared path or native glyph");
             const unclipped = grabImage(fixture);
             icon.clip = true;
             verify(waitForRendering(icon));
@@ -636,8 +638,19 @@ Rectangle {
                                     verify(ink.width > 0);
                                     const backdrop = findChild(button, "muteBackdrop");
                                     const highlighted = backdrop && backdrop.visible;
-                                    if (!highlighted && state !== "unknown" && state !== "error")
-                                        verify(ink.left >= start + button.opticalBounds.x && ink.right < start + button.opticalBounds.x + button.opticalBounds.width, "known ink fits stable optical bounds: " + button.objectName + " " + profile + " " + state + " " + kind);
+                                    if (!highlighted && state !== "unknown" && state !== "error") {
+                                        if (button.objectName === "networkButton" && profile === "ripple" && kind === "wifi" && button.loadedContent.waves < 3) {
+                                            const glyph = button.loadedContent;
+                                            compare(glyph.opticalBounds.width, 17, "optical layout reservation stays unchanged");
+                                            // Full-strength outline antialiasing now reaches the outer
+                                            // contour's edge pixel, previously below the >32 ink cutoff.
+                                            const contourLeft = glyph.mapToItem(fixture, (glyph.width - 20) / 2 + 1.515, 0).x;
+                                            const contourRight = glyph.mapToItem(fixture, (glyph.width - 20) / 2 + 18.485, 0).x;
+                                            verify(ink.left >= Math.floor(contourLeft) && ink.right <= Math.floor(contourRight), "outline ink stays inside the authored contour's pixel support");
+                                        } else {
+                                            verify(ink.left >= start + button.opticalBounds.x && ink.right < start + button.opticalBounds.x + button.opticalBounds.width, "known ink fits stable optical bounds: " + button.objectName + " " + profile + " " + state + " " + kind);
+                                        }
+                                    }
                                     verify(ink.left >= (highlighted ? start : left) && ink.right < (highlighted ? start + button.width : left + envelope.width), "rendered ink inside " + (highlighted ? "button" : "envelope") + ": " + button.objectName + " " + profile + " " + state);
                                     const top = button.mapToItem(fixture, 0, envelope.y).y;
                                     const buttonTop = button.mapToItem(fixture, 0, 0).y;

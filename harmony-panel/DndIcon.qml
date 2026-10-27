@@ -32,21 +32,13 @@ Item {
             }
         }
     }
-    Shape {
+    CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
         visible: !Icons.IconStyle.heavy && root.dndEnabled === null
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: root.color
-            strokeWidth: 1.25
-            capStyle: ShapePath.RoundCap
-            fillColor: "transparent"
-            PathSvg {
-                path: "M 6.5,5 C 6.5,1.5 12,1.5 12,5 C 12,7 9,7 9,10 M 9,13.5 L 9,14"
-            }
-        }
+        kind: "unknown"
+        color: root.color
     }
     HeavyIcon {
         anchors.centerIn: parent

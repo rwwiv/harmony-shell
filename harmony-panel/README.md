@@ -1310,6 +1310,11 @@ Legacy `harmonySymbol` input remains accepted: `"dela"` maps to heavy true,
 Heavy covers speaker/microphone, Ethernet/Wi-Fi, Bluetooth, Tailscale, battery
 and power profiles, DND, idle, unknown and audio-error artwork. Battery level
 remains continuous; charging/hold and connectivity follow existing observations.
+Ripple and heavy Wi-Fi draw unlit bands as transparent 0.75 inset outlines in
+the same ink as lit bands, including all three when disconnected. Ripple unknown
+artwork shares CustomIcon's question mark; the battery scales it 0.72 inside its
+body. Font profiles and audio's error exclamation mark stay unchanged. V43's
+CurveRenderer checks at 1.33 and 2 remain owner-only; no fallback is selected.
 Balanced stays text-only. Heavy uses the approved closed lid for inactive idle;
 the optional slashed-eye customization returns with heavy false. Application
 tray images, corner dots, percentage/clock text and ancillary navigation/session

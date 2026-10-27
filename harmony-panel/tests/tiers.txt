@@ -539,3 +539,8 @@ harmony-panel/tests/test_common_root.py
     test_common_root.RootEntrypointTests.test_notifications_entrypoint_compiles_real_source_group_in_private_root
     test_common_root.RootEntrypointTests.test_notifications_entrypoint_loads_real_service_and_helper_from_private_copy
     test_common_root.RootEntrypointTests.test_root_entrypoints_share_config_but_keep_ipc_and_notification_ownership_separate
+harmony-panel/tests/test_heavy_wifi_outline.py
+    # whole file, geometry check measured 768ms
+harmony-panel/tests/tst_LevelGlyphs.qml
+    LevelGlyphs::test_all_counts_render_hollow_in_same_ink
+    LevelGlyphs::test_unknown_uses_actual_shared_path

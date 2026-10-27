@@ -24,8 +24,16 @@ Item {
         anchors.centerIn: parent
         width: 16
         height: 16
-        visible: !Icons.IconStyle.heavy && !root.custom
+        visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
         text: BluetoothView.glyph(root.bluetoothState)
+        color: root.color
+    }
+    CustomIcon {
+        anchors.centerIn: parent
+        width: 18
+        height: 18
+        visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && !root.bluetoothState.available
+        kind: "unknown"
         color: root.color
     }
     Shape {

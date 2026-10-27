@@ -28,12 +28,20 @@ Item {
         anchors.centerIn: parent
         width: 16
         height: 16
-        visible: !Icons.IconStyle.heavy && !root.custom
+        visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
         text: Network.glyph(root.networkState)
         // This font's unknown-strength Wi-Fi raster sits 1px above its tight metrics.
         anchors.verticalCenterOffset: text === "󰖩" ? 1 : 0
         // Wi-Fi has a shallow ink box; retain the reference presets unchanged.
         fontSize: root.iconProfile === "waybar" && root.networkState.available && (!root.networkState.connected || (root.networkState.kind !== "ethernet" && root.networkState.kind !== "other")) ? 19 : 16
+        color: root.color
+    }
+    CustomIcon {
+        anchors.centerIn: parent
+        width: 18
+        height: 18
+        visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && !root.networkState.available
+        kind: "unknown"
         color: root.color
     }
     Shape {
@@ -44,27 +52,27 @@ Item {
         anchors.verticalCenterOffset: -2
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: "transparent"
-            strokeWidth: 0
-            fillColor: root.waves >= 3 ? root.color : "#55514d"
+            strokeColor: root.color
+            strokeWidth: root.waves >= 3 ? 0 : 0.75
+            fillColor: root.waves >= 3 ? root.color : "transparent"
             PathSvg {
-                path: "M 1.515,7.515 A 12,12 0 0 1 18.485,7.515 L 16.718,9.282 A 9.5,9.5 0 0 0 3.282,9.282 Z"
+                path: root.waves >= 3 ? "M 1.515,7.515 A 12,12 0 0 1 18.485,7.515 L 16.718,9.282 A 9.5,9.5 0 0 0 3.282,9.282 Z" : "M 2.049,7.519 A 11.625,11.625 0 0 1 17.951,7.519 L 16.712,8.757 A 9.875,9.875 0 0 0 3.288,8.757 Z"
             }
         }
         ShapePath {
-            strokeColor: "transparent"
-            strokeWidth: 0
-            fillColor: root.waves >= 2 ? root.color : "#55514d"
+            strokeColor: root.color
+            strokeWidth: root.waves >= 2 ? 0 : 0.75
+            fillColor: root.waves >= 2 ? root.color : "transparent"
             PathSvg {
-                path: "M 4.343,10.343 A 8,8 0 0 1 15.657,10.343 L 13.889,12.111 A 5.5,5.5 0 0 0 6.111,12.111 Z"
+                path: root.waves >= 2 ? "M 4.343,10.343 A 8,8 0 0 1 15.657,10.343 L 13.889,12.111 A 5.5,5.5 0 0 0 6.111,12.111 Z" : "M 4.880,10.350 A 7.625,7.625 0 0 1 15.120,10.350 L 13.881,11.589 A 5.875,5.875 0 0 0 6.119,11.589 Z"
             }
         }
         ShapePath {
-            strokeColor: "transparent"
-            strokeWidth: 0
-            fillColor: root.waves >= 1 ? root.color : "#55514d"
+            strokeColor: root.color
+            strokeWidth: root.waves >= 1 ? 0 : 0.75
+            fillColor: root.waves >= 1 ? root.color : "transparent"
             PathSvg {
-                path: "M 7.172,13.172 A 4,4 0 0 1 12.828,13.172 L 10,17 Z"
+                path: root.waves >= 1 ? "M 7.172,13.172 A 4,4 0 0 1 12.828,13.172 L 10,17 Z" : "M 7.674,13.220 A 3.625,3.625 0 0 1 12.326,13.220 L 10.000,16.369 Z"
             }
         }
     }

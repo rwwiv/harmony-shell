@@ -5,6 +5,7 @@
 const unknown = "M 7,7 C 7,2 15,2 15,7 C 15,10 12,10 12,12 H 9.5 V 10.5 C 9.5,8 12.5,8 12.5,6.8 C 12.5,5 9.5,5 9.5,7 Z M 9.5,14 H 12 V 17 H 9.5 Z";
 const ethernet = "M 4,7 H 7 V 4 H 15 V 7 H 18 V 18 H 4 Z M 6,11 H 8 V 16 H 6 Z M 10,11 H 12 V 16 H 10 Z M 14,11 H 16 V 16 H 14 Z";
 const wifi = ["M 2,8 C 7,2 15,2 20,8 L 18,10 C 14,5.5 8,5.5 4,10 Z", "M 5,11 C 8.5,7 13.5,7 17,11 L 15,13 C 12.5,10.5 9.5,10.5 7,13 Z", "M 8,14 Q 11,10.5 14,14 L 11,18 Z"];
+const wifiOutline = ["M 2.51,7.98 C 7.352,2.501 14.648,2.501 19.49,7.98 L 18.012,9.458 C 13.921,5.178 8.079,5.178 3.988,9.458 Z", "M 5.517,10.987 C 8.8,7.502 13.2,7.502 16.483,10.987 L 14.994,12.475 C 12.472,10.173 9.528,10.173 7.006,12.475 Z", "M 8.484,14.02 C 10.206,12.16 11.794,12.16 13.516,14.02 L 11,17.375 Z"];
 const slash = "M 4,3 L 19,18 L 17.5,19.5 L 2.5,4.5 Z";
 const body = "M 3,8 H 6.5 L 11,4 V 18 L 6.5,14 H 3 Z";
 const waves = ["M 13,9 H 15 V 13 H 13 Z", "M 16,7 H 18 V 15 H 16 Z", "M 19,5 H 21 V 17 H 19 Z"];
@@ -40,7 +41,7 @@ const paths = {
 
 function contours(kind, level) {
     if (kind.startsWith("wifi-"))
-        return wifi.map((d, i) => ({d: d, dim: Number(kind.slice(5)) < 3 - i}));
+        return wifi.map((d, i) => Number(kind.slice(5)) < 3 - i ? {d: wifiOutline[i], outline: true} : {d: d});
     if (/^speaker-[0-3]$/.test(kind))
         return [body].concat(waves.slice(0, Number(kind.slice(8)))).map(d => ({d: d}));
     if (kind.startsWith("battery-")) {

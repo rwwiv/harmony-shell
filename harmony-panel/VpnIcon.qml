@@ -27,11 +27,19 @@ Item {
         anchors.centerIn: parent
         width: 16
         height: 16
-        visible: !Icons.IconStyle.heavy && (root.iconProfile !== "ripple" || root.unknown)
+        visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
         // Use the same shield in both known states, with an explicit off slash.
         text: root.unknown || root.iconProfile === "ripple" ? "?" : root.iconProfile === "waybar" ? Vpn.glyph({
             connected: true
         }) : Vpn.glyph(root.vpnState)
+        color: root.color
+    }
+    CustomIcon {
+        anchors.centerIn: parent
+        width: 18
+        height: 18
+        visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && root.unknown
+        kind: "unknown"
         color: root.color
     }
     Shape {

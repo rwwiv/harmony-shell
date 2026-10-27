@@ -219,6 +219,14 @@ BarIconSlot foreground shadow; mapped glyph and layout bounds remain unchanged.
 Status changes jump, including while open; no glyph placement, slot bounds, hit
 area or pitch changes.
 
+- Level glyphs draw unreached parts as outlines in their own ink (0.75 inside a
+  band narrower than four strokes, the set's 1.5 otherwise), never a dim fill
+  (REVIEW.md rule 3b); one meaning, one glyph (rule 3a). Ripple and heavy Wi-Fi
+  use 0.75 strokes; the battery keeps its 1.5 case. Volume is excluded:
+  its waves appear or disappear. Ripple unknown forms reuse CustomIcon's
+  `unknown` at 18 by 18, with the battery's mark scaled 0.72 about its body
+  centre (11, 9). Font profiles and PopupSwitch's unknown value text stay unchanged.
+
 ControlsButton reuses BarAttentionDot with a 23 by 14 ink box centred inside its
 unchanged 23 by 18 layout envelope, and the same 4px paint-capture margin. The
 dot and accessible-only missed count require a ready notification backend and

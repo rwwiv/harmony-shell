@@ -104,6 +104,8 @@ harmony-panel/tests/tst_Osd*.qml
 harmony-panel/tests/test_osd_*.py
 
 [bar]
+harmony-panel/tests/tst_LevelGlyphs.qml
+harmony-panel/tests/test_heavy_wifi_outline.py
 harmony-panel/tests/tst_Bar*.qml
 harmony-panel/tests/tst_CornerIndicators.qml
 harmony-panel/tests/tst_CustomIcon.qml

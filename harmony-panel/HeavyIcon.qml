@@ -25,9 +25,11 @@ Item {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeWidth: 0
-                strokeColor: "transparent"
-                fillColor: contour.modelData.dim ? root.dimColor : contour.modelData.level ? root.fillColor : root.color
+                strokeWidth: contour.modelData.outline ? 0.75 : 0
+                strokeColor: contour.modelData.outline ? root.color : "transparent"
+                fillColor: contour.modelData.outline ? "transparent" : contour.modelData.dim ? root.dimColor : contour.modelData.level ? root.fillColor : root.color
+                joinStyle: ShapePath.MiterJoin
+                miterLimit: 4
                 fillRule: ShapePath.OddEvenFill
                 PathSvg {
                     path: contour.modelData.d

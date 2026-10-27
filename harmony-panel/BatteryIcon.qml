@@ -140,20 +140,16 @@ Item {
                 }
             }
         }
-        Shape {
+        CustomIcon {
             objectName: "batteryUnknown"
-            anchors.fill: parent
+            x: 2
+            y: 0
+            width: 18
+            height: 18
+            scale: 0.72
             visible: !root.available
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: root.color
-                strokeWidth: 1
-                capStyle: ShapePath.RoundCap
-                fillColor: "transparent"
-                PathSvg {
-                    path: "M 9,7 C 9,5 13,5 13,7 C 13,8 11,8 11,9 M 11,11 L 11,11.1"
-                }
-            }
+            kind: "unknown"
+            color: root.color
         }
     }
     HeavyIcon {

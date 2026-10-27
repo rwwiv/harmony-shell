@@ -61,7 +61,7 @@ name (`native`), the recording dot reading the attention role and drawing
 a ring while its state is unknown (`native`). Activating that ring opens Capture
 on the bar's screen in Screenshot mode, with Record blocked; busy or pending
 capture launches refuse the opening (`native`). Rules 3a and 3b
-on the bar's glyphs remain `pending: C5.13`.
+on the bar's glyphs are `native`.
 
 ## Composition rules
 
@@ -195,7 +195,7 @@ on the bar's glyphs remain `pending: C5.13`.
   are peers, so each is an ordinary Direct command at the column's full width,
   with no Priority.
 
-### 3a. One glyph per meaning `partial: C5.13`
+### 3a. One glyph per meaning `native`
 
 - *Rule:* when two places depict the same thing (a battery, Wi-Fi's signal, the
   microphone, a mute, Session's power, a state Harmony does not know), they draw
@@ -217,14 +217,14 @@ on the bar's glyphs remain `pending: C5.13`.
   not depictions of Do not disturb and Keep awake, so they stay dots while the
   tiles draw the crescent and the eye. Tailscale's own tray art and Harmony's
   shield both stay: the art is the app's and is never redrawn.
-- *Native work:* the unknown "?", drawn four ways today, becomes DndIcon's path
-  as CustomIcon kind `"unknown"` in every glyph's unknown form (C5.13); the power
+- *Native implementation:* the ripple profile's unknown "?" uses CustomIcon kind
+  `"unknown"` in each glyph slot, scaled 0.72 inside the battery body; the power
   glyph uses one CustomIcon `"power"` path, and the unused SessionIcon.qml is removed;
   Controls' Capture and Record take the Capture strip's corners and ring from
   CaptureGlyphs.js. PopupSwitch's "?" is the control's value text and
   stays. Three horizontal dots mean only the waiting mark (M11).
 
-### 3b. A level glyph draws its unreached part as an outline `partial: C4.17b, C5.13`
+### 3b. A level glyph draws its unreached part as an outline `partial: C4.17b`
 
 - *Rule:* when a glyph shows a level by how much of a fixed form it fills
   (Wi-Fi's bands, a battery's charge), draw the reached part solid and the
@@ -238,9 +238,11 @@ on the bar's glyphs remain `pending: C5.13`.
 - *Owner:* the glyph's component owns the paths, the outline paths and the
   weights; the caller passes only the level.
 - *Example:* the bar's Wi-Fi at fair signal draws the inner wedge and the middle
-  band solid and the outer band as a 0.75 outline, all in #e0e0e0. Today unlit
-  bands fill #55514d, which reads at 1.2 to 2.0:1 on the bar's ground.
-  BatteryIcon already conforms: its case is the unreached part's outline.
+  band solid and the outer band as a 0.75 inset outline, all in #e0e0e0. The
+  heavy set also uses 0.75 inset outlines; no unlit Wi-Fi band uses dim ink.
+  BatteryIcon's case is the unreached part's outline. Picker-row adoption
+  remains C4.17b. Native-scale verification at 1.33 and 2 remains owner check V43;
+  the centre-arc fallback is not selected without a native failure.
 - *Counterexample:* volume. The speaker adds and drops whole waves and draws no
   unreached wave, because its level reads on the track and the value beside it.
   Tracks are continuous levels, not glyphs.
