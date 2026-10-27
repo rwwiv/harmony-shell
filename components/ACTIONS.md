@@ -30,6 +30,13 @@ Command descriptors retain applicable existing helpers, including the current
 Walker-backed keybindings viewer. These are explicitly commands, not a promise
 that every helper's UI has already been migrated.
 
+`accounts.online` is "Open Online Accounts", with fixed argv
+`["launch-or-focus", "gnome-online-accounts-gtk"]`. Calendar uses that descriptor
+on sign-in condition rows, described as "Opens Online Accounts". Its host waits
+for successful helper completion before requesting popup dismissal; startup or
+completion failure keeps the command available for retry. The catalogue itself
+makes no launch or window matching claim; native V36 remains owner verification.
+
 ## Observation snapshot
 
 Consumers supply data from their own services; catalogue functions do no I/O:

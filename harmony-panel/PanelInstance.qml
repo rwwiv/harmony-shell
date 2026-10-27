@@ -276,6 +276,8 @@ Scope {
             anchors.verticalCenter: frame.verticalCenter
             now: root.services.clock ? root.services.clock.date : new Date(NaN)
             calendarState: root.services.calendarState || null
+            accountsRunner: root.services.onlineAccountsActions || null
+            onClosePopupRequested: root.coordinator.dismiss(root)
             // Hide rather than move off-center when either group reaches us.
             visible: available && (!leftContent.item || leftContent.width === 0 || x >= leftContent.x + leftContent.width + 8) && x + width + 8 <= content.x
             anyPopupOpen: root.coordinator.visible

@@ -268,8 +268,26 @@ otherwise events can't update; multiple accounts use Some events. A failed refre
 keeps rows with "Couldn't refresh events."; unreadable counts name the affected
 calendars. A read failure without held data says "Couldn't read calendars." and hides
 the list. "Events unavailable" and "No calendars to show." also hide the list.
-Open Online Accounts and handoff dismissal remain pending C4.16b; condition lines
-stand alone and Open Google Calendar still leaves the popup open.
+Sign-in and No calendars condition rows offer compact Quiet Open Online Accounts in their trailing
+lane, described as "Opens Online Accounts". It runs the `accounts.online` catalogue
+command through the shell's Online Accounts runner. Calendar requests dismissal
+only on successful launch-helper completion, not merely helper startup. Start or
+completion failure keeps the popup open and replaces the condition text with
+"Couldn't open. Try again." in error ink; the command label stays unchanged.
+While pending, its accessible description adds Pending immediately and its drawn
+label becomes "Opening…" after the shared 200ms delay, within the reserved width.
+
+Open Google Calendar requests dismissal when its URL launcher returns true. A false
+result keeps both footer labels and shows "Couldn't open the browser." directly
+above the footer in error ink, taking space from the agenda inside the reserved
+680px content height, so the footer stays fixed. An accounts failure replaces its
+condition text without moving its command. A retry clears its own failure; a fresh
+opening clears both. Closing drops Calendar's ownership of the pending result,
+not the helper, so a late result neither dismisses a later opening nor adds a stale failure.
+Runner diagnostics remain independent of popup lifetime. Go to today never requests
+dismissal. These are request/result contracts, not proof that an external app mapped
+or took focus. Native V36 (browser dismissal/focus and Online Accounts window
+matching) remains owner verification, as do the Google sign-in repair and V37.
 Unknown shows five headings with no empty claims; after 200ms the first heading's
 trailing slot carries static waiting dots. A held range never gains a waiting mark.
 An unchanged refresh preserves rows, current row and scroll position; changes

@@ -413,6 +413,7 @@ harmony-panel/tests/tst_MotionCoverage.qml
     MotionCoverage::test_calendar_month_navigation_comparison    # 334 ms
     MotionCoverage::test_calendar_selection_and_pointer_keep_geometry_and_focus    # 202 ms
 harmony-panel/tests/tst_Calendar.qml    # rendered agenda checks and real scrollbar fade waits
+    Calendar::test_accounts_pending_label_waits_for_delay_without_moving_targets    # 259 ms
     Calendar::test_all_months_and_data_states_keep_card_and_footer_geometry    # 200 ms or more
     Calendar::test_unknown_slots_pending_delay_fast_reply_and_held_navigation    # 200 ms or more
     Calendar::test_date_keys_are_scoped_to_selected_day_and_never_fade    # 227 ms

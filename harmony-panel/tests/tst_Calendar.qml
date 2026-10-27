@@ -15,6 +15,7 @@ TestCase {
     Component {
         id: menuComponent
         CalendarMenu {
+            urlLauncher: url => false
             background: Rectangle {
                 color: "#25211d"
             }
@@ -61,6 +62,7 @@ TestCase {
             height: 520
             contentComponent: Component {
                 CalendarMenu {
+                    urlLauncher: url => false
                     now: new Date(2026, 9, 1)
                     maximumHeight: frame.height - 2 * frame.contentPadding
                 }
@@ -749,6 +751,7 @@ TestCase {
             Keys.onEscapePressed: dismissals++
             CalendarMenu {
                 objectName: "menu"
+                urlLauncher: url => false
                 now: new Date(2024, 1, 29, 12)
             }
         }
@@ -893,6 +896,245 @@ TestCase {
         assertDate(menu.selectedDate, 2026, 9, 1);
         verify(findChild(menu, "calendarDay4").activeFocus);
     }
+    Component {
+        id: closeSpyComponent
+        SignalSpy {
+            signalName: "closePopupRequested"
+        }
+    }
+    Component {
+        id: accountsRunnerComponent
+        QtObject {
+            signal finished(bool success)
+            property bool attempted: false
+            property bool started: false
+            property int requests: 0
+            property var command: []
+            function run(argv) {
+                attempted = true;
+                started = false;
+                requests++;
+                command = argv;
+            }
+            function complete(success) {
+                attempted = false;
+                finished(success);
+            }
+        }
+    }
+    function handoffMenu(runner) {
+        const state = createTemporaryObject(eventStateComponent, testCase);
+        state.snapshot = Object.assign({}, state.snapshot, {
+            version: 2,
+            accounts: [
+                {
+                    provider: "google",
+                    state: "signin",
+                    selected: false
+                }
+            ],
+            offline: false,
+            unreadable: 0
+        });
+        return createTemporaryObject(menuComponent, testCase, {
+            now: new Date(2026, 9, 1),
+            locale: Qt.locale("en_US"),
+            calendarState: state,
+            accountsRunner: runner,
+            animationsEnabled: false
+        });
+    }
+    function test_browser_failure_retry_success_and_today_keep_fixed_footer() {
+        const menu = handoffMenu(null);
+        const spy = createTemporaryObject(closeSpyComponent, testCase, {
+            target: menu
+        });
+        verify(spy.valid);
+        const footer = findChild(menu, "calendarFooter");
+        const web = findChild(menu, "calendarWeb");
+        const today = findChild(menu, "calendarToday");
+        const calls = [];
+        let accepted = false;
+        menu.urlLauncher = url => {
+            verify(!web.launchFailed, "A retry clears the previous failure before dispatch");
+            calls.push(url);
+            return accepted;
+        };
+        wait(0);
+        const footerY = footer.mapToItem(menu, 0, 0).y;
+        const viewport = findChild(menu, "calendarAgenda");
+        const viewportHeight = viewport.height;
+        menu.select(new Date(2026, 9, 2), false, true);
+        mouseClick(web);
+        compare(calls, ["https://calendar.google.com/calendar/r/day/2026/10/2"]);
+        compare(spy.count, 0);
+        verify(web.launchFailed);
+        const failure = findChild(menu, "calendarBrowserFailure");
+        verify(failure.visible);
+        compare(failure.text, "Couldn't open the browser.");
+        compare(failure.color, PopupStyle.error);
+        verify(waitForRendering(menu));
+        verify(failure.mapToItem(menu, 0, failure.height).y <= footerY, "Failure bottom " + failure.mapToItem(menu, 0, failure.height).y + ", footer top " + footerY);
+        verify(viewport.height < viewportHeight);
+        compare(footer.mapToItem(menu, 0, 0).y, footerY);
+        compare(menu.implicitHeight, 680);
+        compare(web.text, "Open Google Calendar");
+        compare(today.text, "Go to today");
+        mouseClick(today);
+        assertDate(menu.selectedDate, 2026, 9, 1);
+        compare(spy.count, 0);
+        accepted = true;
+        mouseClick(web);
+        compare(spy.count, 1);
+        verify(!web.launchFailed);
+        menu.closed();
+        menu.reset();
+        accepted = false;
+        mouseClick(web);
+        verify(web.launchFailed);
+        compare(spy.count, 1);
+        menu.closed();
+        menu.reset();
+        verify(!web.launchFailed);
+        verify(!failure.visible);
+        accepted = true;
+        mouseClick(web);
+        compare(calls.length, 4);
+        compare(spy.count, 2);
+        verify(!web.launchFailed);
+        wait(0);
+        compare(footer.mapToItem(menu, 0, 0).y, footerY);
+        compare(menu.implicitHeight, 680);
+    }
+    function test_accounts_wait_for_completion_refuse_duplicates_and_retry_failure() {
+        const runner = createTemporaryObject(accountsRunnerComponent, testCase);
+        const menu = handoffMenu(runner);
+        const spy = createTemporaryObject(closeSpyComponent, testCase, {
+            target: menu
+        });
+        const button = findChild(menu, "calendarAccounts");
+        const condition = findChild(menu, "calendarCondition");
+        verify(button !== null && button.visible);
+        compare(button.text, "Open Online Accounts");
+        compare(button.Accessible.description, "Opens Online Accounts");
+        compare(button.height, 32);
+        compare(button.tier, "quiet");
+        compare(button.font.pixelSize, Style.secondarySize);
+        compare(condition.text, "Google events aren't shown.");
+        verify(condition.mapToItem(menu, condition.width, 0).x <= button.mapToItem(menu, 0, 0).x);
+        compare(button.mapToItem(menu, button.width, 0).x, menu.width);
+        wait(0);
+        const footer = findChild(menu, "calendarFooter");
+        const footerY = footer.mapToItem(menu, 0, 0).y;
+        mouseClick(button);
+        compare(runner.requests, 1);
+        compare(runner.command, ["launch-or-focus", "gnome-online-accounts-gtk"]);
+        verify(menu.accountsPending);
+        verify(!menu.accountsFailed);
+        compare(spy.count, 0);
+        runner.started = true;
+        compare(spy.count, 0, "Starting the helper is not a successful handoff");
+        mouseClick(button);
+        menu.openAccounts();
+        compare(runner.requests, 1);
+        runner.complete(false);
+        verify(!menu.accountsPending);
+        verify(menu.accountsFailed);
+        compare(spy.count, 0);
+        compare(condition.text, "Couldn't open. Try again.");
+        compare(condition.color, PopupStyle.error);
+        compare(button.text, "Open Online Accounts");
+        wait(0);
+        compare(footer.mapToItem(menu, 0, 0).y, footerY);
+        compare(menu.implicitHeight, 680);
+        mouseClick(button);
+        compare(runner.requests, 2);
+        verify(!menu.accountsFailed);
+        runner.complete(true);
+        verify(!menu.accountsPending);
+        compare(spy.count, 1);
+        runner.finished(true);
+        runner.finished(false);
+        compare(spy.count, 1);
+        verify(!menu.accountsFailed);
+    }
+    function test_accounts_pending_label_waits_for_delay_without_moving_targets() {
+        const runner = createTemporaryObject(accountsRunnerComponent, testCase);
+        const menu = handoffMenu(runner);
+        const spy = createTemporaryObject(closeSpyComponent, testCase, {
+            target: menu
+        });
+        const button = findChild(menu, "calendarAccounts");
+        const footer = findChild(menu, "calendarFooter");
+        verify(waitForRendering(menu));
+        const position = button.mapToItem(menu, 0, 0);
+        const width = button.width;
+        const footerY = footer.mapToItem(menu, 0, 0).y;
+        compare(Style.pendingDelay, 200);
+        mouseClick(button);
+        verify(menu.accountsPending);
+        compare(button.text, "Open Online Accounts");
+        compare(button.label.text, "Open Online Accounts");
+        compare(button.Accessible.description, "Opens Online Accounts. Pending");
+        runner.started = true;
+        wait(120);
+        compare(button.label.text, "Open Online Accounts");
+        compare(spy.count, 0);
+        wait(Style.pendingDelay - 120 + 20);
+        compare(button.label.text, "Opening…");
+        compare(button.text, "Open Online Accounts");
+        compare(button.mapToItem(menu, 0, 0), position);
+        compare(button.width, width);
+        compare(footer.mapToItem(menu, 0, 0).y, footerY);
+        compare(menu.implicitHeight, 680);
+        compare(spy.count, 0);
+        runner.complete(true);
+        compare(button.label.text, "Open Online Accounts");
+        compare(button.Accessible.description, "Opens Online Accounts");
+        compare(spy.count, 1);
+    }
+    function test_accounts_fresh_open_clears_both_failures_and_late_results_are_ignored_data() {
+        return [
+            {
+                tag: "late-failure",
+                success: false
+            },
+            {
+                tag: "late-success",
+                success: true
+            }
+        ];
+    }
+    function test_accounts_fresh_open_clears_both_failures_and_late_results_are_ignored(data) {
+        const runner = createTemporaryObject(accountsRunnerComponent, testCase);
+        const menu = handoffMenu(runner);
+        const spy = createTemporaryObject(closeSpyComponent, testCase, {
+            target: menu
+        });
+        const web = findChild(menu, "calendarWeb");
+        const button = findChild(menu, "calendarAccounts");
+        mouseClick(web);
+        mouseClick(button);
+        runner.complete(false);
+        verify(web.launchFailed && menu.accountsFailed);
+        menu.closed();
+        menu.reset();
+        verify(!web.launchFailed && !menu.accountsFailed);
+        mouseClick(button);
+        compare(runner.requests, 2);
+        menu.closed();
+        verify(!menu.accountsPending);
+        menu.reset();
+        runner.complete(data.success);
+        compare(spy.count, 0);
+        verify(!menu.accountsFailed);
+        verify(!web.launchFailed);
+        compare(findChild(menu, "calendarCondition").text, "Google events aren't shown.");
+        mouseClick(button);
+        compare(runner.requests, 3);
+        runner.complete(true);
+        compare(spy.count, 1);
+    }
     function test_footer_labels_remain_stable_without_overlapping_today() {
         const state = createTemporaryObject(eventStateComponent, testCase);
         const menu = createTemporaryObject(menuComponent, testCase, {
@@ -910,7 +1152,8 @@ TestCase {
         compare(today.text, "Go to today");
         footer.launchFailed = true;
         wait(0);
-        // C4.16b adds the failure line. C4.16a keeps both command labels.
+        compare(findChild(menu, "calendarBrowserFailure").text, "Couldn't open the browser.");
+        verify(findChild(menu, "calendarBrowserFailure").visible);
         compare(footer.text, "Open Google Calendar");
         verify(footer.x + footer.width < today.x);
         verify(footer.height <= footer.parent.height);
@@ -1382,21 +1625,34 @@ TestCase {
                 wait(0);
                 compare(menu.implicitHeight, Style.calendarContentHeight);
                 const footer = findChild(menu, "calendarFooter");
-                compare(footer.y, Style.calendarContentHeight - footer.height);
+                compare(footer.mapToItem(menu, 0, 0).y, Style.calendarContentHeight - footer.height);
                 const header = findChild(menu, "calendarHeader");
                 const dayY = findChild(menu, "calendarDay0").mapToItem(menu, 0, 0).y;
                 if (footerY < 0)
-                    footerY = footer.y;
+                    footerY = footer.mapToItem(menu, 0, 0).y;
                 if (headerHeight < 0) {
                     headerHeight = header.height;
                     gridY = dayY;
                 }
-                compare(footer.y, footerY, "Footer moved for " + sample.status + ", month " + month);
+                compare(footer.mapToItem(menu, 0, 0).y, footerY, "Footer moved for " + sample.status + ", month " + month);
                 compare(header.height, headerHeight, "Status wrap changed across months");
                 compare(dayY, gridY, "Grid moved across months within one status");
                 compare(findChild(menu, "calendarAgenda").count, 5);
                 const indicator = findChild(menu, "calendarAgendaScrollBar");
                 compare(indicator.visible, findChild(menu, "calendarAgenda").visible && indicator.size < 1);
+                const web = findChild(menu, "calendarWeb");
+                web.launchFailed = true;
+                menu.accountsFailed = true;
+                verify(waitForRendering(menu));
+                compare(menu.implicitHeight, 680, "Failures must remain inside the reserved content height");
+                compare(footer.mapToItem(menu, 0, 0).y, footerY, "Failures moved the footer for " + sample.status);
+                const failure = findChild(menu, "calendarBrowserFailure");
+                verify(failure.visible);
+                verify(failure.mapToItem(menu, 0, failure.height).y <= footerY, "Failure bottom " + failure.mapToItem(menu, 0, failure.height).y + ", footer top " + footerY);
+                compare(web.text, "Open Google Calendar");
+                compare(findChild(menu, "calendarToday").text, "Go to today");
+                web.launchFailed = false;
+                menu.accountsFailed = false;
             }
         }
     }

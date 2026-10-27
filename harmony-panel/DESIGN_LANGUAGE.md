@@ -305,7 +305,7 @@ on the bar's glyphs remain `pending: C5.13`.
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
 
-### H1. A handoff closes its popup `partial: C4.16b, C4.17a`
+### H1. A handoff closes its popup `partial: C4.17a`
 
 - *Rule:*
   - When a command hands off to another app or surface and the launch starts,
@@ -747,8 +747,8 @@ invent guarantees the API does not give.
   Calendar keeps its cached events: it says "Offline" once in the header's
   status, with no time, when a client is offline or a collection that owns a
   selected calendar is not connected; a collection awaiting credentials is
-  Needs action ("Google needs sign-in", with Open Online Accounts
-  `pending: C4.16b`); a failed read after a success keeps the snapshot with one
+  Needs action ("Google needs sign-in", with Open Online Accounts); a failed
+  read after a success keeps the snapshot with one
   error-ink line; a helper
   exit clears the snapshot. No copy says "as of" or "last updated".
 - *Owner:* the helper reports each collection's state; CalendarState maps it;
@@ -2021,9 +2021,15 @@ October 2026 [status], with no state control and no ⋮. The card is a fixed 712
 in events mode, so the footer never moves; the agenda region takes what is
 left and scrolls. Day headings start "Today ·" and "Tomorrow ·", and the event
 in progress reads "Now · until 10:45 AM". Titles stay on one line with a
-tooltip. The footer holds "Go to today" and "Open Google Calendar". Closing on
-a started launch and a failure directly above the footer are `pending: C4.16b`,
-as is Open Online Accounts on a condition line. Join is `pending: C4.16d`;
+tooltip. The footer holds "Go to today" and "Open Google Calendar". Calendar
+requests dismissal when its URL launcher accepts the request, or when the Online
+Accounts launch helper completes successfully, never merely on helper startup.
+A rejected browser request shows its error line directly above the footer inside
+the reserved height. Open Online Accounts sits on sign-in condition rows and
+keeps the popup open on failure, with its condition text replaced by the retry
+line. A retry clears its failure, and a fresh opening clears both failure channels.
+Closed popups ignore late runner results. Native focus and window matching remain
+owner verification V36. Join is `pending: C4.16d`;
 the keyboard twin is `pending: C4.18a`.
 
 **Network's overview** `pending: C4.17a`. Details first: Wi-Fi first, with its

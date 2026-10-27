@@ -5,6 +5,7 @@ import "components"
 import "components/PanelStyle.js" as Style
 import "components/ColorMix.js" as Colors
 import "Calendar.js" as Calendar
+import "components/ActionCatalogue.js" as Catalogue
 
 Controls.Control {
     id: root
@@ -14,6 +15,11 @@ Controls.Control {
     property date now: new Date(NaN)
     property date selectedDate: now
     property var calendarState: null
+    property var urlLauncher: url => Qt.openUrlExternally(url)
+    property var accountsRunner: null
+    property bool accountsPending: false
+    property bool accountsFailed: false
+    signal closePopupRequested
     property bool monthFadeTogether: calendarState?.monthFadeTogether ?? true
     onMonthFadeTogetherChanged: if (monthEntrance && agendaEntrance) {
         monthEntrance.settle();
@@ -57,6 +63,30 @@ Controls.Control {
     }
     function eventTime(event, date) {
         return Calendar.eventTime(event, date, now, locale, selectedDate);
+    }
+    function openAccounts() {
+        if (accountsPending)
+            return;
+        accountsFailed = false;
+        if (!accountsRunner || accountsRunner.attempted) {
+            accountsFailed = true;
+            console.warn("harmony-panel: Online Accounts launch unavailable or already running");
+            return;
+        }
+        accountsPending = true;
+        accountsRunner.run(Catalogue.get("accounts.online").execution.argv);
+    }
+    Connections {
+        target: root.accountsRunner
+        function onFinished(success) {
+            if (!root.accountsPending)
+                return;
+            root.accountsPending = false;
+            if (success)
+                root.closePopupRequested();
+            else
+                root.accountsFailed = true;
+        }
     }
     function rowKey(row) {
         return row.dayKey + "/" + (row.event ? row.event.id ?? row.event.title : "empty");
@@ -130,6 +160,7 @@ Controls.Control {
     }
     function closed() {
         agendaTouchpad.stop();
+        accountsPending = false;
         dayClickGuard.stop();
         monthEntrance.settle();
         agendaEntrance.settle();
@@ -147,6 +178,7 @@ Controls.Control {
         syncAgenda(true);
         resetAgenda();
         openCalendar.launchFailed = false;
+        accountsFailed = false;
         dayPressUntil = 0;
         resetting = false;
         focusSelected(keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason);
@@ -436,22 +468,44 @@ Controls.Control {
             width: parent.width
             visible: root.calendarState !== null
             spacing: Style.spaceRelated
-            height: Math.max(conditions.height + (conditions.height ? Style.spaceRelated : 0) + Style.calendarAgendaMinimum, Math.min(Style.calendarContentHeight, root.maximumHeight) - y - Style.spaceGroup - footer.implicitHeight)
+            height: Math.max(conditions.height + (conditions.height ? Style.spaceRelated : 0) + Style.calendarAgendaMinimum, Math.min(Style.calendarContentHeight, root.maximumHeight) - y - Style.spaceGroup - footerGroup.implicitHeight)
             Column {
                 id: conditions
                 width: parent.width
                 spacing: Style.spaceRelated
                 Repeater {
                     model: root.presentation.conditions
-                    Controls.Label {
+                    Item {
+                        id: conditionRow
                         required property var modelData
-                        objectName: "calendarCondition"
                         width: conditions.width
-                        text: modelData.text
-                        font.pixelSize: Style.secondarySize
-                        color: modelData.error ? PopupStyle.error : Style.secondary
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
+                        height: Math.max(conditionText.implicitHeight, accountsCommand.visible ? accountsCommand.implicitHeight : 0)
+                        Controls.Label {
+                            id: conditionText
+                            objectName: "calendarCondition"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - (accountsCommand.visible ? accountsCommand.width + Style.spaceRelated : 0)
+                            text: conditionRow.modelData.accounts && root.accountsFailed ? "Couldn't open. Try again." : conditionRow.modelData.text
+                            font.pixelSize: Style.secondarySize
+                            color: conditionRow.modelData.error || conditionRow.modelData.accounts && root.accountsFailed ? PopupStyle.error : Style.secondary
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                        PopupDetailCommand {
+                            id: accountsCommand
+                            objectName: "calendarAccounts"
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: conditionRow.modelData.accounts
+                            animationsEnabled: root.animationsEnabled
+                            tier: "quiet"
+                            text: "Open Online Accounts"
+                            pending: root.accountsPending
+                            pendingText: "Opening…"
+                            Accessible.name: text
+                            Accessible.description: "Opens Online Accounts" + (root.accountsPending ? ". Pending" : "")
+                            onClicked: root.openAccounts()
+                        }
                     }
                 }
             }
@@ -675,43 +729,60 @@ Controls.Control {
                 }
             }
         }
-        Item {
-            id: footer
-            objectName: "calendarFooter"
+        Column {
+            id: footerGroup
             width: parent.width
-            implicitHeight: Style.popupDetailTargetHeight
-            PopupCommand {
-                id: openCalendar
-                property bool launchFailed: false
-                objectName: "calendarWeb"
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(contentItem.implicitWidth, Math.max(0, todayButton.x - Style.spaceRelated))
-                minimumTargetHeight: Style.popupDetailTargetHeight
-                animationsEnabled: root.animationsEnabled
-                tier: "quiet"
-                visible: root.calendarState !== null
-                text: "Open Google Calendar"
-                enabled: root.available
-                Accessible.name: text
-                Accessible.description: "Opens " + root.selectedDate.toLocaleDateString(root.locale, "dddd, MMMM d") + " in your browser"
-                onClicked: {
-                    launchFailed = !Qt.openUrlExternally("https://calendar.google.com/calendar/r/day/" + root.selectedDate.getFullYear() + "/" + (root.selectedDate.getMonth() + 1) + "/" + root.selectedDate.getDate());
-                    if (launchFailed)
-                        console.warn("harmony-panel: calendar browser launch failed");
-                }
+            spacing: Style.spaceRelated
+            Controls.Label {
+                objectName: "calendarBrowserFailure"
+                width: parent.width
+                visible: root.calendarState !== null && openCalendar.launchFailed
+                text: "Couldn't open the browser."
+                font.pixelSize: Style.secondarySize
+                color: PopupStyle.error
+                textFormat: Text.PlainText
             }
-            PopupCommand {
-                id: todayButton
-                animationsEnabled: root.animationsEnabled
-                objectName: "calendarToday"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: contentItem.implicitWidth
-                minimumTargetHeight: Style.popupDetailTargetHeight
-                tier: "quiet"
-                text: "Go to today"
-                enabled: root.available
-                onClicked: root.select(root.now, true, visualFocus)
+            Item {
+                id: footer
+                objectName: "calendarFooter"
+                width: parent.width
+                implicitHeight: Style.popupDetailTargetHeight
+                PopupCommand {
+                    id: openCalendar
+                    property bool launchFailed: false
+                    objectName: "calendarWeb"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(contentItem.implicitWidth, Math.max(0, todayButton.x - Style.spaceRelated))
+                    minimumTargetHeight: Style.popupDetailTargetHeight
+                    animationsEnabled: root.animationsEnabled
+                    tier: "quiet"
+                    visible: root.calendarState !== null
+                    text: "Open Google Calendar"
+                    enabled: root.available
+                    Accessible.name: text
+                    Accessible.description: "Opens " + root.selectedDate.toLocaleDateString(root.locale, "dddd, MMMM d") + " in your browser"
+                    onClicked: {
+                        launchFailed = false;
+                        launchFailed = !root.urlLauncher("https://calendar.google.com/calendar/r/day/" + root.selectedDate.getFullYear() + "/" + (root.selectedDate.getMonth() + 1) + "/" + root.selectedDate.getDate());
+                        if (launchFailed)
+                            console.warn("harmony-panel: calendar browser launch failed");
+                        else
+                            root.closePopupRequested();
+                    }
+                }
+                PopupCommand {
+                    id: todayButton
+                    animationsEnabled: root.animationsEnabled
+                    objectName: "calendarToday"
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: contentItem.implicitWidth
+                    minimumTargetHeight: Style.popupDetailTargetHeight
+                    tier: "quiet"
+                    text: "Go to today"
+                    enabled: root.available
+                    onClicked: root.select(root.now, true, visualFocus)
+                }
             }
         }
     }

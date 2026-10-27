@@ -98,6 +98,7 @@ Scope {
     readonly property alias bluetoothActions: bluetoothActions
     readonly property alias batteryActions: batteryActions
     readonly property alias networkActions: networkActions
+    readonly property alias onlineAccountsActions: onlineAccountsActions
     readonly property var audioSource: Pipewire.defaultAudioSource
     readonly property var audioSink: Pipewire.defaultAudioSink
     // Track defaults once, independently of their visual controls.
@@ -267,6 +268,10 @@ Scope {
     CommandRunner {
         id: networkActions
         operation: "network controls"
+    }
+    CommandRunner {
+        id: onlineAccountsActions
+        operation: "Online Accounts"
     }
     PopupCoordinator {
         id: popovers

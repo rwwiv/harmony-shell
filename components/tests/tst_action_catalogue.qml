@@ -60,6 +60,22 @@ Item {
             compare(Catalogue.get("not.an.action"), null);
         }
 
+        function test_online_accounts_prepares_fixed_launch_handoff() {
+            const entry = Catalogue.get("accounts.online");
+            verify(entry !== null);
+            compare(entry.label, "Open Online Accounts");
+            const plan = Catalogue.prepare("accounts.online", context(), false);
+            verify(plan.ok);
+            compare(plan.execution.kind, "command");
+            compare(plan.execution.argv, ["launch-or-focus", "gnome-online-accounts-gtk"]);
+            compare(plan.execution, entry.execution);
+            verify(Object.isFrozen(plan.execution.argv));
+            verify(ids(Catalogue.search("Online Accounts", context())).includes("accounts.online"));
+            const unavailable = context();
+            unavailable.commands["launch-or-focus"] = false;
+            compare(Catalogue.prepare("accounts.online", unavailable, false).error, "unavailable");
+        }
+
         function test_reminder_clear_question_names_the_confirming_verb() {
             compare(Catalogue.get("reminder.clear").confirmation, "Clear all pending reminders?");
             const request = Catalogue.prepare("reminder.clear", context(), false);

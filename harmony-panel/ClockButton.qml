@@ -6,6 +6,8 @@ ModuleButton {
     // Injected shared SystemClock date; this view owns no clock or timer.
     property date now: new Date(NaN)
     property var calendarState: null
+    property var accountsRunner: null
+    signal closePopupRequested
     readonly property bool available: !isNaN(now.getTime())
     readonly property string timeText: available ? Qt.formatTime(now, "hh:mm AP") : "--:--"
     hint: available ? now.toLocaleDateString(Qt.locale(), Locale.LongFormat) : "Clock unavailable"
@@ -45,5 +47,7 @@ ModuleButton {
         animationsEnabled: root.animationsEnabled
         now: root.now
         calendarState: root.calendarState
+        accountsRunner: root.accountsRunner
+        onClosePopupRequested: root.closePopupRequested()
     }
 }

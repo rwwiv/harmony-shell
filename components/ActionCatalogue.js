@@ -97,6 +97,7 @@ var definitions = freeze([
     }),
     route("input.haptics", "Touchpad haptics", "Display and input", "dell feedback low mid high", "workflow", "input.haptics", { features: ["touchpadHaptics"] }),
 
+    command("accounts.online", "Open Online Accounts", "Settings", "google calendar credentials signin", ["launch-or-focus", "gnome-online-accounts-gtk"]),
     route("settings.appearance", "Appearance settings", "Settings", "font monospace style", "workflow", "settings.appearance"),
     route("settings.browser", "Default browser", "Settings", "firefox chromium zen web links", "workflow", "settings.browser"),
     route("settings.terminal", "Default terminal", "Settings", "ghostty alacritty foot kitty", "workflow", "settings.terminal"),

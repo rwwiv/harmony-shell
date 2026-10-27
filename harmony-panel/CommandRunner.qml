@@ -10,6 +10,7 @@ Scope {
     property string failure: ""
     property bool attempted: false
     property bool started: false
+    signal finished(bool success)
 
     function run(command) {
         if (process.running) {
@@ -35,6 +36,7 @@ Scope {
                 root.errorText = "Could not start " + root.operation + ".";
                 root.failure = "start";
                 console.error("harmony-panel: action failed to start:", root.operation);
+                root.finished(false);
             }
         }
         stderr: SplitParser {
@@ -53,6 +55,7 @@ Scope {
                 root.failure = "exit";
                 console.error("harmony-panel: action failed:", root.operation, exitCode, exitStatus);
             }
+            root.finished(exitCode === 0 && exitStatus === 0);
         }
         // qmllint enable signal-handler-parameters
     }

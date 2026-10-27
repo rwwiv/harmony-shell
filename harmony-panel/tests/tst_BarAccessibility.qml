@@ -59,6 +59,18 @@ TestCase {
         ClockButton {}
     }
     Component {
+        id: calendarCloseSpyComponent
+        SignalSpy {
+            signalName: "closePopupRequested"
+        }
+    }
+    Component {
+        id: accountsStubComponent
+        QtObject {
+            signal finished(bool success)
+        }
+    }
+    Component {
         id: launcherComponent
         LauncherButton {
             centerPitch: 38
@@ -108,6 +120,38 @@ TestCase {
         }
         button.notificationController = null;
         compare(button.Accessible.description, original);
+    }
+    function test_calendar_handoff_forwards_close_without_changing_the_clock() {
+        const runner = createTemporaryObject(accountsStubComponent, tests);
+        const clock = createTemporaryObject(clockComponent, tests, {
+            now: new Date(2026, 9, 1, 10, 10),
+            calendarState: {
+                snapshot: {
+                    first: "2026-09-27",
+                    last: "2026-11-08",
+                    status: "ready",
+                    events: []
+                },
+                requestRange: function (date) {}
+            },
+            accountsRunner: runner
+        });
+        const before = [clock.width, clock.height, clock.hint, clock.Accessible.name, clock.Accessible.description];
+        const spy = createTemporaryObject(calendarCloseSpyComponent, tests, {
+            target: clock
+        });
+        const urls = [];
+        const menu = createTemporaryObject(clock.menuComponent, tests, {
+            urlLauncher: url => {
+                urls.push(url);
+                return true;
+            }
+        });
+        compare(menu.accountsRunner, runner);
+        findChild(menu, "calendarWeb").clicked();
+        compare(urls, ["https://calendar.google.com/calendar/r/day/2026/10/1"]);
+        compare(spy.count, 1);
+        compare([clock.width, clock.height, clock.hint, clock.Accessible.name, clock.Accessible.description], before);
     }
     function test_activation_data() {
         return [
