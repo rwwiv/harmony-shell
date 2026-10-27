@@ -24,6 +24,7 @@ Scope {
     property var launchQueue: []
     property bool handoffActive: false
     property bool stopping: false
+    property int stopDepth: 0
     // A prefix parser or dropdown can drive this without changing providers.
     property string searchMode: "auto"
     property bool searchFirst: true
@@ -162,19 +163,30 @@ Scope {
     }
 
     function stop(): string {
-        stopping = true;
-        launcherState.close();
-        if (launchQueue.length)
-            console.warn("qs-dmenu: cancelling queued launches during shutdown:", launchQueue.length);
-        launchQueue = [];
+        // Cancellation callbacks can re-enter the event loop before this reply.
+        stopDepth++;
+        try {
+            stopping = true;
+            launcherState.close();
+            if (launchQueue.length)
+                console.warn("qs-dmenu: cancelling queued launches during shutdown:", launchQueue.length);
+            launchQueue = [];
+        } finally {
+            stopDepth--;
+        }
         // Let the active Python helper finish its bounded handoff and cleanup.
         maybeQuit();
         return "stopping";
     }
 
     function maybeQuit() {
-        if (stopping && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !launchError.running)
-            Qt.callLater(Qt.quit);
+        if (stopping)
+            Qt.callLater(root.quitIfReady);
+    }
+
+    function quitIfReady() {
+        if (stopping && stopDepth === 0 && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !launchError.running)
+            Qt.quit();
     }
 
     // Keep the existing bounded UWSM/GTK handoff and ID validation in Python.

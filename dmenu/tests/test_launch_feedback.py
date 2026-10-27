@@ -22,7 +22,7 @@ class LaunchFeedbackTests(unittest.TestCase):
         self.engine = QJSEngine()
         self.evaluate("""
             var events = [], notifications = [], attempts = [];
-            var stopping = false, handoffActive = false, launchQueue = [];
+            var stopping = false, stopDepth = 0, handoffActive = false, launchQueue = [];
             var applications = [{desktopId: 'fixture.Editor'}];
             var state = {opened: true, close() { this.opened = false; events.push('close'); }};
             var launcherState = state;
@@ -34,13 +34,19 @@ class LaunchFeedbackTests(unittest.TestCase):
                 set running(value) { if (value) notifications.push(this.command); },
                 get running() { return false; }};
             var fileSearch = {busy: false}, contentSearch = {busy: false}, calculator = {busy: false};
-            var Qt = {callLater(callback) { callback(); }, quit() { events.push('quit'); }};
+            var pendingCallbacks = [];
+            var Qt = {callLater(callback) {
+                if (!pendingCallbacks.includes(callback)) pendingCallbacks.push(callback);
+            }, quit() { events.push('quit'); }};
+            function flushCallbacks() {
+                while (pendingCallbacks.length) pendingCallbacks.shift()();
+            }
             var console = {error() {}, warn() {}};
             var root = this;
         """)
         # Execute the production callbacks, not a second implementation. Native
         # hosts, IPC, Process and notification delivery are deliberately absent.
-        for name in ("chooseApplication", "startNextLaunch", "finishLaunch", "notifyLaunchError", "maybeQuit", "stop"):
+        for name in ("chooseApplication", "startNextLaunch", "finishLaunch", "notifyLaunchError", "maybeQuit", "quitIfReady", "stop"):
             match = re.search(rf"^    function {name}\([^\n]*\n.*?^    }}", self.source, re.M | re.S)
             self.assertIsNotNone(match, name)
             self.evaluate(match[0].replace("): string {", ") {"))
@@ -95,14 +101,23 @@ class LaunchFeedbackTests(unittest.TestCase):
 
     def test_file_error_keeps_feedback_and_shutdown_waits_for_active_handoff(self):
         self.start("file")
-        self.evaluate("stop();")
+        self.evaluate("stop(); flushCallbacks();")
         self.assertNotIn("quit", self.value("events"))
-        self.evaluate("launch.startedSuccessfully = true; exited(2, 0); finishLaunch();")
+        self.evaluate("launch.startedSuccessfully = true; exited(2, 0); finishLaunch(); flushCallbacks();")
         self.assertEqual(self.value("attempts"), [["harmony-launcher", "--open-file", "/fixture/report.txt"]])
         notification, = self.value("notifications")
         self.assertEqual(notification[3], "File open not confirmed")
         self.assertIn("may still open", notification[4])
         self.assertIn("quit", self.value("events"))
+
+    def test_queued_quit_rechecks_every_worker_before_exiting(self):
+        self.evaluate("launchError = {running: false};")
+        for gate in ("handoffActive", "fileSearch.busy", "contentSearch.busy", "calculator.busy", "launchError.running", "stopDepth"):
+            with self.subTest(gate=gate):
+                self.evaluate(f"events = []; stopping = true; maybeQuit(); {gate} = 1; flushCallbacks();")
+                self.assertNotIn("quit", self.value("events"))
+                self.evaluate(f"{gate} = 0; maybeQuit(); flushCallbacks();")
+                self.assertEqual(self.value("events"), ["quit"])
 
     def test_unavailable_application_never_starts_handoff(self):
         self.evaluate("chooseApplication('fixture.Removed');")

@@ -369,18 +369,36 @@ class ResidentLauncherIpcIntegrationTests(unittest.TestCase):
         self.runtime.mkdir(mode=0o700)
         self.launcher = self.root / "Launcher.qml"
         shutil.copyfile(Path(__file__).parents[1] / "LauncherState.qml", self.root / "LauncherState.qml")
+        production = (Path(__file__).parents[1] / "Launcher.qml").read_text()
+        shutdown_state = production[production.index("    property var launchQueue:"):production.index("    // A prefix parser")]
+        ipc = production[production.index("    IpcHandler {"):production.index("    function chooseApplication(")]
+        ipc = ipc.replace('target: "launcher"', '''target: "launcher"
+        function nestStop(): void { root.reenterStop = true; }
+        function holdHandoff(): void { root.handoffActive = true; }
+        function releaseHandoff(): void { root.handoffActive = false; root.maybeQuit(); }''', 1)
+        shutdown = production[production.index("    function stop(): string {"):production.index("    // Keep the existing bounded UWSM/GTK handoff")]
         self.launcher.write_text(
-            "import QtQuick\nimport Quickshell\nimport Quickshell.Io\n"
+            "import QtQuick\nimport QtTest\nimport Quickshell\nimport Quickshell.Io\n"
             "Scope { id: root\n"
             "  readonly property var initialRequest: JSON.parse(Quickshell.env(\"QS_LAUNCHER_REQUEST\"))\n"
-            "  LauncherState { id: state; initialRequest: root.initialRequest }\n"
-            "  IpcHandler {\n"
-            "    target: \"launcher\"\n"
-            "    function ping(): string { return \"ready\" }\n"
-            "    function isOpen(): bool { return state.opened }\n"
-            "    function toggle(options: string): string { return state.toggle(options) }\n"
-            "    function quit(): string { Qt.callLater(Qt.quit); return \"stopping\" }\n"
+            "  TestCase { id: eventPump; when: false }\n"
+            "  LauncherState { id: state; initialRequest: root.initialRequest\n"
+            # Process queued callbacks during cancellation, before stop() returns.
+            "    onOpenedChanged: { if (!opened && root.stopping) {\n"
+            "      if (root.reenterStop) root.stop();\n"
+            "      eventPump.wait(20);\n"
+            "    } }\n"
             "  }\n"
+            "  readonly property var launcherState: state\n"
+            + shutdown_state +
+            "  property bool reenterStop: false\n"
+            "  QtObject { id: fileSearch; property bool busy: state.opened && !root.stopping\n"
+            "    onBusyChanged: { if (!busy && root.stopping) root.maybeQuit(); }\n"
+            "  }\n"
+            "  QtObject { id: contentSearch; property bool busy: false }\n"
+            "  QtObject { id: calculator; property bool busy: false }\n"
+            "  QtObject { id: launchError; property bool running: false }\n"
+            + ipc + shutdown +
             "  Timer { interval: 60000; running: true; repeat: true }\n"
             "}\n"
         )
@@ -439,6 +457,37 @@ class ResidentLauncherIpcIntegrationTests(unittest.TestCase):
         self.assertEqual(cli.launcher_main(["start"]), 0)
         self.assertEqual(self.daemon_pids(), [daemon_pid])  # start remains hidden
         self.assertEqual(cli.launcher_main(["stop"]), 0)
+        deadline = time.monotonic() + 3
+        while self.daemon_pids() and time.monotonic() < deadline:
+            time.sleep(0.025)
+        self.assertEqual(self.daemon_pids(), [])
+
+    def test_visible_stop_acknowledges_before_reentrant_cleanup_can_quit(self):
+        self.assert_visible_stop_acknowledges(nested=False)
+
+    def test_nested_stop_acknowledges_before_outer_cleanup_can_quit(self):
+        self.assert_visible_stop_acknowledges(nested=True)
+
+    def assert_visible_stop_acknowledges(self, *, nested):
+        self.assertEqual(cli.launcher_main([]), 0)
+        self.assertEqual(cli.launcher_ipc("isOpen").stdout.strip(), "true")
+        if nested:
+            self.assertEqual(cli.launcher_ipc("nestStop").returncode, 0)
+        response = cli.launcher_ipc("quit")
+        self.assertEqual(response.returncode, 0, response.stderr)
+        self.assertEqual(response.stdout.strip(), "stopping", response.stderr)
+
+    def test_stop_acknowledges_but_waits_for_active_handoff(self):
+        self.assertEqual(cli.launcher_main([]), 0)
+        pids = self.daemon_pids()
+        try:
+            self.assertEqual(cli.launcher_ipc("holdHandoff").returncode, 0)
+            self.assertEqual(cli.launcher_main(["stop"]), 0)
+            self.assertEqual(cli.launcher_ipc("isOpen").stdout.strip(), "false")
+            self.assertEqual(self.daemon_pids(), pids)
+        finally:
+            release = cli.launcher_ipc("releaseHandoff")
+        self.assertEqual(release.returncode, 0, release.stderr)
         deadline = time.monotonic() + 3
         while self.daemon_pids() and time.monotonic() < deadline:
             time.sleep(0.025)

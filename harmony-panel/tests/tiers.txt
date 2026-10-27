@@ -115,7 +115,10 @@ dmenu/tests/test_calculator.py    # 4 tests slow
     test_calculator.RealNumbatTests.test_parenthesized_unit_conversion_targets    # 249 ms
     test_calculator.RealNumbatTests.test_partials_nonfinite_currency_and_function_conversion_are_quiet    # 613 ms
     test_calculator.RealNumbatTests.test_supported_default_math_calls    # 802 ms
-dmenu/tests/test_cli.py    # 2 of 31 tests slow, 0.9 s of 1.1 s
+dmenu/tests/test_cli.py    # private IPC lifecycle and owned-process cleanup
+    test_cli.ResidentLauncherIpcIntegrationTests.test_nested_stop_acknowledges_before_outer_cleanup_can_quit    # 382 ms
+    test_cli.ResidentLauncherIpcIntegrationTests.test_stop_acknowledges_but_waits_for_active_handoff    # 604 ms
+    test_cli.ResidentLauncherIpcIntegrationTests.test_visible_stop_acknowledges_before_reentrant_cleanup_can_quit    # 340 ms
     test_cli.PickerProcessTests.test_hangup_reaps_child_and_removes_invocation_files    # 331 ms
     test_cli.ResidentLauncherIpcIntegrationTests.test_open_close_start_and_stop_keep_one_windowless_daemon    # 521 ms
 dmenu/tests/test_corner_settings.py    # 1.7 s, 1 test

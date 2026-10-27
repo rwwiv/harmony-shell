@@ -168,8 +168,13 @@ the resident launcher's error log, with that journal lookup.
 
 Apps mode emits nothing on stdout. Exit 0 acknowledges the toggle/warmup/stop
 request, not an eventual application launch. IPC/startup errors go to stderr
-with exit 2; ambiguous/time-out toggles are not replayed. The resident process
-logs asynchronous launch errors and sends the same desktop feedback used for file
+with exit 2; ambiguous/time-out toggles are not replayed.
+
+The resident process defers quitting until stop-request cleanup has returned,
+including nested stop requests, so cancellation cannot quit during its IPC
+acknowledgement. The queued quit callback rechecks active workers before exiting;
+no fixed delay is added.
+It logs asynchronous launch errors and sends the same desktop feedback used for file
 opens. Helper-start errors are explicit; unsuccessful handoffs say the launch is
 not confirmed, since the application may already have started. Feedback neither
 reopens the launcher nor retries the launch. Its Python helper bounds handoff to 15 seconds
