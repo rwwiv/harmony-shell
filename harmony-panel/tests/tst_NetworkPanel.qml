@@ -3,6 +3,7 @@ import QtQuick
 import QtTest
 import ".."
 import "../components"
+import "../components/PanelStyle.js" as Style
 
 TestCase {
     id: test
@@ -139,6 +140,272 @@ TestCase {
         panel.actions.connectEntry("/network/guest");
         backend.prompt = backend.promptFor(id || "password", "Guest");
     }
+    function adapterState(changes) {
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        Object.assign(snapshot.adapters[0], changes);
+        backend.snapshot = snapshot;
+    }
+    function test_overview_docking_and_other_links_never_move_wifi_or_choose() {
+        const headingY = item("wifiHeading").mapToItem(panel, 0, 0).y;
+        const chooseY = item("chooseNetworkAction").mapToItem(panel, 0, 0).y;
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections = state.connections.filter(c => c.kind === "wifi");
+        panel.networkState = state;
+        wait(20);
+        compare(item("wifiHeading").mapToItem(panel, 0, 0).y, headingY);
+        compare(item("chooseNetworkAction").mapToItem(panel, 0, 0).y, chooseY);
+        compare(item("wifiPrimaryBadge").text, "");
+        state.connections.push({kind: "other", interface: "wwan0", ipv4: ["192.0.2.2/24"], primaryFamilies: [4]});
+        panel.networkState = JSON.parse(JSON.stringify(state));
+        wait(20);
+        const card = item("connectionCard");
+        compare(findChild(card, "connectionHeading").text, "wwan0");
+        compare(namedItems(card, "propertyLabel").filter(label => label.visible).map(label => label.text), ["IPv4"]);
+        compare(item("chooseNetworkAction").mapToItem(panel, 0, 0).y, chooseY);
+        compare(item("networkStatus").text, "");
+        verify(card.mapToItem(panel, 0, 0).y > chooseY);
+    }
+    function test_source_disagreement_prefers_controller_and_reserves_disconnect_lane() {
+        const pill = item("disconnectAction");
+        const ssid = findChild(item("wifiConnection"), "connectionSummaryText");
+        const width = ssid.width;
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].name = "Maple Street 5G";
+        backend.snapshot = snapshot;
+        compare(ssid.text, "Maple Street 5G");
+        compare(item("wifiState").text, "Details unknown");
+        verify(namedItems(item("wifiConnection"), "propertyValue").every(value => !value.visible));
+        verify(pill.visible);
+        adapterState({state: "connecting", connected: false});
+        compare(item("wifiPrimaryBadge").text, "Joining…");
+        verify(!pill.visible);
+        compare(ssid.width, width);
+        backend.ready = false;
+        compare(ssid.text, "Studio");
+        compare(ssid.width, width);
+        verify(!pill.visible);
+        backend.unavailable = true;
+        compare(ssid.width, width);
+        panel.controller = null;
+        wait(20);
+        verify(ssid.width > width);
+        compare(item("chooseNetworkAction").text, "Open Network settings");
+        verify(!item("wifiState").visible);
+    }
+    function test_degraded_overview_is_steady_through_failed_starts_and_recovers() {
+        backend.ready = false;
+        compare(item("wifiPower").powered, null);
+        compare(item("networkStatus").text, "");
+        backend.unavailable = true;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            backend.errorText = "Wireless controller unavailable; use external controls.";
+            wait(20);
+            verify(!item("wifiPower").visible);
+            compare(item("wifiState").text, "Wi-Fi controls unavailable");
+            compare(item("chooseNetworkAction").text, "Open Network settings");
+            verify(item("wifiConnection").visible);
+        }
+        backend.unavailable = false;
+        backend.ready = true;
+        verify(item("wifiPower").visible && item("wifiPower").enabled);
+        compare(item("chooseNetworkAction").text, "Choose network");
+        verify(!item("wifiState").visible);
+    }
+    function test_blocked_overview_data() {
+        return [{tag: "soft", block: "soft", command: "Unblock in Network settings", line: ""},
+                {tag: "hard", block: "hard", command: "", line: "Use the Wi-Fi hardware switch or key."},
+                {tag: "both", block: "both", command: "", line: "Use the Wi-Fi hardware switch or key."}];
+    }
+    function test_blocked_overview(data) {
+        adapterState({blocked: data.block, powered: false, connected: false, network: null});
+        compare(item("wifiPrimaryBadge").text, "Blocked");
+        const power = item("wifiPower");
+        verify(power.visible && !power.enabled && power.powered === false);
+        verify(!item("switchUnknown").visible);
+        compare(item("wifiState").text, data.line);
+        compare(item("chooseNetworkAction").text, data.command);
+        compare(item("chooseNetworkAction").visible, data.command.length > 0);
+        if (data.block !== "soft")
+            compare(power.Accessible.description, "Blocked. Use the Wi-Fi hardware switch or key.");
+        panel.focusSafe();
+        verify(data.block === "soft" ? item("chooseNetworkAction").activeFocus : item("networkOverflow").activeFocus);
+        compare(backend.calls.length, 0);
+    }
+    function test_current_monitor_without_route_has_disconnected_art_not_unknown() {
+        panel.networkState = {available: true, primaryInterface: "", connections: []};
+        const icon = item("networkHeaderIcon");
+        compare(icon.networkState.available, true);
+        compare(icon.networkState.kind, "wifi");
+        compare(icon.waves, 0);
+        compare(item("networkStatus").text, "");
+        panel.networkState = {available: false, connections: []};
+        compare(icon.networkState.available, false);
+        compare(item("networkStatus").text, "Unknown");
+    }
+    function test_radio_unavailable_power_on_failure_has_settings_recovery() {
+        adapterState({powered: false, connected: false, state: "disconnected", network: null});
+        mouseClick(item("wifiPower"));
+        compare(item("wifiPrimaryBadge").text, "Turning on…");
+        backend.errorCode = "NotAvailable";
+        backend.errorText = "Radio unavailable";
+        backend.ack();
+        tryCompare(item("overviewFeedback"), "text", "Could not turn Wi-Fi on: radio unavailable.");
+        verify(!item("wifiPower").checked);
+        verify(item("chooseNetworkAction").visible);
+        compare(item("chooseNetworkAction").text, "Open Network settings");
+        mouseClick(item("chooseNetworkAction"));
+        compare(externalSpy.count, 1);
+        compare(backend.calls.length, 1);
+    }
+    function test_long_ssid_wraps_beside_pill_without_moving_its_first_line() {
+        const pill = item("disconnectAction");
+        const ssid = findChild(item("wifiConnection"), "connectionSummaryText");
+        const pillY = pill.mapToItem(panel, 0, 0).y;
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].name = "W".repeat(32);
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections[1].ssid = snapshot.entries[0].name;
+        backend.snapshot = snapshot;
+        panel.networkState = state;
+        wait(20);
+        verify(ssid.lineCount > 1);
+        compare(ssid.text, snapshot.entries[0].name);
+        compare(pill.mapToItem(panel, 0, 0).y, pillY);
+        verify(ssid.mapToItem(panel, ssid.width, 0).x < pill.mapToItem(panel, 0, 0).x);
+        verify(ssid.height >= ssid.contentHeight);
+        verify(ssid.mapToItem(panel, 0, ssid.height).y <= item("wifiConnection").mapToItem(panel, 0, item("wifiConnection").height).y);
+    }
+    function test_handoff_failure_is_mapped_before_reset_and_clears_with_runner_data() {
+        return [{tag: "start", failure: "start", text: "Could not open Network settings."},
+                {tag: "exit", failure: "exit", text: "Network settings exited with an error."}];
+    }
+    function test_handoff_failure_is_mapped_before_reset_and_clears_with_runner(data) {
+        panel.failure = data.failure;
+        const error = item("networkHandoffError");
+        compare(error.text, data.text);
+        verify(error.visible);
+        compare(error.color, PopupStyle.error);
+        panel.reset();
+        compare(error.text, data.text);
+        panel.failure = "";
+        verify(!error.visible);
+    }
+    function test_overview_focus_order_and_track_and_pill_ink_edges() {
+        panel.reset(true);
+        tryVerify(() => item("chooseNetworkAction").activeFocus);
+        verify(item("chooseNetworkAction").visualFocus);
+        item("networkOverflow").forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Tab);
+        verify(item("wifiPower").activeFocus);
+        keyClick(Qt.Key_Tab);
+        verify(item("disconnectAction").activeFocus);
+        keyClick(Qt.Key_Tab);
+        verify(item("chooseNetworkAction").activeFocus);
+        const track = item("switchTrack");
+        fuzzyCompare(track.mapToItem(panel, track.width, 0).x, panel.width, 0.1);
+        const pill = item("disconnectAction");
+        fuzzyCompare(pill.background.mapToItem(panel, pill.background.width, 0).x, panel.width, 0.1);
+        compare(pill.height, Style.popupTrailingActionWidth);
+        compare(pill.background.height, pill.height - 4);
+        panel.reset(false);
+        tryVerify(() => item("chooseNetworkAction").activeFocus);
+        verify(!item("chooseNetworkAction").visualFocus);
+        adapterState({powered: false, connected: false, state: "disconnected", network: null});
+        panel.focusSafe();
+        verify(item("wifiPower").activeFocus);
+        backend.snapshot = {adapters: [], entries: []};
+        panel.focusSafe();
+        verify(item("networkOverflow").activeFocus);
+        compare(item("wifiState").text, "No Wi-Fi adapter");
+    }
+    function test_disconnect_pending_verb_and_confirmation_guard() {
+        const pill = item("disconnectAction");
+        const choose = item("chooseNetworkAction");
+        pill.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "disconnect");
+        verify(pill.pending && choose.enabled && item("wifiPower").enabled);
+        compare(pill.Accessible.description, "Pending");
+        compare(pill.label.text, "Disconnect");
+        const width = pill.width;
+        wait(100);
+        compare(pill.label.text, "Disconnect");
+        tryCompare(pill.label, "text", "Disconnecting…");
+        compare(pill.Accessible.description, "Disconnecting…");
+        compare(pill.width, width);
+        keyClick(Qt.Key_Return);
+        compare(backend.calls.length, 1);
+        adapterState({connected: false, state: "disconnected", network: null});
+        verify(item("wifiConnection").visible, "Readback alone must not settle the request");
+        backend.ack();
+        tryVerify(() => !item("wifiConnection").visible);
+        compare(item("wifiPrimaryBadge").text, "Disconnected");
+        tryVerify(() => choose.activeFocus);
+        compare(panel.announcement, "Disconnected from Studio");
+    }
+    function test_disconnect_fast_confirmation_guards_second_pointer_click() {
+        const pill = item("disconnectAction");
+        const choose = item("chooseNetworkAction");
+        mouseClick(pill);
+        adapterState({connected: false, state: "disconnected", network: null});
+        backend.ack();
+        tryVerify(() => !item("wifiConnection").visible);
+        mouseClick(choose);
+        verify(!panel.picking);
+        compare(backend.calls.length, 1);
+    }
+    function test_disconnect_pending_never_retains_facts_after_their_source_is_lost() {
+        mouseClick(item("disconnectAction"));
+        panel.networkState = {available: false, connections: []};
+        const wifi = item("wifiConnection");
+        verify(wifi.visible, "The controller still owns the current subject");
+        verify(namedItems(wifi, "propertyValue").every(value => !value.visible));
+        compare(item("wifiState").text, "Details unknown");
+        backend.ready = false;
+        verify(!wifi.visible, "Neither source can now name the subject");
+        backend.ack();
+        compare(panel.announcement, "");
+    }
+    function test_disconnect_failure_keeps_pill_y_and_maps_code_data() {
+        return [{tag: "failed", code: "Failed", text: "Could not disconnect."},
+                {tag: "permission", code: "PermissionDenied", text: "Not allowed by the wireless service."},
+                {tag: "deadline", code: "Deadline", text: "Not confirmed. It may still disconnect."},
+                {tag: "readback", code: "Unconfirmed", text: "Not confirmed. It may still disconnect."},
+                {tag: "restart", code: "ServiceRestarted", text: "Wi-Fi service restarted. Try again."}];
+    }
+    function test_disconnect_failure_keeps_pill_y_and_maps_code(data) {
+        const pill = item("disconnectAction");
+        const y = pill.mapToItem(panel, 0, 0).y;
+        mouseClick(pill);
+        backend.errorCode = data.code;
+        backend.errorText = "Diagnostic only";
+        backend.ack();
+        tryCompare(panel, "disconnectError", data.text);
+        const error = findChild(item("wifiConnection"), "disconnectFeedback");
+        verify(error.visible);
+        compare(error.text, data.text);
+        compare(error.color, PopupStyle.error);
+        compare(pill.mapToItem(panel, 0, 0).y, y);
+        compare(error.mapToItem(panel, 0, 0).x, 0);
+        mouseClick(pill);
+        compare(panel.disconnectError, "");
+        compare(backend.calls.length, 2);
+    }
+    function test_power_phrase_blocks_dependent_commands_and_queues_behind_disconnect() {
+        mouseClick(item("disconnectAction"));
+        mouseClick(item("wifiPower"));
+        compare(item("wifiPrimaryBadge").text, "Turning off…");
+        verify(!item("disconnectAction").enabled && !item("chooseNetworkAction").enabled);
+        verify(item("wifiConnection").visible);
+        compare(backend.calls.length, 1);
+        adapterState({connected: false, state: "disconnected", network: null});
+        backend.ack();
+        compare(backend.calls.length, 2);
+        compare(backend.calls[1].action, "power");
+        compare(backend.calls[1].value, false);
+        compare(panel.announcement, "Disconnected from Studio");
+    }
     function test_overview_and_first_adapter_stable_without_scanning() {
         compare(panel.actions.page, "overview");
         compare(namedItems(panel, "nearbyEntry").length, 0);
@@ -158,7 +425,9 @@ TestCase {
         backend.snapshot = JSON.parse(JSON.stringify(snapshot));
         tryCompare(panel.actions, "adapterPath", "/adapter/two");
         verify(!item("wifiConnection").visible);
-        compare(item("wifiState").text, "wlan1 · Off");
+        compare(item("wifiState").text, "");
+        verify(!item("chooseNetworkAction").visible);
+        verify(!item("wifiPower").checked);
         compare(backend.calls.length, 0);
     }
     function test_task_and_prompt_motion_keeps_immediate_cancellation() {
@@ -235,25 +504,27 @@ TestCase {
         snapshot.adapters[0].connected = false;
         backend.snapshot = snapshot;
         verify(!wifi.visible);
-        compare(item("wifiState").text, "wlan0 · Disconnected");
+        compare(item("wifiPrimaryBadge").text, "Disconnected");
         snapshot.adapters[0].powered = false;
         backend.snapshot = JSON.parse(JSON.stringify(snapshot));
         verify(!wifi.visible);
-        compare(item("wifiState").text, "wlan0 · Off");
-        compare(item("networkStatus").text, "1 connection");
+        compare(item("wifiState").text, "");
+        compare(item("networkStatus").text, "");
+        verify(!item("chooseNetworkAction").visible);
         snapshot.adapters[0].powered = true;
         snapshot.adapters[0].connected = true;
         backend.snapshot = JSON.parse(JSON.stringify(snapshot));
         state.available = false;
         panel.networkState = JSON.parse(JSON.stringify(state));
-        verify(!wifi.visible);
-        compare(item("wifiState").text, "Unknown");
+        verify(wifi.visible);
+        compare(item("wifiState").text, "Details unknown");
         state.connections = [];
         panel.networkState = JSON.parse(JSON.stringify(state));
-        verify(!wifi.visible);
-        compare(item("wifiState").text, "Unknown");
+        verify(wifi.visible);
+        compare(item("wifiState").text, "Details unknown");
         backend.ready = false;
-        compare(item("wifiState").text, "Unknown");
+        verify(!wifi.visible);
+        compare(item("wifiState").text, "");
         compare(backend.calls.length, 0);
     }
     function test_removed_adapter_cancels_prompt_without_fallback_scan() {
@@ -300,7 +571,9 @@ TestCase {
         verify(!panel.actions.prompt);
         compare(backend.lease, "");
         panel.back();
-        verify(!item("wifiConnection").visible);
+        verify(item("wifiConnection").visible);
+        compare(findChild(item("wifiConnection"), "connectionSummaryText").text, "Studio");
+        verify(!item("wifiPower").visible);
         verify(settingsCommand().enabled);
     }
     function test_back_clears_inline_secret_without_releasing_foreign_work() {
@@ -395,8 +668,8 @@ TestCase {
         fuzzyCompare(summary.mapToItem(panel, 0, 0).x, 0, 0.1);
         fuzzyCompare(footer.mapToItem(panel, 0, 0).x, 0, 0.1);
         const choose = item("chooseNetworkAction");
-        fuzzyCompare(footer.mapToItem(panel, 0, 0).y - choose.mapToItem(panel, 0, choose.height).y, 0, 0.5);
-        compare(choose.height, 40);
+        verify(summary.mapToItem(panel, 0, 0).y > choose.mapToItem(panel, 0, choose.height).y);
+        compare(choose.height, Style.popupDetailTargetHeight);
         verify(choose.width < panel.width);
         verify(choose.flat);
         compare(item("wifiPower").width, 44);
@@ -444,7 +717,8 @@ TestCase {
         wait(20);
         const leading = heading.mapToItem(panel, heading.leftPadding, 0).x;
         compare(leading, 0);
-        compare(ssid.font.pixelSize, heading.font.pixelSize);
+        compare(ssid.font.pixelSize, Style.contentSize);
+        compare(heading.font.pixelSize, Style.groupHeadingSize);
         compare(ssid.font.weight, Font.Normal);
         compare(heading.font.weight, Font.DemiBold);
         verify(heading.font.weight > ssid.font.weight);
@@ -453,6 +727,7 @@ TestCase {
         compare(ethernetHeading.text, "Ethernet");
         compare(ethernetHeading.font.pixelSize, heading.font.pixelSize);
         compare(ethernetHeading.font.weight, heading.font.weight);
+        compare(ethernetHeading.parent.height, Style.popupTrailingActionWidth);
         compare(ethernetHeading.mapToItem(panel, ethernetHeading.leftPadding, 0).x, leading);
         compare(ssid.textFormat, TextEdit.PlainText);
         compare(ssid.background, null);
@@ -476,9 +751,11 @@ TestCase {
         verify(item("switchUnknown").visible);
         verify(!item("switchTrack").visible);
         compare(panel.connections.length, 2);
-        verify(!item("wifiConnection").visible);
-        compare(item("wifiState").text, "Unknown");
-        compare(item("networkStatus").text, "Unknown");
+        verify(item("wifiConnection").visible);
+        compare(findChild(item("wifiConnection"), "connectionSummaryText").text, "Studio");
+        compare(item("wifiState").text, "");
+        compare(item("networkStatus").text, "");
+        compare(item("networkHeaderIcon").networkState.kind, "ethernet");
         verify(settingsCommand().enabled);
         addSecondAdapter();
         compare(panel.actions.adapterPath, "/adapter/one");
@@ -496,6 +773,7 @@ TestCase {
         wait(20);
         verify(!findChild(panel, "adapterChoice"));
         verify(!item("wifiPower").enabled);
+        verify(!item("wifiPower").visible);
         compare(item("wifiPower").Accessible.description, "Unknown");
         verify(settingsCommand().enabled);
         compare(item("networkStatus").text, "Unknown");
@@ -539,16 +817,19 @@ TestCase {
         if (data.wireless)
             backend.ready = false;
         wait(20);
-        compare(item("networkStatus").text, "Unknown");
-        compare(item("wifiState").text, "Unknown");
-        verify(!wifi.visible);
-        verify(!item("wifiPrimaryBadge").visible);
-        verify(ssid.selectedText !== "Studio");
-        verify(namedItems(wifi, "propertyValue").every(value => !value.visible));
+        compare(item("networkStatus").text, data.observer ? "Unknown" : "");
+        compare(item("wifiState").text, data.observer && !data.wireless ? "Details unknown" : "");
+        compare(wifi.visible, !data.observer || !data.wireless);
+        compare(item("wifiPrimaryBadge").visible, !data.observer);
+        if (data.observer)
+            verify(namedItems(wifi, "propertyValue").every(value => !value.visible));
+        else {
+            compare(ssid.selectedText, "Studio");
+            compare(namedItems(wifi, "propertyValue").filter(value => value.visible).map(value => value.text), ["198.51.100.8/24", "82%", "5.18 GHz", "866.7 Mb/s", "780 Mb/s"]);
+        }
         if (data.observer) {
             const ethernet = item("connectionCard");
-            verify(findChild(ethernet, "connectionStatus").visible);
-            compare(findChild(ethernet, "connectionStatus").text, "Unknown");
+            verify(!ethernet.visible);
             verify(namedItems(ethernet, "propertyValue").every(value => !value.visible && value.text === "Unknown"));
             verify(!findChild(ethernet, "primaryBadge").visible);
         }
@@ -561,7 +842,7 @@ TestCase {
         verify(wifi.visible);
         compare(ssid.text, "Studio");
         verify(!findChild(wifi, "connectionStatus").visible);
-        compare(item("networkStatus").text, "2 connections");
+        compare(item("networkStatus").text, "");
         compare(item("wifiPrimaryBadge").text, "Primary");
         compare(namedItems(wifi, "propertyValue").filter(value => value.visible).map(value => value.text), ["198.51.100.8/24", "82%", "5.18 GHz", "866.7 Mb/s", "780 Mb/s"]);
         compare(backend.calls.length, 0);
@@ -648,7 +929,8 @@ TestCase {
         backend.errorCode = "PermissionDenied";
         backend.ack();
         verify(power.checked && !power.pending);
-        tryCompare(item("overviewFeedback"), "text", "Power denied");
+        tryCompare(item("overviewFeedback"), "text", "Could not turn Wi-Fi off. Try again.");
+        compare(item("overviewFeedback").color, PopupStyle.error);
         compare(backend.calls.length, 1);
     }
     function test_join_failure_stays_in_picker_and_does_not_leak_into_overview() {
@@ -683,9 +965,11 @@ TestCase {
         compare(item("overviewFeedback").text, "");
         verify(!item("overviewFeedback").visible);
         backend.ready = false;
+        backend.unavailable = true;
         backend.errorText = "Wireless controller unavailable; use external controls.";
-        tryCompare(item("overviewFeedback"), "text", backend.errorText);
-        verify(item("overviewFeedback").visible, "Controller lifecycle failure remains visible");
+        tryCompare(item("wifiState"), "text", "Wi-Fi controls unavailable");
+        verify(item("wifiState").visible, "Controller lifecycle failure remains visible");
+        verify(!item("overviewFeedback").visible);
     }
     function test_first_join_known_attribute_preserves_row_focus_and_feedback() {
         picker();

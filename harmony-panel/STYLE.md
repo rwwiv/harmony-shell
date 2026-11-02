@@ -650,8 +650,20 @@ choices during scans, and a second choice supersedes the first wait. Path-only
 row identity survives becoming saved; a request, prompt or outcome holds its row
 and position. The Wi-Fi field keeps a submitted draft read-only, selects it on
 failure, and answers only the matching passphrase request of an explicit retry.
-No credential enters a connect request. Forget and Disconnect are guarded action
-APIs; their visible controls land with the later Network presentation pass.
+No credential enters a connect request. Forget remains a guarded action API until
+the picker pass. The overview offers compact Direct Disconnect beside the SSID,
+reserving its widest label even while hidden. It settles by request and lease,
+maps failure codes below the SSID, and guards confirmed regrouping against the
+second pointer click. Initial focus never lands on Disconnect.
+
+The Network identity header reads only the link monitor, without a count.
+Wi-Fi comes first, with Heading typography and phase beside its switch, the track
+ink on the content edge. Physical-link readings follow a divider. Unknown is
+scoped by source: a restarting controller keeps monitor details; a mismatched
+SSID uses the controller's subject and Details unknown. Unavailable controls
+hide steadily across retries and leave Open Network settings. With native
+controls disabled, that handoff remains without a failure line or Disconnect
+lane. Handoff failures map the runner's start/exit kind below the header.
 
 ### Historical Network/Audio presentation record (superseded)
 

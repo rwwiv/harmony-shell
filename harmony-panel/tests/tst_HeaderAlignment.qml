@@ -153,8 +153,8 @@ TestCase {
             {
                 tag: "network",
                 component: network,
-                propertyName: "errorText",
-                labelName: "overviewFeedback",
+                propertyName: "failure",
+                labelName: "networkHandoffError",
                 command: "chooseNetworkAction"
             },
             {
@@ -172,7 +172,7 @@ TestCase {
         });
         verify(frame);
         const menu = frame.menu;
-        menu[data.propertyName] = data.tag === "bluetooth" ? "start" : "Synthetic actionable feedback";
+        menu[data.propertyName] = ["bluetooth", "network"].includes(data.tag) ? "start" : "Synthetic actionable feedback";
         verify(waitForRendering(frame));
         const label = findChild(menu, data.labelName);
         verify(label && label.visible);

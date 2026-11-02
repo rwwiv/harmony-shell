@@ -488,6 +488,7 @@ Scope {
                 snapshot: root.services.networkState.snapshot
                 anyPopupOpen: root.coordinator.visible
                 errorText: root.services.networkActions.errorText
+                failure: root.services.networkActions.failure || ""
                 popupActive: root.ownsPopup && root.coordinator.current === networkButton && sharedPopup.opened
                 onPopupRequested: root.coordinator.toggle(root, networkButton, "network", networkButton.closeRequested)
                 onActionRequested: command => {

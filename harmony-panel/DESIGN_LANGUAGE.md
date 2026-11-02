@@ -109,7 +109,7 @@ on the bar's glyphs are `native`.
 - *Counterexample:* a tray submenu's "Back · <label>" stays a row at the top of
   the app's menu, because tray menus have no header.
 
-**At group scope** `pending: C4.17a`
+**At group scope** `native`
 
 - *Rule:* when one group of a surface with several subjects has a two-state
   control of its own, its heading row takes this rule's slots, [heading][status]
@@ -307,7 +307,7 @@ on the bar's glyphs are `native`.
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
 
-### H1. A handoff closes its popup `partial: C4.17a`
+### H1. A handoff closes its popup `native`
 
 - *Rule:*
   - When a command hands off to another app or surface and the launch starts,
@@ -593,7 +593,7 @@ invent guarantees the API does not give.
 - *Counterexample:* a selector's peer options are never Blocked by its own
   pending choice.
 
-**Unknown, by source and after you navigate** `partial: C4.17a`
+**Unknown, by source and after you navigate** `native`
 
 - *Rule:* "?" or "Unknown", and nothing derived from it is claimed. A two-state
   control whose value is unknown is not optimistic: it refuses presses until
@@ -642,7 +642,7 @@ invent guarantees the API does not give.
   starts with no reply. Dictation's worker follows an optional group's presence
   instead, because its empty reading cannot say which fields exist.
 
-**Unavailable** `partial: C4.17a`
+**Unavailable** `native`
 
 - *Rule:* said once, with dependent controls hidden. When the source names what
   is missing (zero adapters), say it once as a Quiet line where the missing
@@ -660,7 +660,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Audio's header says "Unavailable", because a PipeWire that
   is not ready names nothing that is missing.
 
-**An unavailable control** `partial: C4.17a`
+**An unavailable control** `native`
 
 - *Rule:* when a control's own source is current but a condition outside
   Harmony refuses its setting, the control stays in place in its unavailable
@@ -2034,7 +2034,7 @@ Closed popups ignore late runner results. Native focus and window matching remai
 owner verification V36. Join is `pending: C4.16d`;
 the keyboard twin is `native`: `calendar toggle` and `harmony-menu calendar`.
 
-**Network's overview** `pending: C4.17a`. Details first: Wi-Fi first, with its
+**Network's overview** `native`. Details first: Wi-Fi first, with its
 switch on the heading at group scope, then Ethernet below a divider, so docking
 moves nothing above it. Ethernet is read-only: one group per connected wired
 link, with IPv4 and Link speed. The current network's row is [SSID] …

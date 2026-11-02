@@ -18,6 +18,7 @@ Control {
         })
     property string iconProfile: "ripple"
     property string errorText: ""
+    property string failure: ""
     property var controller: null
     property Item popupHost: Overlay.overlay
     property int navigationFocusReason: Qt.OtherFocusReason
@@ -32,10 +33,59 @@ Control {
     readonly property var connections: networkState.connections || []
     readonly property bool observationsCurrent: networkState.available !== false
     readonly property bool wirelessCurrent: !!controller && controller.ready
-    readonly property string controllerHealthError: controller && !wirelessCurrent && typeof controller.errorText === "string" && controller.errorText.indexOf("Wireless controller ") === 0 ? controller.errorText : ""
-    readonly property var wifiConnection: observationsCurrent && wirelessCurrent && networkActions.adapter && networkActions.adapter.powered && networkActions.adapter.connected !== false ? connections.find(c => c.kind === "wifi" && c.interface === networkActions.adapter.name) || null : null
-    readonly property int connectionCount: connections.filter(c => c.kind === "ethernet").length + (wifiConnection ? 1 : 0)
-    readonly property string connectionKey: JSON.stringify(connections.filter(c => c.kind === "ethernet").map(c => JSON.stringify([c.kind, c.interface])).sort())
+    readonly property bool controlsUnavailable: !!controller && controller.unavailable === true
+    readonly property bool noAdapter: wirelessCurrent && !networkActions.adapter
+    readonly property bool powerBlocked: wirelessCurrent && !!networkActions.adapter && ["soft", "hard", "both"].includes(networkActions.adapter.blocked)
+    readonly property bool confirmedOff: wirelessCurrent && !!networkActions.adapter && networkActions.adapter.powered === false
+    readonly property bool powerOffPending: networkActions.pending && networkActions.shownPower === false
+    readonly property var monitorWifi: observationsCurrent ? connections.find(c => c.kind === "wifi" && (!networkActions.adapter || c.interface === networkActions.adapter.name)) || null : null
+    readonly property var stationEntry: wirelessCurrent && networkActions.adapter ? networkActions.entries.find(e => e.path === networkActions.adapter.network) || null : null
+    readonly property bool stationConnected: wirelessCurrent && !!networkActions.adapter && (networkActions.adapter.connected === true || networkActions.adapter.state === "roaming")
+    readonly property bool stationJoining: wirelessCurrent && !!networkActions.adapter && networkActions.adapter.state === "connecting"
+    readonly property var wifiConnection: {
+        if (noAdapter || confirmedOff || powerBlocked || !observationsCurrent)
+            return null;
+        if (disconnectPending)
+            return disconnectRequest.connection;
+        if (!monitorWifi)
+            return null;
+        return !wirelessCurrent || stationConnected && stationEntry && stationEntry.name === monitorWifi.ssid ? monitorWifi : null;
+    }
+    readonly property string wifiSsid: {
+        if (noAdapter || confirmedOff || powerBlocked)
+            return "";
+        if (disconnectPending && wirelessCurrent)
+            return disconnectRequest.ssid;
+        if (wirelessCurrent)
+            return (stationConnected || stationJoining) && stationEntry ? stationEntry.name : "";
+        return monitorWifi ? monitorWifi.ssid : "";
+    }
+    readonly property string wifiPhase: {
+        if (networkActions.pending)
+            return networkActions.shownPower ? qsTr("Turning on…") : qsTr("Turning off…");
+        if (stationJoining)
+            return qsTr("Joining…");
+        if (powerBlocked)
+            return qsTr("Blocked");
+        if (wirelessCurrent && !noAdapter && !confirmedOff && !stationConnected)
+            return qsTr("Disconnected");
+        if (wifiConnection)
+            return badge(wifiConnection);
+        return !controller && observationsCurrent && !monitorWifi ? qsTr("Disconnected") : "";
+    }
+    readonly property string overviewCommand: noAdapter || powerBlocked && networkActions.adapter.blocked !== "soft" ? "" : powerBlocked ? qsTr("Unblock in Network settings") : !controller || controlsUnavailable ? qsTr("Open Network settings") : confirmedOff ? "" : qsTr("Choose network")
+    readonly property string connectionKey: JSON.stringify(connections.filter(c => c.kind === "ethernet" || c.kind === "other").map(c => JSON.stringify([c.kind, c.interface])).sort())
+    property var disconnectRequest: null
+    property string disconnectError: ""
+    property string disconnectErrorSsid: ""
+    property string powerFailure: ""
+    property bool powerAttemptValue: false
+    property bool powerRadioUnavailable: false
+    property string announcement: ""
+    readonly property bool disconnectPending: !!disconnectRequest && !!controller && networkActions.ownsLease && controller.requestId === disconnectRequest.id && (controller.busy || controller.pending)
+    property bool disconnectFocused: false
+    property double regroupGuardUntil: 0
+    readonly property var platformHints: Qt.styleHints
     readonly property string nearbyKey: JSON.stringify(networkActions.displayedEntries.filter(e => e.available !== false).map(e => JSON.stringify(e.path)).sort())
     readonly property bool connecting: !!(networkActions.ownsLease && controller && controller.busy && networkActions.operation === "connect" && !networkActions.prompt)
     signal actionRequested
@@ -89,12 +139,20 @@ Control {
         if (root && root.Window.window)
             root.revealItem(root.Window.window.activeFocusItem);
     })
-    function reset() {
+    function reset(keyboard) {
         closeDropdown();
         advancedDispatched = false;
         lastEntryKey = "";
         password.text = "";
         networkActions.open();
+        disconnectRequest = null;
+        disconnectError = "";
+        powerFailure = "";
+        powerRadioUnavailable = false;
+        regroupGuardUntil = 0;
+        navigationFocusReason = keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason;
+        root.forceActiveFocus(Qt.OtherFocusReason);
+        Qt.callLater(focusSafe);
         viewChanged();
     }
     function chooseNetwork() {
@@ -114,6 +172,10 @@ Control {
     function closed() {
         closeDropdown();
         networkActions.close();
+        disconnectRequest = null;
+        disconnectError = "";
+        powerFailure = "";
+        powerRadioUnavailable = false;
         if (password)
             password.text = "";
     }
@@ -176,9 +238,69 @@ Control {
             }
         }
         if (!target)
-            target = picking ? (refresh.enabled ? refresh : backCommand) : chooseCommand;
+            target = picking ? (refresh.enabled ? refresh : backCommand) : chooseCommand.visible ? chooseCommand : wifiPower.visible && wifiPower.enabled && confirmedOff ? wifiPower : overflowMenu;
+        if (!target)
+            return;
         target.forceActiveFocus(navigationFocusReason);
     }
+    function disconnectNetwork() {
+        if (!controller || Date.now() < regroupGuardUntil || powerOffPending)
+            return;
+        const previous = controller.requestId;
+        const ssid = wifiSsid;
+        const connection = wifiConnection;
+        networkActions.disconnect();
+        if (controller.requestId === previous + 1) {
+            disconnectError = "";
+            disconnectRequest = {
+                id: controller.requestId,
+                owner: networkActions.owner,
+                ssid: ssid,
+                connection: connection,
+                pressedAt: navigationFocusReason === Qt.OtherFocusReason ? Date.now() : 0
+            };
+        }
+    }
+    function settleDisconnect() {
+        const request = disconnectRequest;
+        if (!request || !controller || controller.busy || controller.pending)
+            return;
+        if (!networkActions.ownsLease || request.owner !== networkActions.owner || request.id !== controller.requestId) {
+            disconnectRequest = null;
+            return;
+        }
+        const code = !wirelessCurrent ? "Failed" : controller.errorCode || "";
+        if ((code || controller.errorText) && code !== "Cancelled" && code !== "Superseded") {
+            disconnectError = code === "PermissionDenied" ? qsTr("Not allowed by the wireless service.") : ["Timeout", "Deadline", "Unconfirmed"].includes(code) ? qsTr("Not confirmed. It may still disconnect.") : code === "ServiceRestarted" ? qsTr("Wi-Fi service restarted. Try again.") : qsTr("Could not disconnect.");
+            disconnectErrorSsid = request.ssid;
+        } else if (!code && !stationConnected) {
+            regroupGuardUntil = request.pressedAt ? request.pressedAt + platformHints.mouseDoubleClickInterval : 0;
+            announcement = qsTr("Disconnected from %1").arg(request.ssid);
+            root.Accessible.announce(announcement);
+            if (disconnectFocused)
+                chooseCommand.forceActiveFocus(navigationFocusReason);
+        }
+        disconnectRequest = null;
+        disconnectFocused = false;
+    }
+    Connections {
+        target: root.controller
+        function onBusyChanged() {
+            root.settleDisconnect();
+        }
+        function onPendingChanged() {
+            root.settleDisconnect();
+        }
+        function onPowerIntentChanged() {
+            if (typeof root.controller.powerIntent === "boolean")
+                root.powerAttemptValue = root.controller.powerIntent;
+        }
+        function onRequestIdChanged() {
+            root.disconnectError = "";
+        }
+    }
+    onDisconnectPendingChanged: if (!disconnectPending && disconnectRequest)
+        Qt.callLater(settleDisconnect)
     function revealItem(item) {
         if (!item)
             return;
@@ -201,7 +323,7 @@ Control {
             viewport.contentY = Math.min(viewport.contentHeight - viewport.height, bottom - viewport.height + 8);
     }
     function badge(connection) {
-        if (!observationsCurrent || (connection.kind === "wifi" && !wifiConnection))
+        if (!observationsCurrent || connections.length < 2 || (connection.kind === "wifi" && !wifiConnection))
             return "";
         const families = connection.primaryFamilies || [];
         const divided = connections.some(c => (c.primaryFamilies || []).length && c.interface !== connection.interface);
@@ -268,6 +390,15 @@ Control {
         onCredentialRejected: {
             password.selectAll();
             password.forceActiveFocus(root.navigationFocusReason);
+        }
+        onPendingChanged: if (pending) {
+            root.powerFailure = "";
+            root.powerRadioUnavailable = false;
+            root.powerAttemptValue = root.controller.powerIntent === true;
+        }
+        onPowerErrorChanged: if (powerError) {
+            root.powerRadioUnavailable = root.powerAttemptValue && root.controller && root.controller.errorCode === "NotAvailable";
+            root.powerFailure = root.powerRadioUnavailable ? qsTr("Could not turn Wi-Fi on: radio unavailable.") : root.powerAttemptValue ? qsTr("Could not turn Wi-Fi on. Try again.") : qsTr("Could not turn Wi-Fi off. Try again.");
         }
     }
     component Copy: Label {
@@ -336,7 +467,7 @@ Control {
         }
     }
     contentItem: ColumnLayout {
-        spacing: Style.popupTaskSpacing
+        spacing: root.picking ? Style.popupTaskSpacing : Style.spaceGroup
         CompactPopupTitle {
             id: header
             Layout.fillWidth: true
@@ -346,6 +477,7 @@ Control {
                     id: overflow
                     objectName: "networkOverflow"
                     description: qsTr("Network settings")
+                    KeyNavigation.tab: !root.picking ? wifiPower.visible ? wifiPower : chooseCommand.visible ? chooseCommand : null : null
                     popupHost: root.popupHost
                     animationsEnabled: root.animationsEnabled
                     cornerScale: root.cornerScale
@@ -353,60 +485,50 @@ Control {
                         {
                             text: qsTr("Network settings"),
                             objectName: "advancedAction",
-                            description: qsTr("Open Impala for advanced Wi-Fi management"),
+                            description: qsTr("Saved and hidden networks, in Impala. Lifts a software block first."),
                             action: () => root.advanced()
                         }
                     ]
                 }
             }
             subtitleLabel.objectName: "networkStatus"
-            subtitle: !root.observationsCurrent || !root.wirelessCurrent ? qsTr("Unknown") : root.connectionCount === 1 ? qsTr("1 connection") : root.connectionCount ? qsTr("%1 connections").arg(root.connectionCount) : qsTr("No active connections")
+            subtitle: !root.observationsCurrent ? qsTr("Unknown") : ""
             iconComponent: Component {
                 NetworkIcon {
-                    networkState: root.observationsCurrent && root.wirelessCurrent && root.networkState.primaryInterface ? root.networkState : ({
-                            available: false,
+                    objectName: "networkHeaderIcon"
+                    networkState: root.observationsCurrent && root.networkState.primaryInterface ? root.networkState : ({
+                            available: root.observationsCurrent,
                             connected: false,
-                            kind: "other"
+                            kind: "wifi"
                         })
                     iconProfile: root.iconProfile
                 }
             }
         }
-        ColumnLayout {
-            objectName: "connectionSummaries"
+        Copy {
+            objectName: "networkHandoffError"
             Layout.fillWidth: true
-            visible: !root.picking && connectionModel.count > 0
-            spacing: Style.popupTaskSpacing
-            Repeater {
-                model: connectionModel
-                NetworkConnection {
-                    required property string identityKey
-                    readonly property var identity: JSON.parse(identityKey)
-                    objectName: "connectionCard"
-                    Layout.fillWidth: true
-                    connection: root.connections.find(c => c.kind === identity[0] && c.interface === identity[1]) || ({})
-                    primaryLabel: root.badge(connection)
-                    current: root.networkState.available !== false
-                    animationsEnabled: root.animationsEnabled
-                }
-            }
+            text: root.failure === "start" ? qsTr("Could not open Network settings.") : root.failure === "exit" ? qsTr("Network settings exited with an error.") : ""
+            color: PopupStyle.error
+            visible: text.length > 0
         }
         ColumnLayout {
             Layout.fillWidth: true
             visible: !root.picking
-            spacing: Style.popupSectionSpacing
+            spacing: Style.spaceRelated
             RowLayout {
                 Layout.fillWidth: true
+                Layout.rightMargin: -wifiPower.inkInsetEnd
                 Label {
                     objectName: "wifiHeading"
-                    text: qsTr("Wi-Fi")
+                    text: networkActions.adapters.length > 1 && networkActions.adapter ? qsTr("Wi-Fi · %1").arg(networkActions.adapter.name) : qsTr("Wi-Fi")
                     color: PopupStyle.foreground
-                    font.pixelSize: Style.primarySize
+                    font.pixelSize: Style.groupHeadingSize
                     font.weight: Font.DemiBold
                 }
                 Label {
                     objectName: "wifiPrimaryBadge"
-                    text: root.wifiConnection ? root.badge(root.wifiConnection) : ""
+                    text: root.wifiPhase
                     visible: text.length > 0
                     color: PopupStyle.secondary
                     font.pixelSize: Style.secondarySize
@@ -414,36 +536,54 @@ Control {
                 Item {
                     Layout.fillWidth: true
                 }
-                NetworkPower {
-                    objectName: "wifiPower"
-                    interfaceName: networkActions.adapter ? networkActions.adapter.name : ""
-                    powered: networkActions.shownPower
-                    pending: networkActions.pending
-                    enabled: networkActions.ready
-                    animationsEnabled: root.animationsEnabled
-                    onClicked: networkActions.power(networkActions.adapterPath)
+                Item {
+                    implicitWidth: wifiPower.width
+                    implicitHeight: Style.popupTrailingActionWidth
+                    visible: !!root.controller && !root.controlsUnavailable && !root.noAdapter
+                    NetworkPower {
+                        id: wifiPower
+                        y: (parent.height - height) / 2
+                        objectName: "wifiPower"
+                        interfaceName: networkActions.adapter ? networkActions.adapter.name : ""
+                        powered: networkActions.shownPower
+                        pending: networkActions.pending
+                        enabled: networkActions.ready && !root.powerBlocked
+                        Accessible.description: root.powerBlocked ? networkActions.adapter.blocked === "soft" ? qsTr("Blocked. Unblock in Network settings.") : qsTr("Blocked. Use the Wi-Fi hardware switch or key.") : !known ? qsTr("Unknown") : checked ? qsTr("On") : qsTr("Off")
+                        KeyNavigation.tab: root.stationConnected ? root.disconnectPill : chooseCommand.visible ? chooseCommand : root.overflowMenu
+                        animationsEnabled: root.animationsEnabled
+                        onClicked: {
+                            root.navigationFocusReason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
+                            networkActions.power(networkActions.adapterPath);
+                        }
+                    }
                 }
             }
+            Copy {
+                objectName: "overviewFeedback"
+                text: root.powerFailure
+                color: PopupStyle.error
+                Layout.topMargin: -Style.spaceAttached
+                visible: text.length > 0
+            }
             NetworkConnection {
+                id: wifiDetails
                 objectName: "wifiConnection"
                 Layout.fillWidth: true
-                visible: !!root.wifiConnection
+                visible: root.wifiSsid.length > 0
                 showHeading: false
                 connection: root.wifiConnection || ({
-                        kind: "wifi"
+                        kind: "wifi",
+                        ssid: root.wifiSsid
                     })
-                current: root.networkState.available !== false && !!root.controller && root.controller.ready
+                current: !!root.wifiConnection
+                summaryAction: root.controller ? disconnectLane : null
+                summaryError: root.disconnectErrorSsid === root.wifiSsid ? root.disconnectError : ""
                 animationsEnabled: root.animationsEnabled
             }
             Copy {
                 objectName: "wifiState"
-                visible: !root.wifiConnection
-                text: !root.observationsCurrent || !root.wirelessCurrent ? qsTr("Unknown") : !networkActions.adapter ? qsTr("No Wi-Fi adapter available") : !networkActions.adapter.powered ? qsTr("%1 · Off").arg(networkActions.adapter.name) : networkActions.adapter.connected === false ? qsTr("%1 · Disconnected").arg(networkActions.adapter.name) : networkActions.adapter.connected === true ? qsTr("%1 · Connected, details unavailable").arg(networkActions.adapter.name) : qsTr("Unknown")
-            }
-            Copy {
-                objectName: "overviewFeedback"
-                text: networkActions.powerError || root.controllerHealthError || root.errorText
                 visible: text.length > 0
+                text: root.noAdapter ? qsTr("No Wi-Fi adapter") : root.powerBlocked && networkActions.adapter.blocked !== "soft" ? qsTr("Use the Wi-Fi hardware switch or key.") : root.controlsUnavailable ? qsTr("Wi-Fi controls unavailable") : root.wifiSsid && !root.wifiConnection && !root.stationJoining ? qsTr("Details unknown") : ""
             }
             Action {
                 id: chooseCommand
@@ -452,8 +592,46 @@ Control {
                 Layout.maximumWidth: parent.width
                 implicitWidth: label.implicitWidth + leftPadding + rightPadding
                 flat: true
-                text: qsTr("Choose network")
-                onClicked: root.chooseNetwork()
+                visible: root.overviewCommand.length > 0 || root.powerRadioUnavailable
+                enabled: !root.powerOffPending
+                Accessible.description: root.powerOffPending ? root.wifiPhase : ""
+                text: root.powerRadioUnavailable ? qsTr("Open Network settings") : root.overviewCommand
+                minimumTargetHeight: Style.popupDetailTargetHeight
+                KeyNavigation.tab: root.overflowMenu
+                onClicked: {
+                    if (Date.now() < root.regroupGuardUntil)
+                        return;
+                    if (text === qsTr("Choose network"))
+                        root.chooseNetwork();
+                    else
+                        root.advanced();
+                }
+            }
+        }
+        ColumnLayout {
+            objectName: "connectionSummaries"
+            Layout.fillWidth: true
+            visible: !root.picking && root.observationsCurrent && connectionModel.count > 0
+            spacing: Style.spaceDivided
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: PopupStyle.popupEdge
+            }
+            Repeater {
+                model: connectionModel
+                NetworkConnection {
+                    required property string identityKey
+                    readonly property var identity: JSON.parse(identityKey)
+                    objectName: "connectionCard"
+                    Layout.fillWidth: true
+                    connection: Object.assign({}, root.connections.find(c => c.kind === identity[0] && c.interface === identity[1]) || {}, {
+                        multiple: root.connections.filter(c => c.kind === "ethernet").length > 1
+                    })
+                    primaryLabel: root.badge(connection)
+                    current: root.observationsCurrent
+                    animationsEnabled: root.animationsEnabled
+                }
             }
         }
         ColumnLayout {
@@ -500,12 +678,13 @@ Control {
             Copy {
                 objectName: "networkFeedback"
                 visible: text.length > 0 && !networkActions.displayedEntries.some(e => e.available !== false && JSON.stringify(e.path) === root.lastEntryKey)
-                text: networkActions.localError || (root.controller ? root.controller.errorText : "") || root.errorText
+                text: networkActions.localError || (root.controller ? root.controller.errorText : "") || (root.failure ? "" : root.errorText)
             }
         }
         ColumnLayout {
             objectName: "networkFooter"
             Layout.fillWidth: true
+            visible: root.picking
             Layout.topMargin: root.picking ? -Style.popupSectionSpacing : -Style.popupTaskSpacing
             spacing: 0
             Action {
@@ -518,6 +697,39 @@ Control {
                     root.lastEntryKey = "";
                     networkActions.scan();
                 }
+            }
+        }
+    }
+    property Item disconnectPill: null
+    Component {
+        id: disconnectLane
+        Item {
+            implicitWidth: pill.implicitWidth
+            implicitHeight: Style.popupTrailingActionWidth
+            Action {
+                id: pill
+                objectName: "disconnectAction"
+                width: parent.width
+                height: parent.height
+                visible: root.stationConnected || root.disconnectPending
+                enabled: !root.powerOffPending
+                minimumTargetHeight: Style.popupTrailingActionWidth
+                paintVerticalInset: 2
+                paintRadius: 14
+                topPadding: 2
+                bottomPadding: 2
+                font.pixelSize: Style.quietSize
+                text: qsTr("Disconnect")
+                pendingText: qsTr("Disconnecting…")
+                pending: root.disconnectPending
+                Accessible.name: qsTr("Disconnect %1").arg(root.wifiSsid)
+                Accessible.description: root.powerOffPending ? root.wifiPhase : pending ? label.text === pendingText ? pendingText : qsTr("Pending") : ""
+                KeyNavigation.tab: chooseCommand
+                onActiveFocusChanged: if (activeFocus || visible)
+                    root.disconnectFocused = activeFocus
+                onClicked: root.disconnectNetwork()
+                Component.onCompleted: root.disconnectPill = pill
+                Component.onDestruction: root.disconnectPill = null
             }
         }
     }

@@ -369,8 +369,7 @@ Item {
                 if (text.font.pixelSize !== 13 && text.font.pixelSize !== 15 && text.font.pixelSize !== 16 && text.parent.fontFamily !== undefined)
                     continue;
 
-                const networkSelector = menu instanceof Panel.NetworkMenu ? findChild(menu, "adapterChoice") : null;
-                verify((networkSelector && text === networkSelector.indicator) || [13, 14, 15, 16, 18].includes(text.font.pixelSize), text.text);
+                verify([13, 14, 15, 16, 18].includes(text.font.pixelSize), text.text);
                 verify(text.width > 0, text.text);
                 verify(text.contentHeight <= text.height + 1, "vertical clipping: " + text.text);
                 let iconButton = text.parent;
@@ -564,10 +563,13 @@ Item {
                             {
                                 path: "/adapter",
                                 name: "wlp0s20f3",
-                                powered: true
+                                powered: true,
+                                connected: true,
+                                state: "connected",
+                                network: "/network/long"
                             }
                         ],
-                        entries: []
+                        entries: [{ path: "/network/long", adapter: "/adapter", name: ssid, connected: true }]
                     },
                     ready: true,
                     busy: false,

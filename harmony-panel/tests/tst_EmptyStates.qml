@@ -80,28 +80,33 @@ TestCase {
         }
     }
 
-    function test_network_feedback_and_empty_state_share_text_edges() {
+    function test_network_feedback_and_empty_state_share_text_edges_data() {
+        return [{tag: "overview", picking: false}, {tag: "picker", picking: true}];
+    }
+    function test_network_feedback_and_empty_state_share_text_edges(data) {
         const menu = createTemporaryObject(networkComponent, tests, {
-            errorText: "Could not open <settings>. Check the launcher and try again."
+            failure: "exit",
+            width: 180
         });
         verify(menu);
-        for (const picking of [false, true]) {
-            menu.actions.page = picking ? "nearby" : "overview";
-            const feedback = findChild(menu, picking ? "networkFeedback" : "overviewFeedback");
-            tryVerify(() => feedback.visible && feedback.height > feedback.font.pixelSize);
-            tryCompare(feedback, "width", menu.width);
-            tryVerify(() => feedback.lineCount > 1);
-            compare(feedback.mapToItem(menu, 0, 0).x, 0);
-            compare(feedback.mapToItem(menu, feedback.width, 0).x, menu.width);
-            verify(feedback.height >= feedback.contentHeight);
-            compare(feedback.textFormat, Text.PlainText);
-        }
+        menu.actions.page = data.picking ? "nearby" : "overview";
+        const feedback = findChild(menu, "networkHandoffError");
+        tryVerify(() => feedback.visible && feedback.height > feedback.font.pixelSize);
+        tryCompare(feedback, "width", menu.width);
+        tryVerify(() => feedback.lineCount > 1 && feedback.height >= feedback.contentHeight);
+        compare(feedback.mapToItem(menu, 0, 0).x, 0);
+        compare(feedback.mapToItem(menu, feedback.width, 0).x, menu.width);
+        compare(feedback.textFormat, Text.PlainText);
+        compare(feedback.color, PopupStyle.error);
         const empty = findChild(menu, "nearbyEmptyState");
-        verify(empty.visible);
-        compare(empty.mapToItem(menu, 0, 0).x, 0);
-        compare(empty.mapToItem(menu, empty.width, 0).x, menu.width);
-        menu.errorText = "";
-        tryCompare(findChild(menu, "networkFeedback"), "visible", false);
+        compare(empty.visible, data.picking);
+        if (data.picking) {
+            tryCompare(empty, "width", menu.width);
+            compare(empty.mapToItem(menu, 0, 0).x, 0);
+            compare(empty.mapToItem(menu, empty.width, 0).x, menu.width);
+        }
+        menu.failure = "";
+        tryCompare(findChild(menu, "networkHandoffError"), "visible", false);
     }
 
     function test_empty_applications_have_breathing_room_data() {

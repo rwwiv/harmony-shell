@@ -34,6 +34,7 @@ Item {
             const menu = sample.panel;
             menu.networkState = Network.view(null);
             menu.reset();
+            menu.controller = null;
             compare(menu.connections.length, 0);
             for (const kind of ["wifi", "ethernet"]) {
                 const ssid = "<b>Office Wi-Fi</b>";
@@ -103,6 +104,26 @@ Item {
             });
             compare(view.summary, "Disconnected");
             compare(Network.glyph(view), "󰢿");
+        }
+        function test_default_empty_handoff_failure_forwards_without_bar_changes() {
+            const button = createTemporaryObject(buttonComponent, fixture);
+            const menu = createTemporaryObject(button.menuComponent, fixture);
+            compare(button.failure, "");
+            compare(menu.failure, "");
+            const width = button.width;
+            const height = button.height;
+            const hint = button.hint;
+            const name = button.accessibleName;
+            const description = button.Accessible.description;
+            for (const failure of ["start", "exit", ""]) {
+                button.failure = failure;
+                compare(menu.failure, failure);
+                compare(button.width, width);
+                compare(button.height, height);
+                compare(button.hint, hint);
+                compare(button.accessibleName, name);
+                compare(button.Accessible.description, description);
+            }
         }
 
         function test_wifi_details_and_unknown_signal() {

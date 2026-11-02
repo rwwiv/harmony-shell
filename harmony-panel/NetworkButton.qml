@@ -7,6 +7,7 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
+    property string failure: ""
     readonly property var view: Network.view(snapshot)
     hint: hintMetrics.elidedText
     accessibleName: "Network, " + (view.available ? view.title + ", " + view.status : "status unavailable")
@@ -32,6 +33,7 @@ ModuleButton {
         networkState: root.view
         iconProfile: root.iconProfile
         errorText: root.errorText
+        failure: root.failure
         onActionRequested: root.actionRequested(["launch-wifi"])
     }
 }

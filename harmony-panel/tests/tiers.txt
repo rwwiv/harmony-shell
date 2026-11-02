@@ -476,6 +476,7 @@ harmony-panel/tests/tst_NetworkPanel.qml    # 2 of 44 tests slow, 0.5 s of 3.5 s
     NetworkPanel::test_backend_validation_rejection_keeps_draft_editable    # 214 ms
     NetworkPanel::test_failed_observations_clear_details_and_recover_without_dispatch    # 266 ms
     NetworkPanel::test_task_and_prompt_motion_keeps_immediate_cancellation    # 254 ms
+    NetworkPanel::test_disconnect_pending_verb_and_confirmation_guard    # 285 ms
 harmony-panel/tests/tst_NetworkPresentation.qml    # 1.6 s, 3 tests
 harmony-panel/tests/tst_Osd.qml    # 1.5 s, 28 tests
 harmony-panel/tests/tst_OsdPresentation.qml    # 0.6 s, 11 tests

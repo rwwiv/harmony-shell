@@ -167,7 +167,8 @@ Secondary actions, confirmation, and credentials expand inside the affected row,
 sharing its text edge. Avoid
 entry-specific pages or a prompt detached above its list. Saved and discovery
 views use one Back/title row; overview controls stay in the overview. Radio
-power belongs in the overview header and reflects confirmed state.
+power belongs in Bluetooth's overview header and Network's Wi-Fi group heading.
+Its switch reflects the latest requested intent until readback settles it.
 
 Leave comfortable room between labels, actions, and card edges. Preserve text
 size, elide long names with accessible full names, and let additional content

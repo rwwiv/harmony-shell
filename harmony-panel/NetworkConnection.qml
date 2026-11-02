@@ -12,6 +12,8 @@ Control {
     property bool animationsEnabled: true
     property bool showHeading: true
     property bool current: true
+    property Component summaryAction: null
+    property string summaryError: ""
     readonly property var reading: current ? connection : ({})
     readonly property bool wifi: connection.kind === "wifi"
     readonly property string addresses: !current ? qsTr("Unknown") : connection.ipv4 && connection.ipv4.length ? connection.ipv4.join(", ") : qsTr("No IPv4")
@@ -28,16 +30,17 @@ Control {
         horizontalPadding: 0
     }
     contentItem: ColumnLayout {
-        spacing: Style.popupSectionSpacing
+        spacing: Style.spaceRelated
         RowLayout {
             visible: root.showHeading
             Layout.fillWidth: true
-            spacing: 8
+            Layout.minimumHeight: Style.popupTrailingActionWidth
+            spacing: Style.spaceRelated
             Label {
                 objectName: "connectionHeading"
-                text: root.wifi ? qsTr("Wi-Fi") : qsTr("Ethernet")
+                text: root.wifi ? qsTr("Wi-Fi") : root.connection.kind === "ethernet" ? qsTr("Ethernet") + (root.connection.multiple ? " · " + root.connection.interface : "") : root.connection.interface || ""
                 color: PopupStyle.foreground
-                font.pixelSize: Style.primarySize
+                font.pixelSize: Style.groupHeadingSize
                 font.weight: Font.DemiBold
             }
             Label {
@@ -51,19 +54,37 @@ Control {
                 Layout.fillWidth: true
             }
         }
-        ColumnLayout {
+        RowLayout {
             visible: root.wifi
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Style.spaceRelated
             SelectableLabel {
                 objectName: "connectionSummaryText"
                 Layout.fillWidth: true
-                text: !root.current ? qsTr("Unknown") : root.connection.ssid || qsTr("Unknown SSID")
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: root.summaryAction ? Math.max(0, (Style.popupTrailingActionWidth - contentHeight / Math.max(1, lineCount)) / 2) : 0
+                text: root.connection.ssid || qsTr("Unknown SSID")
                 font.pixelSize: Style.primarySize
                 font.weight: Font.Normal
                 activeFocusOnTab: false
                 persistentSelection: true
             }
+            Loader {
+                Layout.alignment: Qt.AlignTop
+                visible: root.summaryAction !== null
+                sourceComponent: root.summaryAction
+            }
+        }
+        Label {
+            objectName: "disconnectFeedback"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: root.summaryError
+            Layout.topMargin: -Style.spaceAttached
+            color: PopupStyle.error
+            font.pixelSize: Style.quietSize
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
         }
         Label {
             objectName: "connectionStatus"
@@ -81,7 +102,7 @@ Control {
                 value: root.addresses
             }
             Detail {
-                visible: !root.wifi
+                visible: !root.wifi && root.connection.kind === "ethernet"
                 label: qsTr("Link speed")
                 value: root.speed(root.reading.linkSpeedMbps)
             }

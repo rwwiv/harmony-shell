@@ -11,6 +11,7 @@ Item {
     QtObject {
         id: backend
         property bool ready: true
+        property bool unavailable: false
         property bool busy: false
         property bool pending: false
         property bool discovering: false

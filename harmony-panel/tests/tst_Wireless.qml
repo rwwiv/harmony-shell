@@ -1257,6 +1257,13 @@ TestCase {
         compare(button.background.radius, 0);
     }
     function test_network_corner_rollback_and_selectable_summary() {
+        controller.snapshot = Object.assign({}, controller.snapshot, {
+            adapters: controller.snapshot.adapters.map(item => Object.assign({}, item, {
+                    connected: true,
+                    state: "connected",
+                    network: "/network"
+                }))
+        });
         const frame = createTemporaryObject(menuFrame, testCase);
         frame.menu.animationsEnabled = false;
         frame.menu.networkState = {

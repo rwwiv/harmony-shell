@@ -1666,16 +1666,20 @@ data, not NetworkManager. It subscribes to changes and samples counters every
 are ranked by metric within each address family. The header prefers IPv4, then
 IPv6, breaking equal-cost ties by interface name;
 tunnels, bridges, and veth interfaces are excluded. “Connected” means local link
-connectivity, not verified Internet access. The default Network overview shows
-plain, selectable Ethernet IPv4/negotiated speed and one Wi-Fi adapter's
-regular-weight SSID beneath semibold section headings, without a redundant Connected line, IPv4, signal, frequency, and separate
+connectivity, not verified Internet access. The Network overview puts Wi-Fi first,
+then a divider and read-only physical links, so docking moves no Wi-Fi control.
+Heading-style labels introduce one Wi-Fi adapter's selectable regular-weight
+SSID with a compact Direct Disconnect, IPv4, signal, frequency, and separate
 Tx/Rx link rates. These are link rates, not throughput. Unknown values remain
 unknown; No IPv4 does not
 mean offline. Primary marks the physical
 default route, with Primary IPv4/IPv6 when families diverge. Header artwork follows
-the authoritative primary interface; no route uses a generic unknown indicator.
-Failed relevant reads show Unknown, suppressing stale SSID and affected metrics
-instead of showing them as current or Last observed. Unknown is distinct from Off
+the link monitor's primary interface, with no connection count. A current monitor
+with no route draws the disconnected ripple; only an unavailable monitor makes
+the header Unknown. Ethernet groups show IPv4 and negotiated speed; other physical
+links use their interface as heading and show IPv4 only. Primary appears only
+with at least two links. Failed relevant reads suppress affected metrics, never
+another source's current observations. Unknown is distinct from Off
 or Disconnected. Successful readback restores details without triggering discovery.
 Confirmed off/disconnected
 Wi-Fi state hides old details, and another adapter's connection is never substituted.
@@ -1689,17 +1693,18 @@ Each backend has one root-owned `WirelessController.qml` and persistent
 `NetworkPower.qml` and `NetworkAction.qml`;
 Bluetooth retains `WirelessControls.qml`.
 The installed Python/Gio bindings are used, without NetworkManager or a new
-dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to restore
-the external-picker menus and previous Bluetooth power helper. Disabled native
+dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to keep
+monitor readings with Open Network settings and no Wi-Fi controls or failure line,
+and restore the previous Bluetooth power helper. Disabled native
 controllers do not launch processes.
 The shared controller's `unavailable` flag becomes true when a helper exits
 without a ready reading in that start, holds across the unchanged five-second
 retries, and clears only on a ready reading. An exit after a ready reading is
-Unknown instead; the first failed restart then becomes unavailable. The later
-Network presentation pass still has to consume this flag. Bluetooth shows
+Unknown instead; the first failed restart then becomes unavailable. Bluetooth shows
 observer readings, Bluetooth controls unavailable and Open Bluetooth settings
-steadily across retries; its switch and controller rows hide. The underlying
-shared controller failure sentence remains unchanged until Network's pass.
+steadily across retries; its switch and controller-only controls hide.
+Network keeps the monitor's SSID and details with Wi-Fi controls unavailable
+and Open Network settings. The controller's diagnostic text is not popup copy.
 
 Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
 discovery, pairing, Trust/Remove trust, and confirmed Forget actions. PIN entry,
@@ -1722,26 +1727,43 @@ The percentage is accessible description text only; no battery source leaves
 Connected without a glyph. Observer-only reading rows use the same form, while
 the bar's Bluetooth hint retains its percentage text.
 
-Network opens connection details and targeted Wi-Fi power. **Choose network**, a
-local quiet command with a 40px minimum target,
+Network opens connection details and targeted Wi-Fi power at group scope.
+**Choose network**, a local Quiet command with a 32px minimum target,
 replaces the overview with a focused picker and starts discovery. **Back** cancels
 owned work, clears secrets, and restores the overview; **Refresh** rescans only
-in the picker. **Network settings** is quiet terminal navigation, available in either view, including offline.
+in the picker. **Network settings** is a handoff in the header's More actions menu,
+available in either view, including offline. It opens Impala for saved and hidden
+networks and lifts a software block first; it does not offer Enterprise enrollment.
+Start/exit failures appear under the header in error ink on the next opening,
+and clear on the runner's next attempt.
 There are no adapter selectors, tabs, diagnostic disclosures, or Saved/Manual subpages;
 Ethernet remains read-only. Wi-Fi power shows your latest intent immediately,
 with one replay after the write in flight settles; dependent details still
-follow confirmed power. Unknown refuses presses.
+follow confirmed power. Turning on/off appears on the press; Joining comes from
+Station state. Disconnect and Choose network are Blocked during requested power
+Off. A soft block offers Unblock in Network settings; a hard block names the
+hardware switch or key. Unknown power refuses presses without hiding current
+monitor details. When both sources are current, the controller's SSID wins a
+disagreement, with Details unknown instead of mismatched metrics. Confirmed Off
+has no body; no adapter says No Wi-Fi adapter once.
+Disconnect reserves its widest pending label and keeps an empty lane beside the
+SSID while joining or the controller is not current. Its verb appears after the
+pending delay. Confirmation removes the SSID and details, guards the second
+pointer click, restores focus from Disconnect to Choose network and announces
+the result. Failures stay below the SSID in error ink without moving the pill.
+Power still queues behind Disconnect; Choose network remains navigation.
 Known in-range networks connect from the same list as new networks. Password
 controls stay under their initiating entry, bound by request/lease/target identity.
 **Network settings** releases owned work and clears secrets before the existing Impala
-handoff. Impala handles saved profiles, forgetting, manual/hidden enrollment, and
+handoff. Impala handles saved profiles, forgetting (until the picker pass), manual/hidden enrollment, and
 other advanced Wi-Fi management. A Harmony settings tool is deferred; backend
 enrollment/forget safeguards remain intact. Hardware behavior remains user-run
 verification. Scope decision:
 `~/Developer/memory/decisions/20261003-use-details-first-network-overview-and-explicit-picker.md`
 supersedes the earlier compact-summary composition while retaining the Impala handoff.
 
-Network has 40px minimum commands, 12px horizontal/6px vertical label insets,
+Network's picker keeps 40px minimum commands and 12px horizontal/6px vertical label insets;
+the overview uses 32px Quiet navigation and a compact Direct Disconnect,
 neutral filled keyboard focus, and system-font text including addresses.
 `cornerScale` supplies 8px outer/4px inner corners; 0 restores square corners.
 Switch hit targets and credential fields remain 44px. The reviewed role defaults
