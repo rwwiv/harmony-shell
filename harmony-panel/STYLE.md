@@ -650,8 +650,16 @@ choices during scans, and a second choice supersedes the first wait. Path-only
 row identity survives becoming saved; a request, prompt or outcome holds its row
 and position. The Wi-Fi field keeps a submitted draft read-only, selects it on
 failure, and answers only the matching passphrase request of an explicit retry.
-No credential enters a connect request. Forget remains a guarded action API until
-the picker pass. The overview offers compact Direct Disconnect beside the SSID,
+No credential enters a connect request. The picker uses PopupListRow options and
+PopupCredentialPrompt, with Back in the navigator header and Refresh on the list
+heading. Rows alone scroll within the shared 352 cap, with edge fades and a
+shared indicator. Saved rows' floating menus open inline Forget confirmations;
+Cancel takes focus and Forget blocks its peers while pending. Confirmed joins
+return to the overview with Back's travel; Forget stays in the picker. Pointer
+and open-layer freezes preserve positions and departed prompt space, while focus
+follows path identity through reorders. NetworkIcon's default 0.75 outline input
+is unchanged outside the picker, which compensates for its 0.943 glyph scale.
+The overview offers compact Direct Disconnect beside the SSID,
 reserving its widest label even while hidden. It settles by request and lease,
 maps failure codes below the SSID, and guards confirmed regrouping against the
 second pointer click. Initial focus never lands on Disconnect.

@@ -84,6 +84,8 @@ TestCase {
         return result;
     }
     function item(name) {
+        if (name === "backAction")
+            name = "headerPrevious";
         const result = findChild(panel, name);
         verify(result, name);
         return result;
@@ -126,6 +128,7 @@ TestCase {
         wait(20);
     }
     function picker() {
+        panel.navigationFocusReason = Qt.TabFocusReason;
         panel.chooseNetwork();
         backend.ack();
         wait(20);
@@ -135,10 +138,12 @@ TestCase {
         if (!panel.picking)
             picker();
         const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
-        snapshot.entries[1].security = "psk";
+        snapshot.entries.find(entry => entry.path === "/network/guest").security = "psk";
         backend.snapshot = snapshot;
         panel.actions.connectEntry("/network/guest");
         backend.prompt = backend.promptFor(id || "password", "Guest");
+        tryVerify(() => item("credentials").showing && item("passwordField").activeFocus);
+        wait(20);
     }
     function adapterState(changes) {
         const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
@@ -448,7 +453,7 @@ TestCase {
         connectPrompt("motion-password");
         const entrance = item("credentialEntrance");
         const password = item("passwordField");
-        compare(entrance.amount, 0);
+        verify(entrance.running && entrance.amount < 1);
         password.text = "fixture-secret";
         tryVerify(() => entrance.amount > 0 && entrance.amount < 1);
         panel.actions.cancel();
@@ -463,7 +468,7 @@ TestCase {
         compare(namedItems(panel, "passwordField").length, 1);
         compare(namedItems(panel, "connectionCard").filter(card => card.visible).length, 1);
         verify(item("wifiConnection").visible);
-        verify(!item("backAction").visible);
+        verify(!findChild(panel, "headerPrevious"));
         verify(item("networkOverflow").visible);
         compare(item("chooseNetworkAction").text, "Choose network");
         compare(settingsCommand().text, "Network settings");
@@ -605,15 +610,19 @@ TestCase {
         compare(current.background.color.a, 0);
         compare(entry.background.color.a, 0);
         entry.forceActiveFocus(Qt.TabFocusReason);
-        fuzzyCompare(entry.background.color.a, 0.03, 0.001);
-        compare(entry.textColor, PopupStyle.quietHoverText);
+        compare(entry.background.color.a, 0);
+        const ring = findChild(entry.background, "popupFocusRing");
+        verify(ring.visible);
+        verify(ring.inset);
+        compare(ring.border.color, Style.focusRingColor);
+        compare(entry.nameLabel.color, PopupStyle.foreground);
         const original = PopupStyle.palette;
         PopupStyle.palette = Object.assign({}, original, {
             button: Object.assign({}, original.button, {
                 focus: "#334455"
             })
         });
-        compare(entry.background.color, PopupStyle.quietFocus);
+        compare(entry.nameLabel.color, PopupStyle.foreground);
         PopupStyle.palette = original;
         compare(backend.calls.length, 0);
     }
@@ -664,9 +673,8 @@ TestCase {
     }
     function test_flat_left_edges_hit_targets_and_task_gaps() {
         const summary = namedItems(item("connectionCard"), "propertyLabel")[0];
-        const footer = item("networkFooter");
         fuzzyCompare(summary.mapToItem(panel, 0, 0).x, 0, 0.1);
-        fuzzyCompare(footer.mapToItem(panel, 0, 0).x, 0, 0.1);
+        verify(!findChild(panel, "networkFooter"));
         const choose = item("chooseNetworkAction");
         verify(summary.mapToItem(panel, 0, 0).y > choose.mapToItem(panel, 0, choose.height).y);
         compare(choose.height, Style.popupDetailTargetHeight);
@@ -684,7 +692,6 @@ TestCase {
         compare(settings.height, 40, "Settings command width: " + settings.width);
         verify(settings.flat);
         verify(settings.mapToItem(panel, 0, 0).y < summary.mapToItem(panel, 0, 0).y);
-        compare(item("networkFooter").spacing, 0);
         verify(!findChild(panel, "connectionSection"));
         verify(!findChild(panel, "wifiSection"));
     }
@@ -707,7 +714,7 @@ TestCase {
         panel.closeDropdown();
         picker();
         const entry = row("/network/guest").command;
-        compare(findChild(entry, "actionLabel").horizontalAlignment, Text.AlignLeft);
+        compare(entry.nameLabel.horizontalAlignment, Text.AlignLeft);
         compare(backend.calls.length, 0);
     }
     function test_ssid_text_aligns_with_heading_status_and_details() {
@@ -862,9 +869,10 @@ TestCase {
         wait(20);
         verify(item("nearbyContent").visible);
         verify(item("refreshAction").enabled);
-        compare(backend.calls.length, 0);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "scan");
         panel.back();
-        compare(backend.calls.length, 0);
+        compare(backend.calls.length, 1);
     }
     function test_power_is_targeted_and_thumb_moves_on_press() {
         addSecondAdapter();
@@ -944,7 +952,8 @@ TestCase {
         backend.ack();
         tryVerify(() => panel.actions.connectionContext && !!panel.actions.connectionContext.outcome);
         compare(panel.actions.connectionContext.outcome, backend.errorText);
-        verify(namedItems(row("/network/guest"), "").some(control => control.text === backend.errorText && control.visible));
+        compare(row("/network/guest").command.statusLabel.text, "Could not join. Check the password.");
+        compare(row("/network/guest").command.statusLabel.color, PopupStyle.error);
         panel.back();
         wait(20);
         verify(!panel.picking);
@@ -984,7 +993,8 @@ TestCase {
         wait(20);
         compare(row("/network/guest"), entry);
         verify(entry.command.activeFocus && entry.command.pending);
-        compare(entry.command.secondaryText, "Joining network…");
+        compare(entry.command.statusLabel.text, "Saved · Open");
+        tryCompare(entry.command.statusLabel, "text", "Joining…");
         backend.errorText = "Join failed";
         backend.errorCode = "Failed";
         backend.ack();
@@ -1001,20 +1011,20 @@ TestCase {
         picker();
         mouseClick(row("/network/guest").command);
         verify(row("/network/guest").command.pending);
-        compare(row("/network/studio").command.secondaryText, "Connected");
+        compare(row("/network/studio").command.statusText, "Connected");
         verify(row("/network/third").command.enabled);
         mouseClick(row("/network/third").command);
         compare(backend.calls.length, 2);
         compare(backend.calls[1].target, "/network/third");
         verify(!row("/network/guest").command.pending);
-        compare(row("/network/guest").command.secondaryText, "Open network");
+        compare(row("/network/guest").command.statusText, "Open");
         verify(row("/network/third").command.pending);
         snapshot.adapters[0].state = "connecting";
         snapshot.adapters[0].network = "/network/third";
         snapshot.adapters[0].connected = false;
         snapshot.entries[0].connected = false;
         backend.snapshot = JSON.parse(JSON.stringify(snapshot));
-        compare(row("/network/studio").command.secondaryText, "Password required");
+        compare(row("/network/studio").command.statusText, "Saved");
         verify(row("/network/third").command.pending);
     }
     function test_second_choice_ignores_only_superseded_prompt_until_helper_rejects_it() {
@@ -1023,6 +1033,8 @@ TestCase {
         item("passwordField").text = "synthetic-only";
         const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
         snapshot.entries[0].connected = false;
+        snapshot.adapters[0].connected = false;
+        snapshot.adapters[0].state = "disconnected";
         backend.snapshot = snapshot;
         const cancels = backend.cancels;
         const oldRequest = backend.requestId;
@@ -1189,7 +1201,7 @@ TestCase {
         verify(field.readOnly && field.visible);
         compare(field.selectedText, "", "A submitted draft must not remain selected");
         verify(item("cancelPassword").visible);
-        verify(!item("cancelConnection").visible, "The retained form already owns Cancel");
+        verify(!findChild(panel, "cancelConnection"), "The retained form already owns Cancel");
         compare(namedItems(panel, "cancelPassword").filter(control => control.visible).length + namedItems(panel, "cancelConnection").filter(control => control.visible).length, 1);
         backend.errorText = "Join failed";
         backend.errorCode = "Failed";
@@ -1202,14 +1214,17 @@ TestCase {
             mouseClick(item("submitPassword"));
         verify(field.readOnly);
         compare(field.selectedText, "", "Retry must clear the failure's selection");
-        verify(item("cancelPassword").visible && !item("cancelConnection").visible);
+        verify(item("cancelPassword").visible && !findChild(panel, "cancelConnection"));
         backend.prompt = backend.promptFor("one-cancel-retry", "Guest");
         tryCompare(backend, "responses", 2);
         compare(field.selectedText, "");
         compare(field.text, "synthetic-only");
         const cancelled = backend.cancels;
         mouseClick(item("cancelPassword"));
-        compare(backend.cancels, cancelled + 1);
+        compare(backend.cancels, cancelled);
+        compare(field.text, "synthetic-only");
+        verify(panel.handleEscape());
+        verify(!panel.picking);
         compare(field.text, "");
     }
     function test_backend_validation_rejection_keeps_draft_editable_data() {
@@ -1224,8 +1239,8 @@ TestCase {
         tryVerify(() => backend.prompt && !field.readOnly);
         compare(backend.responses, 0);
         compare(field.text, data.value);
-        compare(field.selectedText, data.value);
-        compare(panel.actions.localError, "Invalid credential length or format.");
+        compare(item("credentials").validationText, "Use 8 to 63 characters.");
+        compare(panel.actions.localError, "");
         verify(field.activeFocus);
         field.text = "corrected-password";
         keyClick(Qt.Key_Return);
@@ -1233,6 +1248,27 @@ TestCase {
         compare(panel.actions.localError, "");
         verify(field.readOnly);
         compare(backend.calls.length, 1);
+    }
+    function test_backend_rejection_of_direct_response_keeps_selection_and_same_prompt_data() {
+        return [{tag: "short", value: "short"}, {tag: "oversized-utf8", value: "é".repeat(32)}];
+    }
+    function test_backend_rejection_of_direct_response_keeps_selection_and_same_prompt(data) {
+        connectPrompt("backend-validation");
+        const field = item("passwordField");
+        field.text = data.value;
+        panel.actions.respond("backend-validation", data.value);
+        tryVerify(() => !!backend.prompt && !field.readOnly);
+        compare(backend.responses, 0);
+        compare(field.text, data.value);
+        compare(field.selectedText, data.value);
+        compare(panel.actions.localError, "Invalid credential length or format.");
+        verify(field.activeFocus);
+        field.text = "corrected-password";
+        keyClick(Qt.Key_Return);
+        compare(backend.responses, 1);
+        compare(backend.calls.length, 1);
+        compare(panel.actions.localError, "");
+        verify(field.readOnly);
     }
     function test_same_attempt_reprompt_is_editable_and_never_resends_the_previous_draft() {
         connectPrompt("first-password");
@@ -1282,6 +1318,8 @@ TestCase {
         picker();
         const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
         snapshot.entries[0].connected = false;
+        snapshot.adapters[0].connected = false;
+        snapshot.adapters[0].state = "disconnected";
         backend.snapshot = snapshot;
         wait(20);
         mouseClick(row("/network/studio").command);
@@ -1302,10 +1340,14 @@ TestCase {
         const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
         snapshot.adapters[0].scanning = true;
         backend.snapshot = snapshot;
-        compare(item("refreshAction").text, "Scanning…");
-        verify(!item("refreshAction").enabled);
+        compare(item("refreshAction").text, "Refresh");
+        tryCompare(item("refreshAction"), "text", "Scanning…");
+        verify(item("refreshAction").pending);
+        compare(item("refreshAction").label.color, PopupStyle.foreground);
         verify(!findChild(panel, "cancelOperation"));
         const cancels = backend.cancels;
+        mouseClick(item("refreshAction"));
+        compare(backend.calls.length, 1);
         panel.actions.scan();
         compare(backend.calls.length, 1);
         panel.back();
@@ -1345,7 +1387,7 @@ TestCase {
         wait(20);
         const entry = row("/network/guest");
         compare(panel.credentialHost, entry.credentialSlot);
-        compare(entry.command.background.height, entry.command.height - 8);
+        compare(entry.command.background.height, entry.command.height);
         verify(field.mapToItem(entry, 0, 0).y >= entry.command.height + 12);
         field.text = "synthetic-only";
         const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
@@ -1364,8 +1406,7 @@ TestCase {
         compare(item("passwordField"), field);
         compare(field.text, "synthetic-only");
         verify(field.activeFocus);
-        const footer = item("networkFooter");
-        verify(footer.mapToItem(panel, 0, 0).y > field.mapToItem(panel, 0, field.height).y);
+        verify(item("refreshAction").mapToItem(panel, 0, item("refreshAction").height).y < field.mapToItem(panel, 0, 0).y);
     }
     function test_known_attribute_and_missing_target_keep_prompt_but_wrong_request_never_responds() {
         connectPrompt("target");
@@ -1409,6 +1450,7 @@ TestCase {
         compare(field.text, "");
         panel.actions.respond("first", "synthetic-only");
         compare(backend.responses, 0);
+        tryVerify(() => item("credentials").showing && item("credentials").promptId === "second");
         field.text = "synthetic-only";
         keyClick(Qt.Key_Return);
         compare(backend.responses, 1);
@@ -1430,7 +1472,7 @@ TestCase {
         snapshot.adapters = snapshot.adapters.filter(a => a.path !== "/adapter/two");
         backend.snapshot = snapshot;
         tryCompare(panel.actions, "adapterPath", "/adapter/one");
-        tryVerify(() => item("backAction").activeFocus);
+        tryVerify(() => row("/network/studio").command.activeFocus);
         compare(backend.calls.length, 1);
     }
     function test_cancel_restores_pointer_or_keyboard_modality() {
@@ -1438,14 +1480,14 @@ TestCase {
         tryVerify(() => item("passwordField").activeFocus);
         wait(20);
         mouseClick(item("cancelPassword"));
-        tryVerify(() => item("backAction").activeFocus);
-        verify(!item("backAction").visualFocus);
+        tryVerify(() => row("/network/guest").command.activeFocus);
+        verify(!row("/network/guest").command.visualFocus);
         backend.ack();
         connectPrompt("keyboard");
         tryVerify(() => item("passwordField").activeFocus);
         verify(panel.handleEscape());
-        tryVerify(() => item("backAction").activeFocus);
-        verify(item("backAction").visualFocus);
+        tryVerify(() => row("/network/guest").command.activeFocus);
+        verify(row("/network/guest").command.visualFocus);
     }
     function test_choose_back_reopen_scans_only_on_explicit_entry() {
         mouseClick(item("chooseNetworkAction"));
@@ -1696,5 +1738,549 @@ TestCase {
         panel.actions.forget(panel.actions.entries[2].known);
         compare(backend.calls.length, 1);
         compare(backend.calls[0].target, "/known/replacement");
+    }
+    function fictionalNetworks() {
+        const names = ["Maple Street 5G", "Alex’s Pixel 9", "Café Lumen", "Café Lumen", "Northwind Staff", "Campus Secure", "Garage-Legacy", "OKONKWO-HANSSEN HOUSEHOLD 5GHZ-A", "OKONKWO-HANSSEN HOUSEHOLD 5GHZ-B"];
+        return names.map((name, i) => ({path: "/fiction/" + i, adapter: "/adapter/one", name: name, available: true, saved: [0, 1, 4].includes(i), known: [0, 1, 4].includes(i) ? "/known/" + i : "", connected: i === 0, security: i === 2 ? "open" : [4, 5].includes(i) ? "8021x" : i === 6 ? "wep" : "psk", signal: i === 8 ? 50 : 80}));
+    }
+    function installNetworks(entries) {
+        backend.snapshot = {adapters: [Object.assign({}, backend.snapshot.adapters[0], {connected: true, state: "connected", network: entries[0].path})], entries: entries};
+        wait(20);
+    }
+    function test_picker_order_vocabulary_collisions_and_shared_glyph() {
+        installNetworks(fictionalNetworks());
+        picker();
+        compare(panel.nearbyRows().map(row => row.identity), ["/fiction/0", "/fiction/1", "/fiction/4", "/fiction/2", "/fiction/3", "/fiction/7", "/fiction/8", "/fiction/5"]);
+        compare(row("/fiction/0").command.statusText, "Connected");
+        compare(row("/fiction/1").command.statusText, "Saved");
+        compare(row("/fiction/4").command.statusText, "Saved");
+        compare(row("/fiction/2").command.statusText, "Open");
+        compare(row("/fiction/3").command.statusText, "Password required");
+        compare(row("/fiction/5").command.statusText, "Enterprise · Needs an iwd profile");
+        verify(row("/fiction/5").command.inert);
+        row("/fiction/5").command.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        compare(backend.calls.length, 0);
+        verify(row("/fiction/5").command.activeFocus);
+        verify(!panel.nearbyRows().some(row => row.identity === "/fiction/6"));
+        fixture.width = 300;
+        wait(20);
+        for (const path of ["/fiction/7", "/fiction/8"]) {
+            const command = row(path).command;
+            verify(command.nameLabel.truncated);
+            verify(command.tooltip.text === command.text);
+            verify(command.statusText.includes(path.endsWith("7") ? "strong signal" : "fair signal"));
+            compare(command.Accessible.description.split(panel.bandText(row(path).entry)).length - 1, 1);
+        }
+        compare(row("/fiction/2").command.Accessible.name, "Café Lumen, open");
+        compare(row("/fiction/3").command.Accessible.name, "Café Lumen, secured");
+        const icon = row("/fiction/8").command.readingItem.children[0];
+        fuzzyCompare(icon.scale, 0.943, 0.0001);
+        fuzzyCompare(icon.outlineWidth * icon.scale, 0.75, 0.0001);
+        compare(icon.color, PopupStyle.secondary);
+        compare(icon.waves, 2);
+        verify(row("/fiction/0").command.Accessible.checked);
+    }
+    function test_signal_band_hysteresis_and_current_monitor_reading() {
+        installNetworks(fictionalNetworks());
+        picker();
+        mouseMove(test, 399, 1799);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        for (const sample of [{signal: 63, band: 3}, {signal: 61, band: 2}, {signal: 30, band: 2}, {signal: 28, band: 1}, {signal: 33, band: 1}, {signal: 34, band: 2}, {signal: 66, band: 2}, {signal: 67, band: 3}]) {
+            snapshot.entries[1].signal = sample.signal;
+            backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+            tryVerify(() => panel.signalBands["/fiction/1"] === sample.band);
+        }
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        state.connections[1].signal = 20;
+        panel.networkState = state;
+        tryVerify(() => panel.signalBands["/fiction/0"] === 1);
+        compare(row("/fiction/0").command.readingItem.children[0].waves, 1);
+    }
+    function test_confirmed_join_returns_only_after_reply_and_readback_and_guards_pointer() {
+        picker();
+        mouseClick(row("/network/guest").command);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.adapters[0].connected = true;
+        snapshot.adapters[0].network = "/network/guest";
+        snapshot.entries[1].connected = true;
+        snapshot.entries[0].connected = false;
+        backend.snapshot = snapshot;
+        verify(panel.picking);
+        backend.ack();
+        tryVerify(() => !panel.picking);
+        compare(panel.contentTransitionDirection, "back");
+        verify(item("chooseNetworkAction").activeFocus);
+        verify(!item("chooseNetworkAction").visualFocus);
+        compare(panel.announcement, "Connected to Guest");
+        mouseClick(item("disconnectAction"));
+        compare(backend.calls.length, 1);
+        compare(item("passwordField").text, "");
+    }
+    function test_superseded_prompt_clears_on_final_publish_before_join_context_is_retired() {
+        connectPrompt("obsolete-completion");
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].connected = false;
+        snapshot.adapters[0].connected = false;
+        snapshot.adapters[0].state = "connecting";
+        backend.snapshot = snapshot;
+        panel.actions.connectEntry("/network/studio");
+        verify(backend.prompt.requestId !== backend.requestId);
+        snapshot.entries[0].connected = true;
+        snapshot.adapters[0].connected = true;
+        snapshot.adapters[0].state = "connected";
+        snapshot.adapters[0].network = "/network/studio";
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        backend.ack();
+        verify(panel.picking, "The obsolete prompt has not yet been cleared by this publish");
+        backend.prompt = null;
+        verify(!panel.picking, "Settle before queued context retirement, as the real controller publishes prompt last");
+        compare(panel.announcement, "Connected to Studio");
+        verify(!panel.actions.connectionContext);
+        verify(item("chooseNetworkAction").activeFocus);
+    }
+    function test_pointer_entry_double_click_and_pending_delay_leave_peers_live() {
+        mouseClick(item("chooseNetworkAction"));
+        wait(20);
+        mouseClick(row("/network/guest").command);
+        compare(backend.calls.length, 1);
+        verify(!panel.actions.connectionContext);
+        wait(panel.platformHints.mouseDoubleClickInterval);
+        mouseClick(row("/network/guest").command);
+        compare(backend.calls.length, 2);
+        const command = row("/network/guest").command;
+        compare(command.statusLabel.text, "Open");
+        wait(100);
+        compare(command.statusLabel.text, "Open");
+        tryCompare(command.statusLabel, "text", "Joining…");
+        verify(!row("/network/studio").command.blocked);
+        verify(item("refreshAction").pending);
+        compare(item("refreshAction").label.color, PopupStyle.disabledText);
+    }
+    function test_forget_copy_by_security_and_currency_data() {
+        return [{tag: "psk", security: "psk", current: false, tail: "Enter its password to join again."},
+                {tag: "psk-current", security: "psk", current: true, tail: "This disconnects it. Enter its password to join again."},
+                {tag: "open", security: "open", current: false, tail: "Wi-Fi stops joining it by itself."},
+                {tag: "open-current", security: "open", current: true, tail: "This disconnects it, and Wi-Fi stops joining it by itself."},
+                {tag: "enterprise", security: "8021x", current: false, tail: "Its iwd profile is deleted, and only root can set it up again."},
+                {tag: "enterprise-current", security: "8021x", current: true, tail: "This disconnects it. Its iwd profile is deleted, and only root can set it up again."}];
+    }
+    function test_forget_copy_by_security_and_currency(data) {
+        const entry = {path: data.current ? "/network/studio" : "/fiction/absent", name: "Northwind Staff", security: data.security};
+        compare(panel.forgetCopy(entry), "Forget Northwind Staff? " + data.tail);
+    }
+    function test_forget_menu_keys_escape_clearance_and_confirmation() {
+        picker();
+        const entry = row("/network/studio");
+        for (const gesture of [Qt.Key_Menu, Qt.Key_F10]) {
+            entry.command.forceActiveFocus(Qt.TabFocusReason);
+            keyClick(gesture, gesture === Qt.Key_F10 ? Qt.ShiftModifier : Qt.NoModifier);
+            tryVerify(() => entry.command.menu.opened);
+            verify(panel.inventoryFrozen);
+            verify(panel.handleEscape());
+            tryVerify(() => entry.command.activeFocus);
+            verify(entry.command.visualFocus);
+            compare(backend.calls.length, 0);
+        }
+        mouseClick(entry.command.menu);
+        tryVerify(() => entry.command.menu.opened);
+        const action = findChild(entry.command.menu.menuContent, "overflowAction");
+        verify(action);
+        const trigger = action.mapToItem(panel, 0, 0);
+        mouseClick(action);
+        tryVerify(() => entry.cancelForget.activeFocus);
+        const commit = entry.forgetCommand.mapToItem(panel, 0, 0);
+        verify(commit.x + entry.forgetCommand.width < trigger.x || commit.y >= trigger.y + action.height || commit.y + entry.forgetCommand.height <= trigger.y);
+        compare(backend.calls.length, 0);
+        mouseClick(entry.forgetCommand);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].target, "/known/studio");
+        compare(entry.forgetCommand.label.text, "Forget");
+        mouseClick(entry.cancelForget);
+        verify(panel.forgetPending);
+        tryCompare(entry.forgetCommand.label, "text", "Forgetting…");
+        verify(row("/network/guest").command.blocked);
+        mouseClick(row("/network/guest").command);
+        compare(backend.calls.length, 1);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].saved = false;
+        snapshot.entries[0].known = "";
+        snapshot.entries[0].connected = false;
+        snapshot.adapters[0].connected = false;
+        snapshot.adapters[0].state = "disconnected";
+        backend.snapshot = snapshot;
+        backend.ack();
+        tryCompare(panel, "forgetTarget", "");
+        compare(entry.command.statusText, "Password required");
+        verify(!entry.command.menu.visible);
+        verify(entry.command.activeFocus);
+        compare(panel.announcement, "Forgot Studio");
+        verify(panel.picking);
+    }
+    function test_join_failure_codes_data() {
+        return [{tag: "failed", code: "Failed", sent: false, text: "Could not join. Try again."},
+                {tag: "password", code: "Failed", sent: true, text: "Could not join. Check the password."},
+                {tag: "busy", code: "InProgress", text: "Wi-Fi is busy. Try again."},
+                {tag: "permission", code: "PermissionDenied", text: "Not allowed by the wireless service."},
+                {tag: "profile", code: "NotConfigured", text: "Needs setup outside Harmony."},
+                {tag: "unsupported", code: "NotSupported", text: "Needs setup outside Harmony."},
+                {tag: "range", code: "NotFound", text: "Out of range."},
+                {tag: "agent", code: "NoAgent", text: "Could not ask for the password. Try again."},
+                {tag: "radio", code: "NotAvailable", text: "Radio unavailable."},
+                {tag: "aborted", code: "Aborted", text: "Join interrupted. Try again."},
+                {tag: "deadline", code: "Deadline", text: "Not confirmed yet. It may still connect."},
+                {tag: "readback", code: "Unconfirmed", text: "Not confirmed yet. It may still connect."},
+                {tag: "restart", code: "ServiceRestarted", text: "Wi-Fi service restarted. Try again."}];
+    }
+    function test_join_failure_codes(data) {
+        picker();
+        row("/network/guest").command.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Return);
+        backend.errorCode = data.code;
+        backend.errorText = "Diagnostic only";
+        backend.passphraseSent = data.sent === true;
+        backend.ack();
+        tryCompare(row("/network/guest").command.statusLabel, "text", data.text);
+        compare(row("/network/guest").command.statusLabel.color, PopupStyle.error);
+        verify(panel.picking);
+    }
+    function test_forget_failure_codes_data() {
+        return [{tag: "permission", code: "PermissionDenied", text: "Not allowed by the wireless service."},
+                {tag: "deadline", code: "Deadline", text: "Not confirmed yet."},
+                {tag: "readback", code: "Unconfirmed", text: "Not confirmed yet."},
+                {tag: "restart", code: "ServiceRestarted", text: "Wi-Fi service restarted. Try again."},
+                {tag: "other", code: "Failed", text: "Could not forget."}];
+    }
+    function test_forget_failure_codes(data) {
+        picker();
+        panel.beginForget(row("/network/studio").entry);
+        wait(20);
+        mouseClick(row("/network/studio").forgetCommand);
+        backend.errorCode = data.code;
+        backend.errorText = "Diagnostic only";
+        backend.ack();
+        tryCompare(row("/network/studio").command.statusLabel, "text", data.text);
+        verify(row("/network/studio").command.menu.visible);
+        tryCompare(panel, "forgetTarget", "");
+    }
+    function test_scroll_edges_ramp_click_and_focus_reorder_reveal() {
+        const entries = fictionalNetworks().filter(entry => entry.security !== "wep");
+        entries.push({path: "/fiction/extra", adapter: "/adapter/one", name: "Zephyr", security: "open", saved: false, available: true, signal: 15});
+        installNetworks(entries);
+        picker();
+        const inventory = item("networkInventory");
+        compare(inventory.height, Style.popupListMaximumHeight);
+        compare(inventory.mapToItem(panel, 0, 0).y, 2 * Style.popupTrailingActionWidth + Style.spaceGroup + Style.spaceRelated);
+        const fade = findChild(inventory, "networkEdgeFade");
+        verify(fade);
+        verify(!fade.fadeTop && fade.fadeBottom);
+        inventory.contentY = (inventory.contentHeight - inventory.height) / 2;
+        verify(fade.fadeTop && fade.fadeBottom);
+        inventory.contentY = inventory.contentHeight - inventory.height;
+        verify(fade.fadeTop && !fade.fadeBottom);
+        const last = panel.nearbyRows()[panel.nearbyRows().length - 1];
+        last.command.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Home);
+        tryVerify(() => panel.nearbyRows()[0].command.activeFocus);
+        compare(inventory.contentY, 0);
+        keyClick(Qt.Key_End);
+        tryVerify(() => last.command.activeFocus);
+        verify(last.command.mapToItem(inventory, 0, last.command.height).y <= inventory.height + 0.1);
+        mouseMove(test, 399, 1799);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries.find(entry => entry.path === last.identity).signal = 90;
+        backend.snapshot = snapshot;
+        wait(20);
+        verify(last.command.activeFocus);
+        verify(last.command.mapToItem(inventory, 0, 0).y >= 0);
+        inventory.contentY = 0;
+        const rampRow = panel.nearbyRows().find(row => row.command.mapToItem(inventory, 0, 0).y < inventory.height && row.command.mapToItem(inventory, 0, row.command.height).y > inventory.height);
+        verify(rampRow);
+        mouseClick(rampRow.command, 20, inventory.height - rampRow.command.mapToItem(inventory, 0, 0).y - 3);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].target, rampRow.identity);
+    }
+    function test_prompt_validation_submit_and_cancel_keep_following_rows_still() {
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries.push({path: "/network/z", adapter: "/adapter/one", name: "Zephyr", security: "open", available: true, signal: 15});
+        backend.snapshot = snapshot;
+        connectPrompt("stillness");
+        const credential = item("credentials");
+        const field = item("passwordField");
+        mouseMove(field);
+        credential.submit();
+        compare(credential.validationText, "Enter the password.");
+        wait(20);
+        const next = row("/network/z").command;
+        const y = next.mapToItem(panel, 0, 0).y;
+        field.text = "synthetic-only";
+        mouseClick(item("submitPassword"));
+        compare(backend.responses, 1);
+        wait(20);
+        compare(next.mapToItem(panel, 0, 0).y, y);
+        verify(field.readOnly);
+        panel.handleEscape();
+        verify(!panel.picking);
+        backend.ack();
+        connectPrompt("cancel-stillness");
+        mouseMove(field);
+        credential.submit();
+        wait(20);
+        const cancelY = row("/network/z").command.mapToItem(panel, 0, 0).y;
+        mouseClick(item("cancelPassword"));
+        wait(20);
+        compare(row("/network/z").command.mapToItem(panel, 0, 0).y, cancelY);
+        compare(field.text, "");
+        verify(!credential.showing);
+        compare(backend.responses, 1);
+        mouseMove(test, 399, 1799);
+        wait(20);
+        const departedY = row("/network/z").command.mapToItem(panel, 0, 0).y;
+        verify(departedY < cancelY);
+        mouseMove(row("/network/z").command);
+        wait(20);
+        compare(row("/network/z").command.mapToItem(panel, 0, 0).y, departedY);
+    }
+    function test_real_escape_key_cancels_prompt_then_leaves_picker_with_keyboard_focus() {
+        connectPrompt("escape-key");
+        item("passwordField").text = "synthetic-only";
+        keyClick(Qt.Key_Escape);
+        tryVerify(() => row("/network/guest").command.activeFocus);
+        verify(row("/network/guest").command.visualFocus);
+        compare(item("passwordField").text, "");
+        verify(panel.picking);
+        keyClick(Qt.Key_Escape);
+        verify(!panel.picking);
+        verify(item("chooseNetworkAction").activeFocus && item("chooseNetworkAction").visualFocus);
+    }
+    function test_scan_error_and_external_scan_use_heading_slots() {
+        panel.navigationFocusReason = Qt.TabFocusReason;
+        panel.chooseNetwork();
+        adapterState({scanning: true});
+        compare(item("refreshAction").text, "Refresh");
+        tryCompare(item("refreshAction"), "text", "Scanning…");
+        adapterState({scanning: false});
+        backend.ack();
+        backend.errorCode = "Deadline";
+        backend.errorText = "Diagnostic only";
+        tryCompare(item("scanFailure"), "text", "Scan timed out");
+        compare(item("scanFailure").color, PopupStyle.error);
+        panel.scanFailure = "";
+        panel.ownScan = false;
+        adapterState({scanning: true});
+        compare(item("refreshAction").text, "Scanning…");
+        const calls = backend.calls.length;
+        mouseClick(item("refreshAction"));
+        compare(backend.calls.length, calls);
+        adapterState({scanning: false});
+        backend.errorCode = "";
+        compare(item("refreshAction").text, "Refresh");
+        mouseClick(item("refreshAction"));
+        wait(Style.pendingDelay + 20);
+        adapterState({scanning: true});
+        compare(item("refreshAction").text, "Scanning…", "The delay starts at the press, not the station's later publish");
+    }
+    function test_empty_inventory_waits_for_scan_phase_not_dispatch_ack_and_refresh_failure_stays_scoped() {
+        backend.snapshot = {adapters: [Object.assign({}, backend.snapshot.adapters[0], {connected: false, state: "disconnected", network: null})], entries: []};
+        panel.navigationFocusReason = Qt.TabFocusReason;
+        panel.chooseNetwork();
+        wait(20);
+        const empty = item("nearbyEmptyState");
+        const refresh = item("refreshAction");
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "scan");
+        verify(!backend.busy && !backend.pending);
+        compare(empty.text, "");
+        verify(!empty.visible);
+        backend.ack();
+        wait(20);
+        compare(backend.replyRequestId, backend.requestId);
+        compare(empty.text, "", "The helper publishes this acknowledgement before Scan completes");
+        verify(panel.ownScan);
+        verify(refresh.enabled && !refresh.pending, "The read must not occupy the write slot or wait on its own bookkeeping");
+        adapterState({scanning: true});
+        compare(empty.text, "");
+        verify(refresh.pending);
+        adapterState({scanning: false});
+        wait(20);
+        compare(empty.text, "", "A phase change alone does not acknowledge the Scan method's outcome");
+        backend.completeScan();
+        tryCompare(empty, "text", "No networks found");
+        verify(!panel.ownScan);
+        mouseClick(refresh);
+        compare(backend.calls.length, 2);
+        compare(empty.text, "");
+        verify(!panel.sawScan, "Refresh must not reuse the preceding scan's true phase");
+        backend.ack();
+        wait(20);
+        compare(empty.text, "");
+        backend.errorCode = "Deadline";
+        backend.errorText = "Diagnostic only";
+        tryCompare(item("scanFailure"), "text", "Scan timed out");
+        verify(!panel.ownScan);
+        compare(empty.text, "", "A failed scan does not establish an empty result");
+        mouseClick(refresh);
+        compare(backend.calls.length, 3);
+        compare(panel.scanFailure, "");
+        compare(empty.text, "");
+        adapterState({scanning: true});
+        adapterState({scanning: false});
+        backend.completeScan();
+        tryCompare(empty, "text", "No networks found");
+        compare(backend.calls.length, 3);
+    }
+    function test_scan_completion_snapshot_tuple_finishes_fast_scan_only_for_its_owner_data() {
+        return [{tag: "lease", mismatch: "lease", value: "foreign"},
+                {tag: "request", mismatch: "requestId", value: -1},
+                {tag: "adapter", mismatch: "target", value: "/adapter/other"}];
+    }
+    function test_scan_completion_snapshot_tuple_finishes_fast_scan_only_for_its_owner(data) {
+        backend.snapshot = {adapters: [Object.assign({}, backend.snapshot.adapters[0], {connected: false, state: "disconnected", network: null})], entries: []};
+        panel.navigationFocusReason = Qt.TabFocusReason;
+        panel.chooseNetwork();
+        backend.ack();
+        wait(20);
+        const tuple = {lease: backend.lease, requestId: backend.requestId, target: "/adapter/one"};
+        const wrong = Object.assign({}, tuple);
+        wrong[data.mismatch] = data.value;
+        backend.completeScan(wrong);
+        wait(20);
+        verify(panel.ownScan);
+        compare(item("nearbyEmptyState").text, "");
+        backend.completeScan(tuple);
+        tryVerify(() => !panel.ownScan);
+        compare(item("nearbyEmptyState").text, "No networks found");
+        verify(!panel.sawScan, "The service completed before polling observed Scanning=true");
+        verify(!backend.busy && !backend.pending);
+        mouseClick(item("refreshAction"));
+        compare(backend.calls.length, 2);
+        wait(20);
+        verify(panel.ownScan, "The preceding completion marker must not complete the new Refresh");
+        compare(item("nearbyEmptyState").text, "");
+        backend.completeScan();
+        tryVerify(() => !panel.ownScan);
+        compare(item("nearbyEmptyState").text, "No networks found");
+    }
+    function test_inventory_freeze_holds_arrivals_departure_gaps_and_open_prompts() {
+        picker();
+        const guest = row("/network/guest");
+        const y = guest.mapToItem(panel, 0, 0).y;
+        mouseMove(guest.command);
+        tryVerify(() => panel.pointerInInventory);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries = snapshot.entries.filter(entry => entry.path !== "/network/guest");
+        snapshot.entries.push({path: "/network/new", adapter: "/adapter/one", name: "New arrival", security: "open", available: true, signal: 99});
+        backend.snapshot = snapshot;
+        wait(20);
+        compare(row("/network/guest"), guest);
+        compare(guest.mapToItem(panel, 0, 0).y, y);
+        verify(guest.command.inert);
+        compare(guest.command.opacity, 0);
+        verify(guest.command.Accessible.ignored);
+        verify(!panel.nearbyRows().some(row => row.identity === "/network/new"));
+        mouseClick(guest.command);
+        compare(backend.calls.length, 0);
+        mouseMove(test, 399, 1799);
+        tryVerify(() => !panel.nearbyRows().some(row => row.identity === "/network/guest"));
+        tryVerify(() => panel.nearbyRows().some(row => row.identity === "/network/new"));
+        panel.closed();
+        panel.reset();
+        backend.snapshot = {adapters: backend.snapshot.adapters, entries: [{path: "/network/guest", adapter: "/adapter/one", name: "Guest", security: "psk", available: true, signal: 50}]};
+        connectPrompt("freeze-prompt");
+        item("passwordField").text = "synthetic-only";
+        mouseMove(test, 399, 1799);
+        const openSnapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        openSnapshot.entries.push({path: "/network/newer", adapter: "/adapter/one", name: "Newer arrival", security: "open", available: true, signal: 99});
+        backend.snapshot = openSnapshot;
+        wait(20);
+        verify(panel.inventoryFrozen);
+        compare(panel.nearbyRows().length, 1);
+        compare(item("passwordField").text, "synthetic-only");
+        backend.ready = false;
+        tryCompare(item("passwordField"), "text", "");
+        tryCompare(item("nearbyEmptyState"), "text", "Unknown");
+        tryVerify(() => panel.nearbyRows().length === 0);
+    }
+    function test_forget_revalidates_known_path_and_escapes_untrusted_name() {
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].name = '<img src="invalid">';
+        backend.snapshot = snapshot;
+        picker();
+        panel.beginForget(row("/network/studio").entry);
+        wait(20);
+        const question = row("/network/studio").cancelForget.parent.parent.children.find(child => child.text !== undefined);
+        verify(question.text.includes("&lt;img"));
+        verify(!question.text.includes('<img src='));
+        snapshot.entries[0].known = "/known/replaced";
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        wait(20);
+        mouseClick(row("/network/studio").forgetCommand);
+        compare(backend.calls.length, 0);
+        compare(panel.forgetTarget, "");
+    }
+    function test_all_picker_band_counts_keep_unlit_paths_hollow_at_absolute_stroke() {
+        picker();
+        const command = row("/network/guest").command;
+        const icon = command.readingItem.children[0];
+        const shape = icon.children.find(child => child.data && Array.from(child.data).some(path => path.strokeWidth !== undefined));
+        verify(shape);
+        const paths = Array.from(shape.data).filter(path => path.strokeWidth !== undefined);
+        compare(paths.length, 3);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        for (const sample of [{signal: 80, waves: 3}, {signal: 50, waves: 2}, {signal: 20, waves: 1}]) {
+            snapshot.entries[1].signal = sample.signal;
+            backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+            tryCompare(icon, "waves", sample.waves);
+            compare(icon.opacity, 1);
+            compare(command.opacity, 1);
+            for (let i = 0; i < paths.length; i++) {
+                const lit = sample.waves >= 3 - i;
+                compare(paths[i].fillColor.a, lit ? 1 : 0);
+                compare(paths[i].strokeColor, PopupStyle.secondary);
+                fuzzyCompare(paths[i].strokeWidth * icon.scale, lit ? 0 : 0.75, 0.0001);
+            }
+        }
+        snapshot.entries[1].signal = null;
+        backend.snapshot = JSON.parse(JSON.stringify(snapshot));
+        tryCompare(icon, "waves", 3);
+        compare(command.readingText, "Signal unknown");
+    }
+    function test_non_passphrase_method_is_rejected_with_setup_line() {
+        picker();
+        panel.actions.connectEntry("/network/guest");
+        backend.prompt = Object.assign({}, backend.promptFor("unsupported", "Guest"), {kind: "RequestUserPassword"});
+        tryCompare(row("/network/guest").command.statusLabel, "text", "Needs setup outside Harmony.");
+        verify(!backend.prompt);
+        compare(backend.responses, 0);
+        compare(item("passwordField").text, "");
+        verify(!item("credentials").showing);
+    }
+    function test_restart_clears_secret_and_maps_outcome_only_after_current_inventory_data() {
+        return [{tag: "target-returns", present: true}, {tag: "target-gone", present: false}];
+    }
+    function test_restart_clears_secret_and_maps_outcome_only_after_current_inventory(data) {
+        connectPrompt("restart");
+        item("passwordField").text = "synthetic-only";
+        backend.ready = false;
+        backend.errorCode = "ServiceRestarted";
+        backend.errorText = "Diagnostic only";
+        backend.ack();
+        tryCompare(item("passwordField"), "text", "");
+        tryCompare(item("scanFailure"), "text", "Service restarted");
+        tryVerify(() => panel.nearbyRows().length === 0);
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        if (!data.present)
+            snapshot.entries = snapshot.entries.filter(entry => entry.path !== "/network/guest");
+        backend.snapshot = snapshot;
+        backend.ready = true;
+        if (data.present) {
+            tryVerify(() => panel.nearbyRows().some(row => row.identity === "/network/guest"));
+            compare(row("/network/guest").command.statusLabel.text, "Wi-Fi service restarted. Try again.");
+            compare(item("scanFailure").text, "");
+        } else {
+            tryCompare(item("scanFailure"), "text", "Service restarted");
+            verify(!panel.nearbyRows().some(row => row.identity === "/network/guest"));
+        }
+        verify(!item("credentials").showing);
     }
 }

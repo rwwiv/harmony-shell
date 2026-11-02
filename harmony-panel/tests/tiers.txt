@@ -470,7 +470,30 @@ harmony-panel/tests/tst_MenuLayout.qml    # 3 of 10 tests slow, 1.1 s of 1.7 s
     MenuLayout::test_audio_expanded_lists_fit_and_scroll_with_compact_controls    # 318 ms
     MenuLayout::test_frame_padding_and_scroll_endpoints    # 418 ms
     MenuLayout::test_profiles_fit_with_selection_and_error    # 327 ms
-harmony-panel/tests/tst_NetworkPanel.qml    # 2 of 44 tests slow, 0.5 s of 3.5 s
+harmony-panel/tests/tst_NetworkPanel.qml
+    NetworkPanel::test_scan_completion_snapshot_tuple_finishes_fast_scan_only_for_its_owner
+    NetworkPanel::test_restart_clears_secret_and_maps_outcome_only_after_current_inventory
+    NetworkPanel::test_backend_rejection_of_direct_response_keeps_selection_and_same_prompt
+    NetworkPanel::test_back_clears_inline_secret_without_releasing_foreign_work
+    NetworkPanel::test_blocked_overview
+    NetworkPanel::test_cancel_restores_pointer_or_keyboard_modality
+    NetworkPanel::test_removed_adapter_cancels_prompt_without_fallback_scan
+    NetworkPanel::test_retry_press_starts_connect_and_only_its_prompt_receives_kept_draft
+    NetworkPanel::test_signal_band_hysteresis_and_current_monitor_reading
+    NetworkPanel::test_adapter_change_and_removal_clear_auth_and_leave_safe_focus
+    NetworkPanel::test_deferred_prompt_focus_restoration_keeps_failed_draft_selected
+    NetworkPanel::test_first_join_known_attribute_preserves_row_focus_and_feedback
+    NetworkPanel::test_forget_copy_by_security_and_currency
+    NetworkPanel::test_forget_failure_codes
+    NetworkPanel::test_forget_menu_keys_escape_clearance_and_confirmation
+    NetworkPanel::test_inline_password_scrolls_into_bounded_host_after_scan_ack
+    NetworkPanel::test_join_failure_codes
+    NetworkPanel::test_known_attribute_and_missing_target_keep_prompt_but_wrong_request_never_responds
+    NetworkPanel::test_pointer_entry_double_click_and_pending_delay_leave_peers_live
+    NetworkPanel::test_prompt_validation_submit_and_cancel_keep_following_rows_still
+    NetworkPanel::test_scan_error_and_external_scan_use_heading_slots
+    NetworkPanel::test_scan_progress_uses_station_reading_without_cancel_or_timeout
+    NetworkPanel::test_submitted_password_and_retry_keep_the_same_visible_prompt_without_refading
     NetworkPanel::test_failure_selects_once_and_refresh_preserves_cursor_selection_and_focus    # 220 ms
     NetworkPanel::test_kept_password_has_one_cancel_and_no_selection_while_joining    # 219 ms
     NetworkPanel::test_backend_validation_rejection_keeps_draft_editable    # 214 ms

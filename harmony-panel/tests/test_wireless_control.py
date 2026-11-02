@@ -1475,6 +1475,154 @@ class WifiTests(unittest.TestCase):
         self.assertFalse(event["busy"])
         self.assertEqual(json.loads(diagnostics.getvalue())["code"], "PermissionDenied")
 
+    def test_fast_scan_completion_requires_method_success_and_subsequent_fresh_inventory(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        self.assertFalse(self.events[-1]["busy"])
+        self.assertEqual(self.events[-1]["requestId"], 1)
+        self.assertNotIn("scanCompleted", self.events[-1]["snapshot"])
+        self.controller.refresh()
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        callback(self.bus, (Result(()), None), None)
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        self.controller.refresh()
+        expected = dict(lease="screen:1", requestId=1, target=self.station)
+        self.assertEqual(self.controller.snapshot["scanCompleted"], expected)
+        self.assertFalse(self.controller.snapshot["adapters"][0]["scanning"])
+        self.controller.publish()
+        self.assertEqual(self.events[-1]["snapshot"]["scanCompleted"], expected)
+        self.controller.refresh()
+        self.assertEqual(self.controller.snapshot["scanCompleted"], expected)
+        self.assertIsNone(self.controller.active)
+        self.assertEqual(self.controller.tasks.qsize(), 0)
+
+    def test_scan_completion_during_inventory_read_waits_for_the_next_refresh(self):
+        del self.bus.objects[self.network]
+        self.controller.refresh()
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        pending = self.controller.scan_result
+        original = self.bus.call_sync
+
+        def complete_during_read(*args):
+            result = original(*args)
+            if args[3] == "GetManagedObjects":
+                result = Result(copy.deepcopy(result.value))
+                callback(self.bus, (Result(()), None), None)
+                self.bus.objects[self.network] = {wireless.NETWORK: dict(
+                    Name="After completion", Type="open", Device=self.station)}
+            return result
+
+        with patch.object(self.bus, "call_sync", side_effect=complete_during_read):
+            self.controller.refresh()
+        self.assertFalse(pending["complete"], "The captured record must remain immutable")
+        self.assertIsNot(self.controller.scan_result, pending)
+        self.assertTrue(self.controller.scan_result["complete"])
+        self.assertEqual(self.controller.snapshot["entries"], [])
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        self.controller.refresh()
+        self.assertEqual(self.controller.snapshot["scanCompleted"],
+                         dict(lease="screen:1", requestId=1, target=self.station))
+        self.assertEqual([entry["name"] for entry in self.controller.snapshot["entries"]],
+                         ["After completion"])
+
+    def test_scan_completion_waits_for_scanning_to_end_after_method_reply(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        self.bus.objects[self.station][wireless.STATION]["Scanning"] = True
+        callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        self.bus.objects[self.station][wireless.STATION]["Scanning"] = False
+        self.controller.refresh()
+        self.assertEqual(self.controller.snapshot["scanCompleted"],
+                         dict(lease="screen:1", requestId=1, target=self.station))
+
+    def test_obsolete_scan_callback_cannot_complete_new_lease_target_or_request(self):
+        other = "/other-station"
+        self.bus.objects[other] = {
+            wireless.IWD + ".Device": {"Name": "wlan1", "Powered": True},
+            wireless.STATION: {"State": "disconnected"},
+        }
+        self.controller.refresh()
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            old_callback = call.call_args.args[-2]
+            self.controller.submit(dict(action="scan", target=other, requestId=2, lease="screen:2"))
+            new_callback = call.call_args.args[-2]
+        old_callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        new_callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        expected = dict(lease="screen:2", requestId=2, target=other)
+        self.assertEqual(self.controller.snapshot["scanCompleted"], expected)
+        old_callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        self.assertEqual(self.controller.snapshot["scanCompleted"], expected)
+
+    def test_new_daemon_rejects_old_scan_callback(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        self.bus.owner = ":1.9"
+        self.controller.refresh()
+        callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        self.assertTrue(self.controller.ready)
+
+    def test_new_daemon_drops_previously_completed_scan_marker(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        self.assertIn("scanCompleted", self.controller.snapshot)
+        self.bus.owner = ":1.9"
+        self.controller.refresh()
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+
+    def test_inprogress_scan_reply_can_complete_without_observed_true_phase(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        error = wireless.Gio.DBusError.new_for_dbus_error("net.connman.iwd.InProgress", "private")
+        callback(self.bus, (None, error), None)
+        self.controller.refresh()
+        self.assertEqual(self.controller.snapshot["scanCompleted"],
+                         dict(lease="screen:1", requestId=1, target=self.station))
+        self.assertEqual(self.controller.code, "")
+
+    def test_failed_scan_never_publishes_successful_empty_completion(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        error = wireless.Gio.DBusError.new_for_dbus_error("net.connman.iwd.PermissionDenied", "private")
+        with contextlib.redirect_stderr(io.StringIO()):
+            callback(self.bus, (None, error), None)
+        self.controller.refresh()
+        self.assertNotIn("scanCompleted", self.controller.snapshot)
+        self.assertEqual(self.controller.code, "PermissionDenied")
+
+    def test_scan_completion_does_not_overwrite_a_concurrent_write_outcome(self):
+        with patch.object(self.bus, "call") as call:
+            self.controller.submit(dict(action="scan", target=self.station, requestId=1, lease="screen:1"))
+            callback = call.call_args.args[-2]
+        self.controller.submit(dict(action="connect", target=self.network, requestId=2, lease="screen:1"))
+        active = self.controller.active
+        self.controller.code = "NotFound"
+        callback(self.bus, (Result(()), None), None)
+        self.controller.refresh()
+        self.assertIs(self.controller.active, active)
+        self.assertEqual(self.controller.request_id, 2)
+        self.assertEqual(self.controller.code, "NotFound")
+        self.assertEqual(self.controller.snapshot["scanCompleted"],
+                         dict(lease="screen:1", requestId=1, target=self.station))
+
     def test_long_connect_publishes_readings_each_second_and_after_every_refresh(self):
         release, started = threading.Event(), threading.Event()
         def connect(path, interface, method, args):

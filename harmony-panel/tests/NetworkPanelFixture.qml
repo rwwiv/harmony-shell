@@ -19,6 +19,8 @@ Item {
         property string errorCode: ""
         property bool passphraseSent: false
         property string requestAction: ""
+        property string phase: ""
+        property int replyRequestId: -1
         property var powerIntent: null
         property string powerTarget: ""
         property string powerOwner: ""
@@ -119,11 +121,17 @@ Item {
             ]);
         }
         function ack() {
+            replyRequestId = requestId;
             pending = false;
             busy = false;
             if (requestId === powerRequestId && errorText)
                 powerIntent = null;
             flushPower();
+        }
+        function completeScan(tuple) {
+            snapshot = Object.assign({}, snapshot, {
+                scanCompleted: tuple || {lease: lease, requestId: requestId, target: snapshot.adapters[0].path}
+            });
         }
         function requestPower(target, value, owner) {
             const adapter = snapshot.adapters.find(a => a.path === target);

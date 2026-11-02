@@ -1755,26 +1755,55 @@ Power still queues behind Disconnect; Choose network remains navigation.
 Known in-range networks connect from the same list as new networks. Password
 controls stay under their initiating entry, bound by request/lease/target identity.
 **Network settings** releases owned work and clears secrets before the existing Impala
-handoff. Impala handles saved profiles, forgetting (until the picker pass), manual/hidden enrollment, and
+handoff. Impala handles saved profiles out of range, manual/hidden enrollment, and
 other advanced Wi-Fi management. A Harmony settings tool is deferred; backend
 enrollment/forget safeguards remain intact. Hardware behavior remains user-run
 verification. Scope decision:
 `~/Developer/memory/decisions/20261003-use-details-first-network-overview-and-explicit-picker.md`
 supersedes the earlier compact-summary composition while retaining the Impala handoff.
 
-Network's picker keeps 40px minimum commands and 12px horizontal/6px vertical label insets;
-the overview uses 32px Quiet navigation and a compact Direct Disconnect,
-neutral filled keyboard focus, and system-font text including addresses.
+Network's picker uses the navigator header, with Back leading and the same
+Network settings menu trailing. Nearby networks and Quiet Refresh stay above
+one 352px scroll region, with edge fades and the shared scroll indicator. Its
+option rows have one-line names, full-name tooltips, an inset keyboard ring,
+a Quiet signal ripple and a reserved 32px lane for saved rows' menus. The ripple
+keeps 0.75px outlines at its 0.943 scale; the glyph's default stroke is unchanged.
+The overview uses 32px Quiet navigation and a compact Direct Disconnect,
+with system-font text including addresses.
 `cornerScale` supplies 8px outer/4px inner corners; 0 restores square corners.
 Switch hit targets and credential fields remain 44px. The reviewed role defaults
 are shared through `components/PanelStyle.js`. Bluetooth retains its own composition.
 
-Opening the overview and telemetry updates never scan. Cancel releases its owned
+Opening the overview and telemetry updates never scan. Entering the picker starts
+one scan, deferred until its controller is ready and the write slot is free;
+leaving drops that deferred scan. Refresh reserves Scanning and refuses presses
+while scanning, with the shared pending delay for your scan and immediate text
+for a service-started scan. A scan failure uses the list heading's error slot.
+Back releases its owned
 join wait; an already-dispatched iwd scan can still finish. Selecting during a
 scan dispatches a connection at once. A newer choice supersedes the old join
 without blocking peer options. Rows use network paths as identity; becoming
 saved changes an attribute, not the delegate or its focus. A requested row holds
 its place and latest reading while it carries a request, prompt or outcome line.
+Rows sort current, saved, joinable, then needs setup; within each bucket they sort
+by signal band, name and path. Bands retain a five-point downward hysteresis.
+The current row reads the monitor's signal. WEP and unknown security types are
+omitted; unsaved Enterprise rows stay focusable and inert, naming their need for
+an iwd profile. Names that elide alike gain security and, where needed, signal-band
+qualifiers. Arrivals, departures and reorders freeze over the rows plus 16px,
+or while a prompt, row menu or confirmation is open. Focus follows the path.
+Confirmed joins return to the overview with Back's travel and focus on Choose
+network, and announce the connected name. Leaving early never returns on a late
+result. Pointer entries and confirmed returns guard the second double-click.
+
+Saved rows offer Forget network from their menu, right-click, Menu or Shift+F10.
+The inline confirmation focuses Quiet Cancel, with a compact Direct Forget away
+from the menu item's hit area. Copy names the security-specific consequences.
+Forget refuses repeats and Cancel from the press, shows Forgetting after the
+pending delay, and blocks rows, Refresh and row-menu items. Success leaves the
+row in its unsaved form; failure takes its status line in error ink. Both return
+focus to the row without leaving the picker. Native Forget consequences remain
+owner verification V38.7, including provisioned Enterprise profile deletion.
 WPA-Personal passwords appear only when iwd requests them. Credential drafts
 survive same-prompt inventory refreshes and stay read-only through a submitted
 join. Failure keeps and selects the draft. Join starts a new connect; only that
@@ -1785,11 +1814,16 @@ If the backend rejects a response but keeps the same prompt, the draft becomes
 editable and selected with that rejection beside it. A new prompt ID within the
 same connect clears the previous draft and accepts a fresh answer; it never
 automatically resends the rejected password.
-The retained password form owns the only Cancel while joining. Submit and retry
+The shared passphrase prompt validates on Join or Enter, including empty and
+UTF-8 byte-length checks, with a Quiet Cancel and compact Priority Join.
+The retained password form owns the only Cancel while joining; Cancel refuses
+once submitted, and Escape then acts as Back. Submit and retry
 clear the password selection; rejection or failure selects it for correction.
 Selection is triggered once by a failed request, never by inventory or outcome
 refreshes, which preserve the user's cursor, selection and focus.
 Late prompt cleanup also leaves a settled draft's focus alone.
+Unsubmitted cancellation returns focus to its row and keeps an inert gap at the
+drawn prompt height, validation included, while the pointer stays in the region.
 Join failures belong to their picker row and never fall back into the overview,
 including after Back, reopening or a late abandoned result. The overview keeps
 owned power failures and controller-lifecycle or settings-handoff failures.
@@ -1820,6 +1854,11 @@ and publishes while a long operation awaits its reply, publishes after each
 readback refresh, and emits a one-second heartbeat while a write is active.
 Wi-Fi scans use a separate asynchronous read, without owning the write slot;
 their running state comes from the station reading, not the method reply.
+Successful scan completion has a separate lease/request/adapter tuple in the
+snapshot, published after the method outcome and a fresh powered, non-scanning
+inventory read. This also completes scans whose true phase polling misses.
+Dispatch acknowledgement alone never establishes an empty result; scan failure
+stays in the heading without claiming that no networks were found.
 Both wireless inventory and the monitor's station record carry the station's
 `state` and its `network` path while connecting, connected or roaming. Connecting
 does not claim a connected link or expose its SSID as confirmed telemetry.

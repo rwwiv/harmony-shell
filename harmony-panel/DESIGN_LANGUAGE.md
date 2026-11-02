@@ -224,7 +224,7 @@ on the bar's glyphs are `native`.
   CaptureGlyphs.js. PopupSwitch's "?" is the control's value text and
   stays. Three horizontal dots mean only the waiting mark (M11).
 
-### 3b. A level glyph draws its unreached part as an outline `partial: C4.17b`
+### 3b. A level glyph draws its unreached part as an outline `native`
 
 - *Rule:* when a glyph shows a level by how much of a fixed form it fills
   (Wi-Fi's bands, a battery's charge), draw the reached part solid and the
@@ -240,8 +240,8 @@ on the bar's glyphs are `native`.
 - *Example:* the bar's Wi-Fi at fair signal draws the inner wedge and the middle
   band solid and the outer band as a 0.75 inset outline, all in #e0e0e0. The
   heavy set also uses 0.75 inset outlines; no unlit Wi-Fi band uses dim ink.
-  BatteryIcon's case is the unreached part's outline. Picker-row adoption
-  remains C4.17b. Native-scale verification at 1.33 and 2 remains owner check V43;
+  BatteryIcon's case is the unreached part's outline. Picker rows use the same
+  paths, with a 0.75 absolute stroke at 0.943 scale. Native-scale verification at 1.33 and 2 remains owner check V43;
   the centre-arc fallback is not selected without a native failure.
 - *Counterexample:* volume. The speaker adds and drops whole waves and draws no
   unreached wave, because its level reads on the track and the value beside it.
@@ -250,7 +250,7 @@ on the bar's glyphs are `native`.
   left for the next bar pass; a connected Wi-Fi with no strength reading keeps
   the full ripple, and the popup's details say "Signal Unknown".
 
-### 4. Confirm at the scope of the consequence `partial: C4.17b`
+### 4. Confirm at the scope of the consequence `native`
 
 - *Rule:*
   - When an action needs confirming, confirm it at the scope of its
@@ -278,7 +278,7 @@ on the bar's glyphs are `native`.
 - *Counterexample:* dismissing a live notification card asks nothing, because
   nothing is lost: the entry stays in the notification list.
 
-### 4a. A single-task surface or sub-view ends when its task is confirmed `partial: C4.2m, C4.17b`
+### 4a. A single-task surface or sub-view ends when its task is confirmed `partial: C4.2m`
 
 - *Rule:*
   - When a surface's whole purpose is one decision (one Priority commit, or peer
@@ -351,7 +351,7 @@ on the bar's glyphs are `native`.
   picker) shows the choice on the row: the current network says "Connected" on
   its line. Battery has no Details disclosure.
 
-### 6. ⋮ means one thing `partial: C4.17b`
+### 6. ⋮ means one thing `native`
 
 - *Rule:* ⋮ is a floating menu of verbs ("More actions"), anchored to itself,
   one per scope, never reflowing the surface; it holds what rule 2 sends there,
@@ -713,7 +713,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Tailscale's routing group leaves on the frame Off is
   confirmed, because your own request decides it, not a capability learned.
 
-**Needs action** `partial: C4.17b`
+**Needs action** `native`
 
 - *Rule:* the known condition is stated once, with a pointer to where it gets
   fixed. An option in an open list that can be completed only outside Harmony
@@ -774,7 +774,7 @@ invent guarantees the API does not give.
 - *Counterexample:* " · Offline" on every Calendar day heading restates the
   header's status, so it goes.
 
-### 8. Feedback never moves the next target `partial: C4.17b`
+### 8. Feedback never moves the next target `native`
 
 - *Rule:*
   - A control reserves its widest state label.
@@ -1270,7 +1270,7 @@ invent guarantees the API does not give.
   never replays an existing card's entrance. Only new cards slide; a burst joins
   one running entrance rather than restarting it.
 
-### M10. Layout animates only where you opened space, and never under a pointer that is using it `partial: C4.17b`
+### M10. Layout animates only where you opened space, and never under a pointer that is using it `native`
 
 - *Rule:* when you open space at a spot (a disclosure, results growing under a
   query you typed), height and revealed opacity animate together on
@@ -2047,7 +2047,7 @@ failure shows on the next opening. The opt-in portal probe adds
 "Wi-Fi · Sign-in required" with "Open sign-in page", and posts one notification
 per association (`pending: C4.17c, C4.17d, C4.17e`).
 
-**Network's picker** `pending: C4.17b`. A sub-view, [Back] Choose network …
+**Network's picker** `native`. A sub-view, [Back] Choose network …
 [⋮], scanning on entry, with Refresh on the list heading above one capped scroll
 region. Rows are the option variant: name over one line, the signal ripple, and
 ⋮ on saved rows holding Forget network, confirmed inline. Pressing a row joins at

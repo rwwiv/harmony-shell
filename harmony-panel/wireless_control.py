@@ -369,6 +369,7 @@ class Controller:
         self.discovery_lease = ""
         self.discovery_until = 0
         self.pending_discovery = None
+        self.scan_result = None
         self.discovery_start = None
         self.request_id = 0
         self.last_accepted_id = 0
@@ -460,23 +461,35 @@ class Controller:
             self.failure("scan", ControllerError("Gone"))
             self.publish({"requestId": request["requestId"], "code": "Gone"})
             return
+        scan = dict(lease=request["lease"], requestId=request["requestId"],
+                    target=request["target"], owner=self.owner, complete=False)
+        self.scan_result = scan
         if adapter["scanning"]:
+            self.scan_result = dict(scan, complete=True)
             self.publish()
             return
 
         def completed(connection, result, unused):
+            complete = False
             try:
                 connection.call_finish(result)
+                complete = True
             except Exception as error:  # noqa: BLE001 - sanitized read boundary
                 code = error_code(error, self.kind)
                 # iwd may have begun a scan between our reading and dispatch.
                 if code == "InProgress":
+                    complete = True
                     return
                 self.failure("scan", error, code)
                 with self.lock:
                     if self.request_id == request["requestId"] and not self.active:
                         self.code = code
                 self.publish({"requestId": request["requestId"], "code": code})
+            finally:
+                if complete:
+                    with self.lock:
+                        if self.scan_result is scan and self.owner == scan["owner"]:
+                            self.scan_result = dict(scan, complete=True)
 
         self.bus.call(
             self.owner, request["target"], STATION, "Scan", GLib.Variant("()", ()),
@@ -571,6 +584,7 @@ class Controller:
             raise errors[0]
 
     def refresh(self):
+        scan = self.scan_result
         try:
             owner = self.verified_owner()
         except Exception as error:
@@ -606,6 +620,14 @@ class Controller:
         if self.verified_owner() != owner:
             raise ControllerError("ServiceRestarted")
         snapshot = inventory(self.kind, objects, ordered)
+        if (
+            self.kind == "wifi" and scan and scan["complete"] and scan["owner"] == owner
+            and any(a["path"] == scan["target"] and a["powered"] and not a["scanning"]
+                    for a in snapshot["adapters"])
+        ):
+            snapshot["scanCompleted"] = {
+                key: scan[key] for key in ("lease", "requestId", "target")
+            }
         if self.kind == "bluetooth":
             rfkill_failed = False
             for adapter in snapshot["adapters"]:
