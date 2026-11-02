@@ -6,7 +6,7 @@ function defaults() {
     return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, studyLayout: true, launcherButton: false}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), interaction: Object.freeze({focusFollowsPointer: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
+    }), network: Object.freeze({captivePortalCheck: false}), interaction: Object.freeze({focusFollowsPointer: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
 }
 
 function keys(value, allowed, field) {
@@ -30,11 +30,18 @@ function parse(text) {
         // Parser exception messages can include the input. Never log them.
         return {error: "$: invalid JSON syntax"};
     }
-    let error = keys(value, ["panel", "workspaces", "appearance", "dictation", "interaction"], "$");
+    let error = keys(value, ["panel", "workspaces", "appearance", "dictation", "interaction", "network"], "$");
     if (error)
         return {error: error};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const network = has(value, "network") ? value.network : {};
+    error = keys(network, ["captivePortalCheck"], "$.network");
+    if (error)
+        return {error: error};
+    if (has(network, "captivePortalCheck") && typeof network.captivePortalCheck !== "boolean")
+        return {error: "$.network.captivePortalCheck: expected boolean"};
+    const captivePortalCheck = has(network, "captivePortalCheck") ? network.captivePortalCheck : fallback.network.captivePortalCheck;
     const interaction = has(value, "interaction") ? value.interaction : {};
     error = keys(interaction, ["focusFollowsPointer"], "$.interaction");
     if (error)
@@ -130,5 +137,5 @@ function parse(text) {
     return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, studyLayout: studyLayout, launcherButton: launcherButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), interaction: Object.freeze({focusFollowsPointer: focusFollowsPointer}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
+    }), network: Object.freeze({captivePortalCheck: captivePortalCheck}), interaction: Object.freeze({focusFollowsPointer: focusFollowsPointer}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
 }

@@ -1176,6 +1176,9 @@ Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
   "dictation": {
     "enabled": false
   },
+  "network": {
+    "captivePortalCheck": false
+  },
   "appearance": {
     "roundedCorners": true,
     "heavy": false,
@@ -1239,6 +1242,13 @@ rolling back to a settings parser that predates it.
 compares a combined month-grid/agenda fade with an opaque agenda (`false`). It
 applies live and settles any current transition. Add it only after loading this
 version, and remove it before rolling back to a parser that predates the key.
+
+`network.captivePortalCheck` accepts a boolean, default `false`. Off sends no
+probe traffic. Only add the key after loading this version; remove it before
+rolling back to a parser that predates it. Invalid values or other keys under
+`network` reject the entire document, retaining the last valid snapshot.
+Keep it off until owner verification V42 of interface binding, per-link DNS and
+the endpoint response. See [the probe contract](#captive-portal-probe).
 
 `interaction.focusFollowsPointer` accepts a boolean, default `false` (legacy
 focus grabs and outside-click dismissal). With `true`, real pointer movement
@@ -1683,6 +1693,52 @@ another source's current observations. Unknown is distinct from Off
 or Disconnected. Successful readback restores details without triggering discovery.
 Confirmed off/disconnected
 Wi-Fi state hides old details, and another adapter's connection is never substituted.
+
+### Captive portal probe
+
+The optional `PortalProbe.qml` backend is root-owned beside NetworkState and
+published as `services.portalProbe`. It exposes `state` (`off`, `idle`, `probing`,
+`online`, `portal`, `unknown`), `networkInterface` and an `association` counter.
+This stage adds no popup, bar or notification presentation.
+
+With `network.captivePortalCheck` enabled, each connected Wi-Fi association is
+probed once when a current monitor reading has an SSID, a usable address and a
+non-empty `primaryFamilies`. DHCP or default-route eligibility may arrive later.
+An SSID change or a confirmed disconnect starts a new association; a monitor
+failure does not. Selection searches all connected Wi-Fi interfaces for an
+eligible default route. Route transfers retain each still-connected association's
+result and single retry allowance; they do not create a new association. There
+is one retry 15 seconds after an unknown result. The
+`opened()` hook permits a portal re-check at most once per 10 seconds; there is
+no periodic polling. Losing eligibility cancels in-flight work, and turning the
+key off cancels it and discards late results immediately. At most one helper
+runs at a time.
+
+`captive_probe.py --interface <name>` sends one plain-HTTP GET to
+`http://ping.archlinux.org/nm-check.txt`, without cookies or redirect following.
+It resolves through resolve1 with the Wi-Fi ifindex and `NO_AUTO_START`, binds
+the socket to that interface before connecting, and never falls back to the
+default route or another resolver. Headers are capped at 8 KiB and body reads at
+512 bytes. Resolution has a 2-second limit, connect and reads 3 seconds, with a
+5-second monotonic budget across steps. The panel sends SIGTERM at 7 seconds
+and SIGKILL one second later if needed.
+
+HTTP 200 with a body starting `NetworkManager is online` means `online`; 511,
+301/302/303/307/308 and another 200 body mean `portal`. Other statuses and failures
+mean `unknown`, never a claim of no Internet. The helper emits one JSON result
+line (`result`, `code`, `elapsedMs`) and sanitized structured failure records.
+Logs contain no SSID, address, URL, headers or body. Persistent configuration
+failures (`bind-refused`, `resolver-absent`, `helper-missing`) log at error level;
+other unknown results log as warnings.
+
+Each enabled probe is an outbound request visible to Arch's operators and the
+network. Interface binding, per-link resolution and behavior under a Tailscale
+exit node need owner verification V42 before enabling the key. A refused bind
+has no fallback; keep the key off and redesign if V42 finds it unusable. No
+periodic re-check means a portal expiring within an association may be missed.
+
+Offline coverage uses fake sockets and a fake resolver, plus an injected QML
+process and fake modules. It does not establish live endpoint or routing behavior.
 
 ### Native wireless controls
 

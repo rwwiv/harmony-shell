@@ -19,6 +19,7 @@
 # in either list, so leave it where it is.
 
 
+harmony-panel/tests/test_portal_probe_backend.py    # injected QML process lifecycle and shortened watchdog/retry deadlines, about 1 s
 harmony-panel/tests/test_calendar_entry.py    # real two-second wrapper deadline; other tests total under 100 ms
 harmony-panel/tests/test_calendar_routing_native.py    # private offscreen production hosts, about 1 s
 harmony-panel/tests/test_native_harness_contracts.py    # 275 ms host contract; other tests total 1 ms

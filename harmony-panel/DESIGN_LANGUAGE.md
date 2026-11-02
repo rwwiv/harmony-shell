@@ -1684,7 +1684,7 @@ pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
 or `"well"`, default `"tile"` (`native`),
 `appearance.popup.attention.color`
 (`native`) and `network.captivePortalCheck`, default false
-(`pending: C4.17c`).
+(`native`).
 
 ### Geometry, rounding and opacity
 
@@ -2045,7 +2045,7 @@ scans, and only the first Wi-Fi adapter is used. Every fact reads Unknown only
 while its own source is not current. Network settings is ⋮'s handoff; its
 failure shows on the next opening. The opt-in portal probe adds
 "Wi-Fi · Sign-in required" with "Open sign-in page", and posts one notification
-per association (`pending: C4.17c, C4.17d, C4.17e`).
+per association (`partial: C4.17d, C4.17e`).
 
 **Network's picker** `native`. A sub-view, [Back] Choose network …
 [⋮], scanning on entry, with Refresh on the list heading above one capped scroll

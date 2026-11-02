@@ -13,6 +13,24 @@ TestCase {
     visible: true
     width: 400
     height: 600
+    function test_captive_portal_check_defaults_off_and_strictly_validates() {
+        compare(Settings.defaults().network.captivePortalCheck, false);
+        compare(Settings.parse("{}").snapshot.network.captivePortalCheck, false);
+        for (const enabled of [false, true]) {
+            const parsed = Settings.parse(JSON.stringify({network: {captivePortalCheck: enabled}}));
+            compare(parsed.error || "", "");
+            compare(parsed.snapshot.network.captivePortalCheck, enabled);
+            compare(Settings.parse(JSON.stringify(parsed.snapshot)).snapshot.network.captivePortalCheck, enabled);
+            verify(Object.isFrozen(parsed.snapshot.network));
+        }
+        for (const invalid of [null, 0, "false", [], {}])
+            compare(Settings.parse(JSON.stringify({network: {captivePortalCheck: invalid}})).error,
+                "$.network.captivePortalCheck: expected boolean");
+        compare(Settings.parse('{"network":{"unknown":true}}').error,
+            "$.network: unknown key (allowed: captivePortalCheck)");
+        for (const invalid of [null, false, [], 0, "true"])
+            compare(Settings.parse(JSON.stringify({network: invalid})).error, "$.network: expected object");
+    }
     function test_calendar_month_comparison_defaults_together_and_validates_boolean() {
         compare(Settings.defaults().appearance.calendarMonthFadeTogether, true);
         compare(Settings.parse("{}").snapshot.appearance.calendarMonthFadeTogether, true);

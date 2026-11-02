@@ -30,6 +30,9 @@ harmony-panel/tests/tst_Wireless.qml
 harmony-panel/tests/test_wireless_*.py
 
 [network]
+harmony-panel/tests/tst_PortalProbe.qml
+harmony-panel/tests/test_captive_probe.py
+harmony-panel/tests/test_portal_probe_backend.py
 harmony-panel/tests/tst_Network*.qml
 harmony-panel/tests/tst_Connectivity.qml
 harmony-panel/tests/test_network_monitor.py

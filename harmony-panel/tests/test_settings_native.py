@@ -204,10 +204,11 @@ class SettingsNativeTests(unittest.TestCase):
                 checks = 0
                 default_appearance = None
 
-                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False, tray_backing="tile", tray_glyph="layers"):
+                def expect(snapshot, error="", effective=None, popup=None, rounded=True, symbol="mochiy", dictation=False, study=True, launcher=False, tray_backing="tile", tray_glyph="layers", captive_portal=False):
                     nonlocal identity, previous_tick, checks, default_appearance
                     expected = {
                         "dictation": {"enabled": dictation},
+                        "network": {"captivePortalCheck": captive_portal},
                         "panel": {"edgeInset": snapshot["edgeInset"], "studyLayout": study, "launcherButton": launcher},
                         "workspaces": {
                             key: snapshot[key] for key in ("animation", "durationMs")
@@ -457,6 +458,18 @@ class SettingsNativeTests(unittest.TestCase):
                     settings.write_text('{"dictation":{}}')
                     expect(defaults)
                     # Every host follows the layout key live; an absent key reads true.
+                    # This fixture owns PanelSettings only, never a live PortalProbe.
+                    for enabled in (True, False, True):
+                        replacement.write_text(json.dumps({"network": {"captivePortalCheck": enabled}}))
+                        replacement.replace(settings)
+                        expect(defaults, captive_portal=enabled)
+                    for invalid in ("false", 0, 1, None, [], {}):
+                        settings.write_text(json.dumps({"network": {"captivePortalCheck": invalid}}))
+                        expect(defaults, "$.network.captivePortalCheck: expected boolean", captive_portal=True)
+                    settings.write_text('{"network":{"unknown_SECRET":true}}')
+                    expect(defaults, "$.network: unknown key", captive_portal=True)
+                    settings.write_text('{}')
+                    expect(defaults)
                     for study in (False, True, False):
                         replacement.write_text(json.dumps({"panel": {"studyLayout": study}}))
                         replacement.replace(settings)

@@ -23,6 +23,7 @@ Scope {
     readonly property alias powerProfiles: powerProfiles
     readonly property alias batteryState: batteryState
     readonly property alias networkState: networkState
+    readonly property alias portalProbe: portalProbe
     readonly property alias bluetoothState: bluetoothState
     readonly property var bluetoothWireless: nativeWireless ? bluetoothWirelessService : null
     readonly property var wifiWireless: nativeWireless ? wifiWirelessService : null
@@ -151,6 +152,12 @@ Scope {
     NetworkState {
         id: networkState
         helperPath: root.panelDirectory + "/network_monitor.py"
+    }
+    PortalProbe {
+        id: portalProbe
+        helperPath: root.panelDirectory + "/captive_probe.py"
+        network: networkState
+        settings: panelSettings
     }
     BluetoothState {
         id: bluetoothState
