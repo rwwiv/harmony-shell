@@ -1005,7 +1005,7 @@ invent guarantees the API does not give.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
-### 15. Rare things need a visible way in; muscle-memory things do not `partial: C4.18b`
+### 15. Rare things need a visible way in; muscle-memory things do not `native`
 
 - *Rule:*
   - When you won't reliably remember a capability's shortcut, give it one
@@ -2046,6 +2046,9 @@ while its own source is not current. Network settings is ⋮'s handoff; its
 failure shows on the next opening. The opt-in portal probe adds
 "Wi-Fi · Sign-in required" with "Open sign-in page", and posts one notification
 per association (`native`).
+The keyboard twin is `native`: `network toggle` and `harmony-menu network`,
+opening the overview with the ring on its first safe target, even without a Wi-Fi
+controller.
 
 **Network's picker** `native`. A sub-view, [Back] Choose network …
 [⋮], scanning on entry, with Refresh on the list heading above one capped scroll

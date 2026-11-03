@@ -469,6 +469,35 @@ TestCase {
         panel.failure = "";
         verify(!error.visible);
     }
+    function test_keyboard_reset_safe_targets_have_first_focus_ring_and_pointer_reset_clears_it_data() {
+        return [{tag: "choose", state: "on", target: "chooseNetworkAction"},
+                {tag: "power", state: "off", target: "wifiPower"},
+                {tag: "overflow", state: "absent", target: "networkOverflow"},
+                {tag: "settings", state: "controller-absent", target: "chooseNetworkAction"}];
+    }
+    function test_keyboard_reset_safe_targets_have_first_focus_ring_and_pointer_reset_clears_it(data) {
+        if (data.state === "off")
+            adapterState({powered: false, connected: false, state: "disconnected", network: null});
+        else if (data.state === "absent")
+            backend.snapshot = {adapters: [], entries: []};
+        else if (data.state === "controller-absent")
+            panel.controller = null;
+        panel.reset(true);
+        const target = item(data.target);
+        tryVerify(() => target.activeFocus);
+        compare(target.focusReason, Qt.TabFocusReason);
+        verify(target.visualFocus);
+        const ring = findChild(target, "popupFocusRing");
+        verify(ring && ring.visible);
+        compare(panel.actions.page, "overview");
+        compare(backend.calls, []);
+        panel.reset(false);
+        tryVerify(() => target.activeFocus);
+        compare(target.focusReason, Qt.OtherFocusReason);
+        verify(!target.visualFocus);
+        verify(!ring.visible);
+        compare(backend.calls, []);
+    }
     function test_overview_focus_order_and_track_and_pill_ink_edges() {
         panel.reset(true);
         tryVerify(() => item("chooseNetworkAction").activeFocus);

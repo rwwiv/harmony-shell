@@ -1671,7 +1671,25 @@ adding another observer. See
 [feedback and fallback policy](STYLE.md#feedback-and-fallbacks) across all surfaces.
 
 Network uses `network_monitor.py` with standalone iwd and kernel interface/route
-data, not NetworkManager. It subscribes to changes and samples counters every
+data, not NetworkManager. `harmony-menu network` sends one `network toggle` request:
+
+```sh
+quickshell ipc --path ~/.config/quickshell/panel.qml call -- network toggle
+```
+
+The keyboard route opens the overview on the focused screen, falling back to the
+first, with focus and its ring on the first safe target: Choose network, the Wi-Fi
+switch when off, or More actions when no overview command is available. Without a
+Wi-Fi controller it still opens, focused on Open Network settings. Opening the
+overview never scans. A second call closes Network on any screen before checking
+opening guards. Opening refuses with the bar hidden, no host or Network control,
+or Capture busy or committed to its handoff. Admission closes Session, Capture and
+Reminder before opening the shared popover. Another popover switches in place on
+that screen or closes on the previous screen. The wrapper accepts no argument,
+has a two-second deadline and one-second kill grace, exits 0 only for `true`, and
+exits 2 otherwise without retry, Walker or cold start. No binding is installed.
+
+The monitor subscribes to changes and samples counters every
 10 seconds. It does not scan, connect, or activate iwd. Physical default routes
 are ranked by metric within each address family. The header prefers IPv4, then
 IPv6, breaking equal-cost ties by interface name;

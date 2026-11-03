@@ -67,6 +67,7 @@ Scope {
     }
     readonly property Item trayControl: content.loadedContent?.trayControl ?? null
     readonly property alias calendarControl: clockButton
+    readonly property Item networkControl: content.loadedContent?.networkControl ?? null
     // Keep the hidden menu alive while its action handler finishes (notably Mixer).
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
@@ -153,6 +154,19 @@ Scope {
         }
         sharedPopup.keyboardOpening = keyboard;
         coordinator.toggle(root, clockButton, "calendar");
+        if (!sharedPopup.opened)
+            sharedPopup.keyboardOpening = false;
+        return sharedPopup.opened;
+    }
+
+    function openNetwork(keyboard) {
+        const control = networkControl;
+        if (!control || !control.visible) {
+            sharedPopup.keyboardOpening = false;
+            return false;
+        }
+        sharedPopup.keyboardOpening = keyboard;
+        coordinator.toggle(root, control, "network");
         if (!sharedPopup.opened)
             sharedPopup.keyboardOpening = false;
         return sharedPopup.opened;
@@ -339,6 +353,7 @@ Scope {
         Row {
             id: systemButtons
             readonly property alias trayControl: trayButton
+            readonly property alias networkControl: networkButton
             property real centerPitch: Style.barIconCenterPitch
             readonly property string popupAlignment: "right"
             readonly property var trailingModule: children.filter(child => child.visible && child.width > 0).reduce((last, child) => !last || child.x + child.width > last.x + last.width ? child : last, null)

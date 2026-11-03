@@ -370,6 +370,15 @@ Scope {
         focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
         barShown: barVisibility.shown
     }
+    NetworkRouting {
+        coordinator: popovers
+        sessionSurface: sessionHost
+        captureSurface: captureHost
+        reminderHost: reminderSurface
+        screens: Quickshell.screens
+        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        barShown: barVisibility.shown
+    }
     TrayRouting {
         coordinator: popovers
         sessionSurface: sessionHost

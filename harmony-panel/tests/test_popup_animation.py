@@ -52,6 +52,7 @@ class PopupAnimationTests(unittest.TestCase):
                 "SessionFocusFixture.qml",
                 "TrayRoutingFixture.qml",
                 "CalendarRoutingFixture.qml",
+                "NetworkRoutingFixture.qml",
             ):
                 shutil.copytree(PANEL / "assets", root / "assets")
                 for path in PANEL.iterdir():
@@ -136,7 +137,7 @@ Item {
                     "    property real implicitWidth: 0\n    property real implicitHeight: 0\n    width: implicitWidth",
                 )
             (root / "FakePanelWindow.qml").write_text(window)
-            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml", "CalendarRoutingFixture.qml"):
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml", "CalendarRoutingFixture.qml", "NetworkRoutingFixture.qml"):
                 # Keep production bindings, loaders, menu factories and lifecycle;
                 # replace only platform surfaces/grabs, never connect to Wayland.
                 for name in (
@@ -221,7 +222,7 @@ Item {
                 PANEL / "tests" / fixture,
                 root / fixture,
             )
-            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml", "CalendarRoutingFixture.qml"):
+            if fixture in ("MotionPropagationFixture.qml", "SessionFocusFixture.qml", "TrayRoutingFixture.qml", "CalendarRoutingFixture.qml", "NetworkRoutingFixture.qml"):
                 # Tooling sees the real source layout; staged inert hosts live
                 # beside this copied fixture inside its private virtual root.
                 target = root / fixture
@@ -236,6 +237,12 @@ Item {
                         .replace("WlrKeyboardFocus.None", "0")
                         .replace("WlrKeyboardFocus.OnDemand", "1")
                     )
+            if fixture == "NetworkRoutingFixture.qml":
+                source = (PANEL / "tests" / "NetworkPanelFixture.qml").read_text()
+                (root / "NetworkPanelFixture.qml").write_text(
+                    source.replace('import ".."', 'import "."')
+                    .replace('import "../components"', 'import "components"')
+                )
             if fixture == "PopupFocusFixture.qml":
                 source = (PANEL / "PanelInstance.qml").read_text()
                 method = re.search(

@@ -38,6 +38,8 @@ harmony-panel/tests/test_notice_icons.py
 harmony-panel/tests/tst_Network*.qml
 harmony-panel/tests/tst_Connectivity.qml
 harmony-panel/tests/test_network_monitor.py
+harmony-panel/tests/test_network_routing_native.py
+harmony-panel/tests/test_network_entry.py
 harmony-panel/tests/test_connectivity_native.py
 
 [vpn]
