@@ -245,6 +245,7 @@ class PrivateBusTests(unittest.TestCase):
         self.flags = []
         self.job_result = "done"
         self.fail_set = False
+        self.subscribe_error = ""
         self.hold_jobs = False
         self.hold_reads = False
         self.held = []
@@ -299,6 +300,9 @@ class PrivateBusTests(unittest.TestCase):
                 return
             value = GLib.Variant("()", ())
         elif method == "Subscribe":
+            if self.subscribe_error:
+                invocation.return_dbus_error(self.subscribe_error, "subscription rejected")
+                return
             value = GLib.Variant("()", ())
         elif method == "GetUnit":
             value = GLib.Variant("(o)", (bridge.SYSTEMD_PATH + "/unit/hypridle_2eservice",))
@@ -380,6 +384,28 @@ class PrivateBusTests(unittest.TestCase):
         recovered = self.ready(process, events, True)
         self.assertEqual(recovered["actionError"], "")
         self.assertEqual((self.root / "metadata").read_text(), "true")
+
+    def test_idle_already_subscribed_still_reads_and_observes_status(self):
+        self.subscribe_error = bridge.SYSTEMD + ".AlreadySubscribed"
+        process, events = self.monitor("idle")
+        result = self.ready(process, events, False)
+        self.assertEqual(result["error"], "")
+        self.active = "inactive"
+        self.changed("idle")
+        result = self.ready(process, events, True)
+        self.assertEqual(result["error"], "")
+        self.assertEqual(self.calls.count("Subscribe"), 1)
+        self.assertGreaterEqual(self.calls.count("GetAll"), 2)
+        self.assertNotIn("StopUnit", self.calls)
+        self.assertNotIn("StartUnit", self.calls)
+
+    def test_idle_other_subscription_errors_remain_visible_and_block_reads(self):
+        self.subscribe_error = "org.freedesktop.DBus.Error.AccessDenied"
+        process, events = self.monitor("idle")
+        result = self.expect(process, events, lambda v: self.subscribe_error in v["error"])
+        self.assertIsNone(result["enabled"])
+        self.assertNotIn("GetUnit", self.calls)
+        self.assertNotIn("GetAll", self.calls)
 
     def test_idle_job_signals_both_directions_and_failed_jobs(self):
         process, events = self.monitor("idle")

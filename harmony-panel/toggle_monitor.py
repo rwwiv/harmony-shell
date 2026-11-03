@@ -280,10 +280,17 @@ class Monitor:
             def call(path, interface, method, signature=None, args=()):
                 if self.stopped or generation != self.generation:
                     raise RuntimeError("Service owner changed")
-                value = bus.call_sync(owner, path, interface, method,
-                                      self.glib.Variant(signature, args) if signature else None,
-                                      None, self.gio.DBusCallFlags.NO_AUTO_START,
-                                      CALL_TIMEOUT_MS, cancel).unpack()
+                try:
+                    value = bus.call_sync(owner, path, interface, method,
+                                          self.glib.Variant(signature, args) if signature else None,
+                                          None, self.gio.DBusCallFlags.NO_AUTO_START,
+                                          CALL_TIMEOUT_MS, cancel).unpack()
+                except self.glib.Error as error:
+                    if (interface != MANAGER or method != "Subscribe"
+                            or self.gio.DBusError.get_remote_error(error) != SYSTEMD + ".AlreadySubscribed"):
+                        raise
+                    # A prior subscription can outlive the Backend on this connection.
+                    value = ()
                 if self.stopped or generation != self.generation:
                     raise RuntimeError("Service owner changed")
                 return value
