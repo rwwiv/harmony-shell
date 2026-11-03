@@ -213,7 +213,7 @@ TestCase {
         compare(view.width, Style.osdWidth);
         fuzzyCompare(findChild(view, "osdTrack").width, 232.35, 0.000001);
     }
-    function test_media_kinds_draw_a_glyph_and_text_on_the_strip() {
+    function test_media_kinds_draw_filled_centered_glyphs_in_the_mute_pill() {
         const paths = {
             "media": "M7 4 L18 11 L7 18 Z",
             "media-pause": "M6 4 H9.5 V18 H6 Z M12.5 4 H16 V18 H12.5 Z",
@@ -228,39 +228,60 @@ TestCase {
             verify(osdState.present(kind, -1, "A - B", ""));
             verify(osdState.shown);
             view.snapshot = osdState.snapshot;
-            compare(view.width, Style.osdWidth);
-            compare(view.height, Style.osdHeight);
+            tryCompare(view, "muteAmount", 1);
+            compare(view.width, Style.osdMutedWidth);
+            compare(view.height, Style.osdMutedHeight);
             const icon = findChild(view, "osdStatusIcon");
             verify(icon.visible);
             compare(icon.width, 22);
             compare(icon.height, 22);
-            compare(icon.scale, Style.osdScale);
+            compare(icon.scale, Style.osdScale * Style.osdMutedIconScale);
+            fuzzyCompare(icon.x + icon.width / 2, view.width / 2, 0.000001);
+            fuzzyCompare(icon.y + icon.height / 2, view.height / 2, 0.000001);
             const shapePath = icon.data[0];
             compare(shapePath.strokeWidth, 1.5);
-            compare(shapePath.fillColor, "#00000000");
+            compare(shapePath.fillColor, view.foreground);
             const path = shapePath.pathElements[0].path;
             compare(path, paths[kind]);
             verify(!seen.includes(path));
             seen.push(path);
             verify(!findChild(view, "osdTrack").visible);
             const message = findChild(view, "osdMessage");
-            verify(message.visible);
-            compare(message.text, "A - B");
+            verify(!message.visible);
+            compare(message.text, "");
             compare(message.textFormat, Text.PlainText);
         }
+        for (const kind of ["brightness", "keyboard", "touchpad", "touchscreen", "info"]) {
+            view.snapshot = {kind: kind, level: -1, text: "Other feedback"};
+            tryCompare(view, "muteAmount", 0);
+            const icon = findChild(view, "osdStatusIcon");
+            compare(icon.data[0].fillColor, "#00000000");
+            compare(icon.data[0].strokeWidth, 1.5);
+            compare(icon.scale, Style.osdScale);
+            compare(view.width, Style.osdWidth);
+            verify(findChild(view, "osdMessage").visible);
+        }
     }
-    function test_media_text_elides_right_and_never_widens_the_strip() {
+    function test_media_titles_stay_hidden_at_mute_size_and_boosted_scale() {
         verify(osdState.present("media", -1, "W".repeat(160), ""));
         const view = createTemporaryObject(viewComponent, test, {
             snapshot: osdState.snapshot
         });
         verify(view !== null);
         const message = findChild(view, "osdMessage");
-        tryCompare(message, "truncated", true);
-        compare(message.elide, Text.ElideRight);
-        fuzzyCompare(message.width, 232.35, 0.000001);
-        compare(view.width, Style.osdWidth);
-        compare(view.height, Style.osdHeight);
+        for (const boost of [1, 1.5, 2]) {
+            view.sizeScale = boost;
+            tryCompare(view, "muteAmount", 1);
+            compare(view.width, Style.osdMutedWidth * boost);
+            compare(view.height, Style.osdMutedHeight * boost);
+            verify(!message.visible);
+            compare(message.text, "");
+            verify(!findChild(view, "osdTrack").visible);
+            const icon = findChild(view, "osdStatusIcon");
+            fuzzyCompare(icon.scale, Style.osdScale * boost * Style.osdMutedIconScale, 0.000001);
+            fuzzyCompare(icon.x + icon.width / 2, view.width / 2, 0.000001);
+            fuzzyCompare(icon.y + icon.height / 2, view.height / 2, 0.000001);
+        }
     }
     function test_media_text_limit_counts_utf16_units() {
         const title = "🎵".repeat(80);
@@ -278,9 +299,10 @@ TestCase {
             verify(osdState.present(kind, kind === "input" || kind === "output" ? 0.5 : -1, "A - B", ""));
             view.snapshot = osdState.snapshot;
             wait(0);
-            compare(view.muteAmount, 0);
-            compare(view.width, Style.osdWidth);
-            compare(view.height, Style.osdHeight);
+            const media = kind.startsWith("media");
+            compare(view.muteAmount, media ? 1 : 0);
+            compare(view.width, media ? Style.osdMutedWidth : Style.osdWidth);
+            compare(view.height, media ? Style.osdMutedHeight : Style.osdHeight);
         }
         for (const kind of ["media", "media-pause", "media-stop", "media-next", "media-previous"]) {
             view.animationsEnabled = false;
@@ -291,9 +313,9 @@ TestCase {
             verify(osdState.present(kind, -1, "A - B", ""));
             view.snapshot = osdState.snapshot;
             wait(0);
-            compare(view.muteAmount, 0);
-            compare(view.width, Style.osdWidth);
-            compare(view.height, Style.osdHeight);
+            compare(view.muteAmount, 1);
+            compare(view.width, Style.osdMutedWidth);
+            compare(view.height, Style.osdMutedHeight);
         }
     }
     function test_unknown_media_kind_is_rejected() {

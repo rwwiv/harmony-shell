@@ -542,10 +542,9 @@ The compatibility router reads media metadata before running `playerctl` once,
 then polls every 30ms for up to 0.65s for a confirmed playback state or changed
 track tuple (track ID, artist, title). Each read is bounded by 0.5s and the
 remaining settle budget. It presents play, pause, stop, next or previous artwork
-only after confirmation, with `Artist - Title`, either field alone, or the
-player name when both are empty. Whitespace and controls collapse to spaces;
-text is plain, limited to 160 UTF-16 units without splitting a character, and
-passed as one IPC argument.
+only after confirmation. Media feedback is a filled icon centered in the same
+compact pill and at the same icon scale as mute, with no title or progress track.
+Track metadata remains part of confirmation but is not displayed.
 Unreadable or unsettled metadata shows nothing and logs at most one sanitized
 readback diagnostic; a completed action still exits 0. Action failures retain
 exit 1 and their existing diagnostic, without feedback or replay. Passive

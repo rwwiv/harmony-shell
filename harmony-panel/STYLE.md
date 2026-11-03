@@ -560,14 +560,13 @@ using `PopupStyle.osdSurface` with live popup RGB darkened by `1.18`
 `dmenu/PickerStyle.qml`, with the launcher's 1px, 10%-opacity edge and no shadow,
 or title. Use an icon and a continuous level
 track without a numeric reading. Custom messages replace the track with text,
-never invent a level. Confirmed media events use the same text strip with
-outline play, pause, stop, next or previous artwork, never the audio mute morph.
+never invent a level. Confirmed media events use an icon-only pill with
+filled play, pause, stop, next or previous artwork, centered at the mute icon's
+scale and using the mute pill's dimensions. Media events snap to that compact
+shape without the audio mute morph, and show neither title nor progress track.
 The router confirms playback state or a changed track tuple after the action;
-unreadable or unsettled metadata stays quiet. Its reading is `Artist - Title`,
-either field alone, or the player name when neither is present, with whitespace
-and controls collapsed and a 160 UTF-16-unit cap that never splits a character.
-Text stays plain and elides
-right without widening the strip. There is no passive media observer.
+unreadable or unsettled metadata stays quiet. Track metadata is used for
+confirmation, not displayed. There is no passive media observer.
 OSD remains pill-shaped independently of `appearance.roundedCorners`.
 Confirmed audio mute collapses the strip to a 70×51.92px reference pill, with
 1.3× artwork. Same-kind mute changes while visible morph reversibly over 240ms
