@@ -1415,8 +1415,9 @@ invent guarantees the API does not give.
   plain text with collapsed whitespace and controls, capped at 160 UTF-16 units
   without splitting a character,
   and elided right in the existing strip. Only an explicit key command presents;
-  unconfirmed readback and passive player changes stay quiet. The live wrapper
-  handoff remains pending C5.1d.
+   unconfirmed readback and passive player changes stay quiet. The live wrapper
+   routes media keys through this confirmed feedback path; native-off calls keep
+   SwayOSD's feedback.
 - *Counterexample:* reminder delivery answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.
 

@@ -549,8 +549,9 @@ passed as one IPC argument.
 Unreadable or unsettled metadata shows nothing and logs at most one sanitized
 readback diagnostic; a completed action still exits 0. Action failures retain
 exit 1 and their existing diagnostic, without feedback or replay. Passive
-player changes open nothing. The live wrapper still handles media keys directly
-until the separately owner-gated C5.1d handoff; no wrapper change is included here.
+player changes open nothing. The live wrapper forwards media keys with their
+original arguments to this router. Unsupported actions and native-off calls
+retain SwayOSD's handling and feedback.
 
 IPC has a two-second timeout and one-second kill grace. Explicit pre-dispatch
 `unavailable`/`rejected`, the exact Quickshell 0.3.1 absent-method response, or an

@@ -35,11 +35,22 @@ if name == 'quickshell':
     elif method == 'ready': print('true')
     elif method == 'audio': print('{"ticket":7,"node":42}')
     elif method == 'confirm': print('shown')
+    elif method == 'present' and os.environ.get('PRESENT_FAIL'): sys.exit(1)
     else: print('true')
 elif name == 'wpctl' and args[0] == 'get-volume': print('Volume: 0.55')
 elif name == 'pactl': print('Mute: yes')
 elif name == 'brightnessctl' and '--machine-readable' in args: print('backlight,backlight,25,25%,100')
 elif name == 'hyprland-monitor-focused': print('fixture')
+elif name == 'playerctl':
+    if args[0] == 'metadata':
+        sequence = json.loads(os.environ.get('MEDIA', '[null]'))
+        counter = Path(os.environ['CALLS'] + '.metadata')
+        index = int(counter.read_text()) if counter.exists() else 0
+        counter.write_text(str(index + 1))
+        reading = sequence[min(index, len(sequence) - 1)]
+        if reading is None: sys.exit(1)
+        print(reading)
+    elif os.environ.get('PLAYER_FAIL'): sys.exit(1)
 """
 
 
@@ -74,6 +85,7 @@ class OsdFastTests(unittest.TestCase):
             (bin_dir / name).symlink_to(BIN / name)
         self.env = os.environ | {
             "HOME": str(self.root),
+            "XDG_CONFIG_HOME": str(self.root / ".config"),
             "PATH": str(bin_dir),
             "XDG_RUNTIME_DIR": str(self.root),
             "CALLS": str(self.calls),
@@ -85,6 +97,7 @@ class OsdFastTests(unittest.TestCase):
 
     def invoke(self, *args, **env):
         self.calls.write_text("")
+        Path(str(self.calls) + ".metadata").unlink(missing_ok=True)
         result = subprocess.run(
             [str(BIN / "harmony-swayosd-client"), *args],
             env=self.env | env,
@@ -99,6 +112,86 @@ class OsdFastTests(unittest.TestCase):
                 self.assertEqual(call[1:4], ["ipc", "--path", str(self.root / ".config/quickshell/panel.qml")])
         self.assertEqual(list(self.root.glob("harmony-osd-ipc.*")), [])
         return result, calls
+
+    def test_playerctl_goes_to_the_router_which_presents_once(self):
+        media = json.dumps([
+            "Playing\x1ffixture\x1ftrack\x1fArtist\x1fTitle",
+            "Paused\x1ffixture\x1ftrack\x1fArtist\x1fTitle",
+        ])
+        result, calls = self.invoke("--playerctl", "play-pause", MEDIA=media)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        metadata = [
+            "playerctl", "metadata", "--format",
+            "{{status}}\x1f{{playerName}}\x1f{{mpris:trackid}}\x1f{{artist}}\x1f{{title}}",
+        ]
+        self.assertEqual(calls, [
+            metadata,
+            ["playerctl", "play-pause"],
+            metadata,
+            ["quickshell", "ipc", "--path",
+             str(self.root / ".config/quickshell/panel.qml"), "call", "--", "osd",
+             "present", "media-pause", "-1.0", "Artist - Title", ""],
+        ])
+
+    def test_playerctl_outside_the_set_goes_to_swayosd(self):
+        result, calls = self.invoke("--playerctl", "shuffle")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [
+            ["hyprland-monitor-focused"],
+            ["swayosd-client", "--monitor", "fixture", "--playerctl", "shuffle"],
+        ])
+
+    def test_playerctl_with_native_off_goes_to_swayosd(self):
+        for override in ("0", None):
+            with self.subTest(override=override):
+                if override is None:
+                    self.env.pop("HARMONY_NATIVE_OSD", None)
+                result, calls = self.invoke(
+                    "--playerctl", "play-pause",
+                    **({} if override is None else {"HARMONY_NATIVE_OSD": override}),
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls, [
+                    ["hyprland-monitor-focused"],
+                    ["swayosd-client", "--monitor", "fixture", "--playerctl", "play-pause"],
+                ])
+
+    def test_playerctl_prev_fallback_preserves_original_argv(self):
+        args = ["--monitor", 'literal "quotes"; $(no-command)',
+                "--playerctl", "prev", "--unsupported", "literal value"]
+        result, calls = self.invoke(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [["swayosd-client", *args]])
+
+    def test_playerctl_action_failure_never_presents_or_replays(self):
+        media = json.dumps(["Playing\x1ffixture\x1ftrack\x1fArtist\x1fTitle"])
+        result, calls = self.invoke(
+            "--playerctl", "play-pause", MEDIA=media, PLAYER_FAIL="1",
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("playerctl failed; exit=1", result.stderr)
+        self.assertEqual([c[:2] for c in calls], [
+            ["playerctl", "metadata"], ["playerctl", "play-pause"],
+        ])
+
+    def test_playerctl_feedback_failure_never_replays_the_action(self):
+        media = json.dumps([
+            "Playing\x1ffixture\x1ftrack\x1fArtist\x1fTitle",
+            "Paused\x1ffixture\x1ftrack\x1fArtist\x1fTitle",
+        ])
+        result, calls = self.invoke(
+            "--playerctl", "play-pause", MEDIA=media, PRESENT_FAIL="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("feedback failed after hardware action", result.stderr)
+        self.assertEqual([c[:2] for c in calls], [
+            ["playerctl", "metadata"], ["playerctl", "play-pause"],
+            ["playerctl", "metadata"], ["quickshell", "ipc"],
+        ])
+        self.assertEqual(calls[-1][-5:], [
+            "present", "media-pause", "-1.0", "Artist - Title", "",
+        ])
 
     def test_audio_one_ipc_no_python_readiness_or_readback(self):
         for value, delta in (

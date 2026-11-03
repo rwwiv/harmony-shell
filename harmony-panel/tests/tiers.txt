@@ -203,7 +203,7 @@ harmony-panel/tests/test_osd_client.py    # bounded subprocesses and readback de
     test_osd_client.OsdClientTests.test_no_fallback_after_dispatched_timeout_or_rejection    # 2299 ms
     test_osd_client.OsdClientTests.test_zero_brightness_and_allowlisted_icon    # 244 ms
 harmony-panel/tests/test_osd_edges.py    # 23.2 s, 3 tests; 30 raster renders
-harmony-panel/tests/test_osd_fast.py    # 3 of 7 tests slow, 3.2 s of 3.8 s
+harmony-panel/tests/test_osd_fast.py    # 3 of 13 tests slow; C5.1d profile 4.0 s, no new slow tests
     test_osd_fast.OsdFastTests.test_brightness_write_never_replayed_on_missing_or_uncertain_feedback    # 242 ms
     test_osd_fast.OsdFastTests.test_explicit_rejection_is_only_fallback_boundary    # 2750 ms
     test_osd_fast.OsdFastTests.test_optout_and_argument_bounds    # 210 ms
