@@ -81,7 +81,7 @@ Item {
     }
 
     function present(kind, level, text, monitor) {
-        if (!["output", "output-muted", "input", "brightness", "keyboard", "touchpad", "touchscreen", "media", "info"].includes(kind) || !Number.isFinite(level) || level < -1 || level > 1 || text.length > 160)
+        if (!["output", "output-muted", "input", "brightness", "keyboard", "touchpad", "touchscreen", "media", "media-pause", "media-stop", "media-next", "media-previous", "info"].includes(kind) || !Number.isFinite(level) || level < -1 || level > 1 || text.length > 160)
             return false;
 
         const screen = screenFor(monitor);

@@ -188,7 +188,15 @@ harmony-panel/tests/test_menu_settings.py    # 7 of 10 tests slow, 5.9 s of 6.1 
     test_menu_settings.MenuSettingsTests.test_other_config_routes_preserve_existing_editor_and_restart_contract    # 983 ms
     test_menu_settings.MenuSettingsTests.test_panel_settings_and_legacy_selection_never_restart    # 284 ms
     test_menu_settings.MenuSettingsTests.test_setup_entries_follow_lua_files_not_stale_conf_files    # 360 ms
-harmony-panel/tests/test_osd_client.py    # 5 tests slow
+harmony-panel/tests/test_osd_client.py    # bounded subprocesses and readback deadlines
+    test_osd_client.OsdClientTests.test_media_emoji_presentation_fits_receiver_utf16_limit    # private executable UTF-16 boundary cases
+    test_osd_client.OsdClientTests.test_failed_post_action_read_is_sanitized_and_never_replayed    # bounded failed reads
+    test_osd_client.OsdClientTests.test_media_text_rules    # private executable text cases
+    test_osd_client.OsdClientTests.test_next_and_previous_present_after_the_track_changes    # private executable track cases
+    test_osd_client.OsdClientTests.test_pause_and_stop_present_their_own_glyph    # private executable state cases
+    test_osd_client.OsdClientTests.test_play_pause_presents_the_confirmed_state    # delayed confirmation
+    test_osd_client.OsdClientTests.test_unreadable_player_still_runs_the_action_once    # bounded initial reads
+    test_osd_client.OsdClientTests.test_unsettled_action_shows_nothing_and_is_never_replayed    # full settle deadlines
     test_osd_client.OsdClientTests.test_default_off_and_unavailable_preflight_preserve_legacy    # 411 ms
     test_osd_client.OsdClientTests.test_feedback_failure_does_not_fail_completed_brightness    # 260 ms
     test_osd_client.OsdClientTests.test_native_delta_precise_zero_and_mute_helpers    # 1873 ms

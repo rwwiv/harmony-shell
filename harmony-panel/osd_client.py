@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 IPC_CONFIG = Path.home() / ".config/quickshell/panel.qml"
@@ -202,6 +203,58 @@ def audio(direction: str, delta: int, monitor: str) -> bool:
         time.sleep(0.03)
 
 
+def media_metadata(timeout: float = 0.5) -> tuple[str, ...] | None:
+    try:
+        output = checked(
+            [
+                "playerctl",
+                "metadata",
+                "--format",
+                "{{status}}\x1f{{playerName}}\x1f{{mpris:trackid}}\x1f{{artist}}\x1f{{title}}",
+            ],
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired, RuntimeError, UnicodeError):
+        return None
+    fields = tuple(output.removesuffix("\n").split("\x1f"))
+    if len(fields) != 5 or fields[0] not in ("Playing", "Paused", "Stopped"):
+        return None
+    return fields
+
+
+def media_settled(
+    action: str, before: tuple[str, ...], after: tuple[str, ...]
+) -> str | None:
+    if action in ("next", "previous"):
+        return f"media-{action}" if after[2:] != before[2:] else None
+    expected = {"play": "Playing", "pause": "Paused", "stop": "Stopped"}
+    status = expected.get(action, "Paused" if before[0] == "Playing" else "Playing")
+    if after[0] != status:
+        return None
+    return {"Playing": "media", "Paused": "media-pause", "Stopped": "media-stop"}[status]
+
+
+def media_text(metadata: tuple[str, ...]) -> str:
+    player, artist, title = (
+        " ".join(
+            "".join(
+                " " if unicodedata.category(char) in ("Cc", "Cf") else char
+                for char in value
+            ).split()
+        )
+        for value in (metadata[1], metadata[3], metadata[4])
+    )
+    text = f"{artist} - {title}" if artist and title else artist or title or player
+    # QML's string length counts UTF-16 units, not Python code points.
+    remaining = 160
+    for index, char in enumerate(text):
+        units = 2 if ord(char) > 0xFFFF else 1
+        if units > remaining:
+            return text[:index]
+        remaining -= units
+    return text
+
+
 def native(options: argparse.Namespace) -> int:
     monitor = options.monitor or ""
     for direction, action in (
@@ -243,8 +296,29 @@ def native(options: argparse.Namespace) -> int:
         action = options.playerctl
         if action not in PLAYERS:
             raise ValueError("unsupported player action")
-        checked(["playerctl", "previous" if action == "prev" else action])
-        # Transport exit alone doesn't confirm playback state. Show no success OSD.
+        action = "previous" if action == "prev" else action
+        before = media_metadata()
+        checked(["playerctl", action])
+        if before is None:
+            print(
+                "harmony-osd: media readback: initial reading unavailable",
+                file=sys.stderr,
+            )
+            return 0
+        deadline = time.monotonic() + 0.65
+        while (remaining := deadline - time.monotonic()) > 0:
+            after = media_metadata(timeout=min(0.5, remaining))
+            if after is None:
+                if time.monotonic() >= deadline:
+                    break
+                print("harmony-osd: media readback: reading unavailable", file=sys.stderr)
+                return 0
+            kind = media_settled(action, before, after)
+            if kind and time.monotonic() <= deadline:
+                feedback(kind, -1.0, media_text(after), monitor)
+                return 0
+            time.sleep(min(0.03, max(0, deadline - time.monotonic())))
+        print("harmony-osd: media readback: not confirmed before deadline", file=sys.stderr)
         return 0
     if options.brightness is not None:
         action = {"raise": "+5", "lower": "-5"}.get(

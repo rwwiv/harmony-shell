@@ -1409,7 +1409,14 @@ invent guarantees the API does not give.
 - *Owner:* the sender owns the class; the event, decision and news surfaces own
   the presentation.
 - *Example:* "Touchscreen disabled" is an event; "Screenshot saved" carries an
-  image and an action, so it is news.
+  image and an action, so it is news. The media router's confirmed play, pause,
+  stop or changed-track answer is an event: state artwork and the player's
+  `Artist - Title` (either field alone, or player name when both are empty),
+  plain text with collapsed whitespace and controls, capped at 160 UTF-16 units
+  without splitting a character,
+  and elided right in the existing strip. Only an explicit key command presents;
+  unconfirmed readback and passive player changes stay quiet. The live wrapper
+  handoff remains pending C5.1d.
 - *Counterexample:* reminder delivery answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.
 

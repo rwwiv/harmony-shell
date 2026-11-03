@@ -536,8 +536,21 @@ recursive readiness checks. Internal brightness uses one bounded hardware
 command and one feedback IPC; fallback after that write is presentation-only.
 `uni-brightness` retains focused-monitor and DDC selection/read/write/readback.
 DDC hardware can still dominate latency. Zero remains zero, and DDC at a limit
-refreshes feedback without rewriting the value. Player actions use `playerctl`
-directly, with no inferred success message.
+refreshes feedback without rewriting the value.
+
+The compatibility router reads media metadata before running `playerctl` once,
+then polls every 30ms for up to 0.65s for a confirmed playback state or changed
+track tuple (track ID, artist, title). Each read is bounded by 0.5s and the
+remaining settle budget. It presents play, pause, stop, next or previous artwork
+only after confirmation, with `Artist - Title`, either field alone, or the
+player name when both are empty. Whitespace and controls collapse to spaces;
+text is plain, limited to 160 UTF-16 units without splitting a character, and
+passed as one IPC argument.
+Unreadable or unsettled metadata shows nothing and logs at most one sanitized
+readback diagnostic; a completed action still exits 0. Action failures retain
+exit 1 and their existing diagnostic, without feedback or replay. Passive
+player changes open nothing. The live wrapper still handles media keys directly
+until the separately owner-gated C5.1d handoff; no wrapper change is included here.
 
 IPC has a two-second timeout and one-second kill grace. Explicit pre-dispatch
 `unavailable`/`rejected`, the exact Quickshell 0.3.1 absent-method response, or an

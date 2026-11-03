@@ -213,6 +213,93 @@ TestCase {
         compare(view.width, Style.osdWidth);
         fuzzyCompare(findChild(view, "osdTrack").width, 232.35, 0.000001);
     }
+    function test_media_kinds_draw_a_glyph_and_text_on_the_strip() {
+        const paths = {
+            "media": "M7 4 L18 11 L7 18 Z",
+            "media-pause": "M6 4 H9.5 V18 H6 Z M12.5 4 H16 V18 H12.5 Z",
+            "media-stop": "M5 5 H17 V17 H5 Z",
+            "media-next": "M4 4 L13 11 L4 18 Z M17 4 V18",
+            "media-previous": "M18 4 L9 11 L18 18 Z M5 4 V18"
+        };
+        const seen = [];
+        const view = createTemporaryObject(viewComponent, test);
+        verify(view !== null);
+        for (const kind of Object.keys(paths)) {
+            verify(osdState.present(kind, -1, "A - B", ""));
+            verify(osdState.shown);
+            view.snapshot = osdState.snapshot;
+            compare(view.width, Style.osdWidth);
+            compare(view.height, Style.osdHeight);
+            const icon = findChild(view, "osdStatusIcon");
+            verify(icon.visible);
+            compare(icon.width, 22);
+            compare(icon.height, 22);
+            compare(icon.scale, Style.osdScale);
+            const shapePath = icon.data[0];
+            compare(shapePath.strokeWidth, 1.5);
+            compare(shapePath.fillColor, "#00000000");
+            const path = shapePath.pathElements[0].path;
+            compare(path, paths[kind]);
+            verify(!seen.includes(path));
+            seen.push(path);
+            verify(!findChild(view, "osdTrack").visible);
+            const message = findChild(view, "osdMessage");
+            verify(message.visible);
+            compare(message.text, "A - B");
+            compare(message.textFormat, Text.PlainText);
+        }
+    }
+    function test_media_text_elides_right_and_never_widens_the_strip() {
+        verify(osdState.present("media", -1, "W".repeat(160), ""));
+        const view = createTemporaryObject(viewComponent, test, {
+            snapshot: osdState.snapshot
+        });
+        verify(view !== null);
+        const message = findChild(view, "osdMessage");
+        tryCompare(message, "truncated", true);
+        compare(message.elide, Text.ElideRight);
+        fuzzyCompare(message.width, 232.35, 0.000001);
+        compare(view.width, Style.osdWidth);
+        compare(view.height, Style.osdHeight);
+    }
+    function test_media_text_limit_counts_utf16_units() {
+        const title = "🎵".repeat(80);
+        compare(title.length, 160);
+        verify(osdState.present("media", -1, title, ""));
+        compare(osdState.snapshot.text, title);
+        osdState.dismiss();
+        verify(!osdState.present("media", -1, title + "🎵", ""));
+        verify(!osdState.shown);
+    }
+    function test_media_kinds_never_morph() {
+        const view = createTemporaryObject(viewComponent, test);
+        verify(view !== null);
+        for (const kind of ["media", "output", "media-pause", "input", "media-stop", "media-next", "media-previous"]) {
+            verify(osdState.present(kind, kind === "input" || kind === "output" ? 0.5 : -1, "A - B", ""));
+            view.snapshot = osdState.snapshot;
+            wait(0);
+            compare(view.muteAmount, 0);
+            compare(view.width, Style.osdWidth);
+            compare(view.height, Style.osdHeight);
+        }
+        for (const kind of ["media", "media-pause", "media-stop", "media-next", "media-previous"]) {
+            view.animationsEnabled = false;
+            verify(osdState.present("output-muted", 0.5, "", ""));
+            view.snapshot = osdState.snapshot;
+            tryCompare(view, "muteAmount", 1);
+            view.animationsEnabled = true;
+            verify(osdState.present(kind, -1, "A - B", ""));
+            view.snapshot = osdState.snapshot;
+            wait(0);
+            compare(view.muteAmount, 0);
+            compare(view.width, Style.osdWidth);
+            compare(view.height, Style.osdHeight);
+        }
+    }
+    function test_unknown_media_kind_is_rejected() {
+        verify(!osdState.present("media-rewind", -1, "A - B", ""));
+        verify(!osdState.shown);
+    }
     function init() {
         osdState.dismiss();
         osdState.screens = [];

@@ -140,7 +140,7 @@ Rectangle {
                 fillColor: "transparent"
 
                 PathSvg {
-                    path: root.snapshot.kind === "brightness" ? "M11 6 A5 5 0 1 1 10.99 6 M11 1 V3 M11 19 V21 M1 11 H3 M19 11 H21 M4 4 L5.5 5.5 M16.5 16.5 L18 18 M4 18 L5.5 16.5 M16.5 5.5 L18 4" : root.snapshot.kind === "keyboard" ? "M2 7 H20 V19 H2 Z M5 10 H7 M10 10 H12 M15 10 H17 M5 13 H7 M10 13 H12 M15 13 H17 M6 16 H16 M8 2 L11 4 L14 2" : root.snapshot.kind === "media" ? "M7 4 L18 11 L7 18 Z" : root.snapshot.kind === "touchpad" ? "M3 3 H19 V19 H3 Z M3 14 H19 M11 14 V19" : root.snapshot.kind === "touchscreen" ? "M4 2 H18 V20 H4 Z M9 17 H13" : "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
+                    path: root.snapshot.kind === "brightness" ? "M11 6 A5 5 0 1 1 10.99 6 M11 1 V3 M11 19 V21 M1 11 H3 M19 11 H21 M4 4 L5.5 5.5 M16.5 16.5 L18 18 M4 18 L5.5 16.5 M16.5 5.5 L18 4" : root.snapshot.kind === "keyboard" ? "M2 7 H20 V19 H2 Z M5 10 H7 M10 10 H12 M15 10 H17 M5 13 H7 M10 13 H12 M15 13 H17 M6 16 H16 M8 2 L11 4 L14 2" : root.snapshot.kind === "media" ? "M7 4 L18 11 L7 18 Z" : root.snapshot.kind === "media-pause" ? "M6 4 H9.5 V18 H6 Z M12.5 4 H16 V18 H12.5 Z" : root.snapshot.kind === "media-stop" ? "M5 5 H17 V17 H5 Z" : root.snapshot.kind === "media-next" ? "M4 4 L13 11 L4 18 Z M17 4 V18" : root.snapshot.kind === "media-previous" ? "M18 4 L9 11 L18 18 Z M5 4 V18" : root.snapshot.kind === "touchpad" ? "M3 3 H19 V19 H3 Z M3 14 H19 M11 14 V19" : root.snapshot.kind === "touchscreen" ? "M4 2 H18 V20 H4 Z M9 17 H13" : "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
                 }
             }
         }
