@@ -30,8 +30,6 @@ var osdMorphDuration = 240; // m.morph, protected OSD silhouette
 var osdMicrophoneOpticalLift = 0.4;
 // Transparent native-host clearance, matching dmenu's 24px outer padding.
 var osdSurfacePadding = 24;
-// Base radius, gated by the consumer's live PopupStyle.roundedCorners setting.
-var osdCornerRadius = 8;
 // OSD shares the launcher's fine edge, independently of popup edge opacity.
 var osdBorderWidth = 1;
 var launcherEdgeOpacity = 0.10;
@@ -115,10 +113,8 @@ var popupDetailPaintHeight = 28;
 var popupDetailRadius = 14;
 var popupDetailInset = 10;
 var popupDetailTextSize = 13;
-var popupModeHeight = 44;
 var popupPrimaryRadius = 6;
 var popupDisclosureSpacing = 12;
-var popupFooterSpacing = 16;
 var popupDeviceHeight = 44;
 var popupListMaximumHeight = 352;
 var popupListReadingSize = 16;
@@ -146,11 +142,8 @@ var popupEllipsisInkInset = 14;
 var popupChevronInkInset = 13;
 var popupMenuIdentityLaneWidth = 24;
 var popupFeedbackClearance = 2;
-var popupCompactHeaderBodySpacing = 6;
 var popupInventoryHeaderBodySpacing = 16;
 var sessionOuterInset = 20;
-var sessionCommandHeight = popupCommandHeight;
-var sessionPrimaryCommandHeight = popupCommandHeight;
 // Quiet feedback uses frame margins without moving visible content.
 var popupQuietFeedbackOutset = 12;
 // Legacy inset remains available to independent consumers.
@@ -164,7 +157,6 @@ var popupQuietBlurMax = 2;
 var popupSectionInset = 12;
 var popupSectionSpacing = 12;
 var popupGroupSpacing = 16;
-var popupActionSpacing = 20;
 var popupTaskSpacing = 24;
 var popupTabMinWidth = 96;
 var popupTabIndicatorHeight = 2;
@@ -188,7 +180,6 @@ var popupTrackOnTint = 0.30;
 var popupSliderTrackHeight = 4;
 var appLabelHeight = 32;
 var appRowHeight = 72;
-var utilitySize = 14;
 var borderWidth = 0;
 var radius = 0;
 var foreground = "#e0e0e0";
@@ -236,6 +227,3 @@ var scrollEdgeFadeSize = 16;
 // half-row peek of the next row when more rows exist (a select never fades, rule 16).
 var popupChoiceRowHeight = 36;
 var popupChoiceVisibleRows = 3.5;
-var popupChoiceHoverOpacity = 0.12;
-var popupChoiceSelectedOpacity = 0.30;
-var popupChoiceFocusOpacity = 0.24;

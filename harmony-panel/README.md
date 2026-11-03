@@ -1429,7 +1429,7 @@ Network, Audio, and Battery share `PopupTitle` and `PopupCommand` from
 `../components`; Controls uses the reviewed title with its own two-column tiles.
 Network's observed-state switch uses shared `PopupSwitch`; its selectable details
 use `PropertyRow`. Network files are thin domain wrappers, not styling
-copies. Tune `popupCommand*`, `popupSection*`, `popupActionSpacing`, `popupTitle*`,
+copies. Tune `popupCommand*`, `popupSection*`, `space*`, `popupTitle*`,
 `popupThumb*`, `popupTrack*`, and `popupCornerScale` in `components/PanelStyle.js`. Colors still update through
 the live `PopupStyle` palette. Other panels migrate individually; bar and OSD
 metrics remain independent.

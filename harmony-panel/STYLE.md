@@ -737,10 +737,10 @@ the other legacy tiles; 0 restores square corners. The modern tray lives only in
 the bar module's compact OSD-material popover. Application menu rows keep
 their existing geometry. Bar geometry and OSD sizing do not
 consume these role tokens. Commands use `popupCommandHeight = 40` and
-`popupCommandVerticalInset = 6`. Network uses `popupTaskSpacing = 24` around
-Ethernet, Wi-Fi, and navigation/footer groups, with
-12px between related controls. Audio retains `popupActionSpacing = 20` between
-device controls and task buttons.
+`popupCommandVerticalInset = 6`. Network and Audio use the relationship tokens
+`spaceAttached`, `spaceRelated`, `spaceGroup` and `spaceDivided` for composition.
+`popupTaskSpacing = 24` remains the notification list's source-group gap;
+`popupSectionSpacing = 12` remains in WirelessControls and Tailscale.
 Network's header scales its existing artwork 2.5× in a 48×44px slot, with the
 fixed family union aligned optically beside the two-line title. Bar artwork stays
 unchanged. The narrower task scope draws on GNOME's

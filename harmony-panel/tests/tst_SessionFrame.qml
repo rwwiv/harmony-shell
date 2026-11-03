@@ -86,8 +86,8 @@ Item {
             compare(upper[0].height, upper[1].height);
             compare(lower[0].height, lower[1].height);
             compare(lower[0].height, lower[2].height);
-            verify(upper[0].height >= Style.sessionCommandHeight);
-            verify(lower[0].height >= Style.sessionPrimaryCommandHeight);
+            verify(upper[0].height >= Style.popupCommandHeight);
+            verify(lower[0].height >= Style.popupCommandHeight);
             for (const button of upper.concat(lower)) {
                 const point = button.mapToItem(host, 0, 0);
                 verify(point.x >= 20 && point.y >= 20);

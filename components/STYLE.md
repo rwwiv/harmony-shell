@@ -66,9 +66,9 @@ Heading, Content and Quiet differ pairwise in at least two of size, weight and
 ink. Consumers adopt these jobs in their own migration commits.
 
 Spacing relationships are `spaceAttached` 4, `spaceRelated` 8, `spaceGroup` 16
-and `spaceDivided` 16 on each side of a divider. `popupCompactHeaderBodySpacing`,
-`popupActionSpacing` and `popupFooterSpacing` remain deprecated until C4.9
-removes them once unused; existing consumer geometry stays unchanged.
+and `spaceDivided` 16 on each side of a divider. Unused legacy spacing and
+session command-height aliases are removed; Session uses `popupCommandHeight`.
+Existing consumer geometry stays unchanged.
 
 First-build feedback uses `CompactPopupTitle` for quieter desktop identity headers
 and `PopupOverflow` for existing external settings fallbacks. Essential controls
@@ -168,15 +168,14 @@ have crisp edges by default; optional blur is independent of corner radius.
   `osdCommandInset = (osdHeight - osdCommandSize) / 2` (4.4), and
   `osdCommandGlyphSize = 22 * osdScale` (24.2), all multiplied by its size boost.
   These opt-in tokens do not change tray, launcher or regular OSD geometry.
-- Approved purpose-specific desktop roles: `popupModeHeight = 44`, `popupPrimaryRadius = 6`,
-  `popupDisclosureSpacing = 12`, `popupFooterSpacing = 16`, `popupDeviceHeight = 44`,
-  `sessionOuterInset = 20`; both session command-height aliases use
-  `popupCommandHeight = 40`.
+- Approved purpose-specific desktop roles: `popupPrimaryRadius = 6`,
+  `popupDisclosureSpacing = 12`, `popupDeviceHeight = 44`,
+  `sessionOuterInset = 20`; Session commands use `popupCommandHeight = 40`.
   These are opt-in; `popupInnerRadius = 4` remains the ordinary control default.
-- `popupSectionInset = 12`, `popupSectionSpacing = 12`, `popupGroupSpacing = 16`,
-  `popupActionSpacing = 20` between information/control groups and their commands.
-- `popupTaskSpacing = 24` separates multi-step task groups; Audio retains its
-  existing `popupActionSpacing` rather than inheriting Network's composition.
+- `popupSectionInset = 12`, `popupSectionSpacing = 12`, `popupGroupSpacing = 16`.
+  WirelessControls and Tailscale still use `popupSectionSpacing`.
+- `popupTaskSpacing = 24` separates notification source groups. Network and Audio
+  use the relationship spacing tokens above instead.
 - `popupTabMinWidth = 96`, `popupTabIndicatorHeight = 2`. Use a single-row selector
   fallback when peers cannot fit, rather than wrapping or squeezing their labels.
 - `popupCornerScale = 1`, `popupOuterRadius = 8`, `popupInnerRadius = 4`.
@@ -380,7 +379,9 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
    `stateControlComponent` then `overflowComponent` form the trailing cluster,
    with 8px between targets. Its last control overhangs by `inkInsetEnd` so ink
    meets the content edge. `loadedStateControl`, `loadedOverflow` and
-   `loadedTrailing` expose the loaded controls; legacy `trailingComponent` stays.
+   `loadedTrailing` expose the loaded controls; `loadedTrailing` is the last
+   present member. Legacy `trailingComponent` stays for Audio, Network and
+   Bluetooth headers, preceding the named slots when combined with them.
    Header height accommodates text, artwork and control targets. Padding is zero.
    `iconSize`, `iconSlotSize`, `iconSlotHeight`, `iconTextSpacing`, and
      `subtitleSpacing` are configurable.
