@@ -68,7 +68,7 @@ TestCase {
     }
     Component {
         id: defaultChoiceComponent
-        Shared.PopupChoice {
+        Shared.PopupSelector {
             model: ["One", "Two"]
             animationsEnabled: false
         }
@@ -319,14 +319,14 @@ TestCase {
         compare(chevron.profile, menu.iconProfile);
         compare(chevron.fontFamily, menu.iconFontFamily);
     }
-    function test_shared_choice_default_unchanged_and_dictation_uses_filled_selector() {
+    function test_shared_selector_defaults_and_dictation_uses_filled_selector() {
         const original = createTemporaryObject(defaultChoiceComponent, tests);
-        verify(!original.flat);
-        verify(original.background.color.a > 0);
-        compare(original.contentItem.horizontalAlignment, Text.AlignLeft);
-        const foreground = original.contentItem.color;
+        compare(original.commit, "draft");
+        verify(original.field.background.color.a > 0);
+        compare(original.valueLabel.horizontalAlignment, Text.AlignLeft);
+        compare(original.valueLabel.color, Shared.PopupStyle.foreground);
         original.enabled = false;
-        compare(original.contentItem.color, foreground);
+        compare(original.valueLabel.color, Shared.PopupStyle.disabledText);
         const menu = makeMenu();
         mouseClick(findChild(menu, "dictationDisclosure"));
         const choice = findChild(menu, "dictationChoice0");

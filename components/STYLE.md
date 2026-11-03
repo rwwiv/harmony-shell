@@ -93,7 +93,7 @@ overhang by their ink inset so visible ink meets the content edge. Unmigrated
 inventory carets retain their 32px action lane; centered text/icon command groups
 retain their independent layout.
 
-Flat `PopupCommand`, flat `PopupDetailCommand`, flat `PopupChoice` and non-tonal
+Flat `PopupCommand`, flat `PopupDetailCommand` and non-tonal
 `PopupActionRow` have zero leading content padding. Filled roles and dropdown
 choice rows retain their own internal padding. `PopupOverflow` supplies its
 dropdown's 16px content inset at the surface, not by indenting each command.
@@ -142,7 +142,6 @@ supplies the shown value and pending, never a self-toggle. The latch clears one
 frame after pending settles; confirmed-only callers still jump on later readback.
 | `PopupSection` | Control with caller-supplied `contentItem`. Owns one inset and a live surface tint independent of list opacity. Never owns services or actions. |
 | `PopupSwitch` | `value` is caller-supplied `true`, `false`, or `null`, intent while pending, observed otherwise; `clicked()` only requests a change. Same thumb color/shape in both known states. Unknown shows `?`, disabled by default. Callers supply `Accessible.name` and operation gating. No On/Off text or resting hit-area fill. |
-| `PopupChoice` | ComboBox API plus `popupHost`, `dropdownSurface`, `cornerScale`, and `animationsEnabled`. Optional `flat` (default false), `horizontalAlignment` (default left), and read-only `textColor` support quiet value selectors using the shared pointer/focus treatment. The item-only dropdown uses the shared choice presentation below. Selected fill follows `currentIndex`, independently of native keyboard/hover navigation; native ComboBox owns activation. Used for local draft choices; authoritative device selection keeps its readback-driven wrapper. |
 | `PopupTitle` | `PopupHeader` API with bounded content width and legacy title defaults. Approved desktop identity uses `CompactPopupTitle`. Native artwork stays in its own coordinate system. Consumers can adjust `iconSize` for artwork with different native padding. |
 | `PopupTabBar` / `PopupTab` | Native TabBar/TabButton APIs for peer views. Tabs add `secondaryText`, `label`, `cornerScale`, and `animationsEnabled`. A neutral underline marks selection; only pointer interaction or keyboard focus fills the hit area. Plain labels/status center together. The caller owns stable identity, selection, overflow composition, and all domain effects. |
 
@@ -252,8 +251,8 @@ These source tokens use normal QML reload, not runtime settings JSON.
 
 ### Choice dropdown presentation
 
-Audio devices, Battery power profiles, and `PopupChoice` share these service-free
-types. Closed controls remain consumer-owned. Change dropdown presentation here,
+Audio devices, Battery power profiles, and other `PopupSelector` consumers share
+these service-free types. The selector owns the closed field. Change dropdown presentation here,
 not in each domain wrapper:
 
 - `ChoiceDropdown`: `FloatingDropdown` API plus `cornerScale`, defaulting to the

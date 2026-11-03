@@ -76,7 +76,7 @@ TestCase {
     }
     Component {
         id: choiceFactory
-        PopupChoice {
+        PopupSelector {
             x: 400
             y: 200
             width: 200
@@ -186,7 +186,7 @@ TestCase {
             compare(tray.background.radius, rounded ? 4 : 0);
             compare(grid.menu.popupRadius, rounded ? 8 : 0);
             compare(dropdown.background.radius, rounded ? 8 : 0);
-            compare(choice.background.radius, rounded ? 4 : 0);
+            compare(choice.field.background.radius, rounded ? Style.popupPrimaryRadius : 0);
             compare(sessionFrame.radius, rounded ? 8 : 0);
             compare(switchTrack.radius, 9);
             compare(switchThumb.radius, 7);

@@ -41,8 +41,8 @@ Incoming task replacements use a separate 120ms OutCubic content fade.
 Choice menus share `ChoiceDropdown` (frame), `PopupChoiceList` (bounded viewport
 and scrollbar), and `PopupChoiceRow` (elision, inverse selection, separate hover/focus). These
 are presentation-only: consumers supply models, selected/highlighted state,
-keyboard policy and activation. `PopupChoice` keeps native ComboBox activation;
-Audio/Battery retain their request/readback semantics. See [API](STYLE.md#choice-dropdown-presentation).
+keyboard policy and activation. `PopupSelector` supplies the shared closed field
+and keyboard policy, with draft or request/readback commits. See [API](STYLE.md#choice-dropdown-presentation).
 
 Focused motion tests cover coordinated disclosure easing, interrupted reversal,
 dynamic height, collapse focus/input handling, immediate task replacement, and

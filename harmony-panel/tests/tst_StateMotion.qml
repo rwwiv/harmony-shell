@@ -17,7 +17,12 @@ Rectangle {
     }
     Component {
         id: power
-        WirelessPowerSwitch {}
+        NetworkPower {
+            powered: false
+            readonly property var track: contentItem.children.find(item => item.objectName === "switchTrack")
+            readonly property var thumb: track.children.find(item => item.objectName === "switchThumb")
+            readonly property real stateAmount: (thumb.x - 2) / (track.width - thumb.width - 4)
+        }
     }
     Component {
         id: bar

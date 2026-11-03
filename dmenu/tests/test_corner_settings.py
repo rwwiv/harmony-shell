@@ -70,14 +70,14 @@ Scope {
         palette: {base: "#1c1917", text: "#888f94", border: "#b4bdc3", "selected-text": "#e0e0e0"}})
     PickerSurface { id: picker; request: root.request; availableWidth: 1920; availableHeight: 1080 }
     LauncherSurface { id: launcher; request: root.request; availableWidth: 1920; availableHeight: 1080 }
-    Shared.PopupChoice { id: choice; model: ["One", "Two"] }
+    Shared.PopupSelector { id: choice; model: ["One", "Two"] }
     Shared.PopupCommand { id: command; text: "Choose" }
     FileView { id: output; path: Quickshell.env("TEST_OUTPUT"); preload: false }
     Timer {
         interval: 40; running: true; repeat: true
         onTriggered: output.setText(JSON.stringify({ticks: ++root.ticks,
             radii: [picker.card.radius, launcher.card.radius], error: settings.errorText,
-            sharedRadii: [choice.background.radius, choice.popup.inputSurface.radius, command.background.radius],
+             sharedRadii: [choice.field.background.radius, choice.dropdown.inputSurface.radius, command.background.radius],
             rounded: settings.snapshot.appearance.roundedCorners,
             localRounded: Shared.PopupStyle.roundedCorners,
             stable: root.original[0] === picker && root.original[1] === launcher}))
@@ -154,7 +154,7 @@ Scope {
                             result.get("ticks", 0), previous_tick + 2, logs
                         )
                         self.assertEqual(result.get("radii"), [8, 8], logs)
-                        self.assertEqual(result.get("sharedRadii"), [4, 8, 4], logs)
+                        self.assertEqual(result.get("sharedRadii"), [6, 8, 4], logs)
                         self.assertEqual(result.get("rounded"), rounded, logs)
                         self.assertTrue(result.get("localRounded"), logs)
                         self.assertEqual(settings_path.read_bytes(), contents)

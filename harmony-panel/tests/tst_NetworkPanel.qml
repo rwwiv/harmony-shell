@@ -4,6 +4,7 @@ import QtTest
 import ".."
 import "../components"
 import "../components/PanelStyle.js" as Style
+import "GeometryAssertions.js" as Geometry
 
 TestCase {
     id: test
@@ -59,6 +60,233 @@ TestCase {
                 }
             }
         }
+    }
+    Component {
+        id: ordinaryAction
+        PopupActionRow {
+            width: 248
+            text: "Ordinary action with a long wrapping label"
+            animationsEnabled: false
+        }
+    }
+    function test_ordinary_action_content_geometry() {
+        const command = createTemporaryObject(ordinaryAction, test);
+        verify(waitForRendering(command));
+        Geometry.inset(test, command.label, command.background, Style.innerInset, Style.smallSpacing);
+        Geometry.inset(test, command.background, command, 0, 0);
+        verify(command.height >= 36);
+        verify(command.label.height >= command.label.implicitHeight);
+    }
+    function test_picker_activation_modalities_data() {
+        const cases = [];
+        for (const saved of [false, true])
+            for (const key of [0, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space])
+                cases.push({tag: (saved ? "saved-" : "nearby-") + key, saved: saved, key: key});
+        return cases;
+    }
+    function test_picker_activation_modalities(data) {
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[1].saved = data.saved;
+        snapshot.entries[1].known = data.saved ? "/known/guest" : "";
+        backend.snapshot = snapshot;
+        picker();
+        const command = row("/network/guest").command;
+        command.forceActiveFocus(Qt.TabFocusReason);
+        compare(backend.calls.length, 0);
+        if (data.key)
+            keyClick(data.key);
+        else
+            mouseClick(command);
+        compare(backend.calls.length, 1);
+        compare(backend.calls[0].action, "connect");
+        compare(backend.calls[0].target, "/network/guest");
+        verify(command.pending);
+        keyClick(Qt.Key_Return);
+        mouseClick(command);
+        compare(backend.calls.length, 1);
+        verify(!command.current);
+    }
+    function test_choice_revalidates_every_stale_target_condition() {
+        picker();
+        const original = JSON.parse(JSON.stringify(backend.snapshot));
+        for (const change of [{available: false}, {blocked: true}, {security: "8021x"}, {security: "unknown"}, {connected: true}, null]) {
+            const snapshot = JSON.parse(JSON.stringify(original));
+            if (change)
+                Object.assign(snapshot.entries[1], change);
+            else
+                snapshot.entries = snapshot.entries.filter(entry => entry.path !== "/network/guest");
+            backend.snapshot = snapshot;
+            panel.actions.connectEntry("/network/guest");
+            compare(backend.calls.length, 0, JSON.stringify(change));
+        }
+    }
+    function test_foreign_prompt_lease_clears_draft_and_cannot_respond() {
+        connectPrompt("owned");
+        const field = item("passwordField");
+        compare(field.echoMode, TextInput.Password);
+        field.text = "synthetic-only";
+        backend.prompt = Object.assign({}, backend.prompt, {lease: "foreign"});
+        tryCompare(field, "text", "");
+        verify(!panel.actions.prompt);
+        verify(!item("credentials").showing);
+        panel.actions.respond("owned", "synthetic-only");
+        compare(backend.responses, 0);
+        compare(backend.calls.length, 1);
+    }
+    function test_picker_mapped_geometry_data() {
+        const cases = [];
+        for (const state of ["current", "available", "saved"])
+            for (const scale of [1, 1.25])
+                cases.push({tag: state + "-" + scale, state: state, scale: scale});
+        return cases;
+    }
+    function test_picker_mapped_geometry(data) {
+        fixture.width = data.scale > 1 ? 280 : 360;
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        const path = data.state === "current" ? "/network/studio" : "/network/guest";
+        const entry = snapshot.entries.find(entry => entry.path === path);
+        entry.name = "Example Wi-Fi with a very long network name that exceeds every row";
+        entry.saved = data.state !== "available";
+        entry.known = entry.saved ? "/known/geometry" : "";
+        entry.security = data.state === "available" && data.scale > 1 ? "8021x" : "psk";
+        backend.snapshot = snapshot;
+        picker();
+        const command = row(path).command;
+        const label = command.nameLabel;
+        const metadata = command.statusLabel;
+        label.font.pixelSize *= data.scale;
+        metadata.font.pixelSize *= data.scale;
+        verify(waitForRendering(command));
+        const paint = Geometry.bounds(command.background, command);
+        compare(paint.left, -Style.popupQuietPaintInsetX);
+        compare(paint.right, command.width + Style.popupQuietPaintInsetX);
+        compare(paint.top, 0);
+        compare(paint.bottom, command.height);
+        Geometry.inset(test, label, command, 0, Style.spaceRelated);
+        Geometry.inset(test, metadata, command, 0, Style.spaceRelated);
+        Geometry.inset(test, label, command.background, Style.popupQuietPaintInsetX, Style.spaceRelated);
+        Geometry.inset(test, metadata, command.background, Style.popupQuietPaintInsetX, Style.spaceRelated);
+        Geometry.gap(test, label, metadata, command, Style.spaceAttached, true);
+        compare(label.mapToItem(fixture, 0, 0).x, Style.outerInset);
+        compare(label.elide, Text.ElideRight);
+        verify(label.truncated);
+        verify(metadata.height >= metadata.implicitHeight);
+        verify(command.height >= command.baseHeight);
+        if (data.scale === 1)
+            verify(command.height >= 52 && command.height <= 56);
+        compare(command.menu.visible, entry.saved);
+        compare(backend.calls.length, 0);
+        if (data.state === "current") {
+            command.animationsEnabled = false;
+            command.forceActiveFocus(Qt.TabFocusReason);
+            const ring = findChild(command.background, "popupFocusRing");
+            verify(command.visualFocus && ring.visible);
+            Qt.callLater(() => fixture.Window.window.update());
+            verify(waitForRendering(command));
+            const focused = grabImage(fixture);
+            panel.forceActiveFocus(Qt.OtherFocusReason);
+            mouseClick(command);
+            mouseMove(test, 399, 1799);
+            verify(!command.visualFocus && !ring.visible);
+            Qt.callLater(() => fixture.Window.window.update());
+            verify(waitForRendering(command));
+            verify(!focused.equals(grabImage(fixture)));
+            keyClick(Qt.Key_Space);
+            compare(backend.calls.length, 0);
+            verify(command.current);
+        }
+    }
+    function test_short_host_endpoints_reset_and_inventory_shrink_clamp() {
+        panel.closed();
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries = [];
+        for (let i = 0; i < 8; ++i)
+            snapshot.entries.push({path: "/saved/" + i, adapter: "/adapter/one", name: "Saved " + i, saved: true, known: "/known/" + i, available: true, connected: false, security: "psk", signal: 60});
+        backend.snapshot = snapshot;
+        const host = createTemporaryObject(boundedHost, test, {height: 200, animationsEnabled: false});
+        host.menu.animationsEnabled = false;
+        host.menu.reset();
+        host.menu.chooseNetwork();
+        backend.ack();
+        wait(20);
+        const viewport = findChild(host, "popupViewport");
+        const inventory = findChild(host.menu, "networkInventory");
+        const commands = namedItems(host.menu, "nearbyEntry");
+        const bounds = Geometry.bounds(viewport, host);
+        compare(bounds.left, Style.popupFeedbackClearance);
+        compare(bounds.right, host.width - Style.popupFeedbackClearance);
+        compare(bounds.top, Style.outerInset);
+        compare(bounds.bottom, host.height - Style.outerInset);
+        compare(host.menu.mapToItem(host, 0, 0).x, Style.outerInset);
+        compare(host.menu.width, host.width - 2 * Style.outerInset);
+        verify(viewport.contentHeight > viewport.height);
+        host.menu.revealItem(commands[0]);
+        wait(20);
+        Geometry.inset(test, commands[0], viewport, 0, 0);
+        inventory.contentY = Math.max(0, inventory.contentHeight - inventory.height);
+        for (let i = 0; i < 20; ++i)
+            mouseWheel(viewport, viewport.width / 2, viewport.height / 2, 0, -120);
+        verify(waitForRendering(host));
+        Geometry.inset(test, commands[7], viewport, 0, 0);
+        const previousHeight = viewport.contentHeight;
+        mouseMove(test, 399, 1799);
+        backend.snapshot = Object.assign({}, snapshot, {entries: snapshot.entries.slice(0, 1)});
+        tryVerify(() => viewport.contentHeight < previousHeight);
+        verify(viewport.contentY <= Math.max(0, viewport.contentHeight - viewport.height));
+        verify(inventory.contentY <= Math.max(0, inventory.contentHeight - inventory.height));
+        host.menu.back();
+        host.resetScroll();
+        compare(viewport.contentY, 0);
+        compare(backend.calls.length, 1);
+        host.menu.closed();
+    }
+    function test_overview_complete_ipv4_requires_exact_raw_ssid_and_interface() {
+        const ssid = " Studio  network ";
+        const ipv6 = "2001:db8:1234:5678:90ab:cdef:1234:5678/128";
+        const snapshot = JSON.parse(JSON.stringify(backend.snapshot));
+        snapshot.entries[0].name = ssid;
+        backend.snapshot = snapshot;
+        const state = JSON.parse(JSON.stringify(panel.networkState));
+        Object.assign(state.connections[1], {ssid: ssid, ipv4: ["198.51.100.8/24", "198.51.100.9/24"], ipv6: [ipv6]});
+        panel.networkState = state;
+        const wifi = item("wifiConnection");
+        verify(wifi.visible);
+        const values = namedItems(wifi, "propertyValue");
+        verify(values.some(value => value.visible && value.text === "198.51.100.8/24, 198.51.100.9/24"));
+        verify(!values.some(value => value.visible && value.text === ipv6));
+        compare(findChild(wifi, "connectionSummaryText").text, ssid);
+        for (const mismatch of [{ssid: "Studio network"}, {interface: "wlan1"}]) {
+            const changed = JSON.parse(JSON.stringify(state));
+            Object.assign(changed.connections[1], mismatch);
+            panel.networkState = changed;
+            verify(!panel.wifiConnection);
+            verify(!namedItems(wifi, "propertyValue").some(value => value.visible && value.text.includes("198.51.100.8")));
+        }
+        compare(backend.calls.length, 0);
+    }
+    function test_corner_rollback_keeps_switch_contour_and_selectable_summary() {
+        panel.closed();
+        const host = createTemporaryObject(boundedHost, test, {animationsEnabled: false});
+        host.menu.animationsEnabled = false;
+        host.menu.reset();
+        host.menu.overflowMenu.clicked();
+        tryVerify(() => !!findChild(host.menu.overflowMenu.menuContent, "advancedAction"));
+        const advanced = findChild(host.menu.overflowMenu.menuContent, "advancedAction");
+        const power = findChild(host.menu, "wifiPower");
+        const summary = findChild(findChild(host.menu, "wifiConnection"), "connectionSummaryText");
+        compare(host.radius, 8);
+        compare(advanced.background.radius, 4);
+        compare(power.background.width, 40);
+        compare(power.background.height, 22.5);
+        compare(power.background.radius, 11.25);
+        compare(summary.text, "Studio");
+        verify(summary.readOnly);
+        compare(summary.font.family, host.menu.font.family);
+        host.menu.cornerScale = 0;
+        compare(host.radius, 0);
+        compare(advanced.background.radius, 0);
+        compare(power.background.radius, 11.25);
+        host.menu.closed();
     }
     function init() {
         failOnWarning(/TypeError|Binding loop detected/);

@@ -1800,7 +1800,8 @@ Each backend has one root-owned `WirelessController.qml` and persistent
 `wireless_control.py` process. Network uses service-free `NetworkMenu.qml`,
 `NetworkActions.qml`, `NetworkConnection.qml`,
 `NetworkPower.qml` and `NetworkAction.qml`;
-Bluetooth retains `WirelessControls.qml`.
+Bluetooth retains `WirelessControls.qml` and `WirelessEntry.qml`; these no longer
+provide a test-only Wi-Fi mode. Network interaction tests exercise `NetworkMenu.qml`.
 The installed Python/Gio bindings are used, without NetworkManager or a new
 dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to keep
 monitor readings with Open Network settings and no Wi-Fi controls or failure line,

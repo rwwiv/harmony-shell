@@ -474,6 +474,9 @@ harmony-panel/tests/tst_MenuLayout.qml    # 3 of 10 tests slow, 1.1 s of 1.7 s
     MenuLayout::test_frame_padding_and_scroll_endpoints    # 418 ms
     MenuLayout::test_profiles_fit_with_selection_and_error    # 327 ms
 harmony-panel/tests/tst_NetworkPanel.qml
+    NetworkPanel::test_picker_activation_modalities
+    NetworkPanel::test_picker_mapped_geometry
+    NetworkPanel::test_short_host_endpoints_reset_and_inventory_shrink_clamp
     NetworkPanel::test_scan_completion_snapshot_tuple_finishes_fast_scan_only_for_its_owner
     NetworkPanel::test_restart_clears_secret_and_maps_outcome_only_after_current_inventory
     NetworkPanel::test_backend_rejection_of_direct_response_keeps_selection_and_same_prompt
@@ -503,7 +506,6 @@ harmony-panel/tests/tst_NetworkPanel.qml
     NetworkPanel::test_failed_observations_clear_details_and_recover_without_dispatch    # 266 ms
     NetworkPanel::test_task_and_prompt_motion_keeps_immediate_cancellation    # 254 ms
     NetworkPanel::test_disconnect_pending_verb_and_confirmation_guard    # 285 ms
-harmony-panel/tests/tst_NetworkPresentation.qml    # 1.6 s, 3 tests
 harmony-panel/tests/tst_Osd.qml    # 1.5 s, 28 tests
 harmony-panel/tests/tst_OsdPresentation.qml    # 0.6 s, 11 tests
 harmony-panel/tests/tst_PanelStyle.qml    # 1 of 8 tests slow, 1.0 s of 1.2 s
@@ -548,12 +550,6 @@ harmony-panel/tests/tst_VpnPanel.qml    # 7 of 40 tests slow, 3.2 s of 5.0 s
     VpnPanel::test_pointer_press_clears_dropdown_keyboard_highlight    # 228 ms
     VpnPanel::test_refresh_retains_keyboard_identity    # 578 ms
     VpnPanel::test_selector_overflow_keeps_its_cap_and_draws_no_ramp    # 238 ms
-harmony-panel/tests/tst_Wireless.qml    # 5 of 47 tests slow, 6.7 s of 9.1 s
-    Wireless::test_disclosures_animate_and_settle_closed    # 330 ms
-    Wireless::test_discovery_prompt_survives_refresh_and_missing_target    # 622 ms
-    Wireless::test_submenu_return_focus_tracks_input_method    # 203 ms
-    Wireless::test_tonal_commands_keep_edges_through_details_busy_error_and_confirmation    # 5086 ms
-    Wireless::test_wifi_choice_activation    # 427 ms
 harmony-panel/tests/tst_Workspaces.qml    # 5 of 9 tests slow, 1.5 s of 1.7 s
     Workspaces::test_fade_progress_reversal_and_disable    # 325 ms
     Workspaces::test_slide_fill_renders_above_surface    # 316 ms

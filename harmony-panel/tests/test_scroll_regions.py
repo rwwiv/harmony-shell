@@ -24,7 +24,7 @@ NATIVE_SCROLLBAR = re.compile(r"\b(?:Controls\.)?ScrollBar\s*\{")
 # content-sized selects show every row unless their host clamps them.
 ALLOWLIST: dict[str, str] = {
     "PopupChoiceList.qml:root": (
-        "select: the shared list under Audio, Battery, Tailscale, PopupChoice and PopupSelector"
+        "select: the shared list under Audio, Battery, Tailscale and PopupSelector"
     ),
 }
 

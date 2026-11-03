@@ -1061,7 +1061,7 @@ invent guarantees the API does not give.
 - *Owner:* PopupEdgeFade owns the overflow test, the edges, the ramp and the
   fallback, over ListEdgeFade's mask; a region's file owns its Flickable.
   PopupChoiceList owns a select's cap and peek, so Audio's device list,
-  Battery's profile list, PopupChoice and PopupSelector inherit both. Content-sized
+  Battery's profile list and PopupSelector inherit both. Content-sized
   selects have no cap or peek: Reminder's durations show exactly their rows,
   with no edge fade; if FloatingDropdown clamps them to their host,
   they scroll with PopupScrollIndicator

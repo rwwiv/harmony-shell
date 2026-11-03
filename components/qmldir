@@ -25,7 +25,6 @@ PopupScrollIndicator 1.0 PopupScrollIndicator.qml
 PopupFocusRing 1.0 PopupFocusRing.qml
 ListEdgeFade 1.0 ListEdgeFade.qml
 PopupEdgeFade 1.0 PopupEdgeFade.qml
-PopupChoice 1.0 PopupChoice.qml
 ChoiceDropdown 1.0 ChoiceDropdown.qml
 PopupChoiceList 1.0 PopupChoiceList.qml
 PopupChoiceRow 1.0 PopupChoiceRow.qml

@@ -350,7 +350,7 @@ Timer { interval: 10; running: true; repeat: true; onTriggered: {
             (root / "WirelessController.qml").symlink_to(
                 panel / "WirelessController.qml"
             )
-            for name in ("WirelessControls.qml", "WirelessEntry.qml", "UtilityIcon.qml", "GlyphIcon.qml", "CustomIcon.qml", "AudioIcons.js", "BatteryIcon.qml", "Battery.js", "HeavyIcon.qml", "assets", "components"):
+            for name in ("WirelessControls.qml", "WirelessEntry.qml", "NetworkMenu.qml", "NetworkActions.qml", "NetworkAction.qml", "NetworkConnection.qml", "NetworkIcon.qml", "NetworkPower.qml", "Network.js", "UtilityIcon.qml", "GlyphIcon.qml", "CustomIcon.qml", "AudioIcons.js", "BatteryIcon.qml", "Battery.js", "HeavyIcon.qml", "assets", "components"):
                 (root / name).symlink_to(panel / name)
             (root / "wireless_control.py").write_text(helper)
             (root / "shell.qml").write_text(
@@ -533,14 +533,17 @@ Timer { interval: 100; running: true; onTriggered: {
     def test_inline_prompt_survives_missing_entry_and_popup_lease_transfer(self):
         self.run_fixture(
             """import json,sys
-entry = dict(path='/network', adapter='/station', name='Synthetic network', connected=False, saved=False, security='psk', signal=70)
-snapshot = dict(adapters=[dict(path='/station',name='wlan0',powered=True,scanning=False)], entries=[entry])
+entry = dict(path='/network', adapter='/station', name='Synthetic network', connected=False, saved=False, available=True, known='', security='psk', signal=70)
+snapshot = dict(adapters=[dict(path='/station',name='wlan0',powered=True,connected=False,state='disconnected',network='',scanning=False)], entries=[entry])
 def emit(busy=False, request_id=0, prompt=None):
     print(json.dumps(dict(snapshot=snapshot,ready=True,error='',busy=busy,requestId=request_id,prompt=prompt,discovering=False)),flush=True)
 emit()
 for line in sys.stdin:
     request = json.loads(line)
     if request['action'] == 'cancel':
+        continue
+    if request['action'] == 'scan':
+        emit(False, request['requestId'])
         continue
     assert request['action'] == 'connect' and request['target'] == '/network'
     snapshot['entries'] = []
@@ -549,8 +552,8 @@ for line in sys.stdin:
             """
 property int step: 0
 Panel.WirelessController { id: backend; kind: "wifi" }
-Panel.WirelessControls { id: first; controller: backend; kind: "wifi"; width: 328 }
-Panel.WirelessControls { id: second; controller: backend; kind: "wifi"; width: 328 }
+Panel.NetworkMenu { id: first; controller: backend; width: 328; animationsEnabled: false }
+Panel.NetworkMenu { id: second; controller: backend; width: 328; animationsEnabled: false }
 function child(item, name) {
     if (item.objectName === name) return item;
     for (const node of item.children || []) {
@@ -564,20 +567,26 @@ Timer {
     onTriggered: {
         if (step === 0 && backend.ready) {
             first.reset();
-            first.showAvailable = true;
-            first.request("connect", "/network", null);
+            first.chooseNetwork();
+            first.actions.connectEntry("/network");
             step = 1;
-        } else if (step === 1 && first.prompt) {
-            if (backend.snapshot.entries.length || first.displayedEntries[0].path !== "/network")
+        } else if (step === 1 && first.actions.prompt && child(first, "credentials").showing) {
+            if (backend.snapshot.entries.length || first.actions.displayedEntries[0].path !== "/network")
                 throw new Error("Pending entry was not retained");
-            const field = child(first, "wirelessPassword");
+            const field = child(first, "passwordField");
             if (!field || !field.visible) throw new Error("Inline prompt missing");
             field.text = "synthetic-password";
+            backend.snapshot = Object.assign({}, backend.snapshot);
+            if (child(first, "passwordField") !== field || field.text !== "synthetic-password")
+                throw new Error("Refresh replaced the draft");
+            const requestId = backend.requestId;
             second.reset();
-            if (field.text || first.prompt || first.ownsLease)
+            if (field.text || first.actions.prompt || first.actions.ownsLease)
                 throw new Error("Stale popup retained credentials");
+            first.actions.respond("prompt-1", "synthetic-password");
             first.closed();
-            if (backend.lease !== second.lease) throw new Error("Stale close released new owner");
+            if (backend.lease !== second.actions.owner) throw new Error("Stale close released new owner");
+            if (backend.requestId !== requestId) throw new Error("Lease transfer replayed a request");
             second.closed();
             console.log("WIRELESS_OK"); Qt.quit();
         }
