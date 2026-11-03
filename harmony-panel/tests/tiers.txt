@@ -560,6 +560,7 @@ harmony-panel/tests/tst_Workspaces.qml    # 5 of 9 tests slow, 1.5 s of 1.7 s
     Workspaces::test_zero_duration_settles_in_flight    # 275 ms
 
 # Private QS service lifecycle, native IPC and reload-memory contracts.
+harmony-panel/tests/test_portal_notice.py
 harmony-panel/tests/test_notification_service.py
 harmony-panel/tests/test_notification_session.py
 harmony-panel/tests/test_notification_status.py

@@ -36,14 +36,176 @@ Scope {
     property bool helperChecked: false
     property bool helperPresent: false
     property var launcher: url => Qt.openUrlExternally(url)
+    property var vpnState: null
+    property var noticeHelper: noticeProcess
+    property string noticeHelperPath: Quickshell.shellPath("portal_notice.py")
+    property string noticeIconDirectory: Quickshell.shellPath("assets/icons")
+    property string noticeLockPath: Quickshell.env("XDG_RUNTIME_DIR") + "/harmony-portal-notice.lock"
+    property int postedMs: 5000
+    property int acquiringMs: 6000
+    property var followUpMs: [20000, 60000, 180000]
+    readonly property bool exitNodeActive: !!vpnState && vpnState.available && !!vpnState.snapshot?.exitNode && ["connected", "connecting"].includes(vpnState.snapshot.tailscale)
+    property var notified: ({})
+    property bool noticeActive: false
+    property bool noticeStopping: false
+    property bool noticeReady: false
+    property bool noticeCloseLogged: false
+    property int noticeAssociation: -1
+    property int noticeId: 0
+    property bool noticeExitNode: false
+    property string noticeName: ""
+    property int followAssociation: -1
+    property int followIndex: 0
+    property double followStartedAt: 0
+    property bool followWanted: false
 
-    function openSignIn() {
-        if (state !== "portal")
+    onStateChanged: Qt.callLater(syncNotice)
+    onAssociationsChanged: Qt.callLater(syncNotice)
+    onSelectedAssociationChanged: Qt.callLater(syncNotice)
+    onExitNodeActiveChanged: Qt.callLater(syncNotice)
+
+    function associationRecord(id) {
+        return Object.values(associations).find(record => record.id === id) || null;
+    }
+    function associationStatus(id) {
+        return id === selectedAssociation ? state : associationRecord(id)?.status;
+    }
+    function openSignIn(id = selectedAssociation) {
+        if (!enabled || associationStatus(id) !== "portal")
             return false;
         const started = launcher("http://ping.archlinux.org/nm-check.txt");
         if (!started)
             console.warn("harmony-panel portal: browser launch failed");
+        else {
+            followAssociation = id;
+            followIndex = 0;
+            followStartedAt = Date.now();
+            followWanted = false;
+            scheduleFollowUp();
+        }
         return started;
+    }
+
+    function scheduleFollowUp() {
+        followUp.stop();
+        if (followIndex < followUpMs.length && followAssociation >= 0) {
+            followUp.interval = Math.max(1, followStartedAt + followUpMs[followIndex] - Date.now());
+            followUp.start();
+        }
+    }
+    function stopFollowUps() {
+        followAssociation = -1;
+        followWanted = false;
+        followUp.stop();
+    }
+    function noticeLog(event, reason = "") {
+        console.info("harmony-panel portal-notice: " + noticeAssociation + " " + event + (reason === "" ? "" : " " + reason));
+    }
+    function stopNotice() {
+        if (!noticeActive || noticeStopping)
+            return;
+        noticeStopping = true;
+        acquisitionDeadline.stop();
+        postedDeadline.stop();
+        noticeHelper.signal(15);
+        noticeKill.restart();
+    }
+    function writeNotice() {
+        if (!noticeActive || noticeStopping || !noticeReady)
+            return;
+        noticeExitNode = exitNodeActive;
+        const body = noticeName + (noticeExitNode ? "\nTurn off Tailscale's exit node to sign in." : "");
+        const heavy = settings?.snapshot?.appearance?.heavy === true;
+        postedDeadline.restart();
+        noticeHelper.write(JSON.stringify({
+            summary: "Wi-Fi needs sign-in",
+            body: body,
+            icon: noticeIconDirectory + (heavy ? "/notice-wifi-heavy.svg" : "/notice-wifi.svg"),
+            action: !noticeExitNode,
+            replaces: noticeId
+        }) + "\n");
+    }
+    function syncNotice() {
+        if (!enabled || !associationRecord(followAssociation) || associationStatus(followAssociation) === "online")
+            stopFollowUps();
+        if (noticeActive) {
+            if (!enabled || !associationRecord(noticeAssociation) || associationStatus(noticeAssociation) === "online" || state === "portal" && selectedAssociation !== noticeAssociation && !notified[selectedAssociation])
+                stopNotice();
+            else if (!noticeStopping && noticeId && noticeExitNode !== exitNodeActive)
+                writeNotice();
+            return;
+        }
+        const record = associationRecord(selectedAssociation);
+        if (!enabled || state !== "portal" || !record || notified[selectedAssociation] || noticeHelper.running || noticeKill.running)
+            return;
+        notified[selectedAssociation] = true;
+        noticeAssociation = selectedAssociation;
+        noticeName = record.name;
+        noticeId = 0;
+        noticeStopping = false;
+        noticeReady = false;
+        noticeCloseLogged = false;
+        noticeActive = true;
+        noticeHelper.command = ["python3", "-B", noticeHelperPath, "--lock", noticeLockPath];
+        acquisitionDeadline.restart();
+        noticeHelper.running = true;
+    }
+    function receiveNotice(line) {
+        if (!noticeActive)
+            return;
+        let value;
+        try {
+            value = JSON.parse(line);
+            if (!value || typeof value !== "object")
+                throw new Error("invalid reply");
+        } catch (_) {
+            console.warn("harmony-panel portal-notice: invalid helper reply");
+            stopNotice();
+            return;
+        }
+        if (value.event === "ready") {
+            // Readiness may arrive before the deferred association/key update.
+            syncNotice();
+            if (!noticeStopping && !noticeReady) {
+                acquisitionDeadline.stop();
+                noticeReady = true;
+                writeNotice();
+            }
+        } else if (value.event === "posted" && noticeReady && Number.isInteger(value.id) && value.id > 0 && value.id <= 4294967295) {
+            noticeId = value.id;
+            postedDeadline.stop();
+            noticeLog("posted");
+            if (!noticeStopping && noticeExitNode !== exitNodeActive)
+                writeNotice();
+        } else if (value.event === "action" && value.key === "default") {
+            if (!noticeStopping && !exitNodeActive) {
+                noticeLog("action");
+                openSignIn(noticeAssociation);
+            }
+        } else if (value.event === "closed" && Number.isInteger(value.reason) && value.reason >= 1 && value.reason <= 4) {
+            noticeLog(value.reason === 2 ? "dismissed" : "closed", value.reason);
+            noticeCloseLogged = value.reason !== 2;
+            noticeId = 0;
+            stopNotice();
+        } else {
+            console.warn("harmony-panel portal-notice: invalid helper reply");
+            stopNotice();
+        }
+    }
+    function noticeFinished() {
+        if (!noticeActive)
+            return;
+        if (!noticeStopping)
+            console.warn("harmony-panel portal-notice: helper exited before close");
+        if (!noticeCloseLogged)
+            noticeLog("closed", "helper-exit");
+        acquisitionDeadline.stop();
+        postedDeadline.stop();
+        noticeKill.stop();
+        noticeActive = false;
+        noticeName = "";
+        noticeId = 0;
+        Qt.callLater(syncNotice);
     }
 
     onEnabledChanged: refresh()
@@ -137,7 +299,7 @@ Scope {
             }
             return;
         }
-        if (!attempted || retryWanted)
+        if (!attempted || retryWanted || followWanted && followAssociation === selectedAssociation)
             start();
     }
 
@@ -152,6 +314,7 @@ Scope {
             return;
         attempted = true;
         retryWanted = false;
+        followWanted = false;
         lastMs = Date.now();
         flightAssociation = selectedAssociation;
         flightInterface = record.interface;
@@ -264,6 +427,79 @@ Scope {
         }
         function onExited(exitCode, exitStatus) {
             root.finished();
+        }
+    }
+    Timer {
+        id: followUp
+        onTriggered: {
+            root.followIndex++;
+            if (root.enabled && root.followAssociation === root.selectedAssociation && Probe.candidate(root.snapshot, root.enabled)) {
+                root.followWanted = true;
+                root.refresh();
+            }
+            root.scheduleFollowUp();
+        }
+    }
+    Process {
+        id: noticeProcess
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => root.receiveNotice(line)
+        }
+        stderr: SplitParser {
+            onRead: line => {
+                try {
+                    const value = JSON.parse(line);
+                    if (["connect", "notify", "close", "input"].includes(value.operation) && ["bus-unavailable", "notify-timeout", "notify-failed", "close-failed", "bad-input"].includes(value.code))
+                        console.warn("harmony-panel portal-notice:", JSON.stringify({
+                            level: "warning",
+                            operation: value.operation,
+                            error: "notice failed",
+                            code: value.code
+                        }));
+                    else
+                        console.warn("harmony-panel portal-notice: invalid helper diagnostic");
+                } catch (_) {
+                    console.warn("harmony-panel portal-notice: invalid helper diagnostic");
+                }
+            }
+        }
+    }
+    Connections {
+        target: root.noticeHelper
+        function onRunningChanged() {
+            if (!root.noticeHelper.running)
+                Qt.callLater(() => {
+                    if (!root.noticeHelper.running)
+                        root.noticeFinished();
+                });
+        }
+        function onExited(exitCode, exitStatus) {
+            root.noticeFinished();
+        }
+    }
+    Timer {
+        id: acquisitionDeadline
+        interval: root.acquiringMs
+        onTriggered: {
+            console.warn("harmony-panel portal-notice: acquisition deadline");
+            root.stopNotice();
+        }
+    }
+    Timer {
+        id: postedDeadline
+        interval: root.postedMs
+        onTriggered: {
+            console.warn("harmony-panel portal-notice: posted deadline");
+            root.stopNotice();
+        }
+    }
+    Timer {
+        id: noticeKill
+        interval: root.killMs
+        onTriggered: {
+            if (root.noticeHelper.running)
+                root.noticeHelper.signal(9);
         }
     }
     Timer {

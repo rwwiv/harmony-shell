@@ -156,6 +156,9 @@ Scope {
     PortalProbe {
         id: portalProbe
         helperPath: root.panelDirectory + "/captive_probe.py"
+        noticeHelperPath: root.panelDirectory + "/portal_notice.py"
+        noticeIconDirectory: root.panelDirectory + "/assets/icons"
+        vpnState: root.vpnState
         network: networkState
         settings: panelSettings
     }

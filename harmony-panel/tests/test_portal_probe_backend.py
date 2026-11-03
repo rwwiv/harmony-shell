@@ -31,6 +31,7 @@ class PortalProbeBackendTests(unittest.TestCase):
 QtObject {
     property var command: []
     property bool running: false
+    property bool stdinEnabled: false
     property QtObject stdout
     property QtObject stderr
     signal started
@@ -45,7 +46,7 @@ QtObject {
                 capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("17 passed, 0 failed", result.stdout)
+            self.assertIn("32 passed, 0 failed", result.stdout)
             self.assertIn("harmony-panel portal: probe 1 wlan0 unknown helper-missing 0ms", result.stdout)
             self.assertNotIn("secret-ssid", result.stdout + result.stderr)
 

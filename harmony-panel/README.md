@@ -1705,7 +1705,36 @@ replaces the command with "Turn off Tailscale's exit node to sign in." Opening
 the popup calls `opened()`. The shared `openSignIn()` handoff opens only the
 probe's fixed URL, closes the popup when the launch starts, and otherwise keeps
 an error beside the command until the next press or opening. The picker and bar
-remain unchanged. Notification presentation is not implemented yet.
+remain unchanged.
+
+The first portal result for an association posts one normal-urgency notification,
+"Wi-Fi needs sign-in", with the markup-escaped SSID and the same browser action.
+It has no timeout, resident or transient hint. A current Tailscale exit node
+replaces its action with the exit-node pointer; clearing the exit node replaces
+the existing card in place. Dismissal or action never causes a re-post for that
+association. A confirmed association end, an online result, disabling the key or
+ending the panel's helper pipe closes the card. A failed monitor read keeps it.
+
+`portal_notice.py` carries content only over stdin, not argv, and publishes IDs
+and action/close events over stdout. Its relay supervises a notification-owning
+worker so destroying the relay still lets the worker close through pipe EOF.
+The worker holds one shared runtime lock until its bounded cleanup finishes,
+so a replacement helper cannot post ahead of the old helper's cleanup attempt.
+Cleanup failures are logged and release the lock, not persisted as a ban on
+future associations. A failed close cannot establish remote card removal.
+The worker acknowledges readiness while holding that lock; the panel sends no
+content until then. Lock acquisition is bounded to 6 seconds, separately from
+posting. Bus acquisition is bounded to 2 seconds, Notify to 3 seconds and
+CloseNotification to 2 seconds. Once ready, the panel sends the request and
+requires a posted acknowledgment within 5 seconds. Either acquisition or posting
+timeout sends SIGTERM and escalates after 1 second. Failures are sanitized; neither SSIDs
+nor addresses or URLs enter logs. Whole-cgroup forced termination is not a
+surviving-worker guarantee.
+
+A successful browser handoff schedules probes at 20, 60 and 180 seconds, ending
+on the first online result or association end. Another handoff restarts those
+three deadlines. These use the same eligibility and single-flight limits, never
+an unbounded poll. Notification delivery and cleanup need owner check V44.
 
 With `network.captivePortalCheck` enabled, each connected Wi-Fi association is
 probed once when a current monitor reading has an SSID, a usable address and a
