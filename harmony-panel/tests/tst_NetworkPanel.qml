@@ -74,6 +74,180 @@ TestCase {
     function cleanup() {
         panel.closed();
     }
+    Component {
+        id: portalFixture
+        QtObject {
+            property string state: "portal"
+            property string networkInterface: "wlan0"
+            property var associations: ({
+                    wlan0: {
+                        name: "Studio"
+                    }
+                })
+            property bool started: true
+            property int launches: 0
+            property int openings: 0
+            function openSignIn() {
+                launches++;
+                return started;
+            }
+            function opened() {
+                openings++;
+            }
+        }
+    }
+    SignalSpy {
+        id: portalClose
+        target: test.panel
+        signalName: "closePopupRequested"
+    }
+    function test_portal_command_arrives_after_choose_without_moving_targets() {
+        const choose = item("chooseNetworkAction");
+        const heading = item("wifiHeading");
+        const original = [choose.mapToItem(panel, 0, 0).y, heading.mapToItem(panel, 0, 0).y];
+        const probe = createTemporaryObject(portalFixture, test);
+        panel.portalProbe = probe;
+        tryCompare(item("wifiPrimaryBadge"), "text", "Sign-in required");
+        compare(panel.announcement, "Wi-Fi needs sign-in");
+        const command = item("openSignInPage");
+        tryVerify(() => command.visible);
+        wait(20);
+        compare([choose.mapToItem(panel, 0, 0).y, heading.mapToItem(panel, 0, 0).y], original);
+        compare(command.mapToItem(panel, 0, 0).y - choose.mapToItem(panel, 0, choose.height).y, Style.spaceRelated);
+        compare(command.label.mapToItem(panel, 0, 0).x, choose.label.mapToItem(panel, 0, 0).x);
+        compare(command.Accessible.description, "In your browser");
+        choose.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Tab);
+        verify(command.activeFocus);
+        panel.announcement = "unchanged";
+        probe.state = "portal";
+        compare(panel.announcement, "unchanged");
+        panel.reset();
+        compare(probe.openings, 1);
+        panel.chooseNetwork();
+        verify(!command.visible);
+        verify(!item("portalExitNodePointer").visible);
+    }
+    function test_portal_handoff_failure_retry_close_and_reset() {
+        const probe = createTemporaryObject(portalFixture, test);
+        panel.portalProbe = probe;
+        probe.started = false;
+        portalClose.clear();
+        mouseClick(item("openSignInPage"));
+        compare(probe.launches, 1);
+        compare(portalClose.count, 0);
+        verify(item("portalLaunchError").visible);
+        compare(item("portalLaunchError").text, "Could not open the sign-in page.");
+        compare(item("portalLaunchError").color, PopupStyle.error);
+        panel.reset();
+        verify(!item("portalLaunchError").visible);
+        mouseClick(item("openSignInPage"));
+        verify(item("portalLaunchError").visible);
+        probe.started = true;
+        mouseClick(item("openSignInPage"));
+        compare(probe.launches, 3);
+        compare(portalClose.count, 1);
+        verify(!item("portalLaunchError").visible);
+    }
+    function test_portal_discovered_in_picker_announces_when_overview_returns() {
+        panel.chooseNetwork();
+        panel.portalProbe = createTemporaryObject(portalFixture, test);
+        compare(panel.announcement, "");
+        panel.back();
+        compare(panel.announcement, "Wi-Fi needs sign-in");
+        compare(item("wifiHeading").parent.parent.Accessible.name, "Wi-Fi, Sign-in required");
+    }
+    function test_portal_result_cannot_label_another_association_on_the_same_interface() {
+        const probe = createTemporaryObject(portalFixture, test);
+        panel.portalProbe = probe;
+        const value = JSON.parse(JSON.stringify(backend.snapshot));
+        value.entries[0].name = "New association";
+        backend.snapshot = value;
+        compare(panel.wifiSsid, "New association");
+        verify(!item("openSignInPage").visible);
+        verify(panel.wifiPhase !== "Sign-in required");
+        probe.associations = {
+            wlan0: {
+                name: "New association"
+            }
+        };
+        compare(panel.wifiPhase, "Sign-in required");
+    }
+    function test_portal_exit_node_pointer_requires_current_connected_or_connecting_state() {
+        panel.portalProbe = createTemporaryObject(portalFixture, test);
+        for (const phase of ["connected", "connecting", "disconnected"]) {
+            panel.vpnState = {
+                available: true,
+                snapshot: {
+                    exitNode: "exit",
+                    tailscale: phase
+                }
+            };
+            compare(item("portalExitNodePointer").visible, phase !== "disconnected");
+            compare(item("openSignInPage").visible, phase === "disconnected");
+        }
+        compare(item("portalExitNodePointer").text, "Turn off Tailscale's exit node to sign in.");
+        compare(item("portalExitNodePointer").color, PopupStyle.secondary);
+        panel.vpnState = {
+            available: false,
+            snapshot: {
+                exitNode: "exit",
+                tailscale: "connected"
+            }
+        };
+        verify(item("openSignInPage").visible);
+        panel.vpnState = {
+            available: true,
+            snapshot: {
+                exitNode: "",
+                tailscale: "connected"
+            }
+        };
+        verify(item("openSignInPage").visible);
+    }
+    function test_portal_state_and_interface_scope_and_heading_precedence() {
+        const probe = createTemporaryObject(portalFixture, test);
+        panel.portalProbe = probe;
+        for (const state of ["off", "idle", "probing", "online", "unknown"]) {
+            probe.state = state;
+            verify(!item("openSignInPage").visible);
+            verify(item("wifiPrimaryBadge").text !== "Sign-in required");
+        }
+        probe.state = "portal";
+        probe.networkInterface = "wlan1";
+        verify(!item("openSignInPage").visible);
+        probe.networkInterface = "wlan0";
+        compare(panel.wifiPhase, "Sign-in required");
+        const original = JSON.parse(JSON.stringify(backend.snapshot));
+        for (const entry of [
+            {
+                state: "disconnected",
+                connected: false,
+                blocked: null,
+                expected: "Disconnected"
+            },
+            {
+                state: "connected",
+                connected: true,
+                blocked: "hard",
+                expected: "Blocked"
+            },
+            {
+                state: "connecting",
+                connected: false,
+                blocked: null,
+                expected: "Joining…"
+            }
+        ]) {
+            const value = JSON.parse(JSON.stringify(original));
+            Object.assign(value.adapters[0], entry);
+            backend.snapshot = value;
+            compare(panel.wifiPhase, entry.expected);
+        }
+        backend.snapshot = original;
+        mouseClick(item("wifiPower"));
+        compare(panel.wifiPhase, "Turning off…");
+    }
     function namedItems(parent, name) {
         let result = [];
         for (const child of parent.children) {

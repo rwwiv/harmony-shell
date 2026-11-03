@@ -21,6 +21,12 @@ Control {
     property string errorText: ""
     property string failure: ""
     property var controller: null
+    property var portalProbe: null
+    property var vpnState: null
+    property bool signInFailed: false
+    readonly property bool portalRequired: !!portalProbe && portalProbe.state === "portal" && !!wifiSsid && portalProbe.networkInterface === (networkActions.adapter ? networkActions.adapter.name : monitorWifi ? monitorWifi.interface : "") && portalProbe.associations[portalProbe.networkInterface]?.name === wifiSsid
+    readonly property bool exitNodeActive: !!vpnState && vpnState.available && !!vpnState.snapshot?.exitNode && ["connected", "connecting"].includes(vpnState.snapshot.tailscale)
+    signal closePopupRequested
     property Item popupHost: Overlay.overlay
     property int navigationFocusReason: Qt.OtherFocusReason
     property bool advancedDispatched: false
@@ -70,6 +76,8 @@ Control {
             return qsTr("Blocked");
         if (wirelessCurrent && !noAdapter && !confirmedOff && !stationConnected)
             return qsTr("Disconnected");
+        if (portalRequired)
+            return qsTr("Sign-in required");
         if (wifiConnection)
             return badge(wifiConnection);
         return !controller && observationsCurrent && !monitorWifi ? qsTr("Disconnected") : "";
@@ -83,6 +91,13 @@ Control {
     property bool powerAttemptValue: false
     property bool powerRadioUnavailable: false
     property string announcement: ""
+    readonly property bool portalStatusVisible: !picking && wifiPhase === qsTr("Sign-in required")
+    onPortalStatusVisibleChanged: {
+        if (portalStatusVisible) {
+            announcement = qsTr("Wi-Fi needs sign-in");
+            root.Accessible.announce(announcement);
+        }
+    }
     readonly property bool disconnectPending: !!disconnectRequest && !!controller && networkActions.ownsLease && controller.requestId === disconnectRequest.id && (controller.busy || controller.pending)
     property bool disconnectFocused: false
     property double regroupGuardUntil: 0
@@ -398,6 +413,9 @@ Control {
     })
     function reset(keyboard) {
         closeDropdown();
+        signInFailed = false;
+        if (portalProbe)
+            portalProbe.opened();
         advancedDispatched = false;
         lastEntryKey = "";
         password.text = "";
@@ -1036,6 +1054,8 @@ Control {
             Layout.fillWidth: true
             visible: !root.picking
             spacing: Style.spaceRelated
+            Accessible.role: Accessible.Grouping
+            Accessible.name: qsTr("Wi-Fi") + (root.wifiPhase ? ", " + root.wifiPhase : "")
             RowLayout {
                 Layout.fillWidth: true
                 Layout.rightMargin: -wifiPower.inkInsetEnd
@@ -1117,7 +1137,7 @@ Control {
                 Accessible.description: root.powerOffPending ? root.wifiPhase : ""
                 text: root.powerRadioUnavailable ? qsTr("Open Network settings") : root.overviewCommand
                 minimumTargetHeight: Style.popupDetailTargetHeight
-                KeyNavigation.tab: root.overflowMenu
+                KeyNavigation.tab: signInCommand.visible ? signInCommand : root.overflowMenu
                 onClicked: {
                     if (Date.now() < root.regroupGuardUntil)
                         return;
@@ -1126,6 +1146,38 @@ Control {
                     else
                         root.advanced();
                 }
+            }
+            Action {
+                id: signInCommand
+                objectName: "openSignInPage"
+                Layout.fillWidth: false
+                Layout.maximumWidth: parent.width
+                implicitWidth: label.implicitWidth + leftPadding + rightPadding
+                minimumTargetHeight: Style.popupDetailTargetHeight
+                flat: true
+                visible: root.portalRequired && !root.exitNodeActive
+                text: qsTr("Open sign-in page")
+                Accessible.description: qsTr("In your browser")
+                KeyNavigation.tab: root.overflowMenu
+                onClicked: {
+                    root.signInFailed = !root.portalProbe.openSignIn();
+                    if (!root.signInFailed)
+                        root.closePopupRequested();
+                }
+            }
+            Copy {
+                objectName: "portalExitNodePointer"
+                Layout.fillWidth: true
+                Layout.minimumHeight: Style.popupDetailTargetHeight
+                visible: root.portalRequired && root.exitNodeActive
+                text: qsTr("Turn off Tailscale's exit node to sign in.")
+            }
+            Copy {
+                objectName: "portalLaunchError"
+                Layout.fillWidth: true
+                visible: root.portalRequired && !root.exitNodeActive && root.signInFailed
+                text: qsTr("Could not open the sign-in page.")
+                color: PopupStyle.error
             }
         }
         ColumnLayout {

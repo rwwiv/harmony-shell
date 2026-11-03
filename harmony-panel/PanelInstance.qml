@@ -485,6 +485,9 @@ Scope {
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 controller: root.services.wifiWireless || null
+                portalProbe: root.services.portalProbe || null
+                vpnState: root.services.vpnState
+                onClosePopupRequested: root.coordinator.dismiss(root)
                 snapshot: root.services.networkState.snapshot
                 anyPopupOpen: root.coordinator.visible
                 errorText: root.services.networkActions.errorText

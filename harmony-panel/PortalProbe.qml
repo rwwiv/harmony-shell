@@ -35,6 +35,16 @@ Scope {
     property double lastMs: 0
     property bool helperChecked: false
     property bool helperPresent: false
+    property var launcher: url => Qt.openUrlExternally(url)
+
+    function openSignIn() {
+        if (state !== "portal")
+            return false;
+        const started = launcher("http://ping.archlinux.org/nm-check.txt");
+        if (!started)
+            console.warn("harmony-panel portal: browser launch failed");
+        return started;
+    }
 
     onEnabledChanged: refresh()
     onSnapshotChanged: refresh()

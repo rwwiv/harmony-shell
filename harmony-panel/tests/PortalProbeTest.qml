@@ -52,6 +52,20 @@ TestCase {
     function make() {
         return createTemporaryObject(fixture, suite);
     }
+    function test_sign_in_launch_uses_only_the_probe_url_and_reports_start() {
+        const h = make();
+        const urls = [];
+        h.probe.launcher = url => { urls.push(url); return true; };
+        verify(!h.probe.openSignIn());
+        compare(urls.length, 0);
+        enable(h);
+        h.helper.finish("portal", "body-portal");
+        verify(h.probe.openSignIn());
+        compare(urls, ["http://ping.archlinux.org/nm-check.txt"]);
+        h.probe.launcher = url => false;
+        ignoreWarning("harmony-panel portal: browser launch failed");
+        verify(!h.probe.openSignIn());
+    }
     Component {
         id: missingFixture
         Panel.PortalProbe { helperPath: "/missing/captive_probe.py" }

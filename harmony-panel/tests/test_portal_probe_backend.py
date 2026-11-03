@@ -45,7 +45,7 @@ QtObject {
                 capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("16 passed, 0 failed", result.stdout)
+            self.assertIn("17 passed, 0 failed", result.stdout)
             self.assertIn("harmony-panel portal: probe 1 wlan0 unknown helper-missing 0ms", result.stdout)
             self.assertNotIn("secret-ssid", result.stdout + result.stderr)
 

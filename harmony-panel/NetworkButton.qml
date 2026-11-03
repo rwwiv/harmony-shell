@@ -7,6 +7,9 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
+    property var portalProbe: null
+    property var vpnState: null
+    signal closePopupRequested
     property string failure: ""
     readonly property var view: Network.view(snapshot)
     hint: hintMetrics.elidedText
@@ -30,6 +33,9 @@ ModuleButton {
     menuComponent: NetworkMenu {
         animationsEnabled: root.animationsEnabled
         controller: root.controller
+        portalProbe: root.portalProbe
+        vpnState: root.vpnState
+        onClosePopupRequested: root.closePopupRequested()
         networkState: root.view
         iconProfile: root.iconProfile
         errorText: root.errorText

@@ -1699,7 +1699,13 @@ Wi-Fi state hides old details, and another adapter's connection is never substit
 The optional `PortalProbe.qml` backend is root-owned beside NetworkState and
 published as `services.portalProbe`. It exposes `state` (`off`, `idle`, `probing`,
 `online`, `portal`, `unknown`), `networkInterface` and an `association` counter.
-This stage adds no popup, bar or notification presentation.
+The Network overview shows "Sign-in required" in its Wi-Fi heading and a Quiet
+"Open sign-in page" command after Choose network. A current Tailscale exit node
+replaces the command with "Turn off Tailscale's exit node to sign in." Opening
+the popup calls `opened()`. The shared `openSignIn()` handoff opens only the
+probe's fixed URL, closes the popup when the launch starts, and otherwise keeps
+an error beside the command until the next press or opening. The picker and bar
+remain unchanged. Notification presentation is not implemented yet.
 
 With `network.captivePortalCheck` enabled, each connected Wi-Fi association is
 probed once when a current monitor reading has an SSID, a usable address and a
