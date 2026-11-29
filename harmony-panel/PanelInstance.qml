@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "components" as Shared
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -18,11 +19,9 @@ Scope {
     property bool presentationVisible: true
     property bool animationsEnabled: true
     readonly property bool focusFollowsPointer: services.settings?.snapshot?.interaction?.focusFollowsPointer === true
-    readonly property int barHeight: 38
+    readonly property int barHeight: 34
     // panel.studyLayout chooses Controls and the bar; without settings the study shows.
     readonly property bool desktopStudyEnabled: services.settings?.snapshot.panel.studyLayout !== false
-    signal captureRequested(string mode, var screen)
-    onCaptureRequested: (mode, screen) => root.services.requestCapture(screen, mode)
     property bool osdFullscreen: OsdPlacement.fullscreen(screen ? screen.name : "", services.monitors || [], services.toplevels || [], Hyprland.activeToplevel)
     readonly property bool barVisible: presentationVisible
     readonly property alias osdPresentation: osdPresentation
@@ -73,6 +72,21 @@ Scope {
     property var selectedControl: null
     onSelectedControlChanged: connectivityPopup.close(false)
     readonly property bool ownsPopup: coordinator.owner === root
+    readonly property var activeWorkspace: (services.monitors || []).find(monitor => monitor.name === root.screen?.name)?.activeWorkspace || null
+    readonly property bool activeWorkspaceFullscreen: activeWorkspace?.hasFullscreen === true
+    property var popupWorkspace: null
+    onActiveWorkspaceChanged: dismissOnFullscreenWorkspace()
+    onActiveWorkspaceFullscreenChanged: dismissOnFullscreenWorkspace()
+
+    function dismissOnFullscreenWorkspace() {
+        // Workspace selection and its fullscreen readback can arrive separately.
+        // Only dismiss a panel carried from another workspace, not one explicitly
+        // opened over the current fullscreen app.
+        if (!sharedPopup.opened || !popupWorkspace || !activeWorkspace || activeWorkspace === popupWorkspace || activeWorkspace.hasFullscreen !== true)
+            return;
+        coordinator.dismiss(root);
+        sharedPopup.cancelMapping();
+    }
     Component.onCompleted: coordinator.registerHost(root)
     Component.onDestruction: coordinator.unregisterHost(root)
 
@@ -87,6 +101,7 @@ Scope {
         horizontalAlignment: PopupPlacement.alignmentFor(root.selectedControl)
         triggerItem: root.selectedControl
         contentComponent: root.selectedControl ? root.selectedControl.menuComponent : null
+        onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspace : null
         onDismissed: root.coordinator.dismiss(root)
         onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard, sharedPopup)
         onKeyboardFocusRequested: explicitRequest => root.focusPopup(sharedPopup, explicitRequest)
@@ -121,7 +136,7 @@ Scope {
             failure: root.services.bluetoothActions.failure
             onActionRequested: {
                 root.coordinator.dismiss(root);
-                root.services.bluetoothActions.run(["launch-bluetooth"]);
+                root.services.bluetoothActions.run(["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.bluetui -- bluetui')"]);
             }
         }
     }
@@ -243,10 +258,8 @@ Scope {
             }
         }
         WlrLayershell.namespace: "harmony-panel"
-        // Top avoids bottom-layer blur-cache invalidation during normal use.
-        // Hyprland 0.56.2 maps new Top surfaces above existing fullscreen windows.
-        // Bottom keeps fullscreen above the bar even after hide/show or reload.
-        WlrLayershell.layer: root.osdFullscreen ? WlrLayer.Bottom : WlrLayer.Top
+        // Fullscreen visibility belongs to the compositor, not a layer switch.
+        WlrLayershell.layer: WlrLayer.Top
         anchors {
             top: true
             left: true
@@ -272,14 +285,14 @@ Scope {
             anchors.top: parent.top
             width: parent.width
             height: root.barHeight
-            color: Qt.rgba(28 / 255, 25 / 255, 23 / 255, 0.5)
+            color: Shared.PopupStyle.barSurface
         }
         Loader {
             id: leftContent
             objectName: "panelLeftContent"
             anchors.left: parent.left
-            // Align workspace characters, accounting for the tile's 8px inner inset.
-            anchors.leftMargin: root.edgeInset + 4 + Style.barCornerGap - 8
+            // Match Controls' ink inset: workspaces have 4px less inner padding.
+            anchors.leftMargin: content.anchors.rightMargin + 4
             anchors.verticalCenter: frame.verticalCenter
             sourceComponent: root.leftContentComponent
         }
@@ -288,9 +301,8 @@ Scope {
             objectName: "panelRightContent"
             readonly property var loadedContent: item
             anchors.right: parent.right
-            // Reserve the corner stripe even when all indicators are hidden.
-            // The trailing module already supplies half the optical icon gap.
-            anchors.rightMargin: Math.max(Math.max(8, root.edgeInset - 4), cornerIndicators.reservationInset + 4 + Style.barCornerGap - (loadedContent?.cornerPadding ?? Style.barIconGap / 2))
+            // The trailing module supplies its own inner padding; no dot reservation.
+            anchors.rightMargin: Math.max(0, (root.edgeInset - 4) / 2) + 4
             anchors.verticalCenter: frame.verticalCenter
             sourceComponent: root.contentComponent
         }
@@ -305,8 +317,10 @@ Scope {
             calendarState: root.services.calendarState || null
             accountsRunner: root.services.onlineAccountsActions || null
             onClosePopupRequested: root.coordinator.dismiss(root)
+            // Give the cluster only unused left padding; text and layout stay fixed.
+            pointerLeftInset: cornerIndicators.visible ? Math.max(0, cornerIndicators.x + cornerIndicators.width - x) : 0
             // Hide rather than move off-center when either group reaches us.
-            visible: available && (!leftContent.item || leftContent.width === 0 || x >= leftContent.x + leftContent.width + 8) && x + width + 8 <= content.x
+            visible: available && (!leftContent.item || leftContent.width === 0 || (cornerIndicators.count ? cornerIndicators.x - cornerIndicators.hitPadding : x) >= leftContent.x + leftContent.width + 8) && x + width + 8 <= content.x
             anyPopupOpen: root.coordinator.visible
             popupActive: root.ownsPopup && root.coordinator.current === clockButton && sharedPopup.opened
             onPopupRequested: root.coordinator.toggle(root, clockButton, "calendar", clockButton.closeRequested)
@@ -315,21 +329,43 @@ Scope {
                     root.coordinator.dismiss(root);
             }
         }
+        NowPlayingButton {
+            id: nowPlayingButton
+            objectName: "panelNowPlaying"
+            readonly property string popupAlignment: "center"
+            animationsEnabled: root.animationsEnabled
+            media: root.services.media || null
+            anchors.left: clockButton.right
+            // Measure from ink: subtract both buttons' slot padding.
+            anchors.leftMargin: Style.barNowPlayingClockGap - (clockButton.width - clockButton.layoutBounds.x - clockButton.layoutBounds.width) - layoutBounds.x
+            screenWidth: root.screen ? root.screen.width : 0
+            anchors.verticalCenter: frame.verticalCenter
+            // An open player survives playback, artwork and source gaps.
+            readonly property bool wanted: root.services.settings?.snapshot.panel.nowPlaying !== false && available
+            // Like the clock, hide rather than crowd the status icons.
+            visible: wanted && clockButton.visible && x + width + 8 <= content.x
+            anyPopupOpen: root.coordinator.visible
+            popupActive: root.ownsPopup && root.coordinator.current === nowPlayingButton && sharedPopup.opened
+            onPopupRequested: root.coordinator.toggle(root, nowPlayingButton, "media", nowPlayingButton.closeRequested)
+            onVisibleChanged: {
+                if (!visible && root.coordinator.current === nowPlayingButton)
+                    root.coordinator.dismiss(root);
+            }
+        }
         CornerIndicators {
             id: cornerIndicators
             animationsEnabled: root.animationsEnabled
             objectName: "panelCornerIndicators"
             controller: root.services.recordingState || null
-            onCaptureRequested: root.captureRequested("screenshot", root.screen)
             dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
             inhibited: root.services.idleState ? root.services.idleState.enabled : null
-            anchors.right: parent.right
-            reservationInset: Math.max(12, (root.edgeInset - 4) / 2)
-            // Expand paint into existing edge padding, never move the modules.
-            anchors.rightMargin: Math.max(2, Math.min(reservationInset + 2 - width / 2, parent.width - Math.max(0, content.x + (content.loadedContent?.recordingHitStart ?? content.width)) - width))
+            anchors.right: clockButton.left
+            // Optical compensation: 5px dots sit 4px closer than 18px Now playing artwork.
+            // Exclude the clock slot and trailing dot canvas padding from the gap.
+            anchors.rightMargin: (Style.barNowPlayingClockGap - 4) - clockButton.layoutBounds.x - 1
             anchors.verticalCenter: frame.verticalCenter
-            hitLeft: Math.max(0, content.x + (content.loadedContent?.recordingHitStart ?? content.width)) - x
-            rightHitWidth: anchors.rightMargin
+            // Keep the target local, even when the clock itself hides on collision.
+            visible: count > 0 && x - hitPadding >= Math.max(0, leftContent.x + leftContent.width) + 8 && x + width + 8 <= content.x
             barHeight: root.barHeight
             anyPopupOpen: root.coordinator.visible
         }
@@ -356,21 +392,40 @@ Scope {
             readonly property alias networkControl: networkButton
             property real centerPitch: Style.barIconCenterPitch
             readonly property string popupAlignment: "right"
-            readonly property var trailingModule: children.filter(child => child.visible && child.width > 0).reduce((last, child) => !last || child.x + child.width > last.x + last.width ? child : last, null)
-            readonly property real recordingHitStart: !trailingModule ? width : trailingModule.x + (trailingModule === batteryButton ? batteryButton.visibleContentRight + 2 : trailingModule.width)
-            // Reserve a possible 28px inverse tile, even while currently unmuted.
-            // Reordering or hiding the battery must not put that tile under a dot.
-            readonly property real cornerPadding: {
-                const modules = children.filter(child => child.visible && child.width > 0);
-                if (!modules.length)
-                    return Style.barIconGap / 2;
-                const last = modules[modules.length - 1];
-                return Math.min(last.width - last.opticalBounds.x - last.opticalBounds.width, Math.max(0, (last.width - last.height) / 2));
-            }
             spacing: 0
+            // The nearest shown module after item in row order, or null.
+            function visibleAfter(item) {
+                const index = children.indexOf(item);
+                return index < 0 ? null : children.slice(index + 1).find(child => child.visible && child.width > 0 && child.opticalBounds !== undefined) ?? null;
+            }
+            TrayInlineDrawer {
+                id: trayDrawer
+                objectName: "panelTrayDrawer"
+                // Grows leftward: the tray dots keep their place at the drawer's right.
+                items: root.services.trayItems || []
+                centerPitch: systemButtons.centerPitch
+                animationsEnabled: root.animationsEnabled
+                anyPopupOpen: root.coordinator.visible
+                menuSourceComponent: Component {
+                    TrayMenuSource {}
+                }
+                onMenuRequested: (button, keyboard) => {
+                    sharedPopup.keyboardOpening = keyboard;
+                    root.coordinator.toggle(root, button, "tray", false);
+                }
+                onActivated: root.coordinator.dismiss(root)
+                Connections {
+                    target: trayButton
+                    function onInlineChanged() {
+                        if (!trayButton.inline)
+                            trayDrawer.expanded = false;
+                    }
+                }
+            }
             TrayModuleButton {
                 id: trayButton
                 objectName: "panelTray"
+                z: 1
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 items: root.services.trayItems || []
@@ -380,8 +435,15 @@ Scope {
                     TrayMenuSource {}
                 }
                 anyPopupOpen: root.coordinator.visible
+                readonly property bool inline: root.services.settings?.snapshot.panel.trayInline === true
+                open: inline ? trayDrawer.expanded : popupActive
                 popupActive: root.ownsPopup && root.coordinator.current === trayButton && sharedPopup.opened
-                onPopupRequested: root.coordinator.toggle(root, trayButton, "tray", trayButton.closeRequested)
+                onPopupRequested: {
+                    if (inline)
+                        trayDrawer.expanded = !trayDrawer.expanded;
+                    else
+                        root.coordinator.toggle(root, trayButton, "tray", trayButton.closeRequested);
+                }
                 onClosePopupRequested: root.coordinator.dismiss(root)
                 onVisibleChanged: {
                     if (!visible && root.selectedControl === trayButton) {
@@ -389,6 +451,22 @@ Scope {
                         sharedPopup.cancelMapping();
                     }
                 }
+            }
+            // Trial: Tailscale leads the module icons; the tray stays at the end of the chain.
+            VpnButton {
+                id: vpnButton
+                objectName: "vpn"
+                animationsEnabled: root.animationsEnabled
+                centerPitch: systemButtons.centerPitch
+                visible: root.desktopStudyEnabled || !controlsButton.connectivityEnabled
+                snapshot: root.services.vpnState.snapshot
+                controller: root.services.vpnState
+                onCopyRequested: value => Quickshell.clipboardText = value
+                anyPopupOpen: root.coordinator.visible
+                errorText: root.services.vpnState.errorText
+                popupActive: root.ownsPopup && root.coordinator.current === vpnButton && sharedPopup.opened
+                onPopupRequested: root.coordinator.toggle(root, vpnButton, "vpn", vpnButton.closeRequested)
+                onClosePopupRequested: root.coordinator.dismiss(root)
             }
             CommandRunner {
                 id: launcherActions
@@ -407,74 +485,21 @@ Scope {
                     launcherActions.run(command);
                 }
             }
-            ControlsButton {
-                id: controlsButton
+            TunnelsButton {
+                id: tunnelsButton
+                objectName: "tunnels"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
-                objectName: "panelControls"
-                connectivityEnabled: !root.desktopStudyEnabled
-                desktopStudyEnabled: root.desktopStudyEnabled
-                recordingController: root.services.recordingState || null
-                captureController: root.services.captureState || null
-                notificationController: root.services.notificationState || null
-                onNotificationsRequested: keyboard => {
-                    root.coordinator.dismiss(root);
-                    if (root.services.notificationState?.remote === true) {
-                        if (!root.services.notificationState.requestHistory(root.screen.name, keyboard))
-                            console.warn("harmony-shell notifications: history request not admitted screen=" + root.screen.name);
-                    } else {
-                        root.services.notificationList?.toggle(root.screen, keyboard);
+                controller: root.services.tunnelsState || null
+                anyPopupOpen: root.coordinator.visible
+                popupActive: root.ownsPopup && root.coordinator.current === tunnelsButton && sharedPopup.opened
+                onPopupRequested: root.coordinator.toggle(root, tunnelsButton, "tunnels", tunnelsButton.closeRequested)
+                onVisibleChanged: {
+                    if (!visible && root.selectedControl === tunnelsButton) {
+                        root.coordinator.dismiss(root);
+                        sharedPopup.cancelMapping();
                     }
                 }
-                onCaptureRequested: mode => root.captureRequested(mode, root.screen)
-                onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
-                onReminderRequested: root.services.requestReminder(root.screen)
-                trayItems: root.services.trayItems || []
-                trayMenuSourceComponent: Component {
-                    TrayMenuSource {}
-                }
-                bluetoothController: root.services.bluetoothState
-                vpnController: root.services.vpnState
-                bluetoothActionError: root.services.bluetoothActions.errorText
-                inhibited: root.services.idleState.enabled
-                dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
-                dndShown: root.services.dndState ? (root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown) : null
-                dndOwnChange: root.services.dndState ? root.services.dndState.ownChange === true : false
-                soundSyncFailed: root.services.dndState ? root.services.dndState.soundSyncFailed === true : false
-                daemonStopped: root.services.idleState.daemonStopped === true
-                idleBusy: root.services.idleState.actionBusy
-                dndBusy: root.services.dndState ? root.services.dndState.actionBusy : false
-                idleError: root.services.idleState.errorText
-                dndError: root.services.dndState ? root.services.dndState.errorText : ""
-                anyPopupOpen: root.coordinator.visible
-                onPopupRequested: {
-                    root.services.idleState.refresh(false);
-                    if (root.services.dndState)
-                        root.services.dndState.refresh(false);
-                    root.coordinator.toggle(root, controlsButton, "controls", controlsButton.closeRequested);
-                }
-                popupActive: root.ownsPopup && root.coordinator.current === controlsButton && sharedPopup.opened
-                onDndToggleRequested: if (root.services.dndState)
-                    root.services.dndState.refresh(true)
-                onIdleToggleRequested: root.services.idleState.refresh(true)
-                onVisibleChanged: {
-                    if (!visible && root.coordinator.current === controlsButton)
-                        root.coordinator.dismiss(root);
-                }
-            }
-            VpnButton {
-                id: vpnButton
-                objectName: "vpn"
-                animationsEnabled: root.animationsEnabled
-                centerPitch: systemButtons.centerPitch
-                visible: root.desktopStudyEnabled || !controlsButton.connectivityEnabled
-                snapshot: root.services.vpnState.snapshot
-                controller: root.services.vpnState
-                onCopyRequested: value => Quickshell.clipboardText = value
-                anyPopupOpen: root.coordinator.visible
-                errorText: root.services.vpnState.errorText
-                popupActive: root.ownsPopup && root.coordinator.current === vpnButton && sharedPopup.opened
-                onPopupRequested: root.coordinator.toggle(root, vpnButton, "vpn", vpnButton.closeRequested)
             }
             BluetoothButton {
                 id: bluetoothButton
@@ -528,12 +553,16 @@ Scope {
                 centerPitch: systemButtons.centerPitch
                 anyPopupOpen: root.coordinator.visible
                 controller: root.services.audioInput
+                effectsController: root.services.easyEffects || null
                 dictationController: root.services.dictationState || null
                 streamRows: root.services.audioStreams.recordingRows
                 streamError: root.services.audioStreams.errorText
                 onStreamVolumeRequested: (streamId, volume) => root.services.audioStreams.setVolume(streamId, volume, true)
                 popupActive: root.ownsPopup && root.coordinator.current === microphoneButton && sharedPopup.opened
-                onPopupRequested: root.coordinator.toggle(root, microphoneButton, "microphone", microphoneButton.closeRequested)
+                onPopupRequested: {
+                    root.services.easyEffects?.refresh();
+                    root.coordinator.toggle(root, microphoneButton, "microphone", microphoneButton.closeRequested);
+                }
                 onClosePopupRequested: root.coordinator.dismiss(root)
             }
             AudioButton {
@@ -543,17 +572,22 @@ Scope {
                 centerPitch: systemButtons.centerPitch
                 anyPopupOpen: root.coordinator.visible
                 controller: root.services.audioOutput
+                effectsController: root.services.easyEffects || null
                 streamRows: root.services.audioStreams.playbackRows
                 streamError: root.services.audioStreams.errorText
                 onStreamVolumeRequested: (streamId, volume) => root.services.audioStreams.setVolume(streamId, volume, false)
                 popupActive: root.ownsPopup && root.coordinator.current === outputButton && sharedPopup.opened
-                onPopupRequested: root.coordinator.toggle(root, outputButton, "output", outputButton.closeRequested)
+                onPopupRequested: {
+                    root.services.easyEffects?.refresh();
+                    root.coordinator.toggle(root, outputButton, "output", outputButton.closeRequested);
+                }
                 onClosePopupRequested: root.coordinator.dismiss(root)
             }
             BatteryButton {
                 id: batteryButton
                 objectName: "battery"
-                pointerRightInset: cornerIndicators.recordingVisible && systemButtons.trailingModule === batteryButton ? Math.max(0, x + width - systemButtons.recordingHitStart) : 0
+                // Light percentage text before narrow 和 reads as a hole at the full pitch.
+                trailingTrim: systemButtons.visibleAfter(batteryButton) === controlsButton ? Style.barControlsAfterBatteryTrim : 0
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 snapshot: root.services.batteryState.snapshot
@@ -569,6 +603,63 @@ Scope {
                     root.services.batteryActions.run(command);
                 }
                 onNotifyRequested: message => root.services.batteryActions.run(["notify-send", "--urgency=low", "Battery", message])
+            }
+            ControlsButton {
+                id: controlsButton
+                animationsEnabled: root.animationsEnabled
+                centerPitch: systemButtons.centerPitch
+                objectName: "panelControls"
+                connectivityEnabled: !root.desktopStudyEnabled
+                desktopStudyEnabled: root.desktopStudyEnabled
+                notificationController: root.services.notificationState || null
+                onNotificationsRequested: keyboard => {
+                    root.coordinator.dismiss(root);
+                    if (root.services.notificationState?.remote === true) {
+                        if (!root.services.notificationState.requestHistory(root.screen.name, keyboard))
+                            console.warn("harmony-shell notifications: history request not admitted screen=" + root.screen.name);
+                    } else {
+                        root.services.notificationList?.toggle(root.screen, keyboard);
+                    }
+                }
+                onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
+                trayItems: root.services.trayItems || []
+                trayMenuSourceComponent: Component {
+                    TrayMenuSource {}
+                }
+                bluetoothController: root.services.bluetoothState
+                vpnController: root.services.vpnState
+                weather: root.services.weather || null
+                brightness: root.services.brightness || null
+                stats: root.services.systemStats || null
+                userName: root.services.controlsIdentity?.userName || ""
+                hostName: root.services.controlsIdentity?.hostName || ""
+                colorSchemeService: root.services.colorSchemeService || null
+                bluetoothActionError: root.services.bluetoothActions.errorText
+                inhibited: root.services.idleState.enabled
+                dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
+                dndShown: root.services.dndState ? (root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown) : null
+                dndOwnChange: root.services.dndState ? root.services.dndState.ownChange === true : false
+                soundSyncFailed: root.services.dndState ? root.services.dndState.soundSyncFailed === true : false
+                daemonStopped: root.services.idleState.daemonStopped === true
+                idleBusy: root.services.idleState.actionBusy
+                dndBusy: root.services.dndState ? root.services.dndState.actionBusy : false
+                idleError: root.services.idleState.errorText
+                dndError: root.services.dndState ? root.services.dndState.errorText : ""
+                anyPopupOpen: root.coordinator.visible
+                onPopupRequested: {
+                    root.services.idleState.refresh(false);
+                    if (root.services.dndState)
+                        root.services.dndState.refresh(false);
+                    root.coordinator.toggle(root, controlsButton, "controls", controlsButton.closeRequested);
+                }
+                popupActive: root.ownsPopup && root.coordinator.current === controlsButton && sharedPopup.opened
+                onDndToggleRequested: if (root.services.dndState)
+                    root.services.dndState.refresh(true)
+                onIdleToggleRequested: root.services.idleState.refresh(true)
+                onVisibleChanged: {
+                    if (!visible && root.coordinator.current === controlsButton)
+                        root.coordinator.dismiss(root);
+                }
             }
         }
     }

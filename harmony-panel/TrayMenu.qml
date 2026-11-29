@@ -14,102 +14,156 @@ Controls.Control {
     property bool keyboardNavigation: false
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
+    readonly property int frameContentPadding: 8
+    readonly property int minimumPopupWidth: 220
+    readonly property real popupWidth: implicitWidth + 2 * frameContentPadding
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
-    property bool navigating: false
-    property int pendingDirection: 0
-    property real listOpacity: 1
-    property real listOffset: 0
+    property var currentEntry: null
+    property bool rowsReady: false
+    property Item scrollAnchorItem: null
+    property real scrollAnchorOffset: 0
     property string errorText: ""
     property real maximumHeight: Infinity
     readonly property var menuSource: sourceLoader.item
     readonly property var entries: menuSource ? menuSource.entries : []
+    readonly property var rows: menuSource && "rows" in menuSource ? menuSource.rows : entries.map(entry => ({entry: entry, level: 0, parentEntry: null, expanded: false}))
+    // Presentation values outlive a collapsed remote branch; its handles do not.
+    readonly property var presentationRows: rows.map(row => ({handle: row.entry, level: row.level, parentEntry: row.parentEntry, expanded: row.expanded, text: row.entry.text, enabled: row.entry.enabled, isSeparator: row.entry.isSeparator, buttonType: row.entry.buttonType, checkState: row.entry.checkState, icon: row.entry.icon, hasChildren: row.entry.hasChildren}))
+    onPresentationRowsChanged: syncRows()
     signal dismissRequested
-    implicitWidth: Style.contentWidth
+    font.pixelSize: Style.primarySize
+    // Expanded descendants wrap within the width established by the root items.
+    implicitWidth: Math.min(398, Math.max(minimumPopupWidth - 2 * frameContentPadding, ...rows.filter(row => row.level === 0 && !row.entry.isSeparator).map(row => Math.ceil(metrics.advanceWidth(Tray.label(row.entry.text))) + (row.entry.buttonType !== 0 || !!row.entry.icon ? 20 : 0) + (row.entry.hasChildren ? 24 : 6) + 6), actionError.visible ? 200 : 0, entries.length ? 0 : metrics.advanceWidth("No menu items") + 4))
     implicitHeight: contents.implicitHeight
     padding: 0
 
-    function stopTransition() {
-        incoming.stop();
-        pendingDirection = 0;
-        listOpacity = 1;
-        listOffset = 0;
+    ListModel {
+        id: menuRows
+        dynamicRoles: true
     }
-    function startIncoming() {
-        if (!pendingDirection || !entries.length || !menuList.count)
-            return;
-        if (!visible || !sourceEnabled || !animationsEnabled) {
-            stopTransition();
-            return;
-        }
-        pendingDirection = 0;
-        incoming.start();
-    }
-    function navigate(direction, entry = null) {
-        if (!menuSource)
-            return;
-        const depth = menuSource.depth;
-        stopTransition();
-        navigating = true;
-        if (direction > 0)
-            menuSource.enter(entry);
-        else
-            menuSource.back();
-        navigating = false;
-        if (menuSource && menuSource.depth !== depth && animationsEnabled && visible && sourceEnabled) {
-            pendingDirection = direction;
-            listOpacity = 0;
-            listOffset = direction * Style.popupMotionOffset;
-            // Coalesce synchronous opener/model changes, then wait for late rows.
-            Qt.callLater(startIncoming);
+    Timer {
+        id: scrollSettled
+        interval: Style.disclosureMotionDuration + 32
+        onTriggered: {
+            menuList.restoreScrollAnchor();
+            root.scrollAnchorItem = null;
         }
     }
-    onEntriesChanged: {
-        if (!navigating) {
-            if (!pendingDirection)
-                stopTransition();
-            Qt.callLater(startIncoming);
-        }
-    }
-    onMenuSourceChanged: stopTransition()
-    onSelectedItemChanged: stopTransition()
-    onSourceEnabledChanged: if (!sourceEnabled)
-        stopTransition()
-    onVisibleChanged: if (!visible)
-        stopTransition()
-    onAnimationsEnabledChanged: if (!animationsEnabled)
-        stopTransition()
     Connections {
-        target: root.menuSource
-        function onDepthChanged() {
-            if (!root.navigating)
-                root.stopTransition();
+        target: root.scrollAnchorItem
+        function onYChanged() {
+            Qt.callLater(menuList.restoreScrollAnchor);
         }
     }
-    ParallelAnimation {
-        id: incoming
-        NumberAnimation {
-            target: root
-            property: "listOpacity"
-            to: 1
-            duration: Style.popupMotionDuration
-            easing.type: Easing.OutCubic
+    function clearScrollAnchor() {
+        scrollSettled.stop();
+        scrollAnchorItem = null;
+    }
+    function rememberScrollAnchor(next) {
+        clearScrollAnchor();
+        if (menuList.userScrolling)
+            return;
+        let firstVisible = null;
+        for (let i = 0; i < menuRows.count; ++i) {
+            const item = menuList.itemAtIndex(i);
+            const handle = menuRows.get(i).record.handle;
+            if (!item || item.y + item.height <= menuList.contentY || item.y >= menuList.contentY + menuList.height || !next.some(row => row.handle === handle))
+                continue;
+            if (!firstVisible)
+                firstVisible = item;
+            if (handle === currentEntry) {
+                firstVisible = item;
+                break;
+            }
         }
-        NumberAnimation {
-            target: root
-            property: "listOffset"
-            to: 0
-            duration: Style.popupMotionDuration
-            easing.type: Easing.OutCubic
+        scrollAnchorItem = firstVisible;
+        if (scrollAnchorItem) {
+            scrollAnchorOffset = scrollAnchorItem.y - menuList.contentY;
+            scrollSettled.restart();
+        }
+    }
+    function syncRows() {
+        if (!menuRows || !menuList)
+            return;
+        const populated = menuRows.count > 0;
+        const userScrolling = menuList.userScrolling;
+        const scrollPosition = menuList.contentY;
+        const next = presentationRows;
+        rememberScrollAnchor(next);
+        // Match by live handle, not index. Only new descendants get new delegates.
+        for (let i = menuRows.count - 1; i >= 0; --i) {
+            const previous = menuRows.get(i).record;
+            if (!next.some(row => row.handle === previous.handle)) {
+                // The remove animation reads only cached paint, never a retired opener.
+                const snapshot = Object.assign({}, previous, {handle: null, parentEntry: null});
+                cacheDeparture(menuList.itemAtIndex(i), snapshot);
+                menuRows.setProperty(i, "record", snapshot);
+                menuRows.remove(i);
+            }
+        }
+        for (let i = 0; i < next.length; ++i) {
+            let found = -1;
+            for (let j = i; j < menuRows.count; ++j) {
+                if (menuRows.get(j).record.handle === next[i].handle) {
+                    found = j;
+                    break;
+                }
+            }
+            if (found < 0)
+                menuRows.insert(i, {record: next[i]});
+            else {
+                if (found !== i)
+                    menuRows.move(found, i, 1);
+                menuRows.setProperty(i, "record", next[i]);
+            }
+        }
+        menuList.forceLayout();
+        menuList.restoreSelection(false);
+        if (scrollAnchorItem)
+            menuList.restoreScrollAnchor();
+        else if (populated && !userScrolling)
+            menuList.contentY = Math.max(menuList.originY, Math.min(scrollPosition, menuList.originY + menuList.contentHeight - menuList.height));
+        if (next.length)
+            Qt.callLater(markRowsReady);
+    }
+    function markRowsReady() {
+        rowsReady = sourceEnabled && menuRows.count > 0;
+    }
+    function cacheDeparture(item, snapshot) {
+        if (item)
+            item.retiredRecord = snapshot;
+    }
+    Component.onCompleted: syncRows()
+
+    FontMetrics {
+        id: metrics
+        font: root.font
+    }
+    Connections {
+        target: root.currentEntry
+        function onEnabledChanged() {
+            menuList.restoreSelection();
+        }
+        function onIsSeparatorChanged() {
+            menuList.restoreSelection();
         }
     }
 
     // PanelPopover calls this on dismissal/ownership transfer, so remote handles
     // never outlive their menu even though the hidden content remains loaded.
     function closeDropdown() {
+        menuScroll.stop();
+        clearScrollAnchor();
+        rowsReady = false;
         sourceEnabled = false;
+        currentEntry = null;
     }
     function reset(keyboard = openedWithKeyboard) {
+        menuScroll.stop();
+        clearScrollAnchor();
+        rowsReady = false;
         sourceEnabled = false;
+        currentEntry = null;
         keyboardNavigation = keyboard;
         errorText = "";
         sourceEnabled = selectedItem !== null;
@@ -120,7 +174,10 @@ Controls.Control {
             return;
         keyboardNavigation = keyboard;
         if (entry.hasChildren) {
-            navigate(1, entry);
+            menuScroll.stop();
+            currentEntry = entry;
+            menuSource.enter(entry);
+            menuList.restoreSelection(keyboard);
             menuList.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason);
         } else {
             try {
@@ -134,10 +191,15 @@ Controls.Control {
         }
     }
     function back(keyboard = false) {
+        menuScroll.stop();
         keyboardNavigation = keyboard;
-        navigate(-1);
-        if (keyboard && menuList.currentIndex < 0)
-            menuList.moveSelection(1);
+        const row = rows[entries.indexOf(currentEntry)];
+        const parent = row ? row.expanded ? row.entry : row.parentEntry : null;
+        if (parent && menuSource && "collapse" in menuSource) {
+            currentEntry = parent;
+            menuSource.collapse(parent);
+        }
+        menuList.restoreSelection(keyboard);
         menuList.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.MouseFocusReason);
     }
     Loader {
@@ -148,32 +210,14 @@ Controls.Control {
     }
     contentItem: Column {
         id: contents
-        spacing: Style.spacing
-        PopupActionRow {
-            id: backButton
-            objectName: "trayMenuBack"
-            width: parent.width
-            visible: root.menuSource && root.menuSource.depth > 0
-            text: "Back · " + Tray.label(root.menuSource ? root.menuSource.heading : "")
-            grouped: true
-            animationsEnabled: root.animationsEnabled
-            onClicked: root.back(visualFocus)
-            Keys.onLeftPressed: root.back(true)
-            Keys.onEscapePressed: {
-                root.keyboardNavigation = true;
-                root.dismissRequested();
-            }
-        }
+        spacing: 0
         Controls.Label {
             width: parent.width
-            topPadding: Style.innerInset
-            bottomPadding: Style.innerInset
-            leftPadding: 0
-            rightPadding: 0
+            padding: 2
             visible: root.entries.length === 0
             text: "No menu items"
             wrapMode: Text.Wrap
-            color: Style.secondary
+            color: PopupStyle.secondary
             font.pixelSize: Style.secondarySize
         }
         // The view and its indicator are siblings, never positioned Column children.
@@ -191,39 +235,73 @@ Controls.Control {
                 view: menuList
             }
             objectName: "trayMenuList"
+            readonly property bool userScrolling: dragging || flicking || scrollIndicator.pressed || menuScroll.active || menuScroll.mouseWheel.active || menuScroll.momentumActive || menuScroll.wheelAnimation.running
             width: parent.width
-            implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - (backButton.visible ? backButton.height + contents.spacing : 0) - (actionError.visible ? actionError.height + contents.spacing : 0)))
+            implicitHeight: Math.min(360, contentHeight, Math.max(0, root.maximumHeight - (actionError.visible ? actionError.height : 0)))
             clip: true
-            model: root.entries
-            // Only the clipped row content moves. Viewport, scrollbar, popup and
-            // native mask stay fixed; Qt maps row input through this transform.
-            contentItem.opacity: root.listOpacity
-            contentItem.transform: Translate {
-                x: root.listOffset
-            }
-            onCountChanged: Qt.callLater(root.startIncoming)
+            model: menuRows
             boundsBehavior: Flickable.StopAtBounds
             currentIndex: -1
             highlightMoveDuration: 0
-            highlight: Rectangle {
-                visible: root.keyboardNavigation && menuList.activeFocus
-                color: PopupStyle.buttonFocus
+            highlight: null
+            function restoreScrollAnchor() {
+                if (userScrolling) {
+                    root.clearScrollAnchor();
+                    return;
+                }
+                if (!root.scrollAnchorItem)
+                    return;
+                const minimum = originY;
+                const maximum = Math.max(minimum, originY + contentHeight - height);
+                contentY = Math.max(minimum, Math.min(maximum, root.scrollAnchorItem.y - root.scrollAnchorOffset));
             }
-            function moveSelection(direction) {
+            onContentHeightChanged: Qt.callLater(restoreScrollAnchor)
+            onHeightChanged: Qt.callLater(restoreScrollAnchor)
+            onDraggingChanged: if (dragging)
+                root.clearScrollAnchor()
+            onFlickingChanged: if (flicking)
+                root.clearScrollAnchor()
+            TouchpadScrollController {
+                id: menuScroll
+                flickable: menuList
+                enabled: root.visible && root.sourceEnabled && menuList.contentHeight > menuList.height
+            }
+            Connections {
+                target: menuScroll
+                function onWheel(event) {
+                    root.clearScrollAnchor();
+                }
+            }
+            Connections {
+                target: menuScroll.mouseWheel
+                function onWheel(event) {
+                    root.clearScrollAnchor();
+                }
+            }
+            function restoreSelection(reveal = true) {
+                currentIndex = root.keyboardNavigation ? root.entries.indexOf(root.currentEntry) : -1;
+                if (root.keyboardNavigation && (currentIndex < 0 || !root.entries[currentIndex].enabled || root.entries[currentIndex].isSeparator))
+                    moveSelection(1, reveal);
+                if (reveal && currentIndex >= 0) {
+                    root.clearScrollAnchor();
+                    menuScroll.stop();
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+                }
+            }
+            function moveSelection(direction, reveal = true) {
                 root.keyboardNavigation = true;
                 const start = currentIndex < 0 && direction < 0 ? 0 : currentIndex;
                 currentIndex = Tray.nextEnabled(root.entries, start, direction);
-                if (currentIndex >= 0)
+                root.currentEntry = currentIndex >= 0 ? root.entries[currentIndex] : null;
+                if (reveal && currentIndex >= 0) {
+                    root.clearScrollAnchor();
+                    menuScroll.stop();
                     positionViewAtIndex(currentIndex, ListView.Contain);
+                }
             }
             function chooseCurrent() {
                 if (currentIndex >= 0 && currentIndex < root.entries.length)
                     root.choose(root.entries[currentIndex], true);
-            }
-            onModelChanged: {
-                currentIndex = -1;
-                if (root.keyboardNavigation)
-                    moveSelection(1);
             }
             Keys.onDownPressed: moveSelection(1)
             Keys.onUpPressed: moveSelection(-1)
@@ -237,18 +315,81 @@ Controls.Control {
                 root.dismissRequested();
             }
             Keys.onRightPressed: {
-                if (currentIndex >= 0 && root.entries[currentIndex] && root.entries[currentIndex].hasChildren)
-                    chooseCurrent();
+                const row = root.rows[currentIndex];
+                if (row && row.entry.hasChildren) {
+                    if (!row.expanded)
+                        chooseCurrent();
+                    else if (root.rows[currentIndex + 1]?.level > row.level)
+                        moveSelection(1);
+                }
             }
             Keys.onLeftPressed: root.back(true)
             Controls.ScrollBar.vertical: PopupScrollIndicator {
+                id: scrollIndicator
                 view: menuList
+                onPressedChanged: if (pressed)
+                    root.clearScrollAnchor()
             }
             delegate: PopupActionRow {
                 id: entryRow
-                required property var modelData
+                required property var record
                 required property int index
-                readonly property var entry: modelData || ({})
+                property var retiredRecord: null
+                readonly property var entry: retiredRecord || record || ({})
+                readonly property var row: entry
+                readonly property real indent: row.level * 12
+                property real revealAmount: 1
+                property bool removing: false
+                readonly property real naturalHeight: entry?.isSeparator ? 9 : implicitHeight
+                clip: true
+                opacity: revealAmount
+                ListView.onAdd: {
+                    if (root.animationsEnabled && root.rowsReady) {
+                        revealAmount = 0;
+                        reveal.start();
+                    }
+                }
+                ListView.onRemove: {
+                    removing = true;
+                    if (root.animationsEnabled && root.rowsReady) {
+                        reveal.stop();
+                        ListView.delayRemove = true;
+                        collapse.start();
+                    }
+                }
+                Connections {
+                    target: root
+                    function onRowsReadyChanged() {
+                        if (!root.rowsReady)
+                            entryRow.finishDisclosure();
+                    }
+                    function onAnimationsEnabledChanged() {
+                        if (!root.animationsEnabled)
+                            entryRow.finishDisclosure();
+                    }
+                }
+                function finishDisclosure() {
+                    reveal.complete();
+                    collapse.complete();
+                    ListView.delayRemove = false;
+                }
+                NumberAnimation {
+                    id: reveal
+                    target: entryRow
+                    property: "revealAmount"
+                    to: 1
+                    duration: Style.disclosureMotionDuration
+                    easing.type: Easing.InOutCubic
+                }
+                NumberAnimation {
+                    id: collapse
+                    target: entryRow
+                    property: "revealAmount"
+                    to: 0
+                    duration: Style.disclosureMotionDuration
+                    easing.type: Easing.InOutCubic
+                    onFinished: entryRow.ListView.delayRemove = false
+                }
                 property real checkAmount: entry?.checkState === Qt.Checked ? 1 : 0
                 Behavior on checkAmount {
                     enabled: entryRow.motionReady && root.animationsEnabled && entryRow.enabled && entryRow.entry?.checkState !== Qt.PartiallyChecked
@@ -264,29 +405,39 @@ Controls.Control {
                 }
                 objectName: "trayEntry-" + index
                 width: menuList.width
-                height: entry?.isSeparator ? 9 : implicitHeight
+                height: naturalHeight * revealAmount
+                implicitHeight: Math.max(30, contentItem.implicitHeight + topPadding + bottomPadding)
+                verticalPadding: Style.smallSpacing
                 grouped: true
+                cornerRadius: 3 * root.cornerScale
                 animationsEnabled: root.animationsEnabled
+                keyboardHighlighted: root.keyboardNavigation && menuList.activeFocus && menuList.currentIndex === index
                 focusPolicy: Qt.NoFocus
                 enabled: !entry?.isSeparator && entry?.enabled === true
                 text: entry?.isSeparator ? "" : Tray.label(entry?.text)
-                // Reserve the semantic icon/check lane even for a plain entry.
-                leftPadding: Style.popupMenuIdentityLaneWidth
-                rightPadding: Style.popupTrailingActionWidth
+                // Plain menus do not reserve an empty icon or submenu gutter.
+                leftPadding: 6 + indent + (entry?.buttonType !== 0 || !!entry?.icon ? 20 : 0)
+                rightPadding: entry?.hasChildren ? 24 : 6
+                background: Rectangle {
+                    radius: entryRow.cornerRadius
+                    color: !entryRow.enabled ? "transparent" : entryRow.keyboardFocus ? PopupStyle.buttonFocus : entryRow.pointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
+                }
                 Accessible.role: Accessible.MenuItem
                 Accessible.checkable: !!entry && !entry.isSeparator && entry.buttonType !== 0
                 Accessible.checked: Accessible.checkable && entry?.checkState === Qt.Checked
-                Accessible.description: entry?.hasChildren ? "Submenu" : entry?.checkState === Qt.PartiallyChecked ? "Partially checked" : ""
-                onClicked: root.choose(modelData)
+                Accessible.description: entry?.hasChildren ? row.expanded ? "Expanded submenu" : "Collapsed submenu" : entry?.checkState === Qt.PartiallyChecked ? "Partially checked" : ""
+                Accessible.ignored: removing
+                onClicked: if (!removing)
+                    root.choose(record.handle)
                 Rectangle {
                     anchors.centerIn: parent
-                    width: parent.width - 2 * Style.innerInset
+                    width: parent.width - 12
                     height: 1
                     visible: entryRow.entry?.isSeparator === true
                     color: PopupStyle.popupEdge
                 }
                 Text {
-                    x: 0
+                    x: 6 + entryRow.indent
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!entryRow.entry && !entryRow.entry.isSeparator && entryRow.entry.buttonType !== 0
                     text: entryRow.entry?.checkState === Qt.PartiallyChecked ? "−" : entryRow.entry?.buttonType === 2 ? "○" : "□"
@@ -295,7 +446,7 @@ Controls.Control {
                 }
                 Text {
                     objectName: "traySelectionMark"
-                    x: 0
+                    x: 6 + entryRow.indent
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!entryRow.entry && !entryRow.entry.isSeparator && entryRow.entry.buttonType !== 0
                     text: entryRow.entry?.buttonType === 2 ? "●" : "✓"
@@ -303,19 +454,26 @@ Controls.Control {
                     color: entryRow.textColor
                 }
                 TrayItemIcon {
-                    x: 0
+                    x: 6 + entryRow.indent
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !entryRow.entry?.isSeparator && entryRow.entry?.buttonType === 0 && !!entryRow.entry?.icon
                     source: entryRow.entry?.icon || ""
                 }
                 UtilityIcon {
                     anchors.right: parent.right
-                    anchors.rightMargin: (Style.popupTrailingActionWidth - width) / 2
+                    anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !entryRow.entry?.isSeparator && entryRow.entry?.hasChildren === true
                     profile: "ripple"
                     kind: "down"
-                    rotation: -90
+                    rotation: entryRow.row.expanded ? 0 : -90
+                    Behavior on rotation {
+                        enabled: root.animationsEnabled && root.rowsReady
+                        NumberAnimation {
+                            duration: Style.disclosureMotionDuration
+                            easing.type: Easing.InOutCubic
+                        }
+                    }
                     color: entryRow.textColor
                 }
             }
@@ -327,7 +485,7 @@ Controls.Control {
             text: root.errorText
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            color: Style.foreground
+            color: PopupStyle.foreground
             font.pixelSize: Style.secondarySize
         }
     }

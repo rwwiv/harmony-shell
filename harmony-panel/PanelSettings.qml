@@ -5,9 +5,10 @@ import "Settings.js" as Settings
 
 Scope {
     id: root
-    property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony-panel/settings.json"
+    property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
     readonly property var snapshot: state.snapshot
     readonly property string errorText: state.errorText
+    readonly property bool loaded: state.loaded
 
     function reject(reason) {
         const message = "Harmony settings path=" + path + " " + reason;
@@ -20,6 +21,7 @@ Scope {
         id: state
         property var snapshot: Settings.defaults()
         property string errorText: ""
+        property bool loaded: false
     }
 
     FileView {
@@ -35,6 +37,7 @@ Scope {
                 return;
             }
             state.snapshot = result.snapshot;
+            state.loaded = true;
             if (state.errorText)
                 console.info("Harmony settings recovered path=" + root.path);
             state.errorText = "";

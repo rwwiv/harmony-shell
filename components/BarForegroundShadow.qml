@@ -12,7 +12,9 @@ MultiEffect {
     height: source ? source.height : 0
     colorization: 1
     colorizationColor: "black"
-    opacity: 0.4
+    // Dark ink on the light bar casts no shadow. Gated here because callers
+    // bind visible themselves; a caller's opacity is a multiplier (layer).
+    opacity: PopupStyle.barShadowEnabled ? 0.4 : 0
     blurEnabled: true
     blur: 1
     blurMax: 2

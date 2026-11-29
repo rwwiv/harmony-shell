@@ -3,7 +3,7 @@
 function failure(actionId, code, detail) {
     const label = {"session.lock": "Lock", "session.suspend": "Sleep", "session.logout": "Log out", "session.restart": "Restart", "session.shutdown": "Shut down"}[actionId] || "Session action";
     if (actionId === "session.lock") {
-        if (code === "command-missing") return "Lock isn't available: system-lock not found.";
+        if (code === "command-missing") return "Lock isn't available: " + detail + " not found.";
         if (code === "exit") return "Lock didn't start.";
         if (code === "timeout") return "Lock timed out.";
     }

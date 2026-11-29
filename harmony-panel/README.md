@@ -11,25 +11,39 @@ shell composition. Its `shell.qml` is a compatibility launcher, not the systemd
 or IPC target. Helper paths are injected from the entrypoint so they do not
 depend on the process working directory or the former subfolder config root.
 
+Installed QML, JavaScript and assets live in `$XDG_DATA_HOME/harmony`
+(`~/.local/share/harmony` by default); executable helpers and sibling Python
+modules live in `~/.local/lib/harmony/harmony-panel`. `panelDirectory` is the
+resource directory; `helperDirectory` is the executable directory. A checkout
+keeps helpers beside its QML, so `quickshell --path "$PWD/panel.qml"` runs from
+source. Installed trees contain copies, not deployment symlinks.
+
+Configuration lives in `$XDG_CONFIG_HOME/harmony`, persistent state in
+`$XDG_STATE_HOME/harmony`, and login-only files in `$XDG_RUNTIME_DIR/harmony`.
+Changing these defaults does not migrate user files. `HARMONY_SHARE_ROOT` and
+`HARMONY_HELPER_ROOT` override the two installation roots; `HARMONY_PANEL_CONFIG`
+overrides the panel IPC selector for source runs. QML's notification
+selector stays relative to its entrypoint resource root.
+
 Launch from a terminal:
 
 ```sh
-quickshell --no-duplicate --path ~/.config/quickshell/panel.qml
+quickshell --no-duplicate --path ~/.local/share/harmony/panel.qml
 ```
 
 A full-width, 38-logical-pixel-high bar appears directly below
 Waybar on every Quickshell screen, with no outer gap or horizontal frame padding.
 This temporary comparison layout reserves no desktop space. Normal
 exclusion respects Waybar's existing reservation without hardcoding its height;
-the Top layer sits above ordinary application windows. Fullscreen state switches
-the bar to Bottom so showing it cannot cover an existing fullscreen window;
-unknown fullscreen placement also uses Bottom. Each screen owns its bar,
+the bar stays on Top above ordinary application windows. Hyprland manages its
+fullscreen visibility and fades; QS does not switch its layer or opacity.
+Each screen owns its bar,
 same-screen popup and focus grab; collectors and command runners
 are shared at the shell root. Only one popup group (root plus optional connectivity
 child) is open globally: switching
 screens closes the old popup before opening the new one, and removing its screen
-clears ownership. Screen additions/removals follow `Quickshell.screens`. Hidden
-tests cover screen binding and reloads; physical hotplug and cross-monitor input
+clears ownership. Screen additions/removals follow `Quickshell.screens`. Historical
+hidden fixtures covered screen binding and reloads; physical hotplug and cross-monitor input
 routing still require desktop verification. Stop it with Ctrl+C in that terminal.
 The native host, half-opacity background, and input region span the screen with
 opposing horizontal anchors. Status icons stay right-aligned. The 和 Control Center
@@ -84,7 +98,7 @@ If no comparison instance is running, skip the `quickshell kill` command.
 ```sh
 systemd-analyze --user verify ~/.config/systemd/user/harmony-panel.service
 systemctl --user daemon-reload
-quickshell kill --path ~/.config/quickshell/panel.qml
+quickshell kill --path ~/.local/share/harmony/panel.qml
 systemctl --user disable --now waybar.service
 systemctl --user enable --now harmony-panel.service
 systemctl --user status harmony-panel.service --no-pager
@@ -112,14 +126,14 @@ browser for editing; Harmony never creates, edits or deletes calendar objects.
 `harmony-menu calendar` sends one `calendar toggle` request to the running panel:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- calendar toggle
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- calendar toggle
 ```
 
 The keyboard route opens on the focused screen, falling back to the first, with
 focus and its ring on today. A second call closes Calendar on any screen before
 checking opening guards. Opening refuses while the bar or that screen's clock is
 hidden, no host exists, or Capture is busy or committed to its handoff. Admission
-closes Session, Capture and Reminder before opening the shared popover. Another
+closes Session and Capture before opening the shared popover. Another
 popover switches in place on that screen or closes on the previous screen.
 The wrapper accepts no argument, has a two-second deadline and one-second kill
 grace, exits 0 only for `true`, and exits 2 otherwise without a retry, Walker or
@@ -254,6 +268,10 @@ never enter the v1 path. Navigation displays the exact requested range, not the
 old month's details. An unheld range is Unknown. A source-change loading reply
 invalidates every held range, even when its request has been superseded. Event-change loading replies
 do the same, fencing speculative replies until the next ready generation.
+For an event refresh of the current request and range, the displayed ready/stale
+snapshot stays until its replacement arrives; it is not restored to the cache.
+Source changes still clear that snapshot, preserving their reason through the
+handoff so the agenda's pointer freeze can hold the current presentation.
 After a ready foreground reply, the helper replays still-held chunks under that
 request and epoch, one bounded reply per low-priority idle turn. This replaces
 old-id preloads that reached the pipe before navigation but the UI correctly
@@ -310,8 +328,9 @@ An unchanged refresh preserves rows, current row and scroll position; changes
 wait while the pointer is in the agenda's 16px freeze margin, except navigation replies.
 Left and Right do nothing inside the agenda; Page keys scroll without moving the
 current row, hiding its tooltip when it leaves the viewport.
-The private offscreen `test_calendar_state_native.py` fixtures exercise the
+Historical private offscreen `test_calendar_state_native.py` fixtures exercised the
 shell's actual CalendarState flag binding with fake helpers, never EDS accounts.
+The suite was removed pending a rewrite.
 
 Read-only metadata verification on 2026-10-01 found two selected calendars (local
 and contacts), no Google CalDAV calendar, and one enabled Google collection
@@ -323,16 +342,6 @@ Google event delivery needs account/EDS credential recovery outside Harmony.
 No sign-in or account changes were performed. Empty agendas keep all five headings
 inside the same bounded viewport as populated agendas.
 
-Focused offline checks (synthetic events only):
-
-```sh
-python3 -B -m unittest discover -s tests -p test_calendar_monitor.py -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Calendar.qml
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_CalendarPresentation.qml
-/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml CalendarState.qml CalendarMenu.qml ClockButton.qml PanelInstance.qml shell.qml
-python3 -B tests/render_calendar_preview.py ~/Pictures/harmony-calendar-agenda-refined.png
-```
-
 Reload Harmony yourself with `systemctl --user restart harmony-panel.service`
 if automatic configuration reload has not picked up the change. Live Google
 sync, browser handoff, and compositor layout remain user-run checks.
@@ -343,62 +352,49 @@ sync, browser handoff, and compositor layout remain user-run checks.
 one root-owned IPC target. The panel must already be running:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar toggle
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar hide
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar show
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- bar visible
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- bar toggle
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- bar hide
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- bar show
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- bar visible
 ```
 
 The `--` keeps Quickshell 0.3.1 from interpreting the `show` method as its CLI
 subcommand. `visible` reports the shared requested visibility. Hiding closes the current
 popup, including tray context menus, and releases its focus grab before unmapping
-the bars. Unmapped bars release their layer-shell reservation; showing restores
-the primary mode's 36px reservation. Services stay
+the bars. Explicit hiding releases the primary mode's 38px reservation;
+showing restores it. Fullscreen visibility changes keep it intact. Services stay
 alive; showing does not reopen a popup or request focus. Repeated show/hide calls
 are harmless. Visibility is transient and starts shown on process startup.
 If IPC cannot find an instance, inspect `systemctl --user status harmony-panel.service`
-and `quickshell ipc --path ~/.config/quickshell/panel.qml show`; the keybind
+and `quickshell ipc --path ~/.local/share/harmony/panel.qml show`; the keybind
 does not launch another instance.
 
-### Native OSD (staged, opt-in)
+### Native OSD
 
-The compatibility entry point `harmony-swayosd-client` now supports Harmony's
-native OSD. Routing remains SwayOSD until the enable file exists. No service is
-started, stopped, disabled or uninstalled by the router. Unsupported legacy
-options still go to SwayOSD; current volume, brightness, keyboard, custom-message
-and player bindings are covered, including `uni-brightness`'s DDC path.
+Native feedback runs in primary-panel mode (`HARMONY_PANEL_PRIMARY=1`, set by
+the panel service). Audio bindings publish through the Harmony Lua module;
+other requests use the resident OSD IPC. No compatibility scripts, external OSD
+server, or opt-in marker are required. Manual comparison bars do not admit
+screen-global feedback.
 
-Native routing requires primary-panel mode (`HARMONY_PANEL_PRIMARY=1`, already
-set by the panel service). Manual comparison mode stays on SwayOSD because another
-bar's reservation displaces Harmony; its screen-global OSD offset is not resolved.
-After loading this panel revision in primary mode, run these yourself:
+Readiness can be checked without presenting feedback:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- osd ready
-# Continue only when this prints true.
-mkdir -p ~/.config/harmony-panel
-touch ~/.config/harmony-panel/native-osd
-hyprctl reload
-hyprctl configerrors
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- osd ready
 ```
 
-If the running panel has not loaded the endpoint, restart it yourself with
-`systemctl --user restart harmony-panel.service` first. The Lua reload picks up
-the `harmony-osd` blur/fade rule, matching `qs-dmenu`. For one invocation,
-`HARMONY_NATIVE_OSD=1` enables native routing and `HARMONY_NATIVE_OSD=0` forces
-legacy routing. Rollback is `rm ~/.config/harmony-panel/native-osd`; the original
-wrappers and Lua file are also saved under
-`~/.local/state/harmony-panel/osd-migration-20260930-2230/`.
+The `harmony-osd` blur/fade rules live in the installed Harmony Lua integration.
+Source changes do not implicitly restart services or reconfigure keybindings.
 
-Bars use Top normally and Bottom during fullscreen, with a fixed 38px native
-surface and input region. Unlike Bottom, Top avoids invalidating Hyprland's
-background blur cache on every bar commit during normal desktop use. Bottom
-keeps remapped bars below existing fullscreen windows on Hyprland 0.56.2.
+Bars stay on Top with a fixed 38px native surface and input region. Hyprland
+controls fullscreen visibility; no QS layer transition or opacity change is
+involved. Unlike Bottom, Top avoids invalidating Hyprland's background blur
+cache on every bar commit during normal desktop use.
 Primary bars reserve 38px; comparison bars reserve nothing and do not admit native
 feedback. Clock, workspaces, indicators and popover placement use the same height.
 
 Each screen has one normally unmapped 300×44 logical-pixel Overlay host for all feedback.
-Feedback is horizontally centered, with its center at 80% of the screen's logical
+Feedback is horizontally centered, with its center at 90% of the screen's logical
 height, independent of bar visibility and fullscreen state. The OSD uses
 ordinary application-background blur (`ignore_alpha = 0`); the OSD-only xray
 trial has been removed.
@@ -444,7 +440,7 @@ Quickshell 0.3.1 forwards `QWindow.devicePixelRatio()`, falling back to the assi
 screen before native creation, and notifies on creation and DPR changes. Window
 DPR retains fractional scaling; screen DPR can differ on Wayland. Unknown,
 non-finite or non-positive inputs use the baseline boost of 1. Missing screens
-remain unmapped. Service-free previews default to the baseline unless supplied a scale.
+remain unmapped. Historical service-free previews defaulted to the baseline unless supplied a scale.
 
 Baseline icons are 24.2px, padding/gaps 13.2px and the track 232.35×4.4px.
 The combined multiplier scales these together with message text; text pixel sizes
@@ -454,10 +450,10 @@ dimensions and the presentation clip round up together; fractional paint is cent
 inside that viewport rather than using a narrower fractional clip.
 The bar host, reservation and input stay 38px.
 
-`OsdPlacement.js` owns the `centerY = 0.8` placement token. Top margin is
+`OsdPlacement.js` owns the `centerY = 0.9` placement token. Top margin is
 `round(screen.height * centerY - hostHeight / 2)`, clamped to an 8px edge inset
 (reduced on tiny screens). Coordinates are screen-local logical pixels: a
-1536×960 screen places its 44px host at y=746, center y=768.
+1536×960 screen places its 44px host at y=842, center y=864.
 The focused monitor is sampled per event, with first
 screen fallback when focus is unknown. Explicit stale monitor names are rejected.
 Monitor removal cancels pending feedback. Passive service changes never open or
@@ -477,12 +473,13 @@ The OSD unmaps on expiry; bar geometry and stacking
 never change for feedback. OSD placement and application transitions are not
 compositor-atomic.
 
-`tests/test_osd_surface.py` renders the production bar contents in an offscreen
+Historical `test_osd_surface.py` rendered the production bar contents in an offscreen
 Quickshell floating host with the OSD paint adapted into the same capture canvas,
-asserting fixed bar geometry, fullscreen-dependent layering, passive Overlay contracts,
-placement, immediate unmapping and the entire extension alpha field. It does not prove
-Wayland blur, fades or pointer routing. `tests/tst_OsdPresentation.qml` covers
-ownership, unmapping, stationary content and live palette changes. User verification
+asserting fixed bar geometry and Top layering across fullscreen transitions, passive Overlay contracts,
+placement, immediate unmapping and the entire extension alpha field. It did not prove
+Wayland blur, fades or pointer routing. Historical `tst_OsdPresentation.qml` covered
+ownership, unmapping, stationary content and live palette changes. Both were
+removed with the suite; their results do not verify the current source. User verification
 must check fractional scaling, click-through, unchanged application geometry and
 fullscreen handoff. Activate this placement change yourself with
 `systemctl --user restart harmony-panel.service`.
@@ -534,7 +531,9 @@ and `20261001-harmony-osd-single-owner-audio-write.md`.
 toggle and hardware LED logic, then enter the one-call read-only path without
 recursive readiness checks. Internal brightness uses one bounded hardware
 command and one feedback IPC; fallback after that write is presentation-only.
-`uni-brightness` retains focused-monitor and DDC selection/read/write/readback.
+`uni-brightness` uses `/usr/bin/python3` and retains focused-monitor and DDC
+selection. It reads the current level, writes with `ddcutil-service` verification,
+then displays the verified target without a redundant hardware read.
 DDC hardware can still dominate latency. Zero remains zero, and DDC at a limit
 refreshes feedback without rewriting the value.
 
@@ -563,18 +562,8 @@ route. `HARMONY_OSD_FAST_PATH=0` restores the previous Python router; the native
 enable file and `HARMONY_NATIVE_OSD` override retain their existing meaning.
 Feedback failure does not fail or repeat a completed brightness or mute action.
 
-Offline verification uses fake services, private IPC runtimes and command stubs:
-
-```sh
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p 'test_osd*.py' -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Osd.qml
-env -u WAYLAND_DISPLAY python3 -B tests/benchmark_osd_transport.py
-python3 -B tests/render_osd_preview.py ~/Pictures/harmony-osd-preview.png
-python3 -B tests/render_popup_preview.py --panel osd ~/Pictures/harmony-osd-surfaces.png
-```
-
-The renderer refuses to overwrite existing images. Tests never adjust actual
-audio, brightness, media playback or input devices. Live layer placement,
+Do not adjust actual audio, brightness, media playback or input devices as
+automated verification. Live layer placement,
 click-through, focus preservation, direct scanout restoration and physical
 hardware behavior remain user-run checks.
 
@@ -597,16 +586,15 @@ value; client failure or timeout goes to stderr with a nonzero exit status.
 The menu never retries a toggle or starts a panel or Waybar instance.
 
 Setup → Config → Harmony panel settings edits
-`~/.config/harmony-panel/settings.json`, without restarting a service; the
+`~/.config/harmony/settings.json`, without restarting a service; the
 existing file watcher applies valid saves. The old `Waybar` selection label
 remains an alias for this editor route for menu extensions, but is no longer
 displayed. There was no direct `harmony-menu waybar` CLI route.
 Audio, Wifi, and Bluetooth retain their existing launcher helpers.
 
-Fake-menu/helper verification (no desktop connection or actual editor):
+Static wrapper syntax check (no desktop connection or actual editor):
 
 ```sh
-python3 -B -m unittest discover -s tests -p test_menu_settings.py -v
 bash -n ~/.local/bin/harmony-menu
 ```
 
@@ -638,8 +626,8 @@ a Walker fallback, or another standalone shell instance. Set
 the direct commands are:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- session ready
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- session toggle
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- session ready
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- session toggle
 ```
 
 Opening performs no capability probe or subprocess launch. Session actions are
@@ -658,8 +646,8 @@ vice versa. Monitor removal dismisses a surface on that monitor.
 
 The native host maps with keyboard input disabled, then enables OnDemand input
 and its single-window focus grab after the first submitted frame, matching the
-popover mapping policy. Closing releases both immediately. Offline tests cover
-this lifecycle; compositor focus acquisition still needs desktop verification.
+popover mapping policy. Closing releases both immediately. Historical offline
+fixtures covered this lifecycle; compositor focus acquisition still needs desktop verification.
 
 The visual and focus order is Lock, Sleep, Log out, Restart, Shut down. Each is
 an ordinary Direct command, 40px tall at its normal label length, spanning the
@@ -714,17 +702,9 @@ of popover and shared button opacity. Its one-pixel outer edge defaults to
 The `harmony-session` Hyprland layer rule supplies blur, dim-around, and fade,
 ignoring the transparent full-screen host. Bar popover surfaces are unchanged.
 
-Verification uses offscreen Qt, private IPC runtimes, and fake helpers only.
 Live centering, multi-monitor focus, outside-click dismissal, cold service start,
 and actual session effects remain manual checks. Do not run real session actions
 as automated tests.
-
-Focused keyboard/modality and inert native-focus lifecycle checks:
-
-```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Session.qml
-(cd tests && env -u WAYLAND_DISPLAY python3 -B -m unittest test_popup_animation.PopupAnimationTests.test_session_focus_waits_for_mapping_and_releases_on_close -v)
-```
 
 ### Recording indicator
 
@@ -739,7 +719,7 @@ The default canvas has 7px screen-edge padding, preserving its original center
 14px from the edge (11.5px from the single-dot fill, 8px from the three-dot fill),
 using existing padding without moving modules or workspaces. Collision handling
 can shift paint right: hiding Battery or placing Controls or microphone last gives
-a 12px center inset in the fixture; the battery-error fixture keeps 14px. The 2px
+a 12px center inset in historical measurements; the battery-error fixture kept 14px. The 2px
 minimum canvas margin permits a 9px center inset under tighter collision. Fills remain fully
 opaque, with the same separate drop shadow as bar icons and clock; antialiased
 edges still blend with the background.
@@ -752,18 +732,15 @@ second, with a two-second query deadline and a four-second outer watchdog.
 The filename marker is not evidence of liveness. Confirmed stopped state hides
 the dot even if an earlier stop action failed; that failure remains logged.
 A failed read after an active reading retains a 5px ring with a transparent
-centre and a 1.5px attention border, named "Recording status unknown" with an
-accessible description of "Opens Capture", and logs diagnostics. Unknown state
-never stops a recording; click, Space, Return or the accessible press opens
-Capture on that bar's screen in Screenshot mode. Record stays blocked there.
-A busy capture, pending launch or pending stop blocks the opening, as for Controls.
+centre and a 1.5px attention border, named "Recording status unknown", and logs
+diagnostics. Unknown state is passive: it never stops a recording or opens a menu.
 The clock hides if adjacent groups would overlap it; the recording indicator
 keeps its corner position rather than disappearing when the bar gets crowded.
 
 While recording is confirmed active, click, Space, or Enter runs only
-`capture-screenrecording --stop-recording`; confirmed idle does nothing. The
-existing helper also finalizes video and normalizes audio; that action gets a
-five-minute deadline rather than the normal ten-second launcher timeout.
+a current-user `pkill --signal SIGINT` request matching the recorder executable;
+confirmed idle does nothing. The request has a three-second deadline. Harmony
+does not finalize video, normalize audio, or manage the encoder's output.
 
 Battery yields only its trailing pointer padding while the recording target is
 visible. Its label reservation, icon position, and the row layout stay fixed.
@@ -774,16 +751,13 @@ Keep awake have no independent actions.
 Colors are opaque muted red `#F07083`, purple `#B28FE8`, and green `#95BE6A`.
 
 Bar buttons expose focus and explicit Return/Enter/Space activation, but the native
-bar still inherits `WlrLayershell.keyboardFocus: None`. Offscreen keyboard tests
-do not establish a desktop entry route. Popovers separately acquire OnDemand focus
+bar still inherits `WlrLayershell.keyboardFocus: None`. Historical offscreen keyboard
+checks did not establish a desktop entry route. Popovers separately acquire OnDemand focus
 after mapping; no bar focus grab or keyboard-exclusive mode is added. Native bar
 focus entry and screen-reader discovery remain unverified. `ModuleButton` consumers
 set `accessibleName` to use its shared name/action contract; legacy wrappers that
 override `Accessible.name`, or expose a checkable action, retain their existing
 accessible action handlers.
-
-Render the service-free right-corner preview with
-`python3 -B tests/render_corner_preview.py ~/Pictures/harmony-corner-indicators.png`.
 
 Popovers keep their native hosts stable, with compositor-constrained available
 height and smooth interior disclosure animation. Production reserves 8px
@@ -836,8 +810,8 @@ produce a blurred halo.
   art. The tray popover uses the shared 16px `trayArtSize` token. Image requests
   use logical dimensions; Qt applies provider DPR scaling. PreserveAspectFit,
   smooth sampling and mipmaps retain aspect and improve final downscaling.
-  The TrayItemIcon source-contract fixture needs `QML_XHR_ALLOW_FILE_READ=1`;
-  the per-file runner enables it only for that fixture, never for the panel.
+  The historical TrayItemIcon source-contract fixture needed `QML_XHR_ALLOW_FILE_READ=1`;
+  the removed runner enabled it only for that fixture, never for the panel.
   Inventory updates preserve surviving tray delegates by object identity, even
   when apps share an id. Slots keep first-seen order, append arrivals and close
   departure gaps. The legacy grid remains unfrozen and closes child menus on
@@ -846,8 +820,8 @@ produce a blurred halo.
 - With `panel.studyLayout: false`, Controls opens **Quick settings** with
   **Bluetooth** and **Tailscale** split tiles first,
   then **Do not disturb** and **Keep awake**. Connectivity uses proportional
-  artwork and 20px icon slots with 40px details targets. Mode tiles use two
-  content-sized lines: icon/label, then On, Off or Unknown. Mode presses show the
+  artwork and 20px icon slots with 40px details targets. Mode tiles use one
+  icon/label line, adding a status line only for Unknown. Mode presses show the
   latest intent while busy; another press inverts that shown value, not stale
   readback. Unknown alone refuses mode presses. Your changes blend and failures
   blend back; external observations jump. The header and bar share selectable
@@ -899,7 +873,7 @@ produce a blurred halo.
    scroll. Escape closes the app menu first and returns focus to
   its icon, preserving keyboard/pointer modality. Inventory changes, scrolling,
   connectivity navigation and root dismissal close the menu and release its DBus
-  handles and input region immediately. The legacy TrayButton remains for fixtures.
+  handles and input region immediately. The legacy TrayButton remains as a reference.
 
 The default-on Tray module leads the right group, before Launcher (when enabled)
 and 和, under either layout. It is present only while an app is registered;
@@ -928,7 +902,7 @@ missing panel, a malformed reply or timeout exits 2, without retry, service
 startup or Walker. It accepts no arguments and adds no binding.
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- tray toggle
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- tray toggle
 ```
 
 The route first closes an already-open tray popover on any screen. Otherwise it
@@ -936,15 +910,20 @@ opens on the focused screen (first-screen fallback), anchored to its loaded
 module. Focus and the ring start on cell 1, with its tooltip quiet until focus
 moves. Another popover switches directly, replaying the entrance. No apps, a
 hidden bar, a missing host/module or a committed/busy capture refuses the open
-without closing Session, Capture or Reminder. An admitted open closes those
+without closing Session or Capture. An admitted open closes those
 three surfaces first. Both bar layouts use the same route.
 
 The strip keeps one keyboard stop, Left moving away from the module, Up/Down by
 row, Home/End and no wrap. Inventory slots freeze while the pointer uses the grid
 or an app menu is open; departures become empty gaps and arrivals wait. The last
 departure always empties it. Beyond nine rows, one capped scroll region carries
-edge fades and the shared scroll indicator. App menus are headerless, 328px wide,
-right-aligned at their cell's row band. Activation hands off; menu-only apps open
+edge fades and the shared scroll indicator. App menus are headerless and sized to
+their top-level text, right-aligned at their cell's row band. Expanded submenu
+labels wrap within that width, with a 220px minimum outer width. Their separate opaque surface
+has an 8px outer inset, 6px row insets and 30px minimum rows. Only entries with
+an icon or check control reserve space for it. Submenus toggle inline
+under their parent, with one expanded branch per level; Left collapses the focused
+branch or returns to its parent, and Right expands or enters it. Activation hands off; menu-only apps open
 their menu instead. Quickshell reports remote activation/menu errors only in its
 logs; the cell failure form covers QML exceptions, not remote confirmation.
 
@@ -1024,7 +1003,7 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
     [Measured before/after gaps and rollback](STYLE.md#center-pitch-trial-measurements-and-rollback)
     document the state-dependent raster differences.
 - `AudioIcon.qml` uses Custom artwork by default. Low-level reference glyph
-  renderers and their assets remain available to existing consumers and tests;
+  renderers and their assets remain available to existing consumers;
   production has no selectable profile or persisted appearance preference.
    `AudioButtonView.qml` is the service-free bar presentation used by `AudioButton`;
    it and `ModuleButton` normalize component-owned `layoutBounds` through shared
@@ -1054,8 +1033,8 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
     the requested popup alone, then restore the whole group and bars, preserving
     keyboard focus while re-hit-testing the stationary pointer. Child Escape also
     restores the parent's native keyboard focus. This depends on Quickshell 0.3.1's
-    synchronous grab commits and Hyprland's focus-grab behavior; offscreen tests
-    cover lifecycle, not compositor routing or protocol timing.
+    synchronous grab commits and Hyprland's focus-grab behavior; historical offscreen
+    checks covered lifecycle, not compositor routing or protocol timing.
 - Popups are 360px wide with 16px headings, 15px controls, and 13px secondary text.
   Menu content is 328px wide.
   Menus use related detailed, compact-status, and purpose-specific families from the
@@ -1166,14 +1145,15 @@ Real stream names, capture cleanup, CPU cost and Bluetooth profile behavior
 remain owner checks. A profile switch would require a Bluetooth-source exclusion
 in a follow-up, not an unverified claim of compatibility.
 
-The installed `omarchy-launch-audio` alias forwards arguments through `launch-audio`.
-A fresh microphone Mixer opens wiremix on Recording; output opens its default
-view. If wiremix is already open, the existing focus helper keeps its current tab.
+Mixer settings dispatch `wiremix` through `xdg-terminal-exec` directly. The
+microphone action requests its Recording view; output requests its default view.
+No focus/reuse helper or command alias is involved. Compositor admission does
+not establish that the terminal application has become ready.
 
 ## Live configuration
 
 Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
-(normally `~/.config/harmony-panel/settings.json`):
+(normally `~/.config/harmony/settings.json`):
 
 ```json
 {
@@ -1270,20 +1250,27 @@ openings hold initial focus until pointer movement yields ownership to the
 compositor; leaving keeps the open UI visible. Actual outside presses dismiss
 through the shared compositor observer described below. Presses/drags and owned dropdowns
 suspend retargeting. The separate search-modal launcher is unchanged. This is
-opt-in pending owner verification of native handoff/reentry; offscreen fixtures
-do not prove compositor behavior. Remove the key before rolling back to an older
+opt-in pending owner verification of native handoff/reentry; historical offscreen
+fixtures did not prove compositor behavior. Remove the key before rolling back to an older
 settings parser.
 
 ### Outside presses with pointer-following focus
 
-Hyprland 0.56.2's Lua config must load the staged helper once, after its ordinary
-bindings (replace the path if this configuration is installed elsewhere):
+Setup installs the self-contained `../integrations/hyprland/harmony.lua` as
+`~/.config/hypr/harmony.lua`.
+Hyprland's main Lua config must load it once, after ordinary bindings:
 
 ```lua
-dofile(os.getenv("HOME") .. "/.config/quickshell/harmony-panel/hyprland/outside_press.lua")
+require("harmony")
 ```
 
-After installing the helper and QML, the owner reloads Hyprland with
+`harmony.lua` contains the functional compositor glue directly, with no imports
+from Harmony's installation tree. An installer can create/update that one file
+regardless of the application install prefix. Blur, animation and other styling
+stay in the user's local config. The integration does not change WM focus settings.
+Remove any older direct `outside_press.lua` include so the observer loads once.
+
+After installing the integration and QML, the owner reloads Hyprland with
 `hyprctl reload` and checks `hyprctl configerrors`. Nothing loads the helper or
 reloads the compositor automatically. Without it, an open pointer-following
 surface logs a missing registration acknowledgment; it does not silently switch
@@ -1305,8 +1292,8 @@ the initial native grab. A menu/layout revision releases that grab while its
 observer registration is unarmed. Once armed, an outside bootstrap press dismisses,
 but can be dismissal-only like legacy behavior; no click is replayed. After pointer
 handoff the observer does not grab or intercept input. Native delivery, focus
-reentry, screen transforms and stacking still require owner verification; offline
-tests prove classification and ordering, not physical click-through.
+reentry, screen transforms and stacking still require owner verification; historical
+offline fixtures checked classification and ordering, not physical click-through.
 
 `panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
 seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings
@@ -1345,16 +1332,12 @@ icons retain their existing artwork. Corners, blur and OSD opacity stay independ
 `assets/icons/IconStyle.qml` is service-free; only the shell binds the settings
 snapshot. `HeavyArtwork.js` contains the approved hand-authored contours.
 Heavy charging/hold keeps the original terminal cutout and badges; its lower
-rail extends 2px to match the upper rail. The 266-case `tst_HeavyFamily.qml`
-gate covers state mapping, profile override, continuous level, live rollback,
-OSD invariants and cutout pixels at 1×/2×/4× on a colored background.
+rail extends 2px to match the upper rail. The historical 266-case `tst_HeavyFamily.qml`
+gate checked state mapping, profile override, continuous level, live rollback,
+OSD invariants and cutout pixels at 1×/2×/4× on a colored background. That gate
+was removed with the suite; it does not verify current source.
 
 Synthetic installed-component comparison (both bar and header, normal/inverse):
-
-```sh
-python3 -B tests/render_popup_preview.py --panel symbols ~/Pictures/harmony-symbol-study/installed-symbols.png
-python3 -B tests/render_popup_preview.py --panel heavy ~/Pictures/harmony-heavy-states.png
-```
 
 `appearance.roundedCorners` accepts a boolean, default `true`. The current local
 settings file enables it. Edit only `appearance.roundedCorners` to switch between
@@ -1374,6 +1357,14 @@ independent at 75%.
 `appearance.popup` supports these optional groups. Colors must be opaque
 `#RRGGBB` strings; opacity must be a number from 0 to 1. Each omitted field
 uses its default, rather than retaining its previous override:
+
+`appearance.popup.accent.color` also accepts `red`, `green`, `orange`, `blue`,
+`magenta`, or `cyan` (lowercase). These resolve to the bright colors from the
+[official Zenbones dark palette](https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/alacritty/zenbones_dark.toml),
+with `orange` naming its yellow slot. For example, `"accent": {"color": "green"}`
+selects `#8BAE68`. Names resolve at settings validation, so snapshots still carry
+hex colors. No local theme files or runtime network access are required; custom
+hex accents and `accent.enabled` retain their existing behavior.
 
 | Group | Color fields and defaults | Opacity |
 | --- | --- | --- |
@@ -1428,14 +1419,6 @@ snapshot. Logs report the path, field, and error without dumping input. Fixing t
 file clears the error; atomic-save editors and deletion/recreation are supported.
 The panel never writes settings. There is no settings UI or preferences IPC yet.
 
-Service-free theme gates (no desktop actions or native windows):
-
-```sh
-env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input components/tests/tst_ThemeRoles.qml
-env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_ThemeSettings.qml
-python3 -B -m unittest discover -s tests -p test_theme_settings.py -v
-```
-
 ## Reviewed popup components
 
 Network, Audio, and Battery share `PopupTitle` and `PopupCommand` from
@@ -1459,14 +1442,14 @@ tight inset divider, leading label and trailing chevron. Exact geometry belongs 
 `PanelStyle.js`, not inferred measurements from the sheets. Local commands remain
 attached to their subject. DND and Keep awake have no separate popups; their
 descriptions and degraded-state feedback live in Controls. Battery and Controls layouts, Session confirmation,
-Calendar, Reminder and application-owned Tray semantics remain intact, without
+Calendar and application-owned Tray semantics remain intact, without
 invented navigation. Backend ownership, request/lease/identity checks, cancellation,
 confirmation and diagnostic logs are unchanged.
 
 Decisions: `~/Developer/memory/decisions/20261006-use-related-harmony-popover-layout-families.md`
 and `20261006-show-unknown-for-failed-harmony-network-observations.md`.
-Synthetic gates and native-scale previews precede user-run desktop verification of
-focus, scrolling, input masks, scaling and compositor appearance. Hardware effects
+Follow the static checks in the [root README](../README.md), then have the user
+verify focus, scrolling, input masks, scaling and compositor appearance. Hardware effects
 and external handoffs also require user verification; visual approval proves neither.
 
 Ordinary commands are 40px minimum with 12px horizontal/6px vertical insets. Network has
@@ -1478,14 +1461,7 @@ The existing device dropdown, observed selection,
 mute/volume requests, and stream-slider identity remain intact. Percentages use
 the system font. No actual audio operation is part of verification.
 
-```sh
-bash tests/check_audio_panel.sh
-python3 -B tests/render_popup_preview.py --panel audio ~/Pictures/harmony-audio-preview.png
-python3 -B tests/render_popup_preview.py --panel controls ~/Pictures/harmony-control-shapes.png
-```
-
-Previews use synthetic data and the current palette, and refuse existing output
-paths. Review output, microphone/mute, applications, and local failure feedback.
+Review output, microphone/mute, applications, and local failure feedback.
 Native focus, compositor appearance, device selection, and audio hardware remain
 user-run checks. Load changes yourself with `systemctl --user restart harmony-panel.service`.
 
@@ -1495,19 +1471,12 @@ on a second line. Unknown state reads Battery / Unknown with the icon's question
 mark, never an empty zero-level case. Power mode is a Quiet label above the shared
 filled selector, showing the API value with no pending state or invented readback.
 Header-to-body spacing is the 16px group role. There is no Details disclosure.
-The preview uses OpenGL RHI so the charging artwork's shader mask renders.
-
-```sh
-bash tests/check_battery_panel.sh
-python3 -B tests/render_popup_preview.py --panel battery ~/Pictures/harmony-battery-preview.png
-```
+The historical preview used OpenGL RHI for the charging artwork's shader mask.
 
 Controls keeps the two-column mode layout, then Capture/Record, one divider and
-the entry row: Quiet Set reminder leading and the Session icon trailing. Each
-has its own Tab stop after Record, Set reminder before Session; both announce a
-dialog. Set reminder uses the catalogue label with no tooltip or chevron, its
-text on the content edge and hover feedback outdented 12. Either entry closes
-Controls on that frame and opens its surface on Controls' screen. Session keeps
+the entry row with the Session icon trailing. It has its own Tab stop after
+Record and announces a dialog. The entry closes Controls on that frame and
+opens its surface on Controls' screen. Session keeps
 its position. While the notification backend is ready, a quiet Notifications bell
 sits before Session, with its own Tab stop and "N missed" accessible description
 (including "0 missed" for an empty count). Its 5px attention dot and 0.6px halo
@@ -1522,8 +1491,10 @@ main segment's active/inactive fill and foreground, including pending/unavailabl
 base styling, while pointer feedback and actions remain independent. Controls
 uses 8px corners and 4px tile corners; only legacy Controls has the 18px title
 and 40px 和 artwork.
-Its mode tiles stay live during pending writes, display On/Off/Unknown under their
-icon/label row, and keep only the latest queued intent. A second press can retarget
+Its mode tiles stay live during pending writes, show On/Off through paint and
+accessible checked state, and add a text line only for Unknown. They keep only
+the latest queued intent. The current Controls layout puts icons before labels
+with a 12px gap in both mode tiles and Capture/Record. A second press can retarget
 an ongoing blend; background observation changes never animate as your press.
 
 Controls shows "Recording", not elapsed time, with Stop only while recording is
@@ -1535,13 +1506,8 @@ callers. Mode feedback spans the grid, prefixed by its mode name, with failures
 in error ink. Capture and Record use the strip's shared screenshot-corner and
 record-ring paths, with a fixed 1.5px stroke at their 16px command size.
 
-```sh
-bash tests/check_controls_panel.sh
-python3 -B tests/render_popup_preview.py --panel controls-menu ~/Pictures/harmony-controls-preview.png
-```
-
-The full Controls preview uses OpenGL RHI for masked VPN artwork. The existing
-`--panel controls` option remains the slider/switch shape comparison.
+The removed Controls preview used OpenGL RHI for masked VPN artwork; its separate
+slider/switch comparison is historical evidence, not an available renderer.
 
 Bluetooth uses plain connected/saved device rows with compact Direct Connect/Disconnect
 and a floating row `⋮` for Trust/Remove trust and Forget device. Trust runs in
@@ -1586,15 +1552,7 @@ Preferences reveals secondary
 preferences without nested expanding lists. Both use the shared title, corner, and
 focus treatments; radio/VPN writes still follow confirmed backend state.
 
-```sh
-bash tests/check_bluetooth_panel.sh
-python3 -B tests/render_popup_preview.py --panel bluetooth ~/Pictures/harmony-bluetooth-preview.png
-bash tests/check_vpn_panel.sh
-python3 -B tests/render_popup_preview.py --panel vpn ~/Pictures/harmony-vpn-preview.png
-```
-
-These previews also use OpenGL RHI for masked status artwork. All fixtures are
-synthetic; pairing, routing, and native compositor checks remain user-run.
+Pairing, routing, and native compositor checks remain user-run.
 
 ## Battery and network
 
@@ -1637,30 +1595,10 @@ instead of inferring hold from discharging on AC or mixed battery states. No bat
 maintenance or power-setting operation is involved. Decision:
 `~/Developer/memory/decisions/20260930-harmony-kernel-charge-hold.md`.
 
-Filesystem fixtures exercise the actual FileView/Process reader offscreen:
-
-```sh
-python3 -B -m unittest discover -s tests -p test_battery_kernel_native.py -v
-```
-
 The Custom profile retains its continuous level fill.
 Only the interior fill carries warning/critical color, or Zenbones green while
 charging; outline, terminal bolt and percentage retain the neutral foreground.
-Render the service-free indicator preview with
-`python3 -B tests/render_status_preview.py ~/Pictures/harmony-status-indicators.png`.
-For production-row and bar/header variants at synthetic 0/50/100% hold, charging,
-full without hold, and unknown, use
-`python3 -B tests/render_battery_preview.py ~/Pictures/harmony-battery-badges.png`.
-The renderer refuses to overwrite an existing image. Focused offline verification:
-
-```sh
-for test in Battery BatteryIcon BatteryButton BatteryMenu; do
-  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_${test}.qml
-done
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v
-```
-
-Fixtures verify both profiles, kernel-confirmed mapping, level fill, neutral badge
+Historical fixtures checked both profiles, kernel-confirmed mapping, level fill, neutral badge
 color, exact rendered badge/halo bounds, transparent clearance, fixed slot widths,
 38px pitch, 6px label spacing and 8px dot clearance. Live compositor rendering
 remains a manual check.
@@ -1687,7 +1625,7 @@ Network uses `network_monitor.py` with standalone iwd and kernel interface/route
 data, not NetworkManager. `harmony-menu network` sends one `network toggle` request:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/panel.qml call -- network toggle
+quickshell ipc --path ~/.local/share/harmony/panel.qml call -- network toggle
 ```
 
 The keyboard route opens the overview on the focused screen, falling back to the
@@ -1696,8 +1634,8 @@ switch when off, or More actions when no overview command is available. Without 
 Wi-Fi controller it still opens, focused on Open Network settings. Opening the
 overview never scans. A second call closes Network on any screen before checking
 opening guards. Opening refuses with the bar hidden, no host or Network control,
-or Capture busy or committed to its handoff. Admission closes Session, Capture and
-Reminder before opening the shared popover. Another popover switches in place on
+or Capture busy or committed to its handoff. Admission closes Session and Capture
+before opening the shared popover. Another popover switches in place on
 that screen or closes on the previous screen. The wrapper accepts no argument,
 has a two-second deadline and one-second kill grace, exits 0 only for `true`, and
 exits 2 otherwise without retry, Walker or cold start. No binding is installed.
@@ -1814,7 +1752,7 @@ Each backend has one root-owned `WirelessController.qml` and persistent
 `NetworkActions.qml`, `NetworkConnection.qml`,
 `NetworkPower.qml` and `NetworkAction.qml`;
 Bluetooth retains `WirelessControls.qml` and `WirelessEntry.qml`; these no longer
-provide a test-only Wi-Fi mode. Network interaction tests exercise `NetworkMenu.qml`.
+provide a test-only Wi-Fi mode. Historical interaction fixtures exercised `NetworkMenu.qml`.
 The installed Python/Gio bindings are used, without NetworkManager or a new
 dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to keep
 monitor readings with Open Network settings and no Wi-Fi controls or failure line,
@@ -1965,7 +1903,7 @@ momentum. Mouse wheels scroll by discrete steps; closing or resetting stops mome
 Every popup scroll region except a select also uses the shared 16px edge fade;
 indicators stay outside the layer and use the shared 450ms activity hold. A select
 draws no ramp: capped choice lists show half of the next row past three rows,
-exactly their rows otherwise. Capture's modes and Reminder's durations are
+exactly their rows otherwise. Capture's modes are
 content-sized, with no cap or peek; they show all rows unless FloatingDropdown
 clamps them to their host, then scroll with the shared indicator. Keyboard rows
 use `ListView.Contain`, without an inset.
@@ -2045,43 +1983,19 @@ disconnect command; Wi-Fi power remains explicit. Ambiguous agent registration i
 unconfirmed unregister closes the pairing connection for Bluetooth and retires
 the controller connection for Wi-Fi, rather than leaving a stale agent.
 
-Fast Network gate (changed-file QML lint and focused synthetic tests):
+Check cross-panel header ink, title gaps and equal frame insets during user-run
+presentation review.
 
-```sh
-bash tests/check_network_panel.sh
-python3 -B tests/render_network_panel.py ~/Pictures/harmony-network-rebuild/preview.png
-```
+Historical Network fixtures checked label/background bounds with long labels and
+enlarged text, shared leading edges, palette updates, per-adapter power, keyboard
+activation, focus restoration, scrolling, scan/write independence, join supersession,
+held rows, adapter/target loss, handoff cleanup, prompt identity/leases,
+hidden-enrollment consent, SSID validation, and saved-target replacement. Those
+fixtures and synthetic previews were removed with the suite; they do not verify
+the current source. Native compositor interaction remains user-run verification.
 
-The compatibility `--sections` option renders the connected overview, focused picker,
-and inline-password comparison. Choose an unused output path.
-
-Cross-panel header ink, title gaps and equal frame insets have a separate inert gate:
-
-```sh
-env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_HeaderAlignment.qml
-```
-
-Run this before handing off Network changes. It measures actual label/background
-bounds with long labels/enlarged text, shared leading edges, and the flat composition.
-It exercises live palette updates, per-adapter power,
-keyboard activation and focus restoration, bounded host scrolling,
-scan/write independence, join supersession, held rows, adapter/target loss, settings-handoff cleanup, and prompt
-identity/lease checks. Retained backend helpers still cover hidden-enrollment consent,
-exact SSID validation, and saved-target replacement. The native-scale preview renders
-only synthetic network data with the current popup palette, and refuses to
-overwrite an existing image. Review every
-state; native compositor interaction remains user-run verification.
-
-Fake-backend/offscreen verification and synthetic preview:
-
-```sh
-python3 -B -m unittest discover -s tests -p 'test_wireless*.py' -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Wireless.qml
-python3 -B tests/render_wireless_preview.py ~/Pictures/harmony-wireless-controls.png
-```
-
-No real scan, power, pairing, connection, trust or forget action is exercised by
-these tests. Hardware authentication, daemon policy permissions, multi-monitor
+Do not exercise real scan, power, pairing, connection, trust or forget actions
+as automated checks. Hardware authentication, daemon policy permissions, multi-monitor
 focus and dismissal remain user-run verification. The architectural decision is
 `~/Developer/memory/decisions/20260929-harmony-native-wireless-agents.md`.
 
@@ -2102,17 +2016,22 @@ token; replacements, focus, and actions remain immediate. Native entrances,
 dropdowns, and tray navigation retain their 100ms timing.
 
 The shell's opt-out reaches bar controls, workspaces, loaded menus, connectivity
-children, and independent Session/Capture/Reminder surfaces. Independent action
+children, and independent Session/Capture surfaces. Independent action
 surfaces use a stationary 100ms entrance fade and immediate unmap on close;
 Capture retains its separate 120ms safety handoff. Shared numeric motion tokens
 live in `components/PanelStyle.js`. Pointer feedback animates amounts rather than
 palette colors, so palette changes stay immediate without rebuilding services.
 
-Tray submenus replace entries immediately, then fade incoming rows over 100ms
-with 4px horizontal travel, reversed for Back. Late remote rows start the fade
-when they arrive. Rapid navigation replaces motion; closing, source loss and
-animation opt-out reset it. Only clipped list content moves, with Qt mapping
-pointer coordinates through its translation. No outgoing entries are retained.
+Tray submenus expand and collapse inline over the 180ms disclosure interval,
+with height, opacity and chevron rotation. Parent entries stay in place, and
+incremental row updates keep a surviving visible row anchored during disclosure
+(clamped when the remaining menu is shorter). Mouse toggles do not reposition
+the keyboard selection, and wheel, drag and keyboard navigation release the anchor.
+Tray menus use the shared TouchpadScrollController, including its wheel glide and
+touchpad momentum; disclosure, keyboard navigation and dismissal stop active travel.
+Collapse releases the remote opener immediately; departing rows animate cached
+presentation values without actionable handles. Late remote rows appear beneath
+the expanded parent. Disabling animations or closing the menu settles disclosure.
 
 ## Bluetooth and Tailscale
 
@@ -2222,7 +2141,7 @@ src/services/notifications/notification.cpp:45-63,99-239, server.cpp:64-97,177-2
 verified on a private bus, not live compositor or activation-token behavior]
 
 `NotificationDndState.qml` keeps `1` or `0` in
-`$XDG_RUNTIME_DIR/harmony-panel/dnd`. With a kept file it never queries metadata
+`$XDG_RUNTIME_DIR/harmony/dnd`. With a kept file it never queries metadata
 at startup. With no file it seeds from a read-only, bounded `dnd-metadata get`;
 failure leaves DND Off and creates no file. An explicit change commits the file
 before `dnd-metadata set true|false`, with one metadata operation in flight and
@@ -2241,17 +2160,15 @@ arriving while history is open are also dismissed into history, so closing the
 list never replays them. Transient notifications retain their no-history policy.
 The selected screen's registry supplies drawn identities; the other
 screen hosts never control the backend clock or list state. `notifications dismiss`,
-`dismissAll` and `invoke` never act on snapshots. Run
-`bash tests/run_tests.sh group lint notifications controls` while working,
-`group notifications all` for the full private-bus suite, and `fast` then `slow`
-for shell/PanelInstance changes. Real `notify-send --wait` runs only inside the
-private-bus fixture; that fixture also removes inherited AppImage library paths.
+`dismissAll` and `invoke` never act on snapshots. Historical private-bus fixtures
+exercised notification IPC without the live session. Those fixtures were removed
+with the suite; do not send real notifications as automated verification.
 
 Phase 0 menu wrappers are available as `harmony-menu notifications
 dismiss|dismiss-all|invoke|restore|history` and `harmony-menu dnd toggle`.
 They validate exactly two arguments before sourcing menu extensions. The first
 argument is case-insensitive; verbs are lowercase. The wrapper always uses native
-IPC, targeting `~/.config/quickshell/notifications.qml` when the HOME
+IPC, targeting `~/.local/share/harmony/notifications.qml` when the HOME
 `notification-service` marker exists, otherwise `panel.qml`. It maps
 `dismiss-all` to `dismissAll`. Only exit 0 with reply `true` succeeds;
 other replies, failures and timeouts report exit 2 without retry, mako fallback
@@ -2261,7 +2178,7 @@ The wrappers do not cold-start an owner, rewire bindings or write sound metadata
 The old notification and DND keybindings are removed, without replacements.
 Theme changes skip Mako's reload while the notification-service marker exists;
 the unused Waybar `mako-indicator` helper is retired.
-`test_notification_menu.py` exercises the actual wrapper only with a temporary
+Historical `test_notification_menu.py` exercised the actual wrapper only with a temporary
 HOME, private config/runtime directories and fake command boundaries.
 
 `NotificationSurface.qml` declares an Overlay host for each primary-panel screen,
@@ -2310,6 +2227,14 @@ Capture's existing launchPending and busy chain suppresses every card and exit
 snapshot from selection/unmap through helper exit, including on another screen.
 Neither Capture files nor the protected OSD/bar layout change.
 
+Live popups remain keyboard-passive. After a successful default action, the
+native host also requests activation of the sender's running window, matching
+its desktop ID or installed `StartupWMClass`. Background applications can otherwise
+be marked urgent rather than focused. Missing desktop identity
+or multiple matching windows leave focus to the sender; secondary actions,
+dismissal and read-only snapshots never request window activation. The history
+activation path is unchanged. Native focus behavior still needs desktop verification.
+
 Cards use the OSD material and scale, a reserved art and dismiss lane, up to two
 body lines when collapsed, an uncropped preview capped at 88·s, jumping progress and at most two
 Quiet action slots (one plus overflow when needed). Newest is at the top; bursts
@@ -2347,9 +2272,13 @@ Rightward drag/swipe uses capped projected velocity; cancellation returns on
 `m.settle` and a fresh gesture catches that return. Vertical touchpad deltas pass
 through the card handler. Native touchpad delivery and drag/click coexistence on
 layer-shell remain owner verification.
+Wheel handlers and the resting input region stay stationary while the card
+slides. A 200ms inactivity fallback releases a gesture if its end packet is lost;
+stale velocity does not turn that fallback into a fling. History preserves its
+vertical clip and fades but gives cards a rightward runway to the screen edge.
 
 Non-transient notification presentation survives a panel process restart in the
-same login through `${XDG_RUNTIME_DIR}/harmony-notifications.json`. Recovered
+same login through `${XDG_RUNTIME_DIR}/harmony/notifications.json`. Recovered
 popups are read-only, with fresh negative keys, no retained D-Bus actions, and
 remaining timed budgets (checkpoints can retain about one extra second after a
 crash). Sticky popups remain pending; history retains at most 50 entries. The
@@ -2366,7 +2295,7 @@ history; parameterless history IPC keeps focused-screen selection.
 Panel popups overlap history without closing it or resetting its scroll position;
 their Overlay hosts sit above history's Top layer while open. History yields its
 native focus grab to the popup, avoiding competing grabs. It still excludes
-Session, Reminder and Capture. Opening pauses every live
+Session and the keybind sheet. Opening pauses every live
 hold and yields the live columns, without creating another backend population.
 Closing immediately drops its input and paint, with no exit image.
 
@@ -2410,6 +2339,8 @@ marks and fresh-key action resolution. Snapshots have no actions or progress;
 missing file previews are omitted.
 When empty, a content-sized bell/text pill is centred in the history column;
 its width and input region no longer reserve a full notification row.
+It fades in over 320ms InOutCubic after the last card disappears or a clear
+finishes, rather than appearing while outgoing cards are still being removed.
 For ordinary cards, startup focus keeps their timestamps visible. Dismiss controls
 replace times
 only on hover or explicit keyboard navigation, and inactive windows clear that
@@ -2430,6 +2361,17 @@ commands and bounded feedback, rather than reserving blank body space. If the
 confirming verb overlaps the old trigger, the row shifts left when it fits;
 otherwise it moves below that trigger.
 
+Confirmed Clear all and source clears slide visible entries rightward at full
+opacity, starting beside the bottom clear action and staggering upward by 55ms.
+Each entry takes 320ms InOutCubic. A collapsed source stack moves as one entry;
+expanded sources move card-by-card. Offscreen entries add no animation delay.
+The expanded source controls follow its final card. Reduced motion skips both
+the stagger and the slide, and settles the empty-state fade immediately.
+Clears snapshot their keys before animation, so later arrivals are preserved.
+Input is disabled during the clear, and outgoing content stays offscreen until
+removal is acknowledged. Failed requests are logged; a two-second acknowledgement
+timeout restores interaction without replaying the clear.
+
 The ListView scrolls in 240px wheel steps over 220ms OutCubic, or continuous
 touchpad pixels at 3.5× gain with shared momentum. Unphased 120-angle/15-pixel wheel packets
 use the wheel path even when Qt labels them TouchPad/Finger, so rapid clicks
@@ -2446,15 +2388,15 @@ restoration and pending thaw finish. The return is canceled by later input,
 entry removal, confirmation or closing/reopening the list, and never overrides
 unrelated focus. Model reconciliation preserves a surviving card or command's
 actual focus rather than handing it to a ListView sizing delegate. These paths
-are checked in the service-free fixture, including the no-arrival control.
+were checked in the historical service-free fixture, including the no-arrival control.
 
 The host requests keyboard None until its first submitted frame, then OnDemand,
 and gives its focus grab the list window plus the coordinator's bars. That first
-frame, not an open request, clears unseen state. The offline fixture extracts
+frame, not an open request, clears unseen state. The historical offline fixture extracted
 only the service-free inline Content and ListedCard declarations; it never
-constructs a layer host or notification server. Native mapping, bar admission,
+constructed a layer host or notification server. Native mapping, bar admission,
 outside dismissal, previous-window focus restoration and blur under the ramp
-remain owner checks, not conclusions from these tests.
+remain owner checks, not conclusions from those removed fixtures.
 [native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:58-71;
 /usr/lib/qt6/qml/Quickshell/Hyprland/_FocusGrab/quickshell-hyprland-focus-grab.qmltypes:19-35;
 src/wayland/wlr_layershell/wlr_layershell.hpp:104-108,140-141;
@@ -2465,8 +2407,9 @@ than add a shared module, and measure confirmation clearance instead of changing
 button order. Return entry focus after close/thaw instead of intercepting the
 overflow's first focus change, because both popup restoration and model updates
 can follow it. The A3 wiring is limited to shell.qml and NotificationCard.qml;
-card hooks default to the existing live-card behavior. The test runner enables
-local source reads only for this fixture, as it already does for TrayItemIcon.
+card hooks default to the existing live-card behavior. The removed runner enabled
+local source reads only for that fixture and TrayItemIcon; this is historical
+verification detail, not an available check.
 
 Bluetooth's bar status still observes Quickshell's native BlueZ state. The main
 Controls tile targets only the sole ready adapter, through the shared native
@@ -2531,18 +2474,9 @@ monitor errors or missing snapshots read "Unknown". Signed out, Needs approval,
 Not running and In use by another user make the client switch unavailable without
 the Unknown question mark, and hide routing content.
 
-Verification uses fake CLI executables on isolated PATHs and unmapped native hosts:
-
-```sh
-python3 -B -m unittest discover -s tests -p 'test_vpn_monitor.py' -v
-python3 -B -m unittest discover -s tests -p 'test_connectivity_native.py' -v
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p 'test_popup_animation.py' -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Vpn.qml
-```
-
-The input-region binding test runs offscreen; the unmapped native-host case requires
-Wayland. Popup lifecycle fixtures exercise dropdown cleanup and Escape ordering
-without mapping desktop surfaces or connecting to real services.
+Historical fixtures checked input-region bindings, dropdown cleanup and Escape
+ordering without connecting to real services. They are no longer available;
+native host behavior remains user-run verification.
 
 Actual connect/disconnect, exit routing, account changes, compositor focus handoff,
 outside-click routing, and physical screen removal remain user-run checks.
@@ -2550,298 +2484,58 @@ outside-click routing, and physical screen removal remain user-run checks.
 Launcher/focus commands have a 10-second timeout with a one-second kill grace
 period. Their detached interactive applications are not subject to this deadline.
 
-## Capture action menu
+## Native screenshots
 
-`harmony-menu capture` opens an OSD-material strip in stage slot 1 on the
-focused display, falling back to the first screen. The main strip is centred at
-0.8 times the host height minus 55.96 times its size boost, with an 8px clamp.
-Status and audio options stack upward without moving the main command row.
-Placement, blur and focus timing remain owner checks (V21), not offscreen proof;
-in particular, the final interaction of Ignore exclusion and `exclusiveZone: 0`
-has not been verified on the compositor (native audit N40).
-[native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:58-71;
-src/wayland/wlr_layershell/wlr_layershell.hpp:147-153;
-read, not run; owner V21]
-Opening is idempotent and never starts or stops a recording.
-The existing capture shortcut still uses this route; no new binding is installed.
-Set `HARMONY_CAPTURE_PILL=0` for the previous Walker submenu (including its legacy
-recording-toggle behavior).
+Print addresses the native `screenshot capture` IPC endpoint. The panel dismisses
+its popovers, session view, and keybind sheet, then opens `ScreenshotLauncher`
+directly. Its busy state drives notification suppression, preview suppression,
+and the guards against opening other views during selection. The launcher waits
+for the notification service's suppression acknowledgement before its worker runs.
 
-Screenshot, Record, Extract text and Pick color are four peer commands. Real
-pointer movement changes the current command, and a click commits it. Left and
-Right wrap; Home and End reach the ends. The reading names what Enter runs.
-Enter, Return or Space commits only on a fresh press, never autorepeat or a key
-held from the opener. Escape dismisses. The peers form one roving Tab stop;
-Tab and Shift+Tab reach the audio switches, whose Enter and Space only toggle.
+`ScreenshotService`, `ScreenshotSurface`, the selection tools, and the result
+preview remain separate from the retired generic Capture strip. There is no
+Capture-menu IPC, Super+Ctrl+C binding, legacy script fallback, or recording/OCR
+backend for that menu. The passive recording indicator observes external
+recorders; it does not start recordings or open a capture menu.
 
-The last committed action is restored on every open, including across panel restarts,
-from `${XDG_STATE_HOME:-$HOME/.local/state}/harmony-panel/capture.ini`.
-Missing or invalid actions fall back to Screenshot. Choosing a command or opening
-with an explicit mode writes no cache; only committing writes capture.ini.
-`capture openWith` accepts exactly `screenshot` or `record`; other strings return
-false and open nothing. The existing no-argument `capture open` is unchanged.
-Neither API starts or stops anything, and repeated opens leave the command alone.
-Audio switches appear above the strip while Record is current, idle and known.
-Both are Off on every fresh open, never persisted, and survive failure reopens.
-Recording uses the `--start-only` helper option,
-which refuses an active recording or another pending start without stopping it.
-Default CLI toggle/stop routes, 120 FPS default, and webcam options remain available.
-
-The live Record slot is an attention-red disc named Stop recording. Stop is never
-the opening default, whether Record was requested or cached. A stop unmaps on
-the press; reopening during its request keeps the live form, refuses Record,
-and shows three static foreground dots after the pending delay. Its reading is
-Saving recording. Unknown recording status blocks only Record and states the
-reason above the strip; the opening command falls back to Screenshot.
-
-The painted rows and their gaps share one input column.
-The surface unmaps before launching any
-helper, followed by a 120ms event-loop handoff and a visible-state check.
-The launcher then polls read-only compositor layer state within a two-second
-polling window (one-second query timeout), refusing capture if `harmony-capture` remains mapped
-or layer state cannot be read.
-Its `harmony-capture` layer rule disables compositor animations and blurs only
-the translucent menu.
-Native compositor presentation still needs live verification. Interactive
-helpers have a ten-minute deadline plus a one-second termination grace period.
-Successful recorders run in a separate session and outlive this supervisor.
-Helper failures reopen with the same command and draft, using Screenshot failed,
-Recording didn't start, No text found (helper exit 3), Text extraction failed, or
-Color pick failed. Handoff refusal and controller rejection reopen with
-Capture didn't start. Raw stderr is logged only, never displayed. Fragments clear
-on the next commit or dismissal; fresh opens show no stale failure. Notification
-paint stays suppressed continuously from unmap through helper exit.
-The helper exit-3 propagation, result cards and ALT+PRINT changes belong to the
-owner-gated C5.1b follow-up; direct bindings and outside helpers are unchanged here.
-Helpers retain
-their existing capture/edit/clipboard behavior and cancellation conventions.
-Start-only recording waits at most 30 seconds for output; a still-running
-recorder is reported and left intact, never killed by that startup deadline.
-
-Screenshot calls `capture-screenshot` without arguments, retaining its original
-smart slurp window/display/region selection. Recording calls
-`capture-screenrecording --start-only` with only the explicitly enabled audio
-flags. Text and color use `capture-text-extraction` and `hyprpicker -a`.
-The menu provides no geometry or extra capture confirmation. Independent helper
-geometry CLI support remains available to other callers.
-
-Warm entry uses direct bounded IPC; only a confirmed missing instance enters
-service-start/readiness recovery. Failed or timed-out IPC is not blindly replayed.
-The cold path sends one explicit `capture open` after readiness, never a toggle.
-
-```sh
-# User-run only: opens the strip; a peer click or Enter hands off to the picker.
-harmony-menu capture
-# Fake helpers and offscreen controller/IPC, no capture or desktop input:
-env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_capture.py -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_capture.qml
-```
-
-Native `PanelWindow` requires Wayland, so actual monitor placement, Escape focus,
-blur/no-animation rule adoption, and overlay-free capture handoff remain
-manual desktop checks. No compositor reload or real capture is part of the tests.
-
-## Native reminders
-
-`harmony-menu reminder` and the existing `reminder-set` route open the same
-root-owned reminder surface on the focused screen. Controls' leading Quiet
-Set reminder entry opens that same surface on Controls' screen, closing Controls
-on that frame. It is Reminder's only visible Harmony entry; existing keyboard
-routes stay. Reminder is TBD for removal (owner call 7). Opening runs no helper.
-Duration presets offer 5 (default), 10, 15, 30 minutes, and 1 hour. Custom reveals
-the labelled numeric minutes field and focuses it. The shared draft-mode
-selector is labelled “Remind me in”. Arrow keys navigate without wrapping;
-Enter chooses, and Space chooses on a fresh release, without creating a
-reminder. Escape closes the dropdown first.
-Whole positive minutes and an optional plain-text message create the existing
-`omarchy-reminder-*` transient systemd timer; the helper still delivers its
-confirmation and critical reminder notifications. Leading zeroes are decimal.
-The maximum duration comes from systemd's uint64 microsecond range, with room
-reserved for the current timestamp, rather than an application-specific limit.
-
-The shared Reminder header holds “More actions”, whose “Clear all reminders”
-replaces the form with “Clear all pending reminders?”. Quiet Cancel takes
-focus first, beside filled Clear all. Arrows switch the pair, Tab walks both,
-and Escape restores focus to More actions. The replaced form's input region
-stays reserved, and Clear all clears the just-closed menu item's bounds.
-Set reminder is Priority at the leading edge; Quiet “Show reminders” trails
-and explicitly invokes the existing notification list. Only Set reminder is
-pending during creation: it refuses another press and shows “Setting…” after
-the shared delay, without changing width. The draft remains editable. Busy
-operations cannot be submitted twice. A confirmed create closes the surface;
-failure or ambiguity keeps it open with the draft intact and “Reminder not
-confirmed. Use Show reminders to check before retrying.” Show and Clear all
-results stay in the surface. Escape at the root or clicking outside closes it without
-cancelling an already dispatched operation. No bar
-icon or launcher search provider is added. The shared catalogue supplies labels,
-confirmation text, and action IDs.
-
-Warm entry sends one bounded `reminder open` IPC request. Only missing-instance
-status 255 enters the existing service-start/readiness recovery. Ambiguous errors
-are never replayed. `HARMONY_REMINDER_NATIVE=0 harmony-menu reminder` selects the
-legacy Walker menu. Helper service calls have five-second deadlines; the native
-adapter bounds the whole operation to fifteen seconds. A creation timeout can
-mean systemd accepted the timer: check Show reminders before retrying.
-
-```sh
-# User-run only, opens the surface:
-harmony-menu reminder
-# Fake helpers, offscreen controls and IPC routing only:
-python3 -B -m unittest discover -s tests -p 'test_reminder*.py' -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Reminder.qml
-```
-
-Actual monitor placement, outside-click handling, compositor blur/fade, and real
-timer delivery remain manual checks. Tests create no real timer or notification.
+Native selection, focus, compositor release, and output still require owner-run
+desktop verification. Static checks never take screenshots or open selectors.
 
 ## General verification
 
-Bars map immediately according to bar IPC visibility. The bar chooses Top outside
-fullscreen and Bottom for fullscreen or unknown state, via `OsdPlacement.fullscreen`.
-Primary bars reserve 38px even under fullscreen; explicit hiding unmaps the host
-and releases its reservation. No fullscreen helper or startup probe gates mapping.
-Workspace switches ignore an active toplevel retained from another ordinary
-workspace, so an empty or windowed destination restores Top before focus catches
-up. An active special workspace still participates in fullscreen placement.
+Bars map immediately according to bar IPC visibility and stay on Top. The same
+surface stays mapped during fullscreen transitions; Hyprland manages its
+visibility without QS layer or opacity changes. Primary bars keep their 38px
+reservation, and secondary bars reserve
+nothing. Explicit hiding unmaps the bar and releases its reservation. No
+reservation helper, remapping timer or fullscreen probe gates initial mapping.
+Fullscreen detection remains for OSD presentation, not bar placement. Hyprland's
+`layers:allow_new_top_layers_over_existing_fullscreen` controls newly mapped Top
+surfaces: when enabled, showing/restarting a bar can place it above an existing
+fullscreen window. Display-focus switching and fullscreen visibility still need
+desktop verification; historical offscreen fixtures did not prove compositor behavior.
 All OSD feedback uses one independent Overlay without promoting the bar; Hyprland
 retains its exit image after immediate unmapping. OSD placement stays centered at
-80% of screen height in normal, fullscreen, unknown and hidden-bar states.
+90% of screen height in normal, fullscreen, unknown and hidden-bar states.
 Popovers retain their independent Overlay surfaces.
 
-### Test runner
+### Static and manual checks
 
-`bash tests/run_tests.sh [fast|slow|gates|all|lint]`, `group <name>... [fast|slow|all]` and
-`profile [<group>|<file>]...`, from `harmony-panel`, run the panel, `components` and `dmenu` suites. Each QML or Python file runs in
-its own process, one at a time, under the isolation wrapper (no `WAYLAND_DISPLAY`,
-`HYPRLAND_INSTANCE_SIGNATURE` or `HARMONY_*`) with `/usr/bin` ahead of the mise shims on `PATH`,
-and the runner prints the seconds each file took and each group took. The per-file commands
-below stay valid. The dmenu QML files run on the software backend and again on RHI, because some
-of their tests skip on the software backend.
-
-| Command | Runs | Wall time |
-|---|---|---|
-| `fast` (default) | lint, then every test that `tests/tiers.txt` does not list | 75 s |
-| `slow` | the tests listed in `tests/tiers.txt` | 450 s |
-| `group <name>... [fast\|slow\|all]` | the tests of those groups of `tests/groups.txt`: fast ones unless the last word says otherwise; the name `lint` adds the linters | 1 to 6 s per group, `components` 10 s |
-| `groups` | each group with its file count | 0 s |
-| `profile [<group>\|<file>]...` | those groups and files (every file when none is named), whole, timing each test, then the lines to add to `tests/tiers.txt` | the files' own time, 540 s for all |
-| `lint` | `qmllint` on the panel and dmenu QML, plus the Bluetooth `qmlformat` diff | 8 s |
-| `gates` | the six `tests/check_*_panel.sh` scripts, which re-run files that `fast` and `slow` cover | 98 s |
-| `all` | lint, every test file whole, then the gates | about 650 s |
-
-Times are wall clock on the development machine at a load average of 3 to 4, measured October 15,
-2026. A test is slow when it waits for real frames, pixels or the clock: rendering, animation, a
-real timeout, a private Quickshell. `tests/tiers.txt` lists the slow tests by file when the whole
-file is slow and by test name (`Suite::test` for QML, `module.Class.test` for Python) otherwise;
-everything else is fast, so a new test is fast until it is listed: `profile <file>` prints the lines
-to add for tests of 200 ms or more, and the listed tests that now take under 100 ms (timings move
-with the machine's load, so leave a test near a threshold where it is). `tests/groups.txt` puts every
-test file in one area group, by glob, so a new `tst_AudioFoo.qml` joins `audio` without an edit;
-the runner warns about a file in no group and fails on a pattern that matches nothing. While
-working, run `bash tests/run_tests.sh group lint audio`; before committing, `group audio all`.
-
-`tests/known-red.txt` lists the failing tests that predate the runner, one name per line:
-`Suite::test` for QML, `module.Class.test` for Python, `lint:<file>: <warning>` for lint. The
-runner exits non-zero only for a failing test that file does not list and prints it as
-`NEW RED:`. A listed test that passes is printed as `NOW GREEN (remove from known-red.txt):`.
-`RUN_TESTS_TIMEOUT` sets the seconds allowed per file (default 300) and `RUN_TESTS_LOG_DIR`
-keeps every log in that directory; by default only failing files keep theirs, under `/tmp`.
-
-Panel lint uses `python3 -B tests/qmllint.py -W 0 <files>` for focused checks
-and all six gates. It supplies the shared singleton qmldir and creates a
-temporary import tree from installed Quickshell metadata. Qt 6.12 resolves
-opaque forward declarations ahead of the core definitions for `Margins`,
-`PendingRegion`, `QuickshellScreenInfo`, and `UntypedObjectModel`; the helper
-removes only those duplicate stubs after verifying the concrete members exist.
-Installed files and runtime imports are unchanged, and the temporary tree is
-cleaned up on exit. No warning category is disabled. The helper's tests verify
-that unrelated opaque types survive and unknown members still fail strict lint.
-
-Focused offline regression checks (no live compositor or mapped surfaces):
-
-```sh
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_osd_surface.py -v
-# Complete viewport captures: all four edges, RGB/alpha, Qt DPR 1/1.25/4:3/1.5/2
-# (including the monitor's reported 1.3333334 scale):
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_osd_edges.py -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_OsdPresentation.qml
-```
-
-Reloading over an existing fullscreen app and actual multi-monitor layer ordering
-remain user-run compositor checks.
-
-Tray grid and production menu-source adapter fixtures (stub QsMenuOpener, no live
-tray activation, DBus service or desktop input):
-
-```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_TrayGrid.qml
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_tray_source.py -v
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v
-```
-
-Decision: `~/Developer/memory/decisions/20261015-harmony-tray-in-bar-popover.md`.
-The keyboard route and actual installed wrapper have isolated class B fixtures:
-run `test_tray_routing_native.py` and `test_tray_entry.py` under the isolation
-wrapper with `dbus-run-session`. The wrapper fixture uses fake-only PATH lookup.
-`tst_TrayStrip.qml` covers quiet first-cell focus and pointer reopening;
-`test_popup_animation.py` covers one-shot keyboard reset and close cancellation.
-Native compositor focus, monitor routing and V30 remain owner-run checks.
-Qt 6.11's `qmlformat` rejects fixture declarations named `id` (native tray and
-audio-node properties), including the legacy tray fixture and `tst_AudioMenu.qml`.
-Production QML formats normally; these fixtures are verified by `qmllint` and the
-offscreen runners.
-
-Qt 6 formatting and lint pass, with narrow documented suppressions for Quickshell
-metadata qmllint cannot use (the installed qmltypes export `PanelWindow` with
-`isCreatable: false` and define `Anchors` and `Margins`, but only reference
-`QProcess::ExitStatus` without defining it).
-[native-v0.3.1: /usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes:12,134-140;
-/usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes:615;
-/usr/lib/qt6/qml/Quickshell/Io/quickshell-io.qmltypes:144,160; source not needed for metadata; owner check not needed]
-Offscreen tests use fake state to verify controls, alignment, and shared-menu
-switching. `components/PanelPopupFrame.qml` lets them exercise the actual clipped viewport,
-scrollbar gutters and top/bottom padding without loading Quickshell or services.
-The optional layer-geometry test uses a private Quickshell instance connected to
-Wayland with both panels hidden; the headless command below skips it. Its scratch
-entrypoint imports `"." as Panel`, with production QML/JS files and the shared
-directory symlinked into its virtual root. It checks cold load and a file-triggered
-reload without loading the real shell or service state.
+There is no automated suite; its rewrite is deferred. The test runner, focused
+gates, lint wrapper and synthetic preview tools were removed with the suite.
+Follow the static checks in the [root README](../README.md). Historical fixture
+results elsewhere in this document are not verification of the current source.
 
 Keep `components -> ../components` inside this configuration root and retain the
 canonical sibling directory. Production imports use `components` and
 `components/PanelStyle.js`; escaping `../components` imports fail in Quickshell.
-Native Qt Quick Test can still resolve physical relative paths; panel tests use
-`../components` through the consumer-local link.
-Actual pointer routing/dismissal, live battery/network readings, and device
-actions require desktop verification.
 
-```sh
-python3 -B tests/qmllint.py -W 0 *.qml components/*.qml tests/*.qml components/tests/*.qml
-env -u WAYLAND_DISPLAY python3 -B -m unittest discover -s tests -p test_header_optical.py -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input ../components/tests
-env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'
-# Session entrypoint, bounded IPC and fake controller/actions, no mapped surface:
-env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_session*.py' -v
-# Direct toggle backend: fake services on private buses, no desktop actions:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_toggle_monitor.py -v
-# Hidden QML controller with a fake persistent helper, no real service access:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_dnd_native.py -v
-# Idle legacy adoption, local toggles and persistent reload, no mapped surface or real services:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_idle_native.py -v
-# Idle lock acquisition, release and retry with fake logind/private buses and headless QML:
-env -u WAYLAND_DISPLAY PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_idle_inhibit*.py' -v
-# With an existing Wayland connection, hidden cold-load/reload check:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_popup_anchor.py -v
-# Read-only workspace subscription, hidden cold load and reload:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_workspace_native.py -v
-# Hidden live settings: valid/invalid saves, atomic rename, deletion and stable hosts:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_settings_native.py -v
-# Live container corner roundtrip; continuous controls, geometry and blur remain fixed:
-env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_CornerSettings.qml
-# Real bar IPC against two hidden hosts, with fake popup ownership:
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_bar_visibility_native.py -v
-```
+Reloading over an existing fullscreen app, multi-monitor layer ordering, native
+focus, pointer routing/dismissal, live readings and hardware actions require
+user-run desktop checks. Do not run these actions on the user's behalf.
+Tray decision: `~/Developer/memory/decisions/20261015-harmony-tray-in-bar-popover.md`.
+
+User-run acceptance checks (some change device state or interrupt audio):
 
 1. Compare both icons against Waybar. Hover details are not drawn here; each
    button's accessible description carries the status.
@@ -2856,8 +2550,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_bar_visi
 9. Select a device from the expanded list; verify the actual default and checkmark
    change. The preference is a PipeWire hint, so policy can reject it.
 10. Use Mixer and inspect terminal logs for failures.
-11. Check comparison geometry: the panel uses Top outside fullscreen and Bottom
-    for fullscreen or unknown state, at y=36 with height 38, while only
+11. Check comparison geometry: the panel stays on Top and Hyprland controls
+    fullscreen visibility, at y=36 with height 38, while only
     Waybar's 36px row remains reserved on every monitor.
 12. Compare battery and network details with existing tools; switch among all
     four popovers and verify their anchors, Escape, and outside-click dismissal.
@@ -2876,7 +2570,7 @@ reported by Quickshell; visible unavailable state also covers startup and discon
 ## Dictation
 
 The integration defaults off. Set `dictation.enabled` to `true` in
-`~/.config/harmony-panel/settings.json` to enable the root worker live. Omitting it
+`~/.config/harmony/settings.json` to enable the root worker live. Omitting it
 or setting it to `false` starts no dictation worker, command, audio operation, or service.
 Even when enabled, observation alone
 never records or restarts anything. A missing `voxtype` quietly hides settings and
@@ -2997,7 +2691,7 @@ commands work. This scope supports local Whisper, not remote engines.
 
 ### Prepared bindings and activation
 
-Omarchy v4 uses F9 press/release for push-to-talk and Super+Ctrl+X for toggle.
+F9 press/release can provide push-to-talk, with a separate shortcut for toggle.
 The 2026-10-06 source-install check found neither key in 198 active Hyprland bindings.
 Super+X remains Universal cut. Recheck conflicts before adding bindings.
 These examples use the installed native Lua API (`hl.bind`, `hl.dsp.exec_cmd`,
@@ -3005,7 +2699,7 @@ and `HL.BindOptions.release` in `/usr/share/hypr/stubs/hl.meta.lua`). The select
 bindings are installed in `~/.config/hypr/bindings/bindings.lua`:
 
 ```lua
-local dictation = "bash ~/.config/quickshell/harmony-panel/dictation.sh "
+local dictation = "bash ~/.local/lib/harmony/harmony-panel/dictation.sh "
 -- Push-to-talk: one press and one release, no repeating or locked binding.
 local dictationHeld = false
 hl.bind("SUPER + F9", function()
@@ -3031,7 +2725,7 @@ Before activation, verify the installed Voxtype version, local model, output
 dependencies, configuration, and user-service contract. Source installation does
 not enable or start Voxtype. Once those checks pass, the user can start the verified
 service with `systemctl --user start voxtype.service`, then merge this option into
-`~/.config/harmony-panel/settings.json`, preserving the other settings:
+`~/.config/harmony/settings.json`, preserving the other settings:
 
 ```json
 {"dictation": {"enabled": true}}
@@ -3046,18 +2740,9 @@ save). This closes the worker and drops pending intentions without replay. It do
 not stop an already-running Voxtype daemon or capture. The local user settings
 enable integration for manual testing; actual capture remains user-controlled.
 
-Run from the `harmony-panel` directory. These tests use injected adapters,
-fake executables, offscreen menus and private IPC fixtures, with no real recording,
-service restart, compositor reload, or full production-shell launch:
-
-```sh
-PATH=/usr/bin:/bin /usr/bin/python3 -B -m unittest discover -s tests -p 'test_dictation_*.py' -v
-env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests/tst_Dictation.qml
-/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml DictationState.qml DictationRouting.qml DictationIndicator.qml DictationSettings.qml AudioMenu.qml AudioButton.qml PanelInstance.qml shell.qml tests/tst_Dictation.qml
-/usr/bin/bash -n dictation.sh
-/usr/bin/shellcheck dictation.sh
-PATH=/usr/bin:/bin /usr/bin/bash tests/check_audio_panel.sh
-```
+Use the static checks in the [root README](../README.md). Do not record audio,
+restart services, reload the compositor, or launch the full shell as automated
+verification.
 
 Live capture/transcription/output, service startup and custom overrides, native focus,
 scaling, dropdown masks, and physical multi-screen behavior remain unverified and

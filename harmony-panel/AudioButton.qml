@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "components" as Shared
 import "AudioIcons.js" as AudioIcons
 
 Rectangle {
@@ -19,6 +20,8 @@ Rectangle {
     property real inputLevel: 0
     property bool inputLevelKnown: false
     property var dictationController: null
+    // EasyEffectsState, or null; its presets show only while EasyEffects runs.
+    property var effectsController: null
     property string streamError: ""
     signal streamVolumeRequested(int streamId, real volume)
     signal popupRequested
@@ -32,6 +35,7 @@ Rectangle {
         inputLevel: root.inputLevel
         inputLevelKnown: root.inputLevelKnown
         dictationController: root.dictationController
+        effectsController: root.effectsController
         available: root.available
         hasDefaultDevice: root.node !== null
         muted: root.muted
@@ -80,7 +84,7 @@ Rectangle {
     Keys.onEnterPressed: event => activateKey(event)
     Keys.onSpacePressed: event => activateKey(event)
     border.width: activeFocus ? 1 : 0
-    border.color: "#e0e0e0"
+    border.color: Shared.PopupStyle.barForeground
 
     function activate() {
         if (!enabled || !visible)

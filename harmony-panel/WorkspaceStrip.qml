@@ -65,12 +65,18 @@ Item {
     signal activationRequested(var workspace)
     implicitWidth: row.width
     implicitHeight: row.height
-    Rectangle {
+    Item {
         id: highlight
         objectName: "workspaceHighlight"
         visible: false
         height: root.height
-        color: root.activeButton ? root.activeButton.activeFill : "transparent"
+        Rectangle {
+            objectName: "workspaceHighlightPaint"
+            anchors.centerIn: parent
+            width: Style.barWorkspaceHighlightWidth
+            height: Style.barHighlightSize
+            color: root.activeButton ? root.activeButton.activeFill : "transparent"
+        }
     }
     NumberAnimation {
         id: move

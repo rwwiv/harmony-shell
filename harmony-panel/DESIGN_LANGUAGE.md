@@ -2,6 +2,10 @@
 
 ## Authority and scope
 
+The generic Capture strip is retired. Examples below that name that strip are
+historical design rationale, not a shipped surface or a reason to restore it.
+Native screenshot selection and preview are separate and remain supported.
+
 This is the canonical guide for Harmony panel work. Agents read it first, and
 the other guides in this tree defer to it. It states the rules the owner decided
 through October 9, 2026, for the popups, the bar's additions, the OSD family and
@@ -11,7 +15,7 @@ history; [shared controls](../components/STYLE.md) documents reusable APIs;
 Those three describe the code as it is and change in the same commit as the code
 they describe, so where one still describes behaviour a rule replaces, the rule's
 status tag says so. [AGENTS.md](AGENTS.md) points agents here and keeps only
-their workflow: offline fixtures, the focused gates and no real actions.
+their workflow: static checks, user-run verification and no real actions by agents.
 [DESIGN.md](../DESIGN.md) keeps the launcher's rules; its panel passages are
 history this guide supersedes. Superseded measurements, screenshots, study
 sheets and the review's mock page are not specifications.
@@ -85,11 +89,15 @@ on the bar's glyphs are `native`.
   say nothing. OSD-family members have none either (O8).
 - *Geometry* `native`: use the system font. Identity is single-line, regular
   18px text through `CompactPopupTitle`, never an oversized or bold title with a
-  redundant subtitle. Header artwork fits a 26px envelope in its own coordinate
-  system; bar artwork is never resized to match. Align header ink with the
+  redundant subtitle. Header artwork uses the bar's native artwork at a shared
+  integer 2× scale, never a per-icon fit. A shared 52px artwork column and 12px
+  gap align titles across panels; standard popovers retain 16px outer padding.
+  Center the fixed optical union vertically; bar artwork is unchanged. Align header ink with the
   body's leading edge using a fixed union across service states, so quieter or
   narrower states never move the title or artwork, and measure the
-  icon-to-title gap from ink, not canvas. Headers add no horizontal inset inside
+  minimum 12px icon-to-title gap from ink, not canvas. Center text optically using a fixed
+  capital-height reference, and center trailing targets regardless of height.
+  Headers add no horizontal inset inside
   the content column. Purpose-specific confirmation questions can wrap; they are
   not identity headers and keep their activation safeguards.
 
@@ -106,8 +114,8 @@ on the bar's glyphs are `native`.
   Back or previous and next.
 - *Example:* Calendar's [‹][›] October 2026 with nothing trailing; Network's
   [Back] Choose network … [⋮]; Bluetooth's [Back] Pair device … [⋮].
-- *Counterexample:* a tray submenu's "Back · <label>" stays a row at the top of
-  the app's menu, because tray menus have no header.
+- *Counterexample:* tray submenus expand beneath their parent row; they have no
+  header or separate Back row.
 
 **At group scope** `native`
 
@@ -184,9 +192,7 @@ on the bar's glyphs are `native`.
   alignment and accessible name; PopupTooltip draws its tooltip. The caller owns
   the tier, the glyph, the name and the target surface.
 - *Example:* Controls' entry row opens the notification list through the bell
-  and Session through the power glyph, named "Session". Reminder's entry stays
-  Quiet text, "Set reminder", because the bell is the notification list's, a
-  clock is the bar clock's and a timer reads as a stopwatch. No glyph means
+  and Session through the power glyph, named "Session". No glyph means
   "tray", so nothing in a popup opens the tray; on the bar the tray module draws
   layers (`appearance.trayGlyph: "circle"` draws the plain circle), named "Tray".
 - *Counterexample:* Controls' Capture and Record also open another Harmony
@@ -199,7 +205,7 @@ on the bar's glyphs are `native`.
 
 - *Rule:* when two places depict the same thing (a battery, Wi-Fi's signal, the
   microphone, a mute, Session's power, a state Harmony does not know), they draw
-  the same glyph from the same set, scaled to the place, with rule 3b's outline
+  the same glyph from the same set, scaled to the place, with rule 3b's treatment
   where it shows a level: never a variant drawn for one case, and never another
   set's drawing of it. A new glyph needs a stated reason: a meaning no glyph in
   the set has, or a size where the shared one fails a named native check. A
@@ -224,25 +230,22 @@ on the bar's glyphs are `native`.
   CaptureGlyphs.js. PopupSwitch's "?" is the control's value text and
   stays. Three horizontal dots mean only the waiting mark (M11).
 
-### 3b. A level glyph draws its unreached part as an outline `native`
+### 3b. A level glyph keeps its full silhouette `native`
 
-- *Rule:* when a glyph shows a level by how much of a fixed form it fills
-  (Wi-Fi's bands, a battery's charge), draw the reached part solid and the
-  unreached part as the outline of its own form, in the same ink: never a dimmer
-  fill, a lower opacity or another hue, because only the glyph's own ink is sure
-  to read over every ground (WCAG 2.2, 1.4.11). The outline lies inside the
-  form's contour, so the silhouette never changes with the level. A form at
-  least four of the set's 1.5 strokes across keeps 1.5; a narrower one takes the
-  hairline 0.75. An empty form means zero, so a level the source does not report
-  draws the glyph's unknown form, never an empty one.
-- *Owner:* the glyph's component owns the paths, the outline paths and the
-  weights; the caller passes only the level.
+- *Rule:* Wi-Fi draws reached sectors solid in its own ink and unreached sectors
+  with the same filled paths at 25% of that ink's opacity, never as hollow
+  outlines. Standard and Heavy retain their full silhouette at every strength.
+  The battery keeps its 1.5px case around its charge fill. An empty form means
+  zero, so a level the source does not report draws the glyph's unknown form,
+  subject to the recorded Wi-Fi limit below.
+- *Owner:* the glyph's component owns the paths and empty-sector paint;
+  the caller passes only the level.
 - *Example:* the bar's Wi-Fi at fair signal draws the inner wedge and the middle
-  band solid and the outer band as a 0.75 inset outline, all in #e0e0e0. The
-  heavy set also uses 0.75 inset outlines; no unlit Wi-Fi band uses dim ink.
-  BatteryIcon's case is the unreached part's outline. Picker rows use the same
-  paths, with a 0.75 absolute stroke at 0.943 scale. Native-scale verification at 1.33 and 2 remains owner check V43;
-  the centre-arc fallback is not selected without a native failure.
+  band solid and the outer band filled with #e0e0e0 at 25% opacity. Heavy and
+  picker rows use the same treatment, with picker artwork at 0.943 scale.
+  BatteryIcon's case remains its unreached part's outline. Native-scale
+  verification at 1.33 and 2 remains owner check V43; dim Wi-Fi sectors may
+  lose contrast against some wallpapers.
 - *Counterexample:* volume. The speaker adds and drops whole waves and draws no
   unreached wave, because its level reads on the track and the value beside it.
   Tracks are continuous levels, not glyphs.
@@ -301,8 +304,8 @@ on the bar's glyphs are `native`.
     class (O9), never by reopening the surface.
 - *Owner:* the surface or sub-view owns closing and returning; its controller
   says whether the request confirmed, failed or partly succeeded.
-- *Example:* Reminder closes once its reminder is confirmed; a confirmed Wi-Fi
-  join returns the picker to the overview with focus on Choose network.
+- *Example:* a confirmed Wi-Fi join returns the picker to the overview with focus
+  on Choose network.
 - *Counterexample:* surfaces with ongoing controls (Audio, Bluetooth) stay open
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
@@ -325,12 +328,11 @@ on the bar's glyphs are `native`.
     next attempt, with the bar's mark where the module has one.
 - *Owner:* the host closes; the command reports started or failed; the caller
   owns the words.
-- *Example:* Audio's Mixer, Controls' bell, Session and Set reminder, the tray
+- *Example:* Audio's Mixer, Controls' bell and Session, the tray
   popover's activation, and Calendar's Open Google Calendar and Open Online
   Accounts.
 - *Counterexample:* Go to today navigates inside the surface, and Bluetooth's
-  Connect is an ongoing control; neither closes. Reminder's Show reminders posts
-  a notification, so it is news, not a handoff, and Reminder stays open.
+  Connect is an ongoing control; neither closes.
 
 ### 5. Selectors and disclosures never share a presentation `native`
 
@@ -1025,8 +1027,7 @@ invent guarantees the API does not give.
   carries the unseen dot, as 和 does, and calls the same action as
   `notifications history`. Session has no bar button and no state, so it takes
   the entry row and calls the same action as `harmony-menu session` and IPC
-  `session toggle`. Set reminder does the same for Reminder, with
-  `harmony-menu reminder-set` and IPC `reminder open`. The tray's attention is
+  `session toggle`. The tray's attention is
   state worth a glance, so its way in is the tray module on the bar, with
   `tray toggle` as its keyboard twin. Calendar and
   Network keep their bar entries and gain keyboard twins, `calendar toggle` and
@@ -1038,8 +1039,6 @@ invent guarantees the API does not give.
   deferred), Lock and Sleep run through Session's controller, and Log out,
   Restart and Shut down open Session straight into their confirmation through a
   route such as `session confirm <id>`, where Escape dismisses Session.
-  Reminder's bindings stay and are not muscle memory; Reminder is TBD for
-  removal.
 
 ### 16. Overflowing scroll edges fade, except in a select `native`
 
@@ -1062,7 +1061,7 @@ invent guarantees the API does not give.
   fallback, over ListEdgeFade's mask; a region's file owns its Flickable.
   PopupChoiceList owns a select's cap and peek, so Audio's device list,
   Battery's profile list and PopupSelector inherit both. Content-sized
-  selects have no cap or peek: Reminder's durations show exactly their rows,
+  selects have no cap or peek: they show exactly their rows,
   with no edge fade; if FloatingDropdown clamps them to their host,
   they scroll with PopupScrollIndicator
   and reveal keyboard rows with `ListView.Contain`, without an inset.
@@ -1178,7 +1177,7 @@ invent guarantees the API does not give.
 - *Example:* harmony-osd and qs-dmenu fade in Hyprland with no QML opacity;
   harmony-panel-popover is `no_anim` because QML travels it from the bar.
 - *Counterexample:* harmony-capture is stationary yet `no_anim`, because a
-  compositor fade-out would end up in the capture. Session and Reminder have
+  compositor fade-out would end up in the capture. Session has
   no QML surface entrance; V2 still checks the compositor's dim fade.
 
 ### M5. Motion names its origin `native`
@@ -1197,8 +1196,8 @@ invent guarantees the API does not give.
   card so it never covers undrawn space.
 - *Owner:* one ContentEntrance that takes a direction owns the paint; the
   caller owns the revision key and its kind: deeper, back or replace.
-- *Example:* the tray submenu enters from the right and Back from the left;
-  Network's picker and Bluetooth's Pair device adopt that travel.
+- *Example:* Network's picker and Bluetooth's Pair device enter from the right
+  and Back from the left. Tray submenus instead expand inline.
 - *Counterexample:* Session's confirmation and Calendar's month grid and agenda
   fade in place on `m.content`, because they replace a view at the same level.
   Month navigation fades grid and agenda together by default; the comparison
@@ -1340,6 +1339,14 @@ invent guarantees the API does not give.
 
 ### M13. Leaving is never slower than arriving, and holds never delay it `native`
 
+Owner exception, November 29, 2026: confirmed notification-history clears slide
+right at full opacity for 320ms InOutCubic per visible entry, staggered bottom-to-top
+by 55ms from the clear action. Collapsed groups count as one entry; expanded
+groups clear card-by-card. Offscreen entries add no delay. The empty state fades
+in over 320ms InOutCubic only after removal completes. Reduced motion skips the
+slides and stagger. Clear acknowledgement can hold outgoing content offscreen,
+but does not restore it between the animation and removal.
+
 - *Rule:* when a surface or item leaves, its input, focus and ownership go on
   that frame. Its exit is no longer than its entrance and starts on that frame:
   the compositor's leave, the mirrored `m.enter` fade, a notification's
@@ -1398,6 +1405,10 @@ invent guarantees the API does not give.
   `appearance.trayBacking` "well", one `osdSolid` well with a station per cell;
   the frame keeps no shadow, glow or halo, and the tiles' contact shadows are
   the only shadow inside it.
+- The keyboard shortcut reference also borrows the OSD material without being
+  a member: it is a summoned, filterable reference surface with whole sections
+  in balanced columns, sticky section headings, and no overall title. It takes
+  the decision input contract and dismisses without executing a listed action.
 
 ### O2. The class follows who started it and what comes next `native`
 
@@ -1416,7 +1427,7 @@ invent guarantees the API does not give.
    unconfirmed readback and passive player changes stay quiet. The live wrapper
    routes media keys through this confirmed feedback path; native-off calls keep
    SwayOSD's feedback.
-- *Counterexample:* reminder delivery answers a command you gave minutes
+- *Counterexample:* a delayed notification answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.
 
 ### O3. Input follows the class `native`
@@ -1437,7 +1448,7 @@ invent guarantees the API does not give.
 
 ### O4. Place by class `native`
 
-- *Rule:* an event takes the OSD anchor (centred, its centre at 0.8 of the
+- *Rule:* an event takes the OSD anchor (centred, its centre at 0.9 of the
   screen height). A decision takes the stage, a stack of slots above the anchor
   at related spacing, slot 1 ending 8·s above the OSD's largest shape. A process
   takes the band under the bar. News takes the news corner under the bar's
@@ -1450,7 +1461,7 @@ invent guarantees the API does not give.
    card. Focus changes alone do not move it (owner, October 19, 2026).
 - *Owner:* OsdPlacement.js owns the bands and the slot arithmetic; the caller
   names its class.
-- *Example:* the OSD sits at 80%; Voxtype sits under the bar.
+- *Example:* the OSD sits at 90%; Voxtype sits under the bar.
 - *Counterexample:* a live screen recording gets no process member, because
   anything on screen would be recorded, and the bar's dot already says it is
   live.
@@ -1564,7 +1575,7 @@ invent guarantees the API does not give.
 - *Rule:* when you summon a view that lists what members showed or show, it is a
   summoned surface: it takes the decision input contract, sits in its members'
   place and extends from there, lives until you close it, run a default action,
-  press outside or open Session, Reminder or Capture. Panel
+  press outside or open Session or Capture. Panel
   popups cover the list without closing it or resetting its scroll/focus state.
   It draws each item with the
   members' own component and material, adds no overall title or header, and groups
@@ -1800,8 +1811,7 @@ secondary, failure is the error ink).
   submission, Back, close, lease or controller loss, and a change of target, and
   is never logged. Each field accepts only what its backend accepts. A backend
   withdrawal makes the prompt leave on its frame. *Example:* a first Wi-Fi join.
-  *Counterexample:* Tailscale sign-in belongs to the Tailscale app, and
-  Reminder's minutes field is a draft with no target.
+  *Counterexample:* Tailscale sign-in belongs to the Tailscale app.
 - **Details rows and selectable values** `native`: when a surface shows
   a subject's readings as label and value pairs, each is one PropertyRow: the
   label in Quiet secondary, the value in Content size, right-aligned on the
@@ -1858,14 +1868,14 @@ secondary, failure is the error ink).
     tooltip reads "You have 5 notifications". *Counterexample:* a notification
     card's app art is not a cell: it annotates content the app sent.
 - **Tray menus have no header**: an app's menu opened
-  from its cell has no Harmony header; its first row is the app's first item,
-  or "Back · <label>" in a submenu. The cell's tile holds its hover face (the
+  from its cell has no Harmony header; its first row is the app's first item.
+  Submenus expand beneath their parent rather than replacing the menu.
+  The cell's tile holds its hover face (the
   well's station its hover edge) while the menu is open, every tray tooltip
   stays hidden, and the menu's accessible name is the cell's text. Harmony
-  owns the frame, the anchor, the 24 mark lane and the 32
-  trailing lane, one submenu level at a time, the 360 cap, "No menu items" and
-  the error line; the app owns every label. Today the menu is titled with the
-  app's status sentence ("Disconnected" for Tailscale).
+  owns the separate opaque frame, content-sized width, almost unpadded list edges,
+  conditional mark/disclosure lanes, one expanded branch per level, the 360px
+  height cap, "No menu items" and the error line; the app owns every label.
 - **Focus groups** `native`: when peers of one kind form a set (a real
   grid, app-owned entries, one decision's peer commands, a confirmation's pair),
   the set is one Tab stop with roving focus. Arrows follow the visual layout; in
@@ -1970,15 +1980,17 @@ filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
 **Controls** `native`. Headerless.
-Two mode tiles, Do not disturb and Keep awake, each two lines sized to content
-([icon and label], then On, Off or Unknown), optimistic, each its own Tab stop;
+Two mode tiles, Do not disturb and Keep awake, each a single icon/label row
+with a 12px gap and a 44px minimum target. On/Off uses state paint and accessible
+checked state, not a repeated text line; Unknown alone adds a status line.
+The tiles are optimistic, each its own Tab stop;
 Keep awake shows your requested value; logind lock acquisition is confirmed
 separately, and failure is reported without rolling intent back. Failures and
 degraded conditions take one full-width line under the grid, prefixed with the
 mode's name ("Do not disturb: notification sounds not muted"). Then a group
 below, Capture | Record as equal Direct commands with the Capture strip's
-glyphs; while recording, "Recording" with Stop in the same slot. A divider, then
-the entry row: [Set reminder] at the leading end, [bell][Session] at the
+glyphs before their labels, also with a 12px gap; while recording, "Recording" with Stop in the same slot. A divider, then
+the entry row: [bell][Session] at the
 trailing end, Session's ink on the content edge; under mako the bell is omitted.
 Each entry closes Controls and opens its surface. No tray entry, divider or
 grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
@@ -1999,17 +2011,6 @@ menu-only app opens its menu.
 but no tooltip until focus moves. A second call closes it on any screen. With no app the
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
-
-**Reminder** `native`. TBD for removal; its one visible
-way in is Set reminder in Controls. Header "Reminder" with ⋮ holding "Clear all
-reminders", whose confirmation replaces the form ("Clear all pending
-reminders?", Cancel focused, Clear all filled). "Remind me in" is a filled
-selector with a 5-minute default; Custom reveals "Minutes from now", whose
-validation may push content down; "Message (optional)" is a text field. Set
-reminder is Priority at the leading edge and Show reminders Quiet at the
-trailing end. Only the commit is pending; success closes the surface, and an
-unconfirmed result keeps the draft with "Reminder not confirmed. Use Show
-reminders to check before retrying."
 
 **Session** `native`. Headerless, opaque, centred at rest, 20px
 margins. One column of ordinary Direct commands at full width: Lock, Sleep, a
@@ -2097,14 +2098,15 @@ replacements do update and restart the hold through each action's `textChanged`.
 No replacement observer, polling reconstruction or caption workaround is built.
 [native-v0.3.2: /usr/lib/qt6/qml/Quickshell/Services/Notifications/quickshell-service-notifications.qmltypes:194-214,242-250;
 src/services/notifications/server.cpp:177-205, notification.cpp:58-63,197;
-private-bus test_notifications_native.py; compositor and activation behavior not verified]
+historical private-bus test_notifications_native.py (suite removed, rewrite deferred);
+compositor and activation behavior not verified]
 
 ## Deferrals
 
 Each stays out until its trigger reopens it.
 
-- **Field with feedback as a component:** one consumer (Reminder). Reopened by
-  a second draft-field consumer, such as settings.
+- **Field with feedback as a component:** deferred until draft-field consumers
+  need a shared implementation, such as settings.
 - **Per-app notification rules:** apps that send important messages at normal
   urgency with the default timeout still expire after 5s and go to the list.
   Reopened when one of them matters, as mako criteria do today.
@@ -2151,8 +2153,6 @@ Each stays out until its trigger reopens it.
   control, built on WirelessController's power request.
 - **Where recording failures show:** no home for now. Reopened by an owner
   decision.
-- **Reminder's removal:** TBD. Removing it deletes the surface, its routing and
-  its Controls entry together. Reopened by the owner's decision to remove it.
 - **Squircle corners for the OSD family:** declined; only the tray popover takes
   them, and every member keeps its circular arcs. Reopened by an owner
   decision.
@@ -2184,7 +2184,6 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 | 4, 11 | The bar's mute blend, the OSD's fresh-show morph | M2's standing-indicator clause; neither surface changes |
 | 5 | The mute keys' repeat | the owner bound both with `L`, so a held key toggles once |
 | 6 | Rule 15's placement | one visible way in, placed in order |
-| 7 | Reminder | Set reminder in Controls' entry row; Reminder TBD for removal |
 | 8 | Session's consequence line | none |
 | 9 | The notification list | Clear all includes live notifications; click and Enter dismiss a read-only entry |
 | 10 | The launcher module's setting | `panel.launcherButton`, default false |
@@ -2231,11 +2230,12 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 ## Review and verification
 
 Use the decided compositions, not historical screenshots, as examples. Read the
-relevant domain safeguards before changing presentation. Offline fixtures
-establish geometry and modelled interaction, not live compositor focus, scale or
-hardware behaviour; native behaviour remains the owner's verification. Follow
-the focused gates in `README.md` when implementing presentation changes;
-documentation edits do not require runtime action.
+relevant domain safeguards before changing presentation. There is no automated
+suite; its rewrite is deferred. Follow the static and manual checks in the
+[root README](../README.md). Historical fixtures established geometry and modelled
+interaction, not live compositor focus, scale or hardware behaviour; native
+behaviour remains the owner's verification. Documentation edits do not require
+runtime action.
 
 Do not test through real session, connectivity, power, recording, audio,
 brightness or idle actions. Preserve the independent motion, OSD and bar
@@ -2258,6 +2258,6 @@ The owner checks these on hardware, because no fixture can:
 - the neutral focus ring's look;
 - `t.pendingDelay` and Audio's readback deadline against real services;
 - the attention red and the error ink told apart in real rendering;
-- the level-glyph outlines at scale 1.33, and the red dots over light wallpaper.
+- the level-glyph silhouettes and dim Wi-Fi sectors at scale 1.33, and the red dots over light wallpaper.
 - the tray's art at 16 at scales 1.33 and 2, the tile's band and contact shadow,
   and the well's hairlines.

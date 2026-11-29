@@ -4,6 +4,8 @@ import QtQuick
 import Quickshell
 import "assets/icons" as Icons
 import "components"
+import "components/scheme"
+import "components/PopupPalette.js" as PopupPalette
 
 Scope {
     id: root
@@ -38,7 +40,8 @@ Scope {
     Binding {
         target: PopupStyle
         property: "palette"
-        value: root.settings.snapshot.appearance.popup
+        // Dynamic accent from the wallpaper, then the light palette on a light desktop.
+        value: PopupPalette.resolve(root.settings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tones)
     }
     PersistentProperties {
         id: notificationMemory
@@ -47,6 +50,15 @@ Scope {
         property string liveJson: "{}"
         property bool initialized: false
         property bool journalWritable: true
+        property bool retainActions: false
+    }
+    Binding {
+        target: notificationMemory
+        property: "retainActions"
+        // Async settings loading must not briefly close retained objects on reload.
+        when: root.settings.loaded !== false
+        value: root.settings.snapshot.notifications?.retainActions === true
+        restoreMode: Binding.RestoreNone
     }
     NotificationDndState {
         id: dnd
@@ -57,6 +69,7 @@ Scope {
         dndState: dnd
         memory: notificationMemory
         sessionOnly: true
+        retainActions: notificationMemory.retainActions
     }
     NotificationShellContext {
         id: context

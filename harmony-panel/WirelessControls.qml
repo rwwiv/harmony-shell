@@ -15,6 +15,8 @@ Column {
     property bool savedExpanded: true
     property real maximumInventoryHeight: Style.popupListMaximumHeight
     property Component footerComponent: null
+    // Row menus open inside the popup's own surface so every command stays clickable.
+    property Item popupHost: Controls.Overlay.overlay
     readonly property bool flatBluetooth: flatPresentation
     property var leaseController: null
     property real cornerRadius: Style.radius
@@ -24,6 +26,10 @@ Column {
     property string adapterPath: ""
     property string selectedPath: ""
     property Item selectedAnchor: null
+    // How the confirmation was asked for: only a keyboard request shows the focus ring.
+    property int confirmationFocusReason: Qt.OtherFocusReason
+    // An open row menu joins the popup's input region; outside it, clicks never land.
+    readonly property Item rowMenuSurface: selectedAnchor instanceof PopupOverflow && (selectedAnchor as PopupOverflow).opened ? (selectedAnchor as PopupOverflow).dropdownSurface : null
     property var confirmation: null
     property Item confirmationAnchor: null
     property bool showAvailable: false
@@ -115,7 +121,8 @@ Column {
     }
     onSearchObservedChanged: if (!searchObserved && controller && !controller.scanPending)
         ownSearch = false
-    readonly property real pillWidth: Math.ceil(pillMetrics.advanceWidth) + 2 * Style.popupDetailInset
+    // Row pills share the Network Disconnect pill's compact side padding.
+    readonly property real pillWidth: Math.ceil(pillMetrics.advanceWidth) + 2 * Style.spaceAttached
     PopupPending {
         id: operationPending
         objectName: "wirelessOperationPending"
@@ -322,6 +329,55 @@ Column {
         id: nearbyMetrics
         font.pixelSize: Style.contentSize
     }
+    readonly property var deviceTypes: ({
+            "audio-headset": "Headset",
+            "audio-headphones": "Headphones",
+            "audio-card": "Audio device",
+            "input-keyboard": "Keyboard",
+            "input-mouse": "Mouse",
+            "input-gaming": "Game controller",
+            "input-tablet": "Tablet",
+            phone: "Phone",
+            computer: "Computer",
+            "video-display": "Display",
+            "camera-photo": "Camera",
+            "camera-video": "Camera",
+            printer: "Printer",
+            "multimedia-player": "Media player"
+        })
+    // Material Design glyphs from the panel's Nerd Font, one per BlueZ icon class.
+    readonly property var deviceGlyphs: ({
+            "audio-headset": 0xF02CE,
+            "audio-headphones": 0xF02CB,
+            "audio-card": 0xF04C3,
+            "input-keyboard": 0xF030C,
+            "input-mouse": 0xF037D,
+            "input-gaming": 0xF0297,
+            "input-tablet": 0xF04F6,
+            phone: 0xF011C,
+            computer: 0xF0322,
+            "video-display": 0xF0379,
+            "camera-photo": 0xF0100,
+            "camera-video": 0xF0567,
+            printer: 0xF042A,
+            "multimedia-player": 0xF04C3
+        })
+    function deviceType(entry) {
+        return deviceTypes[entry.icon] || "";
+    }
+    function deviceGlyph(entry) {
+        return String.fromCodePoint(deviceGlyphs[entry.icon] || 0xF00AF);
+    }
+    TextMetrics {
+        id: batteryColumnMetrics
+        font.pixelSize: Style.quietSize
+        font.features: {
+            "tnum": 1
+        }
+        text: "100%"
+    }
+    // Battery readings share one column on every overview row.
+    readonly property real batteryColumnWidth: Math.ceil(batteryColumnMetrics.advanceWidth) + Style.spaceAttached + 19.5
     function nearbyStatus(entry) {
         const types = {
             "audio-headset": "Headset",
@@ -738,7 +794,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: "Pair device"
             font.pixelSize: Style.headingSize
-            color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
+            color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
         }
     }
     PopupListSurface {
@@ -777,7 +833,7 @@ Column {
         width: parent.width - 2 * x
         visible: !!root.controller && root.controller.ready && !root.adapter
         text: !root.controller || !root.controller.ready ? "Unavailable" : root.adapters.length ? "Select interface" : root.flatBluetooth ? "No Bluetooth adapter" : "No wireless adapter"
-        color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
+        color: root.flatBluetooth ? PopupStyle.secondary : PopupStyle.secondary
         font.pixelSize: Style.secondarySize
     }
     Item {
@@ -791,7 +847,7 @@ Column {
             x: 0
             width: parent.width - x - pairCommand.width - Style.compactSpacing
             anchors.verticalCenter: parent.verticalCenter
-            text: "Devices" + (root.observedPower === true && root.entries.some(item => item.saved || item.connected) ? " · " + root.entries.filter(item => item.connected).length + " connected" : "")
+            text: root.observedPower === true && root.entries.some(item => item.connected) ? "Connected" : "Devices"
             font.pixelSize: Style.groupHeadingSize
             font.weight: Style.groupHeadingWeight
             color: PopupStyle.foreground
@@ -806,6 +862,9 @@ Column {
             animationsEnabled: root.animationsEnabled
             text: "Pair device"
             tier: "quiet"
+            // Inner padding keeps the hover paint inside the content edge.
+            leftPadding: Style.popupQuietFeedbackOutset
+            rightPadding: Style.popupQuietFeedbackOutset
             onClicked: {
                 const reason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
                 root.discoveryFocusReason = reason;
@@ -816,13 +875,6 @@ Column {
                 root.showAvailable = true;
             }
         }
-    }
-    Rectangle {
-        objectName: "bluetoothInventoryDivider"
-        width: parent.width
-        height: 1
-        color: PopupStyle.popupEdge
-        visible: root.flatBluetooth && root.overview && !root.confirmedOff && root.entries.some(item => item.saved || item.connected)
     }
     Item {
         width: parent.width
@@ -835,7 +887,7 @@ Column {
             width: root.nearbyView ? implicitWidth : parent.width - 2 * x - (refreshCommand.visible ? refreshCommand.width + Style.compactSpacing : 0)
             anchors.verticalCenter: parent.verticalCenter
             text: root.flatBluetooth ? "Nearby devices" : !root.controller || !root.controller.ready ? "Unavailable" : root.adapter && root.adapter.scanning ? "Searching for devices…" : "Available"
-            color: root.flatBluetooth ? PopupStyle.foreground : Style.secondary
+            color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.secondary
             font.pixelSize: root.flatBluetooth ? Style.groupHeadingSize : Style.secondarySize
             font.weight: root.flatBluetooth ? Style.groupHeadingWeight : Font.Normal
         }
@@ -1012,7 +1064,7 @@ Column {
             flat: true
             disclosure: true
             expanded: root.savedExpanded
-            label.color: root.flatBluetooth ? PopupStyle.foreground : Style.secondary
+            label.color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.secondary
             cornerScale: root.detailCornerScale
             animationsEnabled: root.animationsEnabled
             implicitHeight: Math.max(32, contentItem.implicitHeight + topPadding + bottomPadding)
@@ -1022,7 +1074,9 @@ Column {
             onClicked: root.savedExpanded = !root.savedExpanded
         }
         ExpandingSection {
-            width: parent.width
+            // The section clips; widen it by the row-highlight outset so row cards keep their edges.
+            x: root.flatBluetooth ? -Style.popupQuietPaintInsetX : 0
+            width: parent.width - 2 * x
             animationsEnabled: root.animationsEnabled
             expanded: !entryRow.savedRow || root.savedExpanded || root.selectedPath === entryRow.entryData.path || root.operationTarget === entryRow.entryData.path
             focusTarget: savedDisclosure.visible ? savedDisclosure : root
@@ -1036,7 +1090,8 @@ Column {
                 onActiveFocusChanged: if (activeFocus && root.nearbyView)
                     root.nearbyIndex = entryRow.index
                 animationsEnabled: root.animationsEnabled
-                width: parent.width
+                x: root.flatBluetooth ? Style.popupQuietPaintInsetX : 0
+                width: parent.width - 2 * x
                 controls: root
                 entry: entryRow.entryData
             }
@@ -1097,7 +1152,7 @@ Column {
         width: parent.width - 2 * x
         visible: !!text && !(root.nearbyView && root.operationAction === "scan") && !root.displayedEntries.some(item => item.path === root.operationTarget)
         text: root.actionError
-        color: root.flatBluetooth ? PopupStyle.error : Style.foreground
+        color: root.flatBluetooth ? PopupStyle.error : PopupStyle.foreground
         font.pixelSize: Style.secondarySize
         wrapMode: Text.Wrap
     }

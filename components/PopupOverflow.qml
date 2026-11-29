@@ -8,6 +8,7 @@ PopupIconButton {
 
     property var actions: []
     property string variant: "header"
+    circularPaintInset: variant === "header" ? 5 : 0
     property bool keyboardOpen: false
     property Item popupHost: Controls.Overlay.overlay
     readonly property Item dropdownSurface: dropdown.surface
@@ -85,6 +86,7 @@ PopupIconButton {
                     text: field("text", "")
                     horizontalAlignment: Text.AlignLeft
                     flat: true
+                    paintRadius: 0
                     ringInset: true
                     pending: field("pending", false) || field("refusesPresses", false)
                     pendingText: field("pendingText", "")

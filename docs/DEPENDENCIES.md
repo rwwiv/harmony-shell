@@ -1,0 +1,76 @@
+# Dependencies
+
+Setup never installs OS packages. Install dependencies through your distro,
+then run `./setup.sh --check`. The package names below are Arch names, not a
+claim that Harmony currently supports every distribution.
+
+## Shell and installation
+
+- Quickshell 0.3.2, including its Hyprland, Wayland, PipeWire, MPRIS, tray,
+  notifications, Bluetooth, and Polkit modules. Qt Quick Controls, Layouts,
+  Effects, Shapes, and QtQml modules must be available to its Qt installation.
+- Hyprland with Lua configuration/event APIs. The observed live version is
+  0.57.2; the Lua outside-press integration contains a 0.56.2 geometry baseline.
+  Do not assume legacy `hyprland.conf` syntax is interchangeable with Lua.
+- Python 3.11+, Bash, coreutils, findutils, systemd, a session D-Bus, GLib/GIO,
+  iproute2, libnotify, and the freedesktop XDG utilities.
+- PyGObject (`python-gobject`) for resident D-Bus helpers; Pillow
+  (`python-pillow`) for screenshots; PySide6 (`pyside6`) for icon resolution,
+  live icon refresh, and clipboard image thumbnails.
+- PipeWire and WirePlumber (`pipewire`, `wireplumber`, `pipewire-pulse` for
+  `pactl`), plus `brightnessctl` for backlights/keyboard LEDs where supported.
+- NetworkManager (`networkmanager`, including `nmtui`) and BlueZ (`bluez`,
+  `bluez-utils`). The shipped user-service drop-in selects NetworkManager.
+  Other backends remain source-level compatibility paths, not installer defaults.
+
+Install `qt6-declarative` and `lua` for the development syntax checker's Qt 6
+`qmlformat` and `luac`. When Qt 5 is also installed, `/usr/bin/qmlformat` may be
+the wrong version; `make check` prefers the Qt 6 tool. Set `QMLFORMAT` explicitly
+when your distro installs it elsewhere.
+Use the distro's Python: the helper scripts rely on distro-provided GI typelibs,
+not a pip-only virtual environment.
+
+## Feature dependencies
+
+- **Keyboard shortcut names:** `xkbcli` (`libxkbcommon` on Arch) and
+  `xkeyboard-config` resolve physical keycodes using the main keyboard's reported
+  rules, model, layouts, variants, options, and active group. Missing tools,
+  custom keymap files, or unsupported symbols retain `code:<n>` labels instead
+  of hiding shortcuts. No Python, Walker, or Elephant is needed for the sheet.
+- **Application launching:** `uwsm-app` (UWSM), `systemd-cat`, `gtk-launch`
+  (`gtk3`), `gio` (`glib2`), `xdg-terminal-exec`, and your terminal. The
+  launcher uses the desktop-entry launch APIs. Settings handoffs additionally
+  need `wiremix`, `bluetui`, or `nmtui`, and use direct terminal commands rather
+  than packaged launch wrappers; see [action boundaries](ACTION_HELPERS.md).
+- **Screenshots:** Pillow, `hyprctl`, `wl-copy` (`wl-clipboard`), and
+  `notify-send` (`libnotify`). `satty` provides optional annotation. The generic
+  Capture strip and its OCR/recording pipeline are not included.
+- **Recording indicator:** procps (`pgrep` and `pkill`) observes an external
+  recorder and sends an explicit current-user SIGINT stop request. Harmony
+  does not launch an encoder or require a recording backend.
+- **Media controls:** `playerctl`; EasyEffects presets require `easyeffects`.
+- **Power and lock:** `power-profiles-daemon`, `hyprlock`, and your configured
+  idle/session manager. Install a working lock configuration before invoking
+  Lock. Setup does not configure PAM, fingerprint readers, suspend, or polkit
+  policies.
+- **Dictation:** Voxtype with its Quickshell custom-QML OSD host. The theme
+  consumes `daemonState` and the host's audio bridge. No Harmony-patched engine
+  is installed or assumed; see the theme's own README.
+- **Calendar:** Evolution Data Server and its GI typelibs (`ECal` 2.0,
+  `EDataServer` 1.2, `ICalGLib`), GNOME Online Accounts for account integration.
+  Accounts/tokens are never bundled. Calendar support may make provider requests
+  when enabled by the user.
+- **File search:** LocalSearch/Tracker's `Tsparql` 3.0 GI typelib and an indexed
+  file service. Calculator search uses `numbat`.
+- **Clipboard history:** `cliphist`, `wl-clipboard`, and an existing clipboard
+  watcher feeding cliphist. Setup does not register a watcher or capture history.
+- **Weather/location:** GeoClue and its authorization agent at
+  `/usr/lib/geoclue-2.0/demos/agent`; weather uses the network when requested.
+- **Dynamic wallpaper accents:** `matugen` and `awww`.
+- **VPN/tunnels:** Tailscale; the optional `tunnelctl` helper uses OpenSSH and
+  systemd user services. No SSH hosts, keys, tunnel definitions, or VPN state are
+  copied into a release.
+
+Missing optional integrations are not installed behind your back. A successful
+dependency check establishes command/module availability only, not D-Bus
+permissions, running services, a configured backend, or hardware support.

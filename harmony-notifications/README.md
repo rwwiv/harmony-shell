@@ -3,7 +3,7 @@
 The `notifications.qml` entrypoint owns the complete notification system: reception,
 native actions and images, live cards, history, DND and notification IPC. The
 Harmony shell (currently `harmony-panel.service`) owns the bar, its other popups
-and the regular OSD through `panel.qml`. Both files share `~/.config/quickshell`
+and the regular OSD through `panel.qml`. Both files share `~/.local/share/harmony`
 as their configuration root; neither needs a sibling-config import or service
 symlink. Restarting that shell does not restart these notification
 windows or their timers.
@@ -19,9 +19,9 @@ separate from notification history.
 Address this configuration directly, not the panel:
 
 ```sh
-quickshell ipc --path ~/.config/quickshell/notifications.qml call notifications history
-quickshell ipc --path ~/.config/quickshell/notifications.qml call notifications unreadCount
-quickshell ipc --path ~/.config/quickshell/notifications.qml listen notifications unreadCountChanged
+quickshell ipc --path ~/.local/share/harmony/notifications.qml call notifications history
+quickshell ipc --path ~/.local/share/harmony/notifications.qml call notifications unreadCount
+quickshell ipc --path ~/.local/share/harmony/notifications.qml listen notifications unreadCountChanged
 ```
 
 The existing `dismiss`, `dismissAll`, `invoke`, `restore`, `ready`, `unseen` and
@@ -64,29 +64,21 @@ focus, blur or frame delivery.
 
 The staged unit has only graphical-session lifetime, not panel lifetime. The
 drop-in orders startup without propagating panel restarts to this service.
-Review any existing destination files before installing:
-
-```sh
-install -Dm644 ~/.config/quickshell/harmony-panel/systemd/harmony-notifications.service \
-  ~/.config/systemd/user/harmony-notifications.service
-install -Dm644 ~/.config/quickshell/harmony-panel/systemd/harmony-panel-notifications.conf \
-  ~/.config/systemd/user/harmony-panel.service.d/notifications.conf
-install -Dm644 ~/.config/quickshell/harmony-panel/systemd/harmony-panel.service \
-  ~/.config/systemd/user/harmony-panel.service
-```
+The root `setup.sh` installs the current units from `systemd/`, backing up changed
+files without enabling anything. Review the installed definitions before activation.
 
 Stop the existing notification owner and any competing autostart before starting
 the new one. For an existing native-panel setup, after that review:
 
 ```sh
 systemctl --user stop harmony-panel.service
-mkdir -p ~/.config/harmony-panel
-touch ~/.config/harmony-panel/notification-service
+mkdir -p ~/.config/harmony
+touch ~/.config/harmony/notification-service
 systemctl --user daemon-reload
 systemctl --user enable --now harmony-notifications.service
 systemctl --user start harmony-panel.service
 timeout --foreground --kill-after=1s 2s quickshell ipc \
-  --path ~/.config/quickshell/notifications.qml call notifications ready
+  --path ~/.local/share/harmony/notifications.qml call notifications ready
 ```
 
 Confirm `true`, then verify the native behavior above. If Mako currently owns the
@@ -99,7 +91,7 @@ For rollback to the old native backend:
 ```sh
 systemctl --user stop harmony-panel.service
 systemctl --user disable --now harmony-notifications.service
-rm -- ~/.config/harmony-panel/notification-service
+rm -- ~/.config/harmony/notification-service
 systemctl --user start harmony-panel.service
 ```
 
@@ -109,20 +101,7 @@ not a separate configuration option. Mako is no longer a shell fallback.
 
 ## Verification
 
-From `~/.config/quickshell/harmony-panel`:
-
-```sh
-bash tests/run_tests.sh group lint notifications controls
-bash tests/run_tests.sh group notifications all
-```
-
-New tests use a private bus, metadata fakes, temporary configuration and an
-injectable service-free desktop. No test claims the real notification name or
-launches an actual capture action.
-
-The deployment smoke tests copy the actual `panel.qml` and `notifications.qml`
-entrypoints into one private config root and use the normal relative imports.
-They do not bypass Quickshell's config-root scanner with absolute `file:` imports.
-Notification backend code remains real; only compositor/hardware presentation is
-substituted. Helper sources stay under `harmony-panel`, with explicit paths from
-the entrypoints rather than assuming the working directory is that subfolder.
+Run `make check` from the source root for syntax validation. The previous suite
+has been removed pending a rewrite. Static checks never claim the notification
+name, open a surface, or establish capture suppression. Those behaviors require
+the explicit owner-run cutover checks above.

@@ -18,8 +18,10 @@ ModuleButton {
     Accessible.onPressAction: popupRequested()
     Keys.onSpacePressed: popupRequested()
     Keys.onReturnPressed: popupRequested()
+    border.width: 0
     Rectangle {
         anchors.fill: parent
+        anchors.leftMargin: root.pointerLeftInset
         visible: root.activeFocus
         color: "transparent"
         border.color: root.foregroundColor

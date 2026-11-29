@@ -261,6 +261,13 @@ class GateStopped(Exception):
 
 def acquire_gate(path):
     """The worker alone owns this fd; relay SIGKILL cannot release its lock."""
+    directory = os.path.dirname(path)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    info = os.lstat(directory)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise GateError("bad-input")
+    if info.st_mode & 0o077:
+        os.chmod(directory, 0o700, follow_symlinks=False)
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
     try:
         info = os.fstat(fd)

@@ -69,4 +69,18 @@ QtObject {
         else if (canEnable)
             requested(restoreTarget.address, restoreTarget.id);
     }
+    // Selector-with-None: choosing a node routes through it; None stops routing.
+    function use(address, identity) {
+        if (!writable)
+            return;
+        const row = snapshot.exits.find(row => row.id === identity && row.address === address && row.online);
+        if (!row)
+            return;
+        remember(row);
+        requested(row.address, row.id);
+    }
+    function stop() {
+        if (writable && shownRouting)
+            requested("", "");
+    }
 }

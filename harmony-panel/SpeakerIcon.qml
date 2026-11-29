@@ -6,9 +6,9 @@ Item {
     property real volume: 0
     property bool muted: false
     property color color: "#e0e0e0"
-    // Set false to restore the two-wave artwork and thresholds.
-    property bool thirdWaveEnabled: true
-    readonly property int waves: muted || !Number.isFinite(volume) || volume <= 0 ? 0 : volume <= 0.35 ? 1 : thirdWaveEnabled && volume > 0.7 ? 3 : 2
+    // Two waves: the second arrives past 40%. Three: 35% / 70%.
+    property bool thirdWaveEnabled: false
+    readonly property int waves: muted || !Number.isFinite(volume) || volume <= 0 ? 0 : volume <= (thirdWaveEnabled ? 0.35 : 0.4) ? 1 : thirdWaveEnabled && volume > 0.7 ? 3 : 2
     implicitWidth: 22
     implicitHeight: 22
     Accessible.ignored: true
@@ -34,7 +34,8 @@ Item {
             capStyle: ShapePath.FlatCap
             fillColor: "transparent"
             PathSvg {
-                path: "M 14,9 V 13"
+                // Wave heights 6 / 10 / 14 (previously 4 / 8 / 12).
+                path: "M 14,8 V 14"
             }
         }
         ShapePath {
@@ -43,7 +44,7 @@ Item {
             capStyle: ShapePath.FlatCap
             fillColor: "transparent"
             PathSvg {
-                path: root.thirdWaveEnabled ? "M 17,7 V 15" : "M 17,6 V 16"
+                path: "M 17,6 V 16"
             }
         }
         ShapePath {
@@ -52,7 +53,7 @@ Item {
             capStyle: ShapePath.FlatCap
             fillColor: "transparent"
             PathSvg {
-                path: "M 20,5 V 17"
+                path: "M 20,4 V 18"
             }
         }
         ShapePath {

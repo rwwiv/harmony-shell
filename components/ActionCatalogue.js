@@ -31,20 +31,7 @@ var definitions = freeze([
     route("search.clipboard", "Clipboard history", "Search", "paste copied text images", "workflow", "search.clipboard"),
     route("search.symbols", "Symbols and emoji", "Search", "unicode characters insert", "workflow", "search.symbols"),
     route("search.web", "Search the web", "Search", "google browser internet query", "workflow", "search.web"),
-    command("capture.screenshot", "Take screenshot", "Capture", "screen region window image clipboard", ["capture-screenshot"]),
-    command("capture.text", "Extract text from screen", "Capture", "ocr screenshot copy clipboard", ["capture-text-extraction"]),
-    command("capture.color", "Pick color", "Capture", "eyedropper colour hex clipboard", ["hyprpicker", "-a"]),
-    route("capture.record", "Record screen", "Capture", "video audio microphone", "workflow", "recording", {
-        description: "Choose capture area and audio before starting."
-    }),
-    command("capture.stop", "Stop screen recording", "Capture", "video finish save recording", ["capture-screenrecording", "--stop-recording"], {
-        stateKey: "recording", stateRequired: true, requiredState: true
-    }),
-    route("reminder.create", "Set reminder", "Reminders", "timer alarm minutes message", "workflow", "reminder.create"),
-    route("reminder.list", "Show reminders", "Reminders", "timers alarms calendar upcoming", "panel", "reminders"),
-    command("reminder.clear", "Clear all reminders", "Reminders", "timers alarms remove cancel", ["harmony-reminder", "clear"], {
-        confirmation: "Clear all pending reminders?"
-    }),
+    route("capture.screenshot", "Take screenshot", "Capture", "screen region window image clipboard", "workflow", "capture.screenshot"),
     route("share.clipboard", "Share clipboard", "Share", "localsend text send nearby", "workflow", "share.clipboard", {
         description: "Preview clipboard content before handing it to LocalSend."
     }),
@@ -97,7 +84,7 @@ var definitions = freeze([
     }),
     route("input.haptics", "Touchpad haptics", "Display and input", "dell feedback low mid high", "workflow", "input.haptics", { features: ["touchpadHaptics"] }),
 
-    command("accounts.online", "Open Online Accounts", "Settings", "google calendar credentials signin", ["launch-or-focus", "gnome-online-accounts-gtk"]),
+    command("accounts.online", "Open Online Accounts", "Settings", "google calendar credentials signin", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('gnome-online-accounts-gtk')"]),
     route("settings.appearance", "Appearance settings", "Settings", "font monospace style", "workflow", "settings.appearance"),
     route("settings.browser", "Default browser", "Settings", "firefox chromium zen web links", "workflow", "settings.browser"),
     route("settings.terminal", "Default terminal", "Settings", "ghostty alacritty foot kitty", "workflow", "settings.terminal"),
@@ -110,18 +97,17 @@ var definitions = freeze([
     route("settings.config", "Advanced configuration", "Settings", "hyprland hypridle hyprlock hyprsunset swayosd walker waybar xcompose config edit", "workflow", "settings.config", {
         description: "Choose an active configuration file; reload separately after editing."
     }),
-    command("help.keybindings", "Keyboard shortcuts", "Help", "keybindings hotkeys learn", ["menu-keybindings"]),
-    command("help.hyprland", "Hyprland documentation", "Help", "learn compositor wiki", ["launch-webapp", "https://wiki.hypr.land/"]),
-    command("help.arch", "ArchWiki", "Help", "learn linux documentation", ["launch-webapp", "https://wiki.archlinux.org/title/Main_page"]),
-    command("help.neovim", "Neovim keymap reference", "Help", "learn lazyvim editor documentation", ["launch-webapp", "https://www.lazyvim.org/keymaps"]),
-    command("help.bash", "Bash reference", "Help", "learn shell documentation", ["launch-webapp", "https://devhints.io/bash"]),
-    command("help.about", "System information", "Help", "about fastfetch hardware version", ["launch-about"]),
+    route("help.keybindings", "Keyboard shortcuts", "Help", "keybindings hotkeys learn", "panel", "keybinds"),
+    command("help.hyprland", "Hyprland documentation", "Help", "learn compositor wiki", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://wiki.hypr.land/')"]),
+    command("help.arch", "ArchWiki", "Help", "learn linux documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://wiki.archlinux.org/title/Main_page')"]),
+    command("help.neovim", "Neovim keymap reference", "Help", "learn lazyvim editor documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://www.lazyvim.org/keymaps')"]),
+    command("help.bash", "Bash reference", "Help", "learn shell documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://devhints.io/bash')"]),
 
-    command("session.lock", "Lock", "Session", "secure screen session", ["system-lock"]),
-    command("session.logout", "Log out", "Session", "logout exit session", ["system-logout"], { confirmation: "Log out?" }),
+    command("session.lock", "Lock", "Session", "secure screen session", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('hyprlock')"]),
+    command("session.logout", "Log out", "Session", "logout exit session", ["uwsm", "stop"], { confirmation: "Log out?" }),
     command("session.suspend", "Sleep", "Session", "suspend power", ["systemctl", "suspend"], { features: ["suspend"] }),
-    command("session.restart", "Restart", "Session", "reboot computer power", ["system-reboot"], { confirmation: "Restart?" }),
-    command("session.shutdown", "Shut down", "Session", "shutdown computer power off", ["system-shutdown"], { confirmation: "Shut down?" })
+    command("session.restart", "Restart", "Session", "reboot computer power", ["systemctl", "reboot", "--no-wall"], { confirmation: "Restart?" }),
+    command("session.shutdown", "Shut down", "Session", "shutdown computer power off", ["systemctl", "poweroff", "--no-wall"], { confirmation: "Shut down?" })
 ]);
 
 function all() {

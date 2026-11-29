@@ -13,7 +13,7 @@ Controls.Control {
     property string confirmation: ""
     property bool keyboardInput: false
     property string activeId: ""
-    readonly property real restHeight: restContents.implicitHeight
+    readonly property real restHeight: restContents.implicitHeight + topPadding + bottomPadding
     readonly property string progressiveVerb: activeId === "session.suspend" ? "Going to sleep…" : "Locking…"
     property var confirmationTriggers: []
     property var confirmationAncestors: []
@@ -29,11 +29,14 @@ Controls.Control {
     }
     signal actionAccepted
     signal confirmationAccepted
-    implicitWidth: Style.contentWidth
-    implicitHeight: contents.implicitHeight
+    implicitWidth: Math.max(Style.contentWidth, restContents.implicitWidth)
+    implicitHeight: contents.implicitHeight + topPadding + bottomPadding
     Accessible.name: "Session"
     Accessible.role: Accessible.Dialog
     padding: 0
+    // The frame clips scrolling at the content edge; reserve the ring's outset.
+    topPadding: Style.focusRingOffset + Style.focusRingWidth
+    bottomPadding: topPadding
 
     function reset() {
         keyboardInput = false;
@@ -96,9 +99,8 @@ Controls.Control {
             if (!keys.includes(event.key))
                 return false;
             if (!actionButtons().some(button => button.activeFocus)) {
-                const backwards = event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_End;
-                if (event.key !== Qt.Key_Left && event.key !== Qt.Key_Right)
-                    restFocus.focusMember(backwards ? restFocus.members.length - 1 : 0, Qt.TabFocusReason);
+                const backwards = event.key === Qt.Key_Up || event.key === Qt.Key_Left || event.key === Qt.Key_Backtab || event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_End;
+                restFocus.focusMember(backwards ? restFocus.members.length - 1 : 0, Qt.TabFocusReason);
                 keyboardInput = true;
                 event.accepted = true;
                 return true;
@@ -207,7 +209,7 @@ Controls.Control {
         id: restFocus
         objectName: "sessionFocusGroup"
         members: root.pendingId ? [] : root.actionButtons()
-        axis: "vertical"
+        axis: "horizontal"
         wrap: true
         onlyStop: true
         onNavigationKey: {
@@ -240,9 +242,8 @@ Controls.Control {
             color: PopupStyle.foreground
             wrapMode: Text.Wrap
         }
-        Column {
+        Row {
             id: restContents
-            width: parent.width
             visible: !root.pendingId
             enabled: visible
             spacing: 0
@@ -254,21 +255,25 @@ Controls.Control {
                     required property var modelData
                     required property int index
                     rows: rowRepeater
-                    width: parent.width
-                    implicitHeight: groupRows.y + groupRows.implicitHeight
+                    // A divider with 16px either side separates the groups.
+                    readonly property real lead: index > 0 ? 4 * Style.compactSpacing + 1 : 0
+                    implicitWidth: lead + groupRows.implicitWidth
+                    implicitHeight: groupRows.implicitHeight
+                    width: implicitWidth
+                    height: implicitHeight
                     Rectangle {
                         objectName: group.index > 0 ? "sessionGroupSeparator" : ""
                         visible: group.index > 0
-                        x: 0
-                        y: (groupRows.y - height) / 2
-                        width: parent.width
-                        height: 1
+                        x: (group.lead - width) / 2
+                        y: 0
+                        width: 1
+                        height: parent.height
                         color: PopupStyle.popupEdge
                     }
-                    Column {
+                    Row {
                         id: groupRows
                         readonly property real commandHeight: {
-                            let height = Style.popupCommandHeight;
+                            let height = Style.sessionTileHeight;
                             for (let i = 0; i < rowRepeater.count; i++) {
                                 const row = rowRepeater.itemAt(i);
                                 if (row)
@@ -276,9 +281,8 @@ Controls.Control {
                             }
                             return height;
                         }
-                        y: group.index > 0 ? 4 * Style.compactSpacing + 1 : 0
-                        width: parent.width
-                        spacing: 8
+                        x: group.lead
+                        spacing: Style.sessionTileGap
                         Repeater {
                             id: rowRepeater
                             model: group.modelData.map(id => root.controller.rows.find(row => row.id === id)).filter(Boolean)
@@ -286,11 +290,14 @@ Controls.Control {
                                 id: actionButton
                                 animationsEnabled: root.animationsEnabled
                                 required property var modelData
-                                width: groupRows.width
+                                tile: true
+                                destructive: actionId === "session.shutdown"
                                 height: groupRows.commandHeight
                                 actionId: modelData.id
                                 objectName: modelData.id
-                                text: pending && busyPaint.marked ? root.progressiveVerb : modelData.text
+                                // A pending tile reads only an ellipsis; the verb stays in its description.
+                                text: pending && busyPaint.marked ? "…" : modelData.text
+                                Accessible.name: modelData.text
                                 pending: root.controller.busy && root.activeId === actionId
                                 blocked: !modelData.available || root.controller.busy && busyPaint.marked && !pending
                                 refusesPresses: !modelData.available || root.controller.busy
@@ -315,7 +322,7 @@ Controls.Control {
                 animationsEnabled: root.animationsEnabled
                 objectName: "sessionCancel"
                 width: (parent.width - parent.spacing) / 2
-                height: Math.max(Style.popupCommandHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
+                height: Math.max(Style.popupButtonHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
                 text: "Cancel"
                 refusesPresses: root.confirmationGuarded
                 onClicked: if (!root.confirmationGuarded)
@@ -327,7 +334,7 @@ Controls.Control {
                 animationsEnabled: root.animationsEnabled
                 objectName: "sessionConfirm"
                 width: (parent.width - parent.spacing) / 2
-                height: Math.max(Style.popupCommandHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
+                height: Math.max(Style.popupButtonHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
                 text: root.controller.rows.find(row => row.id === root.pendingId)?.text || "Confirm"
                 enabled: !root.controller.busy
                 refusesPresses: root.confirmationGuarded

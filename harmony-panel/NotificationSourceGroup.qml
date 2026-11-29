@@ -11,9 +11,14 @@ Item {
     property var slots: []
     property real sizeBoost: 1
     property real frameClearance: 0
+    property real swipeRunway: 0
+    property real clearControlOffset: 0
     property Item popupHost: root
     property bool animationsEnabled: true
     property bool entering: false
+    property bool clearArmed: false
+    readonly property real clearReveal: clear.reveal
+    readonly property bool clearGuarded: clear.guarded
     property real headingOpacity: 1
     readonly property var firstCard: slots[0]?.card || null
     readonly property bool hasStack: slots.length > 1
@@ -37,6 +42,7 @@ Item {
     readonly property alias stackControl: stackMouse
     signal toggled
     signal clearRequested
+    signal clearCancelled
     signal focused(Item control)
     signal geometryChanged
     height: contentBottom + stackDepth + footerHeight
@@ -122,38 +128,28 @@ Item {
             }
         }
     }
-    PopupIconButton {
+    NotificationClearButton {
         id: clear
         objectName: "notificationSourceClear"
         z: 1
-        x: !root.expanded && root.firstCard ? root.firstCard.paintedItem.x + root.firstCard.dismissControl.x + (root.firstCard.dismissControl.width - width) / 2 : root.width - width
+        x: (!root.expanded && root.firstCard ? root.firstCard.paintedItem.x + root.firstCard.dismissControl.x + (root.firstCard.dismissControl.width + Style.popupTrailingActionWidth) / 2 - width : root.width - width) + root.clearControlOffset
         y: !root.expanded && root.firstCard ? root.firstCard.frameOffset.y + root.firstCard.dismissControl.y + (root.firstCard.dismissControl.height - height) / 2 : root.contentBottom + Style.spaceRelated * root.sizeBoost
         visible: root.hasStack && !root.animating
         enabled: visible
         opacity: root.headingOpacity
         kind: "dismiss"
-        glyph: "×"
-        font.pixelSize: 16
-        name: qsTr("Clear notifications from %1").arg(root.sourceName)
+        armed: root.clearArmed
+        iconOnly: true
+        restText: "×"
+        restPainted: root.expanded
+        artworkNamePrefix: "notificationSource"
+        name: (root.clearArmed ? qsTr("Close notifications from %1?") : qsTr("Clear notifications from %1")).arg(root.sourceName)
         tooltipHost: root.popupHost
         animationsEnabled: root.animationsEnabled
-        onClicked: root.clearRequested()
-        onActiveFocusChanged: if (activeFocus)
-            root.focused(clear)
-        background: Rectangle {
-            x: (clear.width - width) / 2
-            y: (clear.height - height) / 2
-            width: Style.popupDetailPaintHeight
-            height: width
-            radius: width / 2
-            color: root.expanded ? clear.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed) : "transparent"
-            border.width: root.expanded ? Style.osdBorderWidth : 0
-            border.color: PopupStyle.osdEdge
-            PopupFocusRing {
-                active: clear.enabled && clear.visualFocus
-                inset: true
-                targetRadius: parent.radius
-            }
+        onTriggered: root.clearRequested()
+        onActiveFocusChanged: {
+            if (activeFocus)
+                root.focused(clear);
         }
     }
     Repeater {
@@ -210,7 +206,7 @@ Item {
         id: body
         x: -root.frameClearance
         y: root.contentTop - root.frameClearance
-        width: root.width + 2 * root.frameClearance
+        width: root.width + 2 * root.frameClearance + root.swipeRunway
         height: root.contentBottom - root.contentTop + 2 * root.frameClearance
         clip: !root.expanded || root.animating
     }

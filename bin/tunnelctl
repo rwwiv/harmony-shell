@@ -1,0 +1,1044 @@
+#!/usr/bin/env python3
+"""SSH tunnels owned by user services; JSON snapshots for shell consumers.
+
+Run `tunnelctl help` for the CLI and `tunnelctl contract` for the wire contract.
+Only the _worker entrypoint makes SSH connections. Importing this file is inert.
+"""
+
+import argparse
+import contextlib
+import fcntl
+import getpass
+import hashlib
+import json
+import os
+import re
+import select
+import signal
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve()
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}\Z")
+STOP = threading.Event()
+SCHEMA = 1
+CONTRACT = """schemaVersion: 1
+status --json: one snapshot, exit 0 when available, 1 when unavailable.
+watch --json: initial snapshot, then changed snapshots (1s polling).
+User-manager queries have a 10s timeout; outages may delay publication.
+stdout contains JSON only in JSON mode; diagnostics go to stderr.
+Snapshot: {schemaVersion, available, tunnels: [...], errors: [...]}.
+up --create: create-only; refuse an existing definition under the operations lock.
+Each tunnel: name, host, direction (local|remote), local, remote, enabled,
+state (stopped|connecting|up|dropped|failed), condition, retryAt, connectedAt,
+lastFailure ({id, at, reason, message, exitCode}|null), unit, workerPid.
+enabled means systemd restores this tunnel at graphical-session startup.
+up means SSH authenticated and established all requested forwarding listeners.
+It does NOT assert destination reachability. A dead transport is detected by
+SSH keepalives (15s, 2 missed replies), then a monitor sample (1s polling,
+with a 3s control-query timeout).
+An initial connection failure is failed; loss after establishment is dropped.
+Reconnect failures remain dropped until an explicit up/down or session restart.
+Retry waits retain failed/dropped; retry attempts are connecting. lastFailure
+survives reconnects, service restarts and logins. Its unique id lets consumers
+notice a failure even if they missed the transition. No UI acknowledgement
+policy is imposed. connectedAt is the most recent successful connection time.
+condition is a machine-readable current condition, or null. Unknown SSH errors
+are ssh_exit, not guessed classifications. Diagnostic text is bounded to 4KiB.
+retryAt is an epoch timestamp, or null. Backoff is 2,4,8,...60s, resetting
+after a connection has stayed up for 60s. Failed starts remain enabled.
+Empty inventory is available:true with tunnels:[], not an error.
+An unavailable user manager is available:false, never a false empty inventory.
+Readers must ignore unknown fields. Breaking changes require a new schemaVersion.
+TCP listeners are loopback-only. Endpoint arguments are local_port remote_port,
+or absolute local_socket remote_socket paths (reverse by default for sockets).
+Local Unix listeners left by this tool are removed only when their recorded
+device/inode/ctime identity still matches. Unmanaged socket files are untouched.
+Reverse Unix listeners require remote sshd StreamLocalBindUnlink=yes for reliable
+reconnects. The client cannot set that server policy; failures remain visible.
+Passwords are never saved. Password-only tunnels may need interactive up again
+after a drop; unattended restore requires an available key or SSH agent.
+"""
+
+
+class TunnelError(Exception):
+    pass
+
+
+def emit(value, stream=sys.stdout):
+    print(json.dumps(value, separators=(",", ":")), file=stream, flush=True)
+
+
+def diagnostic(operation, error, **fields):
+    emit(
+        {"level": "error", "operation": operation, "error": str(error), **fields},
+        sys.stderr,
+    )
+
+
+def paths():
+    home = Path.home()
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        raise TunnelError("XDG_RUNTIME_DIR is required (run inside a user session)")
+    return {
+        "config": Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
+        / "tunnelctl",
+        "state": Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
+        / "tunnelctl",
+        "runtime": Path(runtime) / "tunnelctl",
+        "unit": Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
+        / "systemd/user/tunnelctl@.service",
+    }
+
+
+def private_dir(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = path.lstat()
+    if path.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise TunnelError(f"directory must be owned by you and mode 0700: {path}")
+
+
+def valid_name(name):
+    if not NAME.fullmatch(name):
+        raise TunnelError(
+            "name must be 1-48 letters, digits, underscores or hyphens, starting alphanumeric"
+        )
+    return name
+
+
+def unit_name(name):
+    return f"tunnelctl@{valid_name(name)}.service"
+
+
+def read_json(path, default=None):
+    try:
+        with path.open() as stream:
+            value = json.load(stream)
+    except FileNotFoundError:
+        return default
+    except (ValueError, OSError) as error:
+        raise TunnelError(f"cannot read {path}: {error}") from error
+    if not isinstance(value, dict):
+        raise TunnelError(f"expected JSON object: {path}")
+    return value
+
+
+def write_json(path, value):
+    private_dir(path.parent)
+    fd, temporary = tempfile.mkstemp(prefix=".write-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(value, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def lock(path, nonblocking=False):
+    private_dir(path.parent)
+    with open(path, "a", opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | (fcntl.LOCK_NB if nonblocking else 0))
+        except BlockingIOError as error:
+            raise TunnelError("another operation already owns this tunnel") from error
+        yield
+
+
+def run(command, timeout=10, **kwargs):
+    try:
+        return subprocess.run(
+            command,
+            timeout=timeout,
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            **kwargs,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise TunnelError(f"{command[0]} failed: {error}") from error
+
+
+def manager(*args):
+    result = run(["systemctl", "--user", *args])
+    if result.returncode:
+        raise TunnelError(
+            result.stderr.strip() or f"systemctl exited {result.returncode}"
+        )
+    return result.stdout
+
+
+def units(names):
+    if not names:
+        manager("show", "--property=Version", "--value")
+        return {}
+    output = manager(
+        "show",
+        "--no-pager",
+        "--property=Id,ActiveState,SubState,MainPID,UnitFileState,Result",
+        *[unit_name(name) for name in names],
+    )
+    result = {}
+    for block in output.strip().split("\n\n"):
+        record = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        if record.get("Id"):
+            result[record["Id"]] = record
+    missing = set(map(unit_name, names)) - result.keys()
+    if missing:
+        raise TunnelError(f"user manager omitted units: {', '.join(sorted(missing))}")
+    return result
+
+
+def definition(name, host, local, remote, direction=None):
+    valid_name(name)
+    if (
+        not host
+        or host.startswith("-")
+        or any(c.isspace() or ord(c) < 32 for c in host)
+    ):
+        raise TunnelError(
+            "host must be an SSH destination or config alias, not options"
+        )
+    sockets = local.startswith("/") and remote.startswith("/")
+    if local.startswith("/") != remote.startswith("/"):
+        raise TunnelError(
+            "both endpoints must be ports, or both absolute Unix-socket paths"
+        )
+    if sockets:
+        if any(c in value for value in (local, remote) for c in ":\n\r\x00"):
+            raise TunnelError("socket paths cannot contain colons, NULs or newlines")
+    else:
+        for value in (local, remote):
+            if (
+                not value.isascii()
+                or not value.isdecimal()
+                or not 1 <= int(value) <= 65535
+            ):
+                raise TunnelError("ports must be integers from 1 to 65535")
+        local, remote = str(int(local)), str(int(remote))
+    return {
+        "name": name,
+        "host": host,
+        "local": local,
+        "remote": remote,
+        "direction": direction or ("remote" if sockets else "local"),
+    }
+
+
+def load_definition(path):
+    value = read_json(path)
+    if value is None:
+        raise TunnelError(f"no saved definition: {path.stem}")
+    try:
+        result = definition(
+            value["name"],
+            value["host"],
+            value["local"],
+            value["remote"],
+            value["direction"],
+        )
+    except (KeyError, TypeError, AttributeError) as error:
+        raise TunnelError(f"invalid definition: {path}") from error
+    if result["name"] != path.stem or result["direction"] not in ("local", "remote"):
+        raise TunnelError(f"invalid definition: {path}")
+    return result
+
+
+def snapshot(p, name=None):
+    files = (
+        [p["config"] / f"{valid_name(name)}.json"]
+        if name
+        else sorted(p["config"].glob("*.json"))
+    )
+    definitions = [load_definition(path) for path in files]
+    services = units([item["name"] for item in definitions])
+    tunnels = []
+    for item in definitions:
+        service = services[unit_name(item["name"])]
+        state = read_json(p["state"] / f"{item['name']}.json", {})
+        worker_pid = int(service.get("MainPID", "0"))
+        active = service.get("ActiveState") in ("active", "activating", "reloading")
+        observed = state.get("state", "connecting" if active else "stopped")
+        condition = state.get("condition")
+        if active and (not worker_pid or state.get("workerPid") != worker_pid):
+            observed, condition = "connecting", "worker_starting"
+        elif not active and observed != "stopped":
+            observed = (
+                "dropped"
+                if state.get("sessionConnected", state.get("state") == "up")
+                else "failed"
+            )
+            condition = "worker_unavailable"
+        if service.get("ActiveState") == "failed":
+            observed = (
+                "dropped"
+                if state.get("sessionConnected", state.get("state") == "up")
+                else "failed"
+            )
+            condition = "worker_failed"
+        tunnels.append(
+            {
+                **item,
+                "enabled": service.get("UnitFileState")
+                in ("enabled", "enabled-runtime"),
+                "state": observed,
+                "condition": condition,
+                "retryAt": state.get("retryAt") if active else None,
+                "connectedAt": state.get("connectedAt"),
+                "lastFailure": state.get("lastFailure"),
+                "unit": unit_name(item["name"]),
+                "workerPid": worker_pid or None,
+            }
+        )
+    return {
+        "schemaVersion": SCHEMA,
+        "available": True,
+        "tunnels": tunnels,
+        "errors": [],
+    }
+
+
+def report(p, name=None):
+    try:
+        return snapshot(p, name)
+    except (TunnelError, OSError, ValueError) as error:
+        return {
+            "schemaVersion": SCHEMA,
+            "available": False,
+            "tunnels": [],
+            "errors": [str(error)],
+        }
+
+
+def show(value, json_output):
+    if json_output:
+        emit(value)
+    elif not value["available"]:
+        raise TunnelError("; ".join(value["errors"]))
+    elif not value["tunnels"]:
+        print("No saved tunnels.")
+    else:
+        for item in value["tunnels"]:
+            arrow = "->" if item["direction"] == "local" else "<-"
+            print(
+                f"{item['name']}: {item['state']}  {item['local']} {arrow} "
+                f"{item['host']}:{item['remote']}  restore={'yes' if item['enabled'] else 'no'}"
+            )
+            if item["lastFailure"]:
+                failure = item["lastFailure"]
+                print(f"  last failure: {failure['reason']}: {failure['message']}")
+
+
+def control(p, name):
+    # Keep Unix socket paths short, even for 48-character tunnel names.
+    return p["runtime"] / (hashlib.sha256(name.encode()).hexdigest()[:16] + ".ctl")
+
+
+def ssh_control(config, ctl, operation):
+    return run(
+        ["ssh", "-S", str(ctl), "-O", operation, "--", config["host"]], timeout=3
+    )
+
+
+def ssh_command(config, ctl, interactive):
+    local, remote = config["local"], config["remote"]
+    if local.startswith("/"):
+        forward = (
+            f"{local}:{remote}"
+            if config["direction"] == "local"
+            else f"{remote}:{local}"
+        )
+    else:
+        forward = (
+            f"127.0.0.1:{local}:localhost:{remote}"
+            if config["direction"] == "local"
+            else f"127.0.0.1:{remote}:localhost:{local}"
+        )
+    return [
+        "ssh",
+        "-f",
+        "-N",
+        "-T",
+        "-M",
+        "-S",
+        str(ctl),
+        "-o",
+        "ControlPersist=no",
+        "-o",
+        "ForkAfterAuthentication=yes",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        "-o",
+        "ClearAllForwardings=no",
+        "-o",
+        "StreamLocalBindUnlink=no",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=2",
+        "-o",
+        "LogLevel=ERROR",
+        "-o",
+        "PermitLocalCommand=no",
+        "-o",
+        "RemoteCommand=none",
+        "-o",
+        "SessionType=none",
+        "-o",
+        "RequestTTY=no",
+        "-o",
+        f"BatchMode={'no' if interactive else 'yes'}",
+        "-L" if config["direction"] == "local" else "-R",
+        forward,
+        "--",
+        config["host"],
+    ]
+
+
+def failure_reason(message):
+    message = message.lower()
+    if (
+        "host key verification failed" in message
+        or "remote host identification has changed" in message
+    ):
+        return "host_key"
+    if "permission denied" in message or "authentication failed" in message:
+        return "authentication"
+    if any(
+        text in message
+        for text in ("address already in use", "forwarding failed", "cannot listen")
+    ):
+        return "forwarding"
+    if "timed out" in message or "timeout" in message:
+        return "timeout"
+    return "ssh_exit"
+
+
+def last_message(path):
+    with path.open("rb") as stream:
+        stream.seek(max(0, path.stat().st_size - 4096))
+        return (
+            stream.read(4096).decode(errors="replace").strip()
+            or "SSH connection closed"
+        )
+
+
+def record_failure(state, reason, message, code=None):
+    state.update(
+        state="dropped" if state.get("sessionConnected") else "failed",
+        condition=reason,
+        retryAt=None,
+        lastFailure={
+            "id": uuid.uuid4().hex,
+            "at": time.time(),
+            "reason": reason,
+            "message": message[:4096],
+            "exitCode": code,
+        },
+    )
+    diagnostic(
+        "connection", message, name=state.get("name"), reason=reason, exitCode=code
+    )
+
+
+def launch(command, log, environment, timeout):
+    # No PIPE survives ssh's -f fork. Both launcher and master log to this file.
+    with open(log, "ab", opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
+        process = subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=stream,
+            env=environment,
+            start_new_session=True,
+        )
+        deadline = time.monotonic() + timeout
+        try:
+            while process.poll() is None:
+                if STOP.wait(0.1) or time.monotonic() >= deadline:
+                    raise TunnelError(
+                        "connection cancelled"
+                        if STOP.is_set()
+                        else "SSH startup timed out"
+                    )
+            return process.returncode
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+
+
+def worker(p, name):
+    valid_name(name)
+    for key in ("runtime", "state"):
+        private_dir(p[key])
+    with lock(p["runtime"] / f"{name}.worker.lock", nonblocking=True):
+        return worker_loop(p, name)
+
+
+def worker_loop(p, name):
+    state_path = p["state"] / f"{name}.json"
+    state = read_json(state_path, {})
+    state.update(name=name, workerPid=os.getpid())
+    state.setdefault("sessionConnected", state.get("state") == "up")
+    if state.get("state") in ("up", "connecting"):
+        record_failure(
+            state, "worker_interrupted", "Previous tunnel worker exited unexpectedly"
+        )
+    state.setdefault("state", "connecting")
+    ctl = control(p, name)
+    log = p["runtime"] / f"{name}.ssh.log"
+    config = None
+    delay = state.get("backoffSeconds", 2)
+    # A failed worker exits so systemd kills its ENTIRE cgroup, including ssh's
+    # -f child even when its control socket never became usable. The next worker
+    # waits the remainder of the durable backoff before attempting a connection.
+    try:
+        request = consume_authentication(p, name)
+        wait = (
+            0 if request else min(60, max(0, (state.get("retryAt") or 0) - time.time()))
+        )
+        write_json(state_path, state)
+        if STOP.wait(wait):
+            return 0
+        config = load_definition(p["config"] / f"{name}.json")
+        if len(os.fsencode(ctl)) > 100:
+            raise TunnelError("runtime directory is too long for an SSH control socket")
+        ctl.unlink(missing_ok=True)  # The previous service cgroup has been killed.
+        cleanup_listener(state)
+        log.write_bytes(b"")
+        log.chmod(0o600)
+        state.update(state="connecting", condition=None, retryAt=None)
+        write_json(state_path, state)
+        environment = dict(os.environ, SSH_ASKPASS_REQUIRE="never", LC_ALL="C")
+        environment.pop("TUNNELCTL_ASKPASS_SOCKET", None)
+        interactive = bool(request)
+        if interactive:
+            environment.update(
+                SSH_ASKPASS=str(SCRIPT),
+                SSH_ASKPASS_REQUIRE="force",
+                TUNNELCTL_ASKPASS_SOCKET=request["socket"],
+                TUNNELCTL_ASKPASS_PID=str(request["callerPid"]),
+            )
+        code = launch(
+            ssh_command(config, ctl, interactive),
+            log,
+            environment,
+            180 if interactive else 30,
+        )
+        if STOP.is_set():
+            return 0
+        if (
+            code == 0
+            and config["direction"] == "local"
+            and config["local"].startswith("/")
+        ):
+            state["listener"] = listener_identity(Path(config["local"]))
+        if code == 0 and ssh_control(config, ctl, "check").returncode == 0:
+            state.update(
+                state="up",
+                condition=None,
+                connectedAt=time.time(),
+                retryAt=None,
+                sessionConnected=True,
+            )
+            write_json(state_path, state)
+            connected = time.monotonic()
+            while not STOP.wait(1):
+                if ssh_control(config, ctl, "check").returncode:
+                    break
+                if log.stat().st_size > 65536:
+                    with log.open("wb"):
+                        pass
+            if STOP.is_set():
+                return 0
+            if time.monotonic() - connected >= 60:
+                delay = 2
+            record_failure(state, "transport_lost", last_message(log))
+        else:
+            message = last_message(log)
+            if config["direction"] == "remote" and config["local"].startswith("/"):
+                message += "; reverse Unix-socket reconnects require remote sshd StreamLocalBindUnlink=yes"
+            record_failure(state, failure_reason(message), message, code)
+    except (TunnelError, OSError, ValueError) as error:
+        if STOP.is_set():
+            return 0
+        record_failure(
+            state,
+            "timeout" if "timed out" in str(error) else "worker_error",
+            str(error),
+        )
+    finally:
+        try:
+            if config is not None and ctl.exists():
+                result = ssh_control(config, ctl, "exit")
+                if result.returncode:
+                    diagnostic("stop", result.stderr.strip(), name=name)
+        except TunnelError as error:
+            diagnostic("stop", error, name=name)
+        finally:
+            # Do not unlink a possibly-live control socket: systemd performs the
+            # final cgroup cleanup before it starts the next worker.
+            if STOP.is_set():
+                state.update(
+                    state="stopped",
+                    condition=None,
+                    retryAt=None,
+                    sessionConnected=False,
+                )
+            else:
+                state.update(
+                    retryAt=time.time() + delay, backoffSeconds=min(delay * 2, 60)
+                )
+            write_json(state_path, state)
+    return 1
+
+
+def listener_identity(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid():
+        return None
+    return {
+        "path": str(path),
+        "device": info.st_dev,
+        "inode": info.st_ino,
+        "ctimeNs": info.st_ctime_ns,
+    }
+
+
+def cleanup_listener(state):
+    listener = state.get("listener")
+    if listener and listener_identity(Path(listener["path"])) == listener:
+        Path(listener["path"]).unlink()
+    state.pop("listener", None)
+
+
+def process_identity(pid):
+    try:
+        # comm may contain spaces and parentheses; starttime is field 22.
+        path = Path(f"/proc/{pid}/stat")
+        if path.stat().st_uid != os.getuid():
+            return None
+        return path.read_text().rsplit(")", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return None
+
+
+def consume_authentication(p, name):
+    path = p["runtime"] / f"{name}.auth.json"
+    request = read_json(path, {})
+    path.unlink(missing_ok=True)  # One attempt only, even if the CLI is killed.
+    if not request:
+        return None
+    if (
+        request.get("expires", 0) < time.time()
+        or not isinstance(request.get("callerPid"), int)
+        or not request.get("callerStart")
+        or process_identity(request["callerPid"]) != request["callerStart"]
+    ):
+        diagnostic(
+            "authentication", "discarded expired or abandoned prompt request", name=name
+        )
+        return None
+    return request
+
+
+def receive(sock):
+    data = bytearray()
+    while b"\n" not in data:
+        part = sock.recv(1024)
+        if not part:
+            raise TunnelError("authentication relay disconnected")
+        data.extend(part)
+        if len(data) > 16384:
+            raise TunnelError("authentication relay message too large")
+    return json.loads(data.split(b"\n", 1)[0])
+
+
+def askpass():
+    # This subprocess's stdout belongs exclusively to ssh, never the CLI stream.
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(170)
+        client.connect(os.environ["TUNNELCTL_ASKPASS_SOCKET"])
+        pid, uid, _ = struct.unpack(
+            "3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+        )
+        if uid != os.getuid() or pid != int(os.environ["TUNNELCTL_ASKPASS_PID"]):
+            raise TunnelError(
+                "authentication relay is not the initiating terminal process"
+            )
+        client.sendall(
+            json.dumps(
+                {"prompt": sys.argv[1] if len(sys.argv) > 1 else "SSH authentication: "}
+            ).encode()
+            + b"\n"
+        )
+        answer = receive(client)
+        if not isinstance(answer, str) or "\n" in answer or "\r" in answer:
+            return 1
+        print(answer)
+    return 0
+
+
+@contextlib.contextmanager
+def authentication(p, name, interactive):
+    if not interactive:
+        yield None
+        return
+    if not sys.stdin.isatty():
+        raise TunnelError("interactive authentication requires a terminal")
+    private_dir(p["runtime"])
+    request_path = p["runtime"] / f"{name}.auth.json"
+    request_id = uuid.uuid4().hex
+    with tempfile.TemporaryDirectory(prefix="auth-", dir=p["runtime"]) as directory:
+        with socket.socket(socket.AF_UNIX) as server:
+            server.bind(str(Path(directory) / "prompt"))
+            server.listen(1)
+            write_json(
+                request_path,
+                {
+                    "id": request_id,
+                    "socket": server.getsockname(),
+                    "callerPid": os.getpid(),
+                    "callerStart": process_identity(os.getpid()),
+                    "expires": time.time() + 180,
+                },
+            )
+            try:
+                yield server
+            finally:
+                if read_json(request_path, {}).get("id") == request_id:
+                    request_path.unlink(missing_ok=True)
+
+
+def prompt(server):
+    if server is None or not select.select([server], [], [], 0)[0]:
+        return
+    with server.accept()[0] as client:
+        client.settimeout(5)
+        _, uid, _ = struct.unpack(
+            "3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+        )
+        if uid != os.getuid():
+            raise TunnelError("authentication relay peer has a different uid")
+        request = receive(client)
+        if not isinstance(request, dict) or not isinstance(request.get("prompt"), str):
+            raise TunnelError("invalid authentication prompt")
+        answer = getpass.getpass(request["prompt"], stream=sys.stderr)
+        client.sendall(json.dumps(answer).encode() + b"\n")
+
+
+def up(p, args):
+    name = valid_name(args.name)
+    # Serialize terminal prompt ownership without blocking a concurrent down.
+    with lock(p["runtime"] / f"{name}.up.lock", nonblocking=True):
+        return start_tunnel(p, args)
+
+
+def setup_input(label):
+    print(label, file=sys.stderr, end="", flush=True)
+    return input()
+
+
+def start_tunnel(p, args):
+    name = valid_name(args.name)
+    if not p["unit"].exists():
+        raise TunnelError("service template is not installed; run: tunnelctl install")
+    config_path = p["config"] / f"{name}.json"
+    interactive = args.interactive or (not args.non_interactive and sys.stdin.isatty())
+    if interactive and not sys.stdin.isatty():
+        raise TunnelError("interactive authentication requires a terminal")
+    with contextlib.ExitStack() as contexts:
+        with lock(p["config"] / ".operations.lock"):
+            if args.create and config_path.exists():
+                raise TunnelError(f"tunnel '{name}' already has a saved definition")
+            old = read_json(config_path)
+            if args.endpoints:
+                if len(args.endpoints) != 3:
+                    raise TunnelError("up expects host local_endpoint remote_endpoint")
+                config = definition(name, *args.endpoints, args.direction)
+            elif old:
+                config = load_definition(config_path)
+                if args.direction:
+                    config["direction"] = args.direction
+            else:
+                if not interactive:
+                    raise TunnelError(
+                        "no saved definition; provide host local_endpoint remote_endpoint"
+                    )
+                config = definition(
+                    name,
+                    setup_input("SSH host: "),
+                    setup_input("Local port or socket: "),
+                    setup_input("Remote port or socket: "),
+                    args.direction,
+                )
+            current = report(p, name) if old else None
+            if current and not current["available"]:
+                raise TunnelError("; ".join(current["errors"]))
+            write_json(config_path, config)
+            manager("enable", unit_name(name))
+            if current and current["tunnels"][0]["state"] == "up" and old == config:
+                show(report(p, name), args.json)
+                return 0
+            manager("stop", unit_name(name))
+            # With the service fully stopped there is no competing state writer.
+            # An explicit up starts a fresh attempt rather than waiting out the
+            # previous automatic retry's backoff.
+            saved = read_json(p["state"] / f"{name}.json", {})
+            saved.update(
+                state="stopped", retryAt=None, backoffSeconds=2, sessionConnected=False
+            )
+            write_json(p["state"] / f"{name}.json", saved)
+            # Only publish authorization once automatic restarts have stopped.
+            server = contexts.enter_context(authentication(p, name, interactive))
+            manager("start", unit_name(name))
+        deadline = time.monotonic() + (180 if interactive else 35)
+        while time.monotonic() < deadline:
+            prompt(server)
+            value = report(p, name)
+            if not value["available"]:
+                show(value, args.json)
+                return 1
+            item = value["tunnels"][0]
+            if item["state"] == "stopped" and not item["enabled"]:
+                show(value, args.json)
+                return 1
+            state = read_json(p["state"] / f"{name}.json", {})
+            if state.get("workerPid") == item["workerPid"] and item["state"] in (
+                "up",
+                "failed",
+                "dropped",
+            ):
+                show(value, args.json)
+                return 0 if item["state"] == "up" else 1
+            time.sleep(0.1)
+        show(report(p, name), args.json)
+        raise TunnelError(
+            "startup did not complete in time; tunnel remains enabled and may retry"
+        )
+
+
+def down(p, name):
+    name = valid_name(name)
+    load_definition(p["config"] / f"{name}.json")
+    with lock(p["config"] / ".operations.lock"):
+        manager("disable", "--now", unit_name(name))
+        # No worker may exist during the automatic-restart gap. Persist intent
+        # here as well, after synchronous cgroup cleanup, retaining history.
+        path = p["state"] / f"{name}.json"
+        saved = read_json(path, {})
+        cleanup_listener(saved)
+        saved.update(
+            state="stopped", condition=None, retryAt=None, sessionConnected=False
+        )
+        write_json(path, saved)
+
+
+def install(p):
+    executable = (
+        str(SCRIPT).replace("%", "%%").replace("\\", "\\\\").replace('"', '\\"')
+    )
+    if any(c in executable for c in "\n\r\x00$"):
+        raise TunnelError(
+            "script path contains characters unsafe in a systemd ExecStart"
+        )
+    content = f"""[Unit]
+Description=SSH tunnel %i (tunnelctl)
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=\"{executable}\" _worker %i
+Restart=on-failure
+RestartSec=1
+KillMode=control-group
+TimeoutStopSec=8
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target
+"""
+    target = p["unit"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() and target.read_text() != content:
+        raise TunnelError(f"refusing to overwrite a different unit: {target}")
+    target.write_text(content)
+    manager("daemon-reload")
+    print(f"Installed {target}. No tunnels started.")
+
+
+def import_legacy(p):
+    directory = Path(
+        os.environ.get("SSH_TUNNEL_PIDDIR", Path.home() / ".cache/ssh-tunnels")
+    )
+    with lock(p["config"] / ".operations.lock"):
+        for path in sorted(directory.glob("*.meta")):
+            name = valid_name(path.stem)
+            fields = {}
+            for line in path.read_text().splitlines():
+                key, separator, value = line.partition("=")
+                if (
+                    not separator
+                    or key not in ("host", "local_port", "remote_port")
+                    or key in fields
+                ):
+                    raise TunnelError(f"invalid legacy metadata: {path}")
+                fields[key] = value
+            try:
+                config = definition(
+                    name, fields["host"], fields["local_port"], fields["remote_port"]
+                )
+            except KeyError as error:
+                raise TunnelError(f"incomplete legacy metadata: {path}") from error
+            target = p["config"] / f"{name}.json"
+            if target.exists():
+                print(f"Skipped existing definition: {name}")
+                continue
+            write_json(target, config)
+            print(
+                f"Imported {name} (disabled). Existing SSH processes were not changed."
+            )
+
+
+def parser():
+    root = argparse.ArgumentParser(description=__doc__)
+    commands = root.add_subparsers(dest="command", required=True)
+    commands.add_parser(
+        "install", help="install the user-service template; do not start tunnels"
+    )
+    commands.add_parser(
+        "import-legacy",
+        help="import old metadata as disabled definitions, without stopping anything",
+    )
+    commands.add_parser("contract", help="print the versioned JSON contract")
+    commands.add_parser("help", help="show help")
+    start = commands.add_parser(
+        "up", help="start and enable restoration at graphical login"
+    )
+    start.add_argument("name")
+    start.add_argument("endpoints", nargs="*", metavar="HOST LOCAL REMOTE")
+    start.add_argument("--direction", choices=("local", "remote"))
+    start.add_argument(
+        "--create", action="store_true", help="refuse to replace an existing definition"
+    )
+    auth = start.add_mutually_exclusive_group()
+    auth.add_argument(
+        "--interactive", action="store_true", help="relay SSH prompts to this terminal"
+    )
+    auth.add_argument(
+        "--non-interactive", action="store_true", help="never prompt (use from Harmony)"
+    )
+    start.add_argument("--json", action="store_true")
+    stop = commands.add_parser(
+        "down",
+        help="stop and disable restoration (keep definition and failure history)",
+    )
+    stop.add_argument("name")
+    stop.add_argument("--json", action="store_true")
+    for command in ("status", "watch"):
+        sub = commands.add_parser(
+            command,
+            help="read saved tunnel state"
+            if command == "status"
+            else "stream changed snapshots",
+        )
+        sub.add_argument("name", nargs="?")
+        sub.add_argument("--json", action="store_true")
+    hidden = commands.add_parser("_worker", help=argparse.SUPPRESS)
+    hidden.add_argument("name")
+    return root
+
+
+def main():
+    if os.environ.get("TUNNELCTL_ASKPASS_SOCKET"):
+        return askpass()
+    arguments = parser()
+    args = arguments.parse_args()
+    if args.command == "help":
+        arguments.print_help()
+        return 0
+    if args.command == "contract":
+        print(CONTRACT, end="")
+        return 0
+    try:
+        p = paths()
+    except TunnelError as error:
+        if args.command in ("status", "watch") and args.json:
+            emit(
+                {
+                    "schemaVersion": SCHEMA,
+                    "available": False,
+                    "tunnels": [],
+                    "errors": [str(error)],
+                }
+            )
+            return 1
+        raise
+    if args.command == "install":
+        install(p)
+    elif args.command == "import-legacy":
+        import_legacy(p)
+    elif args.command == "up":
+        return up(p, args)
+    elif args.command == "down":
+        name = valid_name(args.name)
+        down(p, name)
+        value = report(p, name)
+        show(value, args.json)
+        return 0 if value["available"] else 1
+    elif args.command == "status":
+        value = report(p, args.name)
+        show(value, args.json)
+        return 0 if value["available"] else 1
+    elif args.command == "watch":
+        previous = None
+        while not STOP.is_set():
+            value = report(p, args.name)
+            if value != previous:
+                show(value, args.json)
+                previous = value
+            STOP.wait(1)
+    elif args.command == "_worker":
+        signal.signal(signal.SIGTERM, lambda *_: STOP.set())
+        signal.signal(signal.SIGINT, lambda *_: STOP.set())
+        return worker(p, args.name)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        sys.exit(0)
+    except (TunnelError, OSError, ValueError) as error:
+        diagnostic("command", error)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

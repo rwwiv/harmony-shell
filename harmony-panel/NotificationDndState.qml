@@ -88,7 +88,7 @@ Scope {
     }
     FileView {
         id: stateFile
-        path: Quickshell.env("XDG_RUNTIME_DIR") + "/harmony-panel/dnd"
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/harmony/dnd"
         printErrors: false
         blockWrites: true
         onLoaded: {

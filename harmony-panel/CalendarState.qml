@@ -31,9 +31,9 @@ Scope {
     property var snapshot: Calendar.emptySnapshot("", "", protocolV2 ? "loading" : "unavailable")
     readonly property var eventState: Calendar.snapshotState(snapshot)
 
-    function waitingSnapshot() {
+    function waitingSnapshot(reason = "") {
         const unavailable = !protocolV2 || failures >= 3 || !!terminalCode;
-        return Calendar.emptySnapshot(first, last, unavailable ? "unavailable" : "loading", terminalCode || (failures >= 3 ? "bridge_unavailable" : ""));
+        return Calendar.emptySnapshot(first, last, unavailable ? "unavailable" : "loading", terminalCode || (failures >= 3 ? "bridge_unavailable" : reason));
     }
     function requestRange(date) {
         const begin = Calendar.dateKey(date);
@@ -123,8 +123,12 @@ Scope {
             return;
         }
         if (protocolV2 && ["sources_changed", "events_changed"].includes(value.reason)) {
+            // A same-range event refresh invalidates navigation caches, not the
+            // displayed observation. Source changes must still retire private data.
+            const refreshing = value.reason === "events_changed" && value.id === requestId && value.first === first && value.last === last && ["ready", "stale"].includes(snapshot.status);
             clearCaches();
-            snapshot = waitingSnapshot();
+            if (!refreshing)
+                snapshot = waitingSnapshot(value.reason);
         }
         if (value.id !== requestId || value.first !== first || value.last !== last)
             return;

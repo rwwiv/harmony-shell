@@ -16,6 +16,6 @@ Rectangle {
     radius: Math.max(0, targetRadius + extent)
     color: "transparent"
     border.width: Style.focusRingWidth
-    border.color: Style.focusRingColor
+    border.color: PopupStyle.focusRingColor
     visible: active
 }

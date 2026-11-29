@@ -18,8 +18,8 @@ Item {
     readonly property real radius: size / 2 - inset
     readonly property string fillPath: Squircle.path(inset, inset, size, size, radius)
     readonly property string edgePath: Squircle.path(inset + 0.5, inset + 0.5, size - 1, size - 1, radius - 0.5)
-    readonly property color fillColor: motion.mix("transparent", "transparent", Style.osdCmdFill)
-    readonly property color strokeColor: motion.mix(missingArt ? PopupStyle.osdEdge : "transparent", Style.osdCmdFillHi, Style.osdCmdFillHi)
+    readonly property color fillColor: motion.mix("transparent", "transparent", PopupStyle.osdCmdFill)
+    readonly property color strokeColor: motion.mix(missingArt ? PopupStyle.osdEdge : "transparent", PopupStyle.osdCmdFillHi, PopupStyle.osdCmdFillHi)
     implicitWidth: Style.trayCellPitch
     implicitHeight: Style.trayCellPitch
 
@@ -58,7 +58,7 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             objectName: "trayStationRingPath"
-            strokeColor: Style.focusRingColor
+            strokeColor: PopupStyle.focusRingColor
             strokeWidth: Style.focusRingWidth
             fillColor: "transparent"
             PathSvg {

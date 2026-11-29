@@ -6,6 +6,7 @@ import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
 import "NotificationFrame.js" as Frame
+import "NotificationSwipe.js" as Swipe
 import "Notifications.js" as Rules
 
 Item {
@@ -17,6 +18,7 @@ Item {
     property bool interactive: true
     // History can disclose a source stack without changing explicit commands.
     property bool disclosureOnClick: false
+    property bool dismissOnClick: true
     property bool bodyExpanded: false
     property real bodyRevealAmount: 0
     property bool bodyRevealFrozen: false
@@ -73,11 +75,15 @@ Item {
     readonly property string body: String(entry.plainBody || entry.body || "").replace(/^ {6}/gm, "")
     readonly property string bodyMarkup: String(entry.safeBody || body).replace(/^ {6}/gm, "")
     property var resolveIcon: name => name
-    readonly property string primaryArtwork: resolveIcon(entry.appIcon || "", entry.desktopEntry || "")
-    property bool artworkFailed: false
-    readonly property string artworkSource: artworkFailed ? resolveIcon("", entry.desktopEntry || "") : primaryArtwork
-    readonly property string previewSource: Rules.previewImage(entry.image, entry.appIcon, artworkSource)
-    onPrimaryArtworkChanged: artworkFailed = false
+    property var electronApps: []
+    readonly property string notificationIcon: Rules.notificationIcon(entry, electronApps)
+    readonly property string primaryArtwork: resolveIcon(notificationIcon, entry.desktopEntry || "")
+    readonly property var artworkSources: [primaryArtwork, resolveIcon(entry.appIcon || "", entry.desktopEntry || ""), resolveIcon("", entry.desktopEntry || "")].filter((source, index, sources) => source && sources.indexOf(source) === index)
+    property int artworkIndex: 0
+    readonly property string artworkSource: artworkSources[artworkIndex] || ""
+    // Read image and icon from the same entry, before derived bindings settle.
+    readonly property string previewSource: Rules.previewImage(entry.image, Rules.notificationIcon(entry, electronApps), artworkSource)
+    onArtworkSourcesChanged: artworkIndex = 0
     readonly property real readingLeft: 50.6 * sizeBoost
     readonly property real readingRight: 17.05 * sizeBoost
     readonly property bool hasExtra: !!body || !!previewSource || entry.hints?.value !== undefined || (actions.length > 0 && !readOnly)
@@ -170,9 +176,11 @@ Item {
     }
 
     function projectedEnd(offset, velocity) {
-        return offset + 0.4 * Math.max(-2500, Math.min(2500, velocity));
+        return Swipe.projectedEnd(offset, velocity);
     }
     function beginSwipe() {
+        wheelRelease.stop();
+        wheelSwiping = false;
         settle.stop();
         catchOffset = swipeOffset;
         releaseVelocity = 0;
@@ -193,18 +201,23 @@ Item {
             wheelSwiping = true;
             releaseVelocity = wheelLastTime > 0 ? event.pixelDelta.x * 1000 / Math.max(1, now - wheelLastTime) : 0;
             wheelLastTime = now;
+            wheelRelease.restart();
         }
         swipeOffset = Math.max(0, swipeOffset + event.pixelDelta.x);
-        if (event.phase === Qt.ScrollEnd) {
-            const swiping = wheelSwiping;
-            wheelSwiping = false;
-            wheelLastTime = 0;
-            if (swiping)
-                releaseSwipe(releaseVelocity);
-        }
+        if (event.phase === Qt.ScrollEnd)
+            finishWheelSwipe(now);
+    }
+    function finishWheelSwipe(now = Date.now()) {
+        wheelRelease.stop();
+        if (!wheelSwiping)
+            return;
+        const velocity = Swipe.recentVelocity(releaseVelocity, wheelLastTime, now);
+        wheelSwiping = false;
+        wheelLastTime = 0;
+        releaseSwipe(velocity);
     }
     function releaseSwipe(velocity) {
-        if (projectedEnd(swipeOffset, velocity) >= width / 2) {
+        if (Swipe.shouldDismiss(swipeOffset, velocity, width)) {
             swipeCommitted();
             dismissed();
             return true;
@@ -229,6 +242,12 @@ Item {
             bodyRetargeting = false;
         }
     }
+    // A phased gesture can lose ScrollEnd when the pointer leaves the card.
+    Timer {
+        id: wheelRelease
+        interval: 200
+        onTriggered: root.finishWheelSwipe()
+    }
     NumberAnimation {
         id: settle
         objectName: "notificationSettle"
@@ -236,6 +255,14 @@ Item {
         property: "swipeOffset"
         duration: Style.settleMotionDuration
         easing.type: Easing.OutCubic
+    }
+    FloatShadow {
+        objectName: "notificationShadow"
+        x: root.swipeOffset + root.frameOffset.x
+        y: root.frameOffset.y
+        width: root.width
+        height: root.height
+        radius: 22 * root.sizeBoost
     }
     // Keep the fractional frame's antialiasing outside the tight content clip.
     Rectangle {
@@ -265,8 +292,13 @@ Item {
             width: 20 * root.sizeBoost
             height: width
             source: root.artworkSource
-            onStatusChanged: if (status === Image.Error && !root.artworkFailed)
-                root.artworkFailed = true
+            onStatusChanged: if (status === Image.Error) {
+                // A cached failure can arrive while source is still evaluating.
+                Qt.callLater(() => {
+                    if (artwork.status === Image.Error && root.artworkIndex + 1 < root.artworkSources.length)
+                        root.artworkIndex++;
+                });
+            }
             fillMode: Image.PreserveAspectFit
             verticalAlignment: Image.AlignVCenter
             mipmap: true
@@ -279,7 +311,7 @@ Item {
             width: artwork.width
             height: artwork.height
             text: root.lifted ? root.lifted[1] : ""
-            color: Style.foreground
+            color: PopupStyle.foreground
             font.family: Style.monospaceFontFamily
             font.pixelSize: artwork.width / 1.1
             horizontalAlignment: Text.AlignHCenter
@@ -296,7 +328,7 @@ Item {
             visible: !root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: Style.foreground
+                strokeColor: PopupStyle.foreground
                 strokeWidth: 1.5
                 fillColor: "transparent"
                 PathSvg {
@@ -313,7 +345,7 @@ Item {
             text: root.summary
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: root.hasDefault || root.disclosureOnClick ? summaryMotion.mix(Style.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : Style.foreground
+            color: root.hasDefault || root.disclosureOnClick ? summaryMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : PopupStyle.foreground
             font.pixelSize: Style.contentSize
         }
         PointerMotion {
@@ -330,7 +362,7 @@ Item {
             y: summaryLabel.y
             width: root.entry.count > 1 ? repeatMetrics.advanceWidth + 4 * root.sizeBoost : 0
             text: root.entry.count > 1 ? " ×" + root.entry.count : ""
-            color: Style.secondary
+            color: PopupStyle.secondary
             font.pixelSize: Style.quietSize
         }
         TextMetrics {
@@ -408,7 +440,7 @@ Item {
                         wrapMode: Text.Wrap
                         maximumLineCount: root.bodyDisclosureActive ? 2147483647 : 2
                         elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
-                        color: Style.secondary
+                        color: PopupStyle.secondary
                         font.pixelSize: Style.quietSize
                     }
                 }
@@ -421,7 +453,7 @@ Item {
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
-                    color: Style.secondary
+                    color: PopupStyle.secondary
                     font: bodyLabel.font
                 }
             }
@@ -453,13 +485,13 @@ Item {
                 width: parent.width
                 height: 4.4 * root.sizeBoost
                 radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.2)
+                color: PopupStyle.inkTint(0.2)
                 Rectangle {
                     objectName: "notificationProgressFill"
                     width: parent.width * Math.max(0, Math.min(100, Number(root.entry.hints?.value || 0))) / 100
                     height: parent.height
                     radius: parent.radius
-                    color: Style.foreground
+                    color: PopupStyle.foreground
                 }
             }
             Row {
@@ -581,7 +613,7 @@ Item {
                     root.disclosureRequested();
                 else if (root.hasDefault)
                     root.invoked("default");
-                else
+                else if (root.dismissOnClick)
                     root.dismissed();
             }
         }
@@ -597,7 +629,7 @@ Item {
                     root.beginSwipe();
                     root.swipeOffset = Math.max(0, root.catchOffset + activeTranslation.x);
                 } else
-                    root.releaseSwipe(Date.now() - root.lastMotionTime <= 100 ? root.releaseVelocity : 0);
+                    root.releaseSwipe(Swipe.recentVelocity(root.releaseVelocity, root.lastMotionTime, Date.now()));
             }
             onActiveTranslationChanged: if (active) {
                 root.swipeOffset = Math.max(0, root.catchOffset + activeTranslation.x);
@@ -607,6 +639,8 @@ Item {
         }
         WheelHandler {
             id: cardWheel
+            // Input stays at rest while the painted card follows the gesture.
+            parent: root
             property bool consumeWheel: false
             enabled: root.interactive
             target: null
@@ -614,15 +648,13 @@ Item {
             orientation: Qt.Horizontal
             blocking: consumeWheel
             onWheel: event => root.swipeWheel(event)
-            onActiveChanged: if (!active && root.wheelSwiping) {
-                root.wheelSwiping = false;
-                root.wheelLastTime = 0;
-                root.releaseSwipe(root.releaseVelocity);
-            }
+            onActiveChanged: if (!active)
+                root.finishWheelSwipe()
         }
         WheelHandler {
             // Later handlers classify first. accepted=false alone does not
             // release a blocking WheelHandler on Qt 6.11+.
+            parent: root
             enabled: root.interactive
             target: null
             acceptedDevices: PointerDevice.TouchPad

@@ -21,8 +21,8 @@ Scope {
         failure = "";
         attempted = true;
         started = false;
-        // Launch helpers detach their interactive applications via setsid/uwsm.
-        // Bound the launch/focus stage, not the lifetime of those applications.
+        // Submit short compositor/session-manager launch transactions here,
+        // never the lifetime of an interactive application itself.
         process.command = ["timeout", "--kill-after=1s", String(timeoutSeconds) + "s"].concat(command);
         process.running = true;
     }

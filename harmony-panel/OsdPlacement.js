@@ -1,6 +1,6 @@
 .pragma library
 
-var centerY = 0.8;
+var centerY = 0.9;
 
 // UI size preference on lower-scale displays, not a correction for Qt's DPR.
 function sizeBoost(devicePixelRatio, referenceScale, maxSizeBoost) {

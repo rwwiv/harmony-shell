@@ -3,8 +3,9 @@ __pycache__/
 *.py[cod]
 # ruff (each cache also ignores itself)
 .ruff_cache/
-# Temp roots the dictation tests leave in tests/ only when they crash
-harmony-panel/tests/dictation-*/
+# Local release output
+dist/
+build/
 # Editor and QML tooling state
 .qmlls.ini
 *.qmlc

@@ -193,7 +193,7 @@ Controls.Control {
             text: root.errorText
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            color: Style.foreground
+            color: PopupStyle.foreground
             font.pixelSize: Style.secondarySize
         }
     }
@@ -203,9 +203,11 @@ Controls.Control {
         trigger: root
         host: root.popupHost || Controls.Overlay.overlay
         animationsEnabled: root.animationsEnabled
-        horizontalPadding: Style.innerInset
-        background: PopupSurface {
-            radius: appMenu.popupRadius
+        width: Math.min(appMenu.implicitWidth + leftPadding + rightPadding, host ? Math.max(0, host.width - Style.popupShadowPadding * 2) : Infinity)
+        horizontalPadding: 8
+        verticalPadding: 8
+        background: TrayMenuSurface {
+            cornerScale: appMenu.cornerScale
         }
         onClosed: {
             appMenu.closeDropdown();

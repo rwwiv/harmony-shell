@@ -55,7 +55,7 @@ Column {
         if (!expanded || !body.activeFocus || dropdownSurface)
             return false;
         expanded = false;
-        disclosure.forceActiveFocus(Qt.TabFocusReason);
+        disclosure.focusControl.forceActiveFocus(Qt.TabFocusReason);
         return true;
     }
     onWorkerAvailableChanged: {
@@ -63,7 +63,7 @@ Column {
             const hadFocus = body.activeFocus;
             closeDropdown();
             if (hadFocus)
-                disclosure.forceActiveFocus(Qt.TabFocusReason);
+                disclosure.focusControl.forceActiveFocus(Qt.TabFocusReason);
         }
     }
     onAvailableChanged: if (available)
@@ -79,25 +79,23 @@ Column {
         pending: root.peersBlocked
         animationsEnabled: root.animationsEnabled
     }
-    PopupDisclosure {
+    PopupDisclosureRow {
         id: disclosure
         objectName: "dictationDisclosure"
         width: parent.width
         text: "Dictation"
-        iconProfile: root.iconProfile
-        iconFontFamily: root.iconFontFamily
         expanded: root.expanded
         animationsEnabled: root.animationsEnabled
-        cornerScale: root.cornerScale
         onClicked: root.expanded = !root.expanded
     }
     ExpandingSection {
         id: body
         objectName: "dictationBody"
-        width: parent.width
+        x: Style.spaceAttached
+        width: parent.width - x - Style.popupTrailingActionWidth / 2
         expanded: root.expanded
         animationsEnabled: root.animationsEnabled
-        focusTarget: disclosure
+        focusTarget: disclosure.focusControl
         spacing: 0
         Keys.onEscapePressed: event => event.accepted = root.handleEscape()
         Repeater {
@@ -110,9 +108,9 @@ Column {
                 readonly property string key: Dictation.fields(root.fieldEngine)[index]
                 readonly property string selected: root.available && key ? root.controller.shownValue(key) : ""
                 readonly property var values: root.snapshot.choices[key] || []
-                readonly property real groupInset: index === 0 ? Style.popupDisclosureSpacing : index === 2 ? Style.popupGroupSpacing : Style.spaceRelated
+                readonly property real groupInset: index === 0 ? Style.spaceRelated : index === 2 ? Style.popupGroupSpacing : Style.spaceRelated
                 property alias selector: choice
-                width: root.width
+                width: body.width
                 visible: root.workerAvailable
                 height: choice.implicitHeight + groupInset
                 PopupSelector {
@@ -150,10 +148,15 @@ Column {
                     }
                     function onClosed() {
                         if (!root.workerAvailable)
-                            Qt.callLater(() => disclosure.forceActiveFocus(Qt.TabFocusReason));
+                            Qt.callLater(() => disclosure.focusControl.forceActiveFocus(Qt.TabFocusReason));
                     }
                 }
             }
+        }
+        Item {
+            width: parent.width
+            height: Style.spaceRelated
+            visible: root.workerAvailable
         }
     }
     SelectableLabel {

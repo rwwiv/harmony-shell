@@ -19,12 +19,13 @@ Scope {
     property bool animationsEnabled: services.animationsEnabled !== false
     property var targetScreen: null
     property bool shown: false
+    property bool fullScreenHost: false
     readonly property bool popupOwnsFocus: coordinator.owner !== null && coordinator.owner !== undefined
     readonly property var controller: services.notificationState
     readonly property var window: hosts.instances.find(host => host.screen === targetScreen) || null
     Component.onCompleted: coordinator.notificationList = root
     Component.onDestruction: {
-        close();
+        close(false);
         if (coordinator.notificationList === root)
             coordinator.notificationList = null;
     }
@@ -39,7 +40,7 @@ Scope {
     function open(screen, keyboard = false) {
         if (!controller?.ready || !Quickshell.screens.includes(screen))
             return false;
-        close();
+        close(false);
         for (const surface of services.notificationSurfaces)
             surface.close();
         targetScreen = screen;
@@ -50,9 +51,9 @@ Scope {
         window.viewContent.open(keyboard);
         return true;
     }
-    function close() {
+    function close(animate = true) {
         if (window)
-            window.viewContent.close();
+            window.viewContent.close(animate);
         shown = false;
         if (controller)
             controller.listOpen = false;
@@ -73,7 +74,7 @@ Scope {
         target: Quickshell
         function onScreensChanged() {
             if (!Quickshell.screens.includes(root.targetScreen))
-                root.close();
+                root.close(false);
         }
     }
     // Native mapping/focus is class C, never instantiated by the content tests.
@@ -85,39 +86,60 @@ Scope {
         readonly property alias focusLease: historyFocus
         readonly property var panel: root.coordinator.hosts.find(candidate => candidate.screen === screen)
         readonly property bool popupAbove: !!panel && (panel.popup.visible || panel.childPopup.visible)
+        readonly property real edgeInset: Style.panelEdgeInset + Style.notificationExtraInset
+        readonly property real newsTop: (panel ? panel.popup.reservedHeight + panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset
+        readonly property real surfaceTop: root.fullScreenHost ? 0 : Math.max(0, newsTop - Style.popupShadowPadding)
+        readonly property real placementHeight: Math.max(1, (modelData ? modelData.height : 1) - surfaceTop)
+        readonly property real fittedHeight: Math.ceil(Math.min(placementHeight, Math.max(content.y + content.presentationHeight + Style.popupShadowPadding, popupPlacementHost.maximumBottom + Style.popupShadowPadding)))
+        property real retainedHeight: 0
+        onFittedHeightChanged: if (visible)
+            retainedHeight = Math.max(retainedHeight, fittedHeight)
+        onVisibleChanged: retainedHeight = visible ? fittedHeight : 0
         screen: modelData
-        visible: root.shown && root.targetScreen === screen
+        visible: (root.shown && root.targetScreen === screen) || content.exiting
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        implicitWidth: modelData ? modelData.width : 1
-        implicitHeight: modelData ? modelData.height : 1
+        implicitWidth: root.fullScreenHost ? (modelData ? modelData.width : 1) : Math.min(modelData ? modelData.width : 1, Math.ceil(content.width + edgeInset + Style.popupShadowPadding))
+        implicitHeight: root.fullScreenHost ? (modelData ? modelData.height : 1) : Math.min(placementHeight, Math.max(fittedHeight, retainedHeight))
+        margins.top: surfaceTop
         WlrLayershell.namespace: "harmony-notification-list"
         WlrLayershell.layer: popupAbove ? WlrLayer.Top : WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: visible && content.mapped ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: visible && content.mapped && !content.exiting ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         anchors {
             top: true
-            bottom: true
+            bottom: root.fullScreenHost
             right: true
         }
         mask: Region {
-            item: content.shown ? content.inputRegion : null
+            // Region.item does not observe ancestor movement (including the entrance slide).
+            x: Math.floor(content.x + content.inputRegion.x)
+            y: Math.floor(content.y + content.inputRegion.y)
+            width: content.shown && !content.exiting ? Math.ceil(content.inputRegion.width) : 0
+            height: content.shown && !content.exiting ? Math.ceil(content.inputRegion.height) : 0
             Region {
                 item: content.menuSurface
             }
         }
+        PopupPlacementHost {
+            id: popupPlacementHost
+            availableHeight: host.placementHeight
+        }
         Content {
             id: content
+            parent: popupPlacementHost
+            enabled: !exiting
             controller: root.controller
             animationsEnabled: root.animationsEnabled
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
             frameDevicePixelRatio: host.devicePixelRatio
+            swipeRunway: Math.max(0, host.width - x - width - frameClearance)
             focusFollowsPointer: root.services.settings?.snapshot?.interaction?.focusFollowsPointer === true
             groupSources: root.services.settings?.snapshot?.appearance?.notificationGrouping !== false
             // The edge-fade texture must not acquire a second fractional translation.
-            x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset, host.devicePixelRatio)
-            y: Frame.pixelPosition((host.panel ? host.panel.popup.reservedHeight + host.panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset, host.devicePixelRatio)
-            height: Math.max(1, host.height - y - 8)
-            popupHost: host.contentItem
+            x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset + (1 - slideAmount) * (width + Style.panelEdgeInset + Style.notificationExtraInset + frameClearance), host.devicePixelRatio)
+            y: Frame.pixelPosition(host.newsTop - host.surfaceTop, host.devicePixelRatio)
+            height: Math.max(1, host.placementHeight - y - 8)
+            popupHost: popupPlacementHost
             resolveSourceName: value => {
                 for (const candidate of [value.desktopEntry, value.appName]) {
                     const id = String(candidate || "").trim().replace(/\.desktop$/, "");
@@ -149,8 +171,8 @@ Scope {
             id: historyFocus
             windows: [host].concat(root.coordinator.bars)
             targetWindow: host
-            opened: host.visible && content.shown && !root.popupOwnsFocus
-            ready: host.visible && content.mapped && !root.popupOwnsFocus
+            opened: host.visible && content.shown && !content.exiting && !root.popupOwnsFocus
+            ready: host.visible && content.mapped && !content.exiting && !root.popupOwnsFocus
             focusFollowsPointer: content.focusFollowsPointer
             outsideRole: "history"
             outsideSurfaces: [
@@ -184,8 +206,9 @@ Scope {
         property bool animationsEnabled: true
         property real sizeBoost: 1
         property real frameDevicePixelRatio: 0
+        property real swipeRunway: 0
         readonly property real frameClearance: frameDevicePixelRatio > 0 ? 1 / frameDevicePixelRatio : 0
-        readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || groups.some(group => group.animating) || slots.some(slot => slot.card?.bodyAnimating)
+        readonly property bool frameAlignmentMoving: slideEntrance.running || slideExit.running || list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || groups.some(group => group.animating) || slots.some(slot => slot.card?.bodyAnimating)
         property Item popupHost: view
         property var resolveIcon: name => name
         property var resolveSourceName: value => Rules.sourceName(value)
@@ -198,14 +221,22 @@ Scope {
         property bool groupSources: true
         property var groups: []
         property string clearSourceKey: ""
-        property string clearSourceName: ""
         property Item clearOrigin: null
         readonly property var clearEntries: controller ? controller.entries.filter(value => !clearSourceKey || Rules.sourceKey(value) === clearSourceKey) : []
         property bool confirming: false
-        property real keptHeight: 0
-        property real confirmationPairY: 0
-        property real confirmationPairX: 0
-        readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + Style.foreground + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
+        property bool clearing: false
+        property real clearAmount: 1
+        readonly property real clearSlideDistance: width + swipeRunway + 2 * frameClearance
+        readonly property int clearEntryDuration: 320
+        readonly property int clearEntryDelay: 55
+        property var clearTargets: []
+        readonly property int clearDuration: clearEntryDuration + Math.max(0, clearTargets.length - 1) * clearEntryDelay
+        property var clearKeys: []
+        property var clearPendingKeys: []
+        property bool clearSubmitted: false
+        property bool clearDispatching: false
+        readonly property bool groupClearArmed: clearSourceKey !== "" && !confirming
+        readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + PopupStyle.foreground + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
         property var slots: []
         property var missedKeys: []
         property var initialKeys: []
@@ -217,32 +248,56 @@ Scope {
         property var now: new Date()
         property bool refreshing: false
         property real entranceAmount: 1
+        // Independent of card entrances so incoming notifications never slide the tray again.
+        property real slideAmount: 1
+        property bool exiting: false
         readonly property real s: sizeBoost
-        readonly property bool frozen: (inputPress.active && !!pointerPressTarget) || groups.some(group => group.animating || (surfaceActive && group.hovered) || group.pressing) || slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
+        readonly property bool frozen: clearing || (inputPress.active && !!pointerPressTarget) || groups.some(group => group.animating || (surfaceActive && group.hovered) || group.pressing) || slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.swipingAway || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
         readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
         readonly property var menuSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         readonly property alias listView: list
         readonly property alias edgeFade: fade
         readonly property alias scroll: scrollController
         readonly property alias footerCommand: clearTrigger
-        readonly property alias cancelCommand: cancel
-        readonly property alias confirmCommand: confirm
         readonly property alias inputRegion: inputRegion
         readonly property real groupSpacing: Style.popupTaskSpacing * s
         readonly property real footerSpacing: (groupSources ? Style.spaceGroup : Style.spaceRelated) * s
         readonly property real entriesHeight: groupSources ? Math.max(0, groups.reduce((sum, group) => sum + group.height + groupSpacing, -groupSpacing)) : slots.reduce((sum, slot) => sum + slot.height + 8 * s, -8 * s)
         readonly property real normalHeight: slots.length ? list.height + footerSpacing + clearTrigger.height : empty.height
+        // Reserve disclosure targets once, rather than resizing native buffers
+        // on every body/stack animation frame.
+        readonly property real presentationHeight: {
+            if (!slots.length)
+                return normalHeight;
+            let entries = 0;
+            if (groupSources) {
+                for (const group of groups) {
+                    let target = group.height;
+                    if (group.expanded) {
+                        target = group.contentTop + group.slots.reduce((sum, slot) => sum + targetCardHeight(slot) + Style.spaceRelated * s, -Style.spaceRelated * s);
+                        if (group.hasStack)
+                            target += Style.spaceRelated * s + group.toggleControl.height;
+                    } else if (group.slots.length) {
+                        target += targetCardHeight(group.slots[0]) - group.slots[0].height;
+                    }
+                    entries += target + groupSpacing;
+                }
+                entries = Math.max(0, entries - groupSpacing);
+            } else {
+                entries = slots.reduce((sum, slot) => sum + targetCardHeight(slot) + Style.spaceRelated * s, -Style.spaceRelated * s);
+            }
+            return Math.min(height, entries + footerSpacing + clearTrigger.height);
+        }
+        function targetCardHeight(slot) {
+            const card = slot.card;
+            return slot.height + (card?.bodyExpanded ? Math.max(0, card.bodyViewport.expandedHeight - card.bodyViewport.height) : 0);
+        }
         signal closeRequested
         width: 300 * s
         visible: shown
-        enabled: shown
+        enabled: shown && !clearing
         onFrozenChanged: if (shown && !frozen)
             thaw.start()
-        onConfirmingChanged: {
-            replacement.restart();
-            if (controller && mapped)
-                controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
-        }
         onGroupSourcesChanged: if (shown) {
             scrollController.stop();
             clearGroups();
@@ -281,8 +336,10 @@ Scope {
                 }
                 slot.group = null;
             }
-            for (const group of groups)
+            for (const group of groups) {
+                group.visible = false;
                 group.destroy();
+            }
             groups = [];
         }
         function arrangeGroups() {
@@ -301,7 +358,6 @@ Scope {
                         // Move the whole card, clipping only what remains below
                         // the preceding card rather than fading its contents.
                         slot.cardClip.y = position + covered;
-                        slot.cardClip.width = group.body.width;
                         slot.cardClip.height = Math.max(0, slot.height - covered) + 2 * frameClearance;
                         slot.cardClip.z = group.slots.length - index;
                         slot.cardClip.visible = covered < slot.height && (index === 0 || group.expanded || group.animating);
@@ -365,8 +421,10 @@ Scope {
                 }
                 arranged.push(group);
             }
-            for (const group of groups.filter(value => !arranged.includes(value)))
+            for (const group of groups.filter(value => !arranged.includes(value))) {
+                group.visible = false;
                 group.destroy();
+            }
             groups = arranged;
             arrangeGroups();
             return arranged.reduce((all, group) => all.concat(group.slots), []);
@@ -387,7 +445,7 @@ Scope {
             group.setExpanded(target);
             arrangeGroups();
             focusEntry(group.slots[0]?.key ?? null, keyboardInput);
-            controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
+            controller.drawnIds = visibleSlots().map(slot => slot.key);
         }
 
         function open(keyboard = false) {
@@ -398,17 +456,38 @@ Scope {
             missedKeys = controller.entries.filter(entry => entry.missed && !entry.transient).map(entry => entry.key);
             initialKeys = controller.entries.map(entry => entry.key);
             entranceAmount = animationsEnabled ? 0 : 1;
+            slideAmount = animationsEnabled ? 0 : 1;
             shown = true;
             refresh();
             focusedKey = slots[0]?.key ?? null;
         }
-        function close() {
+        function close(animate = false) {
+            if (clearing) {
+                clearMotion.stop();
+                finishClear();
+                animate = false;
+            }
+            if (animate && animationsEnabled && shown && mapped) {
+                if (exiting)
+                    return;
+                for (const slot of slots)
+                    slot.card?.closeDropdown();
+                cancelFocusReturn();
+                scrollController.stop();
+                slideEntrance.stop();
+                exiting = true;
+                slideExit.start();
+                return;
+            }
+            slideExit.stop();
+            exiting = false;
             cancelFocusReturn();
             pointerRelease.stop();
             pointerPressTarget = null;
             thaw.stop();
             layout.stop();
             shown = false;
+            resetClear();
             mapped = false;
             confirming = false;
             scrollController.stop();
@@ -422,11 +501,12 @@ Scope {
             initialKeys = [];
             failedImages = [];
             clearSourceKey = "";
-            clearSourceName = "";
             clearOrigin = null;
             focus = false;
             entrance.stop();
             entranceAmount = 1;
+            slideEntrance.stop();
+            slideAmount = 1;
         }
         function frameSubmitted(visible) {
             if (!shown || !visible || mapped)
@@ -437,6 +517,7 @@ Scope {
             if (animationsEnabled) {
                 entranceAmount = 0;
                 entrance.start();
+                slideEntrance.start();
             }
         }
         function entry(key) {
@@ -524,7 +605,7 @@ Scope {
             if (!visibleSlots().some(slot => slot.key === focusedKey)) {
                 const live = visibleSlots();
                 focusedKey = live[Math.max(0, Math.min(previousIndex, live.length - 1))]?.key ?? null;
-                if (mapped && !confirming)
+                if (mapped && !confirming && !groupClearArmed)
                     focusEntry(focusedKey, keyboardInput);
             }
             // Waiting for a layout freeze is not DND/fullscreen suppression.
@@ -533,13 +614,17 @@ Scope {
                     if (!initialKeys.includes(value.key))
                         value.missed = false;
                 }
-                controller.drawnIds = confirming ? [] : visibleSlots().map(slot => slot.key);
+                controller.drawnIds = visibleSlots().map(slot => slot.key);
                 if (next.some(slot => !old.some(previous => previous.key === slot.key)) && animationsEnabled && !entrance.running) {
                     entranceAmount = 0;
                     entrance.start();
                 }
             }
             refreshing = false;
+            if ((confirming || groupClearArmed) && (!clearOrigin || !clearOrigin.visible))
+                cancelClear(false);
+            if ((confirming || groupClearArmed) && clearOrigin && focusTarget === clearOrigin && clearOrigin.visible && view.Window.window?.activeFocusItem === list.currentItem)
+                clearOrigin.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
             // ListView's sizing delegates are not keyboard stops. Rebuilding its
             // model must not replace the focus of a surviving card or command.
             if (mapped && shown && !confirming && focusCard && focusedKey === focusCard.entry.key && slots.some(slot => slot.card === focusCard) && !focusCard.menuOpen && ownsFocus(focusCard, focusTarget) && focusTarget.visible && focusTarget.enabled && view.Window.window?.activeFocusItem === list.currentItem)
@@ -561,9 +646,17 @@ Scope {
             const local = item.mapFromItem(view, position.x, position.y);
             return item.contains(local);
         }
+        function pointerTakeover() {
+            cancelFocusReturn();
+            keyboardInput = false;
+            keyboardNavigated = false;
+            const focused = view.Window.window?.activeFocusItem;
+            if (focused && ownsFocus(view, focused) && "focusReason" in focused)
+                focused.focusReason = Qt.MouseFocusReason;
+        }
         function pointerTarget(position) {
             if (confirming)
-                return [cancel, confirm].find(item => pointerContains(item, position)) || null;
+                return pointerContains(clearTrigger, position) ? clearTrigger : null;
             if (pointerContains(clearTrigger, position))
                 return clearTrigger;
             if (!pointerContains(viewport, position))
@@ -584,7 +677,7 @@ Scope {
             return null;
         }
         function followPointer(position) {
-            if (!focusFollowsPointer || !shown || !mapped || !surfaceActive || menuSurface || inputPress.active)
+            if (!focusFollowsPointer || !shown || !mapped || !surfaceActive || menuSurface || confirming || groupClearArmed || inputPress.active)
                 return false;
             const target = pointerTarget(position);
             if (!target)
@@ -671,56 +764,116 @@ Scope {
             if (!value)
                 return;
             if (identifier === "default" && !(value.members.length && value.actions.some(action => action.identifier === "default"))) {
-                dismiss(key);
+                if (!controller.retainActions)
+                    dismiss(key);
                 return;
             }
             if (controller.invokeEntry(value, identifier) && identifier === "default")
                 closeRequested();
         }
         function beginClear(sourceKey = "") {
+            cancelFocusReturn();
             clearSourceKey = sourceKey;
             const group = groups.find(value => value.sourceKey === sourceKey);
-            clearSourceName = group?.sourceName || "";
             clearOrigin = group?.clearControl || clearTrigger;
-            keptHeight = normalHeight;
-            const oldTrigger = clearOrigin.mapToItem(view, 0, 0);
-            const oldWidth = clearOrigin.width;
-            const oldHeight = clearOrigin.height;
             for (const slot of slots)
                 slot.card?.closeDropdown();
             scrollController.stop();
-            confirming = true;
-            confirmationPairY = 0;
-            confirmationPairX = confirmation.readingLeft - Style.popupQuietFeedbackOutset;
-            const verb = confirm.mapToItem(view, 0, 0);
-            if (verb.x < oldTrigger.x + oldWidth && verb.x + confirm.width > oldTrigger.x && verb.y < oldTrigger.y + oldHeight && verb.y + confirm.height > oldTrigger.y) {
-                // Prefer a small horizontal move over a tall empty confirmation.
-                const left = oldTrigger.x - pair.width - 8 * s;
-                if (left >= 8 * s)
-                    confirmationPairX = Math.min(confirmationPairX, left);
-                else
-                    confirmationPairY = oldTrigger.y + oldHeight + 8 * s;
-            }
-            cancel.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+            confirming = !group;
+            clearOrigin.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.MouseFocusReason);
         }
-        function cancelClear() {
+        function cancelClear(restoreFocus = true) {
+            if (clearing)
+                return;
             confirming = false;
             const target = clearOrigin?.visible ? clearOrigin : clearTrigger.visible ? clearTrigger : empty;
-            target.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
             clearOrigin = null;
             clearSourceKey = "";
-            clearSourceName = "";
+            if (restoreFocus)
+                target.forceActiveFocus(keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        }
+        function visibleClearTargets() {
+            const targets = [];
+            for (const slot of visibleSlots()) {
+                if (!clearKeys.includes(slot.key))
+                    continue;
+                const target = slot.group && !slot.group.expanded ? slot.group : slot.card;
+                if (!target || !target.visible || targets.includes(target))
+                    continue;
+                const top = target.mapToItem(list, 0, 0).y;
+                if (top + target.height > 0 && top < list.height)
+                    targets.push(target);
+            }
+            // Follow the bottom clear action upward through the visible entries.
+            return targets.sort((a, b) => b.mapToItem(list, 0, 0).y - a.mapToItem(list, 0, 0).y);
+        }
+        function clearOffsetFor(target) {
+            const index = clearTargets.indexOf(target);
+            if (index < 0)
+                return 0;
+            const elapsed = (1 - clearAmount) * clearDuration - index * clearEntryDelay;
+            const progress = Math.max(0, Math.min(1, elapsed / clearEntryDuration));
+            // Each entry gets the same easing, independently of its start delay.
+            const eased = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(2 - 2 * progress, 3) / 2;
+            return eased * clearSlideDistance;
         }
         function clearAll() {
-            for (const value of clearEntries.slice()) {
-                if (!controller.dismissEntry(value, true))
-                    console.warn("harmony-panel notifications: clear failed key=" + value.key);
+            if (clearing)
+                return;
+            clearKeys = clearEntries.map(value => value.key);
+            clearTargets = visibleClearTargets();
+            clearing = true;
+            scrollController.stop();
+            if (animationsEnabled && clearTargets.length)
+                clearMotion.start();
+            else {
+                clearAmount = 0;
+                finishClear();
             }
+        }
+        function finishClear() {
+            if (!clearing || clearSubmitted)
+                return;
+            clearSubmitted = true;
+            clearDispatching = true;
+            clearPendingKeys = clearKeys.slice();
+            for (const key of clearKeys) {
+                const value = entry(key);
+                if (value && !controller.dismissEntry(value, true)) {
+                    console.warn("harmony-panel notifications: clear failed key=" + key);
+                    clearPendingKeys = clearPendingKeys.filter(pending => pending !== key);
+                }
+            }
+            clearDispatching = false;
+            reconcileClear();
+            if (clearing)
+                clearAck.start();
+        }
+        function reconcileClear() {
+            if (!clearing || !clearSubmitted || clearDispatching)
+                return;
+            clearPendingKeys = clearPendingKeys.filter(key => !!entry(key));
+            if (!clearPendingKeys.length)
+                completeClear();
+        }
+        function resetClear() {
+            clearAck.stop();
+            clearKeys = [];
+            clearTargets = [];
+            clearPendingKeys = [];
+            clearSubmitted = false;
+            clearDispatching = false;
             confirming = false;
             clearOrigin = null;
             clearSourceKey = "";
-            clearSourceName = "";
+            clearAmount = 1;
+            clearing = false;
+        }
+        function completeClear() {
+            // Retire old cards/groups offscreen before resetting their position.
+            clearing = false;
             refresh();
+            resetClear();
             focusEntry(visibleSlots()[0]?.key ?? null);
         }
         function commands() {
@@ -743,18 +896,20 @@ Scope {
             if (event.key === Qt.Key_Escape) {
                 if (menuSurface) {
                     focusedCard?.closeDropdown();
-                } else if (confirming)
+                } else if (confirming || groupClearArmed)
                     cancelClear();
                 else
                     closeRequested();
                 return;
             }
-            if (confirming) {
-                if ([Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key))
-                    (cancel.activeFocus ? confirm : cancel).forceActiveFocus(Qt.TabFocusReason);
-                else
-                    event.accepted = false;
-                return;
+            if (confirming || groupClearArmed) {
+                if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+                    event.accepted = event.isAutoRepeat;
+                    return;
+                }
+                cancelClear(false);
+                if ([Qt.Key_Delete, Qt.Key_Backspace].includes(event.key))
+                    return;
             }
             if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
                 tab(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier));
@@ -836,12 +991,7 @@ Scope {
                         // Keep a keyboard-only dismiss target painted until the
                         // release has dispatched, even as keyboard feedback ends.
                         view.pointerPressTarget = view.pointerTarget(pointerInputObserver.mapToItem(view, point.position.x, point.position.y));
-                        view.cancelFocusReturn();
-                        view.keyboardInput = false;
-                        view.keyboardNavigated = false;
-                        const focused = view.Window.window?.activeFocusItem;
-                        if (focused && view.ownsFocus(view, focused) && "focusReason" in focused)
-                            focused.focusReason = Qt.MouseFocusReason;
+                        view.pointerTakeover();
                     } else if (view.shown) {
                         pointerRelease.start();
                     } else {
@@ -857,8 +1007,27 @@ Scope {
             resolveTarget: point => null
             onMoved: position => view.followPointer(view.mapFromGlobal(position.x, position.y))
         }
+        MouseArea {
+            // The first press elsewhere cancels only, never dismisses a card
+            // or invokes an action underneath the inline confirmation.
+            z: 2
+            x: inputRegion.x
+            y: inputRegion.y
+            width: inputRegion.width
+            height: inputRegion.height
+            enabled: view.confirming || view.groupClearArmed
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => {
+                view.pointerTakeover();
+                const point = mapToItem(view, mouse.x, mouse.y);
+                if (view.pointerContains(view.clearOrigin, point))
+                    mouse.accepted = false;
+                else
+                    view.cancelClear(false);
+            }
+        }
         Instantiator {
-            model: view.commands().concat([clearTrigger, cancel, confirm])
+            model: view.commands().concat([clearTrigger])
             delegate: QtObject {
                 required property Item modelData
                 Component.onCompleted: modelData.Keys.forwardTo = [view]
@@ -868,6 +1037,7 @@ Scope {
             target: view.controller
             function onEntriesChanged() {
                 view.refresh();
+                view.reconcileClear();
             }
         }
         Timer {
@@ -908,33 +1078,72 @@ Scope {
                 }
             }
         }
+        NumberAnimation {
+            id: slideEntrance
+            target: view
+            property: "slideAmount"
+            to: 1
+            duration: Style.notificationEnterDuration
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            id: slideExit
+            target: view
+            property: "slideAmount"
+            to: 0
+            duration: Style.notificationExitDuration
+            easing.type: Easing.OutCubic
+            onFinished: view.close()
+        }
+        Timer {
+            id: clearAck
+            interval: 2000
+            onTriggered: {
+                console.warn("harmony-panel notifications: clear acknowledgement timed out keys=" + view.clearPendingKeys.join(","));
+                view.completeClear();
+            }
+        }
+        NumberAnimation {
+            id: clearMotion
+            target: view
+            property: "clearAmount"
+            from: 1
+            to: 0
+            duration: view.clearDuration
+            easing.type: Easing.Linear
+            onFinished: view.finishClear()
+        }
         onAnimationsEnabledChanged: if (!animationsEnabled) {
+            if (clearing) {
+                clearMotion.stop();
+                clearAmount = 0;
+                finishClear();
+            }
+            if (exiting)
+                close();
             entrance.stop();
             entranceAmount = 1;
+            slideEntrance.stop();
+            slideAmount = 1;
         }
         Item {
             id: inputRegion
             x: (empty.visible ? empty.x : 0) - view.frameClearance
             y: -view.frameClearance
             width: (empty.visible ? empty.width : view.width) + 2 * view.frameClearance
-            height: (view.confirming ? Math.max(view.keptHeight, confirmation.height) : view.normalHeight) + 2 * view.frameClearance
-            MouseArea {
-                anchors.fill: parent
-                // The vacated entries/footer cannot click through a confirmation.
-                enabled: view.confirming
-            }
+            height: view.normalHeight + 2 * view.frameClearance
         }
         Item {
             id: viewport
             readonly property real sizeBoost: view.s
-            // Leave one device pixel around the frame; the scrollbar stays outside.
+            // Keep vertical clipping/fades, but let swipes paint to the screen edge.
             x: -view.frameClearance
             y: -view.frameClearance
-            width: Frame.pixelExtent(view.width + 2 * view.frameClearance, view.frameDevicePixelRatio)
+            width: Frame.pixelExtent(view.width + 2 * view.frameClearance + view.swipeRunway, view.frameDevicePixelRatio)
             height: Frame.pixelExtent(list.height + 2 * view.frameClearance, view.frameDevicePixelRatio)
             layer.textureSize: view.frameDevicePixelRatio > 0 ? Qt.size(Math.round(width * view.frameDevicePixelRatio), Math.round(height * view.frameDevicePixelRatio)) : Qt.size(0, 0)
             clip: true
-            visible: !view.confirming && view.slots.length > 0
+            visible: view.slots.length > 0
             opacity: replacement.amount
             ListView {
                 id: list
@@ -952,7 +1161,7 @@ Scope {
                 contentHeight: Math.max(0, view.entriesHeight)
                 clip: false
                 boundsBehavior: Flickable.StopAtBounds
-                interactive: view.shown && !view.confirming
+                interactive: view.shown
                 PopupEdgeFade {
                     id: fade
                     view: list
@@ -970,22 +1179,22 @@ Scope {
                 TouchpadScrollController {
                     id: scrollController
                     flickable: list
-                    speed: 3.5
                     wheelStep: 240
-                    wheelAnimationDuration: 220
                     verticalOnly: true
                 }
             }
         }
-        PopupDetailCommand {
+        NotificationClearButton {
             id: clearTrigger
             objectName: "notificationClearTrigger"
             x: (view.width - width) / 2
             y: list.height + view.footerSpacing
             width: Math.min(view.width, Math.ceil(implicitWidth))
-            visible: !view.confirming && view.slots.some(slot => slot.card)
-            opacity: view.entranceAmount * replacement.amount
-            text: qsTr("Clear all")
+            visible: view.slots.some(slot => slot.card)
+            opacity: view.entranceAmount * replacement.amount * (view.clearSourceKey === "" ? view.clearAmount : 1)
+            armed: view.confirming
+            restText: qsTr("Clear all")
+            name: armed ? qsTr("Confirm clearing all notifications") : restText
             flat: true
             tier: "quiet"
             font.pixelSize: Style.quietSize
@@ -994,19 +1203,13 @@ Scope {
             label.wrapMode: Text.NoWrap
             label.elide: Text.ElideRight
             animationsEnabled: view.animationsEnabled
-            background: Rectangle {
-                objectName: "notificationClearSurface"
-                radius: height / 2
-                color: clearTrigger.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed)
-                border.width: Style.osdBorderWidth
-                border.color: PopupStyle.osdEdge
-                PopupFocusRing {
-                    active: clearTrigger.enabled && clearTrigger.visualFocus
-                    inset: true
-                    targetRadius: parent.radius
-                }
+            background.objectName: "notificationClearSurface"
+            onTriggered: {
+                if (armed)
+                    view.clearAll();
+                else
+                    view.beginClear();
             }
-            onClicked: view.beginClear()
         }
         TextMetrics {
             id: emptyTitleMetrics
@@ -1018,12 +1221,12 @@ Scope {
             objectName: "notificationListEmpty"
             x: (view.width - width) / 2
             width: Math.min(view.width, Math.ceil(readingLeft + emptyTitleMetrics.advanceWidth + readingRight))
-            visible: !view.confirming && !view.slots.some(slot => slot.card)
+            visible: !view.clearing && !view.slots.some(slot => slot.card)
             sizeBoost: view.s
             frameDevicePixelRatio: view.frameDevicePixelRatio
             frameOrigin: Qt.point(view.x + x, view.y + y)
             interactive: false
-            opacity: view.entranceAmount * replacement.amount
+            opacity: view.entranceAmount * replacement.amount * emptyEntrance.amount
             trailingLaneWidth: 0
             entry: ({
                     summary: qsTr("No notifications"),
@@ -1037,55 +1240,13 @@ Scope {
             animationsEnabled: view.animationsEnabled
             active: view.shown
         }
-        NotificationCard {
-            id: confirmation
-            objectName: "notificationListConfirmation"
-            visible: view.confirming
-            sizeBoost: view.s
-            frameDevicePixelRatio: view.frameDevicePixelRatio
-            frameOrigin: Qt.point(view.x + x, view.y + y)
-            interactive: false
-            opacity: replacement.amount
-            trailingLaneWidth: 0
-            height: Math.max(naturalHeight, pair.y + pair.height + 8 * view.s)
-            entry: ({
-                    summary: view.clearSourceKey ? qsTr("Clear notifications from %1?").arg(view.clearSourceName) : qsTr("Clear all notifications?"),
-                    body: view.clearEntries.some(value => value.members.length) ? qsTr("Also dismisses %1 that are still active.").arg(view.clearEntries.filter(value => value.members.length).length) : "",
-                    members: [],
-                    actions: [],
-                    appIcon: view.bellArtwork
-                })
-            Row {
-                id: pair
-                objectName: "notificationClearPair"
-                parent: confirmation.paintedItem
-                x: view.confirmationPairX
-                y: Math.max(confirmation.naturalHeight + 4 * view.s, view.confirmationPairY)
-                spacing: 8 * view.s
-                PopupDetailCommand {
-                    id: cancel
-                    objectName: "notificationClearCancel"
-                    text: qsTr("Cancel")
-                    flat: true
-                    tier: "quiet"
-                    leftPadding: Style.popupQuietFeedbackOutset
-                    rightPadding: leftPadding
-                    cornerScale: 1
-                    label.wrapMode: Text.NoWrap
-                    animationsEnabled: view.animationsEnabled
-                    onClicked: view.cancelClear()
-                }
-                PopupDetailCommand {
-                    id: confirm
-                    objectName: "notificationClearConfirm"
-                    text: view.clearSourceKey ? qsTr("Clear") : qsTr("Clear all")
-                    tier: "direct"
-                    cornerScale: 1
-                    label.wrapMode: Text.NoWrap
-                    animationsEnabled: view.animationsEnabled
-                    onClicked: view.clearAll()
-                }
-            }
+        ContentEntrance {
+            id: emptyEntrance
+            animationsEnabled: view.animationsEnabled
+            duration: 320
+            easingType: Easing.InOutCubic
+            active: view.shown && !view.clearing && !view.slots.some(slot => slot.card)
+            revision: emptyEntrance.active
         }
         Component {
             id: cards
@@ -1094,14 +1255,25 @@ Scope {
         Component {
             id: sourceGroups
             NotificationSourceGroup {
+                id: sourceGroup
                 width: view.width
                 sizeBoost: view.s
                 frameClearance: view.frameClearance
+                swipeRunway: view.swipeRunway
                 popupHost: view.popupHost
                 animationsEnabled: view.animationsEnabled
                 headingOpacity: entering ? view.entranceAmount : 1
+                x: view.clearOffsetFor(sourceGroup)
+                clearControlOffset: expanded ? view.clearOffsetFor(slots[slots.length - 1]?.card) : 0
+                clearArmed: view.groupClearArmed && view.clearSourceKey === sourceKey
                 onToggled: view.toggleSource(sourceKey)
-                onClearRequested: view.beginClear(sourceKey)
+                onClearRequested: {
+                    if (clearArmed)
+                        view.clearAll();
+                    else
+                        view.beginClear(sourceKey);
+                }
+                onClearCancelled: view.cancelClear(false)
                 onFocused: control => {
                     if (slots.length)
                         view.focusedKey = slots[0].key;
@@ -1131,6 +1303,7 @@ Scope {
         Component {
             id: cardClips
             Item {
+                width: parent ? parent.width : 0
                 clip: true
             }
         }
@@ -1140,6 +1313,7 @@ Scope {
         id: card
         property Content listOwner: null
         property bool entering: false
+        property bool swipingAway: false
         property bool menuFromEntry: false
         property real listY: y
         readonly property var sourceGroup: listOwner?.slots.find(slot => slot.key === entry.key)?.group || null
@@ -1158,9 +1332,15 @@ Scope {
         frameOrigin: Qt.point(listOwner?.x || 0, (listOwner?.y || 0) + listY - (listOwner?.listView.contentY || 0))
         frameAlignmentMoving: listOwner?.frameAlignmentMoving || false
         animationsEnabled: listOwner?.animationsEnabled !== false
+        interactive: !swipingAway
+        transform: Translate {
+            x: card.listOwner?.clearOffsetFor(card) || 0
+        }
         disclosureOnClick: !!sourceGroup && !sourceGroup.expanded && sourceGroup.slots.length > 1
         popupHost: listOwner?.popupHost || card
         resolveIcon: listOwner?.resolveIcon || (name => name)
+        electronApps: listOwner?.controller?.electronApps || []
+        dismissOnClick: listOwner?.controller?.retainActions !== true
         frozen: listOwner?.frozen || false
         showDismiss: dismissedVisible || dismissAmount > 0
         trailingLaneWidth: Math.max(35.2 * sizeBoost, reservedTimeWidth)
@@ -1168,7 +1348,27 @@ Scope {
         Accessible.name: [entry.appName || "", summary].filter(Boolean).join(". ")
         Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", disclosureOnClick ? "Enter to expand source" : hasDefault ? "Enter to open" : "Enter to dismiss"].filter(Boolean).join(". ")
         onDisclosureRequested: listOwner.toggleSource(sourceGroup.sourceKey)
-        onDismissed: listOwner.dismiss(entry.key)
+        onSwipeCommitted: swipingAway = true
+        onDismissed: {
+            if (swipingAway && animationsEnabled) {
+                exitSlide.to = Math.max(swipeOffset, width + (listOwner?.swipeRunway || 0) + (listOwner?.frameClearance || 0));
+                exitSlide.start();
+            } else {
+                listOwner.dismiss(entry.key);
+            }
+        }
+        NumberAnimation {
+            id: exitSlide
+            target: card
+            property: "swipeOffset"
+            duration: Style.notificationExitDuration
+            easing.type: Easing.OutCubic
+            onFinished: card.listOwner?.dismiss(card.entry.key)
+        }
+        onAnimationsEnabledChanged: if (!animationsEnabled && exitSlide.running) {
+            exitSlide.stop();
+            listOwner?.dismiss(entry.key);
+        }
         onInvoked: identifier => listOwner.invoke(entry.key, identifier)
         onBodyExpandedChanged: listOwner?.scheduleLayout()
         onBodyAnimatingChanged: {
@@ -1234,7 +1434,7 @@ Scope {
             text: card.timeLabel
             horizontalAlignment: Text.AlignRight
             width: card.trailingLaneWidth
-            color: Style.secondary
+            color: PopupStyle.secondary
             font: timeMetrics.font
             opacity: card.stackDismissSuppressed ? 0 : 1 - card.dismissAmount
         }

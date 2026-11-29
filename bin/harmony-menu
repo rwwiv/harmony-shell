@@ -1,0 +1,85 @@
+#!/bin/bash
+
+# Send one bounded request to an already-running native Harmony surface.
+usage() {
+  printf '%s\n' \
+    'Usage: harmony-menu system|session|calendar|network|tray|keybinds' \
+    '       harmony-menu bar toggle' \
+    '       harmony-menu notifications dismiss|dismiss-all|invoke|restore|history' \
+    '       harmony-menu dnd toggle'
+}
+
+target=${1,,}
+action=toggle
+case "$target" in
+system | session | calendar | network | tray | keybinds)
+  (( $# == 1 )) || { usage >&2; exit 2; }
+  [[ $target == system ]] && target=session
+  ;;
+bar | dnd)
+  if (( $# != 2 )) || [[ $2 != toggle ]]; then
+    usage >&2
+    exit 2
+  fi
+  ;;
+notifications)
+  if (( $# != 2 )) || [[ ! $2 =~ ^(dismiss|dismiss-all|invoke|restore|history)$ ]]; then
+    usage >&2
+    exit 2
+  fi
+  action=$2
+  [[ $action == dismiss-all ]] && action=dismissAll
+  ;;
+--help | -h)
+  (( $# == 1 )) || { usage >&2; exit 2; }
+  usage
+  exit 0
+  ;;
+*)
+  usage >&2
+  exit 2
+  ;;
+esac
+
+config="$HOME/.local/share/harmony/panel.qml"
+if [[ $target == notifications || $target == dnd ]] && [[ -e "$HOME/.config/harmony/notification-service" ]]; then
+  config="$HOME/.local/share/harmony/notifications.qml"
+fi
+
+reply=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/harmony-${target}-ipc.XXXXXX") || exit 2
+client=
+cleanup_ipc() {
+  rm -f -- "$reply" || printf 'harmony-menu: failed to remove IPC reply: %s\n' "$reply" >&2
+}
+cancel_ipc() {
+  trap '' HUP INT TERM
+  if [[ -n $client ]]; then
+    kill -TERM "$client" 2>/dev/null || :
+    wait "$client" 2>/dev/null || :
+  fi
+  exit 130
+}
+trap cleanup_ipc EXIT
+trap cancel_ipc HUP INT TERM
+
+# Never replay a request: a lost reply does not mean the action was not applied.
+timeout --foreground --kill-after=1s 2s quickshell ipc --path "$config" call -- "$target" "$action" >"$reply" &
+client=$!
+if wait "$client"; then
+  client=
+  # BarVisibility.toggle returns void; all other routes acknowledge with bool.
+  [[ $target == bar ]] && exit 0
+  response=$(cat -- "$reply") || exit 2
+  [[ $response == true ]] && exit 0
+  printf 'harmony-menu: %s %s was not acknowledged; not retried: %s\n' "$target" "$action" "${response:0:1024}" >&2
+  exit 2
+else
+  status=$?
+  client=
+  printf 'harmony-menu: %s %s IPC failed or timed out (status %s); not retried\n' "$target" "$action" "$status" >&2
+  [[ $status == 130 ]] && exit 130
+  if [[ $target == bar ]]; then
+    exit "$status"
+  fi
+  exit 2
+fi

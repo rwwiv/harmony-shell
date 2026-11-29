@@ -11,9 +11,12 @@ Item {
     // Compatibility setting; status artwork always changes immediately.
     property bool animationsEnabled: true
     readonly property rect layoutBounds: Qt.rect((width - 18) / 2, (height - 18) / 2, 18, 18)
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 16, 16) : Qt.rect(2, 1.5, 14, 14.5)
+    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 16, 16) : Qt.rect(2.75, 0.5, 12.75, 17)
     implicitWidth: 18
     implicitHeight: 18
+    // "zzz": three sharp-edged Z's zig-zagging upward, each about 1.65x the
+    // last and tilted, with a heavier stroke as they grow. Generated from
+    // centers, sizes and tilts, then scaled to fill and center the 18px slot.
     Shape {
         anchors.centerIn: parent
         width: 18
@@ -21,14 +24,36 @@ Item {
         visible: !Icons.IconStyle.heavy && root.dndEnabled !== null
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: "transparent"
-            fillColor: root.color
+            strokeColor: root.color
+            strokeWidth: 1.265
+            fillColor: "transparent"
+            capStyle: ShapePath.SquareCap
+            joinStyle: ShapePath.MiterJoin
+            miterLimit: 2
             PathSvg {
-                // Symmetric circular crescent: outer radius 7, inner radius 6,
-                // centers 3.5 apart, joined by tangent radius-0.65 round caps.
-                // Rotated -45 degrees and normalized once to visible [2,16]
-                // bounds. Reflection across x+y=18 exchanges identical horns.
-                path: "M 5.328870,2.121758 A 7.594739,7.594739 0 1,0 15.878242,12.671130 A 0.705226,0.705226 0 0,0 15.000086,11.634309 A 6.509776,6.509776 0 0,1 6.365691,2.999914 A 0.705226,0.705226 0 0,0 5.328870,2.121758 Z"
+                path: "M4.673 14.84 Q5.637 14.563 6.601 14.287 L5.226 16.768 Q6.19 16.491 7.154 16.215"
+            }
+        }
+        ShapePath {
+            strokeColor: root.color
+            strokeWidth: 1.483
+            fillColor: "transparent"
+            capStyle: ShapePath.SquareCap
+            joinStyle: ShapePath.MiterJoin
+            miterLimit: 2
+            PathSvg {
+                path: "M11.131 9.295 Q12.772 9.526 14.412 9.757 L10.67 12.577 Q12.31 12.808 13.951 13.038"
+            }
+        }
+        ShapePath {
+            strokeColor: root.color
+            strokeWidth: 1.744
+            fillColor: "transparent"
+            capStyle: ShapePath.SquareCap
+            joinStyle: ShapePath.MiterJoin
+            miterLimit: 2
+            PathSvg {
+                path: "M3.718 2.055 Q6.494 1.764 9.269 1.472 L4.302 7.606 Q7.077 7.314 9.852 7.023"
             }
         }
     }

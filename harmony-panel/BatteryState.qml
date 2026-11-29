@@ -43,6 +43,8 @@ Scope {
             secondsToEmpty: ready ? Battery.positive(device.timeToEmpty) : null,
             secondsToFull: ready ? Battery.positive(device.timeToFull) : null,
             capacityWh: ready ? Battery.positive(device.energyCapacity) : null,
+            // The composite display device carries no health; read the physical battery.
+            health: Battery.health(UPower.devices.values),
             onBattery: UPower.onBattery,
             holdSnapshot: kernel.snapshot
         };

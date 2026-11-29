@@ -40,7 +40,7 @@ Scope {
     property var noticeHelper: noticeProcess
     property string noticeHelperPath: Quickshell.shellPath("portal_notice.py")
     property string noticeIconDirectory: Quickshell.shellPath("assets/icons")
-    property string noticeLockPath: Quickshell.env("XDG_RUNTIME_DIR") + "/harmony-portal-notice.lock"
+    property string noticeLockPath: Quickshell.env("XDG_RUNTIME_DIR") + "/harmony/portal-notice.lock"
     property int postedMs: 5000
     property int acquiringMs: 6000
     property var followUpMs: [20000, 60000, 180000]

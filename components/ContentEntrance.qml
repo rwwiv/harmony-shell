@@ -10,6 +10,8 @@ Item {
     property var revision: null
     property string direction: "replace"
     property string runningDirection: "replace"
+    property int duration: runningDirection === "replace" ? Style.contentMotionDuration : Style.popupMotionDuration
+    property int easingType: Easing.OutCubic
     readonly property real offsetX: runningDirection === "replace" ? 0 : (1 - amount) * Style.popupMotionOffset * (runningDirection === "deeper" ? 1 : -1) * (LayoutMirroring.enabled ? -1 : 1)
     property real amount: 1
     property bool ready: false
@@ -40,7 +42,7 @@ Item {
         target: root
         property: "amount"
         to: 1
-        duration: root.runningDirection === "replace" ? Style.contentMotionDuration : Style.popupMotionDuration
-        easing.type: Easing.OutCubic
+        duration: root.duration
+        easing.type: root.easingType
     }
 }

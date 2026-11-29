@@ -21,6 +21,7 @@ Item {
     property real availableHeight: 640
     property Item popupHost: root
     property var resolveIcon: name => name
+    property var invokeAction: (entry, identifier) => controller.invokeEntry(entry, identifier)
     property var slots: []
     property var exits: []
     property var knownKeys: []
@@ -33,7 +34,7 @@ Item {
     readonly property bool selected: !!screen && !!route && route.notificationScreen === screen
     readonly property bool suppressed: captureActive || !!controller?.listOpen
     readonly property bool listed: controller?.listOpen === true
-    readonly property var live: controller ? controller.entries.filter(entry => entry.members.length || entry.recoveryPending).concat(controller.restored ? [controller.restored] : []).sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key)) : []
+    readonly property var live: controller ? controller.entries.filter(entry => !entry.popupHidden && (entry.members.length || entry.recoveryPending)).concat(controller.restored ? [controller.restored] : []).sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key)) : []
     readonly property var eligible: live.filter(entry => !Rules.held(entry, controller?.dndState?.enabled === true))
     readonly property var inputItems: suppressed || !selected ? [] : slots.filter(slot => slot.card && !slot.hidden).map(slot => slot.input)
     readonly property var drawnIds: suppressed || !selected ? [] : slots.filter(slot => slot.card && !slot.hidden).map(slot => slot.key)
@@ -344,7 +345,10 @@ Item {
                 }
             }
             slot.input.y = slot.y + (slot.card?.frameOffset.y || 0);
-            slot.input.x = slot.card ? slot.card.x + slot.card.swipeOffset + slot.card.frameOffset.x : 0;
+            if (slot.card)
+                slot.card.updateInputX();
+            else
+                slot.input.x = 0;
         }
         slots = next;
         updating = false;
@@ -389,6 +393,7 @@ Item {
         frameAlignmentMoving: root.slots.some(slot => slot.card?.bodyAnimating)
         frameOrigin: Qt.point(root.x, root.y + y)
         resolveIcon: root.resolveIcon
+        electronApps: root.controller.electronApps || []
         animationsEnabled: root.animationsEnabled
         popupHost: root.popupHost
         freezeZone: root.frozen
@@ -404,7 +409,7 @@ Item {
             else
                 root.controller.dismissEntry(root.controller.entries.find(value => value.key === card.entry.key));
         }
-        onInvoked: identifier => root.controller.invokeEntry(root.controller.entries.find(value => value.key === card.entry.key), identifier)
+        onInvoked: identifier => root.invokeAction(root.controller.entries.find(value => value.key === card.entry.key), identifier)
         onSwipeCommitted: swipingAway = true
         onPressingChanged: root.updateFreeze()
         onMenuOpenChanged: root.updateFreeze()
@@ -426,7 +431,9 @@ Item {
         function updateInputX() {
             const slot = root.slots.find(value => value.card === card);
             if (slot) {
-                slot.input.x = card.x + card.swipeOffset + card.frameOffset.x;
+                // Retain the resting hit area so a stationary pointer gets ScrollEnd.
+                slot.input.x = card.x + card.frameOffset.x;
+                slot.input.width = card.width + card.swipeOffset;
                 slot.input.y = card.y + card.frameOffset.y;
             }
         }

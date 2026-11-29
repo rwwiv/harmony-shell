@@ -52,6 +52,11 @@ Item {
             outputLease.restart();
     }
 
+    function beginReadback(action) {
+        if (pending === action)
+            deadline.restart();
+    }
+
     function screenFor(name) {
         // An explicitly named, removed monitor must not redirect stale feedback.
         if (name)
@@ -136,6 +141,7 @@ Item {
             "writeCompleted": false,
             "lastObserved": -1,
             "attempts": 0,
+            "interaction": target && target.service === service && target.node === service.node ? target.interaction : {},
             "serial": sequence
         };
         // Keep independent bounded accumulators when input/output or a separate
@@ -147,7 +153,13 @@ Item {
             outputTarget = pending;
             outputLease.restart();
         }
-        deadline.restart();
+        // The resident owns bounded writes. Its final read starts the
+        // confirmation budget, including read-only tickets queued behind writes.
+        // Native compatibility actions have no resident queue to await.
+        if (externalWrite)
+            deadline.stop();
+        else
+            deadline.restart();
         if (delta !== 0 && !externalWrite)
             service.setVolume(expected);
 
@@ -214,6 +226,15 @@ Item {
             text: ""
         }, action.screen);
         return "shown";
+    }
+
+    // Intermediate external readbacks renew feedback without settling the
+    // latest target or changing its presentation generation.
+    function observeReadback(action, level, muted) {
+        const current = pending;
+        if (!current || !action.externalWrite || !action.writeCompleted || !action.feedback || current.feedback !== action.feedback || current.service !== action.service || current.node !== action.node || current.kind !== action.kind || !action.service.available || action.service.node !== action.node || !Number.isFinite(level) || level < 0 || level > 10)
+            return false;
+        return display({kind: current.kind, level: level, muted: muted, text: ""}, current.screen);
     }
 
     onScreensChanged: {

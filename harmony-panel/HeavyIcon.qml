@@ -23,6 +23,7 @@ Item {
             id: contour
             required property var modelData
             anchors.fill: parent
+            opacity: contour.modelData.opacity ?? 1
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeWidth: contour.modelData.outline ? 0.75 : 0

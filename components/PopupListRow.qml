@@ -13,6 +13,8 @@ Controls.Control {
     property string errorText: ""
     property string readingText: ""
     property Component readingComponent: null
+    // Leading readings share the overview's glyph gutter; trailing remains the default.
+    property bool readingLeading: false
     property Component nameTrailingComponent: null
     property var actions: []
     property bool current: false
@@ -36,6 +38,7 @@ Controls.Control {
     property alias errorLabel: failure
     property alias tooltip: nameTooltip
     property alias readingItem: reading.item
+    property alias readingSlot: reading
     readonly property alias pointerMotion: motion
     readonly property bool validVariant: variant === "option" || variant === "action"
     readonly property bool option: variant === "option"
@@ -44,8 +47,10 @@ Controls.Control {
     readonly property bool hasMenuLane: option || !inert && lane === "menu"
     readonly property real laneWidth: hasMenuLane ? Style.popupTrailingActionWidth : 0
     readonly property real actionWidth: !option && !inert && lane !== "none" ? commandWidth : 0
-    readonly property real readingWidth: option ? Style.popupListReadingSize : 0
-    readonly property real nameWidth: Math.max(0, width - laneWidth - (actionWidth ? actionWidth + Style.spaceRelated : 0) - (readingWidth ? readingWidth + Style.spaceRelated : 0) - (laneWidth ? Style.spaceRelated : 0))
+    readonly property real readingWidth: option || readingLeading && readingComponent !== null ? Style.popupListReadingSize : 0
+    readonly property real readingGap: readingLeading ? Style.popupGlyphGutterGap : Style.spaceRelated
+    readonly property real textX: readingLeading && readingWidth ? readingWidth + readingGap : 0
+    readonly property real nameWidth: Math.max(0, width - laneWidth - (actionWidth ? actionWidth + Style.spaceRelated : 0) - (readingWidth ? readingWidth + readingGap : 0) - (laneWidth ? Style.spaceRelated : 0))
     readonly property real baseHeight: option ? Math.max(Style.popupDeviceHeight, name.implicitHeight + Style.spaceAttached + status.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
     property bool statusAtRest: false
     onStatusTextChanged: if (statusSource === "observation")
@@ -136,6 +141,7 @@ Controls.Control {
         Item {
             id: nameRow
             readonly property string text: root.text
+            x: root.textX
             width: root.nameWidth
             height: name.implicitHeight
             y: root.option ? Style.spaceRelated : (root.baseHeight - height - (root.statusAtRest ? Style.spaceAttached + status.implicitHeight : 0)) / 2
@@ -166,6 +172,7 @@ Controls.Control {
         }
         Text {
             id: status
+            x: root.textX
             width: root.nameWidth
             y: root.option || root.statusAtRest ? nameRow.y + nameRow.height + Style.spaceAttached : root.baseHeight
             visible: root.option || text.length > 0
@@ -179,6 +186,7 @@ Controls.Control {
         }
         Text {
             id: failure
+            x: root.textX
             width: root.nameWidth
             y: root.baseHeight + (!root.statusAtRest && root.statusText ? status.implicitHeight : 0)
             visible: !root.option && root.errorText.length > 0
@@ -191,11 +199,11 @@ Controls.Control {
         }
         Loader {
             id: reading
-            x: root.width - root.laneWidth - Style.spaceRelated - width
+            x: root.readingLeading ? 0 : root.width - root.laneWidth - Style.spaceRelated - width
             y: (root.baseHeight - height) / 2
             width: root.readingWidth
             height: width
-            active: root.option && root.readingComponent !== null
+            active: (root.option || root.readingLeading) && root.readingComponent !== null
             sourceComponent: root.readingComponent
         }
         PopupDetailCommand {

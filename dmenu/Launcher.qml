@@ -4,8 +4,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "components" as Shared
+import "components/scheme" as Scheme
 import "Applications.js" as Applications
-import "Icons.js" as Icons
 import "SearchResults.js" as SearchResults
 
 Scope {
@@ -17,16 +17,37 @@ Scope {
         value: true
     }
     readonly property var initialRequest: JSON.parse(Quickshell.env("QS_LAUNCHER_REQUEST"))
-    readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => Icons.resolve(icon, name => Quickshell.iconPath(name, true), initialRequest.looseIcons || {}), exclusions.ids)
+    readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => iconCache.resolve(icon), exclusions.ids)
+    IconCache {
+        id: iconCache
+        active: !root.stopping
+        opened: launcherState.opened
+        names: DesktopEntries.applications.values.map(entry => entry.icon || "application-x-executable")
+        initialLooseIcons: root.initialRequest.looseIcons || {}
+        onBusyChanged: {
+            if (!busy && root.stopping)
+                root.maybeQuit();
+        }
+    }
     LauncherExclusions {
         id: exclusions
+    }
+    EmojiCatalogue {
+        id: emojiCatalogue
+    }
+    EmojiPreferences {
+        id: emojiPreferences
+        onBusyChanged: if (!busy && root.stopping)
+            root.maybeQuit()
+        onSaveFailed: {
+            launchError.command = ["notify-send", "--app-name=Harmony Launcher", "--urgency=normal", "Emoji variant not saved", "The emoji was copied, but its preferred variant could not be saved. Check Harmony launcher logs."];
+            launchError.running = true;
+        }
     }
     property var launchQueue: []
     property bool handoffActive: false
     property bool stopping: false
     property int stopDepth: 0
-    // A prefix parser or dropdown can drive this without changing providers.
-    property string searchMode: "auto"
     property bool searchFirst: true
     property bool animationsEnabled: true
     property bool contentSearchEnabled: true
@@ -35,8 +56,8 @@ Scope {
         if (scrollTrace)
             console.warn("harmony-scroll enabled");
     }
-    readonly property string fileIcon: Icons.resolve("text-x-generic", name => Quickshell.iconPath(name, true), initialRequest.looseIcons || {})
-    readonly property string calculatorIcon: Icons.resolve("accessories-calculator", name => Quickshell.iconPath(name, true), initialRequest.looseIcons || {})
+    readonly property string fileIcon: iconCache.resolve("text-x-generic")
+    readonly property string calculatorIcon: iconCache.resolve("accessories-calculator")
 
     FileSearch {
         id: fileSearch
@@ -62,6 +83,17 @@ Scope {
     CalculatorSearch {
         id: calculator
         active: launcherState.opened && !root.stopping && surface.card.calculationEnabled
+        query: surface.card.effectiveQuery
+        onBusyChanged: {
+            if (!busy && root.stopping)
+                root.maybeQuit();
+        }
+    }
+
+    ClipboardSearch {
+        id: clipboard
+        // Native listing is independent of background image decoding.
+        active: launcherState.opened && !root.stopping && surface.card.clipboardEnabled
         query: surface.card.effectiveQuery
         onBusyChanged: {
             if (!busy && root.stopping)
@@ -130,6 +162,29 @@ Scope {
         launcherState.close();
     }
 
+    function copyEmoji(value, base) {
+        if (stopping || !launcherState.opened || !surface.card.emojiEnabled)
+            return;
+        const row = surface.card.results.find(row => row.kind === "emoji" && (base === undefined || row.value === base) && (row.variants || [row]).some(variant => variant.value === value));
+        if (!row)
+            return;
+        Quickshell.clipboardText = value;
+        if (base !== undefined)
+            emojiPreferences.remember(row.value, value);
+        launcherState.close();
+    }
+
+    function copyClipboard(entryId) {
+        if (stopping || !launcherState.opened || !clipboard.active || clipboard.resultQuery !== surface.card.effectiveQuery || !clipboard.rows.some(row => row.clipboardId === entryId))
+            return;
+        launcherState.close();
+        launchQueue.push({
+            kind: "clipboard",
+            value: entryId
+        });
+        startNextLaunch();
+    }
+
     function startNextLaunch() {
         if (stopping || handoffActive || launchQueue.length === 0)
             return;
@@ -138,7 +193,7 @@ Scope {
         launch.desktopId = target.value;
         launch.targetKind = target.kind;
         launch.startedSuccessfully = false;
-        launch.command = ["harmony-launcher", target.kind === "file" ? "--open-file" : "--launch-app", target.value];
+        launch.command = ["harmony-launcher", target.kind === "clipboard" ? "--copy-clipboard" : target.kind === "file" ? "--open-file" : "--launch-app", target.value];
         launch.running = true;
     }
 
@@ -157,6 +212,11 @@ Scope {
     }
 
     function notifyLaunchError(helperDidNotStart) {
+        if (launch.targetKind === "clipboard") {
+            launchError.command = ["notify-send", "--app-name=Harmony Launcher", "--urgency=normal", "Clipboard copy not confirmed", "The clipboard helper failed or timed out. Check Harmony launcher logs."];
+            launchError.running = true;
+            return;
+        }
         const file = launch.targetKind === "file";
         launchError.command = ["notify-send", "--app-name=Harmony Launcher", "--urgency=normal", helperDidNotStart ? "Could not start launch helper" : file ? "File open not confirmed" : "Application launch not confirmed", helperDidNotStart ? "Check Harmony launcher logs." : "The handoff failed or timed out. " + (file ? "The file may still open" : "The application may have started") + "; check before trying again. See Harmony launcher logs."];
         launchError.running = true;
@@ -185,7 +245,7 @@ Scope {
     }
 
     function quitIfReady() {
-        if (stopping && stopDepth === 0 && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !launchError.running)
+        if (stopping && stopDepth === 0 && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !clipboard.busy && !emojiPreferences.busy && !iconCache.busy && !launchError.running)
             Qt.quit();
     }
 
@@ -264,20 +324,33 @@ Scope {
             animationsEnabled: root.animationsEnabled
             scrollTrace: root.scrollTrace
             request: launcherState.request
+            lightScheme: Scheme.ColorScheme.light
             applications: root.applications
             fileResults: SearchResults.combinedFiles(fileSearch, contentSearch, surface.card.effectiveQuery, root.fileIcon)
             fileResultQuery: surface.card.effectiveQuery
             fileSearchStatus: SearchResults.fileStatus(fileSearch.status, contentSearch.status)
-            selectedMode: root.searchMode
+            selectedMode: launcherState.mode
             searchFirst: root.searchFirst
             calculationResults: SearchResults.calculationRows(calculator.rows, calculator.resultQuery, root.calculatorIcon)
             calculationQuery: calculator.resultQuery
             calculationStatus: calculator.status
+            clipboardResults: clipboard.rows
+            clipboardPreviews: clipboard.thumbnailSources
+            clipboardQuery: clipboard.resultQuery
+            clipboardStatus: clipboard.status
+            emojiRows: emojiCatalogue.groups
+            emojiStatus: emojiCatalogue.status
+            emojiChoices: emojiPreferences.choices
+            emojiPreferenceError: emojiPreferences.errorText
             availableWidth: window.screen.width
             availableHeight: window.screen.height
             onAppChosen: desktopId => root.chooseApplication(desktopId)
             onFileChosen: path => root.chooseFile(path)
             onCalculationChosen: value => root.copyCalculation(value)
+            onClipboardChosen: entryId => root.copyClipboard(entryId)
+            onEmojiChosen: value => root.copyEmoji(value)
+            onEmojiVariantChosen: (base, value) => root.copyEmoji(value, base)
+            onGlobalModeRequested: launcherState.mode = "auto"
             onCancelled: launcherState.close()
         }
     }

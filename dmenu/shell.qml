@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "components" as Shared
+import "components/scheme" as Scheme
 import "Applications.js" as Applications
 import "Icons.js" as Icons
 
@@ -105,6 +106,7 @@ Scope {
                 id: surface
                 anchors.fill: parent
                 request: root.request
+                lightScheme: Scheme.ColorScheme.light
                 animationsEnabled: root.animationsEnabled
                 scrollTrace: root.scrollTrace
                 applications: root.applications

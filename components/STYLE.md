@@ -76,8 +76,11 @@ remain in the body. Accent emphasis defaults on but can be explicitly disabled.
 Desktop rounded sliders keep the complete thumb within the track endpoints;
 switch track/thumb paint is rounded independently of the 44px hit target.
 
-`CompactPopupTitle` retains the title/header API with 26px artwork in a 26px slot,
-32px icon height and regular 18px title text. `PopupOverflow` is a flat 32px `⋮`
+`CompactPopupTitle` retains the title/header API with native artwork at a shared
+2× scale in a 52px column, a 32px row, a 12px column-to-title gap and regular
+18px title text. Header
+text uses a fixed cap-height reference for vertical centering; mixed-height
+trailing targets share a vertical center. `PopupOverflow` is a flat 32px `⋮`
 target with `actions: [{text, action, enabled?, description?, objectName?}]`,
 `popupHost`, `dropdownSurface`, `menuContent`, `closeDropdown()` and
 `handleEscape()`. Its popup closes before invoking a handoff. Callers include its
@@ -92,6 +95,10 @@ ink to title, not from the transparent artwork canvas. Header trailing controls
 overhang by their ink inset so visible ink meets the content edge. Unmigrated
 inventory carets retain their 32px action lane; centered text/icon command groups
 retain their independent layout.
+
+`PopupCommand.leadingComponent` places optional artwork before the label;
+`iconSpacing` defaults to 8px and controls its label gap. Centered commands
+center the whole group, including both leading and trailing slots.
 
 Flat `PopupCommand`, flat `PopupDetailCommand` and non-tonal
 `PopupActionRow` have zero leading content padding. Filled roles and dropdown
@@ -122,8 +129,7 @@ Audio scaffold. Local actions stay with their subject; existing external handoff
 use top-right overflow in the approved desktop panels. `PopupNavigation` remains
 available for independently approved navigation, not replacement settings footers.
 Overflow menu commands retain 40px targets. Battery has no Details disclosure;
-Session, Calendar,
-Reminder and application-owned Tray keep their semantics without invented navigation.
+Session, Calendar and application-owned Tray keep their semantics without invented navigation.
 
 | Role | API and behavior |
 | --- | --- |
@@ -179,7 +185,7 @@ have crisp edges by default; optional blur is independent of corner radius.
 - `popupTabMinWidth = 96`, `popupTabIndicatorHeight = 2`. Use a single-row selector
   fallback when peers cannot fit, rather than wrapping or squeezing their labels.
 - `popupCornerScale = 1`, `popupOuterRadius = 8`, `popupInnerRadius = 4`.
-- Compact desktop header: regular wrapping 18px text, 26px artwork envelope,
+- Compact desktop header: regular wrapping 18px text, native artwork at 2× in a 52px column,
   32px row, no extra horizontal inset; fixed-family ink aligns to the body edge.
   Normal frame margins are equal 16px; Session uses equal 20px. A 32px trailing
   lane aligns overflow dots and leading-aligned carets. Bluetooth uses 16px from
@@ -274,6 +280,8 @@ not in each domain wrapper:
 - `PopupEdgeFade`: nonvisual child of a Flickable with required `view`, `fadeSize`
   (16) and `enabled` (true). Its overflow and edge flags include origin and margins.
   `active` allocates a layer only for overflow under a non-software renderer;
+  layer toggles are deferred until geometry notifications finish, avoiding
+  deletion of an ancestor's texture listener during a child resize.
   `effectTarget` defaults to `view`; a padded ancestor can own that layer while
   `view` continues to supply scroll geometry (notification history uses this).
   `revealInset` is the active ramp size, otherwise zero. Nested clips fade
@@ -387,7 +395,10 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
      `subtitleSpacing` are configurable.
    Icons may expose `headerOpticalBounds`, a fixed native-coordinate family union,
    to opt into shared optical placement. `iconOpticalBounds` and `iconOpticalGap`
-   allow explicit overrides. The shared paint translation preserves scale, title
+   allow explicit overrides. `iconScale` defaults to the legacy `iconSize` fit;
+   `CompactPopupTitle` selects the shared integer scale and `fixedIconColumn`
+   for a stable title edge and vertically centered optical union.
+   The shared paint translation preserves aspect ratio, title
    anchors, slot dimensions, header height, and wrapping; it clamps the union's
    left edge at zero. Native transparent canvas may exceed the slot. Profiles can
    change the union, service states cannot. Smaller states retain extra whitespace;
@@ -643,6 +654,8 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   restarts incoming paint without retaining outgoing content. `active: false`,
   animation opt-out, and `settle()` cancel synchronously. It never controls
   visibility, input, focus, geometry, actions, or resource lifetime.
+  `duration` and `easingType` can override the defaults for an approved surface;
+  notification history uses 320ms InOutCubic for its empty-state entrance.
 - `PopupSurface`: live 8px-corner 96%-alpha frame, fine 1px/10% edge and 8px/10% black
   shadow. It paints only; native hosts reserve 8px clearance outside its bounds
   and exclude that clearance from input masks. Item menus reserve the same
@@ -790,8 +803,8 @@ project's chosen interpretation, not literal KDE or Windows platform requirement
    metrics, or Last observed details. Off/disconnected targets also hide old details;
    Unknown remains distinct. Logs and mutation freshness gates are retained.
 
-`tests/tst_PopupPatterns.qml` independently exercises these service-free controls,
-including font inheritance, wrapping, plain text, column alignment and narrow widths.
+Font inheritance, wrapping, plain text, column alignment and narrow widths need
+owner verification. The previous service-free fixture was removed with the old suite.
 
 ## Popup-specific composition
 
@@ -890,8 +903,8 @@ ownership safeguards below remain relevant; old layouts are not approved example
 - DND and Keep awake use compact title/corner alignment; retain Keep awake as the
   idle title. Shared roles own no services, request leases, or observed-state policy.
   Native focus, scale, and compositor appearance remain user-run verification after
-  synthetic gates; approved study sheets alone do not prove live behavior.
+  static checks; approved study sheets alone do not prove live behavior.
 
-`tests/tst_Consumer.qml` is an independent consumer smoke test. It imports only
-these controls and Qt, exercises accepted/rejected disclosure requests, external
-state updates, pointer input and keyboard slider input.
+The previous independent consumer smoke test was removed with the old suite.
+Accepted/rejected disclosure requests, external state updates, pointer input and
+keyboard slider input no longer have that automated coverage.

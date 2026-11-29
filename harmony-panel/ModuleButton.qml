@@ -21,9 +21,11 @@ Rectangle {
     property bool inverted: false
     property bool shadowEnabled: true
     property real centerPitch: 0
+    property real trailingTrim: 0
     // Paint placement and pointer ownership do not resize the layout envelope.
     property rect contentRect: Qt.rect(0, 0, width, height)
     property real pointerRightInset: 0
+    property real pointerLeftInset: 0
     property bool animationsEnabled: true
     property bool motionReady: false
     Component.onCompleted: motionReady = true
@@ -40,7 +42,7 @@ Rectangle {
             easing.type: Easing.OutCubic
         }
     }
-    readonly property color inactiveForeground: modulePointerMotion.mix("#e0e0e0", "#ffffff", "#ffffff")
+    readonly property color inactiveForeground: modulePointerMotion.mix(Shared.PopupStyle.barForeground, Shared.PopupStyle.barHoverForeground, Shared.PopupStyle.barHoverForeground)
     readonly property alias pointerMotion: modulePointerMotion
     Shared.PointerMotion {
         id: modulePointerMotion
@@ -48,7 +50,7 @@ Rectangle {
         interactive: root.enabled && !root.errorText
         hovered: root.hovered
     }
-    readonly property color activeForeground: "#4a4a4a"
+    readonly property color activeForeground: Shared.PopupStyle.barActiveForeground
     readonly property color foregroundColor: Colors.mix(inactiveForeground, activeForeground, stateAmount)
     readonly property bool hovered: mouse.containsMouse
     readonly property Item loadedContent: content.loadedContent as Item
@@ -97,7 +99,7 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.min(root.width, root.height)
         height: width
-        color: modulePointerMotion.mix("#e0e0e0", "#f2f2f2", "#f2f2f2")
+        color: modulePointerMotion.mix(Shared.PopupStyle.barActiveFill, Shared.PopupStyle.barActiveFillHover, Shared.PopupStyle.barActiveFillHover)
         opacity: root.stateAmount
     }
 
@@ -109,6 +111,7 @@ Rectangle {
         height: root.contentRect.height
         contentComponent: root.contentComponent
         centerPitch: root.centerPitch
+        trailingTrim: root.trailingTrim
         shadowEnabled: root.shadowEnabled && !root.inverted
         visible: !root.errorText
     }
@@ -132,7 +135,9 @@ Rectangle {
     }
     MouseArea {
         id: mouse
+        objectName: "modulePointer"
         anchors.fill: parent
+        anchors.leftMargin: Math.max(0, Math.min(root.width, root.pointerLeftInset))
         anchors.rightMargin: Math.max(0, Math.min(root.width, root.pointerRightInset))
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton

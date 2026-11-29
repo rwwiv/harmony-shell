@@ -40,6 +40,12 @@ Controls.Popup {
     readonly property real belowY: anchorRect.y + anchorRect.height + Style.tooltipGap
     readonly property bool below: placement === "below" ? belowY + height <= host.height - Style.popupShadowPadding || aboveY < Style.popupShadowPadding : aboveY < Style.popupShadowPadding
 
+    PopupHostReservation {
+        popup: root
+        host: root.host
+        bounds: Qt.rect(root.x, root.y, root.width, root.height)
+    }
+
     function updatePosition() {
         if (!host || !anchorItem || !clampItem)
             return;
@@ -139,6 +145,7 @@ Controls.Popup {
     dim: false
     closePolicy: Controls.Popup.NoAutoClose
     background: PopupSurface {
+        color: PopupStyle.smallPopupSurface
         radius: Style.popupInnerRadius * PopupStyle.cornerScale
     }
     contentItem: Item {

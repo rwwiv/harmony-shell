@@ -14,10 +14,11 @@ import sys
 import tempfile
 import time
 
-CONFIG = Path.home() / ".config/quickshell/dmenu"
-LAUNCHER = CONFIG / "Launcher.qml"
-THEME = Path.home() / ".config/harmony/current/theme/walker.css"
-ICON_THEME = Path.home() / ".config/harmony/current/theme/icons.theme"
+SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony")
+CONFIG = Path(os.environ.get("HARMONY_DMENU_CONFIG") or SHARE / "dmenu")
+LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.qml")
+THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
+ICON_THEME = THEME.parent / "icons.theme"
 MAX_INPUT = 4 * 1024 * 1024
 PALETTE = {
     "base": "#1C1917",
@@ -57,7 +58,7 @@ def icon_search_paths():
     return [data_home / "icons", home / ".icons"] + [p / "icons" for p in data_dirs] + [p / "pixmaps" for p in [data_home, *data_dirs]]
 
 
-def read_loose_icons():
+def read_loose_icons(*, strict=False):
     """Index only unthemed files directly in icon roots, not whole theme trees."""
     icons = {}
     for directory in icon_search_paths():
@@ -72,6 +73,8 @@ def read_loose_icons():
         except FileNotFoundError:
             continue
         except OSError as error:
+            if strict:
+                raise OSError(f"cannot scan standalone icons in {directory}: {error}") from error
             print(f"qs-dmenu: cannot scan standalone icons in {directory}: {error}", file=sys.stderr)
     return icons
 
@@ -112,10 +115,15 @@ def parse_launcher_args(argv):
     action.add_argument("--search-files", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--search-contents", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--calculate", action="store_true", help=argparse.SUPPRESS)
+    action.add_argument("--preview-clipboard", action="store_true", help=argparse.SUPPRESS)
+    action.add_argument("--copy-clipboard", metavar="ID", help=argparse.SUPPRESS)
+    parser.add_argument("--mode", choices=("auto", "clipboard", "emoji"), default="auto")
+    action.add_argument("--refresh-icons", action="store_true", help=argparse.SUPPRESS)
+    action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
     add_display_options(parser, "Search…")
     parser.set_defaults(apps=True, inputonly=False, program="harmony-launcher")
     args = parse_display_args(parser, argv)
-    if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate) and args.command != "toggle":
+    if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons) and args.command != "toggle":
         parser.error("private helper actions cannot be combined with start or stop")
     args.warmup = args.command == "start"
     args.stop = args.command == "stop"
@@ -159,9 +167,16 @@ def application_instance(enabled, wait=False):
         yield True
         return
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime:
+    if not runtime or not Path(runtime).is_absolute():
         raise ValueError("harmony-launcher requires XDG_RUNTIME_DIR for its instance lock")
-    path = Path(runtime) / "harmony-launcher.lock"
+    directory = Path(runtime) / "harmony"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise ValueError(f"unsafe application runtime directory: {directory}")
+    if info.st_mode & 0o077:
+        directory.chmod(0o700, follow_symlinks=False)
+    path = directory / "launcher.lock"
     descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
     try:
         info = os.fstat(descriptor)
@@ -325,6 +340,8 @@ def ipc_acknowledged(response, method):
 
 def toggle_launcher(args):
     options = {"width": args.width, "minHeight": args.minheight, "maxHeight": args.maxheight, "prompt": args.prompt}
+    if args.mode != "auto":
+        options["mode"] = args.mode
     method = "quit" if args.stop else "ping" if args.warmup else "toggle"
     argument = json.dumps(options) if method == "toggle" else None
     response = launcher_ipc(method, argument)
@@ -379,6 +396,23 @@ def launcher_main(argv=None):
 
 def run_args(args):
     try:
+        if getattr(args, "preview_clipboard", False):
+            from clipboard_history import preview_stream
+
+            return preview_stream()
+        if getattr(args, "copy_clipboard", None) is not None:
+            from clipboard_history import copy
+
+            copy(args.copy_clipboard)
+            return 0
+        if getattr(args, "watch_icons", False):
+            from icon_watch import watch_icons
+
+            return watch_icons()
+        if getattr(args, "refresh_icons", False):
+            from icon_refresh import refresh_icons
+
+            return refresh_icons()
         if getattr(args, "calculate", False):
             return calculate()
         if getattr(args, "search_files", False):

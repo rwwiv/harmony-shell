@@ -40,17 +40,23 @@ function eventsOn(snapshot, date) {
     return snapshot.events.filter(event => event.first <= key && key < event.last);
 }
 
-function agendaRows(snapshot, first, count) {
+// Schedule: the selected day always (an empty one reads "No events"), then
+// only days with events, until `maxEvents` events or `count` days.
+function agendaRows(snapshot, first, count, maxEvents = 8) {
     const rows = [];
     if (!dateKey(first))
         return rows;
-    for (let i = 0; i < count; i++) {
+    let events = 0;
+    for (let i = 0; i < count && events < maxEvents; i++) {
         const date = addDays(first, i);
         const key = dateKey(date);
         const status = snapshot && key >= snapshot.first && key < snapshot.last ? snapshot.status : "unavailable";
-        const events = eventsOn(snapshot, date);
-        for (const event of events.length ? events : [null])
+        const dayEvents = eventsOn(snapshot, date);
+        if (i > 0 && !dayEvents.length)
+            continue;
+        for (const event of dayEvents.length ? dayEvents : [null])
             rows.push({ dayKey: key, date: date, status: status, event: event });
+        events += dayEvents.length;
     }
     return rows;
 }

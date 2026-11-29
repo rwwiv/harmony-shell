@@ -1,0 +1,75 @@
+import QtQuick
+import "PanelStyle.js" as Style
+
+// Presentation only. The caller supplies a PopupChoiceList and owns activation.
+FloatingDropdown {
+    id: root
+    entranceFadeEnabled: false
+    property real cornerScale: PopupStyle.cornerScale
+    property Item list
+    readonly property real reveal: animationsEnabled ? revealAmount : 1
+    property real revealAmount: 1
+    inputSurface: frame
+    verticalPadding: Style.compactSpacing
+    onAboutToShow: {
+        expansion.stop();
+        revealAmount = animationsEnabled ? 0 : 1;
+        if (animationsEnabled)
+            expansion.start();
+    }
+    onAboutToHide: {
+        expansion.stop();
+        revealAmount = 1;
+    }
+    onAnimationsEnabledChanged: if (!animationsEnabled)
+        expansion.complete()
+    NumberAnimation {
+        id: expansion
+        target: root
+        property: "revealAmount"
+        to: 1
+        duration: Style.popupMotionDuration
+        easing.type: Easing.OutCubic
+    }
+    background: Item {
+        PopupSurface {
+            id: frame
+            color: PopupStyle.smallPopupSurface
+            width: parent.width
+            height: parent.height * root.reveal
+            y: root.flipped ? parent.height - height : 0
+            radius: Style.popupOuterRadius * root.cornerScale
+        }
+    }
+    contentItem: Item {
+        id: content
+        implicitHeight: root.list ? root.list.implicitHeight : 0
+        Item {
+            id: viewport
+            width: parent.width
+            height: Math.min(parent.height, Math.max(0, root.height * root.reveal - root.topPadding - root.bottomPadding))
+            y: root.flipped ? parent.height - height : 0
+            clip: true
+        }
+    }
+    Binding {
+        target: root.list
+        property: "parent"
+        value: viewport
+    }
+    Binding {
+        target: root.list
+        property: "width"
+        value: content.width
+    }
+    Binding {
+        target: root.list
+        property: "height"
+        value: content.height
+    }
+    Binding {
+        target: root.list
+        property: "y"
+        value: root.flipped ? viewport.height - content.height : 0
+    }
+}

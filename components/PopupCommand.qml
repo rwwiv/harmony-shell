@@ -5,9 +5,9 @@ import "PanelStyle.js" as Style
 Controls.Button {
     id: root
     property real cornerScale: PopupStyle.cornerScale
-    property real minimumTargetHeight: Style.popupCommandHeight
+    property real minimumTargetHeight: quiet ? Style.popupCommandHeight : Style.popupButtonHeight
     property real paintVerticalInset: -1
-    property real paintRadius: Style.popupInnerRadius
+    property real paintRadius: quiet ? Style.popupInnerRadius : Style.popupButtonRadius
     property string secondaryText: ""
     property string tier: flat ? "quiet" : "direct"
     readonly property bool quiet: tier === "quiet"
@@ -22,8 +22,11 @@ Controls.Button {
     property bool expanded: false
     // Icon-only overflow commands opt in without changing flat mute controls.
     property bool circularHover: false
+    property real circularPaintInset: 0
     property bool ringInset: false
     property Component trailingComponent: null
+    property Component leadingComponent: null
+    property real iconSpacing: Style.compactSpacing
     property alias label: label
     readonly property color textColor: !enabled ? PopupStyle.disabledText : pending || !quiet || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : commandPointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
     readonly property alias pointerMotion: commandPointerMotion
@@ -35,9 +38,9 @@ Controls.Button {
     signal keyboardActivated
     leftPadding: quiet ? 0 : Style.popupCommandInset
     rightPadding: quiet ? 0 : Style.popupCommandInset
-    topPadding: Style.popupCommandVerticalInset
-    bottomPadding: Style.popupCommandVerticalInset
-    implicitWidth: pendingText.length ? Math.max(100, reservedLabelWidth + contents.trailingSpace + leftPadding + rightPadding) : 100
+    topPadding: quiet ? Style.popupCommandVerticalInset : Style.popupButtonVerticalInset
+    bottomPadding: topPadding
+    implicitWidth: pendingText.length ? Math.max(100, reservedLabelWidth + contents.leadingSpace + contents.trailingSpace + leftPadding + rightPadding) : 100
     implicitHeight: Math.max(minimumTargetHeight, contentItem.implicitHeight + topPadding + bottomPadding)
     hoverEnabled: true
     font.pixelSize: Style.primarySize
@@ -111,9 +114,10 @@ Controls.Button {
         blurClearance: Math.min(Math.abs(root.paintInsetX), root.paintInsetY)
         x: root.circularHover ? (root.width - width) / 2 : root.paintInsetX
         y: root.circularHover ? (root.height - height) / 2 : root.backgroundTopInset + root.paintInsetY
-        width: root.circularHover ? Math.min(root.width, root.height) : Math.max(0, root.width - 2 * root.paintInsetX)
+        width: root.circularHover ? Math.max(0, Math.min(root.width, root.height) - 2 * root.circularPaintInset) : Math.max(0, root.width - 2 * root.paintInsetX)
         height: root.circularHover ? width : Math.max(0, root.height - root.backgroundTopInset - 2 * root.paintInsetY)
-        border.width: 0
+        border.width: root.quiet ? 0 : 1
+        border.color: Qt.tint(color, PopupStyle.buttonEdge)
         radius: root.circularHover ? width / 2 : root.paintRadius * root.cornerScale
         PopupFocusRing {
             active: root.enabled && root.visualFocus
@@ -124,18 +128,27 @@ Controls.Button {
     }
     contentItem: Item {
         id: contents
-        readonly property bool centeredGroup: trailing.active && root.horizontalAlignment === Text.AlignHCenter
+        readonly property bool centeredGroup: (leading.active || trailing.active) && root.horizontalAlignment === Text.AlignHCenter
+        readonly property real leadingSpace: leading.active ? leading.width + root.iconSpacing : 0
         readonly property real trailingSpace: trailing.active ? centeredGroup ? trailing.width + Style.compactSpacing : Math.max(Style.popupTrailingActionWidth, trailing.width + Style.compactSpacing) : 0
-        readonly property real textWidth: Math.max(0, width - trailingSpace)
-        implicitWidth: textBlock.naturalWidth + trailingSpace
-        implicitHeight: Math.max(textBlock.implicitHeight, trailing.height)
+        readonly property real textWidth: Math.max(0, width - leadingSpace - trailingSpace)
+        implicitWidth: textBlock.naturalWidth + leadingSpace + trailingSpace
+        implicitHeight: Math.max(textBlock.implicitHeight, leading.height, trailing.height)
+        Loader {
+            id: leading
+            objectName: "commandLeading"
+            x: textBlock.x - contents.leadingSpace
+            anchors.verticalCenter: parent.verticalCenter
+            active: root.leadingComponent !== null
+            sourceComponent: root.leadingComponent
+        }
         Column {
             id: textBlock
             objectName: "actionTextBlock"
             anchors.verticalCenter: parent.verticalCenter
             readonly property real naturalWidth: Math.max(label.implicitWidth, root.pendingText.length ? root.reservedLabelWidth : 0, secondaryLabel.visible ? secondaryLabel.implicitWidth : 0)
             width: contents.centeredGroup ? Math.min(naturalWidth, contents.textWidth) : contents.textWidth
-            x: contents.centeredGroup ? (parent.width - width - contents.trailingSpace) / 2 : 0
+            x: contents.centeredGroup ? (parent.width - width - contents.leadingSpace - contents.trailingSpace) / 2 + contents.leadingSpace : contents.leadingSpace
             spacing: 3
             Text {
                 id: label

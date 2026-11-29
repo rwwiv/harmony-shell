@@ -1,0 +1,10 @@
+[
+    {
+        "desktopEntries": ["discord", "com.discordapp.Discord"],
+        "appNames": ["Discord"]
+    },
+    {
+        "desktopEntries": ["vesktop"],
+        "appNames": ["Vesktop"]
+    }
+]

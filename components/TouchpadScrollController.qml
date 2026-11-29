@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 
 // Release momentum adapted from DankListView.qml, dank-qml-common
 // 660b04470bb7937b970c862024bcadd7000e6a89. See ../dmenu/LICENSE.dank-scroll.
@@ -7,12 +8,12 @@ import QtQuick
 WheelHandler {
     id: root
     required property Flickable flickable
-    property real speed: 1
+    property real speed: 3.5
     // Opt-in for surfaces whose children own horizontal gestures.
     property bool verticalOnly: false
-    // Opt-in distance per unphased notch. Zero keeps native wheels.
-    property real wheelStep: 0
-    property int wheelAnimationDuration: 0
+    // Consumers tune travel, never gesture classification or motion physics.
+    property real wheelStep: 48
+    readonly property int wheelAnimationDuration: 220
     property real wheelPosition: 0
     property real wheelTarget: 0
     property real wheelDirection: 0
@@ -32,7 +33,7 @@ WheelHandler {
 
     target: null
     // Phased mouse wheel sequences always remain native.
-    acceptedDevices: wheelStep > 0 ? PointerDevice.TouchPad | PointerDevice.Mouse : PointerDevice.TouchPad
+    acceptedDevices: PointerDevice.TouchPad | PointerDevice.Mouse
     // WheelHandler ignores WheelEvent.accepted in Qt 6.11. Decide whether to
     // block from this event's deltas/phases, not just its device classification.
     blocking: consumeWheel
@@ -61,7 +62,7 @@ WheelHandler {
     }
 
     function isWheelStep(event) {
-        if (wheelStep <= 0 || event.phase !== Qt.NoScrollPhase || event.pixelDelta.x !== 0 || event.angleDelta.y === 0)
+        if (event.phase !== Qt.NoScrollPhase || event.pixelDelta.x !== 0 || event.angleDelta.y === 0)
             return false;
         if (event.pixelDelta.y === 0)
             return true;
@@ -89,10 +90,6 @@ WheelHandler {
         const base = wheelAnimation.running && wheelDirection * delta > 0 ? wheelTarget : current;
         stop();
         wheelTarget = Math.max(minimumY, Math.min(maximumY, base - delta));
-        if (wheelAnimationDuration <= 0) {
-            flickable.contentY = wheelTarget;
-            return;
-        }
         wheelDirection = delta;
         wheelPosition = current;
         wheelAnimation.from = current;
@@ -107,18 +104,35 @@ WheelHandler {
             flickable.contentY = Math.max(minimumY, Math.min(maximumY, wheelPosition));
     }
     onMinimumYChanged: stopWheel()
-    onMaximumYChanged: stopWheel()
+    // ListView refines content-height estimates as sectioned rows enter view.
+    // A still-reachable destination must survive those ordinary layout updates.
+    onMaximumYChanged: if (wheelTarget > maximumY)
+        stopWheel()
     onWheelStepChanged: stopWheel()
-    onWheelAnimationDurationChanged: stopWheel()
 
     property Connections viewportChanges: Connections {
         target: root.flickable
+        function onDraggingChanged() {
+            if (root.flickable.dragging)
+                root.stop();
+        }
         function onWidthChanged() {
+            root.stopWheel();
+        }
+        function onHeightChanged() {
             root.stopWheel();
         }
         function onVisibleChanged() {
             if (!root.flickable.visible)
                 root.stopWheel();
+        }
+    }
+
+    property Connections scrollbarChanges: Connections {
+        target: root.flickable.Controls.ScrollBar.vertical
+        function onPressedChanged() {
+            if (root.flickable.Controls.ScrollBar.vertical.pressed)
+                root.stop();
         }
     }
 

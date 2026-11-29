@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "components"
 import "OsdPlacement.js" as Placement
 import "components/PanelStyle.js" as Style
 
@@ -18,12 +19,34 @@ PanelWindow {
     readonly property bool popupAbove: [panelInstance.popup, panelInstance.childPopup].concat((services.notificationSurfaces || []).map(surface => surface.window)).some(window => window && window.visible && window.screen === screen)
     readonly property var fullscreenState: fullscreen()
     readonly property bool suppressed: services.notificationCaptureActive === true || services.notificationState?.listOpen === true
+    property bool fullScreenHost: false
+    readonly property real framePadding: fullScreenHost ? 0 : Style.popupShadowPadding
+    readonly property real surfaceTop: fullScreenHost ? 0 : Math.max(0, newsTop - framePadding)
+    readonly property real placementHeight: Math.max(1, (screen ? screen.height : 1) - surfaceTop)
+    readonly property real stackHeight: {
+        let height = registry.height;
+        // Reserve the disclosure target before its painted height animates.
+        for (const slot of registry.slots) {
+            if (slot.card?.bodyExpanded)
+                height += Math.max(0, slot.card.bodyViewport.expandedHeight - slot.card.bodyViewport.height);
+        }
+        for (const card of registry.exits)
+            height = Math.max(height, card.y + card.height);
+        return height;
+    }
+    readonly property real fittedHeight: Math.ceil(Math.min(placementHeight, Math.max(registry.y + stackHeight + framePadding, popupPlacementHost.maximumBottom + framePadding)))
+    property real retainedHeight: 0
+    onFittedHeightChanged: if (visible)
+        retainedHeight = Math.max(retainedHeight, fittedHeight)
+    onVisibleChanged: retainedHeight = visible ? fittedHeight : 0
 
     screen: panelInstance.screen
     visible: registry.selected && !suppressed && (registry.slots.some(slot => slot.card && !slot.hidden) || registry.exits.length > 0)
     color: "transparent"
-    implicitWidth: screen ? screen.width : 1
-    implicitHeight: screen ? screen.height : 1
+    // Keep the right-edge slide/swipe runway, not an entire screen of blank pixels.
+    implicitWidth: fullScreenHost ? (screen ? screen.width : 1) : Math.min(screen ? screen.width : 1, Math.ceil(registry.width + registry.edgeInset + framePadding))
+    implicitHeight: fullScreenHost ? (screen ? screen.height : 1) : Math.min(placementHeight, Math.max(fittedHeight, retainedHeight))
+    margins.top: surfaceTop
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "harmony-notifications"
     // Popups stay on Overlay; lower the news host, never remove its cards.
@@ -31,7 +54,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     anchors {
         top: true
-        bottom: true
+        bottom: root.fullScreenHost
         right: true
     }
 
@@ -47,8 +70,38 @@ PanelWindow {
         const desktop = desktopEntry ? DesktopEntries.byId(desktopEntry.replace(/\.desktop$/, "")) : null;
         return desktop?.icon ? Quickshell.iconPath(desktop.icon, true) : "";
     }
+    function activationTarget(entry) {
+        const normalize = value => String(value || "").trim().replace(/\.desktop$/, "").toLowerCase();
+        const id = normalize(entry?.desktopEntry);
+        if (!id)
+            return null;
+        const desktop = DesktopEntries.byId(String(entry.desktopEntry).trim().replace(/\.desktop$/, ""));
+        const identities = [id, normalize(desktop?.startupClass)].filter(Boolean);
+        const matches = ToplevelManager.toplevels.values.filter(window => {
+            const application = DesktopEntries.byId(window.appId);
+            return [normalize(window.appId), normalize(application?.startupClass)].some(identity => identity && identities.includes(identity));
+        });
+        // Let the sender choose when several windows could own this notification.
+        return matches.length === 1 ? matches[0] : null;
+    }
+    function invokeEntry(entry, identifier) {
+        // Native invocation can synchronously remove the entry and its artwork.
+        const target = identifier === "default" ? activationTarget(entry) : null;
+        if (!services.notificationState.invokeEntry(entry, identifier))
+            return false;
+        // Passive news never takes keyboard focus. Explicit default activation
+        // uses the shell's toplevel request instead of relying on the sender.
+        if (target && ToplevelManager.toplevels.values.includes(target) && !target.activated)
+            target.activate();
+        return true;
+    }
+    PopupPlacementHost {
+        id: popupPlacementHost
+        availableHeight: root.placementHeight
+    }
     BandRegistry {
         id: registry
+        parent: popupPlacementHost
         controller: root.services.notificationState
         route: root.services
         screen: root.screen
@@ -62,10 +115,11 @@ PanelWindow {
         fullscreen: root.fullscreenState
         // Admission must not depend on the backer's zero-size configure phase.
         x: root.implicitWidth - width - edgeInset
-        y: root.newsTop
-        availableHeight: Math.max(0, root.implicitHeight - y - 8)
-        popupHost: root.contentItem
+        y: root.newsTop - root.surfaceTop
+        availableHeight: Math.max(0, (root.screen ? root.screen.height : 1) - root.newsTop - 8)
+        popupHost: popupPlacementHost
         resolveIcon: root.resolveIcon
+        invokeAction: root.invokeEntry
     }
     // Each input slot includes its trailing gap; exit snapshots have no region.
     mask: Region {

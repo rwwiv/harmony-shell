@@ -1,0 +1,201 @@
+"""Discover a brightness device or apply one absolute target, returning readback."""
+
+import argparse
+import functools
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from audio_mute_led import child_setup
+
+
+ERRORS = (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError)
+MAX_REQUEST = 16384
+
+
+def command(argv, timeout=5):
+    # Quickshell can SIGKILL its worker on reload. Reap the hardware child then too.
+    result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+                            env=os.environ | {"LC_ALL": "C"},
+                            preexec_fn=functools.partial(child_setup, os.getpid()))
+    if result.returncode:
+        raise RuntimeError(f"{argv[0]} exit={result.returncode}: {result.stderr.strip()[:400]}")
+    return result.stdout.strip()
+
+
+def display_model(monitor):
+    monitors = json.loads(command(["hyprctl", "monitors", "-j"], timeout=2))
+    matches = [item for item in monitors if item.get("name") == monitor]
+    if len(matches) != 1:
+        raise ValueError("admitted monitor disappeared")
+    return matches[0].get("model", "")
+
+
+def ddc_display(model):
+    if not model:
+        return None
+    output = command(["ddcutil-client", "list"])
+    matches = []
+    display = None
+    for line in output.splitlines():
+        key, _, value = line.strip().partition(":")
+        value = value.strip()
+        if key == "display":
+            display = value if re.fullmatch(r"\d+", value) else None
+        elif key == "product_name" and display and value and (model in value or value in model):
+            matches.append(display)
+    if len(matches) > 1:
+        raise ValueError("ambiguous DDC model; brightness unchanged")
+    return matches[0] if matches else None
+
+
+def ddc_read(display):
+    output = command(["ddcutil-client", "-d", display, "getvcp", "10"])
+    current = re.search(r"vcp_current_value:\s+(\d+)", output)
+    maximum = re.search(r"vcp_max_value:\s+(\d+)", output)
+    if not current or not maximum:
+        raise ValueError("DDC brightness readback missing")
+    current, maximum = int(current[1]), int(maximum[1])
+    if maximum <= 0 or not 0 <= current <= maximum:
+        raise ValueError("invalid DDC brightness range")
+    return current, maximum
+
+
+def backlight_read(device=None):
+    prefix = ["brightnessctl", "--device=" + device] if device else ["brightnessctl", "--class=backlight"]
+    output = command(prefix + ["--machine-readable"])
+    rows = output.splitlines()
+    fields = rows[0].split(",") if len(rows) == 1 else []
+    if len(fields) != 5 or not fields[0] or fields[1] != "backlight":
+        raise ValueError("backlight readback missing")
+    return {"backend": "backlight", "device": fields[0], "current": int(fields[2]),
+            "maximum": int(fields[4]), "minimum": 1}
+
+
+def keyboard_read(led_root):
+    devices = sorted(led_root.glob("*kbd_backlight*"))
+    if not devices:
+        raise ValueError("keyboard backlight unavailable")
+    device = devices[0].name
+    prefix = ["brightnessctl", "--device=" + device]
+    maximum = int(command(prefix + ["max"]))
+    current = int(command(prefix + ["get"]))
+    return {"backend": "keyboard", "device": device, "current": current,
+            "maximum": maximum, "minimum": 0}
+
+
+def validate_reading(reading):
+    if (not isinstance(reading, dict) or reading.get("backend") not in {"backlight", "ddc", "keyboard"}
+            or not isinstance(reading.get("device"), str) or not reading["device"]
+            or any(type(reading.get(key)) is not int for key in ("current", "minimum", "maximum"))
+            or not 0 <= reading["current"] <= reading["maximum"]
+            or not 0 <= reading["minimum"] <= reading["maximum"] or reading["maximum"] <= 0):
+        raise ValueError("invalid brightness device/range")
+    return reading
+
+
+def read(kind, monitor, led_root=Path("/sys/class/leds")):
+    if kind not in {"brightness", "keyboard"} or not monitor:
+        raise ValueError("invalid brightness request")
+    model = display_model(monitor)  # Validate the pinned output before any mutation.
+    if kind == "keyboard":
+        return validate_reading(keyboard_read(led_root))
+    display = None if monitor.startswith(("eDP", "LVDS")) else ddc_display(model)
+    # Match uni-brightness's fallback for an external display without DDC.
+    if not display:
+        return validate_reading(backlight_read())
+    current, maximum = ddc_read(display)
+    return validate_reading({"backend": "ddc", "device": display, "current": current,
+                             "maximum": maximum, "minimum": 0})
+
+
+def write(kind, monitor, expected, target, led_root=Path("/sys/class/leds")):
+    validate_reading(expected)
+    if type(target) is not int or not expected["minimum"] <= target <= expected["maximum"]:
+        raise ValueError("invalid absolute brightness target")
+    # Revalidate identity/range before writing. A changed DDC index, backlight,
+    # range or removed monitor must not receive an old device's absolute target.
+    actual = read(kind, monitor, led_root)
+    identity = ("backend", "device", "minimum", "maximum")
+    if any(actual[key] != expected[key] for key in identity):
+        raise ValueError("brightness device/range changed; target discarded")
+    if actual["current"] == target:
+        return actual
+    device = actual["device"]
+    if actual["backend"] == "ddc":
+        command(["ddcutil-client", "-d", device, "setvcp", "10", str(target)])
+        actual["current"], actual["maximum"] = ddc_read(device)
+    else:
+        command(["brightnessctl", "--device=" + device, "set", str(target)])
+        if actual["backend"] == "backlight":
+            actual = backlight_read(device)
+        else:
+            actual["current"] = int(command(["brightnessctl", "--device=" + device, "get"]))
+    validate_reading(actual)
+    if any(actual[key] != expected[key] for key in identity):
+        raise ValueError("brightness device/range changed during write")
+    return actual
+
+
+def request(value):
+    if (not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] != 1
+            or type(value.get("id")) is not int or not 0 < value["id"] <= 2147483647
+            or value.get("operation") not in {"read", "write"}
+            or value.get("kind") not in {"brightness", "keyboard"}
+            or not isinstance(value.get("monitor"), str) or not 0 < len(value["monitor"]) <= 256):
+        raise ValueError("invalid brightness request")
+    if value["operation"] == "read":
+        return read(value["kind"], value["monitor"])
+    return write(value["kind"], value["monitor"], value.get("expected"), value.get("target"))
+
+
+def serve(input_stream=None, output_stream=None):
+    input_stream = sys.stdin if input_stream is None else input_stream
+    output_stream = sys.stdout if output_stream is None else output_stream
+
+    def emit(value):
+        print(json.dumps(value), file=output_stream, flush=True)
+
+    emit({"version": 1, "ready": True})
+    while line := input_stream.readline(MAX_REQUEST + 1):
+        # A broken/oversized frame cannot be resynchronized safely as a request.
+        if len(line) > MAX_REQUEST or not line.endswith("\n"):
+            print(json.dumps({"operation": "osd_brightness_listener", "error": "invalid request frame"}),
+                  file=sys.stderr, flush=True)
+            return 1
+        value = None
+        try:
+            value = json.loads(line)
+            result = request(value)
+            emit({"version": 1, "id": value["id"], "ok": True, "reading": result})
+        except ERRORS as error:
+            identity = value.get("id") if isinstance(value, dict) and type(value.get("id")) is int else None
+            emit({"version": 1, "id": identity, "ok": False, "error": str(error)[:512]})
+    return 0
+
+
+def main():
+    if sys.argv[1:] == ["--serve"]:
+        return serve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("operation", choices=("read", "write"))
+    parser.add_argument("kind", choices=("brightness", "keyboard"))
+    parser.add_argument("monitor")
+    parser.add_argument("--expected", type=json.loads)
+    parser.add_argument("--target", type=int)
+    args = parser.parse_args()
+    try:
+        result = read(args.kind, args.monitor) if args.operation == "read" else write(args.kind, args.monitor, args.expected, args.target)
+        print(json.dumps(result))
+        return 0
+    except ERRORS as error:
+        print(json.dumps({"operation": "osd_brightness_" + args.operation, "kind": args.kind,
+                          "monitor": args.monitor, "error": str(error)}), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

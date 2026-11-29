@@ -35,8 +35,16 @@ def state_path(environ):
     root = Path(runtime)
     private_directory(root)
     key = session_key(environ, Path("/proc/sys/kernel/random/boot_id").read_text())
-    directory = root / "harmony-panel"
+    directory = root / "harmony"
     directory.mkdir(mode=0o700, exist_ok=True)
+    # FileView can create this shared child first with Qt's 0755 default.
+    # The enclosing runtime root is already private; tighten only an owned,
+    # non-symlink directory, never an externally writable replacement.
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise ValueError("Keep awake runtime directory must be private and user-owned")
+    if info.st_mode & 0o077:
+        directory.chmod(0o700, follow_symlinks=False)
     private_directory(directory)
     return directory / ("keep-awake-" + key + ".json"), key
 

@@ -1,0 +1,28 @@
+name = "harmony"
+version = "1.0.0"
+description = "Quiet Harmony waveform pill, with synchronized OSD material and live Harmony palette RGB."
+palette = "package"
+layout = "custom"
+qml_entry = "HarmonyOsd.qml"
+
+[colors]
+background = "rgba(28, 25, 23, 0.75)"
+surface = "rgba(28, 25, 23, 0.75)"
+foreground = "#e0e0e0"
+accent = "#e0e0e0"
+recording = "#e0e0e0"
+streaming = "#e0e0e0"
+transcribing = "#e0e0e0"
+
+[frame]
+background = "background"
+border = "none"
+glow = false
+halo = false
+
+[[visual.layers]]
+type = "waveform"
+source = "peak"
+color = "foreground"
+gain = 0.3
+mirror = true

@@ -9,6 +9,7 @@ import "AudioIcons.js" as AudioIcons
 
 Controls.Control {
     id: root
+    property real frameFeedbackGutter: 0
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -17,6 +18,10 @@ Controls.Control {
     property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     property bool microphone: false
     property var dictationController: null
+    property var effectsController: null
+    readonly property string effectsKind: microphone ? "input" : "output"
+    readonly property var effectsPresets: effectsController && effectsController.running ? effectsController.presets[effectsKind] : []
+    readonly property string effectsActive: effectsController ? effectsController.active[effectsKind] : ""
     property bool available: false
     property bool hasDefaultDevice: available
     property bool muted: false
@@ -34,7 +39,7 @@ Controls.Control {
     property alias devicesExpanded: deviceVisibility.expanded
     property Item popupHost: Controls.Overlay.overlay
     readonly property var overflow: header.loadedTrailing
-    readonly property Item dropdownSurface: (overflow ? overflow.dropdownSurface : null) || dictationSettings.dropdownSurface || deviceSelector.dropdownSurface
+    readonly property Item dropdownSurface: (overflow ? overflow.dropdownSurface : null) || dictationSettings.dropdownSurface || deviceSelector.dropdownSurface || effectsSelector.dropdownSurface
     readonly property alias deviceDropdown: deviceSelector.dropdown
     readonly property alias deviceButton: deviceSelector.field
     readonly property alias deviceList: deviceSelector.choiceList
@@ -62,6 +67,7 @@ Controls.Control {
         if (overflow)
             overflow.closeDropdown();
         deviceSelector.dropdown.close();
+        effectsSelector.closeDropdown();
         dictationSettings.closeDropdown();
     }
     function closed() {
@@ -100,7 +106,8 @@ Controls.Control {
         spacing: Style.popupGroupSpacing
 
         Column {
-            width: parent.width
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
             spacing: Style.spaceAttached
             CompactPopupTitle {
                 id: header
@@ -132,17 +139,12 @@ Controls.Control {
                 }
                 iconComponent: Component {
                     AudioIcon {
-                        id: audioArtwork
                         profile: root.iconProfile
                         microphone: root.microphone
                         muted: root.muted
                         volume: root.volume
                         fontFamily: root.iconFontFamily
                         color: root.available ? root.foreground : PopupStyle.disabledText
-                        // Lift lightweight microphone paint in native artwork units.
-                        transform: Translate {
-                            y: root.microphone && audioArtwork.ripple && !audioArtwork.heavy ? -0.5 : 0
-                        }
                     }
                 }
             }
@@ -160,7 +162,8 @@ Controls.Control {
 
         Column {
             objectName: "audioDeviceControls"
-            width: parent.width
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
             visible: root.devices.length > 0
             spacing: Style.spaceAttached
             PopupSelector {
@@ -215,13 +218,14 @@ Controls.Control {
 
         Column {
             objectName: "audioVolumeControls"
-            width: parent.width
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
             visible: root.devices.length > 0 && root.available
             spacing: Style.spaceAttached
             RowLayout {
                 objectName: "volumeRow"
                 width: parent.width
-                height: Style.popupTrailingActionWidth
+                height: root.microphone && volumeSlider.rounded ? Math.max(Style.popupTrailingActionWidth, volumeSlider.handle.height + 8) : Style.popupTrailingActionWidth
                 // Track starts half a thumb inside the slider bounds.
                 spacing: volumeSlider.rounded ? 0 : volumeSlider.filled ? Style.compactSpacing : Style.smallSpacing
 
@@ -284,7 +288,7 @@ Controls.Control {
                     animationsEnabled: root.animationsEnabled
                     objectName: "volumeSlider"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Style.popupTrailingActionWidth
+                    Layout.preferredHeight: parent.height
                     enabled: root.available
                     value: root.volume
                     appearance: root.sliderStyle
@@ -296,7 +300,7 @@ Controls.Control {
                     Rectangle {
                         objectName: "inputLevel"
                         x: volumeSlider.background.x
-                        y: (Style.popupTrailingActionWidth + Style.popupThumbHeight) / 2 + 2
+                        y: (volumeSlider.height + (volumeSlider.rounded ? volumeSlider.handle.height : Style.popupThumbHeight)) / 2 + 2
                         width: volumeSlider.background.width * Math.max(0, Math.min(1, root.inputLevel))
                         height: 2
                         radius: height / 2
@@ -326,22 +330,64 @@ Controls.Control {
                 wrapMode: Text.Wrap
             }
         }
+
         Column {
-            width: parent.width
-            visible: root.devices.length > 0
+            objectName: "audioEffectsControls"
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
+            // Only while EasyEffects runs and has presets for this pipeline.
+            visible: root.effectsPresets.length > 0
             spacing: Style.spaceAttached
+            PopupSelector {
+                id: effectsSelector
+                objectName: "effectsSelector"
+                width: parent.width
+                label: "Effects"
+                model: root.effectsPresets
+                currentIndex: root.effectsPresets.indexOf(root.effectsActive)
+                displayText: root.effectsActive || "\u2014"
+                commit: "request"
+                pending: root.effectsController !== null && root.effectsController.pendingKind === root.effectsKind
+                popupHost: root.popupHost
+                font.family: root.font.family
+                iconProfile: root.iconProfile
+                iconFontFamily: root.iconFontFamily
+                cornerScale: root.cornerScale
+                animationsEnabled: root.animationsEnabled
+                onChosen: index => root.effectsController.load(root.effectsKind, root.effectsPresets[index])
+            }
+            SelectableLabel {
+                objectName: "effectsErrorMessage"
+                width: parent.width
+                visible: text.length > 0
+                text: root.effectsController ? root.effectsController.errorText : ""
+                textFormat: Text.PlainText
+                font.pixelSize: Style.quietSize
+                color: PopupStyle.error
+                wrapMode: Text.Wrap
+            }
+        }
+        Column {
+            objectName: "audioOptionsGroup"
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
+            spacing: 0
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: PopupStyle.popupEdge
+                visible: root.devices.length > 0 || dictationSettings.present
+            }
             Column {
                 objectName: "audioTasks"
                 width: parent.width
+                visible: root.devices.length > 0
                 spacing: 0
-                PopupDisclosure {
+                PopupDisclosureRow {
                     id: advancedButton
                     animationsEnabled: root.animationsEnabled
-                    cornerScale: root.cornerScale
                     objectName: "advancedButton"
                     width: parent.width
-                    iconProfile: root.iconProfile
-                    iconFontFamily: root.iconFontFamily
                     text: qsTr("Applications")
                     expanded: root.advancedExpanded
                     onClicked: root.advancedExpanded = !root.advancedExpanded
@@ -349,13 +395,14 @@ Controls.Control {
                 ExpandingSection {
                     animationsEnabled: root.animationsEnabled
                     objectName: "advancedReveal"
-                    width: parent.width
+                    x: Style.spaceAttached
+                    width: parent.width - x - Style.popupTrailingActionWidth / 2
                     expanded: root.advancedExpanded
-                    focusTarget: advancedButton
+                    focusTarget: advancedButton.focusControl
                     spacing: 0
                     Item {
                         width: parent.width
-                        height: Style.popupDisclosureSpacing
+                        height: Style.spaceRelated
                     }
                     ApplicationAudio {
                         objectName: "audioApplications"
@@ -370,33 +417,38 @@ Controls.Control {
                         contentInset: 0
                         onVolumeRequested: (streamId, volume) => root.streamVolumeRequested(streamId, volume)
                     }
+                    Item {
+                        width: parent.width
+                        height: Style.spaceRelated
+                    }
+                }
+                SelectableLabel {
+                    objectName: "streamErrorMessage"
+                    width: parent.width
+                    topPadding: Style.spaceAttached
+                    visible: root.streamError.length > 0
+                    text: root.streamError
+                    textFormat: Text.PlainText
+                    font.pixelSize: Style.secondarySize
+                    color: PopupStyle.error
+                    wrapMode: Text.Wrap
                 }
             }
-            SelectableLabel {
-                objectName: "streamErrorMessage"
+            DictationSettings {
+                id: dictationSettings
+                objectName: "dictationSettings"
                 width: parent.width
-                visible: root.streamError.length > 0
-                text: root.streamError
-                textFormat: Text.PlainText
-                font.pixelSize: Style.secondarySize
-                color: PopupStyle.error
-                wrapMode: Text.Wrap
-            }
-        }
-        DictationSettings {
-            id: dictationSettings
-            objectName: "dictationSettings"
-            width: parent.width
-            iconProfile: root.iconProfile
-            iconFontFamily: root.iconFontFamily
-            controller: root.microphone ? root.dictationController : null
-            popupHost: root.popupHost
-            animationsEnabled: root.animationsEnabled
-            cornerScale: root.cornerScale
-            onDropdownSurfaceChanged: if (dropdownSurface) {
-                deviceSelector.dropdown.close();
-                if (root.overflow)
-                    root.overflow.closeDropdown();
+                iconProfile: root.iconProfile
+                iconFontFamily: root.iconFontFamily
+                controller: root.microphone ? root.dictationController : null
+                popupHost: root.popupHost
+                animationsEnabled: root.animationsEnabled
+                cornerScale: root.cornerScale
+                onDropdownSurfaceChanged: if (dropdownSurface) {
+                    deviceSelector.dropdown.close();
+                    if (root.overflow)
+                        root.overflow.closeDropdown();
+                }
             }
         }
     }

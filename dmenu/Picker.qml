@@ -5,6 +5,7 @@ import "components" as Shared
 import "Filter.js" as Filter
 import "SearchResults.js" as SearchResults
 import "SearchMode.js" as SearchMode
+import "Emoji.js" as Emoji
 
 Rectangle {
     id: root
@@ -15,25 +16,41 @@ Rectangle {
     property string fileResultQuery: ""
     property string fileSearchStatus: "idle"
     property string selectedMode: "auto"
+    property string activatedMode: ""
+    onSelectedModeChanged: activatedMode = ""
     property var calculationResults: []
     property string calculationQuery: ""
     property string calculationStatus: "idle"
+    property var clipboardResults: []
+    property var clipboardPreviews: ({})
+    property string clipboardQuery: ""
+    property string clipboardStatus: "idle"
+    property var emojiRows: []
+    property string emojiStatus: "idle"
+    property var emojiChoices: ({})
+    property string emojiPreferenceError: ""
     readonly property bool appsMode: request.apps === true
     property bool searchFirst: false
-    readonly property bool searchIdle: searchFirst && appsMode && selectedMode === "auto" && effectiveQuery.trim().length === 0
-    readonly property var route: SearchMode.resolve(search.text, selectedMode)
+    readonly property var modeSuggestions: appsMode ? SearchMode.suggestions(search.text) : []
+    readonly property bool suggestingModes: modeSuggestions.length > 0
+    readonly property bool searchIdle: searchFirst && appsMode && (activatedMode || selectedMode) === "auto" && route.mode === "mixed" && !route.prefixed && effectiveQuery.trim().length === 0
+    readonly property var route: SearchMode.resolve(search.text, activatedMode || selectedMode)
     readonly property string effectiveQuery: route.query
-    readonly property bool fileSearchEnabled: appsMode && !searchIdle && route.files
-    readonly property bool calculationEnabled: appsMode && !searchIdle && route.calculator
-    readonly property string providerStatus: calculationEnabled ? calculationStatus : fileSearchEnabled ? fileSearchStatus : "idle"
-    readonly property bool providerError: ["unavailable", "timeout", "error"].includes(providerStatus)
-    readonly property var results: searchIdle ? [] : appsMode ? SearchMode.results(route, Filter.matchingApplications(applications, effectiveQuery), fileResultQuery === effectiveQuery ? fileResults : [], calculationQuery === effectiveQuery ? calculationResults : []) : Filter.matching(request.options, search.text)
+    readonly property bool fileSearchEnabled: appsMode && !suggestingModes && !searchIdle && route.files
+    readonly property bool calculationEnabled: appsMode && !suggestingModes && !searchIdle && route.calculator
+    readonly property bool clipboardEnabled: appsMode && !suggestingModes && route.clipboard
+    readonly property bool emojiEnabled: appsMode && !suggestingModes && route.emoji
+    readonly property var modeInfo: SearchMode.modes().find(row => row.mode === (activatedMode || selectedMode))
+    readonly property string providerStatus: emojiEnabled ? emojiStatus : clipboardEnabled ? clipboardStatus : calculationEnabled ? calculationStatus : fileSearchEnabled ? fileSearchStatus : "idle"
+    readonly property bool providerError: ["unavailable", "timeout", "error"].includes(providerStatus) || (emojiEnabled && emojiPreferenceError.length > 0)
+    readonly property var results: suggestingModes ? modeSuggestions : searchIdle ? [] : emojiEnabled ? Emoji.matching(emojiRows, effectiveQuery) : appsMode ? SearchMode.results(route, Filter.matchingApplications(applications, effectiveQuery), fileResultQuery === effectiveQuery ? fileResults : [], calculationQuery === effectiveQuery ? calculationResults : [], clipboardQuery === effectiveQuery ? clipboardResults : []) : Filter.matching(request.options, search.text)
     property int selectedIndex: 0
     property string selectedKey: ""
     readonly property string selectionDescription: {
         if (request.inputOnly || searchIdle)
             return "";
-        const result = results[selectedIndex];
+        const selected = results[selectedIndex];
+        const result = selected && selected.kind === "emoji" ? Emoji.preferred(selected, emojiChoices) : selected;
         return result ? "Selected: " + result.text + (result.detail ? ". " + result.detail : "") : "No results";
     }
     property string announcedSelection: ""
@@ -46,17 +63,19 @@ Rectangle {
     property bool animationsEnabled: true
     property bool touchpadMomentum: true
     property bool scrollTrace: false
-    readonly property alias scrollViewport: list
-    // Start with DankListView's touchpad speed; keep tuning local to the picker.
+    readonly property var list: emojiEnabled ? emojiGrid : linearList
+    readonly property var scrollViewport: list
+    readonly property int emojiColumns: Math.max(1, Math.floor((width - pickerStyle.resultInset * 2) / pickerStyle.emojiCellSize))
+    // Travel scales with the picker rows; motion belongs to the shared controller.
     property real touchpadScrollScale: 3.5
     property real mouseWheelStep: pickerStyle.mouseWheelStep
-    property int mouseWheelAnimationDuration: pickerStyle.mouseWheelAnimationDuration
     property alias query: search.text
     property alias invertSelection: pickerStyle.invertSelection
     property alias cornerScale: pickerStyle.cornerScale
-    readonly property color baseColor: request.palette.base
+    property bool lightScheme: false
+    readonly property color baseColor: pickerStyle.base
     readonly property color textColor: pickerStyle.muted
-    readonly property color borderColor: request.palette.border
+    readonly property color borderColor: pickerStyle.outline
     readonly property color selectedColor: pickerStyle.selectionText
     readonly property font textFont: Qt.font({
         family: pickerStyle.fontFamily,
@@ -66,12 +85,16 @@ Rectangle {
     readonly property int rowHeight: Math.max(pickerStyle.rowHeight, Math.ceil(metrics.height + detailMetrics.height) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
     readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + 20)
     readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultInset * 2)
-    readonly property real requestedListHeight: request.inputOnly || searchIdle ? 0 : Math.min(listHeightLimit, Math.max(request.minHeight, Math.max(1, results.length) * rowHeight))
+    readonly property real requestedListHeight: request.inputOnly || searchIdle ? 0 : Math.min(listHeightLimit, Math.max(request.minHeight, emojiEnabled ? Math.max(1, Math.ceil(results.length / emojiColumns)) * pickerStyle.emojiCellSize : Math.max(1, results.length) * rowHeight))
     readonly property int fixedHeight: searchIdle ? searchHeight : expandedFixedHeight
     signal chosen(string text)
     signal appChosen(string desktopId)
     signal fileChosen(string path)
     signal calculationChosen(string value)
+    signal clipboardChosen(string entryId)
+    signal emojiChosen(string value)
+    signal emojiVariantChosen(string base, string value)
+    signal globalModeRequested
     signal cancelled
 
     implicitWidth: request.width
@@ -86,18 +109,32 @@ Rectangle {
     PickerStyle {
         id: pickerStyle
         palette: root.request.palette
+        light: root.lightScheme
     }
 
     // A recentered/resized surface can generate hover events without physical
     // pointer movement. Establish a fresh baseline after geometry changes.
-    onWidthChanged: pointerPositionKnown = false
-    onHeightChanged: pointerPositionKnown = false
+    onWidthChanged: {
+        pointerPositionKnown = false;
+        dismissEmojiVariants();
+    }
+    onHeightChanged: {
+        pointerPositionKnown = false;
+        dismissEmojiVariants();
+    }
+    onEnabledChanged: if (!enabled)
+        dismissEmojiVariants()
+    onVisibleChanged: if (!visible)
+        dismissEmojiVariants()
     onXChanged: pointerPositionKnown = false
     onYChanged: pointerPositionKnown = false
 
     onResultsChanged: {
+        dismissEmojiVariants();
         if (touchpadScroll)
             touchpadScroll.stopWheel();
+        if (emojiScroll)
+            emojiScroll.stopWheel();
         const sameQuery = resultsQuery === search.text;
         const preservedIndex = sameQuery ? results.findIndex(row => SearchResults.key(row) === selectedKey) : -1;
         // Replacing ListView's JS-array model resets its viewport even when the
@@ -144,6 +181,24 @@ Rectangle {
         acceptSelection();
     }
 
+    function clickEmoji(index, anchor) {
+        if (!visible || !enabled || !emojiEnabled || index < 0 || index >= results.length)
+            return;
+        stopScrolling();
+        keyboardSelection = false;
+        selectedIndex = index;
+        const row = results[index];
+        if ((row.variants || []).length > 1)
+            variants.showVariants(row, anchor, Emoji.preferred(row, emojiChoices).value);
+        else
+            acceptSelection();
+    }
+
+    function dismissEmojiVariants() {
+        if (variants)
+            variants.close();
+    }
+
     function restoreScrollPosition() {
         const pending = pendingScrollRestore;
         pendingScrollRestore = null;
@@ -159,11 +214,29 @@ Rectangle {
         stopScrolling();
         if (!results.length)
             return;
-        selectedIndex = (selectedIndex + delta + results.length) % results.length;
+        selectedIndex = ((selectedIndex + delta) % results.length + results.length) % results.length;
+    }
+
+    function moveVertical(direction) {
+        if (!emojiEnabled) {
+            moveSelection(direction);
+            return;
+        }
+        if (!results.length)
+            return;
+        const column = selectedIndex % emojiColumns;
+        let next = selectedIndex + direction * emojiColumns;
+        if (next >= results.length)
+            next = column;
+        else if (next < 0)
+            next = column + Math.floor((results.length - 1 - column) / emojiColumns) * emojiColumns;
+        moveSelection(next - selectedIndex);
     }
 
     function resetForOpen() {
+        dismissEmojiVariants();
         stopScrolling();
+        activatedMode = "";
         search.text = "";
         keyboardSelection = true;
         pointerPositionKnown = false;
@@ -176,12 +249,25 @@ Rectangle {
         search.forceActiveFocus();
     }
 
+    function activateMode(mode, query) {
+        activatedMode = mode;
+        search.text = query;
+        search.cursorPosition = search.text.length;
+        focusSearch();
+    }
+
     function acceptSelection() {
         if (request.inputOnly)
             chosen(search.text);
         else if (results.length) {
             if (appsMode) {
-                if (results[selectedIndex].kind === "calculation")
+                if (results[selectedIndex].kind === "mode")
+                    activateMode(results[selectedIndex].mode, "");
+                else if (results[selectedIndex].kind === "emoji")
+                    emojiChosen(Emoji.preferred(results[selectedIndex], emojiChoices).value);
+                else if (results[selectedIndex].kind === "clipboard")
+                    clipboardChosen(results[selectedIndex].clipboardId);
+                else if (results[selectedIndex].kind === "calculation")
                     calculationChosen(results[selectedIndex].value);
                 else if (results[selectedIndex].kind === "file")
                     fileChosen(results[selectedIndex].path);
@@ -197,12 +283,14 @@ Rectangle {
         stopScrolling();
         if (!results.length)
             return;
-        const pageRows = Math.max(1, Math.floor(list.height / rowHeight));
+        const pageRows = emojiEnabled ? Math.max(1, Math.floor(list.height / pickerStyle.emojiCellSize)) * emojiColumns : Math.max(1, Math.floor(list.height / rowHeight));
         selectedIndex = Math.max(0, Math.min(results.length - 1, selectedIndex + direction * pageRows));
-        list.positionViewAtIndex(selectedIndex, ListView.Beginning);
+        list.positionViewAtIndex(selectedIndex, emojiEnabled ? GridView.Beginning : ListView.Beginning);
     }
 
     function pointerMoved(position) {
+        if (variants.visible)
+            return;
         const globalPosition = mapToGlobal(position.x, position.y);
         const moved = pointerPositionKnown && (Math.abs(globalPosition.x - lastPointerPosition.x) > 0.5 || Math.abs(globalPosition.y - lastPointerPosition.y) > 0.5);
         lastPointerPosition = globalPosition;
@@ -236,6 +324,8 @@ Rectangle {
         pendingScrollRestore = null;
         if (touchpadScroll)
             touchpadScroll.stop();
+        if (emojiScroll)
+            emojiScroll.stop();
         if (list)
             list.cancelFlick();
     }
@@ -249,7 +339,7 @@ Rectangle {
         WheelTrace {
             boundary: "picker"
             enabled: root.scrollTrace
-            flickable: list
+            flickable: root.list
         }
     }
 
@@ -289,6 +379,7 @@ Rectangle {
                 height: pickerStyle.iconSize
 
                 Rectangle {
+                    visible: !modeIcon.visible && !root.emojiEnabled && !root.clipboardEnabled
                     x: 1.5
                     y: 1.5
                     width: 15
@@ -300,6 +391,7 @@ Rectangle {
                     antialiasing: true
                 }
                 Rectangle {
+                    visible: !modeIcon.visible && !root.emojiEnabled && !root.clipboardEnabled
                     x: 15.5
                     y: 14.25
                     width: 9
@@ -308,6 +400,34 @@ Rectangle {
                     transformOrigin: Item.Left
                     color: pickerStyle.secondary
                     antialiasing: true
+                }
+                Text {
+                    id: modeIcon
+                    objectName: "activeModeIcon"
+                    anchors.centerIn: parent
+                    visible: root.appsMode && !root.suggestingModes && !root.emojiEnabled && !root.clipboardEnabled && root.modeInfo && root.modeInfo.mode !== "auto"
+                    text: root.modeInfo ? root.modeInfo.iconGlyph : ""
+                    font.family: pickerStyle.fontFamily
+                    font.pixelSize: pickerStyle.iconSize
+                    color: pickerStyle.secondary
+                }
+                Text {
+                    objectName: "emojiModeIcon"
+                    anchors.centerIn: parent
+                    visible: root.emojiEnabled
+                    text: "󰞅"
+                    font.family: pickerStyle.fontFamily
+                    font.pixelSize: pickerStyle.iconSize
+                    color: pickerStyle.secondary
+                }
+                Text {
+                    objectName: "clipboardModeIcon"
+                    anchors.centerIn: parent
+                    visible: root.clipboardEnabled
+                    text: "󰅌"
+                    font.family: pickerStyle.fontFamily
+                    font.pixelSize: pickerStyle.iconSize
+                    color: pickerStyle.secondary
                 }
             }
 
@@ -330,17 +450,36 @@ Rectangle {
                 clip: true
                 focus: true
                 selectByMouse: true
-                Accessible.name: root.request.prompt
+                Accessible.name: root.emojiEnabled ? "Emoji" : root.clipboardEnabled ? "Clipboard history" : root.request.prompt
                 Accessible.searchEdit: !root.request.inputOnly
-                Accessible.description: root.request.inputOnly ? "Enter accepts typed text. Escape cancels." : "Up and Down or Tab and Shift+Tab select a result. Page Up and Page Down move by a page. Enter activates. Escape cancels." + (root.selectionDescription ? " " + root.selectionDescription : "")
+                Accessible.description: root.request.inputOnly ? "Enter accepts typed text. Escape cancels." : (root.emojiEnabled ? "Arrow keys select an emoji. Enter copies. " : "Up and Down or Tab and Shift+Tab select a result. Enter activates. ") + "Page Up and Page Down move by a page. Escape cancels." + (root.selectionDescription ? " " + root.selectionDescription : "")
                 onAccepted: root.acceptSelection()
+                onTextChanged: {
+                    if (!root.appsMode)
+                        return;
+                    const command = SearchMode.command(text);
+                    if (command)
+                        root.activateMode(command.mode, command.query);
+                }
                 Keys.onEscapePressed: root.cancelled()
-                Keys.onDownPressed: root.moveSelection(1)
-                Keys.onUpPressed: root.moveSelection(-1)
-                Keys.onTabPressed: root.moveSelection(1)
+                Keys.onDownPressed: root.moveVertical(1)
+                Keys.onUpPressed: root.moveVertical(-1)
+                Keys.onTabPressed: {
+                    if (root.suggestingModes)
+                        root.acceptSelection();
+                    else
+                        root.moveSelection(1);
+                }
                 Keys.onBacktabPressed: root.moveSelection(-1)
                 Keys.onPressed: event => {
-                    if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                    if (root.emojiEnabled && (event.key === Qt.Key_Left || event.key === Qt.Key_Right) && !(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                        root.moveSelection(event.key === Qt.Key_Right ? 1 : -1);
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Backspace && search.text.length === 0 && (root.activatedMode || root.selectedMode) !== "auto" && root.appsMode) {
+                        root.activatedMode = "auto";
+                        root.globalModeRequested();
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                         root.movePage(event.key === Qt.Key_PageDown ? 1 : -1);
                         event.accepted = true;
                     }
@@ -352,7 +491,7 @@ Rectangle {
                     anchors.fill: parent
                     verticalAlignment: Text.AlignVCenter
                     visible: search.text.length === 0
-                    text: root.request.prompt
+                    text: root.appsMode && root.modeInfo && root.modeInfo.mode !== "auto" ? root.modeInfo.detail + "…" : root.request.prompt
                     textFormat: Text.PlainText
                     font: search.font
                     color: pickerStyle.secondary
@@ -380,12 +519,13 @@ Rectangle {
             visible: !root.request.inputOnly && !root.searchIdle
 
             ListView {
-                id: list
+                id: linearList
                 objectName: "results"
                 anchors.fill: parent
                 anchors.margins: pickerStyle.resultInset
                 clip: true
-                model: root.results
+                visible: !root.emojiEnabled
+                model: root.emojiEnabled ? [] : root.results
                 currentIndex: root.selectedIndex
                 Accessible.role: Accessible.List
                 Accessible.name: "Results"
@@ -393,26 +533,25 @@ Rectangle {
                 TouchpadScrollController {
                     id: touchpadScroll
                     objectName: "touchpadScrollController"
-                    flickable: list
+                    flickable: linearList
                     speed: root.touchpadScrollScale
                     wheelStep: root.mouseWheelStep
-                    wheelAnimationDuration: root.mouseWheelAnimationDuration
-                    enabled: root.touchpadMomentum && list.visible && list.enabled && root.visible
+                    enabled: root.touchpadMomentum && linearList.visible && linearList.enabled && root.visible
                 }
                 // Pointer handlers dispatch in reverse declaration order. Trace
                 // before the touchpad controller accepts its pixel gestures.
                 WheelTrace {
                     boundary: "list"
                     enabled: root.scrollTrace
-                    flickable: list
+                    flickable: linearList
                 }
                 // Fade only overflowing edges. End rows remain fully readable.
                 layer.enabled: root.listEdgeFade && height > 0 && contentHeight > height && GraphicsInfo.api !== GraphicsInfo.Software
                 layer.effect: ListEdgeFade {
                     objectName: "listEdgeFade"
                     fadeSize: pickerStyle.listFadeSize
-                    fadeTop: list.contentY > list.originY + 0.5
-                    fadeBottom: list.contentY < list.originY + list.contentHeight - list.height - 0.5
+                    fadeTop: linearList.contentY > linearList.originY + 0.5
+                    fadeBottom: linearList.contentY < linearList.originY + linearList.contentHeight - linearList.height - 0.5
                 }
                 onCurrentIndexChanged: {
                     if (root.keyboardSelection)
@@ -425,7 +564,9 @@ Rectangle {
                     required property int index
                     objectName: "resultRow" + index
                     readonly property bool selected: index === root.selectedIndex
-                    width: list.width
+                    readonly property string thumbnailSource: modelData.kind === "clipboard" ? root.clipboardPreviews[modelData.clipboardId] || modelData.thumbnailSource || "" : ""
+                    readonly property bool hasThumbnail: thumbnailSource.length > 0
+                    width: linearList.width
                     height: root.rowHeight
                     color: root.invertSelection ? (selected ? pickerStyle.selection : "transparent") : pointerMotion.mix("transparent", pickerStyle.selection, pickerStyle.pressedSelection)
                     radius: pickerStyle.innerRadius
@@ -450,24 +591,27 @@ Rectangle {
 
                     Image {
                         id: appIcon
+                        objectName: "resultImage"
                         anchors.left: parent.left
                         anchors.leftMargin: pickerStyle.rowInset
                         anchors.verticalCenter: parent.verticalCenter
-                        width: pickerStyle.iconSize
-                        height: pickerStyle.iconSize
+                        width: row.hasThumbnail ? pickerStyle.thumbnailWidth : pickerStyle.iconSize
+                        height: row.hasThumbnail ? pickerStyle.thumbnailHeight : pickerStyle.iconSize
                         sourceSize.width: width * Screen.devicePixelRatio
                         sourceSize.height: height * Screen.devicePixelRatio
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        visible: root.appsMode && status === Image.Ready
-                        source: root.appsMode ? row.modelData.iconSource : ""
+                        cache: !row.hasThumbnail
+                        visible: root.appsMode && !row.modelData.iconGlyph && status === Image.Ready
+                        source: root.appsMode ? (row.hasThumbnail ? row.thumbnailSource : row.modelData.iconSource || "") : ""
                     }
 
                     Text {
+                        objectName: "resultGlyph"
                         anchors.centerIn: appIcon
-                        visible: root.appsMode && appIcon.status !== Image.Ready
+                        visible: root.appsMode && (!!row.modelData.iconGlyph || appIcon.status !== Image.Ready)
                         Accessible.ignored: true
-                        text: "◇"
+                        text: row.modelData.iconGlyph || "◇"
                         font: root.textFont
                         color: row.selected && root.invertSelection ? pickerStyle.selectionText : pickerStyle.secondary
                     }
@@ -475,7 +619,7 @@ Rectangle {
                     Column {
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.leftMargin: root.appsMode ? pickerStyle.rowInset + pickerStyle.iconSize + pickerStyle.rowInset : pickerStyle.rowInset
+                        anchors.leftMargin: root.appsMode ? pickerStyle.rowInset + appIcon.width + pickerStyle.rowInset : pickerStyle.rowInset
                         anchors.rightMargin: pickerStyle.rowInset
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: pickerStyle.detailSpacing
@@ -516,6 +660,100 @@ Rectangle {
                 }
             }
 
+            GridView {
+                id: emojiGrid
+                objectName: "emojiGrid"
+                anchors.fill: parent
+                anchors.margins: pickerStyle.resultInset
+                visible: root.emojiEnabled
+                clip: true
+                model: root.emojiEnabled ? root.results : []
+                currentIndex: root.selectedIndex
+                cellWidth: width / root.emojiColumns
+                cellHeight: pickerStyle.emojiCellSize
+                boundsBehavior: Flickable.StopAtBounds
+                Accessible.role: Accessible.List
+                Accessible.name: "Emoji"
+                onCurrentIndexChanged: {
+                    if (root.keyboardSelection)
+                        positionViewAtIndex(currentIndex, GridView.Contain);
+                }
+                TouchpadScrollController {
+                    id: emojiScroll
+                    flickable: emojiGrid
+                    speed: root.touchpadScrollScale
+                    wheelStep: root.mouseWheelStep
+                    enabled: root.touchpadMomentum && emojiGrid.visible && root.visible
+                }
+                WheelTrace {
+                    boundary: "list"
+                    enabled: root.scrollTrace
+                    flickable: emojiGrid
+                }
+                layer.enabled: root.listEdgeFade && height > 0 && contentHeight > height && GraphicsInfo.api !== GraphicsInfo.Software
+                layer.effect: ListEdgeFade {
+                    fadeSize: pickerStyle.listFadeSize
+                    fadeTop: emojiGrid.contentY > emojiGrid.originY + 0.5
+                    fadeBottom: emojiGrid.contentY < emojiGrid.originY + emojiGrid.contentHeight - emojiGrid.height - 0.5
+                }
+                delegate: Item {
+                    id: cell
+                    required property var modelData
+                    required property int index
+                    objectName: "emojiCell" + index
+                    width: emojiGrid.cellWidth
+                    height: emojiGrid.cellHeight
+                    readonly property bool selected: index === root.selectedIndex
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: Emoji.preferred(modelData, root.emojiChoices).text
+                    Accessible.description: modelData.detail + ((modelData.variants || []).length > 1 ? ". Skin tone variants available." : "")
+                    Accessible.selectable: true
+                    Accessible.selected: selected
+                    Accessible.onPressAction: root.activateResult(index)
+                    Shared.PointerMotion {
+                        id: emojiMotion
+                        animationsEnabled: root.animationsEnabled
+                        interactive: root.enabled && root.visible
+                        visualFocus: root.keyboardSelection
+                        hovered: cell.selected
+                        pressed: emojiMouse.pressed && !root.keyboardSelection
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: pickerStyle.emojiCellInset
+                        radius: 4
+                        color: emojiMotion.mix("transparent", pickerStyle.selection, pickerStyle.pressedSelection)
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: Emoji.preferred(cell.modelData, root.emojiChoices).value
+                        textFormat: Text.PlainText
+                        font.family: pickerStyle.emojiFontFamily
+                        font.pixelSize: pickerStyle.emojiSize
+                        color: pickerStyle.foreground
+                        Accessible.ignored: true
+                    }
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.rightMargin: pickerStyle.emojiCellInset + 4
+                        anchors.bottomMargin: pickerStyle.emojiCellInset + 4
+                        width: 3
+                        height: 3
+                        radius: 1.5
+                        visible: (cell.modelData.variants || []).length > 1
+                        color: pickerStyle.secondary
+                        opacity: 0.5
+                    }
+                    MouseArea {
+                        id: emojiMouse
+                        anchors.fill: parent
+                        onPressed: root.stopScrolling()
+                        onClicked: root.clickEmoji(cell.index, cell)
+                    }
+                }
+            }
+
             Text {
                 anchors.centerIn: parent
                 width: Math.max(0, parent.width - pickerStyle.textInset * 2)
@@ -547,7 +785,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.max(0, parent.width - pickerStyle.textInset * 2 - (actionHint.visible ? actionHint.width + pickerStyle.rowInset : 0))
                 elide: Text.ElideRight
-                text: root.calculationEnabled ? (root.providerStatus === "searching" ? "calculating…" : root.providerStatus === "unavailable" ? "calculator unavailable · check Numbat" : root.providerStatus === "timeout" ? "calculation timed out" : root.providerStatus === "error" ? "calculator failed · see launcher logs" : "esc cancel") : root.providerStatus === "searching" ? "searching files…" : root.providerStatus === "unavailable" ? "file search unavailable · start LocalSearch" : root.providerStatus === "timeout" ? "file search timed out" : root.providerStatus === "error" ? "file search failed · see launcher logs" : "esc cancel"
+                text: root.emojiEnabled ? (root.emojiStatus === "error" ? "emoji catalogue unavailable · see launcher logs" : root.emojiPreferenceError || (root.results[root.selectedIndex] ? Emoji.preferred(root.results[root.selectedIndex], root.emojiChoices).text : "esc cancel")) : root.clipboardEnabled ? (root.providerStatus === "searching" ? "searching clipboard…" : root.providerStatus === "timeout" ? "clipboard search timed out" : root.providerError ? "clipboard search failed · see launcher logs" : "esc cancel") : root.calculationEnabled ? (root.providerStatus === "searching" ? "calculating…" : root.providerStatus === "unavailable" ? "calculator unavailable · check Numbat" : root.providerStatus === "timeout" ? "calculation timed out" : root.providerStatus === "error" ? "calculator failed · see launcher logs" : "esc cancel") : root.providerStatus === "searching" ? "searching files…" : root.providerStatus === "unavailable" ? "file search unavailable · start LocalSearch" : root.providerStatus === "timeout" ? "file search timed out" : root.providerStatus === "error" ? "file search failed · see launcher logs" : "esc cancel"
                 font.family: pickerStyle.fontFamily
                 font.pixelSize: pickerStyle.hintSize
                 color: root.providerError ? pickerStyle.error : pickerStyle.secondary
@@ -559,11 +797,25 @@ Rectangle {
                 anchors.rightMargin: pickerStyle.textInset
                 anchors.verticalCenter: parent.verticalCenter
                 visible: (root.request.inputOnly || root.results.length > 0) && parent.width >= 280
-                text: root.request.inputOnly ? "enter accept" : root.calculationEnabled ? "enter copy" : root.appsMode ? (root.results[root.selectedIndex] && root.results[root.selectedIndex].kind === "file" ? "enter open" : "enter launch") : "enter select"
+                text: root.suggestingModes ? "space activate · tab/enter select" : root.request.inputOnly ? "enter accept" : root.calculationEnabled || root.clipboardEnabled || root.emojiEnabled ? "enter copy" : root.appsMode ? (root.results[root.selectedIndex] && root.results[root.selectedIndex].kind === "file" ? "enter open" : "enter launch") : "enter select"
                 font.family: pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.hintSize
                 color: pickerStyle.secondary
             }
+        }
+    }
+
+    EmojiVariants {
+        id: variants
+        objectName: "emojiVariants"
+        host: root
+        style: pickerStyle
+        animationsEnabled: root.animationsEnabled
+        onChosen: (base, value) => root.emojiVariantChosen(base, value)
+        onClosed: {
+            root.pointerPositionKnown = false;
+            if (root.enabled && root.visible)
+                root.focusSearch();
         }
     }
 }

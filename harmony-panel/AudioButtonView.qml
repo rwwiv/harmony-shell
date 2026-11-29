@@ -33,26 +33,29 @@ Shared.BarIconSlot {
             easing.type: Easing.OutCubic
         }
     }
-    readonly property color inactiveForeground: pointerMotion.mix("#e0e0e0", "#ffffff", "#ffffff")
+    readonly property color inactiveForeground: pointerMotion.mix(Shared.PopupStyle.barForeground, Shared.PopupStyle.barHoverForeground, Shared.PopupStyle.barHoverForeground)
     Shared.PointerMotion {
         id: pointerMotion
         animationsEnabled: root.animationsEnabled
         interactive: root.enabled && root.available && !root.actionError
         hovered: root.hovered
     }
-    readonly property color activeForeground: "#4a4a4a"
+    readonly property color activeForeground: Shared.PopupStyle.barActiveForeground
     readonly property string resolvedIconFont: loadedContent?.resolvedIconFont ?? ""
+    property real mutedInkOffsetX: 0
     shadowEnabled: !muted
 
     Rectangle {
         objectName: "muteBackdrop"
         anchors.centerIn: parent
-        width: Math.min(root.width, root.height)
-        height: width
+        // Centered on the muted glyph, not the slot: the icon stays put.
+        anchors.horizontalCenterOffset: root.mutedInkOffsetX
+        width: Math.min(28, root.width)
+        height: Math.min(Style.barHighlightSize, root.height)
         z: -1
         visible: root.muteAmount > 0
         opacity: root.muteAmount
-        color: pointerMotion.mix("#e0e0e0", "#f2f2f2", "#f2f2f2")
+        color: pointerMotion.mix(Shared.PopupStyle.barActiveFill, Shared.PopupStyle.barActiveFillHover, Shared.PopupStyle.barActiveFillHover)
     }
 
     contentComponent: Item {
@@ -60,6 +63,11 @@ Shared.BarIconSlot {
         // Union of known-state silhouettes, including mute and maximum waves.
         readonly property rect opticalBounds: root.microphone ? Qt.rect(1, 0, 14, 16) : Qt.rect(3, 0, 18, 22)
         readonly property string resolvedIconFont: barIcon.resolvedFontFamily
+        Binding {
+            target: root
+            property: "mutedInkOffsetX"
+            value: barIcon.mutedInkOffsetX
+        }
         implicitWidth: root.microphone ? 16 : 22
         implicitHeight: implicitWidth
 
@@ -85,7 +93,7 @@ Shared.BarIconSlot {
             text: root.actionError ? "!" : "?"
             font.family: "Dank Mono"
             font.pixelSize: 16
-            color: !root.available ? "#888888" : root.muted ? "#4a4a4a" : root.hovered ? "#ffffff" : "#e0e0e0"
+            color: !root.available ? Shared.PopupStyle.barDisabledForeground : root.muted ? Shared.PopupStyle.barActiveForeground : root.hovered ? Shared.PopupStyle.barHoverForeground : Shared.PopupStyle.barForeground
         }
         CustomIcon {
             anchors.centerIn: parent
@@ -99,7 +107,7 @@ Shared.BarIconSlot {
             anchors.centerIn: parent
             visible: Icons.IconStyle.heavy && (!root.available || !!root.actionError)
             kind: root.actionError ? "error" : "unknown"
-            color: !root.available ? "#888888" : root.muted ? "#4a4a4a" : root.hovered ? "#ffffff" : "#e0e0e0"
+            color: !root.available ? Shared.PopupStyle.barDisabledForeground : root.muted ? Shared.PopupStyle.barActiveForeground : root.hovered ? Shared.PopupStyle.barHoverForeground : Shared.PopupStyle.barForeground
         }
     }
 }

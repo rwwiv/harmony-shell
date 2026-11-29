@@ -20,9 +20,9 @@ AbstractButton {
     property bool ready: false
     readonly property string label: Workspaces.label(workspaceId)
     readonly property bool shadowEnabled: !current
-    readonly property color foregroundColor: current && !sliding ? "#4a4a4a" : hovered ? "#ffffff" : empty ? Qt.rgba(224 / 255, 224 / 255, 224 / 255, 0.4) : "#e0e0e0"
+    readonly property color foregroundColor: current && !sliding ? Shared.PopupStyle.barActiveForeground : hovered ? Shared.PopupStyle.barHoverForeground : empty ? Shared.PopupStyle.barTint(0.4) : Shared.PopupStyle.barForeground
     readonly property color fillColor: current && !sliding ? activeFill : "transparent"
-    readonly property color activeFill: hovered ? "#f2f2f2" : empty ? Qt.rgba(224 / 255, 224 / 255, 224 / 255, 0.7) : "#e0e0e0"
+    readonly property color activeFill: hovered ? Shared.PopupStyle.barActiveFillHover : empty ? Shared.PopupStyle.barTint(0.7) : Shared.PopupStyle.barActiveFill
     function settle() {
         fillAnimation.stop();
         textAnimation.stop();
@@ -88,9 +88,12 @@ AbstractButton {
     }
     background: Rectangle {
         id: workspaceBackground
+        anchors.centerIn: parent
+        width: Style.barWorkspaceHighlightWidth
+        height: Style.barHighlightSize
         color: "transparent"
         border.width: root.visualFocus || root.urgent ? 1 : 0
-        border.color: root.urgent ? "#e4c49e" : root.current ? "#4a4a4a" : root.foregroundColor
+        border.color: root.urgent ? "#e4c49e" : root.current ? Shared.PopupStyle.barActiveForeground : root.foregroundColor
     }
     contentItem: Item {
         id: content
@@ -104,30 +107,35 @@ AbstractButton {
             id: workspaceText
             objectName: "workspaceLabel"
             anchors.centerIn: parent
+            // RHI ink bounds for 一..〇 sit low in the fallback CJK line box.
+            // Lift the whole family, retaining one baseline and pixel-snapped ink.
+            anchors.verticalCenterOffset: -1
             width: Math.ceil(Math.max(normalMetrics.width, boldMetrics.width, 8))
             horizontalAlignment: Text.AlignHCenter
             text: root.label
             font.family: "Dank Mono"
             font.pixelSize: 15
             font.bold: root.current
-            color: "#e0e0e0"
+            color: Shared.PopupStyle.barForeground
         }
         // Only ink beneath the moving fill is inverted; labels never travel with it.
         Item {
             id: inverseClip
+            objectName: "workspaceInverseClip"
             visible: root.sliding && !!root.slideHighlight && root.slideHighlight.visible
-            x: root.slideHighlight ? root.slideHighlight.x - root.x - content.x : 0
-            width: root.slideHighlight ? root.slideHighlight.width : 0
-            height: parent.height
+            x: root.slideHighlight ? root.slideHighlight.x + Math.round(root.slideHighlight.width / 2) - Math.round(Style.barWorkspaceHighlightWidth / 2) - root.x - content.x : 0
+            y: root.slideHighlight ? Math.round(root.slideHighlight.height / 2) - Math.round(Style.barHighlightSize / 2) - content.y : 0
+            width: root.slideHighlight ? Style.barWorkspaceHighlightWidth : 0
+            height: Style.barHighlightSize
             clip: true
             Text {
                 x: workspaceText.x - inverseClip.x
-                y: workspaceText.y
+                y: workspaceText.y - inverseClip.y
                 width: workspaceText.width
                 horizontalAlignment: Text.AlignHCenter
                 text: root.label
                 font: workspaceText.font
-                color: "#4a4a4a"
+                color: Shared.PopupStyle.barActiveForeground
             }
         }
     }

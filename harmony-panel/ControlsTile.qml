@@ -25,7 +25,7 @@ PopupActionRow {
     readonly property color baseFill: stateSource ? stateSource.baseFill : enabled ? PopupStyle.buttonFill : PopupStyle.disabledFill
     readonly property bool inverted: modeEnabled === true
     readonly property color inactiveForeground: PopupStyle.foreground
-    readonly property color activeForeground: usesAccent ? PopupStyle.palette.accent.foreground : accentEnabled ? PopupStyle.palette.surface.color : Style.surface
+    readonly property color activeForeground: usesAccent ? PopupStyle.palette.accent.foreground : accentEnabled ? PopupStyle.palette.surface.color : PopupStyle.palette.surface.color
     property real stateAmount: stateSource ? stateSource.stateAmount : 0
     function updateState() {
         if (stateSource)
@@ -56,7 +56,7 @@ PopupActionRow {
     }
     readonly property color foregroundColor: Colors.mix(inactiveForeground, activeForeground, stateAmount)
     readonly property string statusText: modeEnabled === null ? "Unknown" : modeEnabled ? "On" : "Off"
-    implicitHeight: contentItem.implicitHeight + 2 * Style.compactSpacing
+    implicitHeight: Math.max(Style.popupButtonHeight, contentItem.implicitHeight + 2 * Style.popupButtonVerticalInset)
     horizontalPadding: Style.compactSpacing
     enabled: modeEnabled !== null
     Accessible.checkable: true
@@ -81,7 +81,7 @@ PopupActionRow {
             readonly property color inactiveFill: !root.enabled ? root.baseFill : root.visualFocus ? (root.down ? PopupStyle.buttonPressed : PopupStyle.buttonFocus) : pointerFill
             color: Colors.mix(inactiveFill, root.activeFill, root.stateAmount)
             border.width: 1
-            border.color: Qt.tint(tileBackground.color, Style.buttonEdge)
+            border.color: Qt.tint(tileBackground.color, PopupStyle.buttonEdge)
             Rectangle {
                 anchors.fill: parent
                 radius: root.cornerRadius
@@ -97,12 +97,13 @@ PopupActionRow {
         }
     }
     contentItem: Item {
-        implicitHeight: Math.max(root.iconSize, label.implicitHeight) + Style.smallSpacing + stateWord.implicitHeight
+        implicitHeight: Math.max(root.iconSize, label.implicitHeight)
         Item {
             id: icon
             objectName: "toggleIcon"
             width: root.iconSize
             height: root.iconSize
+            y: (parent.height - height) / 2
             Loader {
                 readonly property Item loadedIcon: item as Item
                 anchors.centerIn: parent
@@ -115,22 +116,12 @@ PopupActionRow {
             objectName: "toggleLabel"
             x: icon.width + root.iconSpacing
             width: parent.width - x
-            y: (Math.max(root.iconSize, implicitHeight) - implicitHeight) / 2
+            y: (parent.height - implicitHeight) / 2
             text: root.text
             textFormat: Text.PlainText
             font.pixelSize: root.textSize
             color: root.foregroundColor
-            elide: Text.ElideRight
-        }
-        Controls.Label {
-            id: stateWord
-            objectName: "toggleStateWord"
-            y: Math.max(root.iconSize, label.implicitHeight) + Style.smallSpacing
-            width: parent.width
-            text: root.statusText
-            textFormat: Text.PlainText
-            font.pixelSize: Style.secondarySize
-            color: root.foregroundColor
+            wrapMode: Text.Wrap
         }
     }
 }

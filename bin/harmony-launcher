@@ -1,0 +1,53 @@
+#!/bin/sh
+# Avoid Python startup for the resident launcher's default shortcut.
+config="$HOME/.local/share/harmony/dmenu"
+
+if [ "$#" -eq 0 ] && [ "${QS_LAUNCHER_FAST_PATH:-1}" != 0 ]; then
+    reply=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/harmony-launcher-ipc.XXXXXX") || exit 2
+    client=
+    cleanup() {
+        rm -f -- "$reply"
+    }
+    cancel() {
+        trap '' HUP INT TERM
+        if [ -n "$client" ]; then
+            # timeout forwards TERM to its client and enforces the kill deadline.
+            kill -TERM "$client" 2>/dev/null || :
+            wait "$client" 2>/dev/null || :
+        fi
+        exit 130
+    }
+    trap cleanup 0
+    trap cancel HUP INT TERM
+    # Keep these defaults in sync with launcher_cli.parse_launcher_args.
+    options='{"width":644,"minHeight":350,"maxHeight":350,"prompt":"Search…"}'
+    timeout --foreground --kill-after=1s 2s quickshell ipc --path "$config/Launcher.qml" call launcher toggle "$options" >"$reply" &
+    client=$!
+    if wait "$client"; then
+        client=
+        response=$(cat -- "$reply") || exit 2
+        case "$response" in
+            opened|closed) exit 0 ;;
+            *)
+                printf 'harmony-launcher: launcher toggle was not acknowledged; not retried: %s\n' "$response" >&2
+                exit 2
+                ;;
+        esac
+    else
+        status=$?
+        client=
+        case "$status" in
+            1|255) ;; # Quickshell reports an unavailable instance with 255.
+            130) exit 130 ;;
+            *)
+                printf 'harmony-launcher: IPC client failed or timed out (status %s); not retried\n' "$status" >&2
+                exit 2
+                ;;
+        esac
+        # An unavailable resident follows the existing locked startup/recheck path.
+    fi
+    cleanup || exit 2
+    trap - 0 HUP INT TERM
+fi
+
+exec /usr/bin/python3 -B "$HOME/.local/lib/harmony/dmenu/launcher_entry.py" "$@"

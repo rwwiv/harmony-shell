@@ -1,0 +1,25 @@
+Harmony Shell's original code is licensed under the MIT License in LICENSE.
+Third-party code, fonts, outlines, and data retain their own notices and licenses.
+
+Touchpad release momentum
+  Adapted from AvengeMedia/dank-qml-common, revision
+  660b04470bb7937b970c862024bcadd7000e6a89.
+  Copyright (c) 2025-2026 Avenge Media LLC
+  License: MIT; full notice in dmenu/LICENSE.dank-scroll.
+
+Tabler icon font
+  Copyright (c) 2020-2026 Paweł Kuna
+  License: MIT; full notice in harmony-panel/assets/fonts/tabler-LICENSE.
+
+Google Material Symbols font
+  License: Apache-2.0; full license in
+  harmony-panel/assets/fonts/material-symbols-LICENSE.
+
+Dela Gothic One and Mochiy Pop One outlines
+  License: SIL Open Font License 1.1; original notices and licenses in
+  harmony-panel/assets/symbols/dela-gothic-one-OFL.txt and
+  harmony-panel/assets/symbols/mochiy-pop-one-OFL.txt.
+
+Unicode emoji data
+  Copyright © 1991-2026 Unicode, Inc.
+  License: Unicode License V3; full notice in dmenu/assets/UNICODE-LICENSE.

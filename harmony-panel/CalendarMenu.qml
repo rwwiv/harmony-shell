@@ -29,7 +29,8 @@ Controls.Control {
     readonly property var eventSnapshot: !Calendar.supportedRange(firstDate) ? Calendar.emptySnapshot("", "", "unavailable", "range") : calendarState ? calendarState.snapshot : null
     property var displayedSnapshot: null
     readonly property var presentation: Calendar.presentation(displayedSnapshot)
-    readonly property int agendaDays: 5
+    // Schedule horizon: the selected day, then days with events over three weeks.
+    readonly property int agendaDays: 21
     property var agendaRows: []
     readonly property bool hasAgendaEvents: agendaRows.some(row => row.event !== null)
     readonly property string agendaStatus: eventSnapshot?.status ?? "loading"
@@ -44,7 +45,9 @@ Controls.Control {
     property double dayPressUntil: 0
     property bool resetting: false
     readonly property var platformHints: Qt.styleHints
-    implicitWidth: Style.contentWidth
+    // Month on the left, agenda on the right.
+    implicitWidth: Style.contentWidth + Style.calendarPaneGap + Style.calendarAgendaWidth
+    readonly property real popupWidth: implicitWidth + 2 * Style.outerInset
     implicitHeight: contents.implicitHeight
     padding: 0
     Accessible.role: Accessible.Dialog
@@ -177,7 +180,6 @@ Controls.Control {
         selectedDate = now;
         syncAgenda(true);
         resetAgenda();
-        openCalendar.launchFailed = false;
         accountsFailed = false;
         dayPressUntil = 0;
         resetting = false;
@@ -252,9 +254,9 @@ Controls.Control {
         return longest;
     }
     Item {
-        x: -Style.calendarFreezeMargin
-        y: agendaGroup.y + agendaClip.y - Style.calendarFreezeMargin
-        width: root.width + 2 * Style.calendarFreezeMargin
+        x: panes.x + agendaGroup.x - Style.calendarFreezeMargin
+        y: panes.y + agendaGroup.y + agendaClip.y - Style.calendarFreezeMargin
+        width: agendaGroup.width + 2 * Style.calendarFreezeMargin
         height: agendaClip.height + 2 * Style.calendarFreezeMargin
         visible: root.calendarState !== null && root.presentation.listVisible
         HoverHandler {
@@ -265,6 +267,14 @@ Controls.Control {
     }
     contentItem: Column {
         id: contents
+        spacing: Style.spaceGroup
+        Row {
+        id: panes
+        width: parent.width
+        spacing: Style.calendarPaneGap
+        Column {
+        id: monthPane
+        width: Style.contentWidth
         spacing: Style.spaceGroup
         PopupHeader {
             id: header
@@ -277,7 +287,23 @@ Controls.Control {
             titleFitText: root.longestMonth
             titleLabel.objectName: "calendarMonthHeading"
             titleLabel.font.pixelSize: Style.identitySize
-            status: root.calendarState ? root.presentation.status : ""
+            // Status lives at the top of the agenda so the month header never changes height.
+            // Today sits with the month navigation; there is no footer.
+            trailingComponent: Component {
+                PopupCommand {
+                    objectName: "calendarToday"
+                    width: contentItem.implicitWidth
+                    minimumTargetHeight: Style.popupDetailTargetHeight
+                    animationsEnabled: root.animationsEnabled
+                    tier: "quiet"
+                    text: "Go to today"
+                    // Hidden while today is selected; it keeps its space so the title stays put.
+                    readonly property bool onToday: Calendar.sameDay(root.selectedDate, root.now)
+                    enabled: root.available && !onToday
+                    opacity: onToday ? 0 : 1
+                    onClicked: root.select(root.now, true, visualFocus)
+                }
+            }
             previousName: "Previous month"
             nextName: "Next month"
             previousDescription: Calendar.addMonths(root.selectedDate, -1).toLocaleDateString(root.locale, "MMMM yyyy")
@@ -297,11 +323,11 @@ Controls.Control {
                     model: 7
                     Controls.Label {
                         required property int index
-                        width: contents.width / 7
+                        width: monthPane.width / 7
                         height: Style.calendarWeekdayHeight
                         text: root.locale.standaloneDayName((root.locale.firstDayOfWeek + index) % 7, Locale.ShortFormat)
                         font.pixelSize: Style.secondarySize
-                        color: Style.secondary
+                        color: PopupStyle.secondary
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -325,6 +351,18 @@ Controls.Control {
                         readonly property bool today: Calendar.sameDay(date, root.now)
                         readonly property int eventCount: root.presentation.listVisible ? Calendar.eventsOn(root.displayedSnapshot, date).length : 0
                         readonly property bool hasEvents: eventCount > 0
+                        // Up to three distinct event colors, in agenda order.
+                        readonly property var dayColors: {
+                            if (!root.presentation.listVisible)
+                                return [];
+                            const colors = [];
+                            for (const event of Calendar.eventsOn(root.displayedSnapshot, date)) {
+                                const color = event.color || "";
+                                if (!colors.includes(color))
+                                    colors.push(color);
+                            }
+                            return colors.slice(0, 3);
+                        }
                         property bool motionReady: false
                         property real selectionAmount: selected ? 1 : 0
                         Component.onCompleted: motionReady = true
@@ -349,7 +387,7 @@ Controls.Control {
                             pressed: cell.down
                         }
                         objectName: "calendarDay" + index
-                        width: contents.width / 7
+                        width: monthPane.width / 7
                         height: Style.calendarCellHeight
                         enabled: root.available
                         hoverEnabled: true
@@ -417,7 +455,7 @@ Controls.Control {
                             id: dayNumber
                             text: cell.text
                             font.pixelSize: Style.primarySize
-                            color: Colors.mix(cell.date.getMonth() === root.selectedDate.getMonth() ? Style.foreground : Style.secondary, Style.surface, cell.selectionAmount)
+                            color: Colors.mix(cell.date.getMonth() === root.selectedDate.getMonth() ? PopupStyle.foreground : PopupStyle.secondary, PopupStyle.palette.surface.color, cell.selectionAmount)
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -429,7 +467,7 @@ Controls.Control {
                                 width: Style.calendarChipWidth
                                 height: Style.calendarChipHeight
                                 radius: Style.calendarChipRadius * root.cornerScale
-                                color: Colors.mix(pointer.mix("transparent", PopupStyle.buttonHover, PopupStyle.buttonPressed), pointer.mix(Style.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText), cell.selectionAmount)
+                                color: Colors.mix(pointer.mix("transparent", PopupStyle.buttonHover, PopupStyle.buttonPressed), pointer.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText), cell.selectionAmount)
                                 border.width: cell.today && !cell.selected ? 1 : 0
                                 border.color: dayNumber.color
                                 Rectangle {
@@ -440,64 +478,85 @@ Controls.Control {
                                     radius: Math.max(0, chip.radius - Style.calendarTodayInset)
                                     color: "transparent"
                                     border.width: 1
-                                    border.color: Style.surface
+                                    border.color: PopupStyle.palette.surface.color
                                 }
                                 PopupFocusRing {
                                     active: cell.visualFocus
                                     targetRadius: chip.radius
                                 }
                             }
-                            Rectangle {
-                                objectName: "calendarEventDot"
+                            Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: Style.calendarDotBottom
-                                width: Style.calendarDotSize
-                                height: width
-                                radius: width / 2
+                                spacing: Style.calendarDotGap
                                 visible: cell.hasEvents
-                                color: dayNumber.color
+                                Repeater {
+                                    model: cell.dayColors
+                                    Rectangle {
+                                        required property string modelData
+                                        required property int index
+                                        objectName: index === 0 ? "calendarEventDot" : "calendarEventDot" + index
+                                        width: Style.calendarDotSize
+                                        height: width
+                                        radius: width / 2
+                                        // Events without a color keep the day number's tone. Others keep
+                                        // 3:1 against whatever is behind them: the surface or the selected fill.
+                                        color: modelData ? Colors.readable(modelData, cell.selectionAmount > 0.5 ? chip.color : PopupStyle.popupSurface, Style.calendarMarkContrast) : dayNumber.color
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        }
         Column {
             id: agendaGroup
             objectName: "calendarAgendaGroup"
             opacity: agendaEntrance.amount * (root.monthFadeTogether ? monthEntrance.amount : 1)
-            width: parent.width
+            width: Style.calendarAgendaWidth
             visible: root.calendarState !== null
             spacing: Style.spaceRelated
-            height: Math.max(conditions.height + (conditions.height ? Style.spaceRelated : 0) + Style.calendarAgendaMinimum, Math.min(Style.calendarContentHeight, root.maximumHeight) - y - Style.spaceGroup - footerGroup.implicitHeight)
+            // As tall as the month beside it; the agenda scrolls within.
+            height: Math.max(conditions.height + (conditions.height ? Style.spaceRelated : 0) + Style.calendarAgendaMinimum, monthPane.height)
             Column {
                 id: conditions
                 width: parent.width
                 spacing: Style.spaceRelated
+                Controls.Label {
+                    objectName: "calendarStatus"
+                    width: conditions.width
+                    visible: text.length > 0
+                    text: root.calendarState ? root.presentation.status : ""
+                    font.pixelSize: Style.secondarySize
+                    font.weight: Font.DemiBold
+                    color: PopupStyle.secondary
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
                 Repeater {
                     model: root.presentation.conditions
-                    Item {
+                    Column {
                         id: conditionRow
                         required property var modelData
                         width: conditions.width
-                        height: Math.max(conditionText.implicitHeight, accountsCommand.visible ? accountsCommand.implicitHeight : 0)
+                        spacing: Style.spaceAttached
+                        // Messages wrap rather than ellipsize; the action follows on its own line.
                         Controls.Label {
                             id: conditionText
                             objectName: "calendarCondition"
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - (accountsCommand.visible ? accountsCommand.width + Style.spaceRelated : 0)
+                            width: parent.width
                             text: conditionRow.modelData.accounts && root.accountsFailed ? "Couldn't open. Try again." : conditionRow.modelData.text
                             font.pixelSize: Style.secondarySize
-                            color: conditionRow.modelData.error || conditionRow.modelData.accounts && root.accountsFailed ? PopupStyle.error : Style.secondary
+                            color: conditionRow.modelData.error || conditionRow.modelData.accounts && root.accountsFailed ? PopupStyle.error : PopupStyle.secondary
                             textFormat: Text.PlainText
-                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
                         }
                         PopupDetailCommand {
                             id: accountsCommand
                             objectName: "calendarAccounts"
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
                             visible: conditionRow.modelData.accounts
                             animationsEnabled: root.animationsEnabled
                             tier: "quiet"
@@ -535,10 +594,7 @@ Controls.Control {
                     section.property: "dayKey"
                     section.criteria: ViewSection.FullString
                     section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
-                    PopupEdgeFade {
-                        view: agenda
-                        effectTarget: agendaClip
-                    }
+                    // No edge fade: it would wash over the sticky day bands.
                     section.delegate: Item {
                         id: dayHeading
                         required property string section
@@ -548,17 +604,28 @@ Controls.Control {
                         objectName: "calendarAgendaDayHeading"
                         width: agenda.width
                         height: Style.calendarHeadingHeight
+                        // A tinted band sets each day apart from its events.
+                        Rectangle {
+                            objectName: "calendarAgendaDayBand"
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: Style.calendarDayBandHeight
+                            color: PopupStyle.tinted(PopupStyle.popupSurface, Style.popupSectionTint)
+                        }
                         Controls.Label {
                             id: dayLabel
                             objectName: "calendarAgendaDayLabel"
                             anchors.left: parent.left
+                            anchors.leftMargin: Style.spaceRelated
                             anchors.right: dayDate.left
                             anchors.rightMargin: Style.spaceRelated
                             anchors.verticalCenter: parent.verticalCenter
                             text: Calendar.dayHeading(dayHeading.date, root.now, root.locale)
                             font.pixelSize: Style.groupHeadingSize
-                            font.weight: Style.groupHeadingWeight
-                            color: Style.foreground
+                            font.weight: Font.Bold
+                            // Today reads in the accent color.
+                            color: Calendar.sameDay(dayHeading.date, root.now) ? PopupStyle.activeBackground : PopupStyle.foreground
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                         }
@@ -566,39 +633,26 @@ Controls.Control {
                             id: dayDate
                             objectName: "calendarAgendaDayDate"
                             anchors.right: parent.right
+                            anchors.rightMargin: Style.spaceRelated
                             anchors.verticalCenter: parent.verticalCenter
                             text: !dayHeading.hasEvents && dayHeading.dayRow?.status === "ready" ? "No events" : ""
                             font.pixelSize: Style.secondarySize
-                            color: Style.secondary
+                            color: PopupStyle.secondary
                         }
                         PopupWaitingMark {
                             anchors.right: dayHeading.right
                             anchors.verticalCenter: dayHeading.verticalCenter
-                            color: Style.secondary
+                            color: PopupStyle.secondary
                             visible: loadingMark.marked && dayHeading.section === Calendar.dateKey(root.selectedDate)
                         }
                         PopupFocusRing {
                             active: !dayHeading.hasEvents && agenda.activeFocus && root.agendaRows[agenda.currentIndex]?.dayKey === dayHeading.section
                         }
                     }
-                    WheelHandler {
-                        target: null
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: event => {
-                            if (event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase || event.angleDelta.y === 0) {
-                                event.accepted = false;
-                                return;
-                            }
-                            agendaTouchpad.stop();
-                            agendaTouchpad.move(event.angleDelta.y / 120 * 48);
-                            event.accepted = true;
-                        }
-                    }
                     TouchpadScrollController {
                         id: agendaTouchpad
                         objectName: "calendarTouchpadScrollController"
                         flickable: agenda
-                        speed: 3.5
                         enabled: root.visible && agenda.contentHeight > agenda.height
                     }
                     Controls.ScrollBar.vertical: PopupScrollIndicator {
@@ -609,8 +663,9 @@ Controls.Control {
                         visible: agenda.visible && root.calendarState !== null && size < 1
                         anchors.top: undefined
                         anchors.bottom: undefined
-                        x: agendaClip.x + agenda.x + agenda.width - width
-                        y: agendaGroup.y + agendaClip.y
+                        // Parented to root: offset by the agenda's pane, not just the clip.
+                        x: panes.x + agendaGroup.x + agendaClip.x + agenda.x + agenda.width - width
+                        y: panes.y + agendaGroup.y + agendaClip.y
                         height: agenda.height
                         z: 2
                         onPressedChanged: if (pressed)
@@ -688,7 +743,17 @@ Controls.Control {
                                         active: agenda.activeFocus && agenda.currentIndex === entry.index
                                     }
                                 }
-                                contentItem: Column {
+                                contentItem: Row {
+                                    spacing: Style.calendarEventBarGap
+                                    Rectangle {
+                                        objectName: "calendarEventBar"
+                                        width: Style.calendarEventBarWidth
+                                        height: parent.height
+                                        radius: width / 2
+                                        color: entry.modelData.event?.color ? Colors.readable(entry.modelData.event.color, PopupStyle.popupSurface, Style.calendarMarkContrast) : PopupStyle.secondary
+                                    }
+                                Column {
+                                    width: parent.width - Style.calendarEventBarWidth - Style.calendarEventBarGap
                                     spacing: Style.calendarTimeGap
                                     Controls.Label {
                                         id: eventTitle
@@ -696,7 +761,7 @@ Controls.Control {
                                         text: entry.modelData.event?.title || "Untitled event"
                                         textFormat: Text.PlainText
                                         font.pixelSize: Style.primarySize
-                                        color: Style.foreground
+                                        color: PopupStyle.foreground
                                         elide: Text.ElideRight
                                     }
                                     Controls.Label {
@@ -707,12 +772,23 @@ Controls.Control {
                                         font.pixelSize: Style.secondarySize
                                         font.family: Style.monospaceFontFamily
                                         font.styleName: "Regular"
-                                        color: Style.secondary
+                                        color: PopupStyle.secondary
                                         elide: Text.ElideRight
                                     }
                                 }
+                                }
                                 HoverHandler {
                                     id: eventHover
+                                    cursorShape: entry.modelData.event?.url ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                }
+                                TapHandler {
+                                    enabled: !!entry.modelData.event?.url
+                                    onTapped: {
+                                        if (root.urlLauncher(entry.modelData.event.url))
+                                            root.closePopupRequested();
+                                        else
+                                            console.warn("harmony-panel: calendar event link launch failed");
+                                    }
                                 }
                                 PopupTooltip {
                                     objectName: "calendarEventTooltip"
@@ -731,61 +807,6 @@ Controls.Control {
                 }
             }
         }
-        Column {
-            id: footerGroup
-            width: parent.width
-            spacing: Style.spaceRelated
-            Controls.Label {
-                objectName: "calendarBrowserFailure"
-                width: parent.width
-                visible: root.calendarState !== null && openCalendar.launchFailed
-                text: "Couldn't open the browser."
-                font.pixelSize: Style.secondarySize
-                color: PopupStyle.error
-                textFormat: Text.PlainText
-            }
-            Item {
-                id: footer
-                objectName: "calendarFooter"
-                width: parent.width
-                implicitHeight: Style.popupDetailTargetHeight
-                PopupCommand {
-                    id: openCalendar
-                    property bool launchFailed: false
-                    objectName: "calendarWeb"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(contentItem.implicitWidth, Math.max(0, todayButton.x - Style.spaceRelated))
-                    minimumTargetHeight: Style.popupDetailTargetHeight
-                    animationsEnabled: root.animationsEnabled
-                    tier: "quiet"
-                    visible: root.calendarState !== null
-                    text: "Open Google Calendar"
-                    enabled: root.available
-                    Accessible.name: text
-                    Accessible.description: "Opens " + root.selectedDate.toLocaleDateString(root.locale, "dddd, MMMM d") + " in your browser"
-                    onClicked: {
-                        launchFailed = false;
-                        launchFailed = !root.urlLauncher("https://calendar.google.com/calendar/r/day/" + root.selectedDate.getFullYear() + "/" + (root.selectedDate.getMonth() + 1) + "/" + root.selectedDate.getDate());
-                        if (launchFailed)
-                            console.warn("harmony-panel: calendar browser launch failed");
-                        else
-                            root.closePopupRequested();
-                    }
-                }
-                PopupCommand {
-                    id: todayButton
-                    animationsEnabled: root.animationsEnabled
-                    objectName: "calendarToday"
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: contentItem.implicitWidth
-                    minimumTargetHeight: Style.popupDetailTargetHeight
-                    tier: "quiet"
-                    text: "Go to today"
-                    enabled: root.available
-                    onClicked: root.select(root.now, true, visualFocus)
-                }
-            }
         }
     }
 }

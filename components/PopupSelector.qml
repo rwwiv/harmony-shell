@@ -207,16 +207,17 @@ Controls.Control {
     implicitHeight: contents.implicitHeight
     padding: 0
     focusPolicy: Qt.NoFocus
-    font.pixelSize: Style.contentSize
+    font.pixelSize: Style.popupFieldTextSize
     Accessible.ignored: true
     contentItem: Column {
         id: contents
 
-        spacing: selectorLabel.visible ? Style.spaceAttached : 0
+        spacing: selectorLabel.visible ? Style.popupFieldLabelGap : 0
         Text {
             id: selectorLabel
 
-            width: parent.width
+            x: Style.popupFieldLabelInset
+            width: Math.max(0, parent.width - x)
             visible: root.label.length > 0
             text: root.label
             textFormat: Text.PlainText
@@ -230,10 +231,12 @@ Controls.Control {
             id: selectorField
 
             width: parent.width
-            implicitHeight: Style.popupCommandHeight
+            implicitHeight: Math.max(Style.popupButtonHeight, contentItem.implicitHeight + topPadding + bottomPadding)
+            topPadding: Style.popupButtonVerticalInset
+            bottomPadding: topPadding
             implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
-            leftPadding: Style.popupCommandInset
-            rightPadding: Style.popupDetailInset
+            leftPadding: Style.popupFieldInset
+            rightPadding: Style.popupFieldInset
             hoverEnabled: true
             font: root.font
             Keys.forwardTo: [root]
@@ -261,7 +264,9 @@ Controls.Control {
                 pressed: selectorField.down
             }
             background: Rectangle {
-                radius: Style.popupPrimaryRadius * root.cornerScale
+                radius: Style.popupButtonRadius * root.cornerScale
+                border.width: 1
+                border.color: Qt.tint(color, PopupStyle.buttonEdge)
                 color: !selectorField.enabled ? PopupStyle.buttonColor(false, false, false, false, PopupStyle.buttonFillOpacity) : root.pending ? PopupStyle.buttonFill : selectorField.visualFocus ? PopupStyle.buttonFocus : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
             }
             contentItem: Item {
@@ -364,6 +369,7 @@ Controls.Control {
                 Keys.forwardTo: [root]
                 width: options.width
                 text: root.optionText(index)
+                font: root.font
                 enabled: root.optionEnabled(index)
                 selectionMarked: index === root.currentIndex
                 keyboardHighlighted: options.keyboardMode && index === options.currentIndex

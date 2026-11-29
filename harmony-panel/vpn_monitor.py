@@ -12,6 +12,9 @@ import sys
 
 TIMEOUT = 4
 INTERVAL = 10
+# Starting is brief; poll quickly so the connecting state is seen and cleared.
+CONNECTING_INTERVAL = 1
+SUGGEST_UI_CAP = "suggest-exit-node-ui"
 STATES = {
     "Running": "connected",
     "Stopped": "disconnected",
@@ -76,11 +79,38 @@ def accounts(payload):
     return result
 
 
+def location(value):
+    """Mullvad-style exit location, or None for an ordinary tailnet exit node."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise Failure("invalid-response")
+    priority = value.get("Priority", 0)
+    if type(priority) is not int:
+        raise Failure("invalid-response")
+    code = text(value.get("CountryCode", ""))
+    if not re.fullmatch(r"[A-Za-z]{2}", code):
+        raise Failure("invalid-response")
+    return {
+        "country": text(value.get("Country", "")) or code.upper(),
+        "countryCode": code.upper(),
+        "city": text(value.get("City", "")),
+        "cityCode": text(value.get("CityCode", "")),
+        "priority": priority,
+    }
+
+
+def suggested_name(output):
+    """DNS name from `tailscale exit-node suggest`, which has no JSON form."""
+    match = re.search(r"^Suggested exit node: (\S+?)\.?$", output or "", re.MULTILINE)
+    return match.group(1).rstrip(".").lower() if match else ""
+
+
 def profile(rows):
     return next((row["id"] for row in rows if row["selected"]), "")
 
 
-def normalize(status, prefs, rows):
+def normalize(status, prefs, rows, suggestion=""):
     if (
         not isinstance(status, dict)
         or not isinstance(status.get("BackendState"), str)
@@ -122,6 +152,8 @@ def normalize(status, prefs, rows):
                 "address": ips[0],
                 "label": text(peer.get("HostName")),
                 "online": peer["Online"],
+                "location": location(peer.get("Location")),
+                "dnsName": text(peer.get("DNSName", "")).rstrip(".").lower(),
             }
         )
     state = STATES[status["BackendState"]]
@@ -131,6 +163,19 @@ def normalize(status, prefs, rows):
         raise Failure("invalid-response")
     current = profile(rows)
     selected = next((row for row in rows if row["selected"]), None)
+    self_peer = status.get("Self")
+    if self_peer is not None and not isinstance(self_peer, dict):
+        raise Failure("invalid-response")
+    exit_status = status.get("ExitNodeStatus")
+    if exit_status is not None and (
+        not isinstance(exit_status, dict) or type(exit_status.get("Online")) is not bool
+    ):
+        raise Failure("invalid-response")
+    suggested = next(
+        (row["id"] for row in exits if suggestion and row["dnsName"] == suggestion), ""
+    )
+    for row in exits:
+        del row["dnsName"]
     return {
         "tailscale": state,
         "profile": current,
@@ -143,6 +188,9 @@ def normalize(status, prefs, rows):
         ),
         "exits": exits,
         "exitNode": exit_node,
+        "exitNodeOnline": exit_status["Online"] if exit_status else None,
+        "suggested": suggested,
+        "hostName": text((self_peer or {}).get("HostName", "")),
         "acceptDns": prefs["accept-dns"],
         "acceptRoutes": prefs["accept-routes"],
         "allowLan": prefs["exit-node-allow-lan-access"],
@@ -212,6 +260,8 @@ class Controller:
             raise Failure(code)
         if not read:
             return None
+        if read == "text":
+            return result.stdout
         try:
             payload = json.loads(result.stdout)
         except (ValueError, TypeError) as error:
@@ -228,10 +278,31 @@ class Controller:
         before = accounts(self.run(["switch", "--list", "--json"]))
         status = self.run(["status", "--json"])
         prefs = self.run(["get", "--json"])
+        suggestion = self.suggestion(status)
         after = accounts(self.run(["switch", "--list", "--json"]))
         if profile(before) != profile(after):
             raise Failure("profile-changed")
-        return normalize(status, prefs, after)
+        return normalize(status, prefs, after, suggestion)
+
+    def suggestion(self, status):
+        """Tailscale's recommended exit node, only where the tailnet enables it in GUIs."""
+        caps = (status.get("Self") or {}).get("CapMap") if isinstance(status, dict) else None
+        if (
+            not isinstance(caps, dict)
+            or SUGGEST_UI_CAP not in caps
+            or status.get("BackendState") != "Running"
+        ):
+            return ""
+        try:
+            return suggested_name(self.run(["exit-node", "suggest"], read="text"))
+        except Failure as error:
+            # A missing recommendation must not hide the rest of the state.
+            self.log("suggest", str(error))
+            return ""
+
+    def interval(self):
+        connecting = bool(self.snapshot) and self.snapshot["tailscale"] == "connecting"
+        return CONNECTING_INTERVAL if connecting else INTERVAL
 
     def poll(self):
         try:
@@ -385,7 +456,7 @@ def main():
         controller.poll()
         controller.emit()
         while True:
-            if selector.select(INTERVAL):
+            if selector.select(controller.interval()):
                 line = sys.stdin.readline(16384)
                 if not line:
                     break

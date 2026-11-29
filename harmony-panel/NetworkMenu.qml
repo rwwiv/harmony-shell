@@ -9,7 +9,8 @@ import "components/PanelStyle.js" as Style
 Control {
     id: root
     property bool animationsEnabled: true
-    readonly property string contentTransitionKey: networkActions.page
+    // Networks are listed inline, so the content has no depth to travel.
+    readonly property string contentTransitionKey: "network"
     property string contentTransitionDirection: "replace"
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -34,8 +35,11 @@ Control {
     property Item credentialHost: null
     readonly property var password: credentials.field
     readonly property alias actions: networkActions
+    readonly property alias wifiDetails: wifiDetails
     readonly property PopupOverflow overflowMenu: header.loadedTrailing as PopupOverflow
-    readonly property Item dropdownSurface: overflowMenu ? overflowMenu.dropdownSurface : null
+    // Row menus (Forget network) must join the popup's input region to take clicks.
+    property PopupOverflow openRowMenu: null
+    readonly property Item dropdownSurface: (overflowMenu ? overflowMenu.dropdownSurface : null) || (openRowMenu ? openRowMenu.dropdownSurface : null)
     readonly property bool picking: networkActions.page === "nearby"
     readonly property var connections: networkState.connections || []
     readonly property bool observationsCurrent: networkState.available !== false
@@ -50,6 +54,8 @@ Control {
     readonly property bool stationConnected: wirelessCurrent && !!networkActions.adapter && (networkActions.adapter.connected === true || networkActions.adapter.state === "roaming")
     readonly property bool stationJoining: wirelessCurrent && !!networkActions.adapter && networkActions.adapter.state === "connecting"
     readonly property var wifiConnection: {
+        if (retainingJoinPresentation)
+            return joinPresentation.connection;
         if (noAdapter || confirmedOff || powerBlocked || !observationsCurrent)
             return null;
         if (disconnectPending)
@@ -59,17 +65,21 @@ Control {
         return !wirelessCurrent || stationConnected && stationEntry && stationEntry.name === monitorWifi.ssid ? monitorWifi : null;
     }
     readonly property string wifiSsid: {
+        if (retainingJoinPresentation)
+            return joinPresentation.ssid;
         if (noAdapter || confirmedOff || powerBlocked)
             return "";
         if (disconnectPending && wirelessCurrent)
             return disconnectRequest.ssid;
         if (wirelessCurrent)
-            return (stationConnected || stationJoining) && stationEntry ? stationEntry.name : "";
+            return stationConnected && stationEntry && stationEntry.connected === true ? stationEntry.name : "";
         return monitorWifi ? monitorWifi.ssid : "";
     }
     readonly property string wifiPhase: {
         if (networkActions.pending)
             return networkActions.shownPower ? qsTr("Turning on…") : qsTr("Turning off…");
+        if (retainingJoinPresentation)
+            return joinPresentation.phase;
         if (stationJoining)
             return qsTr("Joining…");
         if (powerBlocked)
@@ -82,7 +92,7 @@ Control {
             return badge(wifiConnection);
         return !controller && observationsCurrent && !monitorWifi ? qsTr("Disconnected") : "";
     }
-    readonly property string overviewCommand: noAdapter || powerBlocked && networkActions.adapter.blocked !== "soft" ? "" : powerBlocked ? qsTr("Unblock in Network settings") : !controller || controlsUnavailable ? qsTr("Open Network settings") : confirmedOff ? "" : qsTr("Choose network")
+    readonly property string overviewCommand: noAdapter || powerBlocked && networkActions.adapter.blocked !== "soft" ? "" : powerBlocked ? qsTr("Unblock in Network settings") : !controller || controlsUnavailable ? qsTr("Open Network settings") : ""
     readonly property string connectionKey: JSON.stringify(connections.filter(c => c.kind === "ethernet" || c.kind === "other").map(c => JSON.stringify([c.kind, c.interface])).sort())
     property var disconnectRequest: null
     property string disconnectError: ""
@@ -91,7 +101,7 @@ Control {
     property bool powerAttemptValue: false
     property bool powerRadioUnavailable: false
     property string announcement: ""
-    readonly property bool portalStatusVisible: !picking && wifiPhase === qsTr("Sign-in required")
+    readonly property bool portalStatusVisible: wifiPhase === qsTr("Sign-in required")
     onPortalStatusVisibleChanged: {
         if (portalStatusVisible) {
             announcement = qsTr("Wi-Fi needs sign-in");
@@ -100,6 +110,117 @@ Control {
     }
     readonly property bool disconnectPending: !!disconnectRequest && !!controller && networkActions.ownsLease && controller.requestId === disconnectRequest.id && (controller.busy || controller.pending)
     property bool disconnectFocused: false
+    // Only confirmed, non-sensitive summary paint may outlive its logical identity.
+    property var summaryRecord: ({data: {kind: "wifi", ssid: ""}, path: "", current: false, status: ""})
+    property var joinPresentation: null
+    readonly property bool retainingJoinPresentation: !!joinPresentation && !!controller && !!networkActions.connectionContext && networkActions.connectionPending && !networkActions.localCredentialPrompt && networkActions.ownsLease && wirelessCurrent && observationsCurrent && !controlsUnavailable && !noAdapter && !confirmedOff && !powerBlocked && networkActions.connectionContext.owner === joinPresentation.owner && networkActions.connectionContext.requestId === joinPresentation.requestId && networkActions.adapterPath === joinPresentation.adapter && !(stationConnected && stationEntry && stationEntry.connected === true && networkActions.adapter.network === networkActions.connectionContext.path)
+    readonly property bool canDisconnectDisplayed: networkActions.canDisconnect && stationConnected && !!stationEntry && stationEntry.connected === true && wifiSsid === stationEntry.name
+    function cacheJoinPresentation(context) {
+        if (!context || context.outcome || !controller || context.requestId !== controller.requestId) {
+            joinPresentation = null;
+            return;
+        }
+        if (joinPresentation && joinPresentation.owner === context.owner && joinPresentation.requestId === context.requestId)
+            return;
+        const previous = joinPresentation && joinPresentation.owner === context.owner && joinPresentation.adapter === context.adapter ? joinPresentation : null;
+        const record = previous ? previous.record : summaryRecord;
+        const shown = previous ? previous.shown : summaryShown;
+        joinPresentation = {
+            owner: context.owner, requestId: context.requestId, adapter: context.adapter,
+            shown: shown, record: record, ssid: shown ? record.data.ssid : "",
+            connection: shown && record.current ? record.data : null,
+            phase: previous ? previous.phase : wifiPhase
+        };
+    }
+    onRetainingJoinPresentationChanged: Qt.callLater(updateSummary)
+    property bool summaryShown: false
+    property bool summaryMotion: false
+    property bool outcomeReflow: false
+    property var layoutOutcome: null
+    property var confirmedOutcome: null
+    function settleInventoryMoves() {
+        if (!nearbyNetworks)
+            return;
+        for (const row of nearbyRows())
+            row.settleMove();
+    }
+    function stopOutcomeMotion() {
+        summaryMotion = false;
+        outcomeReflow = false;
+        layoutOutcome = null;
+        confirmedOutcome = null;
+        settleInventoryMoves();
+    }
+    function validOutcome(outcome) {
+        return !!outcome && !!controller && networkActions.ownsLease && outcome.owner === networkActions.owner && outcome.adapter === networkActions.adapterPath && outcome.requestId === controller.requestId && wirelessCurrent && observationsCurrent && !controlsUnavailable && !noAdapter && !powerBlocked && !controller.errorCode && !controller.errorText && (outcome.connected || networkActions.adapter.connected === false);
+    }
+    function ownedSummaryChange() {
+        if (!controller || !networkActions.ownsLease || !wirelessCurrent || !observationsCurrent || controlsUnavailable || controller.errorCode || controller.errorText || noAdapter || confirmedOff || powerBlocked)
+            return false;
+        const context = networkActions.connectionContext;
+        if (wifiSsid && context && !context.outcome && networkActions.validContext() && context.requestId === controller.requestId && networkActions.adapter.network === context.path && stationEntry && stationEntry.connected === true)
+            return true;
+        const request = disconnectRequest;
+        return !wifiSsid && !!request && request.owner === networkActions.owner && request.adapter === networkActions.adapterPath && request.id === controller.requestId && !disconnectPending && !stationConnected && networkActions.adapter.connected === false;
+    }
+    function updateSummary(syncInventory) {
+        if (retainingJoinPresentation) {
+            summaryShown = joinPresentation.shown;
+            summaryRecord = joinPresentation.record;
+            return;
+        }
+        const shown = wifiSsid.length > 0;
+        const changed = shown !== summaryShown || shown && summaryRecord.data.ssid !== wifiSsid;
+        if (changed) {
+            const settled = confirmedOutcome;
+            summaryMotion = networkActions.opened && (ownedSummaryChange() || validOutcome(settled) && settled.connected === shown);
+            if (summaryMotion) {
+                layoutOutcome = {path: shown ? networkActions.adapter.network : disconnectRequest ? disconnectRequest.path : settled.path, connected: shown, owner: networkActions.owner, adapter: networkActions.adapterPath, requestId: controller.requestId};
+            } else
+                layoutOutcome = null;
+            confirmedOutcome = null;
+            // Identity replacements discard the old subject immediately.
+            if (shown && summaryShown && summaryRecord.data.ssid !== wifiSsid) {
+                const animate = summaryMotion;
+                summaryMotion = false;
+                summaryFade.stop();
+                wifiDetails.opacity = animate && animationsEnabled ? 0 : 1;
+                summaryMotion = animate;
+                wifiDetails.opacity = Qt.binding(() => root.summaryShown ? 1 : 0);
+            }
+            summaryShown = shown;
+            if (!shown)
+                wifiDetails.expanded = false;
+        }
+        if (shown)
+            summaryRecord = {
+                data: Object.assign({}, wifiConnection || {kind: "wifi"}, {ssid: wifiSsid}),
+                path: networkActions.adapter ? networkActions.adapter.network : "",
+                current: !!wifiConnection,
+                status: stationJoining ? qsTr("Joining…") : !wifiConnection ? qsTr("Details unknown") : ""
+            };
+        if (changed && summaryMotion && syncInventory !== false)
+            syncNearby();
+    }
+    onWifiSsidChanged: Qt.callLater(updateSummary)
+    onWifiConnectionChanged: Qt.callLater(updateSummary)
+    onControllerChanged: stopOutcomeMotion()
+    onWirelessCurrentChanged: if (!wirelessCurrent)
+        stopOutcomeMotion()
+    onObservationsCurrentChanged: if (!observationsCurrent)
+        stopOutcomeMotion()
+    onControlsUnavailableChanged: if (controlsUnavailable)
+        stopOutcomeMotion()
+    onNoAdapterChanged: if (noAdapter)
+        stopOutcomeMotion()
+    onPowerBlockedChanged: if (powerBlocked)
+        stopOutcomeMotion()
+    onAnimationsEnabledChanged: if (!animationsEnabled) {
+        outcomeReflow = false;
+        summaryHeight.complete();
+        summaryFade.complete();
+        settleInventoryMoves();
+    }
     property double regroupGuardUntil: 0
     readonly property var platformHints: Qt.styleHints
     readonly property string nearbyKey: JSON.stringify(networkActions.displayedEntries)
@@ -157,9 +278,13 @@ Control {
         }
     }
     function syncNearby() {
+        const shown = wifiSsid.length > 0;
+        if (shown !== summaryShown || shown && summaryRecord.data.ssid !== wifiSsid)
+            updateSummary(false);
         const focused = nearbyRows().find(row => row.command.activeFocus);
         let focusedIndex = focused ? nearbyRows().indexOf(focused) : -1;
-        const fresh = inventoryCurrent ? networkActions.displayedEntries.filter(e => e.available !== false && ["open", "psk", "8021x"].includes(e.security)) : [];
+        // The current network leads the Wi-Fi group, so the list holds only the others.
+        const fresh = inventoryCurrent ? networkActions.displayedEntries.filter(e => e.available !== false && ["open", "psk", "8021x"].includes(e.security) && !currentEntry(e)) : [];
         const entries = {};
         const bands = Object.assign({}, signalBands);
         for (const entry of fresh) {
@@ -178,8 +303,13 @@ Control {
         const context = networkActions.connectionContext;
         const held = context && networkActions.validContext() ? context.path : rowFailurePath;
         if (inventoryCurrent && inventoryFrozen && nearbyModel.count) {
-            paths = nearbyRows().map(row => row.identity);
-        } else if (inventoryCurrent && held) {
+            const sorted = paths;
+            const outcome = validOutcome(layoutOutcome) ? layoutOutcome : null;
+            paths = nearbyRows().map(row => row.identity).filter(path => !(outcome && outcome.connected && outcome.path === path) && !currentEntry(nearbyEntries[path]));
+            // Your own result may move its subject; scan membership stays frozen.
+            if (outcome && !outcome.connected && entries[outcome.path] && !paths.includes(outcome.path))
+                paths.splice(Math.max(0, Math.min(paths.length, sorted.indexOf(outcome.path))), 0, outcome.path);
+        } else if (inventoryCurrent && held && !currentEntry(networkActions.entries.find(entry => entry.path === held))) {
             const old = nearbyRows().findIndex(row => row.identity === held);
             if (old >= 0) {
                 paths = paths.filter(path => path !== held);
@@ -191,16 +321,34 @@ Control {
                 entries[path] = Object.assign({}, nearbyEntries[path], {
                     available: path === held
                 });
+        const keys = paths.map(path => JSON.stringify(path));
+        const membershipChanged = keys.length !== nearbyModel.count || keys.some((key, index) => nearbyModel.get(index).identityKey !== key);
+        if (membershipChanged) {
+            const outcome = layoutOutcome;
+            const key = outcome ? JSON.stringify(outcome.path) : "";
+            const wasListed = nearbyRows().some(row => row.identityKey === key);
+            const listed = keys.includes(key);
+            const ownsChange = validOutcome(outcome) && wasListed !== listed && listed !== outcome.connected;
+            outcomeReflow = ownsChange && animationsEnabled;
+            if (ownsChange || outcome && !validOutcome(outcome))
+                layoutOutcome = null;
+            if (!outcomeReflow)
+                settleInventoryMoves();
+        }
         nearbyEntries = entries;
-        syncIdentities(nearbyModel, paths.map(path => JSON.stringify(path)));
+        syncIdentities(nearbyModel, keys);
+        nearbyContent.forceLayout();
+        // The outcome owns this synchronization only, even if an earlier
+        // observation already applied its membership change.
+        layoutOutcome = null;
         attachCredentials();
         if (focused) {
             const availableRows = nearbyRows().filter(row => row.entry && row.entry.available !== false);
             const next = availableRows.find(row => row.identity === focused.identity) || availableRows[Math.min(focusedIndex, availableRows.length - 1)];
             if (next)
                 next.command.forceActiveFocus(navigationFocusReason);
-            else if (header.backControl)
-                header.backControl.forceActiveFocus(navigationFocusReason);
+            else if (overflowMenu)
+                overflowMenu.forceActiveFocus(navigationFocusReason);
         }
     }
     function nearbyRows() {
@@ -209,7 +357,7 @@ Control {
         }, (_, i) => nearbyNetworks.itemAt(i)).filter(Boolean);
     }
     function currentEntry(entry) {
-        return !!entry && stationConnected && !!networkActions.adapter && networkActions.adapter.network === entry.path;
+        return !!entry && (retainingJoinPresentation && joinPresentation.shown && entry.path === joinPresentation.record.path || disconnectPending && entry.path === disconnectRequest.path || entry.connected === true && stationConnected && !!networkActions.adapter && networkActions.adapter.network === entry.path);
     }
     function bandText(entry) {
         return [qsTr("Signal unknown"), qsTr("weak signal"), qsTr("fair signal"), qsTr("strong signal")][signalBands[entry.path] || 0];
@@ -266,6 +414,10 @@ Control {
     function settlePicker() {
         if (!picking || !controller || !networkActions.ownsLease)
             return;
+        if (confirmedOutcome && !writePending) {
+            updateSummary();
+            confirmedOutcome = null;
+        }
         if (forgetRequest && !writePending) {
             const request = forgetRequest;
             forgetRequest = null;
@@ -299,11 +451,15 @@ Control {
             return;
         if (controller.requestId !== context.requestId || ("replyRequestId" in controller && controller.replyRequestId !== context.requestId))
             return;
-        if (!stationConnected || networkActions.adapter.network !== context.path)
+        if (!stationConnected || networkActions.adapter.network !== context.path || !stationEntry || stationEntry.connected !== true)
             return;
+        updateSummary();
         const name = context.entry.name;
         const pointer = lastChoiceAt;
-        back();
+        credentials.back();
+        networkActions.clearConnection();
+        if (disconnectPill && disconnectPill.visible)
+            disconnectPill.forceActiveFocus(navigationFocusReason);
         regroupGuardUntil = pointer ? pointer + platformHints.mouseDoubleClickInterval : 0;
         announcement = qsTr("Connected to %1").arg(name);
         root.Accessible.announce(announcement);
@@ -323,10 +479,8 @@ Control {
     }
     function finishForget() {
         const row = nearbyRows().find(row => row.identity === forgetTarget);
-        if (row) {
-            row.confirmationGap = pointerInInventory ? row.confirmationHeight : 0;
+        if (row)
             row.command.forceActiveFocus(navigationFocusReason);
-        }
         forgetTarget = "";
     }
     function beginForget(entry) {
@@ -380,7 +534,6 @@ Control {
     onPointerInInventoryChanged: if (!pointerInInventory) {
         for (const row of nearbyRows()) {
             row.credentialSlot.heldHeight = credentials.parent === row.credentialSlot && credentials.showing ? credentials.implicitHeight : 0;
-            row.confirmationGap = 0;
         }
     }
     onInventoryCurrentChanged: {
@@ -393,11 +546,19 @@ Control {
             rowFailure = "";
             if (controller && controller.errorCode === "ServiceRestarted")
                 scanFailure = qsTr("Service restarted");
-        } else if (scanFailure === qsTr("Service restarted"))
-            serviceRestarted();
+        } else {
+            if (scanFailure === qsTr("Service restarted"))
+                serviceRestarted();
+            else if (picking && !ownScan) {
+                scanOnEntry = true;
+                Qt.callLater(scanWhenReady);
+            }
+        }
         Qt.callLater(syncNearby);
     }
     onMonitorWifiChanged: Qt.callLater(syncNearby)
+    onStationEntryChanged: Qt.callLater(syncNearby)
+    onStationConnectedChanged: Qt.callLater(syncNearby)
     onConnectionKeyChanged: Qt.callLater(() => {
         if (root)
             root.syncIdentities(connectionModel, JSON.parse(root.connectionKey));
@@ -412,6 +573,12 @@ Control {
             root.revealItem(root.Window.window.activeFocusItem);
     })
     function reset(keyboard) {
+        joinPresentation = null;
+        summaryMotion = false;
+        confirmedOutcome = null;
+        layoutOutcome = null;
+        outcomeReflow = false;
+        settleInventoryMoves();
         closeDropdown();
         signInFailed = false;
         if (portalProbe)
@@ -420,6 +587,7 @@ Control {
         lastEntryKey = "";
         password.text = "";
         networkActions.open();
+        listNetworks();
         disconnectRequest = null;
         disconnectError = "";
         powerFailure = "";
@@ -434,10 +602,9 @@ Control {
         Qt.callLater(focusSafe);
         viewChanged();
     }
-    function chooseNetwork() {
+    // Opening lists networks inline and scans once Wi-Fi can.
+    function listNetworks() {
         lastEntryKey = "";
-        contentTransitionDirection = "deeper";
-        regroupGuardUntil = navigationFocusReason === Qt.OtherFocusReason ? Date.now() + platformHints.mouseDoubleClickInterval : 0;
         scanFailure = "";
         scanOnEntry = true;
         const previous = controller ? controller.requestId : -1;
@@ -448,25 +615,14 @@ Control {
         sawScan = false;
         scanWhenReady();
         inventory.contentY = 0;
-        viewChanged();
-        Qt.callLater(focusSafe);
-    }
-    function back() {
-        contentTransitionDirection = "back";
-        scanOnEntry = false;
-        forgetTarget = "";
-        forgetRequest = null;
-        rowFailure = "";
-        rowFailurePath = "";
-        credentials.back();
-        networkActions.cancel();
-        networkActions.pickerMode = false;
-        networkActions.navigate("overview");
-        password.text = "";
-        viewChanged();
-        chooseCommand.forceActiveFocus(navigationFocusReason);
     }
     function closed() {
+        joinPresentation = null;
+        summaryMotion = false;
+        confirmedOutcome = null;
+        layoutOutcome = null;
+        outcomeReflow = false;
+        settleInventoryMoves();
         closeDropdown();
         scanOnEntry = false;
         forgetTarget = "";
@@ -508,10 +664,6 @@ Control {
         if (credentials.showing && !credentials.submitted && credentials.cancel()) {
             return true;
         }
-        if (picking) {
-            back();
-            return true;
-        }
         return false;
     }
     function attachCredentials() {
@@ -535,8 +687,9 @@ Control {
                 }
             }
         }
+        // After Cancel the prompt may still be animating closed; holding its height would freeze it.
         if (credentialHost && credentialHost !== host)
-            credentialHost.heldHeight = pointerInInventory ? credentials.height : 0;
+            credentialHost.heldHeight = pointerInInventory && credentials.departureReason !== "cancel" ? credentials.height : 0;
         credentialHost = host;
         if (host && !credentials.showing && networkActions.prompt && networkActions.prompt.kind === "RequestPassphrase") {
             credentials.lease = networkActions.owner;
@@ -565,11 +718,6 @@ Control {
                 }
             }
         }
-        if (!target && picking) {
-            const rows = nearbyRows().filter(row => row.entry && row.entry.available !== false);
-            const row = rows.find(row => currentEntry(row.entry)) || rows[0];
-            target = row ? row.command : header.backControl;
-        }
         if (!target)
             target = chooseCommand.visible ? chooseCommand : wifiPower.visible && wifiPower.enabled && confirmedOff ? wifiPower : overflowMenu;
         if (!target)
@@ -577,17 +725,25 @@ Control {
         target.forceActiveFocus(navigationFocusReason);
     }
     function disconnectNetwork() {
-        if (!controller || Date.now() < regroupGuardUntil || powerOffPending)
+        if (!controller || !canDisconnectDisplayed || Date.now() < regroupGuardUntil || powerOffPending)
             return;
+        if (networkActions.canInterruptCredentialPrompt && credentialHost) {
+            credentials.depart(false, "cancel");
+            credentialHost.heldHeight = 0;
+        }
         const previous = controller.requestId;
         const ssid = wifiSsid;
         const connection = wifiConnection;
+        const path = networkActions.adapter ? networkActions.adapter.network : "";
+        const adapter = networkActions.adapterPath;
         networkActions.disconnect();
         if (controller.requestId === previous + 1) {
             disconnectError = "";
             disconnectRequest = {
                 id: controller.requestId,
                 owner: networkActions.owner,
+                path: path,
+                adapter: adapter,
                 ssid: ssid,
                 connection: connection,
                 pressedAt: navigationFocusReason === Qt.OtherFocusReason ? Date.now() : 0
@@ -598,7 +754,7 @@ Control {
         const request = disconnectRequest;
         if (!request || !controller || controller.busy || controller.pending)
             return;
-        if (!networkActions.ownsLease || request.owner !== networkActions.owner || request.id !== controller.requestId) {
+        if (!networkActions.ownsLease || request.owner !== networkActions.owner || request.adapter !== networkActions.adapterPath || request.id !== controller.requestId) {
             disconnectRequest = null;
             return;
         }
@@ -607,13 +763,15 @@ Control {
             disconnectError = code === "PermissionDenied" ? qsTr("Not allowed by the wireless service.") : ["Timeout", "Deadline", "Unconfirmed"].includes(code) ? qsTr("Not confirmed. It may still disconnect.") : code === "ServiceRestarted" ? qsTr("Wi-Fi service restarted. Try again.") : qsTr("Could not disconnect.");
             disconnectErrorSsid = request.ssid;
         } else if (!code && !stationConnected) {
+            confirmedOutcome = {path: request.path, connected: false, owner: request.owner, adapter: networkActions.adapterPath, requestId: request.id};
             regroupGuardUntil = request.pressedAt ? request.pressedAt + platformHints.mouseDoubleClickInterval : 0;
             announcement = qsTr("Disconnected from %1").arg(request.ssid);
             root.Accessible.announce(announcement);
             if (disconnectFocused)
-                chooseCommand.forceActiveFocus(navigationFocusReason);
+                (refresh.visible ? refresh : wifiPower).forceActiveFocus(navigationFocusReason);
         }
         disconnectRequest = null;
+        updateSummary();
         disconnectFocused = false;
     }
     Connections {
@@ -642,6 +800,11 @@ Control {
         function onPowerIntentChanged() {
             if (typeof root.controller.powerIntent === "boolean")
                 root.powerAttemptValue = root.controller.powerIntent;
+        }
+        function onPowerRequestIdChanged() {
+            const controller = root.controller;
+            if (controller.powerIntent === false && controller.powerOwner === networkActions.owner && controller.powerTarget === networkActions.adapterPath && controller.powerRequestId === controller.requestId && root.wifiSsid)
+                root.confirmedOutcome = {path: networkActions.adapter.network, connected: false, owner: networkActions.owner, adapter: networkActions.adapterPath, requestId: controller.requestId};
         }
         function onRequestIdChanged() {
             root.disconnectError = "";
@@ -704,6 +867,10 @@ Control {
     NetworkActions {
         id: networkActions
         controller: root.controller
+        onOwnsLeaseChanged: if (!ownsLease)
+            root.stopOutcomeMotion()
+        onReadyChanged: if (!ready)
+            root.stopOutcomeMotion()
         onClearSecret: if (credentials)
             credentials.closed()
         onSubmittedChanged: if (submitted && credentials.showing) {
@@ -713,6 +880,7 @@ Control {
         onAdapterChanged: if (!adapter && opened)
             Qt.callLater(networkActions.chooseAdapter)
         onAdapterPathChanged: {
+            root.stopOutcomeMotion();
             root.lastEntryKey = "";
             root.closeDropdown();
             Qt.callLater(() => {
@@ -730,10 +898,20 @@ Control {
                 }
             });
         }
-        onConnectionContextChanged: Qt.callLater(() => {
-            if (root)
-                root.syncNearby();
-        })
+        onConnectionContextChanged: {
+            const context = networkActions.connectionContext;
+            root.cacheJoinPresentation(context);
+            if (root.credentialHost && context && context.path && credentials.target && context.path !== credentials.target) {
+                // An accepted new choice deliberately cancels the old prompt;
+                // only background withdrawals keep empty room under the pointer.
+                credentials.depart(false, "cancel");
+                root.credentialHost.heldHeight = 0;
+            }
+            Qt.callLater(() => {
+                if (root)
+                    root.syncNearby();
+            });
+        }
         onConnectionFailed: requestId => {
             const context = networkActions.connectionContext;
             if (context && networkActions.validContext() && context.requestId === requestId && root.controller.requestId === requestId && (!("replyRequestId" in root.controller) || root.controller.replyRequestId === requestId)) {
@@ -829,21 +1007,81 @@ Control {
         readonly property alias command: command
         readonly property alias cancelForget: cancelForget
         readonly property alias forgetCommand: forgetCommand
-        property real confirmationGap: 0
-        readonly property real confirmationHeight: confirmation.implicitHeight
         objectName: "nearbyRow"
         Layout.fillWidth: true
         spacing: 0
+        // Disclosure and feedback geometry already owns its motion (or jumps).
+        onImplicitHeightChanged: if (entry && rowReady) {
+            root.outcomeReflow = false;
+            root.settleInventoryMoves();
+        }
+        property bool rowReady: false
+        Component.onCompleted: Qt.callLater(() => {
+            if (row)
+                row.rowReady = true;
+        })
+        function shiftTo(destination) {
+            rowMove.stop();
+            rowMove.to = destination;
+            rowMove.start();
+        }
+        function settleMove() {
+            rowMove.complete();
+        }
+        NumberAnimation {
+            id: rowMove
+            target: row
+            property: "y"
+            duration: Style.shiftMotionDuration
+            easing.type: Easing.OutCubic
+        }
+        readonly property bool prompting: credentials.showing && root.credentialHost === entryCredentials
         PopupListRow {
             id: command
             objectName: "nearbyEntry"
             Layout.fillWidth: true
             variant: "option"
             implicitHeight: Math.max(53.2, baseHeight)
+            // While its prompt is open, the row and prompt share one card the width of the row highlight.
+            Rectangle {
+                objectName: "credentialCard"
+                z: -2
+                x: -Style.popupQuietPaintInsetX
+                width: command.width + 2 * Style.popupQuietPaintInsetX
+                height: row.height
+                radius: Style.popupInnerRadius * command.cornerScale
+                // A quiet tone, so hover and focus paint inside the card stay legible.
+                color: PopupStyle.translucent(PopupStyle.foreground, 0.04)
+                visible: row.prompting || entryCredentials.implicitHeight > 0 || root.forgetTarget === row.identity
+            }
             animationsEnabled: root.animationsEnabled
             cornerScale: root.cornerScale
             popupHost: root.popupHost
             text: row.entry ? row.entry.name : ""
+            nameArea.clip: true
+            nameLabel.text: nameScroll.singleLineText
+            nameLabel.maximumLineCount: 1
+            nameLabel.elide: nameScroll.scrolling ? Text.ElideNone : Text.ElideRight
+            nameLabel.x: -nameScroll.offset
+            NetworkNameScroll {
+                id: nameScroll
+                objectName: "nearbyNameScroll"
+                parent: command.nameArea
+                anchors.fill: parent
+                text: command.text
+                label: command.nameLabel
+                focusTarget: command
+                hovered: command.pointerMotion.hovered
+                animationsEnabled: root.animationsEnabled
+                suppressed: command.menu.opened
+                // PopupListRow already owns the name's full-text tooltip.
+                tooltipEnabled: false
+            }
+            tooltip.textElided: nameScroll.overflow > 0
+            tooltip.hovered: nameScroll.hovered
+            tooltip.suppressed: command.menu.opened || nameScroll.overflow <= 0
+            tooltip.target: command.nameArea
+            tooltip.anchorItem: command.nameArea
             statusText: root.statusText(row.entry, nameWidth)
             current: root.currentEntry(row.entry)
             opacity: row.entry && row.entry.available === false ? 0 : 1
@@ -856,6 +1094,7 @@ Control {
             blockedReason: root.waitingReason
             inert: !row.entry || row.entry.available === false || row.entry.security === "8021x" && !row.entry.saved
             readingText: row.entry ? root.bandText(row.entry) : ""
+            readingLeading: true
             Accessible.name: text + (row.entry && root.nearbyRows().some(other => other.entry && other.identity !== row.identity && root.elidedName(other.entry.name, nameWidth) === root.elidedName(text, nameWidth)) ? row.entry.security === "open" ? qsTr(", open") : qsTr(", secured") : "")
             Accessible.description: [errorText || (marked && pendingText ? pendingText : statusText), readingText && !statusText.includes(readingText) ? readingText : "", blocked ? blockedReason : "", pending ? qsTr("Pending") : "", row.entry && row.entry.saved ? qsTr("Press Menu or Shift+F10 for more actions") : ""].filter(Boolean).join(" · ")
             focusPolicy: activeFocus || root.currentRow === row.index ? Qt.StrongFocus : Qt.ClickFocus
@@ -863,7 +1102,7 @@ Control {
                 root.currentRow = row.index;
                 root.revealItem(command);
             }
-            KeyNavigation.tab: credentials.showing ? credentials.field : root.forgetTarget ? nearbyRows().find(item => item.identity === root.forgetTarget).cancelForget : header.backControl
+            KeyNavigation.tab: credentials.showing ? credentials.field : root.forgetTarget ? nearbyRows().find(item => item.identity === root.forgetTarget).cancelForget : root.overflowMenu
             Keys.onUpPressed: event => row.moveFocus(event, -1)
             Keys.onDownPressed: event => row.moveFocus(event, 1)
             Keys.onPressed: event => {
@@ -885,6 +1124,10 @@ Control {
                 target: command.menu
                 function onOpenedChanged() {
                     root.menuInInventory = root.nearbyRows().some(item => item.command.menu.opened);
+                    if (command.menu.opened)
+                        root.openRowMenu = command.menu;
+                    else if (root.openRowMenu === command.menu)
+                        root.openRowMenu = null;
                 }
             }
             readingComponent: Component {
@@ -892,7 +1135,6 @@ Control {
                     NetworkIcon {
                         anchors.centerIn: parent
                         scale: 0.943
-                        outlineWidth: 0.75 / 0.943
                         color: PopupStyle.secondary
                         networkState: ({
                                 available: true,
@@ -932,38 +1174,103 @@ Control {
         Item {
             id: entryCredentials
             Layout.fillWidth: true
+            // The prompt belongs to its row: it starts in the row's text column.
+            // The prompt's own ring room keeps its field on the text column and 8px off the card edge.
+            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap - Style.focusRingWidth - Style.focusRingOffset
+            Layout.rightMargin: Style.spaceRelated - Style.focusRingWidth - Style.focusRingOffset
+            // Grows and collapses with the prompt instead of drawing over the next row.
+            clip: true
             property real heldHeight: 0
-            implicitHeight: Math.max(credentials.parent === this ? credentials.implicitHeight : 0, root.pointerInInventory ? heldHeight : 0)
+            readonly property real targetHeight: Math.max(credentials.parent === this ? credentials.implicitHeight : 0, root.pointerInInventory ? heldHeight : 0)
+            Behavior on implicitHeight {
+                enabled: root.animationsEnabled
+                onEnabledChanged: if (!enabled) {
+                    credentialHeight.complete();
+                    entryCredentials.implicitHeight = Qt.binding(() => entryCredentials.targetHeight);
+                }
+                NumberAnimation {
+                    id: credentialHeight
+                    duration: Style.disclosureMotionDuration
+                    easing.type: Easing.InOutCubic
+                }
+            }
+
+            implicitHeight: targetHeight
             visible: implicitHeight > 0
         }
-        Item {
+        ExpandingSection {
+            objectName: "forgetDisclosure"
             Layout.fillWidth: true
-            implicitHeight: root.forgetTarget === row.identity ? confirmation.implicitHeight : root.pointerInInventory ? row.confirmationGap : 0
-            visible: implicitHeight > 0
+            // Like the password prompt: on the row's text column, 8px off the card edge.
+            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap
+            Layout.rightMargin: Style.spaceRelated
+            expanded: root.forgetTarget === row.identity
+            animationsEnabled: root.animationsEnabled && root.inventoryCurrent && networkActions.ownsLease
+            focusTarget: command
+            Accessible.ignored: !expanded
             Column {
                 id: confirmation
                 width: parent.width
-                visible: root.forgetTarget === row.identity
-                spacing: Style.spaceRelated
+                spacing: Style.innerInset
+                bottomPadding: Style.spaceGroup
                 Accessible.role: Accessible.Grouping
                 Accessible.name: root.forgetCopy(row.entry)
-                ContentEntrance {
-                    id: confirmationEntrance
-                    active: confirmation.visible
-                    animationsEnabled: root.animationsEnabled
-                    revision: root.forgetTarget
-                }
-                opacity: confirmationEntrance.amount
-                Label {
+                // The question, with its consequence as quiet sub-text beneath it.
+                Column {
                     width: parent.width
-                    text: row.entry ? root.escaped(qsTr("Forget %1? ").arg(row.entry.name)) + '<span style="color:' + PopupStyle.secondary + ';font-size:' + Style.quietSize + 'px">' + root.escaped(root.forgetCopy(row.entry).slice(qsTr("Forget %1? ").arg(row.entry.name).length)) + '</span>' : ""
-                    textFormat: Text.RichText
-                    wrapMode: Text.Wrap
-                    color: PopupStyle.foreground
-                    font.pixelSize: Style.contentSize
+                    spacing: Style.spaceAttached
+                    NetworkNameScroll {
+                        id: forgetNameScroll
+                        width: parent.width
+                        text: row.entry ? qsTr("Forget %1?").arg(row.entry.name) : ""
+                        label: forgetName
+                        focusTarget: confirmation
+                        animationsEnabled: root.animationsEnabled
+                        Label {
+                            id: forgetName
+                            objectName: "forgetQuestion"
+                            width: parent.width
+                            x: -forgetNameScroll.offset
+                            text: forgetNameScroll.singleLineText
+                            textFormat: Text.PlainText
+                            wrapMode: Text.NoWrap
+                            maximumLineCount: 1
+                            elide: forgetNameScroll.scrolling ? Text.ElideNone : Text.ElideRight
+                            Accessible.name: forgetNameScroll.text
+                            color: PopupStyle.foreground
+                            font.pixelSize: Style.contentSize
+                        }
+                    }
+                    Label {
+                        objectName: "forgetConsequence"
+                        width: parent.width
+                        text: row.entry ? root.forgetCopy(row.entry).slice(qsTr("Forget %1? ").arg(row.entry.name).length) : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: PopupStyle.secondary
+                        font.pixelSize: Style.quietSize
+                    }
                 }
                 Row {
+                    width: parent.width
                     spacing: Style.spaceGroup
+                    // Right-aligned pair, as in the password prompt: Forget ends on the column edge.
+                    layoutDirection: Qt.RightToLeft
+                    PopupDetailCommand {
+                        id: forgetCommand
+                        objectName: "forgetNetwork"
+                        text: qsTr("Forget")
+                        pendingText: qsTr("Forgetting…")
+                        pending: root.forgetPending
+                        minimumTargetHeight: Style.popupDetailTargetHeight
+                        paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
+                        paintRadius: Style.popupDetailRadius
+                        leftPadding: Style.popupDetailInset
+                        rightPadding: Style.popupDetailInset
+                        animationsEnabled: root.animationsEnabled
+                        Accessible.name: qsTr("Forget %1").arg(command.text)
+                        onClicked: root.forgetNetwork(row.entry)
+                    }
                     PopupDetailCommand {
                         id: cancelForget
                         objectName: "cancelForget"
@@ -975,24 +1282,11 @@ Control {
                         animationsEnabled: root.animationsEnabled
                         onClicked: root.finishForget()
                     }
-                    PopupDetailCommand {
-                        id: forgetCommand
-                        objectName: "forgetNetwork"
-                        text: qsTr("Forget")
-                        pendingText: qsTr("Forgetting…")
-                        pending: root.forgetPending
-                        animationsEnabled: root.animationsEnabled
-                        Accessible.name: qsTr("Forget %1").arg(command.text)
-                        onClicked: root.forgetNetwork(row.entry)
-                    }
                     PopupFocusGroup {
                         members: [cancelForget, forgetCommand]
                         axis: "horizontal"
                         currentIndex: 0
                     }
-                }
-                Item {
-                    height: Style.spaceRelated
                 }
             }
         }
@@ -1002,8 +1296,8 @@ Control {
         CompactPopupTitle {
             id: header
             Layout.fillWidth: true
-            title: root.picking ? qsTr("Choose network") : qsTr("Network")
-            navigation: root.picking ? "back" : ""
+            title: qsTr("Network")
+            navigation: ""
             backName: qsTr("Back to Network")
             navigationAnimationsEnabled: root.animationsEnabled
             onBackRequested: {
@@ -1015,7 +1309,7 @@ Control {
                     id: overflow
                     objectName: "networkOverflow"
                     description: qsTr("Network settings")
-                    KeyNavigation.tab: !root.picking ? wifiPower.visible ? wifiPower : chooseCommand.visible ? chooseCommand : null : refresh
+                    KeyNavigation.tab: wifiPower.visible ? wifiPower : chooseCommand.visible ? chooseCommand : refresh.visible ? refresh : null
                     popupHost: root.popupHost
                     animationsEnabled: root.animationsEnabled
                     cornerScale: root.cornerScale
@@ -1030,7 +1324,7 @@ Control {
                 }
             }
             subtitleLabel.objectName: "networkStatus"
-            subtitle: !root.picking && !root.observationsCurrent ? qsTr("Unknown") : ""
+            subtitle: !root.observationsCurrent ? qsTr("Unknown") : ""
             iconComponent: Component {
                 NetworkIcon {
                     objectName: "networkHeaderIcon"
@@ -1040,6 +1334,7 @@ Control {
                             kind: "wifi"
                         })
                     iconProfile: root.iconProfile
+                    color: PopupStyle.foreground
                 }
             }
         }
@@ -1052,7 +1347,6 @@ Control {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            visible: !root.picking
             spacing: Style.spaceRelated
             Accessible.role: Accessible.Grouping
             Accessible.name: qsTr("Wi-Fi") + (root.wifiPhase ? ", " + root.wifiPhase : "")
@@ -1089,7 +1383,7 @@ Control {
                         pending: networkActions.pending
                         enabled: networkActions.ready && !root.powerBlocked
                         Accessible.description: root.powerBlocked ? networkActions.adapter.blocked === "soft" ? qsTr("Blocked. Unblock in Network settings.") : qsTr("Blocked. Use the Wi-Fi hardware switch or key.") : !known ? qsTr("Unknown") : checked ? qsTr("On") : qsTr("Off")
-                        KeyNavigation.tab: root.stationConnected ? root.disconnectPill : chooseCommand.visible ? chooseCommand : root.overflowMenu
+                        KeyNavigation.tab: root.stationConnected ? root.disconnectPill : wifiDetails.disclosure.visible ? wifiDetails.disclosure : chooseCommand.visible ? chooseCommand : refresh.visible ? refresh : root.overflowMenu
                         animationsEnabled: root.animationsEnabled
                         onClicked: {
                             root.navigationFocusReason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
@@ -1105,25 +1399,63 @@ Control {
                 Layout.topMargin: -Style.spaceAttached
                 visible: text.length > 0
             }
-            NetworkConnection {
-                id: wifiDetails
-                objectName: "wifiConnection"
+            Item {
+                id: summarySlot
+                objectName: "wifiSummaryMotion"
                 Layout.fillWidth: true
-                visible: root.wifiSsid.length > 0
-                showHeading: false
-                connection: root.wifiConnection || ({
-                        kind: "wifi",
-                        ssid: root.wifiSsid
-                    })
-                current: !!root.wifiConnection
-                summaryAction: root.controller ? disconnectLane : null
-                summaryError: root.disconnectErrorSsid === root.wifiSsid ? root.disconnectError : ""
-                animationsEnabled: root.animationsEnabled
+                implicitHeight: root.summaryShown ? wifiDetails.implicitHeight : 0
+                visible: root.wifiSsid.length > 0 || root.summaryMotion && !root.summaryShown && implicitHeight > 0
+                clip: true
+                Behavior on implicitHeight {
+                    enabled: root.animationsEnabled && root.summaryMotion
+                    onEnabledChanged: if (!enabled) {
+                        summaryHeight.complete();
+                        summarySlot.implicitHeight = Qt.binding(() => root.summaryShown ? wifiDetails.implicitHeight : 0);
+                    }
+                    NumberAnimation {
+                        id: summaryHeight
+                        duration: Style.shiftMotionDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                NetworkConnection {
+                    id: wifiDetails
+                    objectName: "wifiConnection"
+                    width: parent.width
+                    visible: summarySlot.visible
+                    enabled: root.summaryShown && root.wifiSsid === root.summaryRecord.data.ssid
+                    Accessible.ignored: !enabled
+                    opacity: root.summaryShown ? 1 : 0
+                    Behavior on opacity {
+                        enabled: root.animationsEnabled && root.summaryMotion
+                        onEnabledChanged: if (!enabled) {
+                            summaryFade.complete();
+                            wifiDetails.opacity = Qt.binding(() => root.summaryShown ? 1 : 0);
+                        }
+                        NumberAnimation {
+                            id: summaryFade
+                            duration: Style.shiftMotionDuration
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    showHeading: false
+                    // Readings stay live. The retained record is only outgoing paint.
+                    connection: root.wifiSsid ? root.wifiConnection || {kind: "wifi", ssid: root.wifiSsid} : root.summaryRecord.data
+                    current: root.wifiSsid ? !!root.wifiConnection : root.summaryRecord.current
+                    onExpandedChanged: if (root.wifiSsid)
+                        root.summaryMotion = false
+                    statusText: root.retainingJoinPresentation ? root.joinPresentation.record.status : root.wifiSsid ? root.stationJoining ? qsTr("Joining…") : !root.wifiConnection ? qsTr("Details unknown") : "" : root.summaryRecord.status
+                    summaryAction: root.controller ? disconnectLane : null
+                    summaryError: root.disconnectErrorSsid === root.wifiSsid ? root.disconnectError : ""
+                    onSummaryErrorChanged: if (summaryError)
+                        root.summaryMotion = false
+                    animationsEnabled: root.animationsEnabled
+                }
             }
             Copy {
                 objectName: "wifiState"
                 visible: text.length > 0
-                text: root.noAdapter ? qsTr("No Wi-Fi adapter") : root.powerBlocked && networkActions.adapter.blocked !== "soft" ? qsTr("Use the Wi-Fi hardware switch or key.") : root.controlsUnavailable ? qsTr("Wi-Fi controls unavailable") : root.wifiSsid && !root.wifiConnection && !root.stationJoining ? qsTr("Details unknown") : ""
+                text: root.noAdapter ? qsTr("No Wi-Fi adapter") : root.powerBlocked && networkActions.adapter.blocked !== "soft" ? qsTr("Use the Wi-Fi hardware switch or key.") : root.controlsUnavailable ? qsTr("Wi-Fi controls unavailable") : ""
             }
             Action {
                 id: chooseCommand
@@ -1137,14 +1469,11 @@ Control {
                 Accessible.description: root.powerOffPending ? root.wifiPhase : ""
                 text: root.powerRadioUnavailable ? qsTr("Open Network settings") : root.overviewCommand
                 minimumTargetHeight: Style.popupDetailTargetHeight
-                KeyNavigation.tab: signInCommand.visible ? signInCommand : root.overflowMenu
+                KeyNavigation.tab: signInCommand.visible ? signInCommand : refresh.visible ? refresh : root.overflowMenu
                 onClicked: {
                     if (Date.now() < root.regroupGuardUntil)
                         return;
-                    if (text === qsTr("Choose network"))
-                        root.chooseNetwork();
-                    else
-                        root.advanced();
+                    root.advanced();
                 }
             }
             Action {
@@ -1181,36 +1510,10 @@ Control {
             }
         }
         ColumnLayout {
-            objectName: "connectionSummaries"
-            Layout.fillWidth: true
-            visible: !root.picking && root.observationsCurrent && connectionModel.count > 0
-            spacing: Style.spaceDivided
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: PopupStyle.popupEdge
-            }
-            Repeater {
-                model: connectionModel
-                NetworkConnection {
-                    required property string identityKey
-                    readonly property var identity: JSON.parse(identityKey)
-                    objectName: "connectionCard"
-                    Layout.fillWidth: true
-                    connection: Object.assign({}, root.connections.find(c => c.kind === identity[0] && c.interface === identity[1]) || {}, {
-                        multiple: root.connections.filter(c => c.kind === "ethernet").length > 1
-                    })
-                    primaryLabel: root.badge(connection)
-                    current: root.observationsCurrent
-                    animationsEnabled: root.animationsEnabled
-                }
-            }
-        }
-        ColumnLayout {
             id: pickerContent
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            visible: root.picking
+            visible: root.picking && root.inventoryCurrent
             spacing: Style.spaceRelated
             RowLayout {
                 Layout.fillWidth: true
@@ -1219,7 +1522,7 @@ Control {
                     Layout.minimumWidth: 0
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Nearby networks")
+                    text: qsTr("Other networks")
                     color: PopupStyle.foreground
                     font.pixelSize: Style.groupHeadingSize
                     font.weight: Style.groupHeadingWeight
@@ -1247,7 +1550,7 @@ Control {
                     Accessible.name: qsTr("Refresh")
                     Accessible.description: root.writePending ? root.waitingReason : qsTr("Scan for networks")
                     animationsEnabled: root.animationsEnabled
-                    KeyNavigation.tab: root.nearbyRows().length ? root.nearbyRows()[Math.min(root.currentRow, root.nearbyRows().length - 1)].command : header.backControl
+                    KeyNavigation.tab: root.nearbyRows().length ? root.nearbyRows()[Math.min(root.currentRow, root.nearbyRows().length - 1)].command : root.overflowMenu
                     onClicked: root.refreshNetworks()
                     TextMetrics {
                         id: refreshMetrics
@@ -1273,7 +1576,7 @@ Control {
                     boundsBehavior: Flickable.StopAtBounds
                     flickableDirection: Flickable.VerticalFlick
                     interactive: contentHeight > height
-                    Accessible.name: qsTr("Nearby networks")
+                    Accessible.name: qsTr("Other networks")
                     PopupEdgeFade {
                         id: edgeFade
                         objectName: "networkEdgeFade"
@@ -1309,17 +1612,35 @@ Control {
                             visible: root.controlsUnavailable
                             onClicked: root.advanced()
                         }
-                        ColumnLayout {
+                        Column {
+                            id: nearbyContent
                             objectName: "nearbyContent"
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.preferredWidth: 0
                             spacing: 0
                             visible: root.inventoryCurrent
+                            move: Transition {
+                                id: inventoryTransition
+                                enabled: root.outcomeReflow
+                                // Keep the native row hit target moving, but own each animation
+                                // so the opt-out can finish it (Qt clones transition animations).
+                                PropertyAction {
+                                    property: "y"
+                                    value: inventoryTransition.ViewTransition.item ? inventoryTransition.ViewTransition.item.y : 0
+                                }
+                                ScriptAction {
+                                    script: inventoryTransition.ViewTransition.item.shiftTo(inventoryTransition.ViewTransition.destination.y)
+                                }
+                            }
                             Repeater {
                                 id: nearbyNetworks
                                 model: root.picking ? nearbyModel : null
                                 onItemAdded: Qt.callLater(root.attachCredentials)
                                 onItemRemoved: Qt.callLater(root.attachCredentials)
-                                delegate: NearbyRow {}
+                                delegate: NearbyRow {
+                                    width: nearbyContent.width
+                                }
                             }
                         }
                     }
@@ -1330,6 +1651,32 @@ Control {
                 visible: text.length > 0 && !networkActions.displayedEntries.some(e => e.available !== false && JSON.stringify(e.path) === root.lastEntryKey)
                 text: networkActions.localError ? qsTr("This network changed. Choose it again.") : ""
                 color: PopupStyle.error
+            }
+        }
+        ColumnLayout {
+            objectName: "connectionSummaries"
+            Layout.fillWidth: true
+            visible: root.observationsCurrent && connectionModel.count > 0
+            spacing: Style.spaceDivided
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: PopupStyle.popupEdge
+            }
+            Repeater {
+                model: connectionModel
+                NetworkConnection {
+                    required property string identityKey
+                    readonly property var identity: JSON.parse(identityKey)
+                    objectName: "connectionCard"
+                    Layout.fillWidth: true
+                    connection: Object.assign({}, root.connections.find(c => c.kind === identity[0] && c.interface === identity[1]) || {}, {
+                        multiple: root.connections.filter(c => c.kind === "ethernet").length > 1
+                    })
+                    primaryLabel: root.badge(connection)
+                    current: root.observationsCurrent
+                    animationsEnabled: root.animationsEnabled
+                }
             }
         }
     }
@@ -1344,11 +1691,13 @@ Control {
                 objectName: "disconnectAction"
                 width: parent.width
                 height: parent.height
-                visible: root.stationConnected || root.disconnectPending
-                enabled: !root.powerOffPending
+                visible: root.stationConnected || root.disconnectPending || root.retainingJoinPresentation && root.joinPresentation.shown
+                enabled: !root.powerOffPending && (root.disconnectPending || root.canDisconnectDisplayed)
                 minimumTargetHeight: Style.popupTrailingActionWidth
                 paintVerticalInset: 2
                 paintRadius: 14
+                leftPadding: Style.spaceAttached
+                rightPadding: Style.spaceAttached
                 topPadding: 2
                 bottomPadding: 2
                 font.pixelSize: Style.quietSize
@@ -1357,7 +1706,7 @@ Control {
                 pending: root.disconnectPending
                 Accessible.name: qsTr("Disconnect %1").arg(root.wifiSsid)
                 Accessible.description: root.powerOffPending ? root.wifiPhase : pending ? label.text === pendingText ? pendingText : qsTr("Pending") : ""
-                KeyNavigation.tab: chooseCommand
+                KeyNavigation.tab: wifiDetails.disclosure
                 onActiveFocusChanged: if (activeFocus || visible)
                     root.disconnectFocused = activeFocus
                 onClicked: root.disconnectNetwork()
@@ -1371,6 +1720,8 @@ Control {
         objectName: "credentials"
         parent: root.credentialHost || root
         width: parent.width
+        // The prompt leaves its slot as soon as Cancel clears the host; the slot animates instead.
+        animatesHeight: false
         active: false
         visible: !!root.credentialHost && showing
         variant: "passphrase"
@@ -1399,6 +1750,9 @@ Control {
         cancelCommand.onPressed: root.navigationFocusReason = cancelCommand.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason
         onCancelled: {
             const target = returnFocus;
+            // Cancel is yours: release the held room now rather than when the pointer leaves.
+            if (root.credentialHost)
+                root.credentialHost.heldHeight = 0;
             networkActions.cancel();
             if (target) {
                 target.forceActiveFocus(root.navigationFocusReason);

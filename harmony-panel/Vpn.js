@@ -22,7 +22,8 @@ function valid(s) {
 }
 function view(snapshot) {
     var state = valid(snapshot) ? snapshot.tailscale : "unavailable";
-    return {connected: state === "connected", partial: state === "unavailable", title: labels[state], tailscale: labels[state], summary: "Tailscale: " + labels[state]};
+    const exitNode = state === "connected" && !!snapshot.exitNode;
+    return {connected: state === "connected", partial: state === "unavailable", connecting: state === "connecting", exitNode: exitNode, exitOffline: exitNode && snapshot.exitNodeOnline === false, title: labels[state], tailscale: labels[state], summary: "Tailscale: " + labels[state]};
 }
 function glyph(state) { return state.connected ? "󰒙" : state.partial ? "?" : "󰦜"; }
 function statusWord(snapshot, code) {
@@ -49,4 +50,25 @@ function requestError(snapshot, available, intent) {
     if (["accept-dns", "accept-routes", "exit-node-allow-lan-access"].includes(action) && typeof value === "boolean")
         return action !== "exit-node-allow-lan-access" || snapshot.tailscale === "connected" && !!snapshot.exitNode ? "" : "invalid-request";
     return "invalid-request";
+}
+// Regional-indicator flag for a two-letter country code, as Tailscale's systray draws.
+function flag(code) {
+    if (typeof code !== "string" || !/^[A-Za-z]{2}$/.test(code)) return "";
+    return String.fromCodePoint(...code.toUpperCase().split("").map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+}
+function fold(a, b) { return a.localeCompare(b, undefined, {sensitivity: "base"}); }
+// Location-based (Mullvad) exits grouped as the systray does: countries and
+// cities sorted by name, each with its highest-priority node as "best".
+function countries(exits) {
+    const byCode = {};
+    for (const row of exits || []) {
+        const loc = row.location;
+        if (!loc) continue;
+        const country = byCode[loc.countryCode] || (byCode[loc.countryCode] = {code: loc.countryCode, name: loc.country, best: null, cities: {}});
+        const city = country.cities[loc.cityCode] || (country.cities[loc.cityCode] = {code: loc.cityCode, name: loc.city, best: null, peers: []});
+        city.peers.push(row);
+        if (!city.best || loc.priority > city.best.location.priority) city.best = row;
+        if (!country.best || loc.priority > country.best.location.priority) country.best = row;
+    }
+    return Object.values(byCode).map(c => Object.assign(c, {flag: flag(c.code), cities: Object.values(c.cities).sort((a, b) => fold(a.name, b.name))})).sort((a, b) => fold(a.name, b.name));
 }

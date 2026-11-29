@@ -3,13 +3,22 @@ import "components/PanelStyle.js" as SharedStyle
 
 QtObject {
     required property var palette
+    // A light desktop preference swaps in Zenbones light ink and surface;
+    // the pale border stays so the edge reads as a sheen, not a dark line.
+    // Set by the runtime root from the desktop color scheme.
+    property bool light: false
+    readonly property var colors: light ? Object.assign({}, palette, {
+        "base": SharedStyle.lightSurface,
+        "text": "#5C6970",
+        "selected-text": "#2C363C"
+    }) : palette
 
     // Optional experiment. Keep the original muted highlight by default.
     property bool invertSelection: false
-    // Launcher surfaces stay rounded independently of panel appearance settings.
+    // Launcher geometry remains independent of panel appearance settings.
     readonly property real cornerScale: 1
-    readonly property real outerRadius: SharedStyle.popupOuterRadius * cornerScale
-    readonly property real innerRadius: SharedStyle.popupInnerRadius * cornerScale
+    readonly property real outerRadius: 8 * cornerScale
+    readonly property real innerRadius: 0
 
     readonly property string fontFamily: "Hack Nerd Font Mono"
     readonly property string technicalFontFamily: fontFamily
@@ -27,20 +36,26 @@ QtObject {
     readonly property int detailSpacing: 4
     readonly property int textInset: 20
     readonly property int iconSize: 24
+    readonly property int thumbnailWidth: 96
+    readonly property int thumbnailHeight: 40
+    readonly property string emojiFontFamily: "Noto Color Emoji"
+    readonly property int emojiSize: 32
+    readonly property int emojiCellSize: 60
+    readonly property int emojiCellInset: 4
     readonly property int listFadeSize: 20
     readonly property int mouseWheelStep: 84
-    readonly property int mouseWheelAnimationDuration: 220
     readonly property int labelInset: textInset + iconSize + rowInset
-    readonly property color base: palette.base
+    readonly property color base: colors.base
     readonly property color surfaceBase: base
-    readonly property color muted: palette.text
-    readonly property color foreground: palette["selected-text"]
-    readonly property color secondary: palette.text
+    readonly property color muted: colors.text
+    readonly property color foreground: colors["selected-text"]
+    readonly property color secondary: colors.text
     // Harmony's existing critical-battery/dictation red.
-    readonly property color error: "#de6e7c"
-    readonly property color outline: palette.border
-    readonly property color surface: Qt.rgba(surfaceBase.r, surfaceBase.g, surfaceBase.b, 0.75)
-    readonly property color edge: Qt.rgba(outline.r, outline.g, outline.b, SharedStyle.launcherEdgeOpacity)
+    readonly property color error: light ? "#A8334C" : "#de6e7c"
+    readonly property color outline: colors.border
+    readonly property color surface: Qt.rgba(surfaceBase.r, surfaceBase.g, surfaceBase.b, light ? SharedStyle.lightLauncherSurfaceOpacity : 0.75)
+    // Light: a faint ink hairline; the surface's FloatShadow does the separating.
+    readonly property color edge: light ? Qt.rgba(foreground.r, foreground.g, foreground.b, SharedStyle.lightHairlineOpacity) : Qt.rgba(outline.r, outline.g, outline.b, SharedStyle.launcherEdgeOpacity)
     readonly property color separator: Qt.rgba(outline.r, outline.g, outline.b, 0.10)
     readonly property color selection: invertSelection ? foreground : Qt.rgba(muted.r, muted.g, muted.b, 0.07)
     readonly property color pressedSelection: Qt.rgba(muted.r, muted.g, muted.b, 0.12)

@@ -63,7 +63,7 @@ Scope {
         return true;
     }
     function restore(): bool {
-        if (controller.listOpen || !controller.entries.some(entry => !entry.members.length && !entry.recoveryPending))
+        if (controller.listOpen || !controller.entries.some(entry => (!entry.members.length && !entry.recoveryPending) || (controller.retainActions && entry.popupHidden && entry.members.length)))
             return false;
         Qt.callLater(() => controller.restore());
         return true;

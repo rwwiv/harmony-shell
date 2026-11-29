@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "components/PanelStyle.js" as Style
 
 Scope {
     id: root
@@ -15,6 +16,10 @@ Scope {
     property bool presentationEnabled: true
     property bool mappedFrameSubmitted: false
     property bool keyboardOpening: false
+    // Set true to restore the working full-height, card-width host.
+    property bool fullHeightHost: false
+    readonly property real screenHeight: targetScreen ? targetScreen.height : 600
+    readonly property real restScreenTop: (screenHeight - restRegion.height) / 2
     readonly property var window: host.item
     Binding {
         target: root.controller
@@ -77,16 +82,17 @@ Scope {
                 root.close();
         }
     }
-    // A stable transparent host avoids native resize during confirmation.
-    // Only the centered frame receives pointer input.
+    // Retain the resting card's screen-space top edge and click region through
+    // confirmation. Errors can grow the host downward without moving controls.
     // qmllint disable uncreatable-type
     component Host: PanelWindow {
         property string surfaceNamespace: "harmony-session"
         visible: root.shown && root.presentationEnabled
         screen: root.targetScreen
-        implicitWidth: screen ? screen.width : 800
-        implicitHeight: screen ? screen.height : 600
+        implicitWidth: Math.min(frame.implicitWidth + 2 * Style.popupShadowPadding, screen ? screen.width : 800)
+        implicitHeight: root.fullHeightHost ? root.screenHeight : Math.ceil(Math.max(frame.height, restRegion.height) + 2 * Style.popupShadowPadding)
         color: "transparent"
+        margins.top: root.fullHeightHost ? 0 : Math.max(0, root.restScreenTop - Style.popupShadowPadding)
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         WlrLayershell.namespace: surfaceNamespace
@@ -98,9 +104,7 @@ Scope {
         }
         anchors {
             top: true
-            bottom: true
-            left: true
-            right: true
+            bottom: root.fullHeightHost
         }
         mask: Region {
             item: frame
@@ -137,8 +141,8 @@ Scope {
         animationsEnabled: root.animationsEnabled
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         y: restRegion.y
-        width: Math.min(implicitWidth, Math.max(1, (root.window ? root.window.width : 800) - 16))
-        height: Math.min(implicitHeight, Math.max(1, (root.window ? root.window.height : 600) - y - 8))
+        width: Math.min(implicitWidth, Math.max(1, (root.window ? root.window.width : 800) - 2 * Style.popupShadowPadding))
+        height: Math.min(implicitHeight, Math.max(1, root.screenHeight - root.restScreenTop - 8))
         popupHost: root.window ? root.window.contentItem : null
         contentComponent: SessionMenu {
             controller: root.controller
@@ -151,9 +155,9 @@ Scope {
         parent: root.window ? root.window.contentItem : null
         objectName: "sessionRestRegion"
         x: frame.x
-        y: ((root.window ? root.window.height : 600) - height) / 2
+        y: root.fullHeightHost ? root.restScreenTop : Style.popupShadowPadding
         width: frame.width
-        height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.contentPadding, Math.max(1, (root.window ? root.window.height : 600) - 16))
+        height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.verticalContentPadding, Math.max(1, root.screenHeight - 16))
     }
     NativeFocusHandoff {
         id: focusHandoff

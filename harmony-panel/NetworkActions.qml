@@ -32,6 +32,9 @@ Item {
     readonly property var rawPrompt: controller && ownsLease && controller.ready && controller.prompt && controller.prompt.lease === owner ? controller.prompt : null
     readonly property var prompt: rawPrompt && validContext() && rawPrompt.requestId === connectionContext.requestId ? rawPrompt : null
     readonly property string promptKey: prompt ? prompt.lease + ":" + prompt.id + ":" + prompt.kind : ""
+    readonly property bool localCredentialPrompt: ready && !!prompt && prompt.requestId === controller.requestId && "localCredentialPrompt" in controller && controller.localCredentialPrompt === true
+    readonly property bool canInterruptCredentialPrompt: ready && !!prompt && prompt.requestId === controller.requestId && "canCancelCredentialPrompt" in controller && controller.canCancelCredentialPrompt === true
+    readonly property bool canDisconnect: ready && !!adapter.network && adapter.connected === true && (idle || canInterruptCredentialPrompt)
     signal clearSecret
     signal retryPassphrase(string id)
     signal credentialRejected
@@ -205,11 +208,20 @@ Item {
         controller.request("forget", path, null, owner);
     }
     function disconnect() {
-        if (!idle || !adapter.network || !adapter.connected)
+        if (!canDisconnect)
+            return;
+        const target = adapter.network;
+        const selectedAdapter = adapterPath;
+        const lease = owner;
+        if (canInterruptCredentialPrompt)
+            cancel();
+        // Cancellation can publish a fresh observation; never act on the held
+        // connection presentation or an adapter that has since changed state.
+        if (!idle || owner !== lease || adapterPath !== selectedAdapter || adapter.network !== target || adapter.connected !== true)
             return;
         clearConnection();
         operation = "disconnect";
-        controller.request("disconnect", adapterPath, adapter.network, owner);
+        controller.request("disconnect", selectedAdapter, target, lease);
     }
     function validSsid(value) {
         if (!value || /[\u0000-\u001f\u007f]/.test(value))

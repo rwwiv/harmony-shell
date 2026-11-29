@@ -22,8 +22,23 @@ Slider {
     }
     readonly property bool filled: appearance === "filled"
     readonly property bool rounded: appearance === "rounded"
-    readonly property real thumbWidth: filled ? 0 : rounded ? Style.popupThumbWidth : 12
-    readonly property color fillColor: rounded ? muted || !enabled ? PopupStyle.disabledText : PopupStyle.foreground : !enabled ? PopupStyle.disabledText : visualFocus ? PopupStyle.foreground : muted ? PopupStyle.disabledText : pointerMotion.mix(foreground, Qt.lighter(foreground, 1.08), Qt.lighter(foreground, 1.08))
+    readonly property bool hoverThumb: rounded && PopupStyle.sliderHoverThumb
+    readonly property real thumbWidth: filled ? 0 : rounded ? hoverThumb ? PopupStyle.sliderTrackHeight * Style.popupSliderThumbRatio : Style.popupThumbWidth : 12
+    readonly property bool thumbNearby: thumbHover.hovered && Math.abs(thumbHover.point.position.x - thumb.x - thumb.width / 2) <= 18 && Math.abs(thumbHover.point.position.y - thumb.y - thumb.height / 2) <= 18
+    readonly property bool thumbRevealed: !hoverThumb || enabled && (thumbNearby || pressed || visualFocus)
+    readonly property real thumbOpacity: !thumbRevealed ? 0 : rounded && !enabled ? 0.5 : 1
+    readonly property bool thumbMotionEnabled: motionReady && animationsEnabled && hoverThumb && enabled && known && !pressed && !visualFocus
+    onThumbMotionEnabledChanged: if (!thumbMotionEnabled) {
+        thumbReveal.complete();
+        thumb.revealAmount = Qt.binding(() => root.thumbOpacity);
+    }
+    readonly property color fillColor: rounded ? muted || !enabled ? PopupStyle.disabledText : PopupStyle.foreground : !enabled ? PopupStyle.disabledText : visualFocus ? PopupStyle.foreground : muted ? PopupStyle.disabledText : pointerMotion.mix(foreground, PopupStyle.emphasize(foreground, 1.08), PopupStyle.emphasize(foreground, 1.08))
+    HoverHandler {
+        id: thumbHover
+        enabled: root.hoverThumb && root.enabled && root.known
+        // Observe proximity without taking clicks or drags from the native slider.
+        blocking: false
+    }
     PointerMotion {
         id: pointerMotion
         animationsEnabled: root.animationsEnabled
@@ -40,8 +55,8 @@ Slider {
     hoverEnabled: true
     padding: 0
     // Native pointer mapping and paint share the inset travel bounds.
-    leftPadding: rounded ? thumbWidth / 2 : 0
-    rightPadding: rounded ? thumbWidth / 2 : 0
+    leftPadding: rounded ? Math.max(Style.popupThumbWidth, thumbWidth) / 2 : 0
+    rightPadding: leftPadding
     PopupFocusRing {
         active: root.enabled && root.visualFocus
         targetRadius: Style.popupInnerRadius * root.cornerScale
@@ -67,10 +82,10 @@ Slider {
         x: root.leftPadding + (root.rounded ? 0 : root.thumbWidth / 2)
         y: root.topPadding + (root.availableHeight - height) / 2
         implicitWidth: 180
-        implicitHeight: root.filled ? 12 : root.rounded ? Style.popupSliderTrackHeight : 4
+        implicitHeight: root.filled ? 12 : root.rounded ? PopupStyle.sliderTrackHeight : 4
         width: root.availableWidth - (root.rounded ? 0 : root.thumbWidth)
         height: implicitHeight
-        color: root.rounded ? PopupStyle.controlTrackColor(false, root.pressed, root.hovered) : root.visualFocus ? PopupStyle.buttonFocus : "#55514d"
+        color: root.rounded ? root.hoverThumb ? Qt.tint(PopupStyle.controlTrackColor(false, root.pressed, false), PopupStyle.translucent(PopupStyle.controlTrackColor(false, root.pressed, true), thumb.opacity)) : PopupStyle.controlTrackColor(false, root.pressed, root.hovered) : root.visualFocus ? PopupStyle.buttonFocus : "#55514d"
         opacity: root.rounded && !root.enabled ? 0.5 : 1
         scale: root.mirrored ? -1 : 1
 
@@ -100,7 +115,7 @@ Slider {
         x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
         y: root.topPadding + (root.availableHeight - height) / 2
         implicitWidth: root.thumbWidth
-        implicitHeight: root.rounded ? Style.popupThumbHeight : root.thumbWidth
+        implicitHeight: root.rounded && !root.hoverThumb ? Style.popupThumbHeight : root.thumbWidth
         visible: root.known && !root.filled
         radius: root.rounded ? Math.min(width, height) / 2 * root.cornerScale : Style.radius
         border.width: Style.borderWidth
@@ -113,6 +128,16 @@ Slider {
                 easing.type: Easing.OutCubic
             }
         }
-        opacity: root.rounded && !root.enabled ? 0.5 : 1
+        property real revealAmount: root.thumbOpacity
+        opacity: root.thumbMotionEnabled ? revealAmount : root.thumbOpacity
+        scale: root.hoverThumb ? opacity : 1
+        Behavior on revealAmount {
+            enabled: root.thumbMotionEnabled
+            NumberAnimation {
+                id: thumbReveal
+                duration: Style.popupSliderThumbFadeDuration
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 }

@@ -289,22 +289,10 @@ Controls.Control {
                 root.closeDropdown();
                 Qt.callLater(root.refreshTooltips);
             }
-            WheelHandler {
-                target: null
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    if (event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase || event.angleDelta.y === 0) {
-                        event.accepted = false;
-                        return;
-                    }
-                    touchpad.stop();
-                    touchpad.move(event.angleDelta.y / 120 * Style.trayCellPitch);
-                    event.accepted = true;
-                }
-            }
             TouchpadScrollController {
                 id: touchpad
                 flickable: viewportItem
+                wheelStep: Style.trayCellPitch
                 enabled: root.visible && viewportItem.contentHeight > viewportItem.height
             }
             PopupEdgeFade {
@@ -390,9 +378,9 @@ Controls.Control {
     }
     Item {
         id: menuBand
-        x: root.width - Style.contentWidth
+        x: root.width - width
         y: Style.trayFramePadding + Math.floor(Math.max(0, root.visibleItems.indexOf(root.selectedItem)) / 8) * Style.trayCellPitch - viewportItem.contentY
-        width: Style.contentWidth
+        width: appMenu.implicitWidth + dropdown.leftPadding + dropdown.rightPadding
         height: Style.trayCellPitch + (Math.floor(Math.max(0, root.visibleItems.indexOf(root.selectedItem)) / 8) === root.rows - 1 ? Style.trayFramePadding : 0)
         Accessible.name: Tray.tooltip(root.selectedItem)
     }
@@ -403,8 +391,10 @@ Controls.Control {
         host: root.popupHost || Controls.Overlay.overlay
         animationsEnabled: root.animationsEnabled
         entranceFadeEnabled: !root.keyboardMenu
-        background: PopupSurface {
-            radius: appMenu.popupRadius
+        horizontalPadding: 8
+        verticalPadding: 8
+        background: TrayMenuSurface {
+            cornerScale: appMenu.cornerScale
         }
         onClosed: {
             appMenu.closeDropdown();

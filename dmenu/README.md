@@ -4,6 +4,12 @@ Quickshell 0.3.1 picker and resident search launcher. Super+Space opens a compac
 search bar; results appear after typing. The previous Walker binding remains commented out in Hyprland.
 Other Walker/Elephant menus are unchanged.
 
+Installed QML lives in `$XDG_DATA_HOME/harmony/dmenu` (default
+`~/.local/share/harmony/dmenu`); Python helpers and sibling modules live in
+`~/.local/lib/harmony/dmenu`. `HARMONY_SHARE_ROOT` selects a different resource
+root, `HARMONY_DMENU_CONFIG` a picker directory, and `HARMONY_LAUNCHER_CONFIG`
+an explicit launcher IPC/launch path for source runs.
+
 Run these yourself: the menu takes keyboard focus until Enter or Escape.
 
 ```sh
@@ -99,8 +105,9 @@ Set `searchFirst: false` in `Launcher.qml` to restore the empty-query app list.
 picker, and list boundaries. Records contain wheel deltas, device type, phase,
 pointer coordinates, and viewport state before delivery and 120ms after the last
 event. They omit query text, keyboard input, and result identities. Tracing is
-off by default. `blocking: false` leaves native delivery intact; headless tests
-compare the same wheel sequences with tracing on and off.
+off by default. `blocking: false` leaves native delivery intact. Historical
+headless checks compared the same wheel sequences with tracing on and off;
+that suite has been removed pending a rewrite.
 
 Run these yourself: stopping closes the launcher, and toggling opens it with
 keyboard focus. Environment changes require a new resident process; exporting
@@ -110,7 +117,7 @@ environment.
 ```sh
 harmony-launcher stop
 QS_SCROLL_TRACE=1 QT_LOGGING_RULES='qt.quick.flickable.wheel.debug=true' harmony-launcher start
-quickshell log --path ~/.config/quickshell/dmenu/Launcher.qml --rules 'qt.quick.flickable.wheel.debug=true'
+quickshell log --path ~/.local/share/harmony/dmenu/Launcher.qml --rules 'qt.quick.flickable.wheel.debug=true'
 harmony-launcher
 ```
 
@@ -118,7 +125,7 @@ Confirm `harmony-scroll enabled`, enter a query with overflowing results, wait
 for results to settle, then scroll over the list. Close with Escape and read:
 
 ```sh
-quickshell log --path ~/.config/quickshell/dmenu/Launcher.qml --rules 'qt.quick.flickable.wheel.debug=true'
+quickshell log --path ~/.local/share/harmony/dmenu/Launcher.qml --rules 'qt.quick.flickable.wheel.debug=true'
 ```
 
 Qt 6.11.2's `qquickflickable.cpp` defines that exact category and logs the native
@@ -143,14 +150,14 @@ boundaries to stderr and their own Quickshell log.
 ```sh
 harmony-launcher start  # start hidden, without taking keyboard focus
 harmony-launcher stop   # hide and stop; active launch handoff finishes first
-quickshell log --path ~/.config/quickshell/dmenu/Launcher.qml
+quickshell log --path ~/.local/share/harmony/dmenu/Launcher.qml
 ```
 
 Hyprland's `hyprland.start` hook in `~/.config/hypr/lua/autostart.lua` runs
 `harmony-launcher start` to preload at login. `start` is idempotent and does not
 open or close an already-running launcher. Cold startup uses a kernel lock plus Quickshell's
 duplicate-instance guard. The empty lock file in `$XDG_RUNTIME_DIR` deliberately
-(`harmony-launcher.lock`) remains until logout; closing its descriptor releases the lock, so no stale PID
+(`harmony/launcher.lock`) remains until logout; closing its descriptor releases the lock, so no stale PID
 file can block startup. Do not delete a lock file while another invocation runs.
 
 Enter or a click hides the picker and launches the selected desktop ID through
@@ -379,69 +386,11 @@ resident shortcut bypasses that module through the shell fast path.
 
 ## Checks
 
-Focused presentation/motion checks (inert picker fixtures):
-
-```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/tst_style.qml
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/tst_picker.qml
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/tst_launchersurface.qml
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/tst_corners.qml
-python3 -B -m unittest discover -s tests -p test_corner_settings.py -v
-```
-
-These include intermediate rendered pointer fills, immediate activation during
-motion, inverse-selection contrast, interruption/opt-out, and stable host/search
-geometry. Full checks and synthetic preview:
-
-```sh
-PYTHONDONTWRITEBYTECODE=1 python3 tests/render_style_preview.py ~/Pictures/dmenu-preview.png
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py' -v
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
-/usr/lib/qt6/bin/qmllint -W 0 -I /usr/lib/qt6/qml WheelTrace.qml PickerStyle.qml ListEdgeFade.qml TouchpadScrollController.qml Picker.qml PickerSurface.qml LauncherSurface.qml shell.qml Launcher.qml LauncherState.qml QueryProvider.qml FileSearch.qml CalculatorSearch.qml
-```
-
-The preview uses production `PickerSurface` components with inert synthetic data,
-a 160px results viewport, and no compositor blur. It refuses to replace an existing image.
-
-Picker tests also check accessible roles, names, metadata, selection changes with
-typing focus retained, press callbacks for stdin/apps/files/calculations, and one
-Return activation. `test_launch_feedback.py` executes the production launch
-callbacks in Qt's JavaScript engine with inert process/state fakes; no notification
-is sent. It covers helper-start failure, nonzero/crashed handoff, uncertain outcome
-wording, focus release, shutdown, and no retry/reopen. CLI worker tests retain
-argument validation and timeout coverage. These checks do not verify Orca speech
-or native notification delivery.
-
-Tests cover the CLI contract/cleanup with a fake non-GUI child and the actual
-picker UI headlessly, including Page Up/Page Down and actual wheel events. A
-PySide6 test (skipped if unavailable) injects phased touchpad wheel events and
-checks pixel input, release momentum, interruption, and native fallback. A
-windowless Quickshell integration test reads fixture desktop files and verifies
-IDs, metadata, duplicate names, and Hidden/NoDisplay filtering. Real application
-launches and Wayland focus/blur still require a manual desktop check. The RHI
-run additionally verifies rendered shadow alpha and transparent corners; that
-shader-specific check is skipped with the software backend. Resident IPC tests
-use a separate private runtime and a windowless fixture, never the live launcher.
-Filename/content query tests use an in-memory TinySPARQL fixture, including
-literal FTS operators, content-only column scope, root filtering before LIMIT,
-availability, and deduplication. Lifecycle tests use a fake search helper to
-check debounce, mode routing, cancellation, startup inactivity, and stale replies.
-Neither queries the user's real index nor activates it.
-Calculator tests evaluate real Numbat expressions with currency fetching disabled
-and test cancellation, invalid input, offline-profile validation, and mode routing.
-
-Handoff regression tests launch a private non-GUI fixture, close helper output
-pipes, then require the descendant to survive writing both stdout and stderr.
-They reap their own descendants and remove their temporary files. To also test
-installed UWSM/GTK with a private desktop entry (no windows or real apps):
-
-```sh
-PYTHONDONTWRITEBYTECODE=1 HARMONY_TEST_REAL_HANDOFF=1 python3 -m unittest discover -s tests -p test_launch_handoff.py -v
-```
-
-This opt-in check requires the UWSM app daemon already running and a usable GTK
-display connection. It does not restart services or use persistent desktop files.
+There is no automated suite; its rewrite is deferred. Follow the static checks
+in the [root README](../README.md). Review affected presentation for immediate
+activation during motion, inverse-selection contrast, interruption/reduced motion,
+and stable host/search geometry. Historical suite results do not verify the
+current source, native notification delivery, or screen-reader speech.
 
 Desktop acceptance checks: open with Super+Space, type immediately, clear back
 to the compact bar, and rapidly toggle closed/open. Search should keep focus
@@ -450,11 +399,11 @@ touchpad gestures, reverse direction, and use an arrow key to return to keyboard
 navigation. Check any platform-provided momentum stops when typing. Click
 outside on the same monitor and another monitor, then reopen. Check
 stdin cancellation returns exit 1. Focus grabs and end-to-end opening latency
-are not verified by the headless suites.
+require these desktop checks.
 
 With Orca running, check both stdin and application search: Up/Down, Tab/Shift+Tab,
 and page navigation should announce the selected name and visible metadata while
 typing stays in search. Check accessible result activation, single Enter
 activation, filtering to no results, and late file-result arrival without repeated
 speech for an unchanged selected app. This native screen-reader check remains
-user-run; headless attached-property tests cannot establish what Orca announces.
+user-run; historical headless checks do not establish what Orca announces.

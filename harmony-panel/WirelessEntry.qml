@@ -349,7 +349,39 @@ Controls.Control {
             statusLabel.color: root.nearby && root.failureText && !root.entry.blocked ? PopupStyle.error : blocked ? PopupStyle.disabledText : PopupStyle.secondary
             errorLabel.objectName: (root.flatBluetooth ? "bluetoothRowError-" : "wirelessUnusedError-") + root.entry.path
             errorLabel.Accessible.name: root.failureText
+            readingLeading: root.flatBluetooth
+            // While pairing asks for input or a confirmation is open, the row shares one quiet card the width of the row highlight.
+            Rectangle {
+                objectName: "pairingCard-" + root.entry.path
+                z: -2
+                x: -Style.popupQuietPaintInsetX
+                width: bluetoothRow.width + 2 * Style.popupQuietPaintInsetX
+                height: root.contentItem.height
+                radius: Style.popupInnerRadius * root.controls.detailCornerScale
+                color: PopupStyle.translucent(PopupStyle.foreground, 0.04)
+                visible: root.flatBluetooth && (root.nearby && credential.visible || root.confirming)
+            }
+            readingSlot.y: ((root.nearby ? root.nearbyBaseHeight : baseHeight) - Style.popupListReadingSize) / 2
+            readingComponent: Component {
+                GlyphIcon {
+                    objectName: "bluetoothDeviceGlyph-" + root.entry.path
+                    text: root.controls.deviceGlyph(root.entry)
+                    fontSize: Style.popupListReadingSize
+                    verticalInkCentered: true
+                    color: root.connectedReading ? PopupStyle.activeBackground : PopupStyle.secondary
+                }
+            }
             command.objectName: "bluetoothPrimary-" + root.entry.path
+            popupHost: root.controls.popupHost
+            // The Network Disconnect pill's compact geometry, independent of filled buttons.
+            command.minimumTargetHeight: Style.popupTrailingActionWidth
+            command.paintVerticalInset: 2
+            command.paintRadius: Style.popupDetailRadius
+            command.topPadding: 2
+            command.bottomPadding: 2
+            command.font.pixelSize: Style.quietSize
+            command.leftPadding: Style.spaceAttached
+            command.rightPadding: Style.spaceAttached
             command.y: ((root.nearby ? root.nearbyBaseHeight : baseHeight) - command.height) / 2
             command.focusPolicy: root.nearby ? Qt.NoFocus : Qt.StrongFocus
             command.Accessible.ignored: root.nearby
@@ -364,32 +396,51 @@ Controls.Control {
             menu.description: menu.name
             menu.enabled: !root.entry.blocked && !root.prompt && !root.confirming
             onActivated: root.activate()
-            Row {
+            Text {
+                id: connectedLine
                 objectName: "bluetoothConnectedLine-" + root.entry.path
                 parent: bluetoothRow.statusLabel.parent
+                x: bluetoothRow.textX
                 y: bluetoothRow.statusLabel.y
-                width: bluetoothRow.nameWidth
+                width: bluetoothRow.nameWidth - root.controls.batteryColumnWidth - Style.spaceRelated
                 visible: root.connectedReading
+                // The Connected heading carries the state; the line names the device type.
+                text: [root.controls.deviceType(root.entry) || "Connected", root.connectedTail].filter(Boolean).join(" · ")
+                font.pixelSize: Style.quietSize
+                color: PopupStyle.secondary
+                elide: Text.ElideRight
+                Accessible.ignored: true
+                PopupTooltip {
+                    target: connectedLine
+                    text: root.entry.address || root.connectedTail
+                    textElided: connectedLine.truncated && !!root.connectedTail
+                    animationsEnabled: root.animationsEnabled
+                }
+            }
+            // Battery ends the text column on the status line, so every row shares one column.
+            Row {
+                objectName: "bluetoothBattery-" + root.entry.path
+                parent: bluetoothRow.statusLabel.parent
+                x: bluetoothRow.textX + bluetoothRow.nameWidth - width
+                y: bluetoothRow.statusLabel.y
+                layoutDirection: Qt.RightToLeft
+                spacing: Style.spaceAttached
+                visible: root.hasDeviceBattery
                 Text {
-                    id: connectedPrefix
-                    objectName: "bluetoothConnectedPrefix-" + root.entry.path
-                    text: root.hasDeviceBattery ? "Connected · " : "Connected"
-                    width: prefixMetrics.advanceWidth
+                    id: batteryText
+                    objectName: "bluetoothBatteryText-" + root.entry.path
+                    text: root.hasDeviceBattery ? root.entry.battery + "%" : ""
                     font.pixelSize: Style.quietSize
+                    font.features: {
+                        "tnum": 1
+                    }
                     color: PopupStyle.secondary
                     Accessible.ignored: true
-                    TextMetrics {
-                        id: prefixMetrics
-                        font: connectedPrefix.font
-                        text: connectedPrefix.text
-                    }
                 }
                 BatteryIcon {
-                    objectName: "bluetoothBattery-" + root.entry.path
                     width: 19.5
                     height: 13.5
-                    y: connectedPrefix.baselineOffset - 11.25
-                    visible: root.hasDeviceBattery
+                    y: batteryText.baselineOffset - 11.25
                     available: root.hasDeviceBattery
                     percentage: root.hasDeviceBattery ? root.entry.battery : 0
                     iconProfile: root.controls.iconProfile || "ripple"
@@ -398,22 +449,6 @@ Controls.Control {
                     fillColor: PopupStyle.secondary
                     charging: false
                     holding: false
-                }
-                Text {
-                    id: connectedTailLabel
-                    objectName: "bluetoothConnectedTail-" + root.entry.path
-                    width: Math.max(0, parent.width - x)
-                    text: root.connectedTail ? " · " + root.connectedTail : ""
-                    font.pixelSize: Style.quietSize
-                    color: PopupStyle.secondary
-                    elide: Text.ElideRight
-                    Accessible.ignored: true
-                    PopupTooltip {
-                        target: connectedTailLabel
-                        text: root.entry.address || root.connectedTail
-                        textElided: connectedTailLabel.truncated
-                        animationsEnabled: root.animationsEnabled
-                    }
                 }
             }
             actions: root.nearby || !(root.entry.saved || root.entry.connected) ? [] : [
@@ -439,6 +474,7 @@ Controls.Control {
                     blocked: () => !!root && root.rowPending && root.controls.operationMarked,
                     description: () => root && root.rowPending ? root.controls.waitingReason : "",
                     action: function (command) {
+                        root.controls.confirmationFocusReason = command && command.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
                         root.controls.ask("forget", root.entry, null, root.rowMore, command.mapToItem(null, Qt.rect(0, 0, command.width, command.height)));
                     }
                 }
@@ -485,7 +521,7 @@ Controls.Control {
                                 elide: Text.ElideRight
                                 wrapMode: Text.NoWrap
                                 font.pixelSize: Style.primarySize
-                                color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
+                                color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
                             }
                             Controls.Label {
                                 id: batteryMetadata
@@ -506,7 +542,7 @@ Controls.Control {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             font.pixelSize: Style.secondarySize
-                            color: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
+                            color: root.flatBluetooth ? PopupStyle.secondary : PopupStyle.secondary
                         }
                     }
                     Controls.Label {
@@ -638,14 +674,17 @@ Controls.Control {
             }
         }
         Column {
-            x: 0
-            width: parent.width - 2 * x
+            // Like the pairing prompt: on the row's text column, 8px off the card edge.
+            x: root.flatBluetooth ? Style.popupListReadingSize + Style.popupGlyphGutterGap : 0
+            width: parent.width - x - (root.flatBluetooth ? Style.spaceRelated : 0)
             visible: root.confirming
             opacity: confirmationEntrance.amount
-            spacing: Style.spacing
+            spacing: Style.innerInset
+            // The card's bottom matches the prompt's group gap below its buttons.
+            bottomPadding: root.flatBluetooth ? Style.spaceGroup : 0
             onVisibleChanged: {
                 if (visible)
-                    (root.flatBluetooth ? cancelConfirmation : legacyCancelConfirmation).forceActiveFocus(Qt.TabFocusReason);
+                    (root.flatBluetooth ? cancelConfirmation : legacyCancelConfirmation).forceActiveFocus(root.flatBluetooth ? root.controls.confirmationFocusReason : Qt.TabFocusReason);
             }
             SelectableLabel {
                 id: confirmationQuestion
@@ -653,40 +692,32 @@ Controls.Control {
                 width: parent.width
                 text: !root.confirming ? "" : root.flatBluetooth ? "Forget " + root.entry.name + "? Pair it again to reconnect." : root.controls.confirmation.action === "forget" ? "Forget device?" : root.controls.confirmation.value ? "Trust device?" : "Remove trust?"
                 wrapMode: Text.Wrap
-                color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
+                color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
                 font.pixelSize: Style.primarySize
-            }
-            Item {
-                width: parent.width
-                visible: root.flatBluetooth
-                height: root.confirming && root.controls.confirmation.triggerRect ? Math.max(0, root.controls.confirmation.triggerRect.y + root.controls.confirmation.triggerRect.height - parent.mapToItem(null, 0, 0).y - confirmationQuestion.height - 2 * parent.spacing) : 0
             }
             Row {
                 id: confirmationPair
                 width: parent.width
                 visible: root.flatBluetooth
-                spacing: Style.compactSpacing
+                spacing: Style.spaceGroup
+                // Right-aligned pair, as in the pairing prompt: the verb ends on the column edge.
+                layoutDirection: Qt.RightToLeft
                 PopupFocusGroup {
                     members: root.flatBluetooth ? [cancelConfirmation, confirmForget] : []
                     axis: "horizontal"
                     tabWalk: true
-                }
-                PopupCommand {
-                    id: cancelConfirmation
-                    cornerScale: root.controls.detailCornerScale
-                    animationsEnabled: root.animationsEnabled
-                    objectName: root.flatBluetooth ? "wirelessCancelConfirmation" : "wirelessUnusedCancelConfirmation"
-                    width: (parent.width - parent.spacing) / 2
-                    text: "Cancel"
-                    tier: root.flatBluetooth ? "quiet" : "direct"
-                    onClicked: root.controls.cancelConfirmation(cancelConfirmation.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
                 }
                 PopupDetailCommand {
                     id: confirmForget
                     animationsEnabled: root.animationsEnabled
                     objectName: root.flatBluetooth ? "wirelessConfirm" : "wirelessUnusedConfirm"
                     cornerScale: root.controls.detailCornerScale
-                    width: (parent.width - parent.spacing) / 2
+                    // Fully round compact pill, matching the prompt's verb.
+                    minimumTargetHeight: Style.popupDetailTargetHeight
+                    paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
+                    paintRadius: Style.popupDetailRadius
+                    leftPadding: Style.popupDetailInset
+                    rightPadding: Style.popupDetailInset
                     text: !root.confirming ? "Confirm" : root.controls.confirmation.action === "forget" ? "Forget" : root.controls.confirmation.value ? "Trust" : "Remove trust"
                     enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.observedPower !== null
                     pending: root.rowPending
@@ -699,6 +730,15 @@ Controls.Control {
                         root.controls.confirmation = null;
                         root.controls.request(value.action, value.target, value.value);
                     }
+                }
+                PopupDetailCommand {
+                    id: cancelConfirmation
+                    cornerScale: root.controls.detailCornerScale
+                    animationsEnabled: root.animationsEnabled
+                    objectName: root.flatBluetooth ? "wirelessCancelConfirmation" : "wirelessUnusedCancelConfirmation"
+                    text: "Cancel"
+                    tier: "quiet"
+                    onClicked: root.controls.cancelConfirmation(cancelConfirmation.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
                 }
             }
             Row {
@@ -738,9 +778,12 @@ Controls.Control {
         PopupCredentialPrompt {
             id: credential
             objectName: "wirelessCredential-" + root.entry.path
-            width: parent.width
+            // The prompt belongs to its row: it starts in the row's text column.
+            // Field on the row's text column, 8px off the card edge; the prompt's own ring room is inside.
+            x: root.flatBluetooth ? Style.popupListReadingSize + Style.popupGlyphGutterGap - Style.focusRingWidth - Style.focusRingOffset : 0
+            width: parent.width - x - (root.flatBluetooth ? Style.spaceRelated - Style.focusRingWidth - Style.focusRingOffset : 0)
             active: false
-            visible: showing || departureHeight > 0
+            visible: showing || departureHeight > 0 || implicitHeight > 0
             lease: root.credentialContext ? root.credentialContext.lease : ""
             requestId: root.credentialContext ? root.credentialContext.originalRequestId : 0
             target: root.credentialContext ? root.credentialContext.target : ""
@@ -775,7 +818,7 @@ Controls.Control {
                 objectName: root.nearby ? "wirelessLegacyPrompt" : "wirelessPrompt"
                 width: parent.width
                 text: !root.prompt ? "" : root.prompt.kind === "RequestConfirmation" ? "Confirm code" : root.prompt.display ? "Enter on device" : "PIN / passkey"
-                color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
+                color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
                 font.pixelSize: Style.secondarySize
             }
             SelectableLabel {
@@ -783,7 +826,7 @@ Controls.Control {
                 visible: !!root.prompt && !!root.prompt.code
                 objectName: root.nearby ? "wirelessLegacyCode" : "wirelessCode"
                 text: root.prompt ? root.prompt.code || "" : ""
-                color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
+                color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
                 font.family: root.flatBluetooth ? root.font.family : Style.monospaceFontFamily
                 font.pixelSize: Style.headingSize
             }
@@ -801,17 +844,21 @@ Controls.Control {
                 selectByMouse: false
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                 placeholderText: "PIN / passkey"
-                placeholderTextColor: root.flatBluetooth ? PopupStyle.secondary : Style.secondary
+                placeholderTextColor: root.flatBluetooth ? PopupStyle.secondary : PopupStyle.secondary
                 Accessible.name: placeholderText
-                color: root.flatBluetooth ? PopupStyle.foreground : Style.foreground
-                font.pixelSize: Style.primarySize
-                padding: Style.innerInset
+                color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
+                font.pixelSize: Style.popupFieldTextSize
+                implicitHeight: Style.popupButtonHeight
+                topPadding: Style.popupButtonVerticalInset
+                bottomPadding: topPadding
+                leftPadding: Style.popupFieldInset
+                rightPadding: Style.popupFieldInset
                 background: Rectangle {
-                    radius: root.cornerRadius
-                    color: root.flatBluetooth ? PopupStyle.popupSurface : Style.surface
+                    radius: Style.popupButtonRadius * PopupStyle.cornerScale
+                    color: PopupStyle.buttonFill
                     PopupFocusRing {
                         active: password.activeFocus
-                        targetRadius: root.cornerRadius
+                        targetRadius: parent.radius
                     }
                 }
             }
@@ -870,7 +917,7 @@ Controls.Control {
             text: root.controls.actionError
             wrapMode: Text.Wrap
             font.pixelSize: Style.secondarySize
-            color: root.flatBluetooth ? PopupStyle.error : Style.foreground
+            color: root.flatBluetooth ? PopupStyle.error : PopupStyle.foreground
         }
     }
     function deviceStatus() {

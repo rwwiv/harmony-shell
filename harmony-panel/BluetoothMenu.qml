@@ -41,7 +41,7 @@ Controls.Control {
         abandonUnavailableView()
     onServiceAbsentChanged: if (serviceAbsent)
         abandonUnavailableView()
-    readonly property Item dropdownSurface: overflow ? overflow.dropdownSurface : null
+    readonly property Item dropdownSurface: (overflow ? overflow.dropdownSurface : null) || wireless.rowMenuSurface
     signal actionRequested
     signal viewChanged
     implicitWidth: Style.contentWidth
@@ -181,6 +181,7 @@ Controls.Control {
         }
         WirelessControls {
             id: wireless
+            popupHost: root.popupHost
             animationsEnabled: root.animationsEnabled
             iconProfile: root.iconProfile
             width: parent.width
@@ -329,6 +330,7 @@ Controls.Control {
         PopupSwitch {
             animationsEnabled: root.animationsEnabled
             objectName: "wirelessPower"
+            size: "compact"
             value: root.serviceAbsent ? false : wireless.shownPower
             pending: wireless.powerChanging
             enabled: wireless.powerReady

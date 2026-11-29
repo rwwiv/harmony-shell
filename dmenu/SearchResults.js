@@ -1,6 +1,12 @@
 function key(row) {
     if (!row)
         return "";
+    if (row.kind === "mode")
+        return "mode:" + row.mode;
+    if (row.kind === "emoji")
+        return "emoji:" + row.value;
+    if (row.kind === "clipboard")
+        return "clipboard:" + row.clipboardId;
     if (row.kind === "calculation")
         return "calculation:" + row.detail;
     if (row.kind === "file")

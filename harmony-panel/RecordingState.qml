@@ -39,7 +39,7 @@ Scope {
 
     function stop() {
         if (active === true && !stopBusy)
-            stopAction.run(["capture-screenrecording", "--stop-recording"]);
+            stopAction.run(["pkill", "--signal", "SIGINT", "--uid", Quickshell.env("USER") || Quickshell.env("LOGNAME"), "--full", "^([^[:space:]]*/)?gpu-screen-recorder([[:space:]]|$)"]);
 
     }
 
@@ -47,8 +47,8 @@ Scope {
         id: stopAction
 
         operation: "stop recording"
-        // The existing helper also finalizes and normalizes the saved video.
-        timeoutSeconds: 300
+        // Submit a graceful stop request; the observer tracks process exit.
+        timeoutSeconds: 3
     }
 
     Process {

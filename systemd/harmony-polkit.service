@@ -1,0 +1,21 @@
+[Unit]
+Description=Harmony Polkit authentication agent (live preview)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/quickshell --no-duplicate --path %h/.local/share/harmony/polkit.qml
+Environment="QT_LOGGING_RULES=quickshell.service.polkit*.debug=false"
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=graphical-session.target

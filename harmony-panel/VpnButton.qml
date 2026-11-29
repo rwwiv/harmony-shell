@@ -8,7 +8,9 @@ ModuleButton {
     property var snapshot: null
     property var controller: null
     signal copyRequested(string value)
-    readonly property var view: Vpn.view(snapshot)
+    signal closePopupRequested
+    // A requested connect reads as connecting before tailscaled reports Starting.
+    readonly property var view: Object.assign(Vpn.view(snapshot), controller && controller.statusWord === "Connecting…" ? {connecting: true} : {})
     hint: view.summary
 
     contentComponent: VpnIcon {
@@ -23,5 +25,6 @@ ModuleButton {
         controller: root.controller
         errorText: root.errorText
         onCopyRequested: value => root.copyRequested(value)
+        onClosePopupRequested: root.closePopupRequested()
     }
 }

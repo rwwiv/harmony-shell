@@ -50,6 +50,41 @@ function held(value, dnd) {
     return dnd && value.appName !== "notify-send";
 }
 
+function parseElectronApps(text) {
+    const apps = JSON.parse(text);
+    if (!Array.isArray(apps))
+        throw new Error("expected an array");
+    for (const app of apps) {
+        if (!app || ![app.desktopEntries, app.appNames].every(names => Array.isArray(names)
+                && names.every(name => typeof name === "string" && name.trim().length > 0)))
+            throw new Error("each app needs desktopEntries and appNames arrays of nonempty strings");
+        if (!app.desktopEntries.length && !app.appNames.length)
+            throw new Error("each app needs at least one desktop entry or app name");
+    }
+    return apps;
+}
+
+function notificationIcon(entry, electronApps) {
+    const desktop = String(entry.desktopEntry || "").trim().replace(/\.desktop$/, "").toLowerCase();
+    const name = String(entry.appName || "").trim().toLowerCase();
+    const electron = electronApps.some(app => desktop
+            ? app.desktopEntries.some(id => id.trim().replace(/\.desktop$/, "").toLowerCase() === desktop)
+            : app.appNames.some(id => id.trim().toLowerCase() === name));
+    // notify-send sends theme icons as image-path rather than appIcon. Unwrap
+    // those names so the surface's checked lookup can reject missing icons.
+    // Actual files and image-data remain attachments for unlisted clients.
+    const themeIcon = themeImageIcon(entry.image);
+    const icon = String((electron && entry.image) || entry.appIcon || themeIcon || "");
+    return themeImageIcon(icon) || icon;
+}
+
+function themeImageIcon(image) {
+    if (!String(image || "").startsWith("image://icon/"))
+        return "";
+    const name = artworkIdentity(image);
+    return name.startsWith("/") || name.includes(":") ? "" : name;
+}
+
 function artworkIdentity(source) {
     let value = String(source || "");
     // Quickshell wraps image-path hints in its icon provider, whereas appIcon

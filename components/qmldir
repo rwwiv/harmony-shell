@@ -1,9 +1,12 @@
 singleton PopupStyle 1.0 PopupStyle.qml
 BarForegroundShadow 1.0 BarForegroundShadow.qml
+FloatShadow 1.0 FloatShadow.qml
 BarIconSlot 1.0 BarIconSlot.qml
 ContentEntrance 1.0 ContentEntrance.qml
 ExpandingSection 1.0 ExpandingSection.qml
 FloatingDropdown 1.0 FloatingDropdown.qml
+PopupPlacementHost 1.0 PopupPlacementHost.qml
+PopupHostReservation 1.0 PopupHostReservation.qml
 PanelPopupFrame 1.0 PanelPopupFrame.qml
 PopupActionRow 1.0 PopupActionRow.qml
 PopupCommand 1.0 PopupCommand.qml
@@ -14,6 +17,7 @@ PopupPending 1.0 PopupPending.qml
 PopupWaitingMark 1.0 PopupWaitingMark.qml
 PopupTooltip 1.0 PopupTooltip.qml
 PopupDisclosure 1.0 PopupDisclosure.qml
+PopupDisclosureRow 1.0 PopupDisclosureRow.qml
 PopupSelector 1.0 PopupSelector.qml
 PopupIconButton 1.0 PopupIconButton.qml
 UtilityIcon 1.0 UtilityIcon.qml

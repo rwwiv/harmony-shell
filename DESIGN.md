@@ -101,7 +101,7 @@ The approved Harmony layout uses related detailed, compact-status, and
 purpose-specific families, not one Audio scaffold. Local commands stay attached to
 their subject; approved terminal handoffs use quiet navigation with a leading label,
 trailing chevron and tight inset divider, retaining a 40px minimum click target.
-Battery and Controls retain their layouts; Session, Calendar, Reminder and Tray
+Battery and Controls retain their layouts; Session, Calendar and Tray
 retain their semantics without invented navigation. Network failures show Unknown,
 not Last observed details, and active SSID has no redundant Connected line.
 
@@ -235,6 +235,7 @@ to reproduce any of these native menus.
 
 Check empty search, mixed results, calculation, no matches, provider failure,
 stdin and input-only prompts, narrow widths, long paths, and both selection
-variants. Run layout/input tests and render representative states offscreen.
+variants. There is no automated suite; its rewrite is deferred. Follow the static
+and manual checks in the [root README](README.md).
 Finish on the actual desktop: compositor blur, display scaling, font rendering,
 and perceived contrast require that final visual check.

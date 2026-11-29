@@ -40,6 +40,7 @@ ModuleButton {
         iconProfile: root.iconProfile
         errorText: root.errorText
         failure: root.failure
-        onActionRequested: root.actionRequested(["launch-wifi"])
+        // Opening settings never changes radio power or rfkill state.
+        onActionRequested: root.actionRequested(["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.nmtui -- nmtui')"])
     }
 }

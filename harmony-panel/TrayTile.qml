@@ -13,8 +13,8 @@ Item {
     property bool visualFocus: false
     property bool animationsEnabled: true
     readonly property bool lifted: !pressed && !menuOpen
-    readonly property color tint: PopupStyle.translucent(Style.osdCmdFill, Style.trayTileHoverTint * motion.hoverAmount * (1 - motion.pressAmount) + Style.osdCmdFill.a * motion.pressAmount)
-    readonly property color rim: motion.mix(Style.osdCmdFill, Style.osdCmdFillHi, Style.osdCmdFillHi)
+    readonly property color tint: PopupStyle.translucent(PopupStyle.osdCmdFill, Style.trayTileHoverTint * motion.hoverAmount * (1 - motion.pressAmount) + PopupStyle.osdCmdFill.a * motion.pressAmount)
+    readonly property color rim: motion.mix(PopupStyle.osdCmdFill, PopupStyle.osdCmdFillHi, PopupStyle.osdCmdFillHi)
     readonly property color faceTop: Qt.tint(PopupStyle.osdSolid, tint)
     readonly property color faceBottom: Qt.tint(Qt.darker(PopupStyle.osdSolid, Style.trayTileShade), tint)
     readonly property color bandTop: Qt.tint(Qt.tint(faceTop, PopupStyle.osdEdge), rim)
@@ -35,7 +35,7 @@ Item {
         id: contactShadow
         objectName: "trayTileShadow"
         source: tileShape
-        opacity: root.lifted ? 0.4 : 0
+        opacity: root.lifted && PopupStyle.barShadowEnabled ? 0.4 : 0
         Behavior on opacity {
             enabled: root.animationsEnabled
             onEnabledChanged: if (!enabled) {
@@ -106,7 +106,7 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             objectName: "trayTileRingPath"
-            strokeColor: Style.focusRingColor
+            strokeColor: PopupStyle.focusRingColor
             strokeWidth: Style.focusRingWidth
             fillColor: "transparent"
             PathSvg {

@@ -10,6 +10,8 @@ ModuleButton {
     property string trayGlyph: "layers"
     property string backing: "tile"
     property Component menuSourceComponent
+    // Open popup or expanded inline drawer: the dots go hollow.
+    property bool open: popupActive
     signal closePopupRequested
     readonly property var visibleItems: Tray.visibleItems(items)
     accessibleName: "Tray"
@@ -38,23 +40,41 @@ ModuleButton {
             y: 4
             width: parent.width - 8
             height: width
+            Row {
+                objectName: "trayEllipsis"
+                anchors.centerIn: parent
+                anchors.alignWhenCentered: false
+                spacing: 3
+                visible: root.trayGlyph !== "circle"
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        width: 3
+                        height: 3
+                        radius: width / 2
+                        color: root.open ? "transparent" : root.foregroundColor
+                        border.width: root.open ? 0.75 : 0
+                        border.color: root.foregroundColor
+                    }
+                }
+            }
             CustomIcon {
                 objectName: "trayCustomIcon"
                 anchors.fill: parent
-                visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple"
+                visible: root.trayGlyph === "circle" && !Icons.IconStyle.heavy && root.iconProfile === "ripple"
                 kind: root.trayGlyph === "circle" ? "ring" : "layers"
                 color: root.foregroundColor
             }
             HeavyIcon {
                 anchors.fill: parent
-                visible: Icons.IconStyle.heavy
+                visible: root.trayGlyph === "circle" && Icons.IconStyle.heavy
                 kind: "tray-" + root.trayGlyph
                 color: root.foregroundColor
             }
             GlyphIcon {
                 objectName: "trayFontIcon"
                 anchors.fill: parent
-                visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
+                visible: root.trayGlyph === "circle" && !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
                 text: AudioIcons.utility(root.trayGlyph, root.iconProfile)
                 fontFamily: AudioIcons.fontFamily(root.iconProfile)
                 fontSize: AudioIcons.fontSize(false, root.iconProfile)

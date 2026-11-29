@@ -6,10 +6,13 @@ PopupTitle {
     // with the same 32px header row as icon-only and overflow-only panels.
     trailingLayoutHeight: Math.min(32, loadedTrailing ? loadedTrailing.height : 0)
     iconSize: Style.popupCompactHeaderIconSize
-    iconSlotSize: Style.popupCompactHeaderIconSlot
+    nativeIcon: true
+    fixedIconColumn: true
+    iconScale: nativeIcon ? 1 : Style.popupCompactHeaderIconScale
+    iconSlotSize: nativeIcon ? (loadedIcon ? loadedIcon.implicitWidth : 0) : Style.popupCompactHeaderIconSlot * iconScale
     iconSlotHeight: Style.popupCompactHeaderIconHeight
-    iconTextSpacing: Style.smallSpacing
-    iconOpticalGap: Style.smallSpacing
+    iconTextSpacing: nativeIcon ? Style.spaceRelated : Style.popupTitleIconGap
+    iconOpticalGap: iconTextSpacing
     subtitleSpacing: Style.compactSpacing
     titleLabel.font.pixelSize: Style.popupCompactHeaderTextSize
     titleLabel.font.bold: false

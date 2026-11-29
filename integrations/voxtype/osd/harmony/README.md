@@ -1,0 +1,55 @@
+# Harmony Voxtype OSD
+
+Standalone Voxtype custom QML package. Runtime uses `HarmonyOsd.qml`,
+`HarmonyStrip.qml`, and `voxtype-osd.toml`, all regular files. No panel imports,
+symlinks, panel services, or additional processes.
+
+## Select the installed theme
+
+Merge these keys into the existing `[osd]` table in
+`~/.config/voxtype/config.toml`, without replacing transcription or audio settings:
+
+```toml
+[osd]
+frontend = "quickshell"
+style = "harmony"
+layout = "custom"
+```
+
+`voxtype info styles` should list the installed package. An explicit
+`style = "~/.config/voxtype/osd/harmony"` is also supported. The shipped
+`voxtype-osd.toml` is the theme's package manifest, **not** a replacement for your
+main Voxtype configuration. Review the QML before enabling it: custom theme QML
+is trusted code, not a sandbox. Voxtype must already have a working dictation
+backend and its Quickshell OSD/audio-bridge components installed.
+
+The observed installed version is Voxtype 1.3.0. No Harmony-specific build is
+required. See [Voxtype's configuration guide](https://github.com/peteonrails/voxtype/blob/dev/docs/CONFIGURATION.md#quickshell-osd-customization).
+
+## Presentation
+
+Material values are synchronized copies of Harmony's `PanelStyle.js` and
+`PopupStyle.qml`: `Qt.darker(surfaceColor, 1.18)`, independent 75% fill alpha,
+1px border, and independent 10% edge alpha. No shadow, glow, or halo. Future
+panel token edits do not automatically propagate here. Surface and edge RGB
+do update from `appearance.popup.surface.color` and `appearance.popup.edge.color`
+in `$XDG_CONFIG_HOME/harmony/settings.json` (falling back to `~/.config`).
+Popup opacity settings do not affect this material. Invalid or missing colors
+fall back to `#211e1b` and `#b4bdc3`; read, parse, and invalid-color failures log
+warnings. The fill darkens the popup RGB rather than lightening it again.
+
+Recording/streaming retain the 300×44 pill and 28px waveform envelope, capped
+`2 * sqrt(peak)` gain, and 20px edge fade. Transcription retains its 64×32 pill
+and three pulsing dots. Size changes animate for 140ms. Pills stay rounded
+independently of the legacy `roundedCorners` property. No icon, clock, or label.
+
+The fullscreen custom host horizontally centers the strip at vertical center
+`38 + 8 + (48 + 22) * sizeScale`, clamped to available height. The DPR boost
+remains `clamp(sqrt(2 / DPR), 1, 1.25)`. Voxtype owns visibility, audio delivery,
+and input pass-through. Transparent space around the strip remains unpainted;
+the existing `voxtype-osd` compositor rule already matches regular OSD blur
+(`blur = true`, `ignore_alpha = 0`).
+
+Verify QML with `/usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml HarmonyOsd.qml HarmonyStrip.qml`.
+Offline QtQuick paint checks do not verify live compositor blur, file watching,
+or desktop contrast. Package edits here do not restart the service.

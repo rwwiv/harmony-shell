@@ -9,7 +9,7 @@ PopupActionRow {
     grouped: true
     horizontalPadding: Style.innerInset
     focusPolicy: Qt.NoFocus
-    cornerRadius: Style.popupInnerRadius * cornerScale
+    cornerRadius: 0
     label.wrapMode: Text.NoWrap
     label.elide: Text.ElideRight
     selectionIndicator: true

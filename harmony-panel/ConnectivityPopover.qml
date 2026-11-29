@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import "components"
 import "components/PanelStyle.js" as Style
 
-// Separate native surface; dimensions never follow content or disclosure state.
+// Separate native surface fitted independently of the parent panel.
 // qmllint disable uncreatable-type unresolved-type unqualified
 PanelWindow {
     id: root
@@ -20,6 +20,11 @@ PanelWindow {
     property bool mappingEnabled: true
     property bool animationsEnabled: true
     property bool focusFollowsPointer: false
+    readonly property bool fullHeightHost: parentPopup.fullHeightHost
+    readonly property real maximumHeight: parentPopup.maximumHeight
+    readonly property real placementHeight: fullHeightHost ? height : maximumHeight
+    readonly property real viewportTop: fullHeightHost ? 0 : Math.max(0, Math.min(popupFrame.y, popupPlacementHost.minimumTop) - Style.popupShadowPadding)
+    readonly property real viewportBottom: fullHeightHost ? placementHeight : Math.min(maximumHeight, Math.max(popupFrame.y + popupFrame.height, popupPlacementHost.maximumBottom) + Style.popupShadowPadding)
     property bool retained: false
     property real presentationOpacity: 0
     readonly property real presentationOffset: animationsEnabled ? (parentPopup.placement === "top" ? -Style.popupMotionOffset : Style.popupMotionOffset) * (1 - presentationOpacity) : 0
@@ -71,7 +76,7 @@ PanelWindow {
             menu.closed();
         contentComponent = component;
         origin = trigger;
-        anchorY = trigger ? trigger.mapToItem(parentPopup.contentItem, 0, 0).y : Style.popupShadowPadding;
+        anchorY = trigger ? trigger.mapToItem(parentPopup.placementHost, 0, 0).y : Style.popupShadowPadding;
         retained = true;
         opened = true;
         requestKeyboardFocus(false);
@@ -163,7 +168,7 @@ PanelWindow {
         visible: root.retained && root.presentationOpacity < 1
         opacity: root.presentationOpacity
         x: popupFrame.x - Style.popupShadowPadding
-        y: popupFrame.y - Style.popupShadowPadding
+        y: popupFrame.y + popupPlacementHost.y - Style.popupShadowPadding
         width: popupFrame.width + 2 * Style.popupShadowPadding
         height: popupFrame.height + 2 * Style.popupShadowPadding
         sourceRect: Qt.rect(-Style.popupShadowPadding, -Style.popupShadowPadding, width, height)
@@ -212,7 +217,7 @@ PanelWindow {
 
     screen: parentPopup.screen
     implicitWidth: Math.min(Style.popupWidth + 2 * Style.popupShadowPadding, screen ? screen.width : 376)
-    implicitHeight: parentPopup.maximumHeight
+    implicitHeight: fullHeightHost ? maximumHeight : Math.ceil(viewportBottom - viewportTop)
     visible: retained && mappingEnabled
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
@@ -221,29 +226,36 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     // Match the root's non-interactive mapping, including animation opt-out.
     WlrLayershell.keyboardFocus: opened && mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    margins.top: parentPopup.margins.top
+    margins.top: parentPopup.margins.top + viewportTop
     margins.bottom: parentPopup.margins.bottom
     margins.left: Placement.childLeft(screen ? screen.width : 1000, (screen ? screen.width : 1000) - parentPopup.margins.right - parentPopup.width, parentPopup.width, width, Style.spacing - 2 * Style.popupShadowPadding)
 
     anchors {
         top: true
-        bottom: true
+        bottom: root.fullHeightHost
         left: true
+    }
+
+    PopupPlacementHost {
+        id: popupPlacementHost
+        availableHeight: root.placementHeight
+        y: -root.viewportTop
     }
 
     PanelPopupFrame {
         id: popupFrame
+        parent: popupPlacementHost
         focusFollowsPointer: root.focusFollowsPointer && root.opened
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
 
         opacity: root.presentationOpacity
         x: Style.popupShadowPadding
-        y: Math.max(Style.popupShadowPadding, Math.min(root.anchorY, root.height - height - Style.popupShadowPadding))
+        y: Math.max(Style.popupShadowPadding, Math.min(root.anchorY, root.placementHeight - height - Style.popupShadowPadding))
         width: Math.max(0, parent.width - 2 * Style.popupShadowPadding)
-        height: Math.min(Math.max(0, root.height - 2 * Style.popupShadowPadding), implicitHeight)
+        height: Math.min(Math.max(0, root.placementHeight - 2 * Style.popupShadowPadding), implicitHeight)
         contentComponent: root.contentComponent
-        popupHost: root.contentItem
+        popupHost: popupPlacementHost
         Keys.onEscapePressed: {
             if (!root.menu || typeof root.menu.handleEscape !== "function" || !root.menu.handleEscape())
                 root.close(true);

@@ -3,6 +3,9 @@ import "PanelStyle.js" as Style
 
 PopupCommand {
     id: root
+    property string size: "regular"
+    readonly property real trackWidth: size === "compact" ? 42 : Style.popupSwitchTrackWidth
+    readonly property real trackHeight: size === "compact" ? 24 : Style.popupSwitchTrackHeight
     cornerScale: 1
     property var value: null
     readonly property real inkInsetEnd: 6
@@ -26,7 +29,7 @@ PopupCommand {
         trackBlend.complete();
         thumbTravel.complete();
         track.color = Qt.binding(() => root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered));
-        thumb.x = Qt.binding(() => root.checked ? track.width - thumb.width - 2 : 2);
+        thumb.x = Qt.binding(() => root.checked ? track.width - thumb.width - Style.popupSwitchThumbInset : Style.popupSwitchThumbInset);
     }
     FrameAnimation {
         running: root.ownChange && !root.pending && !root.down
@@ -36,7 +39,7 @@ PopupCommand {
     Accessible.checkable: known
     Accessible.checked: checked
     Accessible.description: !known ? qsTr("Unknown") : value ? qsTr("On") : qsTr("Off")
-    implicitWidth: Style.popupSwitchTarget
+    implicitWidth: trackWidth + leftPadding + rightPadding
     implicitHeight: Style.popupSwitchTarget
     leftPadding: 6
     rightPadding: 6
@@ -56,16 +59,18 @@ PopupCommand {
         color: root.enabled && root.visualFocus ? PopupStyle.quietFocus : "transparent"
     }
     contentItem: Item {
-        implicitWidth: 32
-        implicitHeight: 18
+        implicitWidth: root.trackWidth
+        implicitHeight: root.trackHeight
         Rectangle {
             id: track
             objectName: "switchTrack"
             anchors.centerIn: parent
             visible: root.known
-            width: 32
-            height: 18
-            radius: 9 * root.cornerScale
+            width: root.trackWidth
+            height: root.trackHeight
+            radius: height / 2 * root.cornerScale
+            border.width: 1
+            border.color: Qt.tint(color, PopupStyle.buttonEdge)
             opacity: root.enabled ? 1 : 0.5
             color: root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered)
             PopupFocusRing {
@@ -83,12 +88,16 @@ PopupCommand {
             Rectangle {
                 id: thumb
                 objectName: "switchThumb"
-                x: root.checked ? parent.width - width - 2 : 2
+                x: root.checked ? parent.width - width - Style.popupSwitchThumbInset : Style.popupSwitchThumbInset
                 anchors.verticalCenter: parent.verticalCenter
-                width: Style.popupThumbWidth
-                height: Style.popupThumbHeight
+                width: root.trackHeight - 2 * Style.popupSwitchThumbInset
+                height: width
                 radius: Math.min(width, height) / 2 * root.cornerScale
                 color: !root.enabled ? PopupStyle.foreground : root.visualFocus ? PopupStyle.quietHoverText : root.pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+                // A subtle edge, a darker shade of the thumb itself, in every
+                // state: keeps the thumb distinct on pastel (matugen) tracks.
+                border.width: Style.popupSwitchThumbEdge
+                border.color: Qt.darker(color, Style.popupSwitchThumbEdgeDarkening)
                 Behavior on x {
                     enabled: root.travelEnabled
                     NumberAnimation {

@@ -2,6 +2,31 @@
 
 // Bar optical spacing is independent of popup spacing.
 var barIconGap = 22;
+// Paint only: original 28px highlights scaled with the bar from 38px to 34px.
+var barHighlightSize = 25;
+// Workspace fill preserves the original 31:28 proportions at the same scale.
+var barWorkspaceHighlightWidth = 28;
+// Set false to restore square crops in both the bar and popup.
+var nowPlayingPreserveArtwork = true;
+// Now playing bar item: art height, gap to text, and the text's maximum width.
+var barNowPlayingArt = 18;
+var barNowPlayingExtendedMinWidth = 1920;
+var barNowPlayingArtGap = 8;
+var barNowPlayingTextWidth = 240;
+// The title keeps at least this much before the artist is dropped.
+var barNowPlayingMinTitle = 96;
+// Now playing popup: content width, compact art size, switcher list width.
+var nowPlayingWidth = 368;
+var nowPlayingArtSize = 72;
+var nowPlayingSwitcherWidth = 220;
+var nowPlayingTransportHeight = 44;
+// Ink gap between the now playing text and the clock.
+var barNowPlayingClockGap = 16;
+// 和 sits this much closer after the battery percentage than the 38px pitch.
+// Even, so the glyph stays on whole logical pixels.
+var barControlsAfterBatteryTrim = 10;
+// A trailing 和 sits this much closer to the corner dot than its slot implies.
+var barControlsCornerTrim = 2;
 // Right-hand system row trial: stable icon centers, independent of current ink.
 var barIconCenterPitch = 38;
 // Dense Harmony outlines balance adjacent 14px silhouettes; header sizing is separate.
@@ -37,6 +62,25 @@ var launcherEdgeOpacity = 0.10;
 var osdSurfaceOpacity = 0.75;
 // Remove the default base lift of 1.18, including live palette overrides.
 var osdSurfaceDarkening = 1.18;
+// Light desktop preference: the bar's scrim turns light behind dark ink.
+var barLightSurfaceOpacity = 0.6;
+// Zenbones light background.
+var lightSurface = "#F0EDEC";
+// Light surfaces read heavier than dark ones at equal alpha; let more through.
+var lightPopupSurfaceOpacity = 0.5;
+var lightOsdSurfaceOpacity = 0.4;
+// Hyprland skips blur at or below a layer's ignore_alpha (0.3 for qs-dmenu and
+// harmony-panel-popover), so launcher and popup cards must stay above it.
+var lightLauncherSurfaceOpacity = 0.45;
+// Light floating surfaces (OSD, notifications, launcher): a faint ink hairline
+// plus a crisp 1px ink lip beneath. No blur: Hyprland blurs the backdrop under
+// any nonzero alpha on those layers (ignore_alpha = 0), so a soft shadow halos.
+var lightHairlineOpacity = 0.08;
+var lightShadowOpacity = 0.24;
+var lightShadowBlur = 0;
+var lightShadowOffset = 1;
+var lightShadowSpread = 0;
+var lightSurfaceEdgeOpacity = 0.10;
 // Centered Session card keeps its own alpha while sharing live popup RGB.
 var sessionSurfaceOpacity = 1;
 // Workspace selection: "fade", "slide", or "none". Unknown values disable motion.
@@ -49,8 +93,16 @@ var notificationExitDuration = 200; // m.newsExit, timeout/dismiss right-edge sl
 var notificationExtraInset = 12; // Separate news from ordinary window edges.
 var contentMotionDuration = 120; // m.content
 var popupMotionOffset = 4; // m.travel, paint only
+// Bar popovers slide out from behind the bar.
+// Attached to the bar; the panel then drops its top edge and upward shadow.
+var popupBarGap = 0;
+var popupSlideInDuration = 200;
+var popupSlideOutDuration = 150;
+// Opacity reaches 1 after 1/rate of the slide.
+var popupSlideFadeRate = 2.5;
 var disclosureMotionDuration = 180; // m.disclosure
 var stateMotionDuration = 120; // m.state
+var shiftMotionDuration = 140; // m.shift: phases driven by a process you started
 var hoverMotionDuration = 80; // m.hover
 var pressMotionDuration = 40; // m.press
 var settleMotionDuration = 180; // m.settle
@@ -118,22 +170,36 @@ var popupDisclosureSpacing = 12;
 var popupDeviceHeight = 44;
 var popupListMaximumHeight = 352;
 var popupListReadingSize = 16;
+// Gap between a leading glyph gutter and its row text.
+var popupGlyphGutterGap = 12;
 // Calendar reserves its footer independently of the current observations.
 var calendarContentHeight = 680;
-var calendarCellHeight = 36;
+var calendarCellHeight = 48;
+// Month and agenda sit side by side; event colors show as dots and agenda bars.
+var calendarPaneGap = 24;
+var calendarAgendaWidth = 296;
+var calendarDotGap = 3;
+var calendarEventBarWidth = 3;
+var calendarEventBarGap = 10;
 var calendarWeekdayHeight = 18;
-var calendarChipWidth = 36;
-var calendarChipHeight = 28;
+var calendarChipWidth = 42;
+// Square highlight holding the number and its dots.
+var calendarChipHeight = calendarChipWidth;
 var calendarChipRadius = 4;
 var calendarDotSize = 4;
-var calendarDotBottom = 6;
+// Inside the box, with room below the dots.
+var calendarDotBottom = 9;
+// Event dots and agenda bars keep at least this WCAG contrast (non-text UI).
+var calendarMarkContrast = 3;
 var calendarTodayInset = 2;
 var calendarHeadingHeight = 36;
+var calendarDayBandHeight = 28;
 var calendarEventHeight = 41;
 var calendarTimeGap = 2;
 var calendarAgendaMinimum = calendarHeadingHeight + calendarEventHeight;
 var calendarFreezeMargin = 16;
 var popupCompactHeaderIconSize = 26;
+var popupCompactHeaderIconScale = 2;
 var popupCompactHeaderIconSlot = 26;
 var popupCompactHeaderIconHeight = 32;
 var popupCompactHeaderTextSize = 18;
@@ -162,8 +228,28 @@ var popupTabMinWidth = 96;
 var popupTabIndicatorHeight = 2;
 var popupSectionTint = 0.06;
 var popupCornerScale = 1;
-var popupOuterRadius = 8;
+var popupOuterRadius = 0;
 var popupInnerRadius = 4;
+var popupButtonRadius = 18;
+var popupFieldTextSize = 14;
+var popupFieldInset = 12;
+var popupFieldLabelInset = 6;
+var popupFieldLabelGap = 6;
+// Session rest tiles: glyph above label, 16px insets, Shut down filled with the error color.
+var sessionTileWidth = 96;
+var sessionTileHeight = 88;
+var sessionTileInset = 16;
+var sessionTileGlyph = 24;
+var sessionTileGlyphGap = 10;
+var sessionTileGap = 8;
+var sessionDestructiveForeground = "#1C1917";
+var popupButtonHeight = 36;
+var popupButtonVerticalInset = 4;
+var popupSwitchWidth = 68;
+var popupSwitchTrackWidth = 56;
+var popupSwitchTrackHeight = 32;
+var popupSwitchThumbSize = 24;
+var popupSwitchThumbInset = 4;
 var popupTitleSize = 18;
 var popupTitleIconSize = 50;
 var popupTitleIconWidth = 48;
@@ -176,8 +262,13 @@ var popupSwitchTarget = 44;
 var popupThumbWidth = 18;
 var popupThumbHeight = 14;
 var popupTrackOffTint = 0.12;
+// Switch thumb edge: a subtle 1px line, a darker shade of the thumb.
+var popupSwitchThumbEdge = 1;
+var popupSwitchThumbEdgeDarkening = 1.3;
 var popupTrackOnTint = 0.30;
-var popupSliderTrackHeight = 4;
+var popupSliderTrackHeight = 6;
+var popupSliderThumbRatio = 14 / 6;
+var popupSliderThumbFadeDuration = 100;
 var appLabelHeight = 32;
 var appRowHeight = 72;
 var borderWidth = 0;
@@ -199,7 +290,7 @@ var popupEdge = Qt.rgba(outline.r, outline.g, outline.b, 0.10);
 var popupShadowPadding = 8;
 var popupShadow = Qt.rgba(0, 0, 0, 0.10);
 var buttonFillOpacity = 1;
-var buttonEdge = Qt.rgba(1, 1, 1, 0.08);
+var buttonEdge = Qt.rgba(1, 1, 1, 0.16);
 var buttonBase = Qt.color("#34312d");
 var listFill = Qt.rgba(buttonBase.r, buttonBase.g, buttonBase.b, 0.60);
 var buttonHoverBase = Qt.color("#403c37");

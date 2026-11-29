@@ -1,22 +1,26 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "NetworkManagerSnapshot.js" as NetworkManagerSnapshot
 
 Scope {
     id: root
     property string helperPath: Quickshell.shellPath("network_monitor.py")
-    property var snapshot: ({
+    property bool networkManager: false
+    property var wirelessController: null
+    readonly property var snapshot: networkManager ? NetworkManagerSnapshot.merge(kernelSnapshot, wirelessController) : kernelSnapshot
+    property var kernelSnapshot: ({
             available: false,
             connected: false,
             kind: "none"
         })
     Process {
         id: monitor
-        command: ["python3", "-B", root.helperPath]
+        command: ["python3", "-B", root.helperPath].concat(root.networkManager ? ["--kernel-only"] : [])
         running: true
         onRunningChanged: {
             if (!running) {
-                root.snapshot = {
+                root.kernelSnapshot = {
                     available: false,
                     connected: false,
                     kind: "none"
@@ -31,9 +35,9 @@ Scope {
                     const value = JSON.parse(line);
                     if (typeof value.available !== "boolean" || typeof value.connected !== "boolean" || !["wifi", "ethernet", "other", "none"].includes(value.kind))
                         throw new Error("Invalid status");
-                    root.snapshot = value;
+                    root.kernelSnapshot = value;
                 } catch (error) {
-                    root.snapshot = {
+                    root.kernelSnapshot = {
                         available: false,
                         connected: false,
                         kind: "none"

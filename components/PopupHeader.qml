@@ -44,9 +44,12 @@ Controls.Control {
     property real iconTextSpacing: Style.smallSpacing
     // Icon-owned fixed family union, never the current state's painted bounds.
     property rect iconOpticalBounds: loadedIcon && loadedIcon.headerOpticalBounds !== undefined ? loadedIcon.headerOpticalBounds : Qt.rect(0, 0, 0, 0)
+    property bool fixedIconColumn: false
+    property bool nativeIcon: false
+    property real iconScale: loadedIcon ? iconSize / Math.max(loadedIcon.implicitWidth, loadedIcon.implicitHeight, 1) : 1
     property real iconOpticalGap: Style.popupHeaderOpticalGap
     property real subtitleSpacing: Style.compactSpacing
-    readonly property real textOffset: navigation.length ? (navigation === "sequence" ? 2 : 1) * Style.popupTrailingActionWidth - Style.popupChevronInkInset + Style.compactSpacing : iconComponent ? (iconOpticalBounds.width > 0 ? iconOpticalBounds.width * iconLoader.scale + iconOpticalGap : iconSlotSize + iconTextSpacing) : 0
+    readonly property real textOffset: navigation.length ? (navigation === "sequence" ? 2 : 1) * Style.popupTrailingActionWidth - Style.popupChevronInkInset + Style.compactSpacing : iconComponent ? (nativeIcon ? Math.ceil(iconLoader.x + (iconOpticalBounds.width > 0 ? iconOpticalBounds.x + iconOpticalBounds.width : iconLoader.width)) + iconTextSpacing : fixedIconColumn ? iconSlotSize + iconTextSpacing : iconOpticalBounds.width > 0 ? iconOpticalBounds.width * iconLoader.scale + iconOpticalGap : iconSlotSize + iconTextSpacing) : 0
     readonly property bool statusInline: headerSubtitleLabel.visible && Math.ceil(fitMetrics.advanceWidth) + subtitleSpacing + Math.ceil(statusMetrics.advanceWidth) + headerSubtitleLabel.leftPadding + headerSubtitleLabel.rightPadding <= labels.width
 
     padding: 0
@@ -69,18 +72,21 @@ Controls.Control {
             anchors.verticalCenter: parent.verticalCenter
             Loader {
                 id: trailing
+                anchors.verticalCenter: parent.verticalCenter
                 active: root.trailingComponent !== null
                 visible: active
                 sourceComponent: root.trailingComponent
             }
             Loader {
                 id: stateControl
+                anchors.verticalCenter: parent.verticalCenter
                 active: root.stateControlComponent !== null
                 visible: active
                 sourceComponent: root.stateControlComponent
             }
             Loader {
                 id: overflow
+                anchors.verticalCenter: parent.verticalCenter
                 active: root.overflowComponent !== null
                 visible: active
                 sourceComponent: root.overflowComponent
@@ -140,16 +146,21 @@ Controls.Control {
             anchors.verticalCenter: parent.verticalCenter
             Loader {
                 id: iconLoader
-                anchors.centerIn: parent
+                anchors.centerIn: root.nativeIcon ? null : parent
+                // Native artwork uses its fixed family union for the leading
+                // edge and vertical center, snapped to whole logical pixels.
+                x: root.iconOpticalBounds.width > 0 ? Math.round(-root.iconOpticalBounds.x) : 0
+                y: Math.round(parent.height / 2 - (root.iconOpticalBounds.height > 0 ? root.iconOpticalBounds.y + root.iconOpticalBounds.height / 2 : height / 2))
                 // Align visible artwork, not its transparent native canvas, to
                 // the same leading edge as the panel's body content.
                 transform: Translate {
-                    x: root.iconOpticalBounds.width > 0 ? -iconLoader.x - iconLoader.width / 2 - (root.iconOpticalBounds.x - iconLoader.width / 2) * iconLoader.scale : 0
+                    x: !root.nativeIcon && root.iconOpticalBounds.width > 0 ? -iconLoader.x - iconLoader.width / 2 - (root.iconOpticalBounds.x - iconLoader.width / 2) * iconLoader.scale : 0
+                    y: !root.nativeIcon && root.fixedIconColumn && root.iconOpticalBounds.height > 0 ? (iconLoader.height / 2 - root.iconOpticalBounds.y - root.iconOpticalBounds.height / 2) * iconLoader.scale : 0
                 }
                 active: root.iconComponent !== null && !root.navigation.length
                 sourceComponent: root.iconComponent
                 // Keep artwork's native coordinate system and aspect ratio.
-                scale: root.loadedIcon ? root.iconSize / Math.max(root.loadedIcon.implicitWidth, root.loadedIcon.implicitHeight, 1) : 1
+                scale: root.iconScale
             }
         }
 
@@ -165,12 +176,28 @@ Controls.Control {
                 text: root.title
                 font: headerTitleLabel.font
             }
+            // A fixed cap reference centers visible text without moving the
+            // baseline when a status gains a descender or changes wording.
+            TextMetrics {
+                id: titleInkMetrics
+                text: "H"
+                font: headerTitleLabel.font
+            }
+            TextMetrics {
+                id: subtitleInkMetrics
+                text: "H"
+                font: headerSubtitleLabel.font
+            }
 
             SelectableLabel {
                 id: headerTitleLabel
 
                 width: root.statusInline ? Math.min(parent.width, Math.ceil(titleMetrics.advanceWidth)) : parent.width
                 y: root.statusInline ? (parent.implicitHeight - height) / 2 : 0
+                transform: Translate {
+                    id: titleTranslate
+                    y: Math.round(Math.ceil(titleInkMetrics.boundingRect.height) / 2 - headerTitleLabel.baselineOffset - titleInkMetrics.tightBoundingRect.y - titleInkMetrics.tightBoundingRect.height / 2)
+                }
                 textFormat: Text.PlainText
                 font.family: root.titleMonospace ? Style.monospaceFontFamily : root.font.family
                 font.pixelSize: Style.headingSize
@@ -182,7 +209,10 @@ Controls.Control {
                 id: headerSubtitleLabel
 
                 x: root.statusInline ? headerTitleLabel.width + root.subtitleSpacing : 0
-                y: root.statusInline ? (parent.implicitHeight - height) / 2 : headerTitleLabel.height + root.subtitleSpacing
+                y: root.statusInline ? headerTitleLabel.y + titleTranslate.y + headerTitleLabel.baselineOffset - baselineOffset : headerTitleLabel.height + root.subtitleSpacing
+                transform: Translate {
+                    y: root.statusInline ? 0 : Math.round(Math.ceil(subtitleInkMetrics.boundingRect.height) / 2 - headerSubtitleLabel.baselineOffset - subtitleInkMetrics.tightBoundingRect.y - subtitleInkMetrics.tightBoundingRect.height / 2)
+                }
                 width: Math.max(0, parent.width - x)
                 visible: text.length > 0
                 textFormat: Text.PlainText

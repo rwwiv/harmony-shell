@@ -9,15 +9,35 @@ import "Squircle.js" as Squircle
 Rectangle {
     id: root
     property string variant: "popup"
+    // Native toplevels can delegate their outer geometry to the compositor.
+    // The caller then supplies a rectangular material fill, not a second edge.
+    property bool compositorDecorated: false
+    // Joined to the bar along its top edge: no edge line there, and no shadow
+    // rising into the bar.
+    property bool attachedTop: false
+    readonly property bool edged: !compositorDecorated && variant !== "osd"
     color: variant === "osd" ? "transparent" : PopupStyle.popupSurface
-    radius: variant === "osd" ? 0 : Style.popupOuterRadius * PopupStyle.cornerScale
-    border.width: variant === "osd" ? 0 : 1
-    border.color: PopupStyle.popupEdge
+    radius: compositorDecorated || variant === "osd" ? 0 : Style.popupOuterRadius * PopupStyle.cornerScale
+    border.width: edged && !attachedTop ? 1 : 0
+    border.color: PopupStyle.surfaceEdge
+    Repeater {
+        // Left, right and bottom edges while attached (the border draws all four otherwise).
+        model: root.edged && root.attachedTop ? 3 : 0
+        Rectangle {
+            required property int index
+            x: index === 1 ? root.width - 1 : 0
+            y: index === 2 ? root.height - 1 : 0
+            width: index === 2 ? root.width : 1
+            height: index === 2 ? 1 : root.height
+            color: root.border.color
+        }
+    }
 
     Loader {
         objectName: "surfaceShadowLoader"
-        active: root.variant !== "osd"
+        active: !root.compositorDecorated && root.variant !== "osd"
         anchors.fill: parent
+        anchors.topMargin: root.attachedTop ? Style.popupShadowPadding : 0
         z: -1
         sourceComponent: RectangularShadow {
             objectName: "popupShadow"
@@ -30,7 +50,7 @@ Rectangle {
         }
     }
     Loader {
-        active: root.variant === "osd"
+        active: !root.compositorDecorated && root.variant === "osd"
         anchors.fill: parent
         z: -1
         sourceComponent: Shape {

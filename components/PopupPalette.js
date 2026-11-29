@@ -7,9 +7,55 @@ function defaults() {
         list: Object.freeze({color: "#2A2725", opacity: 0.60}),
         button: Object.freeze({normal: "#34312E", hover: "#3E3B37", focus: "#413D39", pressed: "#48443F", disabled: "#2A2725", priority: "#5F5953", priorityHover: "#69635C", priorityPressed: "#746D66", opacity: 1}),
         text: Object.freeze({foreground: "#D1D4D1", secondary: "#B0B4AE", disabled: "#888F94", error: "#DE6E7C"}),
-        accent: Object.freeze({enabled: true, color: "#B77E64", foreground: "#1C1917"}),
+        accent: Object.freeze({enabled: true, color: "#777570", foreground: "#21201f", tones: "material"}),
         attention: Object.freeze({color: "#F07083"}),
         edge: Object.freeze({color: "#b4bdc3", opacity: 0.10}),
         shadow: Object.freeze({color: "#000000", opacity: 0.10})
     });
+}
+
+// Official Zenbones light palette, keyed by the dark accent it replaces.
+// https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/alacritty/zenbones_light.toml
+var lightAccents = Object.freeze({
+    "#e8838f": "#A8334C", "#8bae68": "#4F6C31", "#d68c67": "#944927",
+    "#61abda": "#286486", "#cf86c1": "#88507D", "#65b8c1": "#3B8992"
+});
+
+// Light desktop preference: dark text on Zenbones light surfaces. Opacity
+// settings carry over; the accent becomes its Zenbones light counterpart, or
+// lightAccent ({color, foreground}) when the caller already resolved one.
+function light(palette, lightAccent) {
+    if (!palette)
+        return palette;
+    const accent = String(palette.accent.color).toLowerCase();
+    return Object.freeze({
+        mode: "light",
+        surface: Object.freeze({color: Style.lightSurface, opacity: Math.min(palette.surface.opacity, Style.lightPopupSurfaceOpacity)}),
+        list: Object.freeze({color: "#E4DFDD", opacity: palette.list.opacity}),
+        button: Object.freeze({normal: "#E2DCDA", hover: "#DED8D5", focus: "#D4CCC9", pressed: "#CCC3BF", disabled: "#E8E4E2", priority: "#CFC1BA", priorityHover: "#C6B6AE", priorityPressed: "#BCAAA1", opacity: palette.button.opacity}),
+        text: Object.freeze({foreground: "#2C363C", secondary: "#4F5E68", disabled: "#8E979C", error: "#A8334C"}),
+        accent: Object.freeze(lightAccent ? Object.assign({}, palette.accent, lightAccent) : Object.assign({}, palette.accent, {color: lightAccents[accent] || palette.accent.color, foreground: "#F0EDEC"})),
+        attention: Object.freeze({color: "#94253E"}),
+        edge: Object.freeze({color: "#2C363C", opacity: 0.10}),
+        shadow: Object.freeze({color: "#000000", opacity: 0.12})
+    });
+}
+
+// Shown until the first matugen result arrives (Zenbones dark green).
+var dynamicFallback = Object.freeze({dark: {color: "#8BAE68", foreground: "#21201f"}, light: {color: "#4F6C31", foreground: "#F0EDEC"}});
+
+// The palette Harmony draws with: accent "dynamic" takes matugen's colors for
+// the wallpaper (dynamic: the DynamicAccent tone sets, or null before the first
+// result), then a light desktop swaps in the light palette.
+function resolve(palette, lightScheme, dynamic) {
+    if (!palette)
+        return palette;
+    if (palette.accent.color !== "dynamic")
+        return lightScheme ? light(palette) : palette;
+    const tones = dynamic ? dynamic[palette.accent.tones === "zenbones" ? "zenbones" : "material"] : null;
+    const pick = (tones || dynamicFallback)[lightScheme ? "light" : "dark"];
+    const accent = {color: pick.color, foreground: pick.foreground};
+    if (lightScheme)
+        return light(palette, accent);
+    return Object.freeze(Object.assign({}, palette, {accent: Object.freeze(Object.assign({}, palette.accent, accent))}));
 }

@@ -43,7 +43,7 @@ Consumers supply data from their own services; catalogue functions do no I/O:
 
 ```js
 const context = {
-    commands: { "capture-screenshot": true, "capture-screenrecording": true },
+    commands: { "hyprctl": true },
     handlers: { "panel.audio": true, "control.dnd.toggle": true },
     features: { touchpad: true, touchscreen: false, suspend: true },
     state: { dnd: false, inhibited: false, recording: true }
@@ -81,7 +81,7 @@ old menu-only `suspend-off` flag. Capability/state freshness belongs to the host
   `unknown-action`, `unavailable`, or `confirmation-required`.
 
 Confirmation must be literal `true`. It cannot override missing dependencies
-or unknown state. Logout, restart, shutdown, and clearing all reminders require
+or unknown state. Logout, restart, and shutdown require
 confirmation. Clipboard sharing is a preview workflow, not a direct send.
 This is UI policy, not an authorization boundary; the host must collect consent
 for the specific action and use a fresh snapshot at activation time.
@@ -99,11 +99,7 @@ No action rows enter the live launcher until activation adapters are connected.
 
 ## Verification
 
-Run the shared-component suite from this directory:
-
-```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
-```
-
-Catalogue tests use observation snapshots and inspect returned plans; they do
-not execute commands or take over the desktop.
+Run `make check` from the source root for syntax validation. The previous
+shared-component suite has been removed pending a rewrite; there is no current
+automated coverage of catalogue plans. Never execute desktop actions as a static
+verification step.

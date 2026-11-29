@@ -32,6 +32,7 @@ ModuleButton {
         iconProfile: root.iconProfile
         errorText: root.errorText
         failure: root.failure
-        onActionRequested: root.actionRequested(["launch-bluetooth"])
+        // CommandRunner bounds compositor admission, not the terminal's lifetime.
+        onActionRequested: root.actionRequested(["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.bluetui -- bluetui')"])
     }
 }

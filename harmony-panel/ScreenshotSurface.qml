@@ -1,0 +1,607 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "components"
+import "components/PanelStyle.js" as Style
+import "OsdPlacement.js" as Placement
+import "ScreenshotGeometry.js" as Geometry
+
+Scope {
+    id: root
+    required property string helperPath
+    property var notificationBridge: null
+    property bool busy: false
+    property bool shown: false
+    property bool saving: false
+    property var screens: []
+    property var windows: []
+    property string directory: ""
+    readonly property string runtimeDirectory: String(Quickshell.env("XDG_RUNTIME_DIR") || "").replace(/\/+$/, "")
+    property string errorText: ""
+    readonly property bool profiling: Quickshell.env("HARMONY_CAPTURE_PROFILE") === "1"
+    readonly property bool previewEnabled: Quickshell.env("HARMONY_CAPTURE_PREVIEW") !== "0"
+    readonly property color outlineColor: Quickshell.env("HARMONY_CAPTURE_OUTLINE") === "accent" ? PopupStyle.palette.accent.color : "#ffffff"
+    property real pointerX: 0
+    property real pointerY: 0
+    property real pressX: 0
+    property real pressY: 0
+    property bool pressed: false
+    property bool dragging: false
+    property string selectionMode: "Display"
+    property string regionReadoutSide: "above"
+    readonly property string readoutScreenName: Geometry.readoutScreenName(screens, selection)
+    property int generation: 0
+    property var selection: ({
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 0
+        })
+    property double saveStartedAt: 0
+    property double pointerUpdatedAt: 0
+    property double pointerPendingAt: -1
+    property int pointerSequence: 0
+    property int pointerFrameCount: 0
+    property double pointerFrameTotalMs: 0
+    property double pointerFrameMaxMs: 0
+    property var sources: []
+    property int pendingFrames: 0
+    property double openedAt: 0
+    property double prepareStartedAt: 0
+    property double prepareFinishedAt: 0
+    property double readyAt: 0
+    property var prepareTimings: ({})
+    property bool startupReported: false
+    signal finished(bool success)
+    signal saved(var result)
+    ElapsedTimer {
+        id: pointerClock
+    }
+    onShownChanged: {
+        if (shown)
+            outputs.instances.forEach(w => w.selectionTexture.scheduleUpdate());
+    }
+    Component.onDestruction: {
+        if (directory)
+            client.request("cleanup", {
+                directory: directory
+            });
+    }
+
+    function open() {
+        if (busy || prepare.busy || directoryMaker.pending || exporter.pending)
+            return false;
+        generation++;
+        busy = true;
+        errorText = "";
+        pointerFrameCount = 0;
+        pointerFrameTotalMs = 0;
+        pointerFrameMaxMs = 0;
+        pointerPendingAt = -1;
+        pointerClock.restart();
+        openedAt = Date.now();
+        startupReported = false;
+        prepareTimings = ({});
+        beginPreparation();
+        return true;
+    }
+
+    function beginPreparation() {
+        if (!busy || prepare.busy || screens.length > 0)
+            return;
+        if (notificationBridge && !notificationBridge.contextSynced) {
+            if (pointerClock.elapsedMs() >= 2500)
+                fail("Notification service did not acknowledge capture suppression");
+            else
+                barrier.start();
+            return;
+        }
+        barrier.stop();
+        prepareStartedAt = Date.now();
+        deadline.interval = 15000;
+        deadline.restart();
+        if (!prepare.open())
+            fail("Could not start screenshot preparation");
+    }
+
+    function close(success = true) {
+        if (!busy)
+            return;
+        if (pointerFrameCount > 0)
+            console.info("harmony screenshot: pointer_frames", "samples=" + pointerFrameCount, "eventToSubmitMeanMs=" + (pointerFrameTotalMs / pointerFrameCount).toFixed(1), "eventToSubmitMaxMs=" + pointerFrameMaxMs);
+        outputs.instances.forEach(output => {
+            if (output.pendingMotionSamples.length)
+                console.info("harmony screenshot: pointer_cadence", "output=" + output.screen.name, "samples=" + output.motionFrameCount, "intervalP50Ms=" + percentile(output.frameIntervals, 0.5), "intervalP95Ms=" + percentile(output.frameIntervals, 0.95), "pendingP50Ms=" + percentile(output.pendingMotionSamples, 0.5), "pendingP95Ms=" + percentile(output.pendingMotionSamples, 0.95), "renderFrames=" + output.renderFrameCount, "renderP50Ms=" + percentile(output.renderIntervals, 0.5), "renderP95Ms=" + percentile(output.renderIntervals, 0.95));
+        });
+        generation++;
+        barrier.stop();
+        deadline.stop();
+        prepare.cancel();
+        directoryMaker.running = false;
+        exporter.running = false;
+        if (!directoryMaker.started)
+            directoryMaker.pending = false;
+        if (!exporter.started)
+            exporter.pending = false;
+        shown = false;
+        pressed = false;
+        dragging = false;
+        screens = [];
+        saving = false;
+        if (directory) {
+            client.request("cleanup", {
+                directory: directory
+            });
+            directory = "";
+        }
+        busy = false;
+        finished(success);
+    }
+
+    function fail(message) {
+        errorText = message;
+        console.error("harmony screenshot:", message);
+        close(false);
+    }
+
+    function updatePointer(x, y) {
+        pointerX = x;
+        pointerY = y;
+        const screen = screens.find(s => Geometry.contains(s, x, y));
+        if (pressed && !dragging && Math.hypot(x - pressX, y - pressY) >= 4) {
+            dragging = true;
+            regionReadoutSide = y >= pressY ? "above" : "below";
+        }
+        if (dragging) {
+            setSelection(Geometry.region(pressX, pressY, x, y), "Region");
+            return;
+        }
+        if (!screen)
+            return;
+        const window = windows.find(w => Geometry.contains(w, x, y));
+        setSelection(window || {
+            x: screen.x,
+            y: screen.y,
+            width: screen.width,
+            height: screen.height
+        }, window ? "Window" : "Display");
+    }
+
+    function setSelection(rect, mode) {
+        // Moving within one target does not invalidate the anchored readout.
+        const geometryChanged = selection.x !== rect.x || selection.y !== rect.y || selection.width !== rect.width || selection.height !== rect.height;
+        if (!geometryChanged && selectionMode === mode)
+            return;
+        // With a fixed readout, only visual changes need another frame. Do not
+        // count harmless hovering as motion waiting indefinitely to be drawn.
+        pointerUpdatedAt = pointerClock.elapsedMs();
+        if (pointerPendingAt < 0)
+            pointerPendingAt = pointerUpdatedAt;
+        pointerSequence++;
+        selectionMode = mode;
+        if (geometryChanged)
+            selection = rect;
+    }
+
+    function pointerFrame(output) {
+        if (!Geometry.contains(output.screen, pointerX, pointerY)) {
+            output.lastPointerFrameAt = -1;
+            output.lastRenderFrameAt = -1;
+            return;
+        }
+        if (!shown || saving)
+            return;
+        const now = pointerClock.elapsedMs();
+        if (output.lastRenderFrameAt >= 0) {
+            output.renderIntervals[output.renderIntervalCount % 2048] = now - output.lastRenderFrameAt;
+            output.renderIntervalCount++;
+        }
+        output.lastRenderFrameAt = now;
+        output.renderFrameCount++;
+        if (output.drawnPointerSequence === pointerSequence)
+            return;
+        output.drawnPointerSequence = pointerSequence;
+        const elapsed = now - pointerUpdatedAt;
+        pointerFrameCount++;
+        pointerFrameTotalMs += elapsed;
+        pointerFrameMaxMs = Math.max(pointerFrameMaxMs, elapsed);
+        if (pointerPendingAt >= 0)
+            output.pendingMotionSamples[output.motionFrameCount % 2048] = now - pointerPendingAt;
+        if (output.lastPointerFrameAt >= 0) {
+            output.frameIntervals[output.intervalCount % 2048] = now - output.lastPointerFrameAt;
+            output.intervalCount++;
+        }
+        output.motionFrameCount++;
+        output.lastPointerFrameAt = now;
+        pointerPendingAt = -1;
+    }
+
+    function percentile(samples, fraction) {
+        if (!samples.length)
+            return "none";
+        const sorted = samples.slice().sort((a, b) => a - b);
+        return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)];
+    }
+
+    function framesReady() {
+        if (!busy || shown || screens.length === 0 || outputs.instances.length !== screens.length)
+            return;
+        if (!outputs.instances.every(w => w.copy.hasContent))
+            return;
+        deadline.stop();
+        updatePointer(pointerX, pointerY);
+        readyAt = Date.now();
+        if (profiling)
+            console.info("harmony screenshot profile: selection_ready");
+        shown = true;
+    }
+
+    function reportStartup(output) {
+        if (!shown || startupReported || output.screen.name !== readoutScreenName)
+            return;
+        startupReported = true;
+        const now = Date.now();
+        const requested = Number(Quickshell.env("HARMONY_CAPTURE_REQUESTED_AT")) || openedAt;
+        const launched = Number(Quickshell.env("HARMONY_CAPTURE_LAUNCH_AT")) || openedAt;
+        console.info("harmony screenshot: startup", "totalMs=" + (now - requested), "handoffMs=" + (launched - requested), "workerLoadMs=" + (openedAt - launched), "settleMs=" + (prepareStartedAt - openedAt), "prepareMs=" + (prepareFinishedAt - prepareStartedAt), "freezeMs=" + (readyAt - prepareFinishedAt), "readyToFrameCallbackMs=" + (now - readyAt), "prepareStages=" + JSON.stringify(prepareTimings));
+    }
+
+    function dimensions() {
+        const overlapping = outputs.instances.filter(w => {
+            const overlap = Geometry.intersection(selection, w.screen);
+            return overlap.width > 0 && overlap.height > 0;
+        });
+        const scale = overlapping.length ? Math.max(...overlapping.map(w => w.copy.sourceSize.width / w.screen.width)) : 1;
+        return Math.max(1, Math.round(selection.width * scale)) + " × " + Math.max(1, Math.round(selection.height * scale));
+    }
+
+    function commit() {
+        if (!shown || saving || selection.width <= 0 || selection.height <= 0)
+            return;
+        saving = true;
+        saveStartedAt = Date.now();
+        if (!runtimeDirectory.startsWith("/")) {
+            fail("XDG_RUNTIME_DIR is unavailable");
+            return;
+        }
+        deadline.interval = 5000;
+        deadline.restart();
+        directoryMaker.captureGeneration = generation;
+        directoryMaker.pending = true;
+        directoryMaker.started = false;
+        directoryMaker.running = true;
+        if (!client.request("prepare", ({})))
+            fail("Screenshot listener is unavailable");
+    }
+
+    function validDirectory(path) {
+        const prefix = runtimeDirectory + "/harmony-screenshot-";
+        return runtimeDirectory.startsWith("/") && path.startsWith(prefix) && /^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length));
+    }
+
+    function exportFrames() {
+        const token = generation;
+        sources = [];
+        const selected = outputs.instances.filter(w => {
+            const overlap = Geometry.intersection(selection, w.screen);
+            return overlap.width > 0 && overlap.height > 0;
+        });
+        pendingFrames = selected.length;
+        if (pendingFrames === 0) {
+            fail("Selection does not intersect a display");
+            return;
+        }
+        deadline.restart();
+        selected.forEach((w, index) => {
+            // This frame is only transport to the cropper, not the final image.
+            // PNG encoding here blocks QML and compresses a whole output twice.
+            const path = directory + "/" + index + ".bmp";
+            const descriptor = {
+                path: path,
+                x: w.screen.x,
+                y: w.screen.y,
+                width: w.screen.width,
+                height: w.screen.height,
+                pixelWidth: w.copy.sourceSize.width,
+                pixelHeight: w.copy.sourceSize.height
+            };
+            const accepted = w.copy.grabToImage(result => {
+                if (token !== root.generation)
+                    return;
+                const readbackMs = Date.now() - root.saveStartedAt;
+                const encodeStartedAt = Date.now();
+                if (!result.saveToFile(path)) {
+                    root.fail("Could not save the frozen display frame");
+                    return;
+                }
+                console.info("harmony screenshot: frame_export", "output=" + w.screen.name, "readbackMs=" + readbackMs, "encodeMs=" + (Date.now() - encodeStartedAt));
+                root.sources = root.sources.concat([descriptor]);
+                root.pendingFrames--;
+                if (root.pendingFrames === 0) {
+                    // All frozen pixels are now independent of the overlay.
+                    // File encoding and clipboard ownership do not need input.
+                    root.shown = false;
+                    deadline.interval = 30000;
+                    deadline.restart();
+                    exporter.requestId = client.request("export", {
+                        rect: root.selection,
+                        sources: root.sources,
+                        deferSave: root.previewEnabled
+                    });
+                    exporter.captureGeneration = root.generation;
+                    exporter.pending = true;
+                    exporter.started = false;
+                    exporter.running = true;
+                    if (!exporter.requestId)
+                        root.fail("Screenshot listener is unavailable");
+                }
+            }, Qt.size(Geometry.grabDimension(w.copy.sourceSize.width, w.devicePixelRatio), Geometry.grabDimension(w.copy.sourceSize.height, w.devicePixelRatio)));
+            if (!accepted)
+                fail("Could not read the frozen display frame");
+        });
+    }
+
+    Timer {
+        id: barrier
+        interval: 25
+        repeat: true
+        onTriggered: root.beginPreparation()
+    }
+    Timer {
+        interval: 30000
+        running: root.profiling && root.shown
+        onTriggered: root.close()
+    }
+    Timer {
+        id: deadline
+        interval: 5000
+        onTriggered: root.fail(root.saving ? "Frozen frame export timed out" : "Display capture timed out")
+    }
+    ScreenshotPreparation {
+        id: prepare
+        onReady: data => {
+            if (!root.busy)
+                return;
+            root.prepareFinishedAt = Date.now();
+            root.prepareTimings = data.timings;
+            root.windows = data.windows;
+            root.pointerX = data.cursor.x;
+            root.pointerY = data.cursor.y;
+            root.screens = Quickshell.screens.slice();
+            deadline.interval = 5000;
+            deadline.restart();
+        }
+        onFailed: message => root.fail(message)
+    }
+    QtObject {
+        id: directoryMaker
+        property int captureGeneration: -1
+        property bool pending: false
+        property bool started: false
+        property bool running: false
+    }
+    QtObject {
+        id: exporter
+        property int captureGeneration: -1
+        property bool pending: false
+        property bool started: false
+        property bool running: false
+        property int requestId: 0
+    }
+    ScreenshotClient {
+        id: client
+        onFinished: (id, operation, success, data, error) => {
+            if (operation === "prepare") {
+                directoryMaker.pending = false;
+                directoryMaker.running = false;
+                if (!root.busy || directoryMaker.captureGeneration !== root.generation)
+                    return;
+                if (!success || !root.validDirectory(data.directory || "")) {
+                    root.fail("Could not create screenshot temporary directory: " + error);
+                    return;
+                }
+                root.directory = data.directory;
+                root.exportFrames();
+                return;
+            }
+            if (operation !== "export")
+                return;
+            exporter.pending = false;
+            exporter.running = false;
+            if (!root.busy || exporter.captureGeneration !== root.generation)
+                return;
+            if (!success) {
+                root.fail("Could not export screenshot: " + error);
+                return;
+            }
+            try {
+                console.info("harmony screenshot: export_complete", "totalMs=" + (Date.now() - root.saveStartedAt), "stages=" + JSON.stringify(data.timings));
+                if (root.previewEnabled) {
+                    root.saved({
+                        path: data.path,
+                        warning: data.warning,
+                        screenName: root.readoutScreenName
+                    });
+                }
+                root.close();
+                if (!root.previewEnabled)
+                    client.request("notify", {
+                        path: data.path,
+                        warning: data.warning
+                    });
+            } catch (error) {
+                root.fail("Invalid screenshot export: " + error);
+            }
+        }
+    }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.busy)
+                root.fail("Display configuration changed during capture");
+        }
+    }
+    Variants {
+        id: outputs
+        model: root.screens
+        onInstancesChanged: Qt.callLater(root.framesReady)
+        // qmllint disable uncreatable-type
+        PanelWindow {
+            id: output
+            required property var modelData
+            readonly property alias copy: copy
+            readonly property alias selectionTexture: selectionTexture
+            property int drawnPointerSequence: -1
+            property double lastPointerFrameAt: -1
+            property int motionFrameCount: 0
+            property int intervalCount: 0
+            property var frameIntervals: []
+            property var pendingMotionSamples: []
+            property double lastRenderFrameAt: -1
+            property int renderFrameCount: 0
+            property int renderIntervalCount: 0
+            property var renderIntervals: []
+            property bool profileMapped: false
+            readonly property var localSelection: Geometry.intersection(root.selection, {
+                x: screen.x,
+                y: screen.y,
+                width: width,
+                height: height
+            })
+            screen: modelData
+            visible: true
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.namespace: "harmony-screenshot"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            anchors {
+                top: true
+                left: true
+                right: true
+                bottom: true
+            }
+            mask: Region {
+                item: root.shown ? input : null
+            }
+            Connections {
+                target: output.contentItem.Window.window
+                function onFrameSwapped() {
+                    root.reportStartup(output);
+                    if (root.profiling && !output.profileMapped) {
+                        output.profileMapped = true;
+                        console.info("harmony screenshot profile: output=" + output.screen.name, "window=" + output.contentItem.Window.window);
+                    }
+                    root.pointerFrame(output);
+                }
+            }
+
+            ScreencopyView {
+                id: copy
+                anchors.fill: parent
+                captureSource: output.screen
+                live: false
+                paintCursor: false
+                // Acquire all frames before revealing any output's overlay.
+                opacity: root.shown ? 1 : 0
+                onHasContentChanged: Qt.callLater(root.framesReady)
+                onStopped: if (root.busy && !hasContent)
+                    root.fail("Compositor stopped display capture")
+            }
+            Item {
+                id: input
+                anchors.fill: parent
+                visible: root.shown
+                focus: root.shown
+                Keys.onEscapePressed: if (!root.saving)
+                    root.close()
+                Rectangle {
+                    anchors.fill: parent
+                    color: "#55000000"
+                }
+                Item {
+                    x: output.localSelection.x - output.screen.x
+                    y: output.localSelection.y - output.screen.y
+                    width: output.localSelection.width
+                    height: output.localSelection.height
+                    clip: true
+                    ShaderEffectSource {
+                        id: selectionTexture
+                        x: -parent.x
+                        y: -parent.y
+                        width: output.width
+                        height: output.height
+                        sourceItem: copy
+                        // The source is frozen. Refresh once on reveal, not
+                        // through the live-texture path on pointer frames.
+                        live: false
+                    }
+                }
+                ScreenshotOutline {
+                    x: root.selection.x - output.screen.x
+                    y: root.selection.y - output.screen.y
+                    width: root.selection.width
+                    height: root.selection.height
+                    strokeColor: root.outlineColor
+                }
+                Rectangle {
+                    id: readout
+                    readonly property real sizeScale: Style.osdSizeScale * Placement.sizeBoost(output.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
+                    readonly property real horizontalInset: 10 * sizeScale
+                    readonly property real outerInset: 8 * sizeScale
+                    readonly property var placement: Geometry.readoutPlacement(root.selection, output.screen, width, height, root.selectionMode === "Region", root.regionReadoutSide, 8 * sizeScale, outerInset)
+                    visible: root.readoutScreenName === output.screen.name
+                    x: placement.x
+                    y: placement.y
+                    width: Math.min(reading.implicitWidth + 2 * horizontalInset, Math.max(1, output.width - 2 * outerInset))
+                    height: 28 * sizeScale
+                    radius: height / 2
+                    color: PopupStyle.osdSurface
+                    border.width: Style.osdBorderWidth
+                    border.color: PopupStyle.osdEdge
+                    Text {
+                        id: reading
+                        x: readout.horizontalInset
+                        width: Math.max(1, readout.width - 2 * readout.horizontalInset)
+                        height: readout.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: root.saving ? "Saving…" : root.dimensions()
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: PopupStyle.foreground
+                        font.pixelSize: Math.max(1, Math.round(Style.secondarySize * readout.sizeScale))
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !root.saving
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.CrossCursor
+                    onPositionChanged: mouse => root.updatePointer(mouse.x + output.screen.x, mouse.y + output.screen.y)
+                    onPressed: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            root.close();
+                            return;
+                        }
+                        root.pressX = mouse.x + output.screen.x;
+                        root.pressY = mouse.y + output.screen.y;
+                        root.pressed = true;
+                        root.dragging = false;
+                        root.updatePointer(root.pressX, root.pressY);
+                    }
+                    onReleased: mouse => {
+                        if (mouse.button !== Qt.LeftButton)
+                            return;
+                        root.updatePointer(mouse.x + output.screen.x, mouse.y + output.screen.y);
+                        root.pressed = false;
+                        root.commit();
+                    }
+                }
+            }
+        }
+        // qmllint enable uncreatable-type
+    }
+}

@@ -91,7 +91,9 @@ Scope {
         mixerError = "";
         mixerAttempted = true;
         mixerStarted = false;
-        mixerProcess.command = ["timeout", "--kill-after=1s", "10s", "omarchy-launch-audio"].concat(microphone ? ["-v", "recording"] : []);
+        // Bound compositor admission, not the detached terminal's lifetime.
+        // Only fixed commands enter this shell expression; admission is not app readiness.
+        mixerProcess.command = ["timeout", "--kill-after=1s", "10s", "hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.wiremix -- wiremix" + (microphone ? " -v recording" : "") + "')"];
         mixerProcess.running = true;
     }
 
@@ -115,15 +117,15 @@ Scope {
         function onRunningChanged() {
             if (!root.mixerProcess.running && root.mixerAttempted && !root.mixerStarted) {
                 root.mixerAttempted = false;
-                root.mixerError = "Could not open audio mixer.";
-                console.error("harmony-panel: mixer helper failed to start; microphone:", root.microphone);
+                root.mixerError = "Could not request audio mixer.";
+                console.error("harmony-panel: mixer admission request failed to start; microphone:", root.microphone);
             }
         }
         function onExited(exitCode, exitStatus) {
             root.mixerAttempted = false;
             if (exitCode !== 0 || exitStatus !== 0) {
-                root.mixerError = "Could not open audio mixer.";
-                console.error("harmony-panel launch failed:", JSON.stringify(root.mixerProcess.command), "exitCode:", exitCode, "exitStatus:", exitStatus);
+                root.mixerError = "Could not request audio mixer.";
+                console.error("harmony-panel: mixer admission request failed:", JSON.stringify(root.mixerProcess.command), "exitCode:", exitCode, "exitStatus:", exitStatus);
             }
         }
     }
@@ -134,7 +136,7 @@ Scope {
             onRead: data => console.warn("harmony-panel launcher stderr; microphone:", root.microphone, data)
         }
         stdout: SplitParser {
-            // Drain detached launch/focus helper output.
+            // Drain compositor admission output, which does not confirm app readiness.
             onRead: data => {}
         }
     }

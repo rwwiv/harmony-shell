@@ -1,0 +1,19 @@
+[Unit]
+Description=Harmony notification service
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+ConditionPathExists=%h/.config/harmony/notification-service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/quickshell --no-duplicate --path %h/.local/share/harmony/notifications.qml
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=10
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=graphical-session.target

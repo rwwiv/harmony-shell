@@ -14,6 +14,13 @@ Item {
     readonly property bool ripple: profile === "ripple"
     // Separate fixed microphone/speaker unions include mute and maximum waves.
     readonly property rect headerOpticalBounds: !heavy && !ripple ? Qt.rect(0, 0, 0, 0) : microphone ? (heavy ? Qt.rect(-0.5, 0, 16.5, 16.5) : Qt.rect(1.375, 1.5, 13.25, 14.125)) : (heavy ? Qt.rect(2.5, 3, 18.5, 16.5) : Qt.rect(3.5, 3.75, 17.125, 14.5))
+    // Where the mute square centers, relative to the largest-state optical
+    // center, tuned by eye on a 2x screen (0.5px steps land on device pixels).
+    // The speaker's waves widen its optical box to the right, so its muted ink
+    // box centers 1.125px (heavy 1.25px) left; the solid body outweighs the
+    // thin slash, so the square sits further left still. The microphone's ink
+    // is centered, but its stand reads slightly right.
+    readonly property real mutedInkOffsetX: !(heavy || ripple) ? 0 : microphone ? 0.5 : heavy ? -2.25 : -2
     readonly property string resolvedFontFamily: heavy || ripple ? "QML vector" : glyph.resolvedFontFamily
     implicitWidth: ripple && !microphone ? speakerArtwork.implicitWidth : 16
     implicitHeight: ripple && !microphone ? speakerArtwork.implicitHeight : 16

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Shapes
 import "components" as Shared
@@ -12,7 +14,7 @@ Rectangle {
             "muted": false,
             "text": ""
         })
-    property color foreground: Style.foreground
+    property color foreground: Shared.PopupStyle.foreground
     property real sizeScale: Style.osdSizeScale
     property bool animationsEnabled: true
     property bool presented: true
@@ -21,6 +23,12 @@ Rectangle {
     readonly property bool audio: snapshot.kind === "output" || snapshot.kind === "input"
     readonly property bool media: ["media", "media-pause", "media-stop", "media-next", "media-previous"].includes(snapshot.kind)
     readonly property bool hasLevel: Number.isFinite(snapshot.level) && snapshot.level >= 0
+    readonly property int keyboardSteps: snapshot.kind === "keyboard" && Number.isInteger(snapshot.maximum)
+        && snapshot.maximum > 0 && Number.isInteger(snapshot.current)
+        && snapshot.current >= 0 && snapshot.current <= snapshot.maximum ? snapshot.maximum : 0
+    // Dense ranges retain the continuous level rather than painting subpixel ticks.
+    readonly property bool segmented: keyboardSteps > 0
+        && keyboardSteps * 6 * contentScale <= track.width
     property real muteAmount: 0
     property bool initialized: false
     property string previousKind: ""
@@ -106,6 +114,13 @@ Rectangle {
     border.width: Style.osdBorderWidth
     border.color: Shared.PopupStyle.osdEdge
 
+    Shared.FloatShadow {
+        // Below the frame's own fill.
+        z: -1
+        anchors.fill: parent
+        radius: root.radius
+    }
+
     Item {
         objectName: "osdControls"
         anchors.fill: parent
@@ -141,7 +156,7 @@ Rectangle {
                 fillColor: root.media ? root.foreground : "transparent"
 
                 PathSvg {
-                    path: root.snapshot.kind === "brightness" ? "M11 6 A5 5 0 1 1 10.99 6 M11 1 V3 M11 19 V21 M1 11 H3 M19 11 H21 M4 4 L5.5 5.5 M16.5 16.5 L18 18 M4 18 L5.5 16.5 M16.5 5.5 L18 4" : root.snapshot.kind === "keyboard" ? "M2 7 H20 V19 H2 Z M5 10 H7 M10 10 H12 M15 10 H17 M5 13 H7 M10 13 H12 M15 13 H17 M6 16 H16 M8 2 L11 4 L14 2" : root.snapshot.kind === "media" ? "M7 4 L18 11 L7 18 Z" : root.snapshot.kind === "media-pause" ? "M6 4 H9.5 V18 H6 Z M12.5 4 H16 V18 H12.5 Z" : root.snapshot.kind === "media-stop" ? "M5 5 H17 V17 H5 Z" : root.snapshot.kind === "media-next" ? "M4 4 L13 11 L4 18 Z M17 4 V18" : root.snapshot.kind === "media-previous" ? "M18 4 L9 11 L18 18 Z M5 4 V18" : root.snapshot.kind === "touchpad" ? "M3 3 H19 V19 H3 Z M3 14 H19 M11 14 V19" : root.snapshot.kind === "touchscreen" ? "M4 2 H18 V20 H4 Z M9 17 H13" : "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
+                    path: root.snapshot.kind === "brightness" ? "M11 6 A5 5 0 1 1 10.99 6 M11 1 V3 M11 19 V21 M1 11 H3 M19 11 H21 M4 4 L5.5 5.5 M16.5 16.5 L18 18 M4 18 L5.5 16.5 M16.5 5.5 L18 4" : root.snapshot.kind === "keyboard" ? "M5 16.25 L6.5 12.25 H15.5 L17 16.25 Z M11 8.45 V5.05 M13.54 8.18 L15.35 5.3 M8.46 8.18 L6.65 5.3 M16.39 9.62 L19.45 8.13 M5.61 9.62 L2.55 8.13" : root.snapshot.kind === "media" ? "M7 4 L18 11 L7 18 Z" : root.snapshot.kind === "media-pause" ? "M6 4 H9.5 V18 H6 Z M12.5 4 H16 V18 H12.5 Z" : root.snapshot.kind === "media-stop" ? "M5 5 H17 V17 H5 Z" : root.snapshot.kind === "media-next" ? "M4 4 L13 11 L4 18 Z M17 4 V18" : root.snapshot.kind === "media-previous" ? "M18 4 L9 11 L18 18 Z M5 4 V18" : root.snapshot.kind === "touchpad" ? "M3 3 H19 V19 H3 Z M3 14 H19 M11 14 V19" : root.snapshot.kind === "touchscreen" ? "M4 2 H18 V20 H4 Z M9 17 H13" : "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
                 }
             }
         }
@@ -158,14 +173,33 @@ Rectangle {
             radius: height / 2
             visible: root.hasLevel && !root.media
             opacity: 1 - root.muteAmount
-            color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.2)
+            color: root.segmented ? "transparent" : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.2)
 
             Rectangle {
                 objectName: "osdFill"
+                visible: !root.segmented
                 width: parent.width * Math.max(0, Math.min(1, root.snapshot.level)) * (1 - root.muteAmount)
                 height: parent.height
                 radius: height / 2
                 color: root.foreground
+            }
+
+            Row {
+                anchors.fill: parent
+                spacing: 3 * root.contentScale
+                visible: root.segmented
+                Repeater {
+                    model: root.segmented ? root.keyboardSteps : 0
+                    Rectangle {
+                        required property int index
+                        objectName: "osdKeyboardStep" + index
+                        width: (track.width - (root.keyboardSteps - 1) * 3 * root.contentScale) / root.keyboardSteps
+                        height: track.height
+                        radius: height / 2
+                        color: index < root.snapshot.current ? root.foreground
+                            : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.2)
+                    }
+                }
             }
         }
 

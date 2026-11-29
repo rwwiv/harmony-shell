@@ -71,7 +71,7 @@ Controls.Control {
                     symbol: root.harmonySymbol
                     implicitWidth: 40
                     implicitHeight: 40
-                    color: Style.foreground
+                    color: PopupStyle.foreground
                 }
             }
             Row {
@@ -171,7 +171,7 @@ Controls.Control {
                 text: root.dndError ? "Do not disturb: " + root.dndError : ""
                 textFormat: Text.PlainText
                 font.pixelSize: Style.secondarySize
-                color: Style.foreground
+                color: PopupStyle.foreground
                 wrapMode: Text.Wrap
             }
         }
@@ -182,7 +182,7 @@ Controls.Control {
             text: root.idleError ? "Keep awake: " + root.idleError : ""
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
-            color: Style.foreground
+            color: PopupStyle.foreground
             wrapMode: Text.Wrap
         }
         Rectangle {

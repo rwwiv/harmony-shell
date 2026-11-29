@@ -8,8 +8,8 @@ Controls.Control {
     padding: Style.popupSectionInset
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     background: Rectangle {
-        radius: Style.popupInnerRadius * root.cornerScale
+        radius: 0
         // Grouping is independent of whether list rows are transparent.
-        color: Qt.tint(PopupStyle.popupSurface, Qt.rgba(1, 1, 1, Style.popupSectionTint))
+        color: PopupStyle.tinted(PopupStyle.popupSurface, Style.popupSectionTint)
     }
 }

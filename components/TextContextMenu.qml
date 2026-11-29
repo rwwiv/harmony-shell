@@ -11,6 +11,12 @@ Controls.Popup {
     readonly property Item surface: visible ? background : null
     property point requestedPosition: Qt.point(0, 0)
 
+    PopupHostReservation {
+        popup: root
+        host: root.host
+        bounds: Qt.rect(root.x, root.y, root.width, root.height)
+    }
+
     function openFor(label, position, popupHost) {
         target = label;
         host = popupHost;
@@ -29,7 +35,7 @@ Controls.Popup {
     modal: false
     dim: false
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-    background: PopupSurface {}
+    background: PopupSurface { color: PopupStyle.smallPopupSurface }
     onAboutToShow: {
         entrance.stop();
         opacity = animationsEnabled ? 0 : 1;
@@ -55,6 +61,7 @@ Controls.Popup {
         PopupActionRow {
             animationsEnabled: root.animationsEnabled
             objectName: "copyTextAction"
+            cornerRadius: 0
             width: parent.width
             text: "Copy"
             enabled: root.target !== null && root.target.selectedText.length > 0
@@ -66,6 +73,7 @@ Controls.Popup {
         PopupActionRow {
             animationsEnabled: root.animationsEnabled
             objectName: "selectAllTextAction"
+            cornerRadius: 0
             width: parent.width
             text: "Select all"
             enabled: root.target !== null && root.target.text.length > 0

@@ -9,8 +9,19 @@ FloatingDropdown {
     property Item list
     readonly property real reveal: animationsEnabled ? revealAmount : 1
     property real revealAmount: 1
-    inputSurface: frame
+    inputSurface: interactionRegion
     verticalPadding: Style.compactSpacing
+    // A press on the selector belongs to its toggle, not outside dismissal.
+    Item {
+        id: interactionRegion
+        parent: root.host
+        readonly property real listLeft: root.triggerPosition.x + root.requestedX
+        readonly property real listTop: root.triggerPosition.y + root.requestedY + (root.flipped ? root.height * (1 - root.reveal) : 0)
+        x: Math.min(root.triggerPosition.x, listLeft)
+        y: Math.min(root.triggerPosition.y, listTop)
+        width: Math.max(root.triggerPosition.x + root.trigger.width, listLeft + root.width) - x
+        height: Math.max(root.triggerPosition.y + root.trigger.height, listTop + root.height * root.reveal) - y
+    }
     onAboutToShow: {
         expansion.stop();
         revealAmount = animationsEnabled ? 0 : 1;
@@ -34,6 +45,7 @@ FloatingDropdown {
     background: Item {
         PopupSurface {
             id: frame
+            color: PopupStyle.smallPopupSurface
             width: parent.width
             height: parent.height * root.reveal
             y: root.flipped ? parent.height - height : 0

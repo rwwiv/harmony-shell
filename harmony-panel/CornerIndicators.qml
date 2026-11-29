@@ -9,11 +9,8 @@ Item {
     property var dndEnabled: null
     property var inhibited: null
     property bool anyPopupOpen: false
-    signal captureRequested
-    // The host retains its original module reservation independently of paint.
-    property real reservationInset: 12
-    property real hitLeft: 0
-    property real rightHitWidth: 0
+    // Extend the local 28px target leftward, away from the clock text.
+    readonly property real hitPadding: 14
     property real barHeight: 38
     readonly property bool recordingVisible: controller !== null && controller.indicatorVisible === true
     readonly property int count: Number(recordingVisible) + Number(dndEnabled === true) + Number(inhibited === true)
@@ -27,25 +24,26 @@ Item {
         },
         {
             name: "panelDndIndicator",
-            color: "#B28FE8",
+            // Zenbones light magenta and green hold contrast on the light bar.
+            color: Shared.PopupStyle.light ? "#88507D" : "#B28FE8",
             active: dndEnabled === true,
             label: "Do not disturb enabled"
         },
         {
             name: "panelAwakeIndicator",
-            color: "#95BE6A",
+            color: Shared.PopupStyle.light ? "#4F6C31" : "#95BE6A",
             active: inhibited === true,
             label: "Keep awake enabled"
         }
     ].filter(indicator => indicator.active)
-    // Keep the original right-anchored center; only the inner paint shrinks.
+    // State changes alter only the inner paint, never the host's center anchor.
     width: 14
     height: count ? 14 : 0
     function dotPosition(total, index) {
         if (total === 1)
-            return Qt.point(4.5, 4.5);
+            return Qt.point(8, 4.5);
         if (total === 2)
-            return Qt.point(4.5, 1 + index * 7);
+            return Qt.point(8, 1 + index * 7);
         if (total === 3)
             return index === 0 ? Qt.point(4.5, 1) : Qt.point(1 + (index - 1) * 7, 8);
         return Qt.point(1 + (index % 2) * 7, 1 + Math.floor(index / 2) * 7);
@@ -57,12 +55,11 @@ Item {
         controller: root.controller
         // Unknown paint and words never grant permission to stop.
         errorText: ""
-        hint: root.controller && root.controller.active === null ? "Opens Capture" : root.controller && root.controller.errorText ? root.controller.errorText : "Screen recording active. Stop recording"
-        onCaptureRequested: root.captureRequested()
+        hint: root.controller && root.controller.active === null ? "Recording status unavailable" : root.controller && root.controller.errorText ? root.controller.errorText : "Screen recording active. Stop recording"
         visible: root.recordingVisible
-        x: root.hitLeft
+        x: -root.hitPadding
         y: (root.height - root.barHeight) / 2
-        width: Math.max(0, root.width + root.rightHitWidth - x)
+        width: root.width + root.hitPadding
         height: root.barHeight
         contentComponent: Item {
             readonly property rect layoutBounds: Qt.rect(0, 0, 0, 0)

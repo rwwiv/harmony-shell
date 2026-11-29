@@ -17,6 +17,8 @@ Item {
     readonly property rect opticalBounds: design === "harmony" ? layoutBounds : Qt.rect(1, 0, 16, 18)
     implicitWidth: layoutBounds.width
     implicitHeight: 18
+    // Right edge of the painted symbol, in this item's coordinates.
+    readonly property real inkRight: design === "harmony" ? symbolIcon.x + symbolIcon.inkBounds.x + symbolIcon.inkBounds.width : opticalBounds.x + opticalBounds.width
     Accessible.ignored: true
 
     Item {
@@ -89,6 +91,7 @@ Item {
         }
     }
     HarmonySymbolIcon {
+        id: symbolIcon
         anchors.centerIn: parent
         width: parent.width
         height: Style.barHarmonyInkHeight

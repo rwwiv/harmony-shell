@@ -91,11 +91,8 @@ quiet icon, with power ink on the content edge, its own Tab stop and literal
 tooltip/name. It closes Controls immediately and opens Session on that screen.
 The power path is shared through CustomIcon: default 1.5 at the entry, 1.25 for
 Shut down. Other kinds retain their default weights and native boxes; the unused
-second SessionIcon drawing is removed. Set reminder leads as a catalogue-labelled
-Quiet text command, ink on the content edge and feedback outdented 12, without a
-tooltip or chevron. It has its own Tab stop after Record, announces a dialog,
-closes Controls on that frame and opens Reminder on the host screen. Session's
-position stays fixed. The bell arrives separately.
+second SessionIcon drawing is removed. Session's position stays fixed. The bell
+arrives separately.
 
 DND and Keep awake have no separate popups. Their Controls tiles carry the
 behavior descriptions in both tooltips and accessibility. Degraded feedback is
@@ -132,7 +129,7 @@ leading label and trailing chevron. Local commands/disclosures stay with their
 subject. Geometry belongs in `PanelStyle.js`; do not infer exact new spacing from
 the sheets. Battery and Controls retain their approved layouts. DND and Keep awake
 use compact title/corner alignment; the idle title is Keep awake. Session, Calendar,
-Reminder and Tray preserve their semantics without invented navigation.
+and Tray preserve their semantics without invented navigation.
 
 Decisions: `~/Developer/memory/decisions/20261006-use-related-harmony-popover-layout-families.md`
 and `20261006-show-unknown-for-failed-harmony-network-observations.md`.
@@ -184,8 +181,8 @@ grid handoff without changing ordinary tooltip defaults.
 Deferred member/tooltip layout uses owned zero-delay timers, so switching modules
 discards pending work with the strip rather than calling into a retired Loader context.
 
-TrayRouting admits a loaded visible module before excluding Session, Capture and
-Reminder. An already-open tray closes globally before opening guards; retained
+TrayRouting admits a loaded visible module before excluding Session and Capture.
+An already-open tray closes globally before opening guards; retained
 exit paint is not open. Otherwise focused-screen selection (first fallback), bar
 visibility, registration and both capture handoff/busy guards govern admission.
 The host resolves its trigger through the loaded row's `trayControl` alias.
@@ -219,10 +216,10 @@ BarIconSlot foreground shadow; mapped glyph and layout bounds remain unchanged.
 Status changes jump, including while open; no glyph placement, slot bounds, hit
 area or pitch changes.
 
-- Level glyphs draw unreached parts as outlines in their own ink (0.75 inside a
-  band narrower than four strokes, the set's 1.5 otherwise), never a dim fill
-  (REVIEW.md rule 3b); one meaning, one glyph (rule 3a). Ripple and heavy Wi-Fi
-  use 0.75 strokes; the battery keeps its 1.5 case. Volume is excluded:
+- Wi-Fi draws unreached sectors as solid fills at 25% of its ink's opacity,
+  using the same paths as reached sectors (DESIGN_LANGUAGE.md rule 3b);
+  one meaning, one glyph (rule 3a). Ripple and Heavy share this treatment;
+  the battery keeps its 1.5 case. Volume is excluded:
   its waves appear or disappear. Ripple unknown forms reuse CustomIcon's
   `unknown` at 18 by 18, with the battery's mark scaled 0.72 about its body
   centre (11, 9). Font profiles and PopupSwitch's unknown value text stay unchanged.
@@ -446,7 +443,7 @@ Switching modules in an already-mapped host replays its incoming entrance withou
 remapping or waiting for another keyboard handshake. Network/Bluetooth task keys
 drive shared `ContentEntrance` paint through `PanelPopupFrame`, suppressed during
 the native entrance. Inline authentication/confirmation, Session confirmation,
-Reminder confirmation/custom input, and Calendar month/agenda navigation reuse
+and Calendar month/agenda navigation reuse
 the separate 120ms content token (OutCubic). Replacements take effect immediately and restart incoming
 paint in place. Views with Back may set contentTransitionDirection to deeper or
 back before updating their task key: opacity and 4px horizontal travel run over
@@ -457,12 +454,17 @@ paint; no outgoing content or secrets are retained. Ordinary observation updates
 do not replay task motion. Disclosures retain their separate 180ms InOutCubic reversible
 height/opacity behavior.
 
-Tray submenu navigation replaces entries immediately, then fades incoming rows
-over 100ms with 4px horizontal travel (right on entry, left on Back). Empty remote
-submenus wait for rows before starting. Only clipped list content translates;
-the viewport, header, scrollbar and input mask stay stationary. No outgoing
-delegates or remote entries are retained for motion. New navigation replaces an
-in-flight transition; source changes, dismissal and animation opt-out settle it.
+Tray submenus toggle inline beneath their parent over 180ms InOutCubic, animating
+row height/opacity and chevron rotation without whole-list motion. The ListModel
+changes incrementally by entry identity, anchoring a surviving visible row;
+only explicit keyboard navigation reveals the selected entry. Removed rows retain
+cached presentation values, not live remote handles, through their collapse.
+The menu fits its top-level labels and disclosure gutters; expanded descendants
+wrap without widening it. The minimum outer width is 220px. It uses 8px outer padding,
+6px row insets and 30px minimum rows. Only entries with a check control or icon
+reserve a leading gutter. Each level retains one expanded branch and
+its opener; collapse releases descendants before their parent handle. Source
+updates retain keyboard selection by entry identity when it is still present.
 
 Focus, disabled state, status readings, errors, and text changes remain immediate.
 Popup keyboard focus uses the neutral 2px PopupFocusRing with a 2px gap, inset
@@ -492,18 +494,17 @@ apply immediately, including during a transition. No motion settings schema is a
 
 Presence and holds are separate tokens: `pendingDelay` 200ms, `tooltipDelay`
 750ms and `scrollIndicatorHold` 450ms. The motion opt-out never shortens them.
-`tests/test_motion_literals.py` checks top-level panel QML duration literals,
-with exact file/text exceptions for the legacy tray fixture and the protected
-OSD's 1200ms hold. It checks neither
-easing curves nor non-motion timers.
+The old duration-literal check was removed with the test suite. The protected
+OSD's 1200ms hold remains separate from motion; syntax checks do not validate
+motion timing or easing curves.
 
-Session and Reminder have no QML surface fade. Their host namespaces select the
-compositor's fade, or `harmony-session-static` and `harmony-reminder-static` for
+Session has no QML surface fade. Its host namespace selects the
+compositor's fade, or `harmony-session-static` for
 the process-local opt-out. Only the host is recreated, preserving the frame,
 menu state and input masks. Layer-shell namespaces cannot change after connection.
 [native-v0.3.1: /usr/lib/qt6/qml/Quickshell/Wayland/_WlrLayerShell/quickshell-wayland-layershell.qmltypes:58-63; src/wayland/wlr_layershell/wlr_layershell.hpp:104-108, read, not run; V2, compositor dim fade not checked live]
 Capture alone retains its 100ms QML entrance after the first mapped frame and no
-exit fade. All three keep stationary geometry, without popover travel or shader
+exit fade. Both keep stationary geometry, without popover travel or shader
 capture, and request immediate unmapping on dismissal or action handoff.
 Capture's 120ms handoff and mapped-surface check are action-safety timing, not
 animation. Its native ElapsedTimer measures the minimum grace; an early QML
@@ -525,12 +526,6 @@ immediate. Slider pointer colors animate,
 but slider values, thumb positions, readouts, text, and status artwork do not.
 Functional scroll momentum remains independent; popups use one shared indicator
 with a 450ms hold (`t.scrollHold`), hiding at once without a fade.
-Reminder's duration picker uses the shared choice row-height token, showing
-exactly its rows with no cap or peek. Its clipped ListView carries no edge fade
-and reveals keyboard rows with `ListView.Contain`, without an inset.
-When FloatingDropdown clamps it to its host,
-PopupScrollIndicator shows while scrolling.
-
 Capture has no mode dropdown. Its four roving peers use the OSD command tokens,
 with a fixed-width main strip reserving the widest phrase in the system font.
 Status and scaled PopupSwitch drafts grow upward; the main row stays anchored in
@@ -540,17 +535,6 @@ and a pending stop replaces the disc with static foreground dots after 200ms.
 The cache changes only on commit. Handoff refusal and controller rejection reopen
 with a fragment; helper stderr remains log-only. The existing monotonic 120ms
 guard and mapped-window refusal are unchanged.
-
-Reminder uses CompactPopupTitle with PopupOverflow for Clear all reminders,
-PopupSelector in draft mode, and a leading Priority Set reminder paired with
-trailing Quiet Show reminders. Only the create command uses delayed pending
-paint and reserved “Setting…” width. Custom focuses its labelled minutes field;
-validation sits below that field. Label gaps use attached spacing, peers use
-related spacing, and form groups use group spacing. Clear all replaces the form
-while retaining its input height; the filled verb clears the just-closed menu
-item's bounds. Quiet Cancel receives focus, PopupFocusGroup lets arrows switch
-the pair and Tab walk both, and Escape returns to More actions. The surface's
-input mask includes both the selector and the overflow.
 
 ## Feedback and fallbacks
 
@@ -604,14 +588,16 @@ Content stays fully painted; logical close unmaps immediately so the compositor
 can fade its retained image. Its global animation opt-out applies. The shell's
 local opt-out selects `harmony-osd-static` with `no_anim = true`; changing that
 flag recreates the passive host because namespace is immutable after connection.
-The bar uses Top normally and Bottom while its screen has fullscreen content
-(or fullscreen placement is not yet known), with a fixed 38px native surface,
-input region, and primary reservation. This keeps remapped bars under existing
-fullscreen windows on Hyprland 0.56.2. One independent Overlay hosts all feedback per screen.
-The active-window fallback ignores other ordinary workspaces during workspace
-switches; only the current workspace or an active special workspace can use it.
-Feedback is horizontally centered, with its center at 80% of the screen's logical
-height in every bar/fullscreen mode. `OsdPlacement.js` owns the `centerY = 0.8`
+The bar stays on Top with a fixed 38px native surface, input region and primary
+reservation. Hyprland owns fullscreen visibility and compositor fades; QS does
+not switch the bar's layer, opacity or mapping in response to fullscreen state.
+Hyprland's `layers:allow_new_top_layers_over_existing_fullscreen` controls whether
+newly mapped Top surfaces may appear above an existing fullscreen window.
+One independent Overlay hosts all feedback per screen. The OSD's fullscreen
+fallback ignores other ordinary workspaces during workspace switches; only the
+current workspace or an active special workspace can use it.
+Feedback is horizontally centered, with its center at 90% of the screen's logical
+height in every bar/fullscreen mode. `OsdPlacement.js` owns the `centerY = 0.9`
 token; placement clamps to an 8px edge inset, reduced when the screen is too small.
 Never reveal a bar
 for feedback. OSD hosts have no input, keyboard focus, grab or reservation and
@@ -663,8 +649,8 @@ shared indicator. Saved rows' floating menus open inline Forget confirmations;
 Cancel takes focus and Forget blocks its peers while pending. Confirmed joins
 return to the overview with Back's travel; Forget stays in the picker. Pointer
 and open-layer freezes preserve positions and departed prompt space, while focus
-follows path identity through reorders. NetworkIcon's default 0.75 outline input
-is unchanged outside the picker, which compensates for its 0.943 glyph scale.
+follows path identity through reorders. NetworkIcon uses the same dim-sector
+fill in the bar, headers and picker, whose glyph scale remains 0.943.
 The overview offers compact Direct Disconnect beside the SSID,
 reserving its widest label even while hidden. It settles by request and lease,
 maps failure codes below the SSID, and guards confirmed regrouping against the
@@ -809,6 +795,9 @@ heading's static waiting mark by 200ms. Refreshes sync by day and event identity
 preserving scroll and current row, and wait under the pointer's 16px freeze margin
 unless they answer navigation. Handoff closing and account commands remain
 pending C4.16b. Session retains its existing composition.
+Same-range event refreshes invalidate navigation caches without clearing the
+displayed snapshot. Source changes and reader failures still retire cached data;
+invalidation reasons survive the state handoff so pointer freeze has no blank frame.
 See the shared guide for reusable APIs and remaining legacy surfaces.
 
 ### Current feedback policy
@@ -1191,9 +1180,9 @@ hidden or modules are reordered. This clearance remains when all dots are hidden
 
 ### Offline production-row measurements
 
-`python3 -B -m unittest discover -s tests -p test_bar_spacing.py -v` extracts the
-production Row, loader positioning and corner indicator into an offscreen host,
-with synthetic services. No native panel backend or live service is used.
+Historical measurements below came from the production Row, loader positioning
+and corner indicator in an offscreen host with synthetic services. That fixture
+was removed with the old suite; these are not current verification results.
 Custom profile, Ethernet, unmuted audio at full volume, confirmed hold and `100%`.
 Qt 6.11.2, OpenGL RHI, DPR 1, Dank Mono, pixels with any RGB channel >32 on black:
 

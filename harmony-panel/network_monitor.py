@@ -18,6 +18,8 @@ converted to decimal Mb/s. Sysfs speed is Mb/s.
 Signal percentage uses the conventional clamped 2*(dBm+100) approximation.
 
 No imports open sockets, read interfaces, spawn commands, or connect to D-Bus.
+With --kernel-only, no iwd connection is constructed: QML overlays native
+NetworkManager association and signal data onto the kernel observations.
 Only main() starts collection. stdout is the contract; stderr contains generic
 structured failure codes, never exception text, SSIDs, addresses or bus payloads.
 """
@@ -505,12 +507,12 @@ class Iwd:
 
 
 class Monitor:
-    def __init__(self, gio, glib, glib_unix, output=None):
+    def __init__(self, gio, glib, glib_unix, output=None, *, kernel_only=False):
         self.glib = glib
         self.glib_unix = glib_unix
         self.output = output if output is not None else sys.stdout
         self.loop = glib.MainLoop()
-        self.iwd = Iwd(gio, glib, self.schedule)
+        self.iwd = None if kernel_only else Iwd(gio, glib, self.schedule)
         self.rates = Rates()
         self.last = None
         self.netlink = None
@@ -603,7 +605,7 @@ class Monitor:
                 partial = True
                 routes_known = False
         try:
-            wifi = self.iwd.snapshot()
+            wifi = self.iwd.snapshot() if self.iwd is not None else {}
         except Exception as error:
             log_failure("iwd_snapshot", error)
             wifi = {}
@@ -628,7 +630,7 @@ class Monitor:
             if not item["connected"]:
                 continue
             try:
-                if item["kind"] == "wifi":
+                if item["kind"] == "wifi" and self.iwd is not None:
                     (item["signal"], item["frequencyMHz"], item["txBitrateMbps"],
                      item["rxBitrateMbps"]) = self.iwd.radio(wifi.get(item["interface"]))
                 elif item["kind"] == "ethernet":
@@ -654,7 +656,7 @@ class Monitor:
             log_failure("interface_counters", error)
             partial = True
         index = next(row.get("ifindex") for row in links if row["ifname"] == name)
-        identity = (name, index, self.iwd.owner if status["kind"] == "wifi" else "",
+        identity = (name, index, self.iwd.owner if status["kind"] == "wifi" and self.iwd is not None else "",
                     wifi.get(name, {}).get("network"))
         down, up = self.rates.sample(identity, counters, time.monotonic())
         status.update(downBytesPerSecond=down, upBytesPerSecond=up)
@@ -675,9 +677,10 @@ class Monitor:
         return False
 
     def tick(self):
-        self.iwd.connect()
-        if self.iwd.bus is not None and not self.iwd.owner:
-            self.iwd.resolve_owner()
+        if self.iwd is not None:
+            self.iwd.connect()
+            if self.iwd.bus is not None and not self.iwd.owner:
+                self.iwd.resolve_owner()
         self.open_netlink()
         self.schedule()
         return not self.stopped
@@ -694,7 +697,8 @@ class Monitor:
                 self.glib.PRIORITY_DEFAULT, sig, self.stop)
                 for sig in (signal.SIGTERM, signal.SIGINT))
             self.open_netlink()
-            self.iwd.connect()
+            if self.iwd is not None:
+                self.iwd.connect()
             self.refresh()
             self.sources.append(self.glib.timeout_add_seconds(10, self.tick))
             if not self.stopped:
@@ -706,10 +710,16 @@ class Monitor:
                     self.glib.source_remove(source)
             if self.netlink is not None:
                 self.netlink.close()
-            self.iwd.close()
+            if self.iwd is not None:
+                self.iwd.close()
 
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kernel-only", action="store_true",
+                        help="Collect kernel observations without opening an iwd bus connection")
+    arguments = parser.parse_args()
     try:
         import gi
         gi.require_version("Gio", "2.0")
@@ -719,7 +729,7 @@ def main():
         log_failure("dependency", error)
         print(json.dumps(empty_status("Network monitor requires PyGObject/Gio")), flush=True)
         return 1
-    monitor = Monitor(Gio, GLib, GLibUnix)
+    monitor = Monitor(Gio, GLib, GLibUnix, kernel_only=arguments.kernel_only)
     try:
         monitor.run()
     except Exception as error:

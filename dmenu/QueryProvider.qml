@@ -11,6 +11,13 @@ Scope {
     property int minimumLength: 2
     property int maximumResults: 20
     property var acceptedStatuses: ["ok", "unavailable", "timeout", "error"]
+    property var requestOptions: ({})
+    property var prepareRows: response => response.rows
+    property var decodeResponse: text => JSON.parse(text)
+    property bool collectOutput: false
+    property bool sendRequest: true
+    property int timeoutMs: 0
+    property int maximumOutputLength: 4 * 1024 * 1024
     property bool active: false
     property string query: ""
     property var rows: []
@@ -57,14 +64,14 @@ Scope {
         if (!active || generationId !== generation || requestQuery !== query.trim())
             return;
         try {
-            const response = JSON.parse(line);
+            const response = decodeResponse(line);
             if (!acceptedStatuses.includes(response.status) || !Array.isArray(response.rows) || response.rows.length > maximumResults)
                 throw new Error("Invalid response");
             if (!response.rows.every(row => root.rowIsValid(row)) || (response.status !== "ok" && response.rows.length > 0))
                 throw new Error("Invalid result rows");
             worker.responseReceived = true;
             resultQuery = requestQuery;
-            rows = response.status === "ok" ? response.rows : [];
+            rows = response.status === "ok" ? prepareRows(response) : [];
             status = response.status;
         } catch (error) {
             rows = [];
@@ -88,23 +95,62 @@ Scope {
         onTriggered: root.startPending()
     }
 
+    Timer {
+        interval: root.timeoutMs
+        running: worker.running && root.timeoutMs > 0
+        onTriggered: {
+            if (root.active && worker.requestGeneration === root.generation) {
+                worker.responseReceived = true;
+                root.status = "timeout";
+                console.error("harmony-launcher: provider timed out; operation:", root.operationName, "generation:", root.generation);
+            }
+            worker.signal(9);
+        }
+    }
+
+    StdioCollector {
+        id: collected
+        waitForEnd: false
+        onDataChanged: {
+            if (root.collectOutput && root.active && worker.requestGeneration === root.generation && text.length > root.maximumOutputLength) {
+                worker.responseReceived = true;
+                root.status = "error";
+                console.error("harmony-launcher: provider output exceeds limit; operation:", root.operationName);
+                worker.signal(9);
+            }
+        }
+    }
+
+    SplitParser {
+        id: lines
+        onRead: line => root.acceptResponse(worker.requestGeneration, worker.requestQuery, line)
+    }
+
     Process {
         id: worker
         command: root.command
-        stdinEnabled: true
+        stdinEnabled: root.sendRequest
         property int requestGeneration: -1
         property string requestQuery: ""
         property bool responseReceived: false
-        onStarted: write(JSON.stringify({
-            query: requestQuery
-        }) + "\n")
+        onStarted: {
+            if (root.sendRequest)
+                write(JSON.stringify(Object.assign({}, root.requestOptions, {
+                    query: requestQuery
+                })) + "\n");
+        }
         onRunningChanged: {
             if (!running)
                 Qt.callLater(root.finished);
         }
-        stdout: SplitParser {
-            onRead: line => root.acceptResponse(worker.requestGeneration, worker.requestQuery, line)
+        stdout: root.collectOutput ? collected : lines
+        // Installed metadata omits QProcess::ExitStatus's enum type.
+        // qmllint disable signal-handler-parameters
+        onExited: (exitCode, exitStatus) => {
+            if (root.collectOutput && !responseReceived && exitCode === 0 && exitStatus === 0)
+                root.acceptResponse(requestGeneration, requestQuery, collected.text);
         }
+        // qmllint enable signal-handler-parameters
         stderr: SplitParser {
             onRead: line => console.warn("harmony-launcher", root.operationName + ":", line)
         }

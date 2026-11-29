@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "components" as Shared
 
 Item {
     id: root
@@ -13,9 +14,19 @@ Item {
     property var calculationResults: []
     property string calculationQuery: ""
     property string calculationStatus: "idle"
+    property var clipboardResults: []
+    property var clipboardPreviews: ({})
+    property string clipboardQuery: ""
+    property string clipboardStatus: "idle"
+    property var emojiRows: []
+    property string emojiStatus: "idle"
+    property var emojiChoices: ({})
+    property string emojiPreferenceError: ""
     required property real availableWidth
     required property real availableHeight
     property bool shadowEnabled: true
+    // Desktop light preference, from the runtime root.
+    property bool lightScheme: false
     property bool animationsEnabled: true
     property bool scrollTrace: false
     readonly property int shadowPadding: shadowEnabled ? 24 : 0
@@ -24,6 +35,10 @@ Item {
     signal appChosen(string desktopId)
     signal fileChosen(string path)
     signal calculationChosen(string value)
+    signal clipboardChosen(string entryId)
+    signal emojiChosen(string value)
+    signal emojiVariantChosen(string base, string value)
+    signal globalModeRequested
     signal cancelled
 
     implicitWidth: Math.min(request.width + shadowPadding * 2, availableWidth - 32)
@@ -34,13 +49,21 @@ Item {
     RectangularShadow {
         objectName: "panelShadow"
         anchors.fill: picker
-        visible: root.shadowEnabled
+        visible: root.shadowEnabled && !root.lightScheme
         radius: picker.radius
         blur: 24
         spread: 0
         offset.x: 0
         offset.y: 0
         color: Qt.rgba(0, 0, 0, 0.10)
+    }
+
+    // Light: the shared ink lip instead.
+    Shared.FloatShadow {
+        objectName: "panelLightShadow"
+        anchors.fill: picker
+        visible: root.shadowEnabled && root.lightScheme
+        radius: picker.radius
     }
 
     Picker {
@@ -50,6 +73,7 @@ Item {
         width: root.width - root.shadowPadding * 2
         height: root.height - root.shadowPadding * 2
         request: root.request
+        lightScheme: root.lightScheme
         animationsEnabled: root.animationsEnabled
         scrollTrace: root.scrollTrace
         applications: root.applications
@@ -61,11 +85,23 @@ Item {
         calculationResults: root.calculationResults
         calculationQuery: root.calculationQuery
         calculationStatus: root.calculationStatus
+        clipboardResults: root.clipboardResults
+        clipboardPreviews: root.clipboardPreviews
+        clipboardQuery: root.clipboardQuery
+        clipboardStatus: root.clipboardStatus
+        emojiRows: root.emojiRows
+        emojiStatus: root.emojiStatus
+        emojiChoices: root.emojiChoices
+        emojiPreferenceError: root.emojiPreferenceError
         listHeightLimit: Math.max(0, Math.min(request.maxHeight, root.availableHeight - 32 - root.shadowPadding * 2 - fixedHeight))
         onChosen: text => root.chosen(text)
         onAppChosen: desktopId => root.appChosen(desktopId)
         onFileChosen: path => root.fileChosen(path)
         onCalculationChosen: value => root.calculationChosen(value)
+        onClipboardChosen: entryId => root.clipboardChosen(entryId)
+        onEmojiChosen: value => root.emojiChosen(value)
+        onEmojiVariantChosen: (base, value) => root.emojiVariantChosen(base, value)
+        onGlobalModeRequested: root.globalModeRequested()
         onCancelled: root.cancelled()
     }
 }

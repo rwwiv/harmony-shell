@@ -13,9 +13,14 @@ Scope {
     required property var memory
     // Keep reload memory and native objects, but never recover across processes.
     property bool sessionOnly: false
+    property bool retainActions: false
     readonly property var journal: journalLoader.item
     property bool ready: false
     property var entries: []
+    readonly property var electronApps: electronRegistry.apps
+    ElectronApps {
+        id: electronRegistry
+    }
     readonly property var listEntries: entries
     readonly property int unseen: listEntries.filter(entry => !entry.transient && entry.missed).length
     // The next stages supply drawn identities. No backend admission claims pixels.
@@ -37,6 +42,14 @@ Scope {
     signal entryEnded(var key, bool expired)
     onListOpenChanged: if (listOpen)
         dismissPopups()
+    onRetainActionsChanged: if (!retainActions && memoryRestored) {
+        // Rollback closes retained objects, never replays their old popups.
+        for (const entry of entries.slice()) {
+            if (entry.popupHidden)
+                for (const member of entry.members.slice())
+                    member.expire();
+        }
+    }
 
     function restoreMemory() {
         if (memoryRestored)
@@ -89,7 +102,17 @@ Scope {
         if (shuttingDown)
             return;
         let history = 0;
-        entries = entries.filter(entry => entry.members.length || entry.recoveryPending || history++ < 50);
+        const evicted = [];
+        entries = entries.filter(entry => {
+            if ((entry.members.length && !entry.popupHidden) || entry.recoveryPending || history++ < 50)
+                return true;
+            evicted.push(entry);
+            return false;
+        });
+        for (const entry of evicted)
+            for (const member of entry.members.slice())
+                // Admission may still be registering this native ID.
+                Qt.callLater(() => { if (member && member.tracked) member.expire(); });
         // Persistent data contains no service objects or stale action authority.
         memory.snapshotsJson = JSON.stringify(entries.filter(entry => !entry.members.length));
         const live = {};
@@ -101,6 +124,7 @@ Scope {
                     count: entry.count,
                     missed: entry.missed,
                     wasDrawn: entry.wasDrawn,
+                    popupHidden: entry.popupHidden === true,
                     remaining: entry.remaining
                 };
         }
@@ -153,6 +177,7 @@ Scope {
                     missed: previous ? previous.missed : false,
                     lastGeneration: notification.lastGeneration,
                     keepSnapshot: false,
+                    popupHidden: previous?.popupHidden === true,
                     counting: false
                 });
                 entries.push(entry);
@@ -161,12 +186,17 @@ Scope {
         }
         refreshTraits(entry);
         entry.remaining = previous ? previous.remaining : Rules.lifetime(entry.urgency, entry.expireTimeout);
+        if (!previous)
+            entry.popupHidden = false;
         entry.clock = holdClock.elapsedMs();
         entry.missed = entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled));
         publish();
-        // Arrivals while history is visible belong there, not in a deferred
+        // Arrivals while the list is visible belong there, never in a deferred
         // popup queue that resurfaces when the list closes.
-        if (listOpen)
+        if (listOpen && retainActions && !entry.transient) {
+            hidePopup(entry);
+            publish();
+        } else if (listOpen || (!retainActions && entry.popupHidden))
             // The server finishes registering the native object after its
             // notification signal returns, so close it on the next turn.
             Qt.callLater(() => root.dismissEntry(entry));
@@ -179,6 +209,11 @@ Scope {
         refreshTraits(entry);
         entry.remaining = Rules.lifetime(entry.urgency, entry.expireTimeout);
         entry.clock = holdClock.elapsedMs();
+        entry.popupHidden = false;
+        if (retainActions && listOpen && !entry.transient)
+            hidePopup(entry);
+        else if (retainActions && listOpen && entry.transient)
+            Qt.callLater(() => root.dismissEntry(entry));
         publish();
     }
     function closed(notification, reason) {
@@ -204,7 +239,7 @@ Scope {
                     entry.remaining = Rules.lifetime(entry.urgency, entry.expireTimeout);
                     entry.clock = holdClock.elapsedMs();
                 }
-            } else if (!entry.keepSnapshot || entry.removeOnClose) {
+            } else if (retainActions || !entry.keepSnapshot || entry.removeOnClose) {
                 entries = entries.filter(candidate => candidate !== entry);
             } else {
                 Object.assign(entry, entry.closedSnapshot);
@@ -225,7 +260,7 @@ Scope {
         restoreMemory();
         const now = holdClock.elapsedMs();
         for (const entry of entries.slice()) {
-            if (!entry.members.length && !entry.recoveryPending)
+            if (entry.popupHidden || (!entry.members.length && !entry.recoveryPending))
                 continue;
             const elapsed = Math.max(0, now - entry.clock);
             entry.clock = now;
@@ -251,8 +286,11 @@ Scope {
                         entry.recoveryPending = false;
                         publish();
                     }
-                    for (const member of entry.members.slice())
-                        member.expire();
+                    if (retainActions && !entry.transient && entry.members.length)
+                        hidePopup(entry, true);
+                    else
+                        for (const member of entry.members.slice())
+                            member.expire();
                 }
             }
             entry.counting = counting;
@@ -268,14 +306,35 @@ Scope {
         publish(now - checkpointClock >= 1000);
     }
     function drawnLive() {
-        return entries.filter(entry => (entry.members.length || entry.recoveryPending) && drawnIds.includes(entry.key));
+        return entries.filter(entry => !entry.popupHidden && (entry.members.length || entry.recoveryPending) && drawnIds.includes(entry.key));
+    }
+    function hidePopup(entry, expired = false) {
+        if (entry.popupHidden)
+            return;
+        entryEnded(entry.key, expired);
+        entry.popupHidden = true;
+        entry.counting = false;
+        entry.paused = false;
+        // Coalescing does not give transient peers permission to stay in history.
+        for (const member of entry.members.filter(member => member.transient)) {
+            Qt.callLater(() => {
+                if (member && member.tracked) {
+                    if (expired)
+                        member.expire();
+                    else
+                        member.dismiss();
+                }
+            });
+        }
     }
     function dismissPopups() {
         restoreMemory();
         restored = null;
         restoredRemaining = 0;
         for (const entry of entries.slice()) {
-            if (entry.members.length || entry.recoveryPending)
+            if (retainActions && entry.members.length && !entry.transient)
+                hidePopup(entry);
+            else if (entry.members.length || entry.recoveryPending)
                 dismissEntry(entry);
         }
         publish();
@@ -283,7 +342,7 @@ Scope {
     function dismissEntry(entry, fromList = false) {
         if (!entry || !entries.includes(entry))
             return false;
-        entry.removeOnClose = fromList;
+        entry.removeOnClose = fromList || retainActions;
         if (!entry.members.length) {
             if (entry.recoveryPending) {
                 entryEnded(entry.key, false);
@@ -319,6 +378,16 @@ Scope {
     function restore() {
         if (listOpen)
             return false;
+        const live = retainActions ? entries.find(entry => entry.popupHidden && entry.members.length) : null;
+        if (live) {
+            live.popupHidden = false;
+            live.remaining = Rules.lifetime(live.urgency, live.expireTimeout);
+            live.clock = holdClock.elapsedMs();
+            live.counting = false;
+            live.paused = false;
+            publish();
+            return true;
+        }
         const entry = entries.find(candidate => !candidate.members.length && !candidate.recoveryPending);
         if (!entry)
             return false;
@@ -356,7 +425,7 @@ Scope {
     Component.onDestruction: shuttingDown = true
     NotificationServer {
         keepOnReload: true
-        persistenceSupported: false
+        persistenceSupported: root.retainActions
         bodySupported: true
         bodyMarkupSupported: true
         bodyHyperlinksSupported: false

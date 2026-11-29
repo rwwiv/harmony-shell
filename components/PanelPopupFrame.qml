@@ -10,6 +10,7 @@ import "PanelStyle.js" as Style
 PopupSurface {
     id: root
     property int contentPadding: variant === "osd" ? 0 : Style.outerInset
+    property real verticalContentPadding: contentPadding
     property Component contentComponent
     // Native hosts supply a boolean. Independent menus retain their own setting.
     property var animationsEnabled: null
@@ -53,7 +54,7 @@ PopupSurface {
     radius: variant === "osd" ? 0 : menu && "popupRadius" in menu ? menu.popupRadius : Style.popupOuterRadius * PopupStyle.cornerScale
     signal contentLoaded
     implicitWidth: variant === "osd" && loadedContent ? loadedContent.implicitWidth : Style.popupWidth
-    implicitHeight: (loadedContent ? loadedContent.implicitHeight : 0) + contentPadding * 2
+    implicitHeight: (loadedContent ? loadedContent.implicitHeight : 0) + verticalContentPadding * 2
 
     // Follow actual focus transfers, as Network does, without acquiring focus.
     readonly property Item focusedItem: Window.window ? Window.window.activeFocusItem : null
@@ -226,6 +227,8 @@ PopupSurface {
         objectName: "popupViewport"
         anchors.fill: parent
         anchors.margins: root.contentPadding
+        anchors.topMargin: root.verticalContentPadding
+        anchors.bottomMargin: root.verticalContentPadding
         // Clip vertical scrolling, but allow feedback and scrollbar paint into
         // both margins, retaining a two-pixel surface-edge clearance.
         anchors.leftMargin: Math.min(root.contentPadding, Style.popupFeedbackClearance)
@@ -243,26 +246,10 @@ PopupSurface {
             objectName: "viewportFade"
             view: viewport
         }
-        // Unlike ListView, a plain Flickable has no angle-wheel handling.
-        // Pixel gestures remain owned by the shared touchpad controller.
-        WheelHandler {
-            target: null
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                if (event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase || event.angleDelta.y === 0) {
-                    event.accepted = false;
-                    return;
-                }
-                touchpad.stop();
-                touchpad.move(event.angleDelta.y / 120 * 48);
-                event.accepted = true;
-            }
-        }
         TouchpadScrollController {
             id: touchpad
             objectName: "popupTouchpadScrollController"
             flickable: viewport
-            speed: 3.5
             enabled: root.visible && viewport.contentHeight > viewport.height
         }
         onContentYChanged: {

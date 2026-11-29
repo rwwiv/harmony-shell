@@ -44,21 +44,11 @@ are presentation-only: consumers supply models, selected/highlighted state,
 keyboard policy and activation. `PopupSelector` supplies the shared closed field
 and keyboard policy, with draft or request/readback commits. See [API](STYLE.md#choice-dropdown-presentation).
 
-Focused motion tests cover coordinated disclosure easing, interrupted reversal,
-dynamic height, collapse focus/input handling, immediate task replacement, and
-synchronous opt-out. Run them independently without unrelated surface tests:
+There is no automated suite; its rewrite is deferred. Follow the static and
+user-run verification guidance in the [root README](../README.md). Check motion
+interruption, collapse focus/input handling, task replacement, reduced motion,
+stable slot bounds, and popup interaction when reviewing affected consumers.
 
-```sh
-for test in ExpandingSection ContentEntrance MotionContracts; do
-  env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input "tests/tst_${test}.qml" || break
-done
-```
-
-Run the independent consumer, slot, and popup-pattern tests:
-
-```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl /usr/lib/qt6/bin/qmltestrunner -input tests
-```
 # Text selection context menu
 
 `SelectableLabel` handles Qt's platform context-menu request with an item-only

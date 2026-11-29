@@ -1,0 +1,12 @@
+.pragma library
+
+// Resource directories stay beside QML. Only the installed share tree redirects
+// executables; a checkout or copied offline fixture keeps its sibling helpers.
+function helpers(resourceDirectory, home, dataHome, helperRoot, shareRoot) {
+    const share = shareRoot || (dataHome || home + "/.local/share").replace(/\/+$/, "") + "/harmony";
+    const resources = resourceDirectory.replace(/\/$/, "");
+    if (helperRoot)
+        return helperRoot.replace(/\/$/, "") + "/harmony-panel";
+    return resources === share.replace(/\/$/, "") + "/harmony-panel"
+        ? home + "/.local/lib/harmony/harmony-panel" : resources;
+}

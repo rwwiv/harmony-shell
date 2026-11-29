@@ -28,6 +28,19 @@ function glyph(available, percentage, charging, holding) {
     return icons[Math.min(3, Math.floor(level / 25))];
 }
 
+// Full-charge capacity as a fraction of design capacity, from the first laptop
+// battery reporting it. UPower reports healthPercentage on a 0..100 scale.
+function health(devices) {
+    for (const device of devices || []) {
+        if (!device || !device.ready || !device.isLaptopBattery || !device.healthSupported)
+            continue;
+        const value = device.healthPercentage;
+        if (Number.isFinite(value) && value > 0)
+            return Math.min(1, value / 100);
+    }
+    return null;
+}
+
 function view(snapshot) {
     const source = snapshot || {};
     const ready = source.ready === true;
@@ -73,6 +86,7 @@ function view(snapshot) {
         charging: charging,
         plugged: present && source.onBattery === false,
         holding: !!holding,
+        health: present ? fraction(source.health) : null,
         critical: critical,
         warning: warning,
         color: critical ? "#DE6E7C" : warning ? "#D68C67" : "#e0e0e0",
