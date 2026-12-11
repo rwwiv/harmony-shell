@@ -25,7 +25,7 @@ window-focus/reuse logic. Only compositor admission is acknowledged, not app
 readiness. Harmony-specific terminal window rules live in `harmony.lua`.
 
 Online Accounts and help links likewise use direct application/URL launches.
-Session actions use `hyprlock`, `uwsm stop`, and standard systemd power commands,
+Session actions use `harmony-lock`, `uwsm stop`, and standard systemd power commands,
 without pre-closing windows, clearing unrelated state, or managing brightness.
 The lock path checks that the locker exists before submitting it.
 

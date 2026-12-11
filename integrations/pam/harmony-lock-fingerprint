@@ -1,0 +1,2 @@
+# Separate, serialized method. Exhaustion returns control to Harmony's password UI.
+auth required pam_fprintd.so max-tries=3 timeout=-1

@@ -17,11 +17,22 @@ class StageError(Exception):
     """The source or destination cannot safely be staged."""
 
 
-RUNTIME_ROOTS = ("components", "dmenu", "harmony-panel", "harmony-polkit")
-ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml")
+RUNTIME_ROOTS = ("components", "dmenu", "harmony-panel", "harmony-polkit", "lock")
+ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml", "lock.qml")
+# Only production presentation and the lock's shared sizing/power observer.
+# Source-only galleries/previews and greetd authentication stay out of home payloads.
+LOCK_SHARED_FILES = tuple("authui/" + name for name in (
+    "AuthScene.qml", "AuthStyle.qml", "PositionShift.qml", "StatusLabel.qml",
+    "StartupIndicator.qml", "HarmonyMark.qml", "AuthButton.qml",
+    "AuthIcon.qml", "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml",
+    "PowerMenu.qml", "PreviewPosition.qml", "PreviewSlider.qml",
+)) + ("login/DisplayScale.js", "login/PowerController.qml", "login/PowerPolicy.js")
+LOCK_PAM_EXAMPLES = ("integrations/pam/harmony-lock", "integrations/pam/harmony-lock-fingerprint")
+LOCK_WALLPAPER_ASSETS = ("lock/shaders/gaussian.frag.qsb", "lock/shaders/finish.frag.qsb",
+                         "lock/shaders/blue-noise.png")
 INSTALLER_FILES = ("setup.sh", "deploy/install.py", "deploy/stage.py", "dependencies.json")
 RELEASE_DOCS = ("README.md", "DESIGN.md", "docs/DEPENDENCIES.md", "docs/INTEGRATIONS.md",
-                "docs/RELEASING.md", "docs/ACTION_HELPERS.md", "deploy/README.md",
+                "docs/RELEASING.md", "docs/ACTION_HELPERS.md", "docs/LOCK.md", "deploy/README.md",
                 "harmony-panel/README.md", "harmony-notifications/README.md",
                 "dmenu/README.md", "components/README.md", "components/STYLE.md",
                 "components/ACTIONS.md", "harmony-panel/STYLE.md",
@@ -37,6 +48,13 @@ def destination(path):
     """Classify only explicitly owned runtime roots; never scan the whole repo."""
     parts = path.parts
     if str(path) in RELEASE_DOCS:
+        return PurePosixPath("share/harmony", path)
+    if str(path) in LOCK_SHARED_FILES:
+        return PurePosixPath("share/harmony", path)
+    if str(path) in LOCK_PAM_EXAMPLES:
+        # Inactive examples only. The home installer never writes /etc/pam.d.
+        return PurePosixPath("share/harmony/examples/pam", path.name)
+    if parts[:2] == ("lock", "shaders") and path.suffix in {".frag", ".qsb"}:
         return PurePosixPath("share/harmony", path)
     license_file = (path.name.startswith("LICENSE") or path.name.endswith("-LICENSE")
                     or path.name in {"COPYING", "NOTICE"})
@@ -116,7 +134,7 @@ def plan(source):
                     raise StageError(f"source is not a regular file: {path}")
                 entries.append(Entry(resolved, str(path), dest))
 
-    roots = (*RUNTIME_ROOTS, *ENTRYPOINTS, "bin", "config/harmony", "systemd",
+    roots = (*RUNTIME_ROOTS, *ENTRYPOINTS, *LOCK_SHARED_FILES, *LOCK_PAM_EXAMPLES, "bin", "config/harmony", "systemd",
              "integrations/hyprland/harmony.lua", "integrations/voxtype/osd/harmony",
              "licenses", "LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "NOTICE",
              *INSTALLER_FILES, *RELEASE_DOCS)
@@ -125,6 +143,9 @@ def plan(source):
         if local.exists() or local.is_symlink():
             visit(local, PurePosixPath(name))
     paths = {entry.destination for entry in entries}
+    missing_shaders = set(LOCK_WALLPAPER_ASSETS) - {entry.origin for entry in entries}
+    if missing_shaders:
+        raise StageError("missing lock wallpaper assets; run make wallpaper-noise wallpaper-shaders: " + ", ".join(sorted(missing_shaders)))
     if len(paths) != len(entries):
         raise StageError("staged file collision")
     for path in paths:

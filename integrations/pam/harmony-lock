@@ -1,0 +1,3 @@
+# Password-only reauthentication; review against the host's existing lock policy.
+# Quickshell invokes pam_authenticate, not account/session management.
+auth include login

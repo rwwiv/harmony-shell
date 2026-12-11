@@ -13,7 +13,8 @@ command and top-level Python module availability using `dependencies.json`,
 without launching commands or importing checked modules (`find_spec` only).
 It does not verify versions, Qt modules, Python GI typelibs, or a working desktop.
 Missing core commands or the `gi` module make
-`--check` and live `--install` fail; optional features have separate dependencies.
+`--check` and live `--install` fail. Live installs check only core dependencies
+and print nothing about them unless one is missing.
 Nothing installs packages, uses sudo/network, starts or stops processes, enables
 services, reloads systemd, or changes the main Hyprland or Voxtype configuration.
 Activation is a separate user action. Only Harmony's Hyprland Lua integration and
@@ -48,6 +49,12 @@ nondefault overrides are rejected rather than silently installing elsewhere.
 - Hyprland integration: `~/.config/hypr/harmony.lua`.
 - Voxtype theme: `~/.config/voxtype/osd/harmony/`.
 - Installation journals/backups: `~/.local/state/harmony/install-backups/`.
+
+The optional native locker includes `lock.qml`, `lock/`, its shared presentation
+and sizing/power-observation dependencies, and `harmony-lock`. PAM examples go
+under `~/.local/share/harmony/examples/pam/`, never into `/etc/pam.d`. Installation
+does not launch a locker or replace existing lock/idle bindings. Source-only lock
+previews and greetd authentication are excluded. See [the lock guide](../docs/LOCK.md).
 
 Installations are additive per-file updates. They preserve existing Harmony
 settings, persistent state, unrelated files, old backups and files no longer
@@ -115,3 +122,34 @@ escaping or cyclic symlinks fail. Output is regular files, preserving exact byte
 and ordinary mode bits, never deployment symlinks. Partial staging output is
 cleaned on catchable failures; a caller-provided empty output root is retained.
 Do not modify source files while staging or installing.
+
+## Optional system-login files
+
+In a full source checkout/archive, `setup.sh --system-login` selects the separate
+system-root installer documented in `docs/LOGIN.md`. It is not part of a home-only
+payload. Its `--destdir` is a system root, not a home-like directory. Existing home
+installation commands and backups are unchanged.
+
+The mode defaults to the side-by-side runtime
+`/opt/quickshell-greetd/bin/quickshell`, leaves `/usr/bin/quickshell` and desktop
+PATH alone, and uses root-owned backups under `/var/lib/harmony/login-backups/`.
+It never installs dependencies or activates services. Only `--configure-greetd`
+writes greetd's configuration, with backups; display-manager selection remains a
+separate owner action. Existing login JSON and greeter Sway settings are defaults
+only and remain untouched on upgrades.
+
+`--compositor-scaling` / `--content-scaling` explicitly migrate the scaling owner
+in login JSON while deploying the matching runtime. Both original JSON and
+changed runtime files share the guarded backup/restore journal. Legacy content
+overrides are never silently reinterpreted as output scales. These flags are
+not PAM-only operations; the normal system-login PAM policy also applies.
+
+`--gnome-keyring` separately opts into two optional keyring hooks.
+The full system-login install defaults to `--password-first`: a local password for the first greetd login per
+user per boot, then permits fingerprint after logout. `--fingerprint` enables
+the recognized greetd-only Arch auth profile with three
+fingerprint attempts and no idle timeout; `--no-fingerprint` restores the system
+auth include from that managed profile. These options have guarded backups and
+refuse unsupported custom stacks. `--pam-only` applies explicit PAM options
+without deploying unrelated runtime files or other configuration. No option changes SDDM, sudo, lock-screen PAM, enrollment or
+keyring contents; see `docs/LOGIN.md` for policy and cancellation limitations.

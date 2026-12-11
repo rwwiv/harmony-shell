@@ -22,7 +22,7 @@ class InstallError(Exception):
 
 
 BACKUPS = Path(".local/state/harmony/install-backups")
-REQUIRED = {*stage.ENTRYPOINTS, *stage.INSTALLER_FILES,
+REQUIRED = {*stage.ENTRYPOINTS, *stage.INSTALLER_FILES, *stage.LOCK_WALLPAPER_ASSETS,
             "config/harmony/settings.json", "integrations/hyprland/harmony.lua"}
 
 
@@ -143,10 +143,10 @@ def check_xdg(home):
         check(not value or Path(value) == default, f"nondefault {variable} is unsupported: {value}")
 
 
-def dependencies(source, payload):
+def dependencies(source, payload, *, inventory=False):
     spec = json.loads(read_file((payload or source) / "dependencies.json")[0])
     missing = []
-    for group in ("core", "optional"):
+    for group in (("core", "optional") if inventory else ("core",)):
         for item in spec[group]:
             if "module" in item:
                 name = item["module"]
@@ -156,12 +156,14 @@ def dependencies(source, payload):
                 name = item["command"]
                 found = shutil.which(name)
                 label = name
-            package = f"; package hint: {item['package']}" if item.get("package") else ""
-            print(f"{group}: {label}: {found or 'MISSING'} ({item['purpose']}{package})")
+            if inventory:
+                package = f"; package hint: {item['package']}" if item.get("package") else ""
+                print(f"{group}: {label}: {found or 'MISSING'} ({item['purpose']}{package})")
             if group == "core" and not found:
                 missing.append(label)
-    for note in spec.get("notes", []):
-        print(note)
+    if inventory:
+        for note in spec.get("notes", []):
+            print(note)
     check(not missing, f"missing core dependencies: {', '.join(missing)}")
 
 
@@ -235,12 +237,14 @@ def save_manifest(backup, manifest):
     atomic_write(backup / "manifest.json", (json.dumps(manifest, indent=2) + "\n").encode(), 0o600)
 
 
-def restore(home, backup, dry_run=False):
+def restore(home, backup, dry_run=False, *, backup_root=BACKUPS,
+            destination_for=None, expected_kind=None):
     safe_path(backup, directory=True)
-    check(backup.parent == home / BACKUPS, f"backup must be directly under {home / BACKUPS}")
+    check(backup.parent == home / backup_root, f"backup must be directly under {home / backup_root}")
     manifest = json.loads(read_file(backup / "manifest.json")[0])
     check(manifest.get("schema_version") == 1 and manifest.get("home") == str(home),
           "backup schema/home mismatch")
+    check(expected_kind is None or manifest.get("kind") == expected_kind, "backup kind mismatch")
     operations = []
     seen = set()
     for entry in manifest["files"]:
@@ -249,8 +253,12 @@ def restore(home, backup, dry_run=False):
         seen.add(str(name))
         # A journal may restore only the installer's owned destinations.
         origin = relative(entry["source"])
-        dest = stage.destination(origin)
-        check(dest is not None and install_path(dest) == Path(name), f"invalid restore path: {name}")
+        if destination_for is None:
+            dest = stage.destination(origin)
+            destination = install_path(dest) if dest is not None else None
+        else:
+            destination = destination_for(origin)
+        check(destination == Path(name), f"invalid restore path: {name}")
         target = home / name
         current = fingerprint(target)
         if current == entry["before"]:
@@ -274,12 +282,13 @@ def restore(home, backup, dry_run=False):
         save_manifest(backup, manifest)
 
 
-def install(home, changes, provenance):
+def install(home, changes, provenance, *, backup_root=BACKUPS,
+            destination_for=None, expected_kind=None):
     if not changes:
         print("Already up to date; no files changed.")
         return
     identifier = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ-") + uuid.uuid4().hex[:8]
-    backup = home / BACKUPS / identifier
+    backup = home / backup_root / identifier
     safe_path(backup, directory=True)
     ensure_directory(backup, mode=0o700)
     manifest = {"schema_version": 1, "home": str(home), "status": "preparing",
@@ -308,7 +317,8 @@ def install(home, changes, provenance):
         print(f"Installation failed; recovery journal retained at {backup}", file=sys.stderr)
         if manifest["status"] != "preparing":
             try:
-                restore(home, backup)
+                restore(home, backup, backup_root=backup_root,
+                        destination_for=destination_for, expected_kind=expected_kind)
             except (InstallError, OSError, ValueError, KeyError) as error:
                 print(f"Automatic recovery failed: {error}; use --restore {backup}", file=sys.stderr)
         raise
@@ -331,7 +341,7 @@ def main():
     try:
         check(sys.version_info >= (3, 11), "Python 3.11 or later is required")
         if args.check:
-            dependencies(source, payload)
+            dependencies(source, payload, inventory=True)
             return 0
         if not args.destdir:
             check_xdg(home)

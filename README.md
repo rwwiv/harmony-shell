@@ -79,6 +79,11 @@ Harmony alongside another notification server. Polkit activation is separate,
 because registering an agent can present pending authentication requests.
 See the [Polkit guide](harmony-polkit/README.md) before switching agents.
 
+An opt-in native session locker shares the greeter presentation and reads
+`~/.config/wallpaper`. The session menu and launcher use `harmony-lock`; installation
+does not change idle or key bindings. Review [lock setup and owner validation](docs/LOCK.md)
+before launching it; PAM installation is a separate, explicit system change.
+
 The resident panel provides native OSD feedback. Use Harmony's native compositor
 events or OSD IPC for keybindings; no compatibility wrapper or SwayOSD server is
 included. See [integration notes](docs/INTEGRATIONS.md) for Voxtype configuration;
@@ -105,6 +110,31 @@ between runtime, helpers, settings, and state instead of moving user data into
 the source tree. [References](docs/INTEGRATIONS.md#installation-precedents).
 
 ## Development and release status
+
+Source checkouts include `greeter-preview.qml`, a windowed, fake-backed greeter
+preview and component gallery at native logical scale. See [the greeter design
+guide](docs/GREETER_UI_DESIGN.md). The session locker has a separate fake-backed
+`lock-preview.qml`; see
+[the lock preview instructions](docs/LOCK.md#preview-and-native-entrypoints).
+These previews are source-only and do not authenticate or change session state.
+
+The experimental `greeter.qml` integration and `deploy/stage_login.py` build a
+separate, inactive system-login payload. See `docs/LOGIN.md` in a source checkout.
+It requires Quickshell with the greetd fix below and is not activated by setup.
+
+**Quickshell greetd requirement:** upstream `0.3.2` mishandles delayed replies to
+cancelled authentication attempts, which can break retries and account switching.
+The greeter requires upstream fix
+[`5c4f4c7`](https://github.com/quickshell-mirror/quickshell/commit/5c4f4c71484f84e12d45c3c988db3c80d3029670),
+either in a release or backported onto `v0.3.2`. Do not substitute unpatched
+`0.3.2` based on its version number alone. Rebuild Quickshell when Qt changes;
+Quickshell uses private Qt APIs. This requirement is specific to real greetd
+authentication, not the dummy previews.
+
+For local greetd testing, keep the patched runtime separate at
+`/opt/quickshell-greetd/bin/quickshell`; do not overwrite `/usr/bin/quickshell` or
+change the desktop's `PATH`. Harmony's greetd example explicitly selects that
+private runtime. See [the side-by-side build notes](docs/LOGIN.md#side-by-side-quickshell).
 
 `make check` checks Python, shell, and QML syntax without starting the shell.
 `make package` builds a local self-contained preview archive under `dist/`;

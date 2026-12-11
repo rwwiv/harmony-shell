@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "preferredOutput": "external",
+  "maximumRefresh": true,
+  "scaling": {
+    "owner": "content",
+    "mode": "physical",
+    "referenceDpi": 144,
+    "factor": 1,
+    "outputs": [],
+    "outputScales": []
+  },
+  "accounts": [
+    {
+      "id": "example",
+      "label": "Example user",
+      "username": "CHANGE_ME"
+    }
+  ],
+  "defaultAccount": "example",
+  "sessions": [
+    {
+      "id": "hyprland",
+      "label": "Hyprland",
+      "command": ["/usr/bin/uwsm", "start", "-e", "-D", "Hyprland", "hyprland.desktop"],
+      "desktop": "Hyprland"
+    }
+  ],
+  "defaultSession": "hyprland",
+  "operationTimeoutMs": 30000
+}

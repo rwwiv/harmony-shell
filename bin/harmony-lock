@@ -1,0 +1,44 @@
+#!/bin/sh
+# Explicit opt-in; existing hyprlock and idle/key bindings are not replaced.
+set -eu
+if [ "$#" -ne 0 ]; then
+    printf '%s\n' 'Usage: harmony-lock (starts a real session lock)' >&2
+    exit 2
+fi
+runtime=${HARMONY_LOCK_QUICKSHELL:-/opt/quickshell-greetd/bin/quickshell}
+config="$HOME/.local/share/harmony/lock.qml"
+if [ "$(id -u)" -eq 0 ]; then
+    printf '%s\n' 'harmony-lock: run as the desktop session owner, never root' >&2
+    exit 2
+fi
+if [ ! -x "$runtime" ] || [ ! -r "$config" ] || [ ! -r /etc/pam.d/harmony-lock ]; then
+    printf '%s\n' 'harmony-lock: runtime, installed lock.qml or reviewed /etc/pam.d/harmony-lock is missing; not locked' >&2
+    exit 2
+fi
+case ${WAYLAND_DISPLAY:-} in
+    ''|*[!a-zA-Z0-9_.-]*) printf '%s\n' 'harmony-lock: expected a local Wayland display name' >&2; exit 2 ;;
+esac
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
+    printf '%s\n' 'harmony-lock: XDG_RUNTIME_DIR is unavailable' >&2
+    exit 2
+fi
+for command in flock timeout busctl gdbus; do
+    command -v "$command" >/dev/null || { printf 'harmony-lock: missing %s; not locked\n' "$command" >&2; exit 2; }
+done
+umask 077
+# The resident keeps this descriptor open. A duplicate caller sends only an
+# admission request, never interprets process presence as a secure lock.
+exec 9>"$XDG_RUNTIME_DIR/harmony-lock-$WAYLAND_DISPLAY.guard"
+if flock -n 9; then
+    exec "$runtime" --path "$config"
+fi
+if reply=$(timeout --foreground --kill-after=1s 2s "$runtime" ipc --path "$config" call -- lock lock); then
+    if [ "$reply" = true ]; then
+        printf '%s\n' 'harmony-lock: request accepted; compositor acknowledgement is asynchronous' >&2
+        exit 0
+    fi
+    printf '%s\n' 'harmony-lock: request not accepted (already locking/locked or unavailable); not retried' >&2
+else
+    printf '%s\n' 'harmony-lock: IPC failed or timed out; lock state unknown, not retried' >&2
+fi
+exit 2

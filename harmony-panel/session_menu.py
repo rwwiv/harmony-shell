@@ -16,7 +16,7 @@ import time
 
 MAX_REQUEST = 2048
 SESSION_ACTIONS = {
-    "session.lock": ["hyprctl", "dispatch", "hl.dsp.exec_cmd('hyprlock')"],
+    "session.lock": ["hyprctl", "dispatch", "hl.dsp.exec_cmd('harmony-lock')"],
     "session.logout": ["uwsm", "stop"],
     "session.suspend": ["systemctl", "suspend"],
     "session.restart": ["systemctl", "reboot", "--no-wall"],
@@ -77,8 +77,8 @@ def execute(argv, needs_suspend=False, timeout=10):
         raise ValueError("Invalid session command")
     if not shutil.which(argv[0]):
         raise SessionError("command-missing", argv[0], "Command unavailable: " + argv[0])
-    if argv == SESSION_ACTIONS["session.lock"] and not shutil.which("hyprlock"):
-        raise SessionError("command-missing", "hyprlock", "Command unavailable: hyprlock")
+    if argv == SESSION_ACTIONS["session.lock"] and not shutil.which("harmony-lock"):
+        raise SessionError("command-missing", "harmony-lock", "Command unavailable: harmony-lock")
     if needs_suspend:
         try:
             answer = suspend_available()

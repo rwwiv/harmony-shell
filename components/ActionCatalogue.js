@@ -103,7 +103,7 @@ var definitions = freeze([
     command("help.neovim", "Neovim keymap reference", "Help", "learn lazyvim editor documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://www.lazyvim.org/keymaps')"]),
     command("help.bash", "Bash reference", "Help", "learn shell documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://devhints.io/bash')"]),
 
-    command("session.lock", "Lock", "Session", "secure screen session", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('hyprlock')"]),
+    command("session.lock", "Lock", "Session", "secure screen session", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('harmony-lock')"]),
     command("session.logout", "Log out", "Session", "logout exit session", ["uwsm", "stop"], { confirmation: "Log out?" }),
     command("session.suspend", "Sleep", "Session", "suspend power", ["systemctl", "suspend"], { features: ["suspend"] }),
     command("session.restart", "Restart", "Session", "reboot computer power", ["systemctl", "reboot", "--no-wall"], { confirmation: "Restart?" }),

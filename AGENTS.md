@@ -10,6 +10,10 @@ The generic Capture strip and its Super+Ctrl+C shortcut are retired. Do not
 reintroduce it or build recording/OCR backends to support that unused menu.
 Native ScreenshotService/Launcher/Surface and its preview are separate and stay.
 
+Harmony handles account login and session locking, not disk unlock. Leave
+early boot to the host's LUKS and Plymouth configuration; don't install
+password agents or modify TPM enrollment from the greeter installer.
+
 This checkout is the release source. Installed files under
 `~/.local/share/harmony` and `~/.local/lib/harmony` are deployment outputs,
 not another checkout. Never deploy source changes implicitly or restart the

@@ -21,7 +21,6 @@
     {"command": "playerctl", "purpose": "Media player controls", "package": "playerctl"},
     {"command": "easyeffects", "purpose": "Audio processing presets", "package": "easyeffects"},
     {"command": "powerprofilesctl", "purpose": "Power profile controls", "package": "power-profiles-daemon"},
-    {"command": "hyprlock", "purpose": "Session locking; requires a working user configuration", "package": "hyprlock"},
     {"command": "tailscale", "purpose": "Tailscale VPN controls", "package": "tailscale"},
     {"command": "ssh", "purpose": "Optional tunnel connections", "package": "openssh"},
     {"command": "numbat", "purpose": "Launcher calculator", "package": "numbat"},

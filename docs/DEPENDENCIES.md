@@ -49,7 +49,7 @@ not a pip-only virtual environment.
   recorder and sends an explicit current-user SIGINT stop request. Harmony
   does not launch an encoder or require a recording backend.
 - **Media controls:** `playerctl`; EasyEffects presets require `easyeffects`.
-- **Power and lock:** `power-profiles-daemon`, `hyprlock`, and your configured
+- **Power and lock:** `power-profiles-daemon`, the bundled `harmony-lock` launcher, and your configured
   idle/session manager. Install a working lock configuration before invoking
   Lock. Setup does not configure PAM, fingerprint readers, suspend, or polkit
   policies.
