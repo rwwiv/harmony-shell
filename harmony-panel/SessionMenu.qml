@@ -11,6 +11,8 @@ Controls.Control {
     required property var controller
     property string pendingId: ""
     property string confirmation: ""
+    // Both directions of a keyboard transition need the same native grab.
+    property bool keyboardGrab: false
     property bool keyboardInput: false
     property string activeId: ""
     readonly property real restHeight: restContents.implicitHeight + topPadding + bottomPadding
@@ -59,6 +61,7 @@ Controls.Control {
     }
     function cancel(reason = Qt.OtherFocusReason) {
         const previous = actionButtons().find(button => button.objectName === pendingId);
+        keyboardGrab = !!previous && reason === Qt.TabFocusReason;
         pendingId = "";
         confirmation = "";
         confirmationGuard.stop();
@@ -82,6 +85,7 @@ Controls.Control {
             for (let item = root; item; item = item.parent)
                 ancestors.push(item);
             confirmationAncestors = ancestors;
+            keyboardGrab = reason === Qt.TabFocusReason;
             focusRoot(reason);
             pendingId = row.id;
             confirmation = row.confirmation;
@@ -168,8 +172,11 @@ Controls.Control {
     PointHandler {
         acceptedButtons: Qt.AllButtons
         onActiveChanged: {
-            if (active)
-                root.keyboardInput = false;
+            if (!active)
+                return;
+            root.keyboardInput = false;
+            if (!root.pendingId)
+                root.keyboardGrab = false;
         }
     }
     component SessionGroup: Item {

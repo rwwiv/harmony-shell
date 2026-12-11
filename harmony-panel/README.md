@@ -646,7 +646,12 @@ vice versa. Monitor removal dismisses a surface on that monitor.
 
 The native host maps with keyboard input disabled, then enables OnDemand input
 and its single-window focus grab after the first submitted frame, matching the
-popover mapping policy. Closing releases both immediately. Historical offline
+popover mapping policy. Keyboard transitions into and out of confirmation keep
+the native grab through the layout change. After keyboard cancellation, a
+press in the action menu resumes pointer-following behavior if enabled. An
+outside press while the grab is held dismisses without click-through. A
+pointer-opened confirmation uses the usual pointer-following behavior.
+Closing releases both immediately. Historical offline
 fixtures covered this lifecycle; compositor focus acquisition still needs desktop verification.
 
 The visual and focus order is Lock, Sleep, Log out, Restart, Shut down. Each is
@@ -1289,7 +1294,8 @@ Unknown native identity keeps a surface open rather than guessing.
 
 Keyboard openings wait for the current observer acknowledgment before acquiring
 the initial native grab. A menu/layout revision releases that grab while its
-observer registration is unarmed. Once armed, an outside bootstrap press dismisses,
+observer registration is unarmed, except while Session holds a grab for a
+keyboard confirmation or return to its action menu. Once armed, an outside bootstrap press dismisses,
 but can be dismissal-only like legacy behavior; no click is replayed. After pointer
 handoff the observer does not grab or intercept input. Native delivery, focus
 reentry, screen transforms and stacking still require owner verification; historical

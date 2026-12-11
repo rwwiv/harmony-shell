@@ -16,6 +16,9 @@ Scope {
     property bool presentationEnabled: true
     property bool mappedFrameSubmitted: false
     property bool keyboardOpening: false
+    // Keep the native grab across both layout changes of a keyboard
+    // confirmation. An outside press clears the grab and dismisses Session.
+    readonly property bool pointerFocus: focusFollowsPointer && !frame.menu?.keyboardGrab
     // Set true to restore the working full-height, card-width host.
     property bool fullHeightHost: false
     readonly property real screenHeight: targetScreen ? targetScreen.height : 600
@@ -135,7 +138,7 @@ Scope {
     // Keep menu state while replacing only the platform host.
     SessionFrame {
         id: frame
-        focusFollowsPointer: root.focusFollowsPointer && root.shown
+        focusFollowsPointer: root.pointerFocus && root.shown
         objectName: "sessionFrame"
         parent: root.window ? root.window.contentItem : null
         animationsEnabled: root.animationsEnabled
@@ -161,7 +164,7 @@ Scope {
     }
     NativeFocusHandoff {
         id: focusHandoff
-        focusFollowsPointer: root.focusFollowsPointer
+        focusFollowsPointer: root.pointerFocus
         targetWindow: root.window
         windows: root.window ? [root.window] : []
         outsideRole: "decision"
