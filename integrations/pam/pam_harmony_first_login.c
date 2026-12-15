@@ -314,5 +314,8 @@ int pam_sm_setcred(pam_handle_t *pamh, int flags, int argc, const char **argv)
     (void)flags;
     (void)argc;
     (void)argv;
-    return PAM_IGNORE;
+    /* No credentials to establish or delete. greetd's greeter worker may
+     * call setcred without a preceding authenticate. PAM_IGNORE would take
+     * the gate's default jump and propagate IGNORE to greetd in that case. */
+    return PAM_SUCCESS;
 }
