@@ -9,14 +9,19 @@ From a source checkout, unpacked source archive, or staged release payload:
 ```
 
 Python 3.11+ is required by runtime helpers using `tomllib`. `--check` reports
-command and top-level Python module availability using `dependencies.json`,
-without launching commands or importing checked modules (`find_spec` only).
-It does not verify versions, Qt modules, Python GI typelibs, or a working desktop.
-Missing core commands or the `gi` module make
-`--check` and live `--install` fail. Live installs check only core dependencies
-and print nothing about them unless one is missing.
-Nothing installs packages, uses sudo/network, starts or stops processes, enables
-services, reloads systemd, or changes the main Hyprland or Voxtype configuration.
+only missing commands and top-level Python modules from `dependencies.json`.
+When it finds `pacman`, it reads the local package database and cached
+repository indexes to suggest install commands for missing packages. If `yay`
+is available, it points to the AUR for names not in the cache without querying
+the AUR. On other systems it reports missing commands and modules without
+package suggestions. Manually installed commands and modules count if available.
+
+Missing core dependencies make `--check` and live `--install` fail; missing
+optional dependencies do not. Live installs check only core commands and modules,
+without querying the package manager. These checks do not verify dependency
+versions, Qt modules, Python GI typelibs, or a working desktop.
+Setup never installs packages, uses sudo or the network, starts or stops services,
+enables services, reloads systemd, or changes the main Hyprland or Voxtype configuration.
 Activation is a separate user action. Only Harmony's Hyprland Lua integration and
 Voxtype OSD theme are installed, not Hyprland or Voxtype binaries.
 For upgrades, stop Harmony's running services yourself first, and restart them

@@ -10,6 +10,7 @@ import os
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import uuid
@@ -143,28 +144,74 @@ def check_xdg(home):
         check(not value or Path(value) == default, f"nondefault {variable} is unsupported: {value}")
 
 
-def dependencies(source, payload, *, inventory=False):
-    spec = json.loads(read_file((payload or source) / "dependencies.json")[0])
+def missing_dependencies(items):
     missing = []
-    for group in (("core", "optional") if inventory else ("core",)):
-        for item in spec[group]:
-            if "module" in item:
-                name = item["module"]
-                found = "available" if importlib.util.find_spec(name) is not None else None
-                label = f"Python module {name}"
-            else:
-                name = item["command"]
-                found = shutil.which(name)
-                label = name
-            if inventory:
-                package = f"; package hint: {item['package']}" if item.get("package") else ""
-                print(f"{group}: {label}: {found or 'MISSING'} ({item['purpose']}{package})")
-            if group == "core" and not found:
-                missing.append(label)
-    if inventory:
-        for note in spec.get("notes", []):
-            print(note)
-    check(not missing, f"missing core dependencies: {', '.join(missing)}")
+    for item in items:
+        if "module" in item:
+            label = f"Python module {item['module']}"
+            found = importlib.util.find_spec(item["module"]) is not None
+        else:
+            label = item["command"]
+            found = shutil.which(label) is not None
+        if not found:
+            missing.append((label, item["package"]))
+    return missing
+
+
+def pacman_packages(pacman, flag):
+    try:
+        result = subprocess.run(
+            [pacman, flag], stdin=subprocess.DEVNULL, capture_output=True,
+            text=True, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"Could not query pacman {flag}: {error}", file=sys.stderr)
+        return None
+    if result.returncode or result.stderr.strip():
+        detail = result.stderr.strip() or f"exit status {result.returncode}"
+        print(f"Could not query pacman {flag}: {detail}", file=sys.stderr)
+        return None
+    return set(result.stdout.splitlines())
+
+
+def report_dependencies(core, optional):
+    if not core:
+        print("Core dependencies available.")
+    if not (core or optional):
+        return
+
+    pacman = shutil.which("pacman")
+    installed = pacman_packages(pacman, "-Qq") if pacman else None
+    candidates = set() if installed is None else {package for _, package in core + optional} - installed
+    repositories = pacman_packages(pacman, "-Slq") if candidates else None
+    if not pacman:
+        print("No supported package manager found (pacman); see docs/DEPENDENCIES.md.")
+
+    for group, missing in (("core", core), ("optional", optional)):
+        if not missing:
+            continue
+        needed = {package for _, package in missing} & candidates
+        labels = [f"{label} ({package} is installed)" if installed and package in installed
+                  else label for label, package in missing]
+        print(f"Missing {group}: {', '.join(labels)}")
+        if repositories is None:
+            if needed:
+                print(f"  Not installed: {', '.join(sorted(needed))}")
+            continue
+        if available := needed & repositories:
+            print(f"  Install {group}: sudo pacman -S --needed {' '.join(sorted(available))}")
+        if unverified := needed - repositories:
+            aur = "; check the AUR with yay" if shutil.which("yay") else ""
+            print(f"  Not in cached pacman repositories{aur}: {', '.join(sorted(unverified))}")
+
+
+def dependencies(source, payload, *, report=False):
+    spec = json.loads(read_file((payload or source) / "dependencies.json")[0])
+    core = missing_dependencies(spec["core"])
+    if report:
+        report_dependencies(core, missing_dependencies(spec["optional"]))
+        return not core
+    check(not core, f"missing core dependencies: {', '.join(label for label, _ in core)}")
 
 
 def preflight(home, entries):
@@ -341,8 +388,7 @@ def main():
     try:
         check(sys.version_info >= (3, 11), "Python 3.11 or later is required")
         if args.check:
-            dependencies(source, payload, inventory=True)
-            return 0
+            return 0 if dependencies(source, payload, report=True) else 2
         if not args.destdir:
             check_xdg(home)
         if args.restore:

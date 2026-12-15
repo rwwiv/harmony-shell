@@ -1,8 +1,9 @@
 # Dependencies
 
-Setup never installs OS packages. Install dependencies through your distro,
-then run `./setup.sh --check`. The package names below are Arch names, not a
-claim that Harmony currently supports every distribution.
+Run `./setup.sh --check` to see what is missing. On pacman-based systems it
+suggests packages using the local package database and cached repositories.
+Setup never installs OS packages. The package names below are Arch names, not
+a claim that Harmony currently supports every distribution.
 
 ## Shell and installation
 

@@ -42,12 +42,5 @@
     {"command": "xdg-terminal-exec", "purpose": "Launch terminal applications", "package": "xdg-terminal-exec"},
     {"command": "matugen", "purpose": "Dynamic wallpaper accents", "package": "matugen"},
     {"command": "awww", "purpose": "Wallpaper application", "package": "awww"}
-  ],
-  "notes": [
-    "Checks only locate commands and top-level Python modules; nothing is imported or launched. Versions, Qt modules, GI typelibs, permissions, configuration and running services are not verified.",
-    "Package hints are Arch names; install the appropriate packages for your distro separately. Setup never installs packages.",
-    "Use the distro Python with Gio/GLib GI typelibs. Calendar additionally needs Evolution Data Server ECal 2.0, EDataServer 1.2 and ICalGLib typelibs, plus configured accounts.",
-    "File search requires the Tsparql 3.0 GI typelib and an indexed LocalSearch/Tracker service, not fd.",
-    "Weather/location needs GeoClue and its authorization agent. Clipboard history needs an existing watcher. See docs/DEPENDENCIES.md (share/harmony/docs/DEPENDENCIES.md in a payload)."
   ]
 }
