@@ -12,6 +12,7 @@ Controls.Control {
     readonly property string entryPath: entry.path
     readonly property bool flatBluetooth: controls.flatBluetooth
     readonly property bool nearby: flatBluetooth && controls.showAvailable
+    readonly property bool hasDeviceActions: !nearby && (entry.saved || entry.connected)
     readonly property bool partialPair: nearby && "partialEntries" in controls && controls.partialEntries.some(item => item.path === entry.path)
     readonly property string nearbyName: entry.named === false ? "Unnamed device" : entry.name
     readonly property bool connectedReading: flatBluetooth && entry.connected && !entry.blocked && !!controls.controller && controls.controller.ready && controls.observedPower === true
@@ -449,7 +450,9 @@ Controls.Control {
                     holding: false
                 }
             }
-            actions: root.nearby || !(root.entry.saved || root.entry.connected) ? [] : [
+            // PopupOverflow closes when its action list changes. Keep the list
+            // stable across snapshots; the callbacks read the current entry.
+            actions: !root.hasDeviceActions ? [] : [
                 {
                     text: () => root && root.entry.trusted ? "Remove trust" : "Trust",
                     objectName: "wirelessTrust-" + root.entryPath,
