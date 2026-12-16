@@ -9,16 +9,19 @@ FocusScope {
     property bool pending: false
     property bool available: true
     property bool canSubmit: true
+    property bool displayOnly: false
     // The preview supplies this state; this is not a native Caps Lock observer.
     property bool capsLock: false
     property bool echoResponse: false
     readonly property string maskGlyph: "●"
+    readonly property real promptInset: 4
     property string prompt: "Password"
     property string requestKey: ""
     readonly property bool revealed: echoResponse || draftState.revealRequested
     // A clear replaces the editor, so callers must not retain this object.
     readonly property Controls.TextField input: editor.item as Controls.TextField
-    readonly property bool accepting: available && !pending && !draftState.submittedOnce
+    readonly property bool accepting: !displayOnly && available && !pending && !draftState.submittedOnce
+    readonly property bool awaitingSubmit: !canSubmit && !pending
     readonly property bool keyboardFocus: input !== null && input.activeFocus && (input.focusReason === Qt.TabFocusReason || input.focusReason === Qt.BacktabFocusReason || input.focusReason === Qt.ShortcutFocusReason)
     property bool waitingVisible: false
 
@@ -28,6 +31,8 @@ FocusScope {
     implicitHeight: style.fieldHeight
 
     function clearDraft(preserveMask = false) {
+        if (displayOnly)
+            return;
         const restoreFocus = input !== null && input.activeFocus;
         draftState.revealRequested = false;
         if (!preserveMask) {
@@ -163,6 +168,7 @@ FocusScope {
 
     Loader {
         id: editor
+        active: !root.displayOnly
         anchors.left: parent.left
         anchors.leftMargin: root.style.spaceRelated
         anchors.right: capsIndicator.left
@@ -190,10 +196,9 @@ FocusScope {
                 color: enabled ? root.style.foreground : root.style.disabled
                 selectionColor: root.style.palette.button.focus
                 selectedTextColor: root.style.foreground
-                placeholderText: root.pending ? "" : root.prompt
-                placeholderTextColor: root.style.secondary
                 verticalAlignment: TextInput.AlignVCenter
                 padding: 0
+                leftPadding: root.promptInset
                 background: null
                 clip: true
                 Accessible.name: root.prompt
@@ -242,6 +247,19 @@ FocusScope {
         }
     }
 
+    Text {
+        anchors.fill: editor
+        anchors.leftMargin: root.promptInset
+        visible: !root.pending && !root.input?.length && !root.input?.preeditText
+        text: root.prompt
+        textFormat: Text.PlainText
+        font.pixelSize: root.style.contentSize
+        color: root.style.secondary
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        Accessible.ignored: true
+    }
+
     Item {
         anchors.fill: editor
         visible: root.pending && !root.echoResponse && draftState.submittedLength > 0
@@ -263,6 +281,7 @@ FocusScope {
             color: root.style.disabled
             verticalAlignment: TextInput.AlignVCenter
             padding: 0
+            leftPadding: root.promptInset
             background: null
             Accessible.ignored: true
         }
@@ -300,6 +319,8 @@ FocusScope {
         quiet: true
         selected: root.revealed
         enabled: root.accepting && root.canSubmit && !root.echoResponse
+        disabledContentColor: root.awaitingSubmit && !root.echoResponse ? contentColor : root.style.disabled
+        Accessible.ignored: root.displayOnly
         Accessible.name: root.revealed ? "Conceal response" : "Reveal response"
         onClicked: root.toggleReveal()
     }
@@ -317,6 +338,8 @@ FocusScope {
         quiet: true
         enabled: root.accepting
         contentColor: notReadyFlash.running ? root.style.error : root.style.foreground
+        disabledContentColor: root.awaitingSubmit ? contentColor : root.style.disabled
+        Accessible.ignored: root.displayOnly
         Accessible.name: root.pending ? "Submitting response" : "Submit response"
         onClicked: root.submit()
         StartupIndicator {

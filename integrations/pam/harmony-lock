@@ -1,3 +1,10 @@
-# Password-only reauthentication; review against the host's existing lock policy.
-# Quickshell invokes pam_authenticate, not account/session management.
-auth include login
+# Arch password reauthentication: delay each failed unlock without using
+# the login stack's shared faillock tally.
+auth requisite pam_faildelay.so delay=2000000
+auth requisite pam_nologin.so
+auth required pam_shells.so
+auth requisite pam_nologin.so
+-auth [success=1 default=ignore] pam_systemd_home.so
+auth requisite pam_unix.so try_first_pass nullok
+auth optional pam_permit.so
+auth required pam_env.so

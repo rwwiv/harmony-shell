@@ -32,23 +32,7 @@ PAM_STOCK = (
     "account include system-local-login",
     "session include system-local-login",
 )
-PAM_AUTH_BASE = {
-    "system-local-login": ("auth include system-login",),
-    "system-login": (
-        "auth required pam_shells.so",
-        "auth requisite pam_nologin.so",
-        "auth include system-auth",
-    ),
-    "system-auth": (
-        "auth required pam_faillock.so preauth",
-        "-auth [success=2 default=ignore] pam_systemd_home.so",
-        "auth [success=1 default=bad] pam_unix.so try_first_pass nullok",
-        "auth [default=die] pam_faillock.so authfail",
-        "auth optional pam_permit.so",
-        "auth required pam_env.so",
-        "auth required pam_faillock.so authsucc",
-    ),
-}
+PAM_AUTH_BASE = {name: rows for name, rows in login_files.ARCH_LOGIN_AUTH.items() if name != "login"}
 # Preserve the recognized Arch auth policy, adding only an alternative verifier.
 # Fingerprint success skips homed, unix and authfail, not the preceding gates or
 # trailing environment/lockout handling. Account/session includes stay dynamic.

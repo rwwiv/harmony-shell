@@ -47,8 +47,6 @@ Scope {
         readerResume.stop();
         state.awaitingResume = true;
         state.restartQueued = false;
-        if (state.cancelling)
-            cancelDeadline.stop();
         if (!running)
             return;
         state.parked = true;
@@ -96,28 +94,24 @@ Scope {
         startupDeadline.stop();
         state.ready = false;
         state.error = false;
-        cancelDeadline.start();
         if (worker.processId > 0)
             worker.signal(2); // SIGINT, consumed by pam_fprintd.
     }
     function finish(code, exitStatus) {
         startupDeadline.stop();
-        cancelDeadline.stop();
         const accepted = state.accepting;
         const cancelled = state.cancelling;
         const parked = state.parked;
-        const forced = state.forced;
         state.accepting = false;
         state.cancelling = false;
         state.parked = false;
-        state.forced = false;
         state.ready = false;
         state.error = false;
 
         if (cancelled) {
-            diagnostic("cancel", forced ? "forced-exit" : exitStatus === 0 ? "worker-exited" : "worker-interrupted");
+            diagnostic("cancel", exitStatus === 0 ? "worker-exited" : "worker-interrupted");
             if (state.restartQueued && !state.awaitingResume)
-                Qt.callLater(root.finishRestart, forced);
+                Qt.callLater(root.finishRestart);
             return;
         }
         if (parked) {
@@ -141,14 +135,11 @@ Scope {
             unavailable();
         }
     }
-    function finishRestart(forced) {
+    function finishRestart() {
         if (!state.restartQueued || state.awaitingResume)
             return;
         state.restartQueued = false;
-        if (forced)
-            unavailable();
-        else
-            start();
+        start();
     }
     function diagnostic(operation, outcome) {
         console.info("harmony-lock " + JSON.stringify({
@@ -195,7 +186,6 @@ Scope {
         property bool discardParked: false
         property var parkedResult: null
         property bool awaitingResume: false
-        property bool forced: false
         property bool restartQueued: false
         property bool ready: false
         property bool error: false
@@ -212,10 +202,8 @@ Scope {
             if (state.parked) {
                 root.diagnostic("resume", "cleanup-parked-worker");
                 root.stopWorker();
-            } else if (state.cancelling) {
-                cancelDeadline.restart();
-            } else if (state.restartQueued) {
-                root.finishRestart(false);
+            } else if (!state.cancelling && state.restartQueued) {
+                root.finishRestart();
             }
         }
     }
@@ -227,16 +215,6 @@ Scope {
             root.unavailable();
         }
     }
-    Timer {
-        id: cancelDeadline
-        interval: 3000
-        onTriggered: {
-            state.forced = true;
-            root.diagnostic("cancel", "cleanup-timeout");
-            if (worker.processId > 0)
-                worker.signal(9);
-        }
-    }
     Process {
         id: worker
         command: [Quickshell.env("HOME") + "/.local/lib/harmony/lock/fingerprint-auth"]
@@ -245,7 +223,7 @@ Scope {
         clearEnvironment: true
         onStarted: {
             if (state.cancelling && processId > 0)
-                signal(state.forced ? 9 : 2);
+                signal(2);
             else
                 root.diagnostic("authenticate", "started");
         }

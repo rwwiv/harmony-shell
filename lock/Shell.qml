@@ -10,6 +10,7 @@ Scope {
     id: root
 
     property var activeScreen: null
+    property bool entranceCovered: false
     property bool passwordServiceReady: false
     // Exact connector preference, never the pointer's current output.
     property string preferredOutput: Quickshell.env("HARMONY_LOCK_OUTPUT")
@@ -46,6 +47,7 @@ Scope {
             return true;
         }
         auth.reset();
+        entranceCovered = false;
         selectOutput(true);
         wallpaperSource = Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper").toString() + "?lock=" + (++wallpaperGeneration);
         if (!immediate && waitForWallpaper) {
@@ -133,8 +135,11 @@ Scope {
 
         wallpaperSource: root.wallpaperSource
         clockDate: clock.date
+        activeScreen: root.activeScreen
+        scaling: root.scaling
         onCovered: {
             if (root.preparingWallpaper) {
+                root.entranceCovered = true;
                 root.diagnostic("entrance-fade", "covered");
                 root.requestSessionLock();
             }
@@ -294,6 +299,10 @@ Scope {
                 anchors.fill: parent
                 controller: auth
                 interactive: lockSurface.interactive && sessionLock.secure
+                // The compositor presents a lock frame before reporting secure.
+                // Keep the same paint on that first frame and until auth starts.
+                showHandoffPrompt: lockSurface.interactive && root.entranceCovered
+                    && auth.initialPromptPending && (!sessionLock.secure || auth.enabled)
                 style: appearance
                 clockDate: clock.date
                 wallpaperSource: root.wallpaperSource

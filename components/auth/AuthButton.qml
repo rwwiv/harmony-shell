@@ -10,6 +10,7 @@ Controls.Button {
     property bool quiet: true
     property bool selected: false
     property color contentColor: style.foreground
+    property color disabledContentColor: style.disabled
     property int labelAlignment: Text.AlignHCenter
     readonly property real labelCenterY: contentItem.y + buttonLabel.y + buttonLabel.height / 2
     readonly property real labelInkTop: contentItem.y + buttonLabel.y + buttonLabel.baselineOffset + labelMetrics.tightBoundingRect.y
@@ -34,7 +35,7 @@ Controls.Button {
             style: root.style
             visible: root.iconName !== ""
             kind: root.iconName
-            color: root.enabled ? root.contentColor : root.style.disabled
+            color: root.enabled ? root.contentColor : root.disabledContentColor
             Layout.alignment: Qt.AlignVCenter
         }
         Text {
@@ -42,7 +43,7 @@ Controls.Button {
             visible: root.text !== ""
             text: root.text
             textFormat: Text.PlainText
-            color: root.enabled ? root.contentColor : root.style.disabled
+            color: root.enabled ? root.contentColor : root.disabledContentColor
             font.pixelSize: root.style.quietSize
             horizontalAlignment: root.labelAlignment
             Layout.fillWidth: true

@@ -14,6 +14,7 @@ Scope {
     readonly property bool echoResponse: state.echo
     property string authenticationState: "withdrawn"
     readonly property bool enabled: authenticationState === "ready"
+    readonly property bool initialPromptPending: state.initialPromptPending
     readonly property bool error: state.failed || (passwordAvailable ? fingerprint.error : state.error)
     readonly property string fingerprintHint: parallelAuth && enabled && fingerprint.ready ? fingerprint.message : ""
     readonly property bool fingerprintHintError: fingerprint.error
@@ -28,7 +29,7 @@ Scope {
     readonly property bool methodInstructionWaiting: available && !showCredential
     readonly property bool missingArt: false
     readonly property bool parallelAuth: Quickshell.env("HARMONY_LOCK_PARALLEL_AUTH") !== "0"
-    readonly property bool passwordAvailable: enabled && !parallelAuth && fingerprint.running
+    readonly property bool passwordAvailable: enabled && !parallelAuth && fingerprint.running && !state.openingPassword && state.context === null
     readonly property bool pending: state.submitted && state.context !== null
     readonly property bool powerAvailable: false
     readonly property string powerFailure: ""
@@ -59,19 +60,21 @@ Scope {
                 fingerprint.start();
         } else {
             fingerprint.start();
+            if (fingerprint.stopping && enabled && !state.accepted)
+                beginPassword("", false);
         }
+        state.initialPromptPending = false;
     }
     function beginPassword(explanation = "", animate = true) {
         if (!enabled || state.accepted)
             return;
         stateWillChange(animate);
-        cancelPassword();
+        cancelPassword(true);
         state.failed = false;
         state.error = explanation !== "";
         state.prompt = "";
         state.feedback = explanation;
         state.message = explanation;
-        state.openingPassword = true;
         const context = conversation.createObject(root, {
             generation: state.generation,
             firstMessageIsInitial: !animate
@@ -87,12 +90,13 @@ Scope {
         if (!context.start() && owns(context))
             unavailable("Could not start authentication. Check the Harmony PAM service.");
     }
-    function cancelPassword() {
+    function cancelPassword(keepField = false) {
         state.generation++;
+        // A retry replaces the conversation, not the password field.
+        state.openingPassword = keepField;
         const previous = state.context;
         state.context = null;
         conversationDeadline.stop();
-        state.openingPassword = false;
         state.responseRequired = false;
         state.submitted = false;
         state.echo = false;
@@ -119,14 +123,17 @@ Scope {
             accept();
             return;
         }
-        stateWillChange(result === PamResult.Failed);
-        cancelPassword();
-        if (result === PamResult.Failed) {
+        const retry = result === PamResult.Failed;
+        stateWillChange(false);
+        cancelPassword(retry);
+        if (retry) {
+            state.error = true;
+            state.message = "Authentication failed. Try again.";
             // A fresh conversation preserves PAM's own faillock/rate-limit policy.
             const generation = state.generation;
             Qt.callLater(function () {
                 if (generation === state.generation && root.enabled && state.context === null && !state.failed)
-                    root.beginPassword("Authentication failed. Try again.");
+                    root.beginPassword(state.message, false);
             });
         } else {
             state.failed = true;
@@ -152,9 +159,10 @@ Scope {
         const standardPassword = /^\s*password\s*:?\s*$/i.test(text);
         const keepEarlyDraft = state.openingPassword && standardPassword && !context.responseVisible;
         const nextPrompt = !text || standardPassword ? "Password" : text;
-        const nextMessage = context.responseRequired ? state.feedback : text || (state.openingPassword ? state.feedback : "Verifying…");
+        const nextMessage = context.responseRequired ? state.feedback : text || (state.openingPassword ? state.feedback : "");
         if (state.responseRequired !== context.responseRequired || state.message !== nextMessage || (context.responseRequired && (state.prompt !== nextPrompt || state.submitted || state.echo !== context.responseVisible)))
-            stateWillChange(!context.firstMessageIsInitial && !keepEarlyDraft && !(state.openingPassword && !context.responseRequired));
+            stateWillChange(!context.firstMessageIsInitial && !keepEarlyDraft
+                && !(!context.responseRequired && (state.openingPassword || state.submitted)));
         context.firstMessageIsInitial = false;
         const hadPrompt = state.responseRequired;
         state.error = context.messageIsError;
@@ -191,6 +199,7 @@ Scope {
         fingerprint.cancel();
         cancelPassword();
         state.accepted = false;
+        state.initialPromptPending = true;
         state.failed = false;
         state.error = false;
         state.message = "";
@@ -203,7 +212,7 @@ Scope {
         const context = state.context;
         if (typeof response !== "string" || !context || !owns(context) || !state.responseRequired || state.submitted || !context.responseRequired)
             return;
-        stateWillChange(true);
+        stateWillChange(false);
         state.submitted = true;
         state.responseRequired = false;
         state.feedback = "";
@@ -263,7 +272,7 @@ Scope {
 
         onAuthenticated: root.accept()
         onFailed: explanation => {
-            if (!root.parallelAuth)
+            if (!root.parallelAuth && state.context === null && !state.openingPassword)
                 root.beginPassword(explanation);
         }
     }
@@ -271,6 +280,7 @@ Scope {
         id: state
 
         property bool accepted: false
+        property bool initialPromptPending: true
         property var context: null
         property bool echo: false
         property bool error: false

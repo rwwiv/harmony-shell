@@ -17,6 +17,7 @@ FocusScope {
     property bool unifiedPrompt: false
     property bool keepCredentialWhilePending: false
     property bool credentialSubmitReady: true
+    property bool credentialDisplayOnly: false
     property bool motionReady: false
     property bool phaseMotionArmed: false
     readonly property bool animatePositions: motionReady && phaseMotionArmed && visible && style.motionEnabled
@@ -26,7 +27,6 @@ FocusScope {
     readonly property bool showMethodInstruction: controller.methodInstructionWaiting
     readonly property bool showPromptInstruction: unifiedPrompt && !showPromptProgress && showMethodInstruction
     readonly property string statusText: passiveStartup ? "Starting session…" : controller.pending ? "Verifying…" : ""
-    readonly property bool showSeparateStatus: statusText.length > 0 && !showPromptProgress
     readonly property bool showRecovery: !controller.available && !controller.showCredential && controller.message.length > 0
     function prepareStateMotion() {
         if (!motionReady || !visible || !style.motionEnabled)
@@ -164,7 +164,7 @@ FocusScope {
                     + (challengeText.lineCount > 1 ? Math.max(0, challengeText.contentHeight - challengeFontMetrics.height) : 0)
                 : credentialSlot.height
             // Feedback and fingerprint availability must not move the password field.
-            readonly property real visualBottom: Math.max(harmonyMark.y + harmonyMark.height, lowerStatus.visible ? group.y + lowerStatus.y + lowerStatus.height : 0, slotVisualBottom > 0 ? group.y + credentialSlot.y + slotVisualBottom : 0, secondaryAction.visible ? group.y + secondaryAction.y + secondaryAction.labelInkBottom : 0)
+            readonly property real visualBottom: Math.max(harmonyMark.y + harmonyMark.height, slotVisualBottom > 0 ? group.y + credentialSlot.y + slotVisualBottom : 0, secondaryAction.visible ? group.y + secondaryAction.y + secondaryAction.labelInkBottom : 0)
             TextMetrics {
                 id: challengeInkMetrics
                 font: composition.challengeText.font
@@ -191,7 +191,7 @@ FocusScope {
                 width: identityGroup.width
                 x: identityGroup.x
                 // Pixel gap is independent of canvas size and the overall center.
-                y: Math.max(identityGroup.height + root.style.spaceGroup, harmonyMark.height + root.style.spaceGroup - credentialSlot.y)
+                y: identityGroup.height + root.style.spaceGroup
                 transform: PositionShift {
                     id: groupShift
                     style: root.style
@@ -199,17 +199,6 @@ FocusScope {
                     animate: root.animatePositions
                 }
                 spacing: 0
-                StatusLabel {
-                    id: lowerStatus
-                    width: parent.width
-                    style: root.style
-                    text: root.statusText
-                    visible: root.showSeparateStatus
-                }
-                Item {
-                    width: root.style.px(1)
-                    height: lowerStatus.visible ? root.style.spaceRelated : 0
-                }
                 Item {
                     id: credentialSlot
                     width: parent.width
@@ -223,6 +212,7 @@ FocusScope {
                         visible: root.showCredentialField
                         available: root.controller.showCredential
                         canSubmit: root.credentialSubmitReady
+                        displayOnly: root.credentialDisplayOnly
                         pending: root.controller.pending
                         opacity: root.keepCredentialWhilePending && pending ? 0.65 : 1
                         Behavior on opacity {
@@ -315,7 +305,7 @@ FocusScope {
                 }
                 Item {
                     width: root.style.px(1)
-                    height: feedback.visible ? root.style.spaceAttached : 0
+                    height: !feedback.visible ? 0 : fingerprint.visible ? root.style.spaceRelated : root.style.spaceAttached
                 }
                 Text {
                     id: feedback

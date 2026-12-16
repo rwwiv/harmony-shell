@@ -29,6 +29,25 @@ PAM_MODULE_DESTINATION = Path("usr/lib/harmony/login/pam_harmony_first_login.so"
 PAM_SOURCE_LIMIT = 128 * 1024
 PAM_BUILD_TIMEOUT = 30
 
+ARCH_LOGIN_AUTH = {
+    "login": ("auth requisite pam_nologin.so", "auth include system-local-login"),
+    "system-local-login": ("auth include system-login",),
+    "system-login": (
+        "auth required pam_shells.so",
+        "auth requisite pam_nologin.so",
+        "auth include system-auth",
+    ),
+    "system-auth": (
+        "auth required pam_faillock.so preauth",
+        "-auth [success=2 default=ignore] pam_systemd_home.so",
+        "auth [success=1 default=bad] pam_unix.so try_first_pass nullok",
+        "auth [default=die] pam_faillock.so authfail",
+        "auth optional pam_permit.so",
+        "auth required pam_env.so",
+        "auth required pam_faillock.so authsucc",
+    ),
+}
+
 
 def entries():
     result = [("greeter.qml", "usr/share/harmony/greeter.qml", 0o644)]

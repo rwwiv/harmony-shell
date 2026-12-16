@@ -14,6 +14,7 @@ import sys
 import tempfile
 import uuid
 
+import login_files
 import stage
 
 
@@ -25,6 +26,11 @@ LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
 LOCK_PAM_KIND = "harmony-lock-pam-install"
 FINGERPRINT_WORKER = Path(".local/lib/harmony/lock/fingerprint-auth")
 FINGERPRINT_SOURCE = Path("integrations/pam/harmony-fingerprint-auth.c")
+LEGACY_LOCK_PASSWORD_PAM = (
+    b"# Password-only reauthentication; review against the host's existing lock policy.\n"
+    b"# Quickshell invokes pam_authenticate, not account/session management.\n"
+    b"auth include login\n"
+)
 SYSTEM_PYTHON = "/usr/bin/python3"
 CORE_COMMANDS = {
     SYSTEM_PYTHON: "python", "/usr/bin/quickshell": "quickshell",
@@ -260,14 +266,19 @@ def lock_pam_safe(root, target, *, directory=False):
               f"unexpected owner or writable PAM path: {path}")
 
 
+def check_lock_password_base(root):
+    for name, expected in login_files.ARCH_LOGIN_AUTH.items():
+        path = root / "etc/pam.d" / name
+        lock_pam_safe(root, path)
+        data, _ = read_file(path)
+        rows = [line.partition(b"#")[0].split() for line in data.splitlines()]
+        auth = [row for row in rows if row[:1] in ([b"auth"], [b"-auth"], [b"@include"])]
+        check(auth == [row.encode().split() for row in expected],
+              f"unrecognized password auth stack: {path}; review and manage locker PAM manually")
+
+
 def lock_pam_changes(root, source):
     lock_pam_safe(root, root / LOCK_PAM_BACKUPS, directory=True)
-    if root == Path("/"):
-        login = root / "etc/pam.d/login"
-        lock_pam_safe(root, login)
-        data, _ = read_file(login)
-        check(any(line.partition(b"#")[0].split()[:1] == [b"auth"] for line in data.splitlines()),
-              "locker requires a reviewed /etc/pam.d/login auth stack")
     changes = []
     for origin in stage.LOCK_PAM_EXAMPLES:
         name = lock_pam_destination(origin)
@@ -276,11 +287,15 @@ def lock_pam_changes(root, source):
         data, _ = read_file(source / origin)
         before = fingerprint(target)
         after = metadata(data, 0o644)
-        if before is not None:
-            check(before == after, f"existing PAM policy differs; review and manage it manually: {target}")
+        if before == after:
             continue
+        is_password = name.name == "harmony-lock"
+        legacy = is_password and before == metadata(LEGACY_LOCK_PASSWORD_PAM, 0o644)
+        check(before is None or legacy, f"existing PAM policy differs; review and manage it manually: {target}")
+        if is_password and (root == Path("/") or legacy):
+            check_lock_password_base(root)
         changes.append({"path": str(name), "source": origin,
-                        "before": None, "after": after, "data": data})
+                        "before": before, "after": after, "data": data})
     return changes
 
 
@@ -526,7 +541,8 @@ def main():
             root = home if args.destdir else Path("/")
             pam_changes = lock_pam_changes(root, source)
             for entry in pam_changes:
-                print(f"create locker PAM profile: {root / entry['path']}")
+                action = "replace + back up" if entry["before"] else "create"
+                print(f"{action} locker PAM profile: {root / entry['path']}")
             if args.install and pam_changes:
                 if args.destdir:
                     install_lock_pam(root, pam_changes)

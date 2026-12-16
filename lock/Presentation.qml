@@ -8,6 +8,7 @@ Item {
 
     required property var controller
     property bool interactive: true
+    property bool showHandoffPrompt: false
     required property var style
     property real wallpaperDitherStrength: 1.25
     property bool wallpaperEnabled: true
@@ -20,7 +21,7 @@ Item {
         scene.closeMenus();
     }
     function focusInput() {
-        if (interactive)
+        if (interactive && !showHandoffPrompt)
             scene.focusInput();
     }
 
@@ -29,6 +30,8 @@ Item {
         if (interactive)
             Qt.callLater(focusInput);
     }
+    onShowHandoffPromptChanged: if (!showHandoffPrompt)
+        Qt.callLater(focusInput)
 
     Wallpaper {
         anchors.fill: parent
@@ -43,12 +46,12 @@ Item {
         anchors.fill: parent
         backgroundVisible: false
         controller: root.controller
-        enabled: root.interactive
+        enabled: visible
         credentialSubmitReady: root.controller.submitReady
         fingerprintIndicator: root.interactive && root.controller.fingerprintHint.length > 0 ? readerIndicator : null
         secondaryActionText: root.controller.retryAvailable ? "Retry password" : root.controller.passwordAvailable ? "Use password" : ""
         style: root.style
-        visible: root.interactive
+        visible: root.interactive && !root.showHandoffPrompt
 
         onSecondaryActionRequested: {
             root.clearDraft();
@@ -56,6 +59,13 @@ Item {
                 root.controller.retryPassword();
             else
                 root.controller.usePassword();
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: root.showHandoffPrompt
+        sourceComponent: EntrancePrompt {
+            style: root.style
         }
     }
     LockClock {

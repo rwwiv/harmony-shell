@@ -17,9 +17,10 @@ locker also needs `busctl`, `gdbus`, `flock`, and `timeout`. `--with-lock` build
 the fingerprint worker with the system C compiler, PAM headers, and libsystemd
 headers. Fingerprint unlock requires `fprintd` and an enrolled finger.
 
-Setup uses sudo only to add missing `harmony-lock` and
-`harmony-lock-fingerprint` profiles under `/etc/pam.d/`. It leaves matching
-profiles alone and refuses to overwrite differing ones. A plain `--install`
+Setup uses sudo only for the two locker PAM profiles under `/etc/pam.d/`.
+It adds missing profiles and backs up and replaces the exact older Harmony
+password profile on the stock Arch login stack. It leaves matching profiles
+alone and refuses to overwrite custom ones. A plain `--install`
 leaves system PAM alone and rebuilds the fingerprint worker only if it is
 already installed. Without the worker, password unlock still works as long as
 the password PAM profile is installed.
@@ -29,6 +30,9 @@ Review `integrations/pam/harmony-lock` and
 ships inactive copies under `~/.local/share/harmony/examples/pam/`. The password
 stack must not claim the fingerprint reader. Setup does not change the host’s
 login, sudo, or greetd PAM policies.
+The locker password profile delays each failed attempt (two seconds nominal)
+instead of counting failures toward a password lockout. Existing login
+lockout counters are neither used nor reset by the locker.
 
 Setup does not lock the session or change your keybindings or idle settings.
 Save your work and keep an authenticated spare VT available when first testing
@@ -67,10 +71,10 @@ missing or slow. Wallpaper preload has a two-second budget before the
 compositor is asked to lock. `harmony-lock --immediate` skips that wait and
 any entrance animation.
 
-The wallpaper and clock fade over the desktop by default. The fade shares the
-two-second wallpaper budget and takes no input. The password box appears only
-after the compositor confirms the real lock. No desktop capture or Hyprland
-xray is needed.
+The wallpaper, clock, and lock controls fade in together by default. The fade
+shares the two-second wallpaper budget. The entrance draws the password box
+but takes no input; the real field takes over once the compositor confirms the
+lock. No desktop capture or Hyprland xray is needed.
 
 The clock appears on every display. The password box appears on one display;
 if that display is disconnected, another takes over and any draft is cleared.
@@ -97,6 +101,8 @@ idle timeout. If the reader is busy, unavailable, or out of attempts, use your
 password. During suspend, Harmony keeps an active scan but cannot unlock. The
 same scan continues after resume if the same lock is still active. Use
 **Retry password** if a password conversation fails to start or run.
+If you lock again while a previous scan is releasing the reader, you can use
+your password immediately. Fingerprint becomes available once cleanup finishes.
 
 ## Troubleshooting
 
