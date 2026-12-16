@@ -4,7 +4,6 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -22,11 +21,32 @@ class InstallError(Exception):
     """Installation cannot proceed safely."""
 
 
-BACKUPS = Path(".local/state/harmony/install-backups")
 LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
 LOCK_PAM_KIND = "harmony-lock-pam-install"
-REQUIRED = {*stage.ENTRYPOINTS, *stage.INSTALLER_FILES, *stage.LOCK_WALLPAPER_ASSETS,
-            "config/harmony/settings.json", "integrations/hyprland/harmony.lua"}
+SYSTEM_PYTHON = "/usr/bin/python3"
+CORE_COMMANDS = {
+    SYSTEM_PYTHON: "python", "/usr/bin/quickshell": "quickshell",
+    "/usr/bin/hyprctl": "hyprland", "systemctl": "systemd",
+    "/bin/bash": "bash", "/usr/bin/timeout": "coreutils",
+    "python3": "python", "quickshell": "quickshell",
+    "hyprctl": "hyprland", "timeout": "coreutils",
+}
+OPTIONAL_COMMANDS = {
+    "awww": "awww", "brightnessctl": "brightnessctl", "bluetui": "bluetui",
+    "busctl": "systemd", "cliphist": "cliphist", "easyeffects": "easyeffects",
+    "find": "findutils", "gdbus": "glib2", "gio": "glib2", "gtk-launch": "gtk3",
+    "ip": "iproute2", "matugen": "matugen", "nmtui": "networkmanager",
+    "/usr/bin/notify-send": "libnotify", "numbat": "numbat", "pactl": "pipewire-pulse",
+    "pgrep": "procps-ng", "pkill": "procps-ng", "satty": "satty", "ssh": "openssh",
+    "systemd-cat": "systemd", "tailscale": "tailscale", "uwsm-app": "uwsm",
+    "voxtype": "voxtype", "wiremix": "wiremix", "wl-copy": "wl-clipboard",
+    "wpctl": "wireplumber", "xdg-open": "xdg-utils",
+    "xdg-terminal-exec": "xdg-terminal-exec", "xkbcli": "libxkbcommon",
+    "/usr/bin/busctl": "systemd", "/usr/bin/gdbus": "glib2",
+    "/usr/bin/wl-copy": "wl-clipboard",
+}
+CORE_MODULES = {"gi": "python-gobject"}
+OPTIONAL_MODULES = {"PIL": "python-pillow", "PySide6": "pyside6"}
 
 
 def check(condition, message):
@@ -84,51 +104,7 @@ def install_path(path):
         return Path(".config/hypr/harmony.lua")
     if parts[:4] == ("integrations", "voxtype", "osd", "harmony"):
         return Path(".config/voxtype/osd/harmony", *parts[4:])
-    check(str(path) in stage.INSTALLER_FILES, f"unsupported destination: {path}")
-    return None
-
-
-def load_entries(source, payload):
-    """Snapshot all input bytes before changing any installed file."""
-    if payload:
-        safe_path(payload, directory=True)
-        manifest = json.loads(read_file(payload / "manifest.json")[0])
-        check(manifest.get("schema_version") == 1, "unsupported payload manifest")
-        entries = []
-        listed = {"manifest.json"}
-        for entry in manifest["files"]:
-            origin = relative(entry["source"])
-            dest = relative(entry["destination"])
-            check(stage.destination(origin) == dest, f"invalid payload mapping: {origin}")
-            check(str(dest) not in listed, f"duplicate payload path: {dest}")
-            listed.add(str(dest))
-            data, mode = read_file(payload / dest)
-            check(mode <= 0o777 and metadata(data, mode) == {
-                "sha256": entry["sha256"], "mode": int(entry["mode"], 8)},
-                f"payload hash/mode mismatch: {dest}")
-            entries.append((str(origin), dest, data, mode))
-        actual = set()
-        for directory, dirs, files in os.walk(payload, followlinks=False):
-            for name in dirs:
-                safe_path(Path(directory) / name, directory=True)
-            for name in files:
-                path = Path(directory) / name
-                safe_path(path)
-                actual.add(path.relative_to(payload).as_posix())
-        check(actual == listed, "payload has unlisted or missing files")
-        provenance = {key: manifest.get(key) for key in ("source_revision", "source_dirty")}
-    else:
-        entries = []
-        for entry in stage.plan(source):
-            data = entry.source.read_bytes()
-            mode = stat.S_IMODE(entry.source.stat().st_mode) & 0o777
-            entries.append((entry.origin, entry.destination, data, mode))
-        provenance = stage.provenance(source)
-    origins = {entry[0] for entry in entries}
-    check(REQUIRED <= origins, f"missing release files: {', '.join(sorted(REQUIRED - origins))}")
-    for prefix in ("bin/", "systemd/", "integrations/voxtype/osd/harmony/"):
-        check(any(name.startswith(prefix) for name in origins), f"missing release directory: {prefix}")
-    return entries, provenance
+    raise InstallError(f"unsupported destination: {path}")
 
 
 def check_xdg(home):
@@ -146,18 +122,31 @@ def check_xdg(home):
         check(not value or Path(value) == default, f"nondefault {variable} is unsupported: {value}")
 
 
-def missing_dependencies(items):
-    missing = []
-    for item in items:
-        if "module" in item:
-            label = f"Python module {item['module']}"
-            found = importlib.util.find_spec(item["module"]) is not None
-        else:
-            label = item["command"]
-            found = shutil.which(label) is not None
-        if not found:
-            missing.append((label, item["package"]))
-    return missing
+def missing_commands(commands):
+    return [(name, package) for name, package in commands.items() if not shutil.which(name)]
+
+
+def missing_python_modules(names):
+    script = """
+import importlib.util
+import sys
+
+if sys.version_info < (3, 11):
+    sys.exit("Python 3.11 or newer is required")
+for name in sys.argv[1:]:
+    if importlib.util.find_spec(name) is None:
+        print(name)
+"""
+    try:
+        result = subprocess.run(
+            [SYSTEM_PYTHON, "-B", "-c", script, *names], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise InstallError(f"could not check {SYSTEM_PYTHON}: {error}") from error
+    check(result.returncode == 0,
+          f"could not check {SYSTEM_PYTHON}: {result.stderr.strip() or result.returncode}")
+    return set(result.stdout.splitlines())
 
 
 def pacman_packages(pacman, flag):
@@ -207,11 +196,17 @@ def report_dependencies(core, optional):
             print(f"  Not in cached pacman repositories{aur}: {', '.join(sorted(unverified))}")
 
 
-def dependencies(source, payload, *, report=False):
-    spec = json.loads(read_file((payload or source) / "dependencies.json")[0])
-    core = missing_dependencies(spec["core"])
+def dependencies(*, report=False):
+    core = missing_commands(CORE_COMMANDS)
+    optional = missing_commands(OPTIONAL_COMMANDS) if report else []
+    if shutil.which(SYSTEM_PYTHON):
+        modules = CORE_MODULES | (OPTIONAL_MODULES if report else {})
+        missing = missing_python_modules(modules)
+        for group, probes in ((core, CORE_MODULES), (optional, OPTIONAL_MODULES)):
+            group.extend((f"Python module {name}", package)
+                         for name, package in probes.items() if name in missing)
     if report:
-        report_dependencies(core, missing_dependencies(spec["optional"]))
+        report_dependencies(core, optional)
         return not core
     check(not core, f"missing core dependencies: {', '.join(label for label, _ in core)}")
 
@@ -252,14 +247,12 @@ def lock_pam_changes(root, source):
         data, _ = read_file(login)
         check(any(line.partition(b"#")[0].split()[:1] == [b"auth"] for line in data.splitlines()),
               "locker requires a reviewed /etc/pam.d/login auth stack")
-    archive = (source / "manifest.json").is_file()
     changes = []
     for origin in stage.LOCK_PAM_EXAMPLES:
         name = lock_pam_destination(origin)
         target = root / name
         lock_pam_safe(root, target)
-        template = source / (f"share/harmony/examples/pam/{name.name}" if archive else origin)
-        data, _ = read_file(template)
+        data, _ = read_file(source / origin)
         before = fingerprint(target)
         after = metadata(data, 0o644)
         if before is not None:
@@ -271,35 +264,46 @@ def lock_pam_changes(root, source):
 
 
 def install_lock_pam(root, changes):
-    install(root, changes, {"kind": LOCK_PAM_KIND}, backup_root=LOCK_PAM_BACKUPS,
-            destination_for=lock_pam_destination, expected_kind=LOCK_PAM_KIND)
+    install_system_files(root, changes, {"kind": LOCK_PAM_KIND}, backup_root=LOCK_PAM_BACKUPS,
+                         destination_for=lock_pam_destination, expected_kind=LOCK_PAM_KIND)
 
 
 def preflight(home, entries):
     safe_path(home, directory=True)
-    safe_path(home / BACKUPS, directory=True)
     changes = []
     destinations = set()
-    for origin, dest, data, mode in entries:
-        name = install_path(dest)
-        if name is None:
-            continue
+    for entry in entries:
+        name = install_path(entry.destination)
         check(name not in destinations, f"installation collision: {name}")
         destinations.add(name)
         target = home / name
-        before = fingerprint(target)
-        if str(name).startswith(".config/harmony/") and before is not None:
+        safe_path(target)
+        exists = target.exists()
+        if name.parts[:2] == (".config", "harmony") and exists:
             print(f"preserve {name}")
             continue
-        after = metadata(data, mode)
-        if before == after:
+        data, mode = read_file(entry.source)
+        mode &= 0o777
+        if exists and read_file(target) == (data, mode):
             continue
-        changes.append({"path": str(name), "source": origin, "before": before,
-                        "after": after, "data": data})
+        print(f"{'replace' if exists else 'create'} {name}")
+        changes.append((target, data, mode))
     for name in destinations:
         check(not any(parent in destinations for parent in name.parents),
               f"installation file/directory collision: {name}")
     return changes
+
+
+def install_home_files(changes):
+    if not changes:
+        print("Already up to date; no files changed.")
+        return
+    for target, data, mode in changes:
+        try:
+            atomic_write(target, data, mode)
+        except OSError as error:
+            raise InstallError(f"could not install {target}: {error}") from error
+    print(f"Installed {len(changes)} files. No services or desktop configuration activated.")
 
 
 def sync_directory(path):
@@ -345,8 +349,8 @@ def save_manifest(backup, manifest):
     atomic_write(backup / "manifest.json", (json.dumps(manifest, indent=2) + "\n").encode(), 0o600)
 
 
-def restore(home, backup, dry_run=False, *, backup_root=BACKUPS,
-            destination_for=None, expected_kind=None):
+def restore_system_files(home, backup, dry_run=False, *, backup_root,
+                         destination_for, expected_kind):
     safe_path(backup, directory=True)
     check(backup.parent == home / backup_root, f"backup must be directly under {home / backup_root}")
     manifest = json.loads(read_file(backup / "manifest.json")[0])
@@ -361,12 +365,7 @@ def restore(home, backup, dry_run=False, *, backup_root=BACKUPS,
         seen.add(str(name))
         # A journal may restore only the installer's owned destinations.
         origin = relative(entry["source"])
-        if destination_for is None:
-            dest = stage.restore_destination(origin)
-            destination = install_path(dest) if dest is not None else None
-        else:
-            destination = destination_for(origin)
-        check(destination == Path(name), f"invalid restore path: {name}")
+        check(destination_for(origin) == Path(name), f"invalid restore path: {name}")
         target = home / name
         current = fingerprint(target)
         if current == entry["before"]:
@@ -390,8 +389,8 @@ def restore(home, backup, dry_run=False, *, backup_root=BACKUPS,
         save_manifest(backup, manifest)
 
 
-def install(home, changes, provenance, *, backup_root=BACKUPS,
-            destination_for=None, expected_kind=None):
+def install_system_files(home, changes, provenance, *, backup_root,
+                         destination_for, expected_kind):
     if not changes:
         print("Already up to date; no files changed.")
         return
@@ -425,8 +424,8 @@ def install(home, changes, provenance, *, backup_root=BACKUPS,
         print(f"Installation failed; recovery journal retained at {backup}", file=sys.stderr)
         if manifest["status"] != "preparing":
             try:
-                restore(home, backup, backup_root=backup_root,
-                        destination_for=destination_for, expected_kind=expected_kind)
+                restore_system_files(home, backup, backup_root=backup_root,
+                                     destination_for=destination_for, expected_kind=expected_kind)
             except (InstallError, OSError, ValueError, KeyError) as error:
                 print(f"Automatic recovery failed: {error}; use --restore {backup}", file=sys.stderr)
         raise
@@ -439,20 +438,17 @@ def main():
     action.add_argument("--check", action="store_true", help="check dependencies only")
     action.add_argument("--dry-run", action="store_true", help="preview, without writing")
     action.add_argument("--install", action="store_true", help="install files without activation")
-    action.add_argument("--restore", type=Path, metavar="BACKUP", help="guardedly undo an installation")
     parser.add_argument("--destdir", type=Path, help="isolated home-like root; skip host dependency/XDG checks")
-    parser.add_argument("--payload", type=Path, help="install a staged payload, verifying its manifest")
     parser.add_argument("--with-lock", action="store_true",
                         help="also install the locker password and fingerprint PAM profiles")
     parser.add_argument("--lock-pam", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     source = Path(__file__).resolve().parents[1]
-    payload = Path(os.path.abspath(args.payload)) if args.payload else (source if (source / "manifest.json").is_file() else None)
     home = Path(os.path.abspath(args.destdir)) if args.destdir else Path.home()
     try:
         check(sys.version_info >= (3, 11), "Python 3.11 or later is required")
         if args.lock_pam:
-            check(args.install and not (args.destdir or args.payload or args.with_lock) and os.geteuid() == 0,
+            check(args.install and not (args.destdir or args.with_lock) and os.geteuid() == 0,
                   "internal locker PAM installation requires root")
             os.umask(0o022)
             root = Path("/")
@@ -460,7 +456,6 @@ def main():
             return 0
         if args.with_lock:
             check(os.geteuid() != 0, "run --with-lock as the desktop user; it invokes sudo only for PAM")
-            check(not args.restore, "use --restore without --with-lock to restore the user files")
             check(not args.destdir or home != Path("/"), "--destdir must be an isolated install root")
             if not args.destdir:
                 lock_dependencies()
@@ -468,19 +463,13 @@ def main():
                 lock_pam_changes(home if args.destdir else Path("/"), source)
                 print("Locker dependencies and PAM destinations checked.")
         if args.check:
-            return 0 if dependencies(source, payload, report=True) else 2
+            return 0 if dependencies(report=True) else 2
         if not args.destdir:
             check_xdg(home)
-        if args.restore:
-            restore(home, Path(os.path.abspath(args.restore)))
-            return 0
-        entries, provenance = load_entries(source, payload)
-        changes = preflight(home, entries)
-        for entry in changes:
-            print(f"{'replace + back up' if entry['before'] else 'create'} {entry['path']}")
+        changes = preflight(home, stage.plan(source))
         print(f"{len(changes)} file(s) would change; existing settings and unlisted files are preserved.")
         if args.install and not args.destdir:
-            dependencies(source, payload)
+            dependencies()
         if args.with_lock:
             root = home if args.destdir else Path("/")
             pam_changes = lock_pam_changes(root, source)
@@ -498,7 +487,7 @@ def main():
                     )
                     check(result.returncode == 0, "locker PAM installation failed; user files were not changed")
         if args.install:
-            install(home, changes, provenance)
+            install_home_files(changes)
     except (InstallError, stage.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
         print(f"install: {error}", file=sys.stderr)
         return 2

@@ -1,57 +1,44 @@
-# Offline preparation and owner-run file migration
+# Historical Harmony layout migration
 
-`prepare.py` writes only private staging. `install.py` installs or rolls back
-files only when explicitly run by the owner. Neither tool moves the repository,
-invokes runtime helpers, controls processes, or reloads/restarts anything.
+These tools supported the one-time move from the old Quickshell checkout layout.
+They are retained as a historical reference and to roll back that migration
+using an existing migration backup.
 
-Run preparation and read-only preflight from the source checkout. Payload and
-prepared paths must be new, disjoint, outside the input home, with existing
-unlinked parents. The backup must also be new and disjoint from those artifacts,
-but may live inside the home in a safe persistent directory. It must not overlap
-any managed runtime/config/state directory or an integration source directory,
-including ancestors and descendants. No symlink components are permitted.
-Use different names rather than overwriting previous runs.
-Run as the owning user, not with `sudo`.
+For current installs, upgrades, and release recovery, use `setup.sh` as
+documented in the [release installation guide](../deploy/README.md). The legacy
+migration loader's allowlist does not include current release documentation or
+installer metadata, so it cannot install current release payloads.
 
-```sh
-python3 -B deploy/stage.py --source "$PWD" --output /tmp/opencode/harmony-payload
-python3 -B migration/prepare.py --home "$HOME" --output /tmp/opencode/harmony-prepared
-mkdir -p -m 700 "$HOME/.local/state/harmony-migration"
-python3 -B migration/install.py preflight --home "$HOME" --payload /tmp/opencode/harmony-payload --prepared /tmp/opencode/harmony-prepared --backup "$HOME/.local/state/harmony-migration/initial"
-```
+## Roll back the historical migration
 
-There is no automated suite; its rewrite is deferred. Follow the static checks
-and isolated installation guidance in the [root README](../README.md). These
-scripts document the one-time layout migration, not routine release upgrades.
-
-Staging uses tracked source files, not arbitrary untracked additions. Ensure
-the intended runtime additions are tracked before staging. It does not copy
-`out.txt`. Preflight does not create the rollback directory or change live files.
-
-Only after the separate owner-coordinated stop/quiescence procedure, install:
+As the owning user, stop `harmony-panel.service` and
+`harmony-notifications.service`, close the migrated launcher if running, and
+quiesce callers and settings writers before restoring files. Run from the source
+checkout without `sudo`. Substitute the existing migration backup directory
+containing `journal.json` if it differs from the example:
 
 ```sh
-python3 -B migration/install.py install --home "$HOME" --payload /tmp/opencode/harmony-payload --prepared /tmp/opencode/harmony-prepared --backup "$HOME/.local/state/harmony-migration/initial"
+python3 -B migration/install.py rollback --home "$HOME" --backup "$HOME/.local/state/harmony-migration-20261102"
 ```
 
-Installation repeats the complete preflight, then saves rollback copies before
-any live replacement. This command does not stop or start anything. The owner
-must coordinate service and caller cutover separately. For rollback, first
-perform the separately coordinated quiescence procedure, then run:
+Keep the backup private and persistent. The journal records input artifact
+locations for overlap checks; rollback does not require the original payload
+or preparation directories to remain. It preserves intervening file changes
+and reports conflicts. Resolve conflicts before restarting the restored
+services.
 
-```sh
-python3 -B migration/install.py rollback --home "$HOME" --backup "$HOME/.local/state/harmony-migration/initial"
-```
+If the primary checkout was relocated during cutover, restore it to its old
+location (`~/.config/quickshell`, which must be absent before the move) and run
+`git worktree repair` there before starting the old units. Reload the user
+systemd configuration, start the restored services as appropriate, reload
+Hyprland, and check `hyprctl configerrors`. The rollback tool only restores
+files; it does not move the checkout, control processes, or reload anything.
 
-Keep the rollback directory private and durable until cutover is verified. The
-example stores it under `~/.local/state/harmony-migration`, separate from both
-legacy and migrated state. Do not store the only rollback copy in disposable
-`/tmp/opencode`. The journal records input artifact locations for overlap checks;
-rollback does not require those temporary payload/prepared directories to remain.
-The owner-created parent above is not managed or removed by rollback.
+## Historical preparation contract
 
-The preparation output must not exist, must be outside the input home, and must have an
-existing parent with no symlink components. The input uses conventional
+`prepare.py` wrote private staging without modifying live files. Its output had
+to be a new path outside the input home with an existing parent and no symlink
+components. The migration tools use conventional
 `~/.config`, `~/.local/share`, `~/.local/lib`, and `~/.local/state` locations;
 `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` must be
 unset/empty or equal those conventional paths (`~/.cache` for cache). All
@@ -87,9 +74,9 @@ identical contents preserve the existing destination mode. Symlink files and
 ancestors are refused rather than followed. No originals are removed. I/O
 failure while writing may leave incomplete staging, which must not be installed.
 
-## Installation and rollback contract
+## Historical installer and rollback contract
 
-The installer completes these checks before any write (including backups):
+The legacy installer performs these checks before writing files or backups:
 
 1. Require manifest `version == 1` and the expected absolute `home`. Restrict
    relative paths to the integration/config/state allowlist above; reject
@@ -147,32 +134,4 @@ proof or a signed bill of materials: a consistently omitted non-entrypoint
 dependency requires source/runtime testing to detect. Do not substitute wildcard
 copies for the installer or restore backups over intervening changes.
 If backup creation fails, the journal remains `backing_up`; no live replacements
-have started, and rollback refuses that incomplete backup. Keep it for inspection
-and use a new backup path on a fresh attempt.
-
-## Owner cutover, not performed here
-
-- Coordinate the installed QML and helper deployment with all callers: menu,
-  launcher, `qs-dmenu`, OSD compatibility client, theme notification marker, user units,
-  Hyprland dictation/outside-press bindings, and Voxtype's separate settings
-  reader. Preparing a subset does not produce an activatable migration.
-- Recheck the manifest immediately before installation. Back up live integration
-  files and settings with their modes. Resolve divergent settings explicitly;
-  do not overwrite either version. Review any custom XDG locations and callers
-  not covered by this allowlist.
-- Move the primary source checkout from `~/.config/quickshell` to
-  `~/Developer/personal/harmony` as a separately coordinated owner operation.
-  Inventory linked worktrees and their git metadata first. Preserve the
-  untracked `out.txt` and all other uncommitted/untracked work; use git worktree
-  repair for the moved main checkout and linked worktrees, then verify their
-  status and gitdir links. Do not delete the old checkout as a substitute for
-  moving/repairing it. No move or repair command is run by this tool.
-- Install the coordinated artifacts and migrated config/state, reload user
-  systemd units, then perform the owner-approved service restart and binding
-  reload. Old resident processes still own old IPC paths until restarted;
-  changing callers alone can split the session. The runtime namespace becomes
-  `$XDG_RUNTIME_DIR/harmony`, not a copied legacy runtime directory.
-- Verify launcher, panel, notifications, dictation, OSD, theme changes, and
-  capture preferences together. Keep old files/backups for a coordinated
-  rollback until the new session is verified. No activation commands are
-  included in the prepare tool.
+have started, and rollback refuses that incomplete backup. Keep it for inspection.

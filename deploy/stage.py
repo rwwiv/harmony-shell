@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
-"""Build an offline Harmony payload from a checkout or unpacked source archive."""
+"""Plan a Harmony install from a checkout or unpacked source archive."""
 
-import argparse
 from dataclasses import dataclass
-import hashlib
-import json
-import os
 from pathlib import Path, PurePosixPath
-import shutil
 import stat
 import subprocess
-import sys
 
 
 class StageError(Exception):
@@ -30,14 +24,9 @@ LEGACY_AUTH_DEPENDENCIES = ("DisplayScale.js", "PowerController.qml", "PowerPoli
 LOCK_PAM_EXAMPLES = ("integrations/pam/harmony-lock", "integrations/pam/harmony-lock-fingerprint")
 LOCK_WALLPAPER_ASSETS = ("lock/shaders/gaussian.frag.qsb", "lock/shaders/finish.frag.qsb",
                          "lock/shaders/blue-noise.png")
-INSTALLER_FILES = ("setup.sh", "deploy/install.py", "deploy/stage.py", "dependencies.json")
-RELEASE_DOCS = ("README.md", "DESIGN.md", "docs/DEPENDENCIES.md", "docs/INTEGRATIONS.md",
-                "docs/RELEASING.md", "docs/ACTION_HELPERS.md", "docs/LOCK.md", "deploy/README.md",
-                "harmony-panel/README.md", "harmony-notifications/README.md",
-                "dmenu/README.md", "components/README.md", "components/STYLE.md",
-                "components/ACTIONS.md", "harmony-panel/STYLE.md",
-                "harmony-panel/DESIGN_LANGUAGE.md", "harmony-panel/AGENTS.md",
-                "harmony-panel/TUNNELS.md", "harmony-polkit/README.md",
+RELEASE_DOCS = ("README.md", "docs/DEPENDENCIES.md", "docs/INTEGRATIONS.md",
+                "docs/ACTION_HELPERS.md", "docs/LOCK.md", "deploy/README.md",
+                "harmony-notifications/README.md", "harmony-polkit/README.md",
                 "integrations/voxtype/osd/harmony/README.md")
 IGNORED_DIRS = {"tests", "docs", "__pycache__", "node_modules", "migration"}
 RESOURCE_SUFFIXES = {".qml", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp",
@@ -65,8 +54,6 @@ def destination(path):
         return PurePosixPath("share/harmony", path)
     if path.suffix in {".pyc", ".pyo"} or (path.suffix == ".md" and not license_file):
         return None
-    if str(path) in INSTALLER_FILES:
-        return path
     if parts[0] == "bin":
         if len(parts) != 2:
             raise StageError(f"wrapper must be directly in bin/: {path}")
@@ -95,16 +82,6 @@ def destination(path):
                 or ("assets" in parts and path.suffix in {".json", ".txt"})):
             return PurePosixPath("share/harmony", path)
     raise StageError(f"unknown runtime file, add an explicit staging rule: {path}")
-
-
-def restore_destination(path):
-    if path.parent == PurePosixPath("authui") and path.name in LEGACY_AUTH_FILES:
-        return PurePosixPath("share/harmony", path)
-    if path.parent == PurePosixPath("login") and path.name in LEGACY_AUTH_DEPENDENCIES:
-        return PurePosixPath("share/harmony", path)
-    if path.parts[:2] == ("lock", "shaders") and path.suffix == ".frag":
-        return PurePosixPath("share/harmony", path)
-    return destination(path)
 
 
 @dataclass(frozen=True)
@@ -145,22 +122,29 @@ def plan(source):
         else:
             dest = destination(path)
             if dest is not None:
-                if not stat.S_ISREG(resolved.stat().st_mode):
+                mode = resolved.stat().st_mode
+                if not stat.S_ISREG(mode):
                     raise StageError(f"source is not a regular file: {path}")
+                if path.parts[0] == "bin" and not mode & stat.S_IXUSR:
+                    raise StageError(f"entrypoint must be executable: {path}")
                 entries.append(Entry(resolved, str(path), dest))
 
     roots = (*RUNTIME_ROOTS, *ENTRYPOINTS, *LOCK_PAM_EXAMPLES, "bin", "config/harmony", "systemd",
              "integrations/hyprland/harmony.lua", "integrations/voxtype/osd/harmony",
-             "licenses", "LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "NOTICE",
-             *INSTALLER_FILES, *RELEASE_DOCS)
+             "licenses", "LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "NOTICE", *RELEASE_DOCS)
     for name in roots:
         local = source / name
         if local.exists() or local.is_symlink():
             visit(local, PurePosixPath(name))
-    paths = {entry.destination for entry in entries}
-    missing_shaders = set(LOCK_WALLPAPER_ASSETS) - {entry.origin for entry in entries}
+    origins = {entry.origin for entry in entries}
+    missing_shaders = set(LOCK_WALLPAPER_ASSETS) - origins
     if missing_shaders:
-        raise StageError("missing lock wallpaper assets; run make wallpaper-noise wallpaper-shaders: " + ", ".join(sorted(missing_shaders)))
+        raise StageError("missing lock wallpaper assets; run make wallpaper-noise wallpaper-shaders: "
+                         + ", ".join(sorted(missing_shaders)))
+    missing_entrypoints = set(ENTRYPOINTS) - origins
+    if missing_entrypoints:
+        raise StageError(f"missing release entrypoints: {', '.join(sorted(missing_entrypoints))}")
+    paths = {entry.destination for entry in entries}
     if len(paths) != len(entries):
         raise StageError("staged file collision")
     for path in paths:
@@ -170,7 +154,7 @@ def plan(source):
 
 
 def provenance(source):
-    """Git is optional metadata, never the authority for payload membership."""
+    """Record optional Git metadata for the system-login journal."""
     try:
         def git(*args):
             return subprocess.run(["git", "-C", str(source), *args], check=True,
@@ -179,63 +163,3 @@ def provenance(source):
                 "source_dirty": bool(git("status", "--porcelain"))}
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return {"source_revision": None, "source_dirty": None}
-
-
-def stage(source, output):
-    source = Path(source).resolve(strict=True)
-    output = Path(os.path.abspath(output))
-    if any(path.is_symlink() for path in (output, *output.parents)):
-        raise StageError(f"output must not traverse symlinks: {output}")
-    if output == source or source.is_relative_to(output) or output.is_relative_to(source):
-        raise StageError("output must be outside the source tree")
-    existed = output.exists()
-    if existed and (not output.is_dir() or any(output.iterdir())):
-        raise StageError(f"output collision, expected a new or empty directory: {output}")
-    entries = plan(source)
-    manifest = {"schema_version": 1, **provenance(source), "files": []}
-    created = False
-    try:
-        if not existed:
-            output.mkdir()
-            created = True
-        for entry in entries:
-            target = output / entry.destination
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with entry.source.open("rb") as reader, target.open("xb") as writer:
-                shutil.copyfileobj(reader, writer)
-            mode = stat.S_IMODE(entry.source.stat().st_mode) & 0o777
-            target.chmod(mode)
-            manifest["files"].append({"source": entry.origin, "destination": str(entry.destination),
-                                      "mode": oct(mode), "sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
-        with (output / "manifest.json").open("x") as stream:
-            json.dump(manifest, stream, indent=2)
-            stream.write("\n")
-    except BaseException:
-        if created:
-            shutil.rmtree(output)
-        elif existed:
-            for child in output.iterdir():
-                if child.is_dir() and not child.is_symlink():
-                    shutil.rmtree(child)
-                else:
-                    child.unlink()
-        raise
-    return manifest
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    try:
-        manifest = stage(args.source, args.output)
-    except (StageError, OSError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f"stage: {error}", file=sys.stderr)
-        return 2
-    print(f"Staged {len(manifest['files'])} files in {args.output}; not installed or activated.")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

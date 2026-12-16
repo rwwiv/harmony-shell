@@ -561,7 +561,7 @@ helper PID from `pgrep -af 'dev/preview/vt-preview.py'` using `kill -TERM PID`
 (replace `PID` with the printed helper PID); do not stop greetd or the
 existing desktop to end this preview. Native DRM acquisition, VT switching and
 return-to-desktop behavior require owner verification; static checks do not prove
-them. This harness remains source-only and is excluded from installed payloads.
+them. The installer does not copy this source-only harness.
 
 ### Production settings
 
@@ -586,44 +586,14 @@ public account/session metadata and may be 0644 for the dedicated greeter user.
 Do not launch a greeter from user-writable QML, symlink it into a home directory,
 or put credentials in this JSON. The dedicated `greeter` account must not be root.
 
-## Offline system payload
-
-Run as a regular user from the checkout, choosing a new output path:
-
-```sh
-/usr/bin/python3 -B deploy/stage_login.py --output /tmp/opencode/harmony-login-payload
-```
-
-Output must not already exist. Its ancestors must be real directories owned by
-root or the current user, without group/other write permission unless protected
-by the sticky bit. Assembly uses an exclusively created 0700 directory, published
-as 0755 only after completion. Use an exclusively owned source and destination;
-this is not a sandbox against another process with the same UID. Root invocation
-is refused; staging does not need privileged filesystem access.
-
-The payload is a system-root tree plus a SHA-256/mode manifest:
-
-- `usr/share/harmony/`: greeter, shared visuals and validated login controller.
-- `usr/lib/harmony/login/`: dedicated compositor/UI launchers.
-- `etc/harmony/greeter.sway`: inactive compositor defaults.
-- `usr/share/harmony/examples/`: JSON and greetd configuration templates.
-- `usr/share/doc/harmony-login/`: this guide.
-- `usr/share/licenses/harmony-login/` and artwork notices: retained licenses.
-
-It deliberately does not create `/etc/greetd/config.toml`, active login JSON,
-service links, PAM overrides, users or boot images. Staging does not install the
-payload. The explicit system-login mode below installs root-owned files; the
-ownership of an unprivileged staging tree is not suitable for live login.
-
-The payload includes the shared `components/auth/` presentation and excludes
-preview entrypoints and fake controllers.
-
 ## System-login file installation
 
-The full source checkout/archive supports `setup.sh --system-login`. This is
-separate from the default home installer and is not included in a home-only
-release payload. It installs files only: no package installation, account creation,
-service enable/start/stop, display-manager selection, compositor reload or boot
+Run `setup.sh --system-login` from a trusted source checkout or unpacked source
+archive. This installs the greeter and shared auth components under
+`/usr/share/harmony/`, its launchers under `/usr/lib/harmony/login/`, and
+configuration under `/etc/harmony/`. It does not install the fake previews.
+There is no separate staged payload. This mode installs files only: no package
+installation, account creation, service control, display-manager selection, compositor reload or boot
 configuration changes. Install or restore from the logged-in desktop while
 greetd manages the session. The next greeter launch reads the installed UI.
 Let the operation finish before logging out: files are replaced atomically
@@ -656,8 +626,7 @@ installer. Run isolated operations as a regular user, never root; the existing
 destination and its ancestors must be trusted directories owned by you or root,
 without other-user write access except sticky directories. Same-UID concurrent
 mutation is outside this installer contract. `--check` inspects live dependencies
-and cannot be combined with `--destdir`. A verified `stage_login.py` payload may
-be supplied with `--payload`.
+and cannot be combined with `--destdir`.
 
 For a later owner-controlled installation, first inspect dependencies and changes:
 
@@ -751,7 +720,7 @@ is established by the isolated file-installer checks.
 Use a disposable VM first:
 
 1. Install a supported Quickshell build, greetd, Sway and the selected user session
-   through the OS package manager. The payload installer does not install these
+   through the OS package manager. Harmony does not install these
    dependencies. Rebuild Quickshell if its Qt build/runtime versions do not match.
    On unpatched 0.3.2, check the known retry and account-switch failure. Do not use
    verbose version reporting when collecting basic version metadata; it also
@@ -821,7 +790,7 @@ existing configuration or persistent data.
 
 ## Verification limits
 
-`make check`, Qt 6 lint and isolated staging do not prove PAM, focus, session
+`make check`, Qt 6 lint and isolated file installation do not prove PAM, focus, session
 startup or hardware behavior. A fake protocol peer proves only the tested message
 ordering. Offscreen checks without a greetd socket must not create an authentication
 request. The existing automated suite remains retired; no old runners or fixtures

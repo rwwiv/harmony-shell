@@ -11,13 +11,13 @@ import re
 import sys
 
 import install as transaction
+import login_files
 import stage
-import stage_login
 
 
 BACKUPS = Path("var/lib/harmony/login-backups")
 KIND = "harmony-system-login-install"
-GENERATED = {stage_login.PAM_MODULE_ORIGIN: stage_login.PAM_MODULE_DESTINATION,
+GENERATED = {login_files.PAM_MODULE_ORIGIN: login_files.PAM_MODULE_DESTINATION,
              "generated/login.json": Path("etc/harmony/login.json"),
              "generated/greetd.toml": Path("etc/greetd/config.toml"),
              "generated/greetd.pam": Path("etc/pam.d/greetd")}
@@ -60,7 +60,7 @@ PAM_FINGERPRINT_AUTH = (
 )
 PAM_FINGERPRINT = (*PAM_STOCK[:2], *PAM_FINGERPRINT_AUTH, *PAM_STOCK[3:])
 PAM_FINGERPRINT_NOTE = "# Harmony auth profile: recheck --fingerprint after system PAM auth policy changes."
-FIRST_LOGIN = "/" + str(stage_login.PAM_MODULE_DESTINATION)
+FIRST_LOGIN = "/" + str(login_files.PAM_MODULE_DESTINATION)
 FIRST_LOGIN_SESSION = f"session optional {FIRST_LOGIN}"
 # This opt-in profile is for local password accounts. Do not treat a null
 # password or an alternate homed credential as evidence of a password login.
@@ -77,7 +77,7 @@ PAM_FIRST = (*PAM_STOCK[:2], *PAM_FIRST_AUTH, *PAM_STOCK[3:], FIRST_LOGIN_SESSIO
 
 
 def destination_for(origin):
-    mappings = {source: Path(destination) for source, destination, _ in stage_login.entries()}
+    mappings = {source: Path(destination) for source, destination, _ in login_files.entries()}
     return GENERATED.get(str(origin), mappings.get(str(origin)))
 
 
@@ -261,54 +261,6 @@ def pam_entries(root, fingerprint=None, gnome_keyring=False):
     return [("generated/greetd.pam", GENERATED["generated/greetd.pam"], data, mode)]
 
 
-def load_entries(source, payload, *, pam_source=None):
-    if payload is None:
-        return [(origin, Path(destination), local.read_bytes(), mode)
-                for local, origin, destination, mode in stage_login.plan(source)]
-    transaction.safe_path(payload, directory=True)
-    manifest = json.loads(transaction.read_file(payload / "manifest.json")[0])
-    transaction.check(manifest.get("schema_version") == 1
-                      and manifest.get("kind") == "harmony-system-login"
-                      and manifest.get("active") is False, "invalid system-login payload manifest")
-    expected = {origin: (Path(destination), mode) for origin, destination, mode in stage_login.entries()}
-    required = set(expected)
-    origin, destination, mode = stage_login.PAM_SOURCE
-    expected[origin] = (Path(destination), mode)
-    if pam_source is not None:
-        required.add(origin)
-    seen = set()
-    listed = {"manifest.json"}
-    result = []
-    for entry in manifest["files"]:
-        origin = str(transaction.relative(entry["source"]))
-        destination = transaction.relative(entry["destination"])
-        mode = int(entry["mode"], 8)
-        transaction.check(origin not in seen and expected.get(origin) == (Path(destination), mode),
-                          "invalid system-login payload mapping")
-        seen.add(origin)
-        listed.add(str(destination))
-        data, actual_mode = transaction.read_file(payload / destination)
-        transaction.check(actual_mode == mode and transaction.metadata(data, mode)["sha256"] == entry["sha256"],
-                          "system-login payload hash/mode mismatch")
-        if origin == stage_login.PAM_SOURCE[0]:
-            if pam_source is not None:
-                transaction.check(data == pam_source,
-                                  "staged PAM source differs from installer checkout")
-        else:
-            result.append((origin, Path(destination), data, mode))
-    transaction.check(required <= seen, "system-login payload is incomplete")
-    actual = {"manifest.json"}
-    for directory, directories, files in os.walk(payload, followlinks=False):
-        for name in directories:
-            transaction.safe_path(Path(directory) / name, directory=True)
-        for name in files:
-            path = Path(directory) / name
-            transaction.safe_path(path)
-            actual.add(path.relative_to(payload).as_posix())
-    transaction.check(actual == listed, "system-login payload has unlisted or missing files")
-    return result
-
-
 def with_scaling_owner(policy, owner):
     """Explicit configuration migration; never reinterpret content overrides."""
     transaction.check(owner in ("content", "compositor"), "invalid scaling owner")
@@ -377,10 +329,9 @@ def generated_entries(inputs, root, username, label, preferred_output, configure
                         (json.dumps(policy, indent=2) + "\n").encode(), policy_mode))
     if configure_greetd:
         data = templates["integrations/greetd/greetd.toml"]
-        # Older staged payloads use the private runtime in the template.
-        markers = [runtime.encode() for runtime in RUNTIMES if runtime.encode() in data]
-        transaction.check(len(markers) == 1 and data.count(markers[0]) == 1, "invalid greetd command template")
-        data = data.replace(markers[0], quickshell.encode())
+        marker = SYSTEM_RUNTIME.encode()
+        transaction.check(data.count(marker) == 1, "invalid greetd command template")
+        data = data.replace(marker, quickshell.encode())
         entries.append(("generated/greetd.toml", GENERATED["generated/greetd.toml"], data, 0o644))
     return entries
 
@@ -419,7 +370,7 @@ def restore(root, backup, dry_run):
     # back after another restore has removed their (previously unchanged) module.
     files = {entry["path"]: entry for entry in manifest["files"]}
     pam = GENERATED["generated/greetd.pam"]
-    module = stage_login.PAM_MODULE_DESTINATION
+    module = login_files.PAM_MODULE_DESTINATION
     if str(pam) in files or str(module) in files:
         def restored_file(path):
             entry = files.get(str(path))
@@ -434,8 +385,8 @@ def restore(root, backup, dry_run):
                           for line in policy.read_bytes().splitlines()):
             transaction.check(restored_file(module) is not None,
                               "restore requires the password-first PAM module; reinstall --password-first first")
-    transaction.restore(root, backup, dry_run, backup_root=BACKUPS,
-                        destination_for=restore_destination_for, expected_kind=KIND)
+    transaction.restore_system_files(root, backup, dry_run, backup_root=BACKUPS,
+                                     destination_for=restore_destination_for, expected_kind=KIND)
 
 
 def main():
@@ -447,7 +398,6 @@ def main():
     action.add_argument("--install", action="store_true")
     action.add_argument("--restore", type=Path, metavar="BACKUP")
     parser.add_argument("--destdir", type=Path, help="isolated system-root tree, not a home directory")
-    parser.add_argument("--payload", type=Path, help="verified stage_login.py output")
     parser.add_argument("--login-user", help="initial login account, required when login.json is absent")
     parser.add_argument("--login-label", help="initial account label; defaults to its username")
     parser.add_argument("--preferred-output", choices=("external", "internal"),
@@ -494,23 +444,23 @@ def main():
                           "scaling options cannot be combined with --restore")
         transaction.check(not args.pam_only or (
             (args.fingerprint is not None or args.gnome_keyring)
-            and not (args.restore or args.payload or args.configure_greetd or args.scaling_owner or args.login_user
+            and not (args.restore or args.configure_greetd or args.scaling_owner or args.login_user
                      or args.login_label or args.preferred_output)),
             "--pam-only requires a PAM option and cannot change other configuration or restore a backup")
         if args.destdir:
             transaction.check(os.geteuid() != 0, "run isolated system-login operations as an unprivileged user")
             transaction.safe_path(root, directory=True)
             transaction.check(root.is_dir(), "create the isolated system-root directory before installing")
-            stage_login.trusted_parent(root)
+            login_files.trusted_parent(root)
         transaction.check(args.destdir is not None or not (args.install or args.restore) or os.geteuid() == 0,
                           "live system-login install/restore requires root")
-        pam_source = stage_login.read_pam_source(source) if args.fingerprint == "password-first" else None
+        pam_source = login_files.read_pam_source(source) if args.fingerprint == "password-first" else None
         if args.check:
             host_dependencies(args.quickshell)
             if args.gnome_keyring or args.fingerprint is not None:
                 pam_entries(root, args.fingerprint, args.gnome_keyring)
             if pam_source is not None:
-                stage_login.pam_module_entry(pam_source)
+                login_files.pam_module_entry(pam_source)
             if args.scaling_owner is not None:
                 with_scaling_owner(json.loads(transaction.read_file(root / GENERATED["generated/login.json"])[0]), args.scaling_owner)
             return 0
@@ -519,15 +469,14 @@ def main():
             return 0
         if not args.destdir and args.install:
             host_dependencies(args.quickshell)
-        payload = Path(os.path.abspath(args.payload)) if args.payload else None
         entries = []
         if not args.pam_only:
-            entries = load_entries(source, payload, pam_source=pam_source)
+            entries = login_files.load_entries(source)
             entries.extend(generated_entries(entries, root, args.login_user, args.login_label,
                                              args.preferred_output, args.configure_greetd, args.quickshell, args.scaling_owner))
         if pam_source is not None:
             # Install the module before activating any PAM rules that reference it.
-            entries.append(stage_login.pam_module_entry(pam_source))
+            entries.append(login_files.pam_module_entry(pam_source))
         if args.gnome_keyring or args.fingerprint is not None:
             entries.extend(pam_entries(root, args.fingerprint, args.gnome_keyring))
         changes = preflight(root, entries)
@@ -535,9 +484,10 @@ def main():
             print(f"{'replace + back up' if entry['before'] else 'create'} {entry['path']}")
         print(f"{len(changes)} system-login file(s) would change. No packages, users, services or boot configuration are activated.")
         if args.install:
-            transaction.install(root, changes, {"kind": KIND, **stage.provenance(source)},
-                                backup_root=BACKUPS, destination_for=destination_for, expected_kind=KIND)
-    except (transaction.InstallError, stage_login.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+            transaction.install_system_files(root, changes, {"kind": KIND, **stage.provenance(source)},
+                                             backup_root=BACKUPS, destination_for=destination_for,
+                                             expected_kind=KIND)
+    except (transaction.InstallError, login_files.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
         print(f"install-login: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

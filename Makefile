@@ -5,10 +5,11 @@ QSB ?= /usr/lib/qt6/bin/qsb
 check:
 	python3 -B scripts/check.py
 
+# Archive the committed source at HEAD after checking the working tree.
 package: check
 	python3 -B scripts/package.py
 
-# Build-time only; the release payload carries these baked Qt shader assets.
+# Build-time only; the release source carries these baked Qt shader assets.
 wallpaper-shaders:
 	$(QSB) --qt6 -o lock/shaders/gaussian.frag.qsb lock/shaders/gaussian.frag
 	$(QSB) --qt6 -o lock/shaders/finish.frag.qsb lock/shaders/finish.frag

@@ -1,9 +1,9 @@
 # Dependencies
 
-Run `./setup.sh --check` to see what is missing. On pacman-based systems it
-suggests packages using the local package database and cached repositories.
-Setup never installs OS packages. The package names below are Arch names, not
-a claim that Harmony currently supports every distribution.
+Run `./setup.sh --check` to check commands and top-level Python modules.
+On pacman-based systems it suggests packages using the local package database
+and cached repositories. Setup never installs OS packages. The package names
+below are Arch names, not a claim of support for every distribution.
 
 ## Shell and installation
 
@@ -31,6 +31,12 @@ when your distro installs it elsewhere.
 Use the distro's Python: the helper scripts rely on distro-provided GI typelibs,
 not a pip-only virtual environment.
 
+## Fonts
+
+Harmony does not bundle fonts. Install `JetBrainsMono Nerd Font` for the panel
+and shared controls' icon glyphs and `Hack Nerd Font Mono` for the launcher's
+monospace text.
+
 ## Feature dependencies
 
 - **Keyboard shortcut names:** `xkbcli` (`libxkbcommon` on Arch) and
@@ -49,11 +55,12 @@ not a pip-only virtual environment.
 - **Recording indicator:** procps (`pgrep` and `pkill`) observes an external
   recorder and sends an explicit current-user SIGINT stop request. Harmony
   does not launch an encoder or require a recording backend.
-- **Media controls:** `playerctl`; EasyEffects presets require `easyeffects`.
-- **Power and lock:** `power-profiles-daemon`, the bundled `harmony-lock` launcher, and your configured
-  idle/session manager. Install a working lock configuration before invoking
-  Lock. Setup does not configure PAM, fingerprint readers, suspend, or polkit
-  policies.
+- **Media controls:** a player exposing MPRIS to Quickshell. EasyEffects
+  presets require `easyeffects`.
+- **Power and lock:** `power-profiles-daemon` and UPower for native power profiles.
+  The [locker setup](LOCK.md) covers the bundled `harmony-lock` launcher and its
+  optional PAM profiles. Setup does not enroll fingerprints or configure your
+  idle/session manager, suspend, or Polkit policies.
 - **Dictation:** Voxtype with its Quickshell custom-QML OSD host. The theme
   consumes `daemonState` and the host's audio bridge. No Harmony-patched engine
   is installed or assumed; see the theme's own README.

@@ -1,13 +1,12 @@
 # Release checks
 
-Building a payload is local; publishing source or archives is a separate step.
+Building a source archive is local; publishing it is a separate step.
 
 `make package` runs static checks and builds
-`dist/harmony-shell-preview.tar.gz`, containing a self-contained `harmony-shell/`
-payload with `setup.sh`. It refuses to overwrite an existing archive. For a
-different output name, run `python3 -B scripts/package.py --output /path/to/name.tar.gz`.
-The archive contains current filesystem bytes, not just committed files. Building
-it does not publish anything.
+`dist/harmony-shell-preview.tar.gz`, an archive of the committed source at `HEAD`
+with `setup.sh`. The checks run on the checkout, so build from a clean tree
+when verifying a release. Packaging refuses to overwrite an existing archive
+and does not publish anything.
 
 Before publishing:
 
@@ -20,11 +19,10 @@ Before publishing:
    installer works without Git, but a Git archive includes committed files only.
    Do not archive a source checkout together with its `.git`, caches, backups,
    local settings, account data, or generated installation output.
-3. Run `make check`, then the staging and isolated install commands in
-   `deploy/README.md`. Repeat from an unpacked source archive with no `.git`.
-   Inspect the payload manifest, file permissions, service definitions, and
-   third-party notices.
-4. Check a fresh isolated install, upgrade, preserved settings, backups, and
+3. Run `make check`, then the isolated install commands in `deploy/README.md`.
+   Repeat from an unpacked source archive with no `.git`. Inspect file
+   permissions, service definitions, and third-party notices.
+4. Check a fresh isolated install, upgrade, preserved settings, and
    refusal of unsafe/symlinked paths. Never use the live desktop as the installer
    test target.
 5. Verify the installed panel and launcher manually on the target machine.

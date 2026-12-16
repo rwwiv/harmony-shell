@@ -22,7 +22,7 @@ From a checkout or unpacked source archive:
 
 The standard install does not fetch packages, use sudo, enable/start services,
 reload the compositor, or replace your main Hyprland/Voxtype config.
-Existing settings are retained and overwritten runtime files are backed up.
+Existing settings are retained; shipped runtime files are updated in place.
 For upgrades, stop Harmony yourself before installation to avoid file-watcher
 reloads against a partially updated tree, then restart it after setup succeeds.
 The current release supports the default XDG directory layout only.
@@ -94,11 +94,11 @@ installing its theme alone does not change Voxtype.
 ## Installed layout
 
 ```text
-~/.local/share/harmony/          QML, artwork, fonts, notices
+~/.local/share/harmony/          QML, artwork, notices
 ~/.local/lib/harmony/            Python, shell, and supporting helpers
 ~/.local/bin/                   Launcher and desktop action wrappers
 ~/.config/harmony/              User settings and opt-in markers
-~/.local/state/harmony/          Persistent state and install backups
+~/.local/state/harmony/          Persistent state
 ~/.config/systemd/user/          Inactive service definitions
 ~/.config/hypr/harmony.lua       Hyprland integration
 ~/.config/voxtype/osd/harmony/   Voxtype OSD theme
@@ -113,20 +113,21 @@ the source tree. [References](docs/INTEGRATIONS.md#installation-precedents).
 
 ## Development and release status
 
-Source checkouts include fake-backed [greeter](docs/LOGIN.md#nested-interface-development)
-and [locker](docs/LOCK.md#preview-and-native-entrypoints) previews for owner-run
-checks. They are not installed and do not authenticate.
+Source checkouts include fake-backed greeter and
+[locker](docs/LOCK.md#preview-and-native-entrypoints) previews for owner-run
+checks. See `docs/LOGIN.md` in the source tree for the greeter preview. Neither
+preview is installed or authenticates.
 
-The experimental `greeter.qml` integration and `deploy/stage_login.py` build a
-separate, inactive system-login payload. See `docs/LOGIN.md` in a source checkout.
+The experimental `greeter.qml` integration installs separately with
+`setup.sh --system-login`. See `docs/LOGIN.md` in the source tree.
 It uses the distribution's `/usr/bin/quickshell` and is not activated by setup.
 Unpatched Quickshell 0.3.2 can mishandle delayed greetd cancellation replies,
 breaking retries or account switching. The [upstream fix](https://github.com/quickshell-mirror/quickshell/commit/5c4f4c71484f84e12d45c3c988db3c80d3029670)
 does not require any Harmony changes once it ships in the distribution package.
 
-`make check` checks Python, shell, and QML syntax without starting the shell.
-`make package` builds a local self-contained preview archive under `dist/`;
-it does not publish it. Unpack it and run its `setup.sh` to install elsewhere.
+`make check` checks Python, shell, QML, and Lua syntax without starting the shell.
+`make package` archives the committed source at `HEAD` under `dist/`. It does
+not publish it. Unpack it and run the same `setup.sh` to install elsewhere.
 The old automated test suite has been removed; its rewrite is deferred. Static
 checks and isolated installation do not verify rendering, authentication,
 networking, capture, or hardware. Live behavior still requires owner checks.
@@ -138,5 +139,5 @@ screenshots are not release inputs. The historical `migration/` tooling is not
 an incremental installer.
 
 Harmony's original code is [MIT-licensed](LICENSE). Bundled third-party code,
-fonts, outlines, and data retain their own licenses; see [NOTICE](NOTICE) and the
-[release checks](docs/RELEASING.md). Nothing here has been published as a release.
+outlines, and data retain their own licenses; see [NOTICE](NOTICE).
+Release checks are in `docs/RELEASING.md` in the source tree.
