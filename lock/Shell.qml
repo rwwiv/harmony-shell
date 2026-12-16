@@ -14,7 +14,10 @@ Scope {
     // Exact connector preference, never the pointer's current output.
     property string preferredOutput: Quickshell.env("HARMONY_LOCK_OUTPUT")
     property bool releasing: false
+    property bool preparingWallpaper: false
     property bool requested: false
+    property bool mayRetire: true
+    property bool retiring: false
     readonly property var scaling: ({
             mode: "physical",
             referenceDpi: 144,
@@ -23,6 +26,8 @@ Scope {
         })
     property var views: []
     property int wallpaperGeneration: 0
+    property url wallpaperSource
+    readonly property bool waitForWallpaper: Quickshell.env("HARMONY_LOCK_WAIT_FOR_WALLPAPER") !== "0"
 
     function diagnostic(operation, result) {
         console.info("harmony-lock " + JSON.stringify({
@@ -30,23 +35,57 @@ Scope {
             result: result
         }));
     }
-    function lock() {
-        if (!passwordServiceReady || requested || sessionLock.locked || releasing)
+    function lock(immediate = false) {
+        if (!passwordServiceReady || requested || sessionLock.locked || releasing || retiring)
             return false;
+        if (preparingWallpaper) {
+            if (!immediate)
+                return false;
+            entrance.clear();
+            requestSessionLock();
+            return true;
+        }
         auth.reset();
         selectOutput(true);
-        wallpaperGeneration++;
+        wallpaperSource = Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper").toString() + "?lock=" + (++wallpaperGeneration);
+        if (!immediate && waitForWallpaper) {
+            preparingWallpaper = true;
+            wallpaperDeadline.restart();
+            wallpaperPreload.source = wallpaperSource;
+        } else {
+            requestSessionLock();
+        }
+        return true;
+    }
+    function requestSessionLock() {
+        wallpaperDeadline.stop();
+        mayRetire = false;
         requested = true;
+        preparingWallpaper = false;
         acquisitionDeadline.restart();
         diagnostic("lock", "requested");
         sessionLock.locked = true;
-        return true;
+    }
+    function skipEntrance(reason) {
+        if (!preparingWallpaper)
+            return;
+        if (entrance.active) {
+            diagnostic("entrance-fade", reason);
+            entrance.clear();
+        }
+        requestSessionLock();
+    }
+    function clearWallpaper() {
+        wallpaperSource = "";
+        wallpaperPreload.source = "";
     }
     function lostLock() {
         if (!requested || releasing)
             return;
         requested = false;
         acquisitionDeadline.stop();
+        entrance.clear();
+        clearWallpaper();
         auth.reset();
         // Do not claim success, automatically replay the request or suspend.
         console.error("harmony-lock operation=lock result=lost-or-refused session_protection=not-confirmed");
@@ -65,6 +104,52 @@ Scope {
         }
     }
 
+    WallpaperImage {
+        id: wallpaperPreload
+
+        onStatusChanged: {
+            if (!root.preparingWallpaper)
+                return;
+            if (status === Image.Ready) {
+                root.diagnostic("wallpaper-preload", "ready");
+                if (Quickshell.screens.length > 0)
+                    entrance.begin(Quickshell.screens);
+                else
+                    root.requestSessionLock();
+            } else if (status === Image.Error) {
+                root.diagnostic("wallpaper-preload", "unavailable");
+                root.clearWallpaper();
+                root.requestSessionLock();
+            }
+        }
+    }
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+        enabled: root.preparingWallpaper || root.requested
+    }
+    Entrance {
+        id: entrance
+
+        wallpaperSource: root.wallpaperSource
+        clockDate: clock.date
+        onCovered: {
+            if (root.preparingWallpaper) {
+                root.diagnostic("entrance-fade", "covered");
+                root.requestSessionLock();
+            }
+        }
+        onFailed: root.skipEntrance("render-failed")
+    }
+    Timer {
+        id: wallpaperDeadline
+        interval: 2000
+        onTriggered: {
+            if (!entrance.active)
+                root.diagnostic("wallpaper-preload", "timeout");
+            root.skipEntrance("timeout");
+        }
+    }
     FileView {
         path: "/etc/pam.d/harmony-lock"
         preload: true
@@ -77,7 +162,7 @@ Scope {
         onLoaded: {
             root.passwordServiceReady = true;
             preflightDeadline.stop();
-            Qt.callLater(root.lock);
+            Qt.callLater(root.lock, Quickshell.env("HARMONY_LOCK_IMMEDIATE") === "1");
         }
     }
     Timer {
@@ -94,6 +179,8 @@ Scope {
     Connections {
         function onScreensChanged() {
             root.selectOutput(false);
+            if (entrance.active)
+                root.skipEntrance("outputs-changed");
         }
 
         target: Quickshell
@@ -102,6 +189,19 @@ Scope {
         // Admission only, not a secure-lock acknowledgement. There is no IPC unlock.
         function lock(): bool {
             return root.lock();
+        }
+        function lockImmediately(): bool {
+            return root.lock(true);
+        }
+        function retire(): bool {
+            // A lost lock is not proof that the compositor is unlocked.
+            if (!root.mayRetire || root.preparingWallpaper || root.requested || root.releasing
+                || root.retiring || sessionLock.locked || sessionLock.secure || auth.fingerprintStopping)
+                return false;
+            root.retiring = true;
+            root.diagnostic("restart", "retiring-idle-resident");
+            Qt.callLater(Qt.quit);
+            return true;
         }
 
         target: "lock"
@@ -113,7 +213,13 @@ Scope {
     Controller {
         id: auth
 
-        enabled: root.requested && sessionLock.secure && !root.releasing && root.activeScreen !== null && power.monitorReady && !power.pending
+        authenticationState: {
+            if (!root.requested || !sessionLock.secure || root.releasing)
+                return "withdrawn";
+            if (power.authenticationState === "suspended")
+                return "suspended";
+            return root.activeScreen !== null ? power.authenticationState : "withdrawn";
+        }
         holdMessage: !sessionLock.secure ? "Securing session…" : !root.activeScreen ? "Waiting for a display…" : power.pending ? "Authentication paused for a power transition." : "Waiting for system power monitoring…"
 
         onAuthenticated: {
@@ -124,9 +230,11 @@ Scope {
             root.requested = false;
             auth.reset();
             sessionLock.locked = false;
+            root.clearWallpaper();
             // Stay resident so Wayland processes the unlock request before any
             // future process exit. A later IPC lock starts a new lifecycle.
             root.releasing = false;
+            root.mayRetire = true;
         }
     }
     WlSessionLock {
@@ -137,6 +245,7 @@ Scope {
         onSecureChanged: {
             if (secure) {
                 acquisitionDeadline.stop();
+                entrance.clear();
                 root.diagnostic("lock", "secure");
             } else if (!root.releasing)
                 root.lostLock();
@@ -184,9 +293,10 @@ Scope {
 
                 anchors.fill: parent
                 controller: auth
-                interactive: lockSurface.interactive
+                interactive: lockSurface.interactive && sessionLock.secure
                 style: appearance
-                wallpaperGeneration: root.wallpaperGeneration
+                clockDate: clock.date
+                wallpaperSource: root.wallpaperSource
 
                 Component.onCompleted: {
                     root.views = root.views.concat([presentation]);

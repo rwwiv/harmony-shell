@@ -15,6 +15,10 @@ Scope {
     readonly property bool shutdownAvailable: monitorReady && Policy.allowed(state.shutdown)
     readonly property bool suspendAvailable: monitorReady && Policy.allowed(state.suspend)
     readonly property bool pending: state.dispatchPending || Policy.held(state.lifecycle)
+    // Publish one state so consumers can't observe pending sleep as an
+    // ordinary withdrawal while two separate bindings settle.
+    readonly property string authenticationState: state.lifecycle.sleep ? "suspended"
+        : state.monitorReady && !state.dispatchPending && !Policy.held(state.lifecycle) ? "ready" : "withdrawn"
     readonly property string failure: state.actionFailure || state.monitorFailure || (state.queryFailed ? "Could not check power permissions. The login service will retry." : "")
     readonly property string status: failure !== "" ? "" : statusMessage()
 

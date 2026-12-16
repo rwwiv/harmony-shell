@@ -7,6 +7,10 @@ import "../../components/auth/DisplayScale.js" as DisplayScale
 import "../../lock" as Lock
 
 Scope {
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+    }
     LockController {
         id: preview
     }
@@ -53,6 +57,12 @@ Scope {
                     anchors.top: parent.top
                     spacing: 8
 
+                    Auth.AuthButton {
+                        style: appearance
+                        text: "Starting lock"
+
+                        onClicked: preview.selectScenario("preparing")
+                    }
                     Auth.AuthButton {
                         style: appearance
                         text: "Password + fingerprint"
@@ -112,9 +122,12 @@ Scope {
             Lock.Presentation {
                 id: presentation
 
+                wallpaperTiming: Quickshell.env("HARMONY_LOCK_WALLPAPER_TIMING") === "1"
+
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 controller: preview
+                clockDate: clock.date
                 style: appearance
             }
         }

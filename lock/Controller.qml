@@ -12,10 +12,12 @@ Scope {
     readonly property bool available: enabled && !state.failed
     readonly property bool capsLock: false
     readonly property bool echoResponse: state.echo
-    property bool enabled: false
+    property string authenticationState: "withdrawn"
+    readonly property bool enabled: authenticationState === "ready"
     readonly property bool error: state.failed || (passwordAvailable ? fingerprint.error : state.error)
     readonly property string fingerprintHint: parallelAuth && enabled && fingerprint.ready ? fingerprint.message : ""
     readonly property bool fingerprintHintError: fingerprint.error
+    readonly property bool fingerprintStopping: fingerprint.stopping
     property string holdMessage: "Securing session…"
     readonly property bool isGreeter: false
     readonly property string layout: ""
@@ -38,17 +40,19 @@ Scope {
     readonly property bool retryAvailable: enabled && state.failed
     readonly property string session: ""
     readonly property var sessions: []
-    readonly property bool showCredential: available && (state.responseRequired || pending)
+    readonly property bool showCredential: available && !state.accepted && (state.openingPassword || state.responseRequired || pending)
     readonly property bool shutdownAvailable: false
     readonly property bool startup: false
+    readonly property bool submitReady: available && !state.accepted && state.context !== null && state.responseRequired && !state.submitted
     readonly property bool suspendAvailable: false
 
     signal authenticated
     signal stateWillChange(bool animated)
 
     function activate() {
-        if (state.accepted)
+        if (authenticationState !== "ready" || state.accepted)
             return;
+        state.suspended = false;
         if (parallelAuth) {
             beginPassword("", false);
             if (enabled && !state.accepted)
@@ -66,7 +70,8 @@ Scope {
         state.error = explanation !== "";
         state.prompt = "";
         state.feedback = explanation;
-        state.message = explanation || "Connecting to password authentication…";
+        state.message = explanation;
+        state.openingPassword = true;
         const context = conversation.createObject(root, {
             generation: state.generation,
             firstMessageIsInitial: !animate
@@ -87,6 +92,7 @@ Scope {
         const previous = state.context;
         state.context = null;
         conversationDeadline.stop();
+        state.openingPassword = false;
         state.responseRequired = false;
         state.submitted = false;
         state.echo = false;
@@ -143,24 +149,34 @@ Scope {
         if (!owns(context))
             return;
         const text = context.message;
-        const nextPrompt = !text || /^\s*password\s*:?\s*$/i.test(text) ? "Password" : text;
-        const nextMessage = context.responseRequired ? state.feedback : text || "Verifying…";
+        const standardPassword = /^\s*password\s*:?\s*$/i.test(text);
+        const keepEarlyDraft = state.openingPassword && standardPassword && !context.responseVisible;
+        const nextPrompt = !text || standardPassword ? "Password" : text;
+        const nextMessage = context.responseRequired ? state.feedback : text || (state.openingPassword ? state.feedback : "Verifying…");
         if (state.responseRequired !== context.responseRequired || state.message !== nextMessage || (context.responseRequired && (state.prompt !== nextPrompt || state.submitted || state.echo !== context.responseVisible)))
-            stateWillChange(!context.firstMessageIsInitial);
+            stateWillChange(!context.firstMessageIsInitial && !keepEarlyDraft && !(state.openingPassword && !context.responseRequired));
         context.firstMessageIsInitial = false;
         const hadPrompt = state.responseRequired;
-        state.responseRequired = context.responseRequired;
         state.error = context.messageIsError;
         if (context.responseRequired) {
-            state.submitted = false;
-            state.responseRequired = true;
+            // An early masked draft belongs only to the first standard password
+            // prompt. Clear it before switching to any other challenge or echo mode.
+            if (!keepEarlyDraft)
+                state.revision++;
+            if (!context.promptSeen) {
+                context.promptSeen = true;
+                diagnostic("authenticate", "prompt-ready");
+            }
             state.echo = context.responseVisible;
             state.prompt = nextPrompt;
             state.message = state.feedback;
             state.error = state.feedback !== "";
-            state.revision++;
+            state.submitted = false;
+            state.responseRequired = true;
+            state.openingPassword = false;
             conversationDeadline.stop();
         } else {
+            state.responseRequired = false;
             if (hadPrompt && !state.submitted)
                 state.revision++;
             state.echo = false;
@@ -188,8 +204,8 @@ Scope {
         if (typeof response !== "string" || !context || !owns(context) || !state.responseRequired || state.submitted || !context.responseRequired)
             return;
         stateWillChange(true);
-        state.responseRequired = false;
         state.submitted = true;
+        state.responseRequired = false;
         state.feedback = "";
         state.message = "";
         state.error = false;
@@ -222,14 +238,22 @@ Scope {
             activate();
     }
     Component.onDestruction: cancelPassword()
-    onEnabledChanged: {
+    onAuthenticationStateChanged: {
         if (!state.ready)
             return;
-        if (enabled)
-            activate();
+        if (authenticationState === "ready")
+            Qt.callLater(root.activate);
         else {
             stateWillChange(false);
-            fingerprint.cancel();
+            if (authenticationState === "suspended") {
+                state.suspended = true;
+                fingerprint.park();
+            } else if (state.suspended) {
+                state.suspended = false;
+                fingerprint.resume(false);
+            } else {
+                fingerprint.cancel();
+            }
             cancelPassword();
         }
     }
@@ -254,11 +278,13 @@ Scope {
         property string feedback: ""
         property int generation: 0
         property string message: ""
+        property bool openingPassword: false
         property string prompt: ""
         property bool ready: false
         property bool responseRequired: false
         property int revision: 0
         property bool submitted: false
+        property bool suspended: false
     }
     Timer {
         id: conversationDeadline
@@ -275,6 +301,7 @@ Scope {
 
             required property int generation
             required property bool firstMessageIsInitial
+            property bool promptSeen: false
 
             config: "harmony-lock"
             configDirectory: "/etc/pam.d"

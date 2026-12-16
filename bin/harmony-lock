@@ -1,10 +1,12 @@
 #!/bin/sh
 # Explicit opt-in; existing hyprlock and idle/key bindings are not replaced.
 set -eu
-if [ "$#" -ne 0 ]; then
-    printf '%s\n' 'Usage: harmony-lock (starts a real session lock)' >&2
-    exit 2
-fi
+case "$#:${1-}" in
+    0:) mode=lock ;;
+    1:--immediate) mode=lockImmediately ;;
+    1:--restart) mode=restart ;;
+    *) printf '%s\n' 'Usage: harmony-lock [--immediate | --restart]' >&2; exit 2 ;;
+esac
 runtime=${HARMONY_LOCK_QUICKSHELL:-/usr/bin/quickshell}
 config="$HOME/.local/share/harmony/lock.qml"
 if [ "$(id -u)" -eq 0 ]; then
@@ -26,13 +28,46 @@ for command in flock timeout busctl gdbus; do
     command -v "$command" >/dev/null || { printf 'harmony-lock: missing %s; not locked\n' "$command" >&2; exit 2; }
 done
 umask 077
-# The resident keeps this descriptor open. A duplicate caller sends only an
-# admission request, never interprets process presence as a secure lock.
+# Keep the guard in this launcher, not in Quickshell or its monitor children.
+# An orphaned child must not hold the guard after the locker has stopped.
 exec 9>"$XDG_RUNTIME_DIR/harmony-lock-$WAYLAND_DISPLAY.guard"
-if flock -n 9; then
-    exec "$runtime" --path "$config"
+if flock -n -E 75 9; then
+    if [ "$mode" = restart ]; then
+        printf '%s\n' 'harmony-lock: no resident; the next lock will start a fresh instance'
+        exit 0
+    fi
+    if [ "$mode" = lockImmediately ]; then
+        export HARMONY_LOCK_IMMEDIATE=1
+    fi
+    "$runtime" --path "$config" 9>&-
+    exit 0
+else
+    status=$?
+    if [ "$status" -ne 75 ]; then
+        printf '%s\n' 'harmony-lock: could not acquire the launcher guard; not locked' >&2
+        exit 2
+    fi
 fi
-if reply=$(timeout --foreground --kill-after=1s 2s "$runtime" ipc --path "$config" call -- lock lock); then
+if [ "$mode" = restart ]; then
+    if ! reply=$(timeout --foreground --kill-after=1s 2s "$runtime" ipc --path "$config" call -- lock retire 9>&-); then
+        printf '%s\n' 'harmony-lock: restart IPC failed (unsupported, unavailable, or timed out); no process was killed' >&2
+        exit 2
+    fi
+    if [ "$reply" != true ]; then
+        printf '%s\n' 'harmony-lock: restart refused; locker is not safely idle' >&2
+        exit 2
+    fi
+    if ! flock -w 2 9; then
+        printf '%s\n' 'harmony-lock: restart accepted but launcher guard is still held; no process was killed' >&2
+        exit 2
+    fi
+    printf '%s\n' 'harmony-lock: resident stopped; the next lock will start a fresh instance'
+    exit 0
+fi
+exec 9>&-
+# A duplicate caller sends only an admission request, never interprets process
+# presence as a secure lock.
+if reply=$(timeout --foreground --kill-after=1s 2s "$runtime" ipc --path "$config" call -- lock "$mode"); then
     if [ "$reply" = true ]; then
         printf '%s\n' 'harmony-lock: request accepted; compositor acknowledgement is asynchronous' >&2
         exit 0

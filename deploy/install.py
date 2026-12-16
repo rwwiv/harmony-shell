@@ -23,6 +23,8 @@ class InstallError(Exception):
 
 LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
 LOCK_PAM_KIND = "harmony-lock-pam-install"
+FINGERPRINT_WORKER = Path(".local/lib/harmony/lock/fingerprint-auth")
+FINGERPRINT_SOURCE = Path("integrations/pam/harmony-fingerprint-auth.c")
 SYSTEM_PYTHON = "/usr/bin/python3"
 CORE_COMMANDS = {
     SYSTEM_PYTHON: "python", "/usr/bin/quickshell": "quickshell",
@@ -219,6 +221,25 @@ def lock_dependencies():
         print("Fingerprint requires the fprintd PAM module and enrollment.", file=sys.stderr)
 
 
+def build_fingerprint_worker(source):
+    data, _ = read_file(source / FINGERPRINT_SOURCE)
+    with tempfile.TemporaryDirectory(prefix="harmony-fingerprint-") as workspace:
+        directory = Path(workspace)
+        (directory / "fingerprint-auth.c").write_bytes(data)
+        result = subprocess.run(
+            ["/usr/bin/cc", "-std=c17", "-O2", "-Wall", "-Wextra",
+             "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
+             "-Wl,-z,relro,-z,now,-z,noexecstack", "-o", "fingerprint-auth",
+             "fingerprint-auth.c", "-lpam", "-lsystemd"],
+            cwd=directory, env={"PATH": "/usr/bin", "LC_ALL": "C", "TMPDIR": workspace},
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
+        )
+        check(result.returncode == 0,
+              "fingerprint worker build failed; check C compiler, PAM and libsystemd headers: "
+              + result.stderr.strip()[-4000:])
+        return (directory / "fingerprint-auth").read_bytes()
+
+
 def lock_pam_destination(origin):
     if str(origin) in stage.LOCK_PAM_EXAMPLES:
         return Path("etc/pam.d") / Path(origin).name
@@ -304,6 +325,26 @@ def install_home_files(changes):
         except OSError as error:
             raise InstallError(f"could not install {target}: {error}") from error
     print(f"Installed {len(changes)} files. No services or desktop configuration activated.")
+
+
+def restart_updated_locker(home, changes):
+    if os.geteuid() == 0 or not os.environ.get("WAYLAND_DISPLAY"):
+        return
+    share = home / ".local/share/harmony"
+    launcher = home / ".local/bin/harmony-lock"
+    if not any(target in (launcher, share / "lock.qml")
+               or target == home / FINGERPRINT_WORKER
+               or target.is_relative_to(share / "lock")
+               or target.is_relative_to(share / "components/auth")
+               for target, _, _ in changes):
+        return
+    try:
+        result = subprocess.run([str(launcher), "--restart"], timeout=6)
+        if result.returncode != 0:
+            print("install: locker files updated, but the resident was not restarted; retry while unlocked.",
+                  file=sys.stderr)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"install: locker files updated, but could not restart the idle resident: {error}", file=sys.stderr)
 
 
 def sync_directory(path):
@@ -440,7 +481,7 @@ def main():
     action.add_argument("--install", action="store_true", help="install files without activation")
     parser.add_argument("--destdir", type=Path, help="isolated home-like root; skip host dependency/XDG checks")
     parser.add_argument("--with-lock", action="store_true",
-                        help="also install the locker password and fingerprint PAM profiles")
+                        help="also build the locker fingerprint worker and install the PAM profiles")
     parser.add_argument("--lock-pam", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     source = Path(__file__).resolve().parents[1]
@@ -461,12 +502,23 @@ def main():
                 lock_dependencies()
             if args.check:
                 lock_pam_changes(home if args.destdir else Path("/"), source)
-                print("Locker dependencies and PAM destinations checked.")
+                build_fingerprint_worker(source)
+                print("Locker dependencies, fingerprint worker build and PAM destinations checked.")
         if args.check:
             return 0 if dependencies(report=True) else 2
         if not args.destdir:
             check_xdg(home)
         changes = preflight(home, stage.plan(source))
+        fingerprint_worker = home / FINGERPRINT_WORKER
+        if args.with_lock or fingerprint_worker.exists():
+            safe_path(fingerprint_worker)
+            if args.install:
+                worker = build_fingerprint_worker(source)
+                if not fingerprint_worker.exists() or read_file(fingerprint_worker) != (worker, 0o755):
+                    print(f"build + install {FINGERPRINT_WORKER}")
+                    changes.append((fingerprint_worker, worker, 0o755))
+            else:
+                print(f"build and check {FINGERPRINT_WORKER} at install time")
         print(f"{len(changes)} file(s) would change; existing settings and unlisted files are preserved.")
         if args.install and not args.destdir:
             dependencies()
@@ -488,7 +540,9 @@ def main():
                     check(result.returncode == 0, "locker PAM installation failed; user files were not changed")
         if args.install:
             install_home_files(changes)
-    except (InstallError, stage.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+            if not args.destdir:
+                restart_updated_locker(home, changes)
+    except (InstallError, stage.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(f"install: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

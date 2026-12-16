@@ -8,6 +8,7 @@ FocusScope {
     required property var style
     property bool pending: false
     property bool available: true
+    property bool canSubmit: true
     // The preview supplies this state; this is not a native Caps Lock observer.
     property bool capsLock: false
     property bool echoResponse: false
@@ -15,7 +16,6 @@ FocusScope {
     property string prompt: "Password"
     property string requestKey: ""
     readonly property bool revealed: echoResponse || draftState.revealRequested
-    readonly property bool hasDraft: input !== null && input.length > 0
     // A clear replaces the editor, so callers must not retain this object.
     readonly property Controls.TextField input: editor.item as Controls.TextField
     readonly property bool accepting: available && !pending && !draftState.submittedOnce
@@ -54,7 +54,7 @@ FocusScope {
     }
 
     function toggleReveal() {
-        if (!accepting || echoResponse)
+        if (!accepting || !canSubmit || echoResponse)
             return;
         focusInput();
         draftState.revealRequested = !draftState.revealRequested;
@@ -63,6 +63,11 @@ FocusScope {
     function submit() {
         if (!accepting || input === null)
             return;
+        if (!canSubmit) {
+            notReadyFlash.restart();
+            focusInput();
+            return;
+        }
         let response = input.text;
         draftState.submittedLength = input.length;
         // Capture the rendered origin before clearing the editor or moving
@@ -85,16 +90,20 @@ FocusScope {
     }
 
     onRequestKeyChanged: {
+        notReadyFlash.stop();
         draftState.submittedOnce = false;
         draftState.revealRequested = false;
         clearDraft();
     }
     onAvailableChanged: {
         if (!available) {
+            notReadyFlash.stop();
             draftState.revealRequested = false;
             clearDraft();
         }
     }
+    onCanSubmitChanged: if (canSubmit)
+        notReadyFlash.stop()
     onPendingChanged: {
         waitingVisible = false;
         if (!pending) {
@@ -117,6 +126,10 @@ FocusScope {
         property real submittedMaskX: 0
     }
 
+    Timer {
+        id: notReadyFlash
+        interval: root.style.stateDuration
+    }
     Timer {
         interval: root.style.pendingDelay
         running: root.pending
@@ -286,7 +299,7 @@ FocusScope {
         iconName: root.revealed ? "eye-off" : "eye"
         quiet: true
         selected: root.revealed
-        enabled: root.accepting && !root.echoResponse
+        enabled: root.accepting && root.canSubmit && !root.echoResponse
         Accessible.name: root.revealed ? "Conceal response" : "Reveal response"
         onClicked: root.toggleReveal()
     }
@@ -303,6 +316,7 @@ FocusScope {
         iconName: root.pending && root.waitingVisible ? "" : "submit"
         quiet: true
         enabled: root.accepting
+        contentColor: notReadyFlash.running ? root.style.error : root.style.foreground
         Accessible.name: root.pending ? "Submitting response" : "Submit response"
         onClicked: root.submit()
         StartupIndicator {

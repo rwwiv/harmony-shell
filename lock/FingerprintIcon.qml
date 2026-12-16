@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Shapes
@@ -7,13 +8,46 @@ Item {
     required property color color
     required property string hint
     required property var style
+    property real entranceAmount: 0
     implicitWidth: style.px(20)
     implicitHeight: implicitWidth
+    opacity: style.motionEnabled ? entranceAmount : 1
     Accessible.role: Accessible.StaticText
     Accessible.name: hint
     Controls.ToolTip.visible: hover.hovered
     Controls.ToolTip.text: hint
     Controls.ToolTip.delay: style.tooltipDelay
+
+    Component.onCompleted: {
+        if (style.motionEnabled)
+            entrance.start();
+        else
+            entranceAmount = 1;
+    }
+    Connections {
+        target: root.style
+        function onMotionEnabledChanged() {
+            if (!root.style.motionEnabled) {
+                entrance.stop();
+                root.entranceAmount = 1;
+            }
+        }
+    }
+    NumberAnimation {
+        id: entrance
+        target: root
+        property: "entranceAmount"
+        to: 1
+        duration: root.style.stateDuration
+        easing.type: Easing.OutQuad
+    }
+    Behavior on color {
+        enabled: root.style.motionEnabled
+        ColorAnimation {
+            duration: root.style.stateDuration
+            easing.type: Easing.OutQuad
+        }
+    }
 
     HoverHandler {
         id: hover

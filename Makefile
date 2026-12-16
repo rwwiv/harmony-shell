@@ -11,7 +11,8 @@ package: check
 
 # Build-time only; the release source carries these baked Qt shader assets.
 wallpaper-shaders:
-	$(QSB) --qt6 -o lock/shaders/gaussian.frag.qsb lock/shaders/gaussian.frag
+	$(QSB) --qt6 -o lock/shaders/kawase-down.frag.qsb lock/shaders/kawase-down.frag
+	$(QSB) --qt6 -o lock/shaders/kawase-up.frag.qsb lock/shaders/kawase-up.frag
 	$(QSB) --qt6 -o lock/shaders/finish.frag.qsb lock/shaders/finish.frag
 
 wallpaper-noise:

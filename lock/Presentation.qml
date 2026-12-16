@@ -11,7 +11,9 @@ Item {
     required property var style
     property real wallpaperDitherStrength: 1.25
     property bool wallpaperEnabled: true
-    property int wallpaperGeneration: 0
+    property bool wallpaperTiming: false
+    property url wallpaperSource: Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper")
+    property date clockDate: new Date(NaN)
 
     function clearDraft() {
         scene.clearDraft();
@@ -31,9 +33,8 @@ Item {
     Wallpaper {
         anchors.fill: parent
         ditherStrength: root.wallpaperDitherStrength
-        // A new Image request follows the existing path on each lock, without
-        // querying a provider, reading history or capturing desktop contents.
-        source: root.wallpaperEnabled ? Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper").toString() + "?lock=" + root.wallpaperGeneration : ""
+        reportTiming: root.wallpaperTiming
+        source: root.wallpaperEnabled ? root.wallpaperSource : ""
         tint: root.style.background
     }
     Auth.AuthScene {
@@ -43,7 +44,8 @@ Item {
         backgroundVisible: false
         controller: root.controller
         enabled: root.interactive
-        fingerprintIndicator: root.controller.fingerprintHint.length > 0 ? readerIndicator : null
+        credentialSubmitReady: root.controller.submitReady
+        fingerprintIndicator: root.interactive && root.controller.fingerprintHint.length > 0 ? readerIndicator : null
         secondaryActionText: root.controller.retryAvailable ? "Retry password" : root.controller.passwordAvailable ? "Use password" : ""
         style: root.style
         visible: root.interactive
@@ -55,6 +57,12 @@ Item {
             else
                 root.controller.usePassword();
         }
+    }
+    LockClock {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        now: root.clockDate
+        color: root.style.foreground
     }
     Component {
         id: readerIndicator

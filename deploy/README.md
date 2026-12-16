@@ -30,6 +30,10 @@ For upgrades, stop Harmony's running services yourself first, and restart them
 only after setup succeeds. Quickshell watches runtime files; per-file updates
 are not an atomic switch of the entire shell and can otherwise trigger reloads
 against a mixed version. Setup never stops services for you.
+After updating locker files in a live Wayland session, setup calls
+`harmony-lock --restart`. The locker only retires an idle resident and reloads
+on the next lock. Setup doesn't take over the session or force an older resident
+to exit. Dry runs and isolated installs don't contact a live locker.
 The shipped `90-networkmanager.conf` drop-in selects the NetworkManager backend;
 review it before activating the panel on systems using another network manager.
 
@@ -99,8 +103,10 @@ not symlinks.
 
 ## Optional locker PAM profiles
 
-`./setup.sh --install --with-lock` adds the two locker PAM profiles to the
-standard install. It invokes sudo only if one of the profiles is missing.
+`./setup.sh --install --with-lock` builds the locker fingerprint worker and adds
+the two locker PAM profiles. The build uses the system C compiler and PAM and
+libsystemd development headers, without sudo. Later plain installs rebuild the
+worker if present. Setup invokes sudo only if one of the profiles is missing.
 Matching profiles are left alone and differing profiles are refused,
 not replaced. `--dry-run --with-lock` lists changes without writing or invoking
 sudo. An isolated `--destdir` receives the home files and a simulated `etc/pam.d/`

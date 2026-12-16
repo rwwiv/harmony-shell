@@ -114,7 +114,7 @@ the source tree. [References](docs/INTEGRATIONS.md#installation-precedents).
 ## Development and release status
 
 Source checkouts include fake-backed greeter and
-[locker](docs/LOCK.md#preview-and-native-entrypoints) previews for owner-run
+[locker](docs/LOCK.md#preview-without-locking) previews for owner-run
 checks. See `docs/LOGIN.md` in the source tree for the greeter preview. Neither
 preview is installed or authenticates.
 

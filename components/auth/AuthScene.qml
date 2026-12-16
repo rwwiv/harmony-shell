@@ -16,12 +16,15 @@ FocusScope {
     signal secondaryActionRequested
     property bool unifiedPrompt: false
     property bool keepCredentialWhilePending: false
+    property bool credentialSubmitReady: true
     property bool motionReady: false
     property bool phaseMotionArmed: false
     readonly property bool animatePositions: motionReady && phaseMotionArmed && visible && style.motionEnabled
     readonly property bool passiveStartup: controller.startup
     readonly property bool showPromptProgress: unifiedPrompt && (passiveStartup || (controller.pending && !keepCredentialWhilePending))
-    readonly property bool showPromptInstruction: unifiedPrompt && !showPromptProgress && controller.methodInstructionWaiting
+    readonly property bool showCredentialField: controller.showCredential && !showPromptProgress
+    readonly property bool showMethodInstruction: controller.methodInstructionWaiting
+    readonly property bool showPromptInstruction: unifiedPrompt && !showPromptProgress && showMethodInstruction
     readonly property string statusText: passiveStartup ? "Starting session…" : controller.pending ? "Verifying…" : ""
     readonly property bool showSeparateStatus: statusText.length > 0 && !showPromptProgress
     readonly property bool showRecovery: !controller.available && !controller.showCredential && controller.message.length > 0
@@ -46,7 +49,7 @@ FocusScope {
         credential.clearDraft();
     }
     function focusInput() {
-        if (!visible)
+        if (!visible || !enabled)
             return;
         if (controller.showCredential && !controller.pending)
             credential.focusInput();
@@ -153,10 +156,10 @@ FocusScope {
                 targetY: composition.y
                 animate: root.animatePositions
             }
-            readonly property real slotVisualBottom: root.showPromptProgress || root.showPromptInstruction ? credentialSlot.height : root.showRecovery ? recovery.height : root.controller.showCredential ? credentialSlot.height : root.passiveStartup ? activityIndicator.y + activityIndicator.height : root.controller.methodInstructionWaiting ? methodInstruction.y + methodInstruction.height : 0
+            readonly property real slotVisualBottom: root.showCredentialField || root.showPromptProgress || root.showPromptInstruction ? credentialSlot.height : root.showRecovery ? recovery.height : root.passiveStartup ? activityIndicator.y + activityIndicator.height : root.showMethodInstruction ? methodInstruction.y + methodInstruction.height : 0
             // Measure challenge ink, not the label's line box.
             readonly property var challengeText: root.showRecovery ? recovery : methodInstruction
-            readonly property real challengeInkBottom: root.showRecovery || root.controller.methodInstructionWaiting
+            readonly property real challengeInkBottom: root.showRecovery || root.showMethodInstruction
                 ? challengeText.y + challengeText.baselineOffset + challengeInkMetrics.tightBoundingRect.y + challengeInkMetrics.tightBoundingRect.height
                     + (challengeText.lineCount > 1 ? Math.max(0, challengeText.contentHeight - challengeFontMetrics.height) : 0)
                 : credentialSlot.height
@@ -210,15 +213,16 @@ FocusScope {
                 Item {
                     id: credentialSlot
                     width: parent.width
-                    height: root.showPromptProgress || root.showPromptInstruction ? Math.max(root.style.fieldHeight, inlineStatus.implicitHeight) : root.showRecovery ? recovery.implicitHeight : root.controller.methodInstructionWaiting ? methodInstruction.implicitHeight : root.style.fieldHeight
+                    height: root.showPromptProgress || root.showPromptInstruction ? Math.max(root.style.fieldHeight, inlineStatus.implicitHeight) : root.showRecovery ? recovery.implicitHeight : root.showMethodInstruction ? methodInstruction.implicitHeight : root.style.fieldHeight
                     CredentialField {
                         id: credential
                         anchors.fill: parent
                         style: root.style
                         requestKey: root.controller.requestKey
                         prompt: root.controller.prompt
-                        visible: root.controller.showCredential && !root.showPromptProgress
+                        visible: root.showCredentialField
                         available: root.controller.showCredential
+                        canSubmit: root.credentialSubmitReady
                         pending: root.controller.pending
                         opacity: root.keepCredentialWhilePending && pending ? 0.65 : 1
                         Behavior on opacity {
@@ -238,13 +242,13 @@ FocusScope {
                     Text {
                         id: methodInstruction
                         width: parent.width
-                        text: root.controller.methodInstructionWaiting ? root.controller.message : ""
+                        text: root.showMethodInstruction ? root.controller.message : ""
                         textFormat: Text.PlainText
                         font.pixelSize: root.style.quietSize
                         color: root.style.secondary
                         wrapMode: Text.Wrap
                         horizontalAlignment: Text.AlignHCenter
-                        visible: root.controller.methodInstructionWaiting && !root.showPromptInstruction && !root.showPromptProgress
+                        visible: root.showMethodInstruction && !root.showPromptInstruction && !root.showPromptProgress
                         Accessible.role: Accessible.StaticText
                         Accessible.name: text
                     }
@@ -318,7 +322,7 @@ FocusScope {
                     width: parent.width
                     height: Math.max(root.style.px(80), implicitHeight)
                     text: root.controller.message
-                    visible: text.length > 0 && !root.controller.methodInstructionWaiting && !root.showRecovery
+                    visible: text.length > 0 && !root.showMethodInstruction && !root.showRecovery
                     textFormat: Text.PlainText
                     font.pixelSize: root.style.quietSize
                     color: root.controller.error ? root.style.error : root.style.secondary

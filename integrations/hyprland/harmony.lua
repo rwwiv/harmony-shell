@@ -262,6 +262,12 @@ hl.layer_rule({
   no_anim = true,
 })
 
+hl.layer_rule({
+  name = "harmony-lock-entrance",
+  match = { namespace = "^harmony-lock-entrance$" },
+  no_anim = true,
+})
+
 -- Native settings handoffs use terminal applications directly, without launch
 -- wrappers. These rules apply only to terminals opened by Harmony itself.
 hl.window_rule({

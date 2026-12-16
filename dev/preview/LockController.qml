@@ -38,6 +38,7 @@ QtObject {
     readonly property bool showCredential: available
     readonly property bool shutdownAvailable: false
     readonly property bool startup: false
+    readonly property bool submitReady: available && scenario !== "preparing" && !pending
     readonly property bool suspendAvailable: false
 
     signal stateWillChange(bool animated)
@@ -48,12 +49,15 @@ QtObject {
     function selectScenario(value) {
         if (scenario === value)
             return;
-        stateWillChange(value !== "unavailable" && scenario !== "unavailable");
-        revision++;
+        stateWillChange(value !== "unavailable" && scenario !== "unavailable" && value !== "preparing" && scenario !== "preparing");
+        if (!(scenario === "preparing" && (value === "password" || value === "fingerprint")))
+            revision++;
         readerActive = value === "fingerprint" || value === "retry";
         scenario = value;
     }
     function submit(response) {
+        if (!submitReady)
+            return;
         // Never store the dummy response or pretend it authenticated.
         stateWillChange(true);
         scenario = "pending";
