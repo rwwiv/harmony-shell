@@ -1,5 +1,5 @@
 .pragma library
-.import "DisplayScale.js" as Scale
+.import "../components/auth/DisplayScale.js" as Scale
 
 var maxBytes = 1048576;
 var maxOutputs = 64;

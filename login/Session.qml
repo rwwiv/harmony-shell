@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import "../authui" as Auth
+import "../components/auth" as Auth
 
 // Loaded only after validating and freezing the system login policy.
 Scope {
@@ -13,7 +13,7 @@ Scope {
         motionEnabled: true
         fieldWidth: 284
     }
-    PowerController {
+    Auth.PowerController {
         id: power
     }
     OutputRefresh {

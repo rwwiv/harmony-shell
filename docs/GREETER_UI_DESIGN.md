@@ -16,8 +16,8 @@ main screen.
 The greeter handles account login at startup and after logout. There is no
 automatic login.
 
-Use the windowed, fake-backed Quickshell preview for design work. It does not
-connect to greetd, launch sessions, switch VTs or execute power actions.
+Use the fake-backed nested preview for design work. It does not connect to
+greetd, launch login sessions or execute power actions.
 
 The UI is original Harmony work. Do not copy or adapt Omarchy implementations.
 Keep the existing Polkit UI, launcher and OSD unchanged.
@@ -40,27 +40,21 @@ Keep the existing Polkit UI, launcher and OSD unchanged.
   without moving the input target. The same rule applies to 16:9 and 16:10 outputs.
 - The baseline gap from artwork bottom to the nominal input-slot top is 16 logical
   pixels. Account selection never occupies this gap or the central composition.
-  Only the status row can require more
-  clearance; do not overlap it to force the requested gap. Gap changes recompute the
-  block's center rather than stretching with
-  screen height. An optional pixel center offset nudges the complete composition;
-  its default is zero. The credential area is fixed, with a native layout
+  Only the status row can require more clearance; do not overlap it to force the
+  gap. The credential area is fixed, with a native layout
   target of 1200×800 logical pixels or larger.
 - Login and phase statuses share one quieter, 17px secondary-ink line.
-  The placement study offers both requested options: Status with controls puts
-  it immediately above the lower input/progress row; Status by icon keeps it 8px
-  below the artwork. The lower placement is the initial comparison, not a final
-  selection. Inline activity always keeps its status and animated punctuation
-  together in the lower row. Statuses include Verifying… and Starting session…,
+  The greeter shows status above the lower input/progress row or in the
+  unified prompt slot. Inline activity keeps its status and animated punctuation
+  together. Statuses include Verifying… and Starting session…,
   with no static Harmony text title or repeated status.
   Errors and method instructions follow the input/progress row in their own slot.
 - Center the complete status phrase, including its ellipsis, then apply a slight
   optical correction to the right: one quarter of the ellipsis advance width.
   This is halfway to centering the words alone, not a fully hanging ellipsis.
   Accessibility receives the complete phrase as one label.
-- The startup studies are pulsing dots, inline activity punctuation and an
-  indeterminate line; the static startup option is removed. Pulse dots are 6px
-  with 6px gaps, inline dots are 3px with 4px gaps, and the line is 96×3px. The
+- Startup uses pulsing dots or inline activity punctuation. Pulse dots are 6px
+  with 6px gaps and inline dots are 3px with 4px gaps. The
   standalone progress indicator begins 12px below the status line (8px spacing
   plus a 4px inset), rather than sitting at the bottom of an empty password slot.
   The smaller in-field dots use the same pulse at their original dimensions,
@@ -81,15 +75,11 @@ Keep the existing Polkit UI, launcher and OSD unchanged.
 The production greeter now applies a per-output physical-density content
 multiplier by default; see `LOGIN.md` for its formula, bounds and overrides.
 Controls are laid out at that size, not enlarged as a rendered image. All sizes
-below remain authored baseline units, including the 16px gap. The
-standalone design preview keeps baseline sizing unless explicitly adjusted;
-its native-size assertions do not establish production physical size.
+below remain authored baseline units, including the 16px gap.
 
-The preview uses QML logical pixels with Qt's normal display scaling, without a
-fitted screenshot canvas or automatic whole-scene zoom. Moving it between displays
-must report the observed screen DPR and available logical dimensions. Keep preview
-tools outside the simulated screen and label any optional fit-to-window view as
-scaled, never as native size.
+The nested preview uses QML logical pixels with Qt's normal display scaling,
+without a fitted screenshot canvas or automatic whole-scene zoom. Its measurements
+do not establish physical size on a real output.
 
 The displays observed during planning were 3072×1920 at 2× (1536×960 logical) and
 3840×2160 at approximately 4/3× (2880×1620 logical). Use these as review targets.
@@ -114,8 +104,8 @@ Tab navigation introduces the keyboard outline. Do not shrink existing shared
 controls to compensate for an HTML preview's apparent scale.
 Selector popups are non-modal: clicking another selector closes the current popup
 and opens the chosen one with the same click. Clicking the current trigger toggles
-it closed, and an outside click dismisses it. This also applies to the power menu
-and source-only spacing controls; switching away never commits a power action.
+it closed, and an outside click dismisses it. This also applies to the power menu;
+switching away never commits a power action.
 
 ## Multiple displays
 
@@ -139,82 +129,14 @@ authentication already in progress. If all outputs disappear, retain the request
 controller and show it when an output becomes available. Pointer movement alone
 never moves it.
 
-Components includes a schematic dual-display specimen with a simulated primary
-selection, connection toggles and a New prompt action. The thumbnails illustrate
-placement without changing the actual display configuration. The greeter host
-handles per-output surfaces, connector matching and hotplug recovery.
-
 ## Native preview
 
 For the real per-output layer-shell host inside a nested Sway window, see
 [Nested interface development](LOGIN.md#nested-interface-development). That
 source-only harness uses a dummy greeter controller with function-key scenario
-controls. Use the windowed design preview below for the full component gallery
-and spacing studies.
-
-From this checkout, run the source-only preview yourself:
-
-```sh
-quickshell --path "$PWD/greeter-preview.qml"
-```
-
-It initially opens a normal, resizable window, not a fullscreen greeter. Maximize or move it
-with your window manager to inspect each display at its actual Qt scale. The
-bottom strip reports DPR, logical screen/scene dimensions and field dimensions;
-there is no whole-scene zoom. Bounds outlines the field's mapped slot. Mark and
-Field cycle the candidate sizes without changing other Harmony surfaces.
-
-The pixel-value button beside the keyboard selector opens two live sliders,
-including in clean fullscreen mode. Icon / form gap defaults to 16px and covers
-16–160 logical pixels in 1px steps. Center offset defaults to 0px and covers
-−160–160px in 1px steps. The main block centers automatically from its component
-bounds; offset is only an optional optical nudge. Bounds outlines both the input
-slot and measured main block for native review. Minimum clearance can limit travel
-on small windows. Values survive entering/leaving fullscreen but are not persisted
-to disk. Esc closes the popup before exiting clean mode.
-
-The expand button beside the scene's keyboard selector enters clean fullscreen
-preview on that window's current output. It hides the development toolbar, warning,
-diagnostics, debug bounds and the expand button itself, while retaining the actual
-greeter composition and footer controls. Esc restores the tools and the previous
-fullscreen state without resetting the
-scenario or sizing choices. A compositor-operated fullscreen exit also restores
-the tools. This changes only the preview window and is never invoked automatically
-or by an agent-run check. Continue to use dummy credentials in clean mode.
-
-The Status with controls / Status by icon selector compares both text placements
-while the complete main block remains centered with fixed pixel spacing. Inline
-activity keeps its inseparable text/dots together in that lower row, so the placement
-selector explains that case instead of offering a misleading independent move.
-
-The Startup selector offers Small pulse, Inline activity and Fine line, starting
-with Small pulse. Selecting a style while Scene is on a credential prompt
-switches the fake scenario to Session startup so the difference is visible. In
-Components, Startup styles shows all three treatments together at native size.
-Motion pauses the pulse/line loops and shows their static forms; dark/light,
-64px artwork, the 264px field and 17px status text retain their current settings.
-Inline dots replace the ellipsis, with the same partial optical-weight correction.
-
-Scene previews the greeter prompt, verification, retries, session startup,
-alternate PAM prompts, backend unavailability and withdrawn requests.
-Components contains the individual controls, open-menu specimens, confirmations
-and failure treatments. Switch dark/light, simulated Caps Lock, missing artwork
-and motion from the toolbar. Layout, account and session choices are samples
-only. Demo retry and Demo next phase supply fake outcomes;
-submitting never authenticates. Use disposable sample text, not a real credential.
-
-For a separate owner-run software-rendering inspection:
-
-```sh
-QT_QUICK_BACKEND=software quickshell --path "$PWD/greeter-preview.qml"
-```
-
-Close the first preview before launching another. Reset or leaving Components
-clears its drafts and closes menus. Closing the preview exits only its process.
-The preview entrypoint is excluded from release payloads. The explicit system-login
-payload uses the shared `authui/` presentation with the real greetd controller
-and logind power provider; see [LOGIN.md](LOGIN.md). The home installer does not
-deploy that integration.
+controls. Use dummy credentials only. The system-login payload uses the shared
+`components/auth/` presentation with the real greetd controller and logind power
+provider; see [LOGIN.md](LOGIN.md). The home installer does not deploy greetd.
 
 ## Component designs to review
 
@@ -226,16 +148,16 @@ deploy that integration.
 | Submit control | In-field arrow, hover, press, keyboard focus and pending | Enter submits the current request once; no arbitrary nonempty-password policy; no second activation while pending |
 | Caps Lock indicator | Small inline mark only while active, with accessible text | Never change input contents or shift the submit target |
 | Feedback | Reserved quiet/error text below the field; long and multiline messages | Error ink marks failure text, not the whole screen or field border; announce new messages without stealing focus |
-| Waiting/startup | Pulsing in-field pending dots; selectable passive-startup activity studies and observed phase text | Static dots with reduced motion; no fake percentage or inference of success from request disappearance |
+| Waiting/startup | Pulsing in-field pending dots; passive-startup activity and observed phase text | Static dots with reduced motion; no fake percentage or inference of success from request disappearance |
 | Keyboard-layout control | Compact current layout and a floating, selected-row list; include variants where needed | Keyboard and pointer selection; Escape closes the list first; reflect actual layout changes and keyboard hotplug |
 | Account control | Single-account identity and optional multi-account picker, with avatar/art fallback | Switching account clears credentials and ends the old authentication flow |
 | Session control | Compact selected-session value and optional allowlisted session picker | No arbitrary command entry; hide the selector when only one session is supported |
 | Power control | Quiet power glyph opening Sleep/Restart/Shut down, plus inline confirmation, pending, quiet status and failure | Independent of the keyboard selector; denied restart/shutdown rows remain disabled; Sleep is capability-gated; no actions in preview; Escape dismisses the innermost layer |
 | Backend unavailable | Explanation replaces the password field | Include the explanation in main-block centering |
 
-The gallery must show these controls individually and in context, including their
-open menus and confirmation states. The production greeter displays fingerprint,
-security-key and other PAM instructions only in response to backend requests.
+Review controls in context, including their open menus and confirmation states.
+The production greeter displays fingerprint, security-key and other PAM
+instructions only in response to backend requests.
 
 Instruction-only challenges show the backend's text instead of the credential
 field, without a generic three-dot mark or an inferred hardware-method icon.
@@ -289,24 +211,14 @@ Incoming authentication content uses the shared `ContentEntrance` fade on
 `m.content`; outgoing content is dropped immediately, never retained with a
 credential for animation. Method switching and backend replies arm motion before
 changing presentation state.
-Initial layout, sliders, window resizing and unavailable/withdrawn requests stay
-immediate. Disabling preview Motion finishes active shifts immediately.
+Initial layout, window resizing and unavailable/withdrawn requests stay
+immediate. The greeter does not query desktop settings before login.
 
-The Motion control is preview-only. The greeter does not query desktop settings
-before login.
-
-The startup pulse study uses Harmony's existing transcription rhythm (300ms
-opacity legs, 120ms stagger). The 1400ms line sweep is an experimental preview
-treatment, not a change to shared motion tokens. These loops indicate activity
-without claiming measured progress or backend health.
+The startup pulse uses Harmony's existing transcription rhythm (300ms opacity
+legs, 120ms stagger). The dots indicate activity without claiming measured
+progress or backend health.
 
 ## Verification boundary
-
-The two preview adjustments use the standalone `PreviewSlider.qml`. Quickshell
-failed to resolve the earlier inline slider type even though Qt lint passed;
-the windowed preview previously reached Configuration Loaded in an
-isolated offscreen load check. That check opens no desktop window and establishes
-configuration loading only, not native layout, focus or fullscreen behavior.
 
 Run `make check` and isolated `setup.sh --install --destdir` checks when runtime
 files are added. They do not prove rendering or authentication. Owner-run native

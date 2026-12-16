@@ -23,8 +23,7 @@ Item {
             "keyboard": "M1 3 H15 V13 H1 Z M4 6 H4.1 M8 6 H8.1 M12 6 H12.1 M4 10 H12",
             "user": "M10.5 4.5 A2.5 2.5 0 1 1 5.5 4.5 A2.5 2.5 0 1 1 10.5 4.5 M2.5 14 V12 A5.5 5.5 0 0 1 13.5 12 V14 Z",
             "back": "M10 3 L5 8 L10 13",
-            "close": "M4 4 L12 12 M12 4 L4 12",
-            "expand": "M1 6 V1 H6 M10 1 H15 V6 M15 10 V15 H10 M6 15 H1 V10"
+            "close": "M4 4 L12 12 M12 4 L4 12"
         })
 
     implicitWidth: style ? style.px(16) : 16

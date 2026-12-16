@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../authui" as Auth
-import "DisplayScale.js" as DisplayScale
+import "../components/auth" as Auth
+import "../components/auth/DisplayScale.js" as DisplayScale
 
 Scope {
     id: root
@@ -131,8 +131,6 @@ Scope {
                 motionEnabled: root.style.motionEnabled
                 markSize: root.style.markSize
                 fieldWidth: root.style.fieldWidth
-                credentialGap: root.style.credentialGap
-                compositionOffset: root.style.compositionOffset
                 sizeScale: host.sizing.factor
             }
             Timer {
@@ -159,7 +157,6 @@ Scope {
                 controller: root.controller
                 unifiedPrompt: root.unifiedPrompt
                 visible: host.interactive
-                previewToolsEnabled: false
             }
             Loader {
                 anchors.fill: parent

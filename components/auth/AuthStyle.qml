@@ -1,5 +1,5 @@
-import "../components/PanelStyle.js" as Tokens
-import "../components/PopupPalette.js" as AuthPalette
+import "../PanelStyle.js" as Tokens
+import "../PopupPalette.js" as AuthPalette
 import QtQuick
 
 QtObject {
@@ -19,8 +19,6 @@ QtObject {
     // Keep the writable study knobs in authored units.
     readonly property real scaledMarkSize: px(markSize)
     readonly property real scaledFieldWidth: px(fieldWidth)
-    readonly property real scaledCompositionOffset: px(compositionOffset)
-    readonly property real scaledCredentialGap: px(credentialGap)
     readonly property var palette: light ? AuthPalette.light(AuthPalette.defaults()) : AuthPalette.defaults()
     readonly property color background: light ? Tokens.lightSurface : "#100e0d"
     readonly property color surface: light ? "#E9E4E1" : "#24211e"
@@ -40,24 +38,15 @@ QtObject {
     readonly property real statusSize: px(17)
     // Halfway between centering the complete phrase and excluding the ellipsis.
     readonly property real statusEllipsisOffsetRatio: 0.25
-    readonly property real startupDotSize: px(8)
-    readonly property real startupDotGap: px(8)
     readonly property real activityDotSize: px(6)
     readonly property real activityDotGap: px(6)
     readonly property real inlineDotSize: px(3)
     readonly property real inlineDotGap: px(4)
     readonly property real activityTopInset: px(4)
-    // Harmony's existing transcription opacity loop, scoped to this study.
+    // Harmony's existing transcription opacity loop.
     readonly property int activityFadeDuration: 300
     readonly property int activityStagger: 120
-    readonly property real activityLineWidth: px(96)
-    readonly property real activityLineHeight: px(3)
-    readonly property real activitySegmentWidth: px(32)
-    readonly property int activityLineDuration: 1400
     readonly property real fieldHeight: px(Tokens.controlHeight)
-    property int compositionOffset: 0
-    // Artwork bottom to the nominal input-slot top.
-    property int credentialGap: Tokens.spaceGroup
     readonly property real spaceAttached: px(Tokens.spaceAttached)
     readonly property real spaceRelated: px(Tokens.spaceRelated)
     readonly property real spaceGroup: px(Tokens.spaceGroup)

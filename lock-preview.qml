@@ -1,8 +1,8 @@
 //@ pragma IgnoreSystemSettings
 import Quickshell
-import "lock-preview" as Preview
+import "dev/preview" as Preview
 
 ShellRoot {
-    Preview.Shell {
+    Preview.LockShell {
     }
 }

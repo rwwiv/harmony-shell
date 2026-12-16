@@ -62,8 +62,10 @@ def print_controls():
     print("Ctrl+Shift+Esc exits the preview; Ctrl+C in the launch terminal also stops it.", flush=True)
 
 
-def run_session(source, base, env, config="nested-sway.conf", label="nested", prelaunch=None,
+def run_session(source, base, env, config=None, label="nested", prelaunch=None,
                 quickshell="/usr/bin/quickshell"):
+    if config is None:
+        config = Path(__file__).resolve().with_name("nested-sway.conf")
     children = []
 
     def start(command, child_env):
@@ -85,7 +87,7 @@ def run_session(source, base, env, config="nested-sway.conf", label="nested", pr
         env["DBUS_SESSION_BUS_ADDRESS"] = address
         if prelaunch is not None:
             prelaunch()
-        compositor = start(["/usr/bin/sway", "--config", str(source / "scripts" / config)], env)
+        compositor = start(["/usr/bin/sway", "--config", str(config)], env)
         runtime = Path(env["XDG_RUNTIME_DIR"])
         wait_ready(compositor, lambda: any(p.is_socket() for p in runtime.glob("wayland-*"))
                    and any(p.is_socket() for p in runtime.glob("sway-ipc.*.sock")),

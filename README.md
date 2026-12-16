@@ -113,12 +113,9 @@ the source tree. [References](docs/INTEGRATIONS.md#installation-precedents).
 
 ## Development and release status
 
-Source checkouts include `greeter-preview.qml`, a windowed, fake-backed greeter
-preview and component gallery at native logical scale. See [the greeter design
-guide](docs/GREETER_UI_DESIGN.md). The session locker has a separate fake-backed
-`lock-preview.qml`; see
-[the lock preview instructions](docs/LOCK.md#preview-and-native-entrypoints).
-These previews are source-only and do not authenticate or change session state.
+Source checkouts include fake-backed [greeter](docs/LOGIN.md#nested-interface-development)
+and [locker](docs/LOCK.md#preview-and-native-entrypoints) previews for owner-run
+checks. They are not installed and do not authenticate.
 
 The experimental `greeter.qml` integration and `deploy/stage_login.py` build a
 separate, inactive system-login payload. See `docs/LOGIN.md` in a source checkout.

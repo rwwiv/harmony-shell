@@ -4,7 +4,8 @@
 `~/Pictures/harmony-graphic-icons-study/artwork.py` on 2026-10-06. `HeavyIcon.qml`
 renders them with Qt's curve renderer, caller-supplied foreground and transparent
 even-odd counters. No additional font, bitmap or icon-pack dependency is used.
-The Dela and Mochiy outlines and original OFL notices remain in `../symbols/`.
+The Dela and Mochiy outlines and original OFL notices are in
+[`components/assets/symbols/`](../../../components/assets/symbols/).
 
 The 32 study states map to existing observations. Battery level is continuous.
 Following the user's lower-cutout feedback, charging/hold retains the original

@@ -3,9 +3,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import "../authui" as Auth
-import "../login" as Login
-import "../login/DisplayScale.js" as DisplayScale
+import "../components/auth" as Auth
+import "../components/auth/DisplayScale.js" as DisplayScale
 
 Scope {
     id: root
@@ -107,7 +106,7 @@ Scope {
 
         target: "lock"
     }
-    Login.PowerController {
+    Auth.PowerController {
         id: power
         // Observation only: this locker never invokes request() or exposes power actions.
     }

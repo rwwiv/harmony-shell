@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import "../authui" as Auth
+import "../components/auth" as Auth
 
 Item {
     id: root

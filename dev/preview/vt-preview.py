@@ -14,8 +14,8 @@ import tempfile
 from preview_session import environment, print_controls, run_session
 
 
-def compositor_config(source, base, inputs=Path("/etc/harmony/login-input.sway")):
-    original = source / "scripts/vt-preview-sway.conf"
+def compositor_config(base, inputs=Path("/etc/harmony/login-input.sway")):
+    original = Path(__file__).resolve().with_name("vt-preview-sway.conf")
     if not inputs.exists():
         return original
     if not inputs.is_file():
@@ -76,7 +76,7 @@ def main():
             parser.error(f"missing executable /usr/bin/{program}")
     if not os.access(args.quickshell, os.X_OK):
         parser.error(f"missing executable {args.quickshell}")
-    source = Path(__file__).resolve().parents[1]
+    source = Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory(prefix="harmony-vt-") as scratch:
         base = Path(scratch)
         env = environment(base, args.scaling, args.ui_scale)
@@ -95,7 +95,7 @@ def main():
             if current_session() != session:
                 raise RuntimeError("VT session changed before compositor launch")
 
-        config = compositor_config(source, base)
+        config = compositor_config(base)
         return run_session(source, base, env, config=config, label="vt-preview",
                            prelaunch=recheck, quickshell=args.quickshell)
 

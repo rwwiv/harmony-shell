@@ -19,14 +19,14 @@ class StageError(Exception):
 
 RUNTIME_ROOTS = ("components", "dmenu", "harmony-panel", "harmony-polkit", "lock")
 ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml", "lock.qml")
-# Only production presentation and the lock's shared sizing/power observer.
-# Source-only galleries/previews and greetd authentication stay out of home payloads.
-LOCK_SHARED_FILES = tuple("authui/" + name for name in (
+# Restore-only paths from before the auth components moved.
+LEGACY_AUTH_FILES = (
     "AuthScene.qml", "AuthStyle.qml", "PositionShift.qml", "StatusLabel.qml",
-    "StartupIndicator.qml", "HarmonyMark.qml", "AuthButton.qml",
-    "AuthIcon.qml", "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml",
-    "PowerMenu.qml", "PreviewPosition.qml", "PreviewSlider.qml",
-)) + ("login/DisplayScale.js", "login/PowerController.qml", "login/PowerPolicy.js")
+    "StartupIndicator.qml", "HarmonyMark.qml", "AuthButton.qml", "AuthIcon.qml",
+    "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml", "PowerMenu.qml",
+    "PreviewPosition.qml", "PreviewSlider.qml",
+)
+LEGACY_AUTH_DEPENDENCIES = ("DisplayScale.js", "PowerController.qml", "PowerPolicy.js")
 LOCK_PAM_EXAMPLES = ("integrations/pam/harmony-lock", "integrations/pam/harmony-lock-fingerprint")
 LOCK_WALLPAPER_ASSETS = ("lock/shaders/gaussian.frag.qsb", "lock/shaders/finish.frag.qsb",
                          "lock/shaders/blue-noise.png")
@@ -49,13 +49,14 @@ def destination(path):
     parts = path.parts
     if str(path) in RELEASE_DOCS:
         return PurePosixPath("share/harmony", path)
-    if str(path) in LOCK_SHARED_FILES:
-        return PurePosixPath("share/harmony", path)
     if str(path) in LOCK_PAM_EXAMPLES:
         # Inactive examples only. The home installer never writes /etc/pam.d.
         return PurePosixPath("share/harmony/examples/pam", path.name)
-    if parts[:2] == ("lock", "shaders") and path.suffix in {".frag", ".qsb"}:
-        return PurePosixPath("share/harmony", path)
+    if parts[:2] == ("lock", "shaders"):
+        if path.suffix == ".frag":
+            return None
+        if path.suffix == ".qsb":
+            return PurePosixPath("share/harmony", path)
     license_file = (path.name.startswith("LICENSE") or path.name.endswith("-LICENSE")
                     or path.name in {"COPYING", "NOTICE"})
     if any(part.startswith(".") or part in IGNORED_DIRS for part in parts):
@@ -96,6 +97,16 @@ def destination(path):
     raise StageError(f"unknown runtime file, add an explicit staging rule: {path}")
 
 
+def restore_destination(path):
+    if path.parent == PurePosixPath("authui") and path.name in LEGACY_AUTH_FILES:
+        return PurePosixPath("share/harmony", path)
+    if path.parent == PurePosixPath("login") and path.name in LEGACY_AUTH_DEPENDENCIES:
+        return PurePosixPath("share/harmony", path)
+    if path.parts[:2] == ("lock", "shaders") and path.suffix == ".frag":
+        return PurePosixPath("share/harmony", path)
+    return destination(path)
+
+
 @dataclass(frozen=True)
 class Entry:
     source: Path
@@ -117,6 +128,10 @@ def plan(source):
             return
         if path.parts[0] in RUNTIME_ROOTS and len(path.parts) > 1 and path.parts[1] in {"systemd", "hyprland"}:
             return
+        # These consumers import the canonical tree, not the panel's local alias.
+        if (path.parts[:3] == ("harmony-panel", "components", "auth")
+                or path.parts[:4] == ("harmony-panel", "components", "assets", "symbols")):
+            return
         resolved = local.resolve(strict=True)
         if not resolved.is_relative_to(source):
             raise StageError(f"symlink escapes source: {path}")
@@ -134,7 +149,7 @@ def plan(source):
                     raise StageError(f"source is not a regular file: {path}")
                 entries.append(Entry(resolved, str(path), dest))
 
-    roots = (*RUNTIME_ROOTS, *ENTRYPOINTS, *LOCK_SHARED_FILES, *LOCK_PAM_EXAMPLES, "bin", "config/harmony", "systemd",
+    roots = (*RUNTIME_ROOTS, *ENTRYPOINTS, *LOCK_PAM_EXAMPLES, "bin", "config/harmony", "systemd",
              "integrations/hyprland/harmony.lua", "integrations/voxtype/osd/harmony",
              "licenses", "LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "NOTICE",
              *INSTALLER_FILES, *RELEASE_DOCS)

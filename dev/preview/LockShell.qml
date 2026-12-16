@@ -2,12 +2,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import "../authui" as Auth
-import "../lock" as Lock
-import "../login/DisplayScale.js" as DisplayScale
+import "../../components/auth" as Auth
+import "../../components/auth/DisplayScale.js" as DisplayScale
+import "../../lock" as Lock
 
 Scope {
-    Controller {
+    LockController {
         id: preview
     }
     FloatingWindow {

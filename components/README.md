@@ -1,8 +1,10 @@
-# Shared panel components
+# Shared components
 
-Service-free Qt Quick controls. See [STYLE.md](STYLE.md) for the public API.
-Consumers import a local `components -> ../components` symlink inside their
-Quickshell virtual configuration root.
+The top-level Qt Quick controls are service-free; see [STYLE.md](STYLE.md) for
+their public API. The panel imports them through its local
+`components -> ../components` symlink. The `auth/` subdirectory holds the shared
+greeter and locker presentation, display sizing, and power controller. Its
+consumers import it directly. Authentication backends stay in `login/` and `lock/`.
 
 `PopupStyle` is a service-free, engine-local singleton. Its `palette` defaults
 to `PopupPalette.defaults()`. A consumer root may bind one validated, complete

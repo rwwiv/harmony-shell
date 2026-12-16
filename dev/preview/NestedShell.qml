@@ -2,8 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../login" as Login
-import "../login/Config.js" as LoginConfig
+import "../../components/auth" as Auth
+import "../../login" as Login
+import "../../login/Config.js" as LoginConfig
 
 Scope {
     id: root
@@ -14,7 +15,7 @@ Scope {
         mode: Quickshell.env("HARMONY_NESTED_SCALING") || "physical",
         factor: Number(Quickshell.env("HARMONY_NESTED_FACTOR") || "1")
     })
-    AuthStyle {
+    Auth.AuthStyle {
         id: appearance
         fieldWidth: root.unifiedPrompt ? 284 : 264
     }

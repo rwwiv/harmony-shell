@@ -33,7 +33,7 @@ def main():
     for program in ("sway", "quickshell", "dbus-daemon"):
         if not Path("/usr/bin", program).is_file():
             parser.error(f"missing /usr/bin/{program}")
-    source = Path(__file__).resolve().parents[1]
+    source = Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory(prefix="harmony-nested-") as scratch:
         base = Path(scratch)
         env = environment(base, args.scaling, args.ui_scale)

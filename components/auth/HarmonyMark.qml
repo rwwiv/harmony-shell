@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "../harmony-panel/assets/symbols/HarmonyOutlines.js" as Outlines
+import "../assets/symbols/HarmonyOutlines.js" as Outlines
 
 Item {
     id: root
@@ -18,7 +18,7 @@ Item {
     Accessible.name: "Harmony"
 
     // The imported immutable Mochiy outline retains its existing OFL notices
-    // in harmony-panel/assets/symbols. No symbol font is loaded at runtime.
+    // alongside the artwork. No symbol font is loaded at runtime.
     Shape {
         visible: !root.missing
         x: (root.width - root.outline.width * root.inkScale) / 2

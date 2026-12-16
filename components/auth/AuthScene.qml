@@ -1,16 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic as Controls
-import "../components" as Shared
+import ".." as Shared
 
 FocusScope {
     id: root
     required property var style
     required property var controller
-    property bool showBounds: false
-    property bool previewToolsEnabled: false
-    property bool cleanPreview: false
     // Session lockers supply their own opaque wallpaper backing. Greeters use
     // the neutral canvas without depending on user-home state.
     property bool backgroundVisible: true
@@ -18,26 +14,17 @@ FocusScope {
     property string secondaryActionText: ""
     property Component fingerprintIndicator
     signal secondaryActionRequested
-    signal cleanPreviewRequested
-    signal previewPositionRequested(real pixels)
-    signal previewSpacingRequested(real pixels)
-    property string startupVariant: "pulse"
-    property string statusPlacement: "lower"
     property bool unifiedPrompt: false
     property bool keepCredentialWhilePending: false
     property bool motionReady: false
     property bool phaseMotionArmed: false
     readonly property bool animatePositions: motionReady && phaseMotionArmed && visible && style.motionEnabled
     readonly property bool passiveStartup: controller.startup
-    readonly property bool inlineStartup: passiveStartup && startupVariant === "inline"
     readonly property bool showPromptProgress: unifiedPrompt && (passiveStartup || (controller.pending && !keepCredentialWhilePending))
     readonly property bool showPromptInstruction: unifiedPrompt && !showPromptProgress && controller.methodInstructionWaiting
     readonly property string statusText: passiveStartup ? "Starting session…" : controller.pending ? "Verifying…" : ""
     readonly property bool showSeparateStatus: statusText.length > 0 && !showPromptProgress
-    readonly property bool statusAtIdentity: statusPlacement === "identity" && !inlineStartup && showSeparateStatus
     readonly property bool showRecovery: !controller.available && !controller.showCredential && controller.message.length > 0
-    readonly property rect blockBounds: Qt.rect(composition.x, compositionShift.shownY, composition.width, composition.height)
-    readonly property rect fieldBounds: Qt.rect(composition.x + group.x, compositionShift.shownY + groupShift.shownY, credentialSlot.width, credentialSlot.height)
     function prepareStateMotion() {
         if (!motionReady || !visible || !style.motionEnabled)
             return;
@@ -55,8 +42,6 @@ FocusScope {
     }
     onWidthChanged: settlePositionMotion()
     onHeightChanged: settlePositionMotion()
-    onStartupVariantChanged: settlePositionMotion()
-    onStatusPlacementChanged: settlePositionMotion()
     function clearDraft() {
         credential.clearDraft();
     }
@@ -73,7 +58,6 @@ FocusScope {
         accounts.closeMenu();
         sessions.closeMenu();
         power.closeMenu();
-        positionControl.closeMenu();
     }
     function resetView() {
         clearDraft();
@@ -139,10 +123,8 @@ FocusScope {
         animationsEnabled: root.animatePositions
     }
     Keys.onEscapePressed: event => {
-        if (layouts.opened || accounts.opened || sessions.opened || power.opened || positionControl.opened)
+        if (layouts.opened || accounts.opened || sessions.opened || power.opened)
             closeMenus();
-        else if (cleanPreview)
-            cleanPreviewRequested();
         event.accepted = true;
     }
     Rectangle {
@@ -163,7 +145,7 @@ FocusScope {
             // Center on the canvas, reserving feedback space at large scales
             // without moving the field when a message appears.
             y: Math.max(root.style.px(24), Math.min(
-                Math.round((root.height - height) / 2 + root.style.scaledCompositionOffset),
+                Math.round((root.height - height) / 2),
                 viewport.height - height - root.style.px(32)))
             transform: PositionShift {
                 id: compositionShift
@@ -171,7 +153,7 @@ FocusScope {
                 targetY: composition.y
                 animate: root.animatePositions
             }
-            readonly property real slotVisualBottom: root.showPromptProgress || root.showPromptInstruction ? credentialSlot.height : root.showRecovery ? recovery.height : root.controller.showCredential ? credentialSlot.height : root.inlineStartup ? inlineStatus.y + inlineStatus.height : root.passiveStartup ? activityIndicator.y + activityIndicator.height : root.controller.methodInstructionWaiting ? methodInstruction.y + methodInstruction.height : 0
+            readonly property real slotVisualBottom: root.showPromptProgress || root.showPromptInstruction ? credentialSlot.height : root.showRecovery ? recovery.height : root.controller.showCredential ? credentialSlot.height : root.passiveStartup ? activityIndicator.y + activityIndicator.height : root.controller.methodInstructionWaiting ? methodInstruction.y + methodInstruction.height : 0
             // Measure challenge ink, not the label's line box.
             readonly property var challengeText: root.showRecovery ? recovery : methodInstruction
             readonly property real challengeInkBottom: root.showRecovery || root.controller.methodInstructionWaiting
@@ -179,7 +161,7 @@ FocusScope {
                     + (challengeText.lineCount > 1 ? Math.max(0, challengeText.contentHeight - challengeFontMetrics.height) : 0)
                 : credentialSlot.height
             // Feedback and fingerprint availability must not move the password field.
-            readonly property real visualBottom: Math.max(harmonyMark.y + harmonyMark.height, identityStatus.visible ? identityStatus.y + identityStatus.height : 0, lowerStatus.visible ? group.y + lowerStatus.y + lowerStatus.height : 0, slotVisualBottom > 0 ? group.y + credentialSlot.y + slotVisualBottom : 0, secondaryAction.visible ? group.y + secondaryAction.y + secondaryAction.labelInkBottom : 0)
+            readonly property real visualBottom: Math.max(harmonyMark.y + harmonyMark.height, lowerStatus.visible ? group.y + lowerStatus.y + lowerStatus.height : 0, slotVisualBottom > 0 ? group.y + credentialSlot.y + slotVisualBottom : 0, secondaryAction.visible ? group.y + secondaryAction.y + secondaryAction.labelInkBottom : 0)
             TextMetrics {
                 id: challengeInkMetrics
                 font: composition.challengeText.font
@@ -199,17 +181,6 @@ FocusScope {
                     missing: root.controller.missingArt
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
-                Item {
-                    width: root.style.px(1)
-                    height: identityStatus.visible ? root.style.spaceRelated : 0
-                }
-                StatusLabel {
-                    id: identityStatus
-                    width: parent.width
-                    style: root.style
-                    text: root.statusText
-                    visible: root.statusAtIdentity
-                }
             }
             Column {
                 id: group
@@ -217,7 +188,7 @@ FocusScope {
                 width: identityGroup.width
                 x: identityGroup.x
                 // Pixel gap is independent of canvas size and the overall center.
-                y: Math.max(identityGroup.height + root.style.spaceGroup, harmonyMark.height + root.style.scaledCredentialGap - credentialSlot.y)
+                y: Math.max(identityGroup.height + root.style.spaceGroup, harmonyMark.height + root.style.spaceGroup - credentialSlot.y)
                 transform: PositionShift {
                     id: groupShift
                     style: root.style
@@ -230,7 +201,7 @@ FocusScope {
                     width: parent.width
                     style: root.style
                     text: root.statusText
-                    visible: root.showSeparateStatus && !root.statusAtIdentity && !root.inlineStartup
+                    visible: root.showSeparateStatus
                 }
                 Item {
                     width: root.style.px(1)
@@ -293,11 +264,10 @@ FocusScope {
                     StartupIndicator {
                         id: activityIndicator
                         style: root.style
-                        variant: root.startupVariant
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.top
                         anchors.topMargin: root.style.activityTopInset
-                        visible: root.passiveStartup && !root.inlineStartup && !root.showPromptProgress
+                        visible: root.passiveStartup && !root.showPromptProgress
                     }
                     StatusLabel {
                         id: inlineStatus
@@ -309,15 +279,7 @@ FocusScope {
                         text: root.showPromptInstruction ? root.controller.message : root.statusText
                         inlineActivity: root.passiveStartup
                         singleLine: root.showPromptProgress || (root.showPromptInstruction && root.controller.compactMethodInstruction)
-                        visible: root.inlineStartup || root.showPromptProgress || root.showPromptInstruction
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -root.style.px(4)
-                        color: "transparent"
-                        border.width: root.style.px(1)
-                        border.color: root.style.secondary
-                        visible: root.showBounds
+                        visible: root.showPromptProgress || root.showPromptInstruction
                     }
                 }
                 Item {
@@ -365,13 +327,6 @@ FocusScope {
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
                 }
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                border.width: root.style.px(1)
-                border.color: root.style.secondary
-                visible: root.showBounds
             }
         }
     }
@@ -421,25 +376,6 @@ FocusScope {
             accessibleLabel: "Keyboard layout (simulated)"
             visible: root.controller.layoutAvailable && root.controller.layouts.length > 0
             onChosen: value => root.controller.chooseLayout(value)
-        }
-        PreviewPosition {
-            id: positionControl
-            style: footerStyle
-            value: root.style.credentialGap
-            offsetValue: root.style.compositionOffset
-            visible: root.previewToolsEnabled
-            onMoved: value => root.previewSpacingRequested(value)
-            onOffsetMoved: value => root.previewPositionRequested(value)
-        }
-        AuthButton {
-            style: footerStyle
-            iconName: "expand"
-            visible: root.previewToolsEnabled && !root.cleanPreview
-            Accessible.name: "Clean fullscreen preview"
-            Controls.ToolTip.visible: hovered && visible
-            Controls.ToolTip.text: "Clean fullscreen preview · Esc restores controls"
-            Controls.ToolTip.delay: root.style.tooltipDelay
-            onClicked: root.cleanPreviewRequested()
         }
         PowerMenu {
             id: power

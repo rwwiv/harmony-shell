@@ -81,6 +81,23 @@ def destination_for(origin):
     return GENERATED.get(str(origin), mappings.get(str(origin)))
 
 
+def restore_destination_for(origin):
+    current = destination_for(origin)
+    if current is not None:
+        return current
+    parts = origin.parts
+    if len(parts) == 2 and (
+        (parts[0] == "authui" and origin.name in stage.LEGACY_AUTH_FILES)
+        or (parts[0] == "login" and origin.name in stage.LEGACY_AUTH_DEPENDENCIES)
+    ):
+        return Path("usr/share/harmony", origin)
+    if parts[:3] == ("harmony-panel", "assets", "symbols") and len(parts) == 4 and origin.name in {
+        "HarmonyOutlines.js", "dela-gothic-one-OFL.txt", "mochiy-pop-one-OFL.txt",
+    }:
+        return Path("usr/share/harmony", origin)
+    return None
+
+
 def safe_target(root, target, directory=False):
     transaction.safe_path(target, directory=directory)
     owner = 0 if root == Path("/") else os.geteuid()
@@ -418,7 +435,7 @@ def restore(root, backup, dry_run):
             transaction.check(restored_file(module) is not None,
                               "restore requires the password-first PAM module; reinstall --password-first first")
     transaction.restore(root, backup, dry_run, backup_root=BACKUPS,
-                        destination_for=destination_for, expected_kind=KIND)
+                        destination_for=restore_destination_for, expected_kind=KIND)
 
 
 def main():

@@ -30,7 +30,7 @@ transition. A process being alive, an accepted IPC request, or `locked=true` is
 not proof of protection. Look for `operation=lock,result=secure` in its output.
 
 The shared artwork, credential editor and controls are presentation only.
-Both greeter and locker instantiate `authui/AuthScene.qml`; the scene owns
+Both greeter and locker instantiate `components/auth/AuthScene.qml`; the scene owns
 the compact, centered secondary action directly beneath its authentication
 challenge. While the reader is active, the locker shows a centered fingerprint
 icon below the password field. The instruction is available on hover and to
@@ -172,7 +172,7 @@ Owner-run, normal window, fake controller only; enter dummy text:
 The preview offers password with and without fingerprint, password retry, backend
 failure and neutral/wallpaper specimens. Submission stays pending; no timer
 pretends to authenticate. Closing it exits only the preview. This source-only
-entrypoint and `lock-preview/` are excluded from release payloads.
+entrypoint and its `dev/preview/` implementation are excluded from release payloads.
 
 The locker uses the same distro Quickshell as the desktop services. Use a trusted
 build matched to installed Qt; if Quickshell reports a Qt version mismatch,

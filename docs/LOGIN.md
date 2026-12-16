@@ -246,7 +246,7 @@ legacy `outputs` list; migration refuses other combinations before writes.
 Preview explicitly from an already logged-in plain spare VT:
 
 ```sh
-/usr/bin/python3 -B scripts/vt-preview.py greeter --scale-owner compositor
+/usr/bin/python3 -B dev/preview/vt-preview.py greeter --scale-owner compositor
 ```
 
 This changes only that preview compositor's outputs. The default preview remains
@@ -323,7 +323,7 @@ update the installed greeter implicitly.
 
 The source-only nested preview accepts `--scaling native|physical` (physical by
 default) and `--ui-scale 0.5..3`. For example,
-`/usr/bin/python3 scripts/nested-preview.py greeter --scaling native --ui-scale 1.25`
+`/usr/bin/python3 -B dev/preview/nested-preview.py greeter --scaling native --ui-scale 1.25`
 exercises enlarged layout and menus without authenticating. A nested compositor
 may report synthetic physical dimensions; use it for layout, not calibration.
 
@@ -475,7 +475,7 @@ Existing installations can still opt into that build with
 With Sway installed, run from a Wayland desktop as your normal user:
 
 ```sh
-/usr/bin/python3 -B scripts/nested-preview.py greeter
+/usr/bin/python3 -B dev/preview/nested-preview.py greeter
 ```
 
 Add `--outputs 2` for two virtual output windows. Each requests 1280×800 at scale
@@ -490,9 +490,7 @@ the preferred output and starts a new fake prompt. F11 shows the fake fingerprin
 login prompt; F12 compares progress in the prompt slot (the preview default)
 with progress in a separate row. Neither layout has an idle heading. Enter submits the
 dummy response and leaves verification pending until a preview control changes
-the state. No timer pretends that authentication succeeded. `greeter-preview.qml`
-is the windowed greeter design playground with the component gallery, sizing
-controls and loading studies.
+the state. No timer pretends that authentication succeeded.
 
 Close with Ctrl+Shift+Esc inside the nested compositor or Ctrl+C in the launch
 terminal. The launcher forces the Wayland-only backend (no DRM fallback), creates
@@ -513,10 +511,10 @@ After logging into a spare Linux VT as your normal user (for example Ctrl+Alt+F3
 run from this checkout, without sudo:
 
 ```sh
-/usr/bin/python3 -B scripts/vt-preview.py greeter
+/usr/bin/python3 -B dev/preview/vt-preview.py greeter
 ```
 
-`./preview-greeter.sh` selects compositor-owned scaling for the same physical preview.
+Add `--scale-owner compositor` to review compositor-owned scaling.
 
 This is still a dummy preview, not a greeter login session. It does not register
 PAM/login hooks, change VT login, stop a display manager, install files, authenticate
@@ -559,7 +557,7 @@ no greetd socket, desktop bus, display socket, Qt scale override or desktop sett
 Only the explicit system-local `login-input.sway` snippet is shared with the greeter.
 On startup/UI failure, supervised children stop and the helper returns an error.
 If graphics/input become unresponsive, switch to another VT and send TERM to the
-helper PID from `pgrep -af 'scripts/vt-preview.py'` using `kill -TERM PID`
+helper PID from `pgrep -af 'dev/preview/vt-preview.py'` using `kill -TERM PID`
 (replace `PID` with the printed helper PID); do not stop greetd or the
 existing desktop to end this preview. Native DRM acquisition, VT switching and
 return-to-desktop behavior require owner verification; static checks do not prove
@@ -617,9 +615,8 @@ service links, PAM overrides, users or boot images. Staging does not install the
 payload. The explicit system-login mode below installs root-owned files; the
 ownership of an unprivileged staging tree is not suitable for live login.
 
-The two small PreviewPosition/PreviewSlider visual types remain dependencies of
-the shared scene, but production fixes `previewToolsEnabled` to false. Preview
-entrypoints, fake controllers, gallery and simulated displays are excluded.
+The payload includes the shared `components/auth/` presentation and excludes
+preview entrypoints and fake controllers.
 
 ## System-login file installation
 
@@ -770,8 +767,8 @@ Use a disposable VM first:
    an activation command before the required VM validation.
 
 Starting the production entrypoint can take over display/input. Do not run it as a
-desktop preview or an automated rendering check. `greeter-preview.qml` is the separate,
-fake-backed, owner-run design preview.
+desktop preview or an automated rendering check. Use the separate
+[nested preview](#nested-interface-development) for fake-backed, owner-run checks.
 
 ## Owner-run checks and recovery
 

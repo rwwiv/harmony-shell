@@ -362,7 +362,7 @@ def restore(home, backup, dry_run=False, *, backup_root=BACKUPS,
         # A journal may restore only the installer's owned destinations.
         origin = relative(entry["source"])
         if destination_for is None:
-            dest = stage.destination(origin)
+            dest = stage.restore_destination(origin)
             destination = install_path(dest) if dest is not None else None
         else:
             destination = destination_for(origin)

@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "assets/symbols/HarmonyOutlines.js" as Outlines
+import "../components/assets/symbols/HarmonyOutlines.js" as Outlines
 
 Item {
     id: root

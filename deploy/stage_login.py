@@ -19,14 +19,14 @@ class StageError(Exception):
     pass
 
 
-UI_FILES = (
+AUTH_FILES = (
     "AuthScene.qml", "AuthStyle.qml", "PositionShift.qml", "StatusLabel.qml",
     "StartupIndicator.qml", "HarmonyMark.qml", "AuthButton.qml",
     "AuthIcon.qml", "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml",
-    "PowerMenu.qml", "PreviewPosition.qml", "PreviewSlider.qml",
+    "PowerMenu.qml", "DisplayScale.js", "PowerController.qml", "PowerPolicy.js",
 )
-LOGIN_FILES = ("Config.js", "DisplayScale.js", "Settings.qml", "GreeterController.qml", "SurfaceHost.qml",
-               "PowerController.qml", "PowerPolicy.js", "OutputRefresh.qml", "OutputRefreshPolicy.js",
+LOGIN_FILES = ("Config.js", "Settings.qml", "GreeterController.qml", "SurfaceHost.qml",
+               "OutputRefresh.qml", "OutputRefreshPolicy.js",
                "Session.qml", "Shell.qml")
 PAM_SOURCE = ("integrations/pam/pam_harmony_first_login.c",
               "usr/share/harmony/build/pam_harmony_first_login.c", 0o644)
@@ -38,14 +38,14 @@ PAM_BUILD_TIMEOUT = 30
 
 def entries():
     result = [("greeter.qml", "usr/share/harmony/greeter.qml", 0o644)]
-    result.extend((f"authui/{name}", f"usr/share/harmony/authui/{name}", 0o644)
-                  for name in UI_FILES)
+    result.extend((f"components/auth/{name}", f"usr/share/harmony/components/auth/{name}", 0o644)
+                  for name in AUTH_FILES)
     result.extend((f"login/{name}", f"usr/share/harmony/login/{name}", 0o644)
                   for name in LOGIN_FILES)
     for name in ("PanelStyle.js", "PopupPalette.js", "ContentEntrance.qml"):
         result.append((f"components/{name}", f"usr/share/harmony/components/{name}", 0o644))
     for name in ("HarmonyOutlines.js", "dela-gothic-one-OFL.txt", "mochiy-pop-one-OFL.txt"):
-        relative = f"harmony-panel/assets/symbols/{name}"
+        relative = f"components/assets/symbols/{name}"
         result.append((relative, f"usr/share/harmony/{relative}", 0o644))
     result.extend((
         ("integrations/greetd/run-greeter.sh", "usr/lib/harmony/login/run-greeter", 0o755),

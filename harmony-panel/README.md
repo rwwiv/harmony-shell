@@ -1323,7 +1323,7 @@ retained fixed 23×18px canvas, matching adjacent icon silhouettes;
 the production button stays 38×28px and neighbor centers do not move. The header
 uniformly fits either outline inside its existing 40×40px box (Dela is wider, so
 its header ink is shorter). Attribution and original OFL licenses live in
-`assets/symbols/`. Invalid values reject the document and retain the previous
+`components/assets/symbols/`. Invalid values reject the document and retain the previous
 valid snapshot; omitting the field restores the lightweight family.
 Legacy `harmonySymbol` input remains accepted: `"dela"` maps to heavy true,
 `"mochiy"` to false, only when `heavy` is absent. Snapshots expose only `heavy`.
