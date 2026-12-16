@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import "AudioIcons.js" as AudioIcons
 import "PanelStyle.js" as Style
 
 Controls.Control {
@@ -32,8 +31,6 @@ Controls.Control {
     property Item popupHost: Controls.Overlay.overlay
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
-    property string iconProfile: "ripple"
-    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     readonly property alias field: selectorField
     readonly property alias labelItem: selectorLabel
     readonly property alias valueLabel: valueLabel
@@ -295,8 +292,6 @@ Controls.Control {
                         anchors.fill: parent
                         visible: !root.reading && !pendingHelper.marked
                         kind: selectorDropdown.visible ? "up" : "down"
-                        profile: root.iconProfile
-                        fontFamily: root.iconFontFamily
                         color: valueLabel.color
                     }
                     PopupWaitingMark {

@@ -104,12 +104,3 @@ function detailRows(data, available, connected, title, strength) {
 function singleLine(value) {
     return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
-
-function glyph(state) {
-    if (!state.available) return "?";
-    if (!state.connected) return "󰢿";
-    if (state.kind === "ethernet" || state.kind === "other") return "󰈀";
-    if (state.signal === null) return "󰖩";
-    const icons = ["󰢿", "󰢼", "󰢽", "󰢾"];
-    return icons[Math.min(3, Math.floor(state.signal / 25))];
-}

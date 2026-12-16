@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "components" as Shared
-import "AudioIcons.js" as AudioIcons
 
 Rectangle {
     id: root
@@ -13,9 +12,7 @@ Rectangle {
     property bool popupActive: false
     property bool pressedWhileOpen: false
     property bool closeRequested: false
-    property string iconProfile: "ripple"
     property real centerPitch: 0
-    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     property var streamRows: []
     property real inputLevel: 0
     property bool inputLevelKnown: false
@@ -29,8 +26,6 @@ Rectangle {
     property Component menuComponent: AudioMenu {
         animationsEnabled: root.animationsEnabled
         deviceName: root.deviceName
-        iconProfile: root.iconProfile
-        iconFontFamily: root.iconFontFamily
         microphone: root.microphone
         inputLevel: root.inputLevel
         inputLevelKnown: root.inputLevelKnown
@@ -62,8 +57,6 @@ Rectangle {
     readonly property bool available: controller.available
     readonly property bool muted: controller.muted
     readonly property int volume: available ? Math.round(node.audio.volume * 100) : 0
-    readonly property string iconGlyph: available && !(iconProfile === "ripple" && !microphone) ? AudioIcons.glyph(microphone, muted, node.audio.volume, iconProfile) : ""
-    readonly property string resolvedIconFont: presentation.resolvedIconFont
     readonly property rect layoutBounds: presentation.layoutBounds
     readonly property rect opticalBounds: presentation.opticalBounds
     readonly property real iconCenterX: presentation.iconCenterX
@@ -107,11 +100,9 @@ Rectangle {
         available: root.available
         actionError: root.actionError
         hovered: mouse.containsMouse
-        iconProfile: root.iconProfile
         microphone: root.microphone
         muted: root.muted
         volume: root.available ? root.node.audio.volume : 0
-        iconFontFamily: root.iconFontFamily
     }
 
     MouseArea {

@@ -10,7 +10,6 @@ Column {
     id: root
     property bool animationsEnabled: true
     property bool flatPresentation: false
-    property string iconProfile: "ripple"
     property real detailCornerScale: PopupStyle.cornerScale
     property bool savedExpanded: true
     property real maximumInventoryHeight: Style.popupListMaximumHeight

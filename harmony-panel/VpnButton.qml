@@ -16,12 +16,10 @@ ModuleButton {
     contentComponent: VpnIcon {
         animationsEnabled: root.animationsEnabled
         vpnState: root.view
-        iconProfile: root.iconProfile
         color: root.foregroundColor
     }
     menuComponent: VpnMenu {
         animationsEnabled: root.animationsEnabled
-        iconProfile: root.iconProfile
         controller: root.controller
         errorText: root.errorText
         onCopyRequested: value => root.copyRequested(value)

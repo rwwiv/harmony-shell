@@ -464,7 +464,6 @@ Controls.Control {
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !entryRow.entry?.isSeparator && entryRow.entry?.hasChildren === true
-                    profile: "ripple"
                     kind: "down"
                     rotation: entryRow.row.expanded ? 0 : -90
                     Behavior on rotation {

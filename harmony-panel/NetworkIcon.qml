@@ -8,40 +8,25 @@ import "Network.js" as Network
 Item {
     id: root
     property var networkState: Network.view(null)
-    property string iconProfile: "ripple"
     property color color: "#e0e0e0"
     readonly property color emptyColor: Qt.rgba(color.r, color.g, color.b, color.a * 0.25)
     // Set to 3 to compare the lighter contact pattern.
     property int ethernetContacts: 4
     property bool ethernetFlipped: true
     property real ethernetWidthScale: 0.925
-    readonly property bool custom: iconProfile === "ripple" && !!networkState.available
     readonly property int waves: !networkState.connected ? 0 : networkState.signal === null ? 3 : networkState.signal < 34 ? 1 : networkState.signal < 67 ? 2 : 3
     implicitWidth: 20
     implicitHeight: 18
-    // Union of 18px Wi-Fi bands and bounded native glyphs, in both profiles.
+    // Union of 18px Wi-Fi bands and bounded Ethernet artwork.
     readonly property rect layoutBounds: Qt.rect((width - 18) / 2, (height - 16) / 2, 18, 16)
     readonly property rect opticalBounds: Qt.rect((width - 18) / 2, (height - 16) / 2, 17, 16)
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 18, 15) : iconProfile === "ripple" ? Qt.rect(1.515, 1, 16.97, 15) : Qt.rect(0, 0, 0, 0)
+    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 18, 15) : Qt.rect(1.515, 1, 16.97, 15)
 
-    GlyphIcon {
-        verticalInkCentered: true
-        anchors.centerIn: parent
-        width: 16
-        height: 16
-        visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
-        text: Network.glyph(root.networkState)
-        // This font's unknown-strength Wi-Fi raster sits 1px above its tight metrics.
-        anchors.verticalCenterOffset: text === "󰖩" ? 1 : 0
-        // Wi-Fi has a shallow ink box; retain the reference presets unchanged.
-        fontSize: root.iconProfile === "waybar" && root.networkState.available && (!root.networkState.connected || (root.networkState.kind !== "ethernet" && root.networkState.kind !== "other")) ? 19 : 16
-        color: root.color
-    }
     CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && !root.networkState.available
+        visible: !Icons.IconStyle.heavy && !root.networkState.available
         kind: "unknown"
         color: root.color
     }
@@ -49,7 +34,7 @@ Item {
         anchors.centerIn: parent
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && root.custom && root.networkState.kind !== "ethernet" && root.networkState.kind !== "other"
+        visible: !Icons.IconStyle.heavy && root.networkState.available && root.networkState.kind !== "ethernet" && root.networkState.kind !== "other"
         anchors.verticalCenterOffset: -2
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -81,7 +66,7 @@ Item {
         anchors.centerIn: parent
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && root.custom && (root.networkState.kind === "ethernet" || root.networkState.kind === "other")
+        visible: !Icons.IconStyle.heavy && root.networkState.available && (root.networkState.kind === "ethernet" || root.networkState.kind === "other")
         rotation: root.ethernetFlipped ? 180 : 0
         transform: Scale {
             origin.x: 10

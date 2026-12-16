@@ -43,14 +43,12 @@ PopupCommand {
     implicitHeight: Style.popupSwitchTarget
     leftPadding: 6
     rightPadding: 6
-    background: QuietHighlight {
+    background: Rectangle {
         objectName: "actionBackground"
         readonly property real centerX: root.contentItem.x + track.x + track.width / 2
         readonly property real centerY: root.contentItem.y + track.y + track.height / 2
         // Enlarge the track uniformly, independent of the surrounding hit target.
         readonly property real trackScale: Math.max(0, Math.min(1.25, 2 * Math.min(centerX, root.width - centerX) / track.width, 2 * Math.min(centerY, root.height - centerY) / track.height))
-        quietFeedback: root.enabled
-        blurClearance: Math.max(0, Math.min(x, y, root.width - x - width, root.height - y - height))
         x: centerX - width / 2
         y: centerY - height / 2
         width: track.width * trackScale

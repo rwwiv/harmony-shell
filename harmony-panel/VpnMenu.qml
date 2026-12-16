@@ -12,7 +12,6 @@ Controls.Control {
     property var controller: null
     readonly property var snapshot: controller && controller.available ? controller.snapshot : null
     property var vpnState: Vpn.view(snapshot)
-    property string iconProfile: "ripple"
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -201,7 +200,6 @@ Controls.Control {
                     VpnIcon {
                         objectName: "vpnHeaderIcon"
                         vpnState: root.vpnState
-                        iconProfile: root.iconProfile
                         color: PopupStyle.foreground
                         animationsEnabled: root.animationsEnabled
                     }
@@ -248,7 +246,6 @@ Controls.Control {
             popupHost: root.popupHost
             animationsEnabled: root.animationsEnabled
             cornerScale: root.cornerScale
-            iconProfile: root.iconProfile
             pending: !!root.controller && root.controller.pending("switch")
             inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "switch"
             displayText: !root.snapshot ? qsTr("Unknown") : root.selectedAccount ? root.selectedAccount.tailnet || root.selectedAccount.label : qsTr("None")
@@ -287,7 +284,6 @@ Controls.Control {
                 popupHost: root.popupHost
                 animationsEnabled: root.animationsEnabled
                 cornerScale: root.cornerScale
-                iconProfile: root.iconProfile
                 pending: !!root.controller && root.controller.pending("exit-node")
                 inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "exit-node"
                 readonly property bool routingShown: !!root.exitSelection && root.exitSelection.shownRouting === true
@@ -326,7 +322,6 @@ Controls.Control {
                 popupHost: root.popupHost
                 animationsEnabled: root.animationsEnabled
                 cornerScale: root.cornerScale
-                iconProfile: root.iconProfile
                 pending: exitChoice.pending
                 inFlight: exitChoice.inFlight
                 blocked: root.disconnecting
@@ -352,7 +347,6 @@ Controls.Control {
                 popupHost: root.popupHost
                 animationsEnabled: root.animationsEnabled
                 cornerScale: root.cornerScale
-                iconProfile: root.iconProfile
                 pending: exitChoice.pending
                 inFlight: exitChoice.inFlight
                 blocked: root.disconnecting

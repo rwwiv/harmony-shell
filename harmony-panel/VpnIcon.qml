@@ -9,7 +9,6 @@ import "Vpn.js" as Vpn
 Item {
     id: root
     property var vpnState: Vpn.view(null)
-    property string iconProfile: "ripple"
     property color color: "#e0e0e0"
     // Compatibility setting; status artwork always changes immediately.
     property bool animationsEnabled: true
@@ -22,28 +21,16 @@ Item {
     readonly property bool exitCutout: exitArrow || exitOffline
     implicitWidth: 20
     implicitHeight: 18
-    // Shield, round-capped off slash, and bounded native glyph union.
+    // Shield and round-capped off slash, or the Tailscale dot grid.
     readonly property rect layoutBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Qt.rect((width - 16) / 2, (height - 16) / 2, 16, 16)
     readonly property rect opticalBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Qt.rect((width - 14) / 2, (height - 16) / 2, 14, 16)
-    readonly property rect headerOpticalBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Icons.IconStyle.heavy ? Qt.rect(1.5, 1, 16.5, 16.5) : iconProfile === "ripple" ? Qt.rect(3.25, 2, 13.5, 14) : Qt.rect(0, 0, 0, 0)
+    readonly property rect headerOpticalBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Icons.IconStyle.heavy ? Qt.rect(1.5, 1, 16.5, 16.5) : Qt.rect(3.25, 2, 13.5, 14)
 
-    GlyphIcon {
-        verticalInkCentered: true
-        anchors.centerIn: parent
-        width: 16
-        height: 16
-        visible: !Icons.IconStyle.heavy && !root.dots && root.iconProfile !== "ripple"
-        // Use the same shield in both known states, with an explicit off slash.
-        text: root.unknown || root.iconProfile === "ripple" ? "?" : root.iconProfile === "waybar" ? Vpn.glyph({
-            connected: true
-        }) : Vpn.glyph(root.vpnState)
-        color: root.color
-    }
     CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && (root.iconProfile === "ripple" || root.dots) && root.unknown
+        visible: !Icons.IconStyle.heavy && root.unknown
         kind: "unknown"
         color: root.color
     }
@@ -52,7 +39,7 @@ Item {
         y: Math.round((root.height - height) / 2)
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && !root.dots && root.iconProfile === "ripple" && !root.unknown
+        visible: !Icons.IconStyle.heavy && !root.dots && !root.unknown
         preferredRendererType: Shape.CurveRenderer
         layer.enabled: root.off
         layer.textureSize: Qt.size(80, 72)
@@ -81,7 +68,7 @@ Item {
         width: 20
         height: 18
         visible: false
-        layer.enabled: root.off && !root.dots && root.iconProfile === "ripple"
+        layer.enabled: root.off && !root.dots
         layer.textureSize: Qt.size(80, 72)
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -100,15 +87,15 @@ Item {
         y: Math.round((root.height - height) / 2)
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && !root.dots && root.off && (root.iconProfile === "waybar" || root.iconProfile === "ripple")
+        visible: !Icons.IconStyle.heavy && !root.dots && root.off
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: root.color
-            strokeWidth: root.iconProfile === "ripple" ? 1.5 : 1.25
+            strokeWidth: 1.5
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
             PathSvg {
-                path: root.iconProfile === "ripple" ? "M 4,3 L 16,15" : "M 3.5,2.5 L 16.5,15.5"
+                path: "M 4,3 L 16,15"
             }
         }
     }

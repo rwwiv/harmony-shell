@@ -4,15 +4,12 @@ import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
 import "Dictation.js" as Dictation
-import "AudioIcons.js" as AudioIcons
 
 Column {
     id: root
     property var controller: null
     property bool expanded: false
     property bool animationsEnabled: true
-    property string iconProfile: "ripple"
-    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     property real cornerScale: PopupStyle.cornerScale
     property Item popupHost: Controls.Overlay.overlay
     readonly property var snapshot: controller ? controller.snapshot : Dictation.empty()
@@ -135,8 +132,6 @@ Column {
                     pendingDescription: pending ? "Pending: " + Dictation.valueLabel(settingsField.key, root.snapshot.pending[settingsField.key]) : ""
                     accessibleName: "Dictation " + settingsField.modelData + ": " + displayText
                     popupHost: root.popupHost
-                    iconProfile: root.iconProfile
-                    iconFontFamily: root.iconFontFamily
                     cornerScale: root.cornerScale
                     animationsEnabled: root.animationsEnabled
                     onChosen: index => root.controller.select(settingsField.key, settingsField.values[index])

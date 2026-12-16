@@ -204,13 +204,14 @@ It is present only with registered apps and reads no layout key. Its name is
 right-click toggle the right-aligned popover; hover does not. Last departure cancels mapping even
 during exit. Controls retains its grid for this intermediate revision.
 `appearance.trayGlyph` selects layers or circle (default layers) with immediate
-live switching, using shared CustomIcon paths, heavy contours or font glyphs.
+live switching. The bar draws an ellipsis for layers and a Custom or Heavy
+ring for circle.
 
 BarAttentionDot owns the shared bar badge paint: default glyph content, an inkBox
 in wrapper coordinates and active=false by default. Its 5px attention disc is
 centred on the ink box's top-right corner, over a 0.6px inverted alpha-mask halo
 supersampled 4× like BatteryIcon's badges. TrayModuleButton supplies its unchanged
-glyph-relative optical box: (1, 1, 14, 14) for ripple/font or (3, 3, 16, 16) for heavy.
+glyph-relative optical box: (1, 1, 14, 14) for Custom or (3, 3, 16, 16) for Heavy.
 A 4px whole-pixel paint-capture margin keeps the overhanging badge in the existing
 BarIconSlot foreground shadow; mapped glyph and layout bounds remain unchanged.
 Status changes jump, including while open; no glyph placement, slot bounds, hit
@@ -218,11 +219,11 @@ area or pitch changes.
 
 - Wi-Fi draws unreached sectors as solid fills at 25% of its ink's opacity,
   using the same paths as reached sectors (DESIGN_LANGUAGE.md rule 3b);
-  one meaning, one glyph (rule 3a). Ripple and Heavy share this treatment;
+  one meaning, one glyph (rule 3a). Custom and Heavy share this treatment;
   the battery keeps its 1.5 case. Volume is excluded:
-  its waves appear or disappear. Ripple unknown forms reuse CustomIcon's
+  its waves appear or disappear. Custom unknown forms reuse CustomIcon's
   `unknown` at 18 by 18, with the battery's mark scaled 0.72 about its body
-  centre (11, 9). Font profiles and PopupSwitch's unknown value text stay unchanged.
+  centre (11, 9). PopupSwitch draws its unknown state as value text.
 
 ControlsButton reuses BarAttentionDot with a 23 by 14 ink box centred inside its
 unchanged 23 by 18 layout envelope, and the same 4px paint-capture margin. The
@@ -250,13 +251,13 @@ and dispatch; details remains available when the main action is busy or unavaila
 Joined edges stay square inside the optional 4px outer tile corners. The 18px title retains
 40px uniformly fitted 和 vector artwork. `appearance.heavy` selects Dela Gothic
 One with the approved solid-cutout native family, or Mochiy Pop One with the
-existing icon profile, for bar, headers, Controls and audio OSD. Both bar outlines have 14px
+Custom artwork, for bar, headers, Controls and audio OSD. Both bar outlines have 14px
 ink height (`PanelStyle.barHarmonyInkHeight`) centered in the retained 23×18px
 envelope, preserving 38px production button pitch. Comparing actual production
 rows at 18/16/14px favored 14px beside the neighboring silhouettes; Dela remains
 heavier by design. Only inner paint shrinks, never layout or hit geometry.
 The header stays in its 40px square; Dela fits by width. Original brush artwork is
-retained as inactive legacy artwork. Other ControlsIcon designs keep their metrics.
+retained as inactive legacy artwork.
 
 Bluetooth uses a reviewed title with an optimistic power switch and plain
 device content only when not confirmed Off. Off keeps the header, power switch,
@@ -304,9 +305,8 @@ comes from the correlated error code, phase and codeSent flag, not backend prose
 Connected device rows put BatteryIcon after Connected on the Quiet status line,
 not a percentage beside the name. Its 19.5 by 13.5 box scales the case to 9px
 high, with its bottom on the text baseline; case and fill share secondary ink.
-The percentage lives in the row's accessible description. BatteryIcon.fontScale
-defaults to 1, preserving existing bar/font callers, and device rows opt into
-0.75. Fractional artwork centering keeps that small case on the baseline.
+The percentage lives in the row's accessible description. Fractional artwork
+centering keeps that small case on the baseline.
 
 Tailscale uses PopupHeader with status/dot and the client switch's ink on the edge.
 Account is a filled selector in the main body; Exit node is a labelled filled
@@ -334,12 +334,10 @@ The Custom battery's upright terminal plug badge appears only when data is avail
 separate kernel snapshot confirms hold: an online, non-discharging external supply
 and all present system batteries explicitly `Not charging`. Native external-power
 state must agree, with `PendingCharge` or `FullyCharged` (UPower promotes hold near
-full). This state mapping applies in both icon profiles and headers. Generic AC connection or
+full). This state mapping applies in the bar and headers. Generic AC connection or
 native full alone is not a hold signal. Custom keeps its normal outline and actual
 level fill, replacing the terminal with a purpose-drawn 5×9px plug at x20–25, y4.5–13.5: solid body,
-two upright prongs and a short downward cable. The reference Waybar profile keeps
-its established hold glyph; other states keep its level glyphs. `PlugIcon.qml`
-is retained as unused legacy artwork, with no production or fixture references.
+two upright prongs and a short downward cable.
 Kernel full, discharging, charging, unknown, and failed reads
 never imply hold. Native charging/discharging/unknown veto a stale kernel hold.
 Charging retains the level fill and overlays the terminal with a compact angular
@@ -368,11 +366,10 @@ Draw Bluetooth and VPN at their intended size rather than shrinking thin strokes
 with fractional transforms. Custom eye has a transparent iris around a solid pupil.
 DND uses the same crescent silhouette in both known states, with no slash.
 VPN uses an outlined shield with an open interior and no connected checkmark.
-VPN off and the optional slashed eye subtract a supersampled alpha halo for
-1px clearance around a 1.5px slash, so all backgrounds show through.
+VPN off subtracts a supersampled alpha halo for 1px clearance around a 1.5px
+slash, so all backgrounds show through.
 Idle inhibition and DND retain their active inverse tiles.
-The default inactive eye is a closed lid; `inactiveStyle: "slashed"` restores
-the crossed-out eye artwork. Status shapes, known/unknown readings, inverse
+The inactive eye is a closed lid. Status shapes, known/unknown readings, inverse
 backgrounds and foreground colors stay within fixed slots. Known On/Off and mute
 states blend their inverse fill and foreground together; selected checkmarks fade.
 Logical state, text, error indicators, and icon silhouettes update immediately.
@@ -397,9 +394,9 @@ The bounds include both mute states and all connectivity states; text-only heade
 retain their existing families. See the central decision
 `20261006-align-header-icons-by-fixed-family-bounds.md`.
 Workspace selection retains its configurable default 80ms fade and disclosure
-interiors their 180ms InOutCubic height/opacity expansion. The unused legacy `TrayButton`
-retains its 200ms reveal; production tray icons live in TrayStrip and the legacy
-Controls grid, retained behind `panel.studyLayout: false` until 0.6c.
+interiors their 180ms InOutCubic height/opacity expansion. The tray popover uses
+TrayStrip; the legacy Controls grid remains behind `panel.studyLayout: false`
+until 0.6c.
 Bluetooth off/blocked uses a 1.5px 45° slash with about 1px of
 transparent clearance cut into the rune on each side, never a background-colored mask.
 Muted audio uses a centered square backdrop sized to

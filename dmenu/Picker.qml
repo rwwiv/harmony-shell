@@ -530,7 +530,7 @@ Rectangle {
                 Accessible.role: Accessible.List
                 Accessible.name: "Results"
                 boundsBehavior: Flickable.StopAtBounds
-                TouchpadScrollController {
+                Shared.TouchpadScrollController {
                     id: touchpadScroll
                     objectName: "touchpadScrollController"
                     flickable: linearList
@@ -547,7 +547,7 @@ Rectangle {
                 }
                 // Fade only overflowing edges. End rows remain fully readable.
                 layer.enabled: root.listEdgeFade && height > 0 && contentHeight > height && GraphicsInfo.api !== GraphicsInfo.Software
-                layer.effect: ListEdgeFade {
+                layer.effect: Shared.ListEdgeFade {
                     objectName: "listEdgeFade"
                     fadeSize: pickerStyle.listFadeSize
                     fadeTop: linearList.contentY > linearList.originY + 0.5
@@ -678,7 +678,7 @@ Rectangle {
                     if (root.keyboardSelection)
                         positionViewAtIndex(currentIndex, GridView.Contain);
                 }
-                TouchpadScrollController {
+                Shared.TouchpadScrollController {
                     id: emojiScroll
                     flickable: emojiGrid
                     speed: root.touchpadScrollScale
@@ -691,7 +691,7 @@ Rectangle {
                     flickable: emojiGrid
                 }
                 layer.enabled: root.listEdgeFade && height > 0 && contentHeight > height && GraphicsInfo.api !== GraphicsInfo.Software
-                layer.effect: ListEdgeFade {
+                layer.effect: Shared.ListEdgeFade {
                     fadeSize: pickerStyle.listFadeSize
                     fadeTop: emojiGrid.contentY > emojiGrid.originY + 0.5
                     fadeBottom: emojiGrid.contentY < emojiGrid.originY + emojiGrid.contentHeight - emojiGrid.height - 0.5

@@ -13,7 +13,6 @@ Controls.Control {
     property var batteryState: null
     property var profiles: []
     property string activeProfile: ""
-    property string iconProfile: "ripple"
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -48,13 +47,12 @@ Controls.Control {
             status: known ? root.presentation.estimate : "Unknown"
             iconComponent: Component {
                 BatteryIcon {
-                    implicitWidth: root.iconProfile === "ripple" ? 26 : 16
+                    implicitWidth: 26
                     implicitHeight: 18
                     available: root.batteryState ? root.batteryState.available : false
                     percentage: root.batteryState && root.batteryState.percentage !== null ? root.batteryState.percentage : 0
                     charging: root.batteryState ? root.batteryState.charging : false
                     holding: root.batteryState ? root.batteryState.holding === true : false
-                    iconProfile: root.iconProfile
                     color: PopupStyle.foreground
                     // Semantic fills (charging, low) keep their color; a plain charge follows the text.
                     fillColor: root.batteryState && (root.batteryState.charging || root.batteryState.warning) && root.batteryState.fillColor ? root.batteryState.fillColor : color
@@ -74,7 +72,6 @@ Controls.Control {
             commit: "request"
             popupHost: root.popupHost
             font.family: root.font.family
-            iconProfile: root.iconProfile
             cornerScale: root.cornerScale
             animationsEnabled: root.animationsEnabled
             onChosen: index => root.profileRequested(root.profiles[index])

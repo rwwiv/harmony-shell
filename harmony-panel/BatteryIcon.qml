@@ -12,13 +12,10 @@ Item {
     property real percentage: 0
     property bool charging: false
     property bool holding: false
-    property string iconProfile: "ripple"
-    property real fontScale: 1
     property color color: "#e0e0e0"
     property color fillColor: color
     readonly property bool showPlug: available && holding && !charging
-    readonly property bool ripple: iconProfile === "ripple"
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy || ripple ? Qt.rect((width - 26) / 2 + 2, (height - 18) / 2 + 3, 24, 12) : Qt.rect(0, 0, 0, 0)
+    readonly property rect headerOpticalBounds: Qt.rect((width - 26) / 2 + 2, (height - 18) / 2 + 3, 24, 12)
     // Compact terminal bolt from the approved Android 16 preview (see STYLE.md).
     // Only the left shoulder overlaps the body; the halo shares this silhouette.
     readonly property string boltPath: "M 23.5,4.75 L 22.9,8 H 26 L 21.1,13.25 L 21.7,10 H 18.5 Z"
@@ -30,19 +27,8 @@ Item {
     implicitHeight: 16
     Accessible.ignored: true
 
-    GlyphIcon {
-        objectName: "batteryGlyph"
-        verticalInkCentered: true
-        anchors.fill: parent
-        visible: !Icons.IconStyle.heavy && !root.ripple
-        text: Battery.glyph(root.available, root.percentage, root.charging, root.holding)
-        fontSize: 16 * root.fontScale
-        fontFamily: "JetBrainsMono Nerd Font"
-        color: root.color
-    }
-
     Item {
-        visible: !Icons.IconStyle.heavy && root.ripple
+        visible: !Icons.IconStyle.heavy
         width: 26
         height: 18
         x: (root.width - width) / 2

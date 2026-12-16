@@ -16,7 +16,6 @@ Controls.Control {
     property bool advancedDispatched: false
     property bool presentationActive: false
     property var bluetoothState: BluetoothView.view(null)
-    property string iconProfile: "ripple"
     property string errorText: ""
     property string failure: ""
     property var controller: null
@@ -156,7 +155,6 @@ Controls.Control {
                 BluetoothIcon {
                     color: PopupStyle.foreground
                     bluetoothState: root.headerState
-                    iconProfile: root.iconProfile
                 }
             }
         }
@@ -183,7 +181,6 @@ Controls.Control {
             id: wireless
             popupHost: root.popupHost
             animationsEnabled: root.animationsEnabled
-            iconProfile: root.iconProfile
             width: parent.width
             controller: root.controller
             visible: root.controllerCurrent && !confirmedOff || (!!root.controller && !root.controlsUnavailable && !root.serviceAbsent && showAvailable)
@@ -303,8 +300,6 @@ Controls.Control {
                             visible: readingRow.hasBattery
                             available: readingRow.hasBattery
                             percentage: readingRow.hasBattery ? readingRow.modelData.battery : 0
-                            iconProfile: root.iconProfile
-                            fontScale: 0.75
                             color: PopupStyle.secondary
                             fillColor: PopupStyle.secondary
                             charging: false

@@ -27,7 +27,6 @@ ModuleButton {
 
     contentComponent: NetworkIcon {
         networkState: root.view
-        iconProfile: root.iconProfile
         color: root.foregroundColor
     }
     menuComponent: NetworkMenu {
@@ -37,7 +36,6 @@ ModuleButton {
         vpnState: root.vpnState
         onClosePopupRequested: root.closePopupRequested()
         networkState: root.view
-        iconProfile: root.iconProfile
         errorText: root.errorText
         failure: root.failure
         // Opening settings never changes radio power or rfkill state.

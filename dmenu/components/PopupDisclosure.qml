@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "AudioIcons.js" as AudioIcons
 import "PanelStyle.js" as Style
 
 PopupActionRow {
@@ -8,8 +7,6 @@ PopupActionRow {
 
     property bool heading: false
     property real cornerScale: PopupStyle.cornerScale
-    property string iconProfile: "ripple"
-    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     readonly property string chevronKind: expanded ? "up" : "down"
 
     disclosure: true
@@ -22,9 +19,7 @@ PopupActionRow {
     trailingComponent: Component {
         UtilityIcon {
             objectName: "disclosureChevron"
-            profile: root.iconProfile
             kind: root.chevronKind
-            fontFamily: root.iconFontFamily
             color: root.textColor
         }
     }

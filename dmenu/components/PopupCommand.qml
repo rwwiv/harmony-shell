@@ -108,10 +108,8 @@ Controls.Button {
         hovered: root.hovered
         pressed: root.down
     }
-    background: QuietHighlight {
+    background: Rectangle {
         objectName: "actionBackground"
-        quietFeedback: root.quiet && root.enabled && !root.pending && !root.checked && root.visualFocus
-        blurClearance: Math.min(Math.abs(root.paintInsetX), root.paintInsetY)
         x: root.circularHover ? (root.width - width) / 2 : root.paintInsetX
         y: root.circularHover ? (root.height - height) / 2 : root.backgroundTopInset + root.paintInsetY
         width: root.circularHover ? Math.max(0, Math.min(root.width, root.height) - 2 * root.circularPaintInset) : Math.max(0, root.width - 2 * root.paintInsetX)

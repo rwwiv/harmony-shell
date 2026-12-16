@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import "assets/icons" as Icons
-import "AudioIcons.js" as AudioIcons
 
 ModuleButton {
     id: root
@@ -15,7 +14,7 @@ ModuleButton {
         CustomIcon {
             objectName: "launcherCustomIcon"
             anchors.fill: parent
-            visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple"
+            visible: !Icons.IconStyle.heavy
             kind: "search"
             color: root.foregroundColor
         }
@@ -23,17 +22,6 @@ ModuleButton {
             anchors.fill: parent
             visible: Icons.IconStyle.heavy
             kind: "search"
-            color: root.foregroundColor
-        }
-        GlyphIcon {
-            objectName: "launcherFontIcon"
-            anchors.fill: parent
-            visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
-            text: AudioIcons.utility("search", root.iconProfile)
-            fontFamily: AudioIcons.fontFamily(root.iconProfile)
-            fontSize: AudioIcons.fontSize(false, root.iconProfile)
-            fontAxes: AudioIcons.axes(root.iconProfile)
-            verticalInkCentered: true
             color: root.foregroundColor
         }
     }

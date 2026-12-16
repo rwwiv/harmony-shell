@@ -3,14 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "assets/icons" as Icons
 import "components" as Shared
-import "AudioIcons.js" as AudioIcons
 import "components/ColorMix.js" as Colors
 import "components/PanelStyle.js" as Style
 
 Shared.BarIconSlot {
     id: root
-    property string iconProfile: "ripple"
-    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     property bool microphone: false
     property bool muted: false
     property real volume: 0
@@ -41,7 +38,6 @@ Shared.BarIconSlot {
         hovered: root.hovered
     }
     readonly property color activeForeground: Shared.PopupStyle.barActiveForeground
-    readonly property string resolvedIconFont: loadedContent?.resolvedIconFont ?? ""
     property real mutedInkOffsetX: 0
     shadowEnabled: !muted
 
@@ -62,7 +58,6 @@ Shared.BarIconSlot {
         readonly property rect layoutBounds: Qt.rect(0, 0, implicitWidth, implicitHeight)
         // Union of known-state silhouettes, including mute and maximum waves.
         readonly property rect opticalBounds: root.microphone ? Qt.rect(1, 0, 14, 16) : Qt.rect(3, 0, 18, 22)
-        readonly property string resolvedIconFont: barIcon.resolvedFontFamily
         Binding {
             target: root
             property: "mutedInkOffsetX"
@@ -77,20 +72,18 @@ Shared.BarIconSlot {
             anchors.centerIn: parent
             // Align Custom microphone ink with the bar, without moving its slot.
             transform: Translate {
-                y: root.microphone && barIcon.ripple && !barIcon.heavy ? -0.5 : 0
+                y: root.microphone && !barIcon.heavy ? -0.5 : 0
             }
             visible: root.available && !root.actionError
-            profile: root.iconProfile
             microphone: root.microphone
             muted: root.muted
             volume: root.volume
-            fontFamily: root.iconFontFamily
             color: Colors.mix(root.inactiveForeground, root.activeForeground, root.muteAmount)
         }
         Text {
             anchors.centerIn: parent
-            visible: !Icons.IconStyle.heavy && (!!root.actionError || (!root.available && root.iconProfile !== "ripple"))
-            text: root.actionError ? "!" : "?"
+            visible: !Icons.IconStyle.heavy && !!root.actionError
+            text: "!"
             font.family: "Dank Mono"
             font.pixelSize: 16
             color: !root.available ? Shared.PopupStyle.barDisabledForeground : root.muted ? Shared.PopupStyle.barActiveForeground : root.hovered ? Shared.PopupStyle.barHoverForeground : Shared.PopupStyle.barForeground
@@ -99,7 +92,7 @@ Shared.BarIconSlot {
             anchors.centerIn: parent
             width: 18
             height: 18
-            visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && !root.available && !root.actionError
+            visible: !Icons.IconStyle.heavy && !root.available && !root.actionError
             kind: "unknown"
             color: "#888888"
         }

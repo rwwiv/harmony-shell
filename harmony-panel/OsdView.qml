@@ -141,7 +141,7 @@ Rectangle {
             objectName: "osdAudioIcon"
             readonly property real stripX: 12 * root.contentScale + 11 * (root.contentScale - 1)
             x: stripX + ((parent.width - width) / 2 - stripX) * root.compactAmount
-            y: (parent.height - height) / 2 - (microphone && !heavy && ripple ? Style.osdMicrophoneOpticalLift * scale : 0)
+            y: (parent.height - height) / 2 - (microphone && !heavy ? Style.osdMicrophoneOpticalLift * scale : 0)
             width: 22
             height: 22
             scale: root.contentScale * (1 + (Style.osdMutedIconScale - 1) * root.compactAmount)

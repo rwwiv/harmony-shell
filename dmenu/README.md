@@ -36,7 +36,7 @@ and never launch release momentum. Other pixel or phased touchpad input cancels
 wheel animation immediately. `mouseWheelStep: 0` in
 `Picker.qml` restores native wheel distance and animation; phased mouse wheels
 always use native ListView scrolling. Touchpad
-pixels use `TouchpadScrollController.qml`, with release momentum adapted from
+pixels use `components/TouchpadScrollController.qml`, with release momentum adapted from
 [DankListView](https://github.com/AvengeMedia/dank-qml-common/blob/660b04470bb7937b970c862024bcadd7000e6a89/DankCommon/Widgets/DankListView.qml)
 (MIT notice in `LICENSE.dank-scroll`). Finger movement is immediate, without
 upstream's extra in-gesture acceleration. Recent velocity drives frame-based
@@ -337,7 +337,7 @@ cause directories to be indexed.
   translucent surface unchanged. At the start/end, the corresponding edge stays
   unfaded. Set `listEdgeFade: false` in `Picker.qml` to disable it; software-only
   rendering falls back to clipping. Fade size lives in `PickerStyle.qml`.
-  The mask lives in `components/ListEdgeFade.qml`; the launcher's file is a compatibility wrapper.
+  The mask lives in `components/ListEdgeFade.qml`.
 - Palette read on resident startup (or each stdin picker invocation) from `~/.config/harmony/current/theme/walker.css`.
   If unavailable or unsupported, defaults are used with a stderr warning.
 - Application icon theme comes from Harmony's `icons.theme`, passed only to

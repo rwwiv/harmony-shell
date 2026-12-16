@@ -25,7 +25,6 @@ function view(snapshot) {
     const exitNode = state === "connected" && !!snapshot.exitNode;
     return {connected: state === "connected", partial: state === "unavailable", connecting: state === "connecting", exitNode: exitNode, exitOffline: exitNode && snapshot.exitNodeOnline === false, title: labels[state], tailscale: labels[state], summary: "Tailscale: " + labels[state]};
 }
-function glyph(state) { return state.connected ? "󰒙" : state.partial ? "?" : "󰦜"; }
 function statusWord(snapshot, code) {
     if (code === "service-unavailable") return "Not running";
     if (code || !snapshot) return "Unknown";

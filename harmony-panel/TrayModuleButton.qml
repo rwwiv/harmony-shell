@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import "assets/icons" as Icons
-import "AudioIcons.js" as AudioIcons
 import "Tray.js" as Tray
 
 ModuleButton {
@@ -61,7 +60,7 @@ ModuleButton {
             CustomIcon {
                 objectName: "trayCustomIcon"
                 anchors.fill: parent
-                visible: root.trayGlyph === "circle" && !Icons.IconStyle.heavy && root.iconProfile === "ripple"
+                visible: root.trayGlyph === "circle" && !Icons.IconStyle.heavy
                 kind: root.trayGlyph === "circle" ? "ring" : "layers"
                 color: root.foregroundColor
             }
@@ -69,17 +68,6 @@ ModuleButton {
                 anchors.fill: parent
                 visible: root.trayGlyph === "circle" && Icons.IconStyle.heavy
                 kind: "tray-" + root.trayGlyph
-                color: root.foregroundColor
-            }
-            GlyphIcon {
-                objectName: "trayFontIcon"
-                anchors.fill: parent
-                visible: root.trayGlyph === "circle" && !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
-                text: AudioIcons.utility(root.trayGlyph, root.iconProfile)
-                fontFamily: AudioIcons.fontFamily(root.iconProfile)
-                fontSize: AudioIcons.fontSize(false, root.iconProfile)
-                fontAxes: AudioIcons.axes(root.iconProfile)
-                verticalInkCentered: true
                 color: root.foregroundColor
             }
         }

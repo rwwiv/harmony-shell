@@ -2,20 +2,15 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "assets/icons" as Icons
-import QtQuick.Effects
 import QtQuick.Shapes
 
 Item {
     id: root
 
     property var inhibited: null
-    // Shared by bar and popup. Set to "slashed" to restore the crossed-out eye.
-    property string inactiveStyle: "closed"
     property color color: "#e0e0e0"
     // Compatibility setting; status artwork always changes immediately.
     property bool animationsEnabled: true
-    readonly property bool slashed: inhibited === false && inactiveStyle === "slashed"
-    readonly property bool closed: inhibited === false && !slashed
     readonly property rect layoutBounds: Qt.rect((width - 18) / 2, (height - 18) / 2, 18, 18)
     readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(0, 1, 18, 16) : Qt.rect(1, 1.5, 16, 14.5)
 
@@ -26,10 +21,8 @@ Item {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && root.inhibited !== null && !root.closed
+        visible: !Icons.IconStyle.heavy && root.inhibited !== null && root.inhibited !== false
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: root.slashed
-        layer.textureSize: Qt.size(72, 72)
 
         ShapePath {
             strokeColor: "transparent"
@@ -45,64 +38,13 @@ Item {
                 path: "M 1,9 Q 9,-2 17,9 Q 9,20 1,9 Z M 12,9 A 3,3 0 1,1 6,9 A 3,3 0 1,1 12,9 Z M 10.25,9 A 1.25,1.25 0 1,1 7.75,9 A 1.25,1.25 0 1,1 10.25,9 Z"
             }
         }
-
-        layer.effect: MultiEffect {
-            autoPaddingEnabled: false
-            maskEnabled: true
-            maskInverted: true
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1
-            maskSource: slashHalo
-        }
-    }
-
-    Shape {
-        id: slashHalo
-
-        anchors.centerIn: parent
-        width: 18
-        height: 18
-        visible: false
-        layer.enabled: root.slashed
-        layer.textureSize: Qt.size(72, 72)
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            strokeColor: "white"
-            strokeWidth: 3.5
-            capStyle: ShapePath.RoundCap
-            fillColor: "transparent"
-
-            PathSvg {
-                path: "M 3,3 L 15,15"
-            }
-        }
     }
 
     Shape {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && root.slashed
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            strokeColor: root.color
-            strokeWidth: 1.5
-            capStyle: ShapePath.RoundCap
-            fillColor: "transparent"
-
-            PathSvg {
-                path: "M 3,3 L 15,15"
-            }
-        }
-    }
-
-    Shape {
-        anchors.centerIn: parent
-        width: 18
-        height: 18
-        visible: !Icons.IconStyle.heavy && root.closed
+        visible: !Icons.IconStyle.heavy && root.inhibited === false
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {

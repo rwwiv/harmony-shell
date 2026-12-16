@@ -34,7 +34,7 @@ Shared.ExpandingSection {
 ```
 
 No global module installation, Quickshell imports, service objects, or commands
-are required. Services and icon profiles belong to the consumer.
+are required. Services belong to the consumer.
 Quickshell's virtual configuration root rejects escaping `../components` imports,
 even when that directory exists physically. Native Qt Quick Test uses physical
 paths, so standalone tests can still use relative imports outside their test root.
@@ -163,7 +163,7 @@ The square `continuousCornerScale` and other slider appearances remain legacy
 roles, not the desktop paint specification. Explicit `cornerScale` overrides remain available.
 OSD and dmenu's `PickerStyle` retain independent silhouettes. Semantic dots and
 icon/artwork contours are excluded. Quiet highlights
-have crisp edges by default; optional blur is independent of corner radius.
+have crisp edges.
 
 - `popupCommandHeight = 40`, `popupCommandInset = 12`, `popupCommandVerticalInset = 6`.
 - Compact details: `popupDetailTargetHeight = 32`, `popupDetailPaintHeight = 28`,
@@ -241,18 +241,8 @@ checked commands retain their existing color. Navigation also excludes its divid
 space. Filled controls retain their original bounds and palette. Expansion alone
 does not paint the keyboard-focus fill.
 
-Quiet keyboard-focus backgrounds use `QuietHighlight` with a flat,
-crisp-edged fill by default, allocating no effect layer. `popupQuietFocusOpacity`
-is 0.03, subtler than the former 5% hover fill. Keyboard feedback is immediate.
-`PanelStyle.js` owns `popupQuietBlurEnabled = false`, `popupQuietBlurStrength = 1`
-and `popupQuietBlurMax = 2`. The background-only `QtQuick.Effects.MultiEffect`
-remains an experimental opt-in: set enabled to true to restore soft edges.
-Strength is clamped to 0–1; maximum is capped to the existing paint inset so
-automatic effect padding stays inside the original target and below navigation
-divider space without clipping. Text, icons, filled controls and checked commands
-stay crisp. When opted in, only keyboard focus allocates a layer; pointer takeover
-removes it immediately, avoiding idle offscreen textures.
-These source tokens use normal QML reload, not runtime settings JSON.
+Quiet keyboard-focus backgrounds use a flat, crisp-edged fill without an effect
+layer. `popupQuietFocusOpacity` is 0.03. Keyboard feedback is immediate.
 
 ### Choice dropdown presentation
 
@@ -358,13 +348,12 @@ selected fill and directional reveal; closed controls keep their existing geomet
   `focusMember(index, reason)` preserves caller modality. Member key forwarding
   and Tab policy are restored when detached; existing forwarding is retained.
 
-UtilityIcon, CustomIcon, GlyphIcon and AudioIcons.js are self-contained shared
-primitives; panel names are compatibility wrappers. Shared QML/JS imports stay
-inside components so panel and launcher symlinked URLs work equally. Utility
-left/right use the shared round-cap outline paths or the selected font profile.
+UtilityIcon, CustomIcon and GlyphIcon are self-contained shared primitives.
+UtilityIcon draws CustomIcon's shared outline paths, including the round-cap
+left/right chevrons. GlyphIcon renders standalone font glyphs, such as Bluetooth
+device types, with optical ink alignment.
 CustomIcon also owns the tray's layers and ring paths in the 16px box, at 1.5px
-stroke. AudioIcons.utility maps layers/circle for all font profiles, with Font
-Awesome borrowing Material Design's layers glyph from the same Nerd Font.
+stroke.
 CustomIcon's `bell` uses the two i-bell paths from revisions.html in a 24px box;
 geometry scales to the smaller requested dimension while its stroke stays 1.5px
 absolute. Existing kinds retain their box and stroke-scaling contracts.
@@ -482,11 +471,11 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   list, arrows and Tab move without wrapping, Home/End reach the ends, Return
   commits on fresh press, and Space commits on release only after the list saw
   its fresh press. Escape and a choice return focus to the field with modality
-  kept. `popupHost`, `cornerScale`, `animationsEnabled`, `iconProfile` and
-  `iconFontFamily` follow the existing shared-control contracts.
+  kept. `popupHost`, `cornerScale` and `animationsEnabled` follow the existing
+  shared-control contracts.
 - `PopupDisclosure`: quiet noun trigger on PopupActionRow, with controlled
-  `expanded`, `heading` (false), `cornerScale`, `iconProfile` and
-  `iconFontFamily`. The label starts at the content edge; paint extends
+  `expanded`, `heading` (false) and `cornerScale`. The label starts at the
+  content edge; paint extends
   `popupQuietPaintInsetX` into each margin. Content text becomes Heading size
   and weight when `heading` is true. The existing UtilityIcon swaps up/down
   immediately, never rotates, and follows the trigger's ink. Accessible checked

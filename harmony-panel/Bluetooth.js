@@ -78,14 +78,3 @@ function controllerView(snapshot, path) {
         }))
     }]});
 }
-
-function glyph(state) {
-    // ~/.config/waybar/config.jsonc: format, format-off, format-connected.
-    // Waybar hides no-controller; retain an unavailable affordance here because
-    // the native API cannot prove controller absence.
-    if (!state.available)
-        return "?";
-    if (state.power === "off" || state.power === "blocked")
-        return "󰂲";
-    return state.connected ? "󰂱" : "󰂯";
-}

@@ -443,8 +443,6 @@ Controls.Control {
                     y: batteryText.baselineOffset - 11.25
                     available: root.hasDeviceBattery
                     percentage: root.hasDeviceBattery ? root.entry.battery : 0
-                    iconProfile: root.controls.iconProfile || "ripple"
-                    fontScale: 0.75
                     color: PopupStyle.secondary
                     fillColor: PopupStyle.secondary
                     charging: false

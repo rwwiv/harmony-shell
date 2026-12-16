@@ -882,7 +882,7 @@ produce a blurred halo.
    scroll. Escape closes the app menu first and returns focus to
   its icon, preserving keyboard/pointer modality. Inventory changes, scrolling,
   connectivity navigation and root dismissal close the menu and release its DBus
-  handles and input region immediately. The legacy TrayButton remains as a reference.
+   handles and input region immediately.
 
 The default-on Tray module leads the right group, before Launcher (when enabled)
 and 和, under either layout. It is present only while an app is registered;
@@ -985,9 +985,7 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
   the same silhouette in both known states; idle inhibition and DND retain
     their active inverse rows. Tailscale off retains a full-color slash with transparent
   clearance. Unknown readings keep their question marks.
-   Disabled idle inhibition uses a closed eyelid. Set `inactiveStyle: "slashed"`
-   in `IdleIcon.qml` to restore the crossed-out eye in both bar and popup;
-   unrecognized values fall back to the closed eyelid.
+   Disabled idle inhibition uses a closed eyelid.
    Known On/Off and mute states blend foreground colors and inverse backgrounds
    over a short transition; selection checkmarks fade. State changes take effect
    immediately. Error indicators, unknown states, and artwork silhouettes do not
@@ -1214,7 +1212,8 @@ Write the key only after this version loads; older versions reject it as unknown
 Other values reject the whole document with
 `$.appearance.trayGlyph: expected layers or circle`, retaining the last valid
 snapshot. A valid save swaps the glyph immediately, without reopening the popup.
-Heavy and fixture-only font profiles provide both forms. Write the key only
+The bar shows an ellipsis for `"layers"` and a ring for `"circle"`; Heavy
+uses its own ring contour. Write the key only
 after this version loads, and remove it before rollback to an older parser.
 
 `appearance.trayBacking` accepts `"tile"` (default) or `"well"`, case-sensitive.
@@ -1317,7 +1316,7 @@ and keeps the previous valid snapshot; before any valid document the study shows
 `appearance.heavy` is a live boolean, default `false`, current trial `true`.
 True selects Dela Gothic One and the approved solid-cutout native icon family
 across bar, headers, Controls and audio OSD. False restores Mochiy Pop One and
-the existing icon profile. Both use the same full vector outline, without runtime
+the Custom artwork. Both wordmarks use full vector outlines, without runtime
 font loading. Bar ink is 14px high (`PanelStyle.barHarmonyInkHeight`) inside the
 retained fixed 23×18px canvas, matching adjacent icon silhouettes;
 the production button stays 38×28px and neighbor centers do not move. The header
@@ -1330,13 +1329,11 @@ Legacy `harmonySymbol` input remains accepted: `"dela"` maps to heavy true,
 Heavy covers speaker/microphone, Ethernet/Wi-Fi, Bluetooth, Tailscale, battery
 and power profiles, DND, idle, unknown and audio-error artwork. Battery level
 remains continuous; charging/hold and connectivity follow existing observations.
-Ripple and heavy Wi-Fi draw unlit bands as transparent 0.75 inset outlines in
-the same ink as lit bands, including all three when disconnected. Ripple unknown
-artwork shares CustomIcon's question mark; the battery scales it 0.72 inside its
-body. Font profiles and audio's error exclamation mark stay unchanged. V43's
+Custom and Heavy Wi-Fi draw unreached bands with the same filled paths at 25%
+opacity, including all three when disconnected. Custom unknown artwork shares
+CustomIcon's question mark; the battery scales it 0.72 inside its body. V43's
 CurveRenderer checks at 1.33 and 2 remain owner-only; no fallback is selected.
-Balanced stays text-only. Heavy uses the approved closed lid for inactive idle;
-the optional slashed-eye customization returns with heavy false. Application
+Balanced stays text-only. Both families use a closed eyelid for inactive idle. Application
 tray images, corner dots, percentage/clock text and ancillary navigation/session
 icons retain their existing artwork. Corners, blur and OSD opacity stay independent.
 `assets/icons/IconStyle.qml` is service-free; only the shell binds the settings
@@ -1580,8 +1577,7 @@ both bar and header, with `Plugged (Hold)` status text;
 capacity, and ETA remain authoritative. Custom keeps the normal battery outline
 and actual level fill during hold, with a purpose-drawn 5×9px plug and the same
 transparent 0.6px halo used for charging. Charging and hold badges are mutually
-exclusive. The reference Waybar profile keeps its established hold glyph and
-normal level glyphs for other states. The unused standalone `PlugIcon.qml` is retained.
+exclusive.
 
 `BatteryKernelState.qml` discovers supplies without BAT0/AC assumptions and reads
 their `uevent` files asynchronously with Quickshell FileView. These contain the

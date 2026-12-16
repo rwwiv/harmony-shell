@@ -22,14 +22,12 @@ ModuleButton {
 
     contentComponent: BluetoothIcon {
         bluetoothState: root.view
-        iconProfile: root.iconProfile
         color: root.foregroundColor
     }
     menuComponent: BluetoothMenu {
         animationsEnabled: root.animationsEnabled
         controller: root.controller
         bluetoothState: root.view
-        iconProfile: root.iconProfile
         errorText: root.errorText
         failure: root.failure
         // CommandRunner bounds compositor admission, not the terminal's lifetime.

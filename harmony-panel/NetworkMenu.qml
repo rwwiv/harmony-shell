@@ -18,7 +18,6 @@ Control {
             connections: [],
             primaryInterface: ""
         })
-    property string iconProfile: "ripple"
     property string errorText: ""
     property string failure: ""
     property var controller: null
@@ -1333,7 +1332,6 @@ Control {
                             connected: false,
                             kind: "wifi"
                         })
-                    iconProfile: root.iconProfile
                     color: PopupStyle.foreground
                 }
             }

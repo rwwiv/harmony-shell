@@ -5,7 +5,6 @@ import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import "components"
 import "components/PanelStyle.js" as Style
-import "AudioIcons.js" as AudioIcons
 
 Controls.Control {
     id: root
@@ -14,8 +13,6 @@ Controls.Control {
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     property string deviceName: "Audio unavailable"
-    property string iconProfile: "ripple"
-    property string iconFontFamily: AudioIcons.fontFamily(iconProfile)
     property bool microphone: false
     property var dictationController: null
     property var effectsController: null
@@ -139,11 +136,9 @@ Controls.Control {
                 }
                 iconComponent: Component {
                     AudioIcon {
-                        profile: root.iconProfile
                         microphone: root.microphone
                         muted: root.muted
                         volume: root.volume
-                        fontFamily: root.iconFontFamily
                         color: root.available ? root.foreground : PopupStyle.disabledText
                     }
                 }
@@ -179,8 +174,6 @@ Controls.Control {
                 pending: root.pendingDevice !== -1
                 popupHost: root.popupHost
                 font.family: root.font.family
-                iconProfile: root.iconProfile
-                iconFontFamily: root.iconFontFamily
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
                 enabled: root.devices.length > 0
@@ -241,10 +234,7 @@ Controls.Control {
                     Layout.preferredHeight: Style.popupTrailingActionWidth
                     // Centre the native canvas in its target, then move the
                     // target so the icon-owned fixed ink union starts at zero.
-                    readonly property var fontGlyph: muteIcon.children[0]
-                    readonly property real fontInkInset: (muteIcon.implicitWidth - (root.microphone ? Math.max(liveInk.tightBoundingRect.width, mutedInk.tightBoundingRect.width) : liveInk.tightBoundingRect.width)) / 2 + (root.microphone || !fontGlyph.anchorToReferenceOrigin ? 0 : Math.min(0, mutedInk.tightBoundingRect.x - liveInk.tightBoundingRect.x))
-                    readonly property real artworkInkInset: muteIcon.headerOpticalBounds.width > 0 ? muteIcon.headerOpticalBounds.x : fontInkInset
-                    readonly property real inkInset: (Style.popupTrailingActionWidth - muteIcon.implicitWidth) / 2 + artworkInkInset
+                    readonly property real inkInset: (Style.popupTrailingActionWidth - muteIcon.implicitWidth) / 2 + muteIcon.headerOpticalBounds.x
                     Layout.leftMargin: -inkInset
                     padding: 0
                     horizontalPadding: Style.smallSpacing
@@ -254,31 +244,14 @@ Controls.Control {
                     Accessible.checkable: false
                     Accessible.checked: false
                     onClicked: root.muteRequested()
-                    TextMetrics {
-                        id: liveInk
-                        renderType: muteButton.fontGlyph.renderType
-                        font.family: muteButton.fontGlyph.fontFamily
-                        font.pixelSize: muteButton.fontGlyph.renderedSize
-                        font.hintingPreference: muteButton.fontGlyph.hintingPreference
-                        font.variableAxes: muteButton.fontGlyph.fontAxes
-                        text: AudioIcons.glyph(root.microphone, false, 1, root.iconProfile)
-                    }
-                    TextMetrics {
-                        id: mutedInk
-                        renderType: muteButton.fontGlyph.renderType
-                        font: liveInk.font
-                        text: AudioIcons.glyph(root.microphone, true, 1, root.iconProfile)
-                    }
                     contentItem: Item {
                         objectName: "muteIconLabel"
                         AudioIcon {
                             id: muteIcon
                             anchors.centerIn: parent
-                            profile: root.iconProfile
                             microphone: root.microphone
                             muted: root.muted
                             volume: root.volume
-                            fontFamily: root.iconFontFamily
                             color: root.available ? root.foreground : PopupStyle.disabledText
                         }
                     }
@@ -350,8 +323,6 @@ Controls.Control {
                 pending: root.effectsController !== null && root.effectsController.pendingKind === root.effectsKind
                 popupHost: root.popupHost
                 font.family: root.font.family
-                iconProfile: root.iconProfile
-                iconFontFamily: root.iconFontFamily
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
                 onChosen: index => root.effectsController.load(root.effectsKind, root.effectsPresets[index])
@@ -438,8 +409,6 @@ Controls.Control {
                 id: dictationSettings
                 objectName: "dictationSettings"
                 width: parent.width
-                iconProfile: root.iconProfile
-                iconFontFamily: root.iconFontFamily
                 controller: root.microphone ? root.dictationController : null
                 popupHost: root.popupHost
                 animationsEnabled: root.animationsEnabled

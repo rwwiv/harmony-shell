@@ -75,10 +75,8 @@ Controls.Button {
         pressed: root.down
     }
 
-    background: QuietHighlight {
+    background: Rectangle {
         id: buttonBackground
-        quietFeedback: !root.tonal && root.enabled && root.keyboardFocus
-        blurClearance: Math.min(Math.abs(root.paintInsetX), root.paintInsetY)
         x: root.circularHover ? (root.width - width) / 2 : root.paintInsetX
         y: root.circularHover ? (root.height - height) / 2 : root.paintInsetY
         width: root.circularHover ? Math.min(root.width, root.height) : Math.max(0, root.width - 2 * root.paintInsetX)

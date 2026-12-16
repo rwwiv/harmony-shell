@@ -50,7 +50,7 @@ ModuleButton {
         BatteryIcon {
             id: batteryIcon
             objectName: "batteryIcon"
-            width: root.iconProfile === "ripple" ? 26 : 16
+            width: 26
             height: 18
             // Preserve native artwork centering and profile-specific internal gap.
             x: (26 - width) / 2
@@ -59,7 +59,6 @@ ModuleButton {
             percentage: root.view.percentage === null ? 0 : root.view.percentage
             charging: root.view.charging
             holding: root.view.holding
-            iconProfile: root.iconProfile
             color: root.foregroundColor
             fillColor: root.view.charging || root.view.warning ? root.view.fillColor : root.foregroundColor
         }
@@ -87,7 +86,6 @@ ModuleButton {
         lines: root.view.lines
         profiles: root.profiles
         activeProfile: root.activeProfile
-        iconProfile: root.iconProfile
         onProfileRequested: profile => root.profileRequested(profile)
     }
 }

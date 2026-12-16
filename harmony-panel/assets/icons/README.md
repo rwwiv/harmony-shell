@@ -16,5 +16,5 @@ states with revised contours; production paths are canonical in `HeavyArtwork.js
 
 `IconStyle.heavy` defaults false. The shell alone binds the validated
 `appearance.heavy` snapshot; the singleton never imports services. False restores
-the previous native icon profile and Mochiy; true selects this entire family and
+the Custom artwork and Mochiy; true selects this entire family and
 Dela. App-owned tray images, semantic dots, text and ancillary artwork are excluded.

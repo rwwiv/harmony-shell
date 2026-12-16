@@ -211,10 +211,6 @@ var popupQuietFeedbackOutset = 12;
 var popupQuietPaintInsetX = 6;
 var popupQuietPaintInsetY = 4;
 var popupQuietFocusOpacity = 0.03;
-// Crisp state layers by default; background-only blur remains an experimental opt-in.
-var popupQuietBlurEnabled = false;
-var popupQuietBlurStrength = 1;
-var popupQuietBlurMax = 2;
 var popupSectionInset = 12;
 var popupSectionSpacing = 12;
 var popupGroupSpacing = 16;

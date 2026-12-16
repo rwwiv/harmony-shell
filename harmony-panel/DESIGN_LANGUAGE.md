@@ -209,7 +209,7 @@ on the bar's glyphs are `native`.
   where it shows a level: never a variant drawn for one case, and never another
   set's drawing of it. A new glyph needs a stated reason: a meaning no glyph in
   the set has, or a size where the shared one fails a named native check. A
-  whole-set alternative (`appearance.heavy`, a font icon profile) switches every
+  whole-set alternative (`appearance.heavy`) switches every
   glyph together and draws every glyph the default set draws. One glyph never
   names two mechanisms.
 - *Owner:* each glyph's component owns its paths, strokes and states
@@ -223,7 +223,7 @@ on the bar's glyphs are `native`.
   not depictions of Do not disturb and Keep awake, so they stay dots while the
   tiles draw the crescent and the eye. Tailscale's own tray art and Harmony's
   shield both stay: the art is the app's and is never redrawn.
-- *Native implementation:* the ripple profile's unknown "?" uses CustomIcon kind
+- *Native implementation:* Custom's unknown "?" uses CustomIcon kind
   `"unknown"` in each glyph slot, scaled 0.72 inside the battery body; the power
   glyph uses one CustomIcon `"power"` path, and the unused SessionIcon.qml is removed;
   Controls' Capture and Record take the Capture strip's corners and ring from

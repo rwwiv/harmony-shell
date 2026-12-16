@@ -18,16 +18,6 @@ function duration(seconds) {
     return hours ? hours + "h" + (minutes % 60 ? " " + minutes % 60 + "m" : "") : minutes + "m";
 }
 
-function glyph(available, percentage, charging, holding) {
-    if (!available)
-        return "?";
-    if (holding && !charging)
-        return "󱐥";
-    const icons = charging ? ["󰢟", "󱊤", "󱊥", "󱊦"] : ["󰂎", "󱊡", "󱊢", "󱊣"];
-    const level = Number.isFinite(percentage) ? Math.max(0, Math.min(100, percentage)) : 0;
-    return icons[Math.min(3, Math.floor(level / 25))];
-}
-
 // Full-charge capacity as a fraction of design capacity, from the first laptop
 // battery reporting it. UPower reports healthPercentage on a 0..100 scale.
 function health(devices) {

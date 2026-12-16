@@ -13,7 +13,6 @@ Rectangle {
     // Accessible.onPressAction.
     property string accessibleName: hint
     property string errorText: ""
-    property string iconProfile: "ripple"
     property bool anyPopupOpen: false
     property bool popupActive: false
     property bool pressedWhileOpen: false

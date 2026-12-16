@@ -12,8 +12,7 @@ Item {
     property color color: "#e0e0e0"
     property string fontFamily: "JetBrainsMono Nerd Font"
     property real fontSize: Math.min(width, height)
-    property var fontAxes: ({})
-    property int hintingPreference: fontFamily === "Material Symbols Rounded" ? Font.PreferNoHinting : Font.PreferFullHinting
+    property int hintingPreference: Font.PreferFullHinting
     readonly property int renderedSize: Math.max(1, Math.round(fontSize))
     readonly property rect verticalInkRect: verticalReferenceBaseline ? referenceMetrics.tightBoundingRect : metrics.tightBoundingRect
     readonly property real paintedCenterX: glyph.x + metrics.tightBoundingRect.x + metrics.tightBoundingRect.width / 2
@@ -35,7 +34,6 @@ Item {
         font.family: root.fontFamily
         font.pixelSize: root.renderedSize
         font.hintingPreference: root.hintingPreference
-        font.variableAxes: root.fontAxes
         text: root.text
     }
 
@@ -45,7 +43,6 @@ Item {
         font.family: root.fontFamily
         font.pixelSize: root.renderedSize
         font.hintingPreference: root.hintingPreference
-        font.variableAxes: root.fontAxes
         text: root.referenceText
     }
 
@@ -68,7 +65,6 @@ Item {
         font.family: root.fontFamily
         font.pixelSize: root.renderedSize
         font.hintingPreference: root.hintingPreference
-        font.variableAxes: root.fontAxes
         renderType: root.renderType
     }
 }

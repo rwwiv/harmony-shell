@@ -8,31 +8,20 @@ import "Bluetooth.js" as BluetoothView
 Item {
     id: root
     property var bluetoothState: BluetoothView.view(null)
-    property string iconProfile: "ripple"
     property color color: "#e0e0e0"
-    readonly property bool custom: iconProfile === "ripple" && !!bluetoothState.available
     readonly property bool off: bluetoothState.power === "off" || bluetoothState.power === "blocked"
     implicitWidth: 20
     implicitHeight: 18
-    // Native 14px rune/dots/slash plus the bounded 16px glyph union.
+    // Native 14px rune, dots and slash in a 16px canvas.
     readonly property rect layoutBounds: Qt.rect((width - 16) / 2, (height - 16) / 2, 16, 16)
     readonly property rect opticalBounds: Qt.rect((width - 14) / 2, (height - 16) / 2, 14, 16)
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 19, 16.5) : iconProfile === "ripple" ? Qt.rect(3, 2, 14, 14) : Qt.rect(0, 0, 0, 0)
+    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 19, 16.5) : Qt.rect(3, 2, 14, 14)
 
-    GlyphIcon {
-        verticalInkCentered: true
-        anchors.centerIn: parent
-        width: 16
-        height: 16
-        visible: !Icons.IconStyle.heavy && root.iconProfile !== "ripple"
-        text: BluetoothView.glyph(root.bluetoothState)
-        color: root.color
-    }
     CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && root.iconProfile === "ripple" && !root.bluetoothState.available
+        visible: !Icons.IconStyle.heavy && !root.bluetoothState.available
         kind: "unknown"
         color: root.color
     }
@@ -41,7 +30,7 @@ Item {
         y: Math.round((root.height - height) / 2)
         width: 16
         height: 16
-        visible: !Icons.IconStyle.heavy && root.custom
+        visible: !Icons.IconStyle.heavy && !!root.bluetoothState.available
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: "transparent"
