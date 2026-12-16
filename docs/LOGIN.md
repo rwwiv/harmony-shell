@@ -39,11 +39,17 @@ flash. That observation does not establish the duration of the separate graphica
 handoff or desktop startup.
 
 The settings loader reads `/etc/harmony/login.json` once and freezes its validated
-snapshot for the process lifetime. Configuration is not live desktop state. User
-names, labels and session choices may be configured; passwords, tokens and arbitrary
-environment fields are not accepted. Replacing a request clears the input and its
+snapshot for the process lifetime. Configuration is not live desktop state.
+Session choices may be configured; passwords, tokens and arbitrary environment
+fields are not accepted. Replacing a request clears the input and its
 undo history. Verification keeps a disabled-grey bullet count, never the response.
 QML/Qt strings do not guarantee immediate memory zeroization.
+
+The greeter discovers the displayed users through AccountsService at startup,
+excluding system accounts. The picker isn't an allowlist: use **Other...** to
+enter an unlisted username, including directory accounts the host resolves by
+name. If discovery fails or finds no users, the username field opens directly.
+Both paths use the same greetd/PAM authentication.
 
 One output has the interactive prompt. A display of the preferred type takes
 over when it connects if the prompt is on the other type. The active display
@@ -53,7 +59,7 @@ Moving the prompt clears the draft without cancelling authentication. Other outp
 show the neutral background without keyboard focus or a credential field. No
 developer controls appear in the production host.
 
-This slice includes account/session policy, greetd adaptation and logind power
+This slice includes account discovery, session policy, greetd adaptation and logind power
 requests. Native layout switching and Caps Lock observation are not wired.
 Unsupported actions are hidden rather than pretending to work. The standalone
 design preview keeps its fake controls and never connects to the login backend.
@@ -565,8 +571,8 @@ them. The installer does not copy this source-only harness.
 
 ### Production settings
 
-`config/login.example.json` is a template, not an active configuration. Replace
-`CHANGE_ME` with an intended login account and review each session command. Set
+`config/login.example.json` is a template, not an active configuration. Review
+each session command. Set
 `preferredOutput` to `external` (the default) or `internal`. The greeter infers
 internal panels from DRM connector names: `eDP` (including
 [Apple Silicon panels under Asahi Linux](https://github.com/AsahiLinux/linux/blob/asahi/drivers/gpu/drm/apple/dcp.c)),
@@ -582,7 +588,7 @@ the target machine. The UI does not advertise an unobserved layout selector.
 
 Keep `/etc/harmony/login.json`, `/etc/harmony/greeter.sway`, the launchers and every
 QML/JS/resource ancestor root-owned and not group/other writable. Settings contain
-public account/session metadata and may be 0644 for the dedicated greeter user.
+public session metadata and may be 0644 for the dedicated greeter user.
 Do not launch a greeter from user-writable QML, symlink it into a home directory,
 or put credentials in this JSON. The dedicated `greeter` account must not be root.
 
@@ -601,24 +607,23 @@ one at a time, not as an entire tree.
 
 The default runtime is `/usr/bin/quickshell`; it must already be
 installed root-owned, along with greetd, its dedicated `greeter` account and PAM
-configuration, Sway, Hyprland, UWSM, `busctl`, `gdbus` and `systemd-cat`. Use
+configuration, Sway, Hyprland, UWSM, `busctl`, `gdbus`, `systemd-cat` and
+`/usr/bin/python3`. Install the distribution's AccountsService package for a
+populated account picker; it's not required for manual sign-in. Use
 `--configure-greetd` to back up and update an existing configuration that still
 points at the private binary. Review the template first: this rewrites greetd's
 configuration, not just the executable path. No command changes the desktop
 PATH or replaces the distribution's binary.
 
-An isolated system-root install uses a real non-root account name only to generate
-public login metadata; it does not copy the account's home settings or state:
+An isolated system-root install does not query AccountsService or copy home settings:
 
 ```sh
 mkdir -p /path/to/isolated-system
 # Seed this root with the target's /etc/pam.d/greetd to validate the default
 # policy offline. The opt-in fingerprint profiles also need the referenced
 # PAM includes and pam_fprintd.so.
-./setup.sh --system-login --dry-run --destdir /path/to/isolated-system \
-  --login-user YOUR_ACCOUNT --configure-greetd
-./setup.sh --system-login --install --destdir /path/to/isolated-system \
-  --login-user YOUR_ACCOUNT --configure-greetd
+./setup.sh --system-login --dry-run --destdir /path/to/isolated-system --configure-greetd
+./setup.sh --system-login --install --destdir /path/to/isolated-system --configure-greetd
 ```
 
 Here `--destdir` is a **system root**, unlike the home-like root of the default
@@ -632,14 +637,14 @@ For a later owner-controlled installation, first inspect dependencies and change
 
 ```sh
 ./setup.sh --system-login --check
-./setup.sh --system-login --dry-run --login-user YOUR_ACCOUNT --configure-greetd
-sudo ./setup.sh --system-login --install --login-user YOUR_ACCOUNT --configure-greetd
+./setup.sh --system-login --dry-run --configure-greetd
+sudo ./setup.sh --system-login --install --configure-greetd
 ```
 
-`--login-user` is required when `/etc/harmony/login.json` is absent. Its initial
-session is the allowlisted Hyprland/UWSM command in the example policy; optional
-`--login-label` and `--preferred-output` supply public defaults. Existing login
-JSON and greeter Sway settings are preserved. `--configure-greetd` explicitly
+The initial session is the allowlisted Hyprland/UWSM command in the example policy;
+`--preferred-output` sets the initial display preference. Upgrades back up login
+JSON before removing legacy account fields; other settings and greeter Sway
+settings are preserved unless explicitly changed. `--configure-greetd` explicitly
 backs up and writes `/etc/greetd/config.toml` with the chosen runtime; without it,
 greetd's configuration is untouched. Writing this file does not activate greetd
 or replace SDDM as the selected display manager.

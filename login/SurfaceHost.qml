@@ -18,6 +18,8 @@ Scope {
     // Production leaves this unset.
     property Component developmentControls: null
     property bool unifiedPrompt: false
+    property bool usernameEntry: false
+    property bool otherAccountAvailable: false
 
     function outputType(screen) {
         return /^(eDP|LVDS|DSI|DPI|SPI)(-|$)/i.test(screen.name) ? "internal" : "external";
@@ -156,6 +158,8 @@ Scope {
                 style: outputStyle
                 controller: root.controller
                 unifiedPrompt: root.unifiedPrompt
+                usernameEntry: root.usernameEntry
+                otherAccountAvailable: root.otherAccountAvailable
                 visible: host.interactive
             }
             Loader {

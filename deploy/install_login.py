@@ -97,15 +97,12 @@ def safe_target(root, target, directory=False):
         transaction.check(not metadata.st_mode & 0o022, f"writable destination or ancestor: {path}")
 
 
-def require_account(username, purpose):
-    transaction.check(bool(username), f"{purpose} account is required")
-    transaction.check(purpose != "login" or username != "greeter", "login account must not be the greeter service account")
+def require_greeter_account():
     try:
-        account = pwd.getpwnam(username)
+        account = pwd.getpwnam("greeter")
     except KeyError as error:
-        raise transaction.InstallError(f"{purpose} account does not exist") from error
-    transaction.check(account.pw_uid != 0, f"{purpose} account must not be root")
-    return account
+        raise transaction.InstallError("greeter account does not exist") from error
+    transaction.check(account.pw_uid != 0, "greeter account must not be root")
 
 
 def host_dependencies(quickshell):
@@ -117,7 +114,7 @@ def host_dependencies(quickshell):
     safe_target(Path("/"), runtime)
     transaction.check(runtime.is_file() and os.access(runtime, os.X_OK), f"missing executable: {runtime}")
     print(f"system-login: Quickshell runtime: {runtime}")
-    require_account("greeter", "greeter")
+    require_greeter_account()
     transaction.check(Path("/etc/pam.d/greetd").is_file(), "greetd PAM configuration is missing")
     print("system-login: unpatched Quickshell 0.3.2 has a known greeter retry/account-switch bug (docs/LOGIN.md).")
 
@@ -283,7 +280,7 @@ def with_scaling_owner(policy, owner):
     return {**policy, "scaling": {**value, "owner": owner}}
 
 
-def generated_entries(inputs, root, username, label, preferred_output, configure_greetd, quickshell, scaling_owner=None):
+def generated_entries(inputs, root, preferred_output, configure_greetd, quickshell, scaling_owner=None):
     entries = []
     templates = {origin: data for origin, _, data, _ in inputs}
     policy_path = root / GENERATED["generated/login.json"]
@@ -291,21 +288,20 @@ def generated_entries(inputs, root, username, label, preferred_output, configure
     policy = None
     policy_mode = 0o644
     if not policy_path.exists():
-        require_account(username, "login")
-        label = label or username
-        transaction.check(len(label) <= 256 and not any(ord(c) < 32 or ord(c) == 127 for c in label),
-                          "invalid login label")
         policy = json.loads(templates["config/login.example.json"])
-        policy["accounts"] = [{"id": "primary", "label": label, "username": username}]
-        policy["defaultAccount"] = "primary"
         if preferred_output is not None:
             policy["preferredOutput"] = preferred_output
-    elif scaling_owner is not None:
+    else:
         data, policy_mode = transaction.read_file(policy_path)
         transaction.check(len(data) <= 65536, "login configuration is too large")
-        policy = json.loads(data)
-    else:
-        print("preserve etc/harmony/login.json")
+        existing = json.loads(data)
+        transaction.check(isinstance(existing, dict), "invalid login configuration")
+        if scaling_owner is not None or "accounts" in existing or "defaultAccount" in existing:
+            policy = existing
+            policy.pop("accounts", None)
+            policy.pop("defaultAccount", None)
+        else:
+            print("preserve etc/harmony/login.json")
     if policy is not None:
         if scaling_owner is not None:
             policy = with_scaling_owner(policy, scaling_owner)
@@ -374,16 +370,14 @@ def restore(root, backup, dry_run):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="setup.sh", description=__doc__)
     parser.add_argument("--system-login", action="store_true", help="select system-login installation")
     action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--check", action="store_true")
-    action.add_argument("--dry-run", action="store_true")
-    action.add_argument("--install", action="store_true")
-    action.add_argument("--restore", type=Path, metavar="BACKUP")
+    action.add_argument("--check", action="store_true", help="check host dependencies and selected options")
+    action.add_argument("--dry-run", action="store_true", help="preview, without writing")
+    action.add_argument("--install", action="store_true", help="install system-login files without activation")
+    action.add_argument("--restore", type=Path, metavar="BACKUP", help="restore files from a system-login backup")
     parser.add_argument("--destdir", type=Path, help="isolated system-root tree, not a home directory")
-    parser.add_argument("--login-user", help="initial login account, required when login.json is absent")
-    parser.add_argument("--login-label", help="initial account label; defaults to its username")
     parser.add_argument("--preferred-output", choices=("external", "internal"),
                         help="initial display preference (default: external)")
     parser.add_argument("--configure-greetd", action="store_true", help="back up and write greetd config; do not activate it")
@@ -428,8 +422,7 @@ def main():
                           "scaling options cannot be combined with --restore")
         transaction.check(not args.pam_only or (
             (args.fingerprint is not None or args.gnome_keyring)
-            and not (args.restore or args.configure_greetd or args.scaling_owner or args.login_user
-                     or args.login_label or args.preferred_output)),
+            and not (args.restore or args.configure_greetd or args.scaling_owner or args.preferred_output)),
             "--pam-only requires a PAM option and cannot change other configuration or restore a backup")
         if args.destdir:
             transaction.check(os.geteuid() != 0, "run isolated system-login operations as an unprivileged user")
@@ -456,8 +449,8 @@ def main():
         entries = []
         if not args.pam_only:
             entries = login_files.load_entries(source)
-            entries.extend(generated_entries(entries, root, args.login_user, args.login_label,
-                                             args.preferred_output, args.configure_greetd, args.quickshell, args.scaling_owner))
+            entries.extend(generated_entries(entries, root, args.preferred_output,
+                                             args.configure_greetd, args.quickshell, args.scaling_owner))
         if pam_source is not None:
             # Install the module before activating any PAM rules that reference it.
             entries.append(login_files.pam_module_entry(pam_source))

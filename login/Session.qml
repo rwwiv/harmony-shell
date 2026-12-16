@@ -22,10 +22,14 @@ Scope {
         maximumRefresh: root.configuration.maximumRefresh
         scaling: root.configuration.scaling.owner === "compositor" ? root.configuration.scaling : null
     }
+    AccountDiscovery {
+        id: discovery
+    }
     GreeterController {
         id: greeter
         configuration: root.configuration
-        configured: true
+        discoveredAccounts: discovery.accounts
+        configured: discovery.ready
         powerController: power
         onFatalError: reason => root.failed(reason)
     }
@@ -36,5 +40,7 @@ Scope {
         preferredOutput: root.configuration.preferredOutput
         scaling: root.configuration.scaling
         unifiedPrompt: true
+        usernameEntry: greeter.usernameEntry
+        otherAccountAvailable: greeter.otherAccountAvailable
     }
 }

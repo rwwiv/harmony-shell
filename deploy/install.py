@@ -489,7 +489,7 @@ def install_system_files(home, changes, provenance, *, backup_root,
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="setup.sh", description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true", help="check dependencies only")
     action.add_argument("--dry-run", action="store_true", help="preview, without writing")

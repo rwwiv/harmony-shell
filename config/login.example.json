@@ -10,14 +10,6 @@
     "outputs": [],
     "outputScales": []
   },
-  "accounts": [
-    {
-      "id": "example",
-      "label": "Example user",
-      "username": "CHANGE_ME"
-    }
-  ],
-  "defaultAccount": "example",
   "sessions": [
     {
       "id": "hyprland",

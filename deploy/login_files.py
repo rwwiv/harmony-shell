@@ -21,7 +21,7 @@ AUTH_FILES = (
     "PowerMenu.qml", "DisplayScale.js", "PowerController.qml", "PowerPolicy.js",
 )
 LOGIN_FILES = ("Config.js", "Settings.qml", "GreeterController.qml", "SurfaceHost.qml",
-               "OutputRefresh.qml", "OutputRefreshPolicy.js",
+               "AccountDiscovery.qml", "OutputRefresh.qml", "OutputRefreshPolicy.js",
                "Session.qml", "Shell.qml")
 PAM_SOURCE = Path("integrations/pam/pam_harmony_first_login.c")
 PAM_MODULE_ORIGIN = "generated/pam_harmony_first_login.so"
@@ -63,6 +63,7 @@ def entries():
     result.extend((
         ("integrations/greetd/run-greeter.sh", "usr/lib/harmony/login/run-greeter", 0o755),
         ("integrations/greetd/run-ui.sh", "usr/lib/harmony/login/run-ui", 0o755),
+        ("login/discover-accounts.py", "usr/lib/harmony/login/discover-accounts", 0o644),
         ("integrations/greetd/sway.conf", "etc/harmony/greeter.sway", 0o644),
         ("integrations/greetd/login-input.sway", "etc/harmony/login-input.sway", 0o644),
         ("integrations/greetd/greetd.toml", "usr/share/harmony/examples/greetd.toml", 0o644),

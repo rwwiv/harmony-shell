@@ -28,9 +28,11 @@ QtObject {
     readonly property bool compactMethodInstruction: scenario === "greeter-fingerprint"
     readonly property bool available: scenario !== "unavailable" && scenario !== "withdrawn"
     readonly property bool showCredential: available && !startup && !methodInstructionWaiting
-    readonly property bool echoResponse: scenario === "pam"
+    readonly property bool usernameEntry: scenario === "username"
+    readonly property bool echoResponse: scenario === "pam" || usernameEntry
+    readonly property bool otherAccountAvailable: available && !startup && !usernameEntry
     readonly property bool error: scenario === "greeter-retry" || scenario === "unavailable"
-    readonly property string prompt: scenario === "pam" ? "Verification code" : "Password"
+    readonly property string prompt: usernameEntry ? "Username" : scenario === "pam" ? "Verification code" : "Password"
     readonly property string message: ({
             "greeter-retry": "Authentication failed. Try again.",
             "greeter-fingerprint": "Touch the fingerprint reader to log in",
@@ -128,7 +130,10 @@ QtObject {
 
     function submit(response) {
         // Ignore the demonstration response; never store it in preview state.
-        selectScenario("greeter-pending", true);
+        if (usernameEntry)
+            selectScenario("greeter");
+        else
+            selectScenario("greeter-pending", true);
     }
 
     function chooseSession(value) {
@@ -151,6 +156,11 @@ QtObject {
     function chooseAccount(value) {
         account = value;
         selectScenario("greeter");
+    }
+
+    function chooseOtherAccount() {
+        account = "";
+        selectScenario("username");
     }
 
     function requestPower(action) {

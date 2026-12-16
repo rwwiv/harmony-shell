@@ -13,6 +13,7 @@ FocusScope {
     // The preview supplies this state; this is not a native Caps Lock observer.
     property bool capsLock: false
     property bool echoResponse: false
+    property bool usernameEntry: false
     readonly property string maskGlyph: "●"
     readonly property real promptInset: 4
     property string prompt: "Password"
@@ -202,7 +203,7 @@ FocusScope {
                 background: null
                 clip: true
                 Accessible.name: root.prompt
-                Accessible.passwordEdit: true
+                Accessible.passwordEdit: !root.usernameEntry
                 Keys.onShortcutOverride: event => {
                     if (root.blocksExport(event))
                         event.accepted = true;

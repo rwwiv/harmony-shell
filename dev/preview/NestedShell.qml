@@ -39,6 +39,8 @@ Scope {
         scaling: root.scalingPolicy
         developmentControls: keyboardControls
         unifiedPrompt: root.unifiedPrompt
+        usernameEntry: preview.usernameEntry
+        otherAccountAvailable: preview.otherAccountAvailable
     }
     IpcHandler {
         id: controls

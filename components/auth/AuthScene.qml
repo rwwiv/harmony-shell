@@ -15,6 +15,8 @@ FocusScope {
     property Component fingerprintIndicator
     signal secondaryActionRequested
     property bool unifiedPrompt: false
+    property bool usernameEntry: false
+    property bool otherAccountAvailable: false
     property bool keepCredentialWhilePending: false
     property bool credentialSubmitReady: true
     property bool credentialDisplayOnly: false
@@ -224,6 +226,7 @@ FocusScope {
                         }
                         capsLock: root.controller.capsLock
                         echoResponse: root.controller.echoResponse
+                        usernameEntry: root.usernameEntry
                         onSubmitted: response => {
                             // Forward only to the active adapter, never state/history.
                             root.controller.submit(response);
@@ -351,12 +354,18 @@ FocusScope {
             id: accounts
             style: footerStyle
             alignMenuLeft: true
-            visible: root.controller.isGreeter
+            visible: root.controller.isGreeter && options.length > 0
             options: root.controller.accounts
             selectedValue: root.controller.account
             accessibleLabel: "Account"
             enabled: !root.controller.startup && !root.controller.powerPending
             onChosen: value => root.controller.chooseAccount(value)
+        }
+        AuthButton {
+            style: footerStyle
+            text: "Other..."
+            visible: root.otherAccountAvailable
+            onClicked: root.controller.chooseOtherAccount()
         }
         Item {
             Layout.fillWidth: true

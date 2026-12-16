@@ -13,6 +13,8 @@ Native ScreenshotService/Launcher/Surface and its preview are separate and stay.
 Harmony handles account login and session locking, not disk unlock. Leave
 early boot to the host's LUKS and Plymouth configuration; don't install
 password agents or modify TPM enrollment from the greeter installer.
+For greeter account discovery, do not keep a configured account list. Label
+the manual username entry action `Other...`.
 
 This checkout is the release source. Installed files under
 `~/.local/share/harmony` and `~/.local/lib/harmony` are deployment outputs,

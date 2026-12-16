@@ -6,6 +6,7 @@ QtObject {
 
     // The loader owns validation and freezing. Never read launch policy from UI input.
     required property var configuration
+    required property var discoveredAccounts
     property bool configured: false
     property string configurationError: ""
     property var powerController: null
@@ -29,9 +30,14 @@ QtObject {
     property bool methodInstructionWaiting: false
     readonly property string fingerprintPlacement: "Touch the fingerprint reader to log in"
     readonly property bool compactMethodInstruction: !error && message === fingerprintPlacement
-    readonly property var accounts: internal.policy ? internal.policy.accounts.map(option) : []
+    readonly property var accounts: discoveredAccounts.map(option)
     readonly property var sessions: internal.policy ? internal.policy.sessions.map(option) : []
     readonly property string account: internal.account
+    readonly property bool usernameEntry: showCredential && internal.targetUsername === ""
+    readonly property bool otherAccountAvailable: canChangeAccount && internal.targetUsername !== ""
+    readonly property bool canChangeAccount: available && !internal.powerHeld && !powerPending && !startup
+        && !internal.launchRequested && Greetd.state !== GreetdState.ReadyToLaunch
+        && Greetd.state !== GreetdState.Launching && Greetd.state !== GreetdState.Launched
     readonly property string session: internal.session
     readonly property var layouts: []
     readonly property string layout: ""
@@ -52,6 +58,7 @@ QtObject {
         property var authPolicy: null
         property string account: ""
         property string session: ""
+        property string targetUsername: ""
         property string username: ""
         property int revision: 0
         property int generation: 0
@@ -151,7 +158,7 @@ QtObject {
         console.info(JSON.stringify({
             component: "greeter",
             event: event,
-            account: account,
+            accountSource: account !== "" ? "discovered" : "manual",
             session: session
         }));
     }
@@ -189,7 +196,7 @@ QtObject {
             event: "fatal",
             reason: reason,
             operation: operation,
-            account: account,
+            accountSource: account !== "" ? "discovered" : "manual",
             session: session
         }));
         fatalError(explanation);
@@ -205,7 +212,8 @@ QtObject {
         }
         stateWillChange(false);
         internal.policy = configuration;
-        internal.account = internal.policy.defaultAccount;
+        internal.account = discoveredAccounts.length > 0 ? discoveredAccounts[0].id : "";
+        internal.targetUsername = internal.account;
         internal.session = internal.policy.defaultSession;
         internal.initialized = true;
         if (!Greetd.available) {
@@ -238,14 +246,18 @@ QtObject {
             fail("greetd-unavailable", "The login service is unavailable.");
             return;
         }
-        const selected = find(internal.policy.accounts, account);
-        if (!selected) {
-            fail("invalid-account", "The selected login account is unavailable.");
+        internal.restartRequested = false;
+        if (internal.targetUsername === "") {
+            stopDeadlines();
+            stateWillChange(true);
+            internal.revision++;
+            prompt = "Username";
+            echoResponse = true;
+            showCredential = true;
             return;
         }
-        internal.restartRequested = false;
         internal.authPolicy = internal.policy;
-        internal.username = selected.username;
+        internal.username = internal.targetUsername;
         internal.active = true;
         internal.launchRequested = false;
         startOperation("create");
@@ -256,8 +268,7 @@ QtObject {
     function ownsSession() {
         if (!configured || internal.failed || internal.powerHeld || !internal.active || internal.cancelling || internal.restartRequested)
             return false;
-        const selected = find(internal.policy.accounts, account);
-        return selected !== null && selected.username === internal.username && Greetd.user === internal.username;
+        return internal.targetUsername !== "" && internal.targetUsername === internal.username && Greetd.user === internal.username;
     }
 
     function instructionLabel(text, isError) {
@@ -289,6 +300,10 @@ QtObject {
     }
 
     function submit(response) {
+        if (usernameEntry) {
+            submitUsername(response);
+            return;
+        }
         if (typeof response !== "string" || !ownsSession() || !internal.responseRequired || pending || Greetd.state !== GreetdState.Authenticating)
             return;
         stateWillChange(true);
@@ -304,6 +319,20 @@ QtObject {
         } finally {
             response = "";
         }
+    }
+
+    function submitUsername(username) {
+        if (!canChangeAccount || !usernameEntry || internal.active || internal.cancelling
+                || Greetd.state !== GreetdState.Inactive)
+            return;
+        if (typeof username !== "string" || username.length === 0 || username.length > 256
+                || username.trim() !== username || /[\x00-\x1f\x7f]/.test(username)) {
+            internal.revision++;
+            error = true;
+            message = "Enter a valid username.";
+            return;
+        }
+        changeAccount("", username);
     }
 
     function authenticationFailed(text) {
@@ -355,17 +384,26 @@ QtObject {
     }
 
     function chooseAccount(id) {
-        if (!internal.initialized || internal.failed || internal.powerHeld || startup || internal.launchRequested || Greetd.state === GreetdState.ReadyToLaunch || Greetd.state === GreetdState.Launching || Greetd.state === GreetdState.Launched || id === account || !find(internal.policy.accounts, id))
-            return;
+        if (canChangeAccount && id !== account && find(discoveredAccounts, id))
+            changeAccount(id, id);
+    }
+
+    function chooseOtherAccount() {
+        if (otherAccountAvailable)
+            changeAccount("", "");
+    }
+
+    function changeAccount(id, username) {
         stateWillChange(true);
+        showCredential = false;
         internal.account = id;
+        internal.targetUsername = username;
         internal.failureMessage = "";
         internal.revision++;
         internal.generation++;
         internal.responseRequired = false;
         internal.restartRequested = true;
         pending = false;
-        showCredential = false;
         methodInstructionWaiting = false;
         error = false;
         message = "";

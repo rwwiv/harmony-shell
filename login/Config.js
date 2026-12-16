@@ -89,8 +89,9 @@ function scaling(value) {
 }
 
 function validate(value) {
-    if (!fields(value, ["schemaVersion", "accounts", "defaultAccount", "sessions", "defaultSession"],
-                ["preferredOutput", "operationTimeoutMs", "scaling", "maximumRefresh"]) || value.schemaVersion !== 1)
+    // Ignore old account metadata during upgrades; it never feeds the picker.
+    if (!fields(value, ["schemaVersion", "sessions", "defaultSession"],
+                ["preferredOutput", "operationTimeoutMs", "scaling", "maximumRefresh", "accounts", "defaultAccount"]) || value.schemaVersion !== 1)
         return invalid();
 
     const outputPreference = hasOwn(value, "preferredOutput") ? value.preferredOutput : "";
@@ -103,24 +104,8 @@ function validate(value) {
             || typeof operationTimeoutMs !== "number" || !Number.isInteger(operationTimeoutMs)
             || operationTimeoutMs < 5000 || operationTimeoutMs > 120000)
         return invalid();
-    if (!Array.isArray(value.accounts) || value.accounts.length < 1 || value.accounts.length > 16
-            || !Array.isArray(value.sessions) || value.sessions.length < 1 || value.sessions.length > 16)
+    if (!Array.isArray(value.sessions) || value.sessions.length < 1 || value.sessions.length > 16)
         return invalid();
-
-    const accounts = [];
-    const accountIds = [];
-    const usernames = [];
-    for (let i = 0; i < value.accounts.length; ++i) {
-        const account = value.accounts[i];
-        if (!fields(account, ["id", "label", "username"], [])
-                || !identifier(account.id) || !text(account.label, 256, false)
-                || !text(account.username, 256, false) || account.username.trim() !== account.username
-                || accountIds.indexOf(account.id) !== -1 || usernames.indexOf(account.username) !== -1)
-            return invalid();
-        accountIds.push(account.id);
-        usernames.push(account.username);
-        accounts.push(Object.freeze({id: account.id, label: account.label, username: account.username}));
-    }
 
     const sessions = [];
     const sessionIds = [];
@@ -151,7 +136,7 @@ function validate(value) {
         }));
     }
 
-    if (accountIds.indexOf(value.defaultAccount) === -1 || sessionIds.indexOf(value.defaultSession) === -1)
+    if (sessionIds.indexOf(value.defaultSession) === -1)
         return invalid();
 
     // Own every launch-policy container; callers cannot mutate the input into it.
@@ -160,8 +145,6 @@ function validate(value) {
         preferredOutput: outputPreference || "external",
         scaling: displayScaling,
         maximumRefresh: maximumRefresh,
-        accounts: Object.freeze(accounts),
-        defaultAccount: value.defaultAccount,
         sessions: Object.freeze(sessions),
         defaultSession: value.defaultSession,
         operationTimeoutMs: operationTimeoutMs
