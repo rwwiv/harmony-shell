@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Firmware hotkeys need no compositor binding. UPower owns their actual state.
+// Firmware hotkeys need no compositor binding; show the observed mode or level.
 Scope {
     id: root
     required property var controller
@@ -17,8 +17,9 @@ Scope {
             console.warn("harmony-osd: operation=keyboard reason=invalid_json");
             return false;
         }
-        if (!reading || !Number.isInteger(reading.current) || !Number.isInteger(reading.maximum)
-                || reading.maximum <= 0 || reading.current < 0 || reading.current > reading.maximum
+        const auto = reading?.current === null;
+        if (!reading || !Number.isInteger(reading.maximum) || reading.maximum <= 0
+                || (!auto && (!Number.isInteger(reading.current) || reading.current < 0 || reading.current > reading.maximum))
                 || typeof reading.changed !== "boolean") {
             console.warn("harmony-osd: operation=keyboard reason=invalid_readback");
             return false;
@@ -36,8 +37,8 @@ Scope {
                 controller.cancelAudio(controller.pending.serial);
             controller.sequence++;
         }
-        return controller.display({kind: "keyboard", level: reading.current / reading.maximum,
-            current: reading.current, maximum: reading.maximum, muted: false, text: ""}, screen);
+        return controller.display({kind: "keyboard", level: auto ? -1 : reading.current / reading.maximum,
+            current: reading.current, maximum: reading.maximum, muted: false, text: auto ? "Auto" : ""}, screen);
     }
 
     property bool commandPending: false

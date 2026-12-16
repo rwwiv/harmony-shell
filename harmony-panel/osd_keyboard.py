@@ -1,15 +1,21 @@
-"""Observe UPower keyboard brightness without writing hardware or polling."""
+"""Observe keyboard backlight changes without writing hardware or polling."""
 
+import errno
 import json
+import os
+from pathlib import Path
 import sys
 
-from gi.repository import Gio, GLib
+from gi.repository import Gio, GLib, GLibUnix
+
+from keyboard_backlight import THINKPAD_LED, read_thinkpad
 
 
 NAME = "org.freedesktop.UPower"
 PATH = "/org/freedesktop/UPower/KbdBacklight"
 INTERFACE = NAME + ".KbdBacklight"
 TIMEOUT_MS = 2000
+THINKPAD = Path("/sys/class/leds") / THINKPAD_LED
 
 
 class Observer:
@@ -24,15 +30,49 @@ class Observer:
             Gio.DBusCallFlags.NONE, TIMEOUT_MS, None,
         ).unpack()[0]
 
-    def sample(self, changed=False):
-        maximum = self.read("GetMaxBrightness")
-        current = self.read("GetBrightness")
-        if type(maximum) is not int or type(current) is not int or not 0 <= current <= maximum or maximum <= 0:
+    def sample(self, changed=False, thinkpad=None):
+        if thinkpad is None:
+            maximum = self.read("GetMaxBrightness")
+            current = self.read("GetBrightness")
+        else:
+            current, maximum = read_thinkpad(thinkpad)
+        if (type(maximum) is not int or maximum <= 0
+                or (current is not None and (type(current) is not int or not 0 <= current <= maximum))):
             raise ValueError("keyboard backlight unavailable or invalid range")
         reading = (current, maximum)
         if reading != self.previous:
             self.emit({"current": current, "maximum": maximum, "changed": changed})
             self.previous = reading
+
+
+def watch_thinkpad(loop, event_file, observer, report):
+    fd = event_file.fileno()
+
+    def acknowledge():
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            os.read(fd, 32)
+        except OSError as error:
+            # No hardware event has been published yet.
+            if error.errno != errno.ENODATA:
+                raise
+
+    def changed(*_args):
+        try:
+            acknowledge()
+            observer.sample(changed=True, thinkpad=THINKPAD)
+        except (OSError, ValueError) as error:
+            report(error)
+        return GLib.SOURCE_CONTINUE
+
+    acknowledge()
+    source = GLibUnix.fd_add_full(GLib.PRIORITY_DEFAULT, fd,
+                                 GLib.IOCondition.PRI | GLib.IOCondition.ERR, changed)
+    try:
+        observer.sample(thinkpad=THINKPAD)
+        loop.run()
+    finally:
+        GLib.source_remove(source)
 
 
 def main():
@@ -49,8 +89,19 @@ def main():
         loop.quit()
 
     try:
+        emit = lambda value: print(json.dumps(value), flush=True)
+        try:
+            event_file = (THINKPAD / "brightness_hw_changed").open("rb")
+        except FileNotFoundError:
+            event_file = None
+        if event_file is not None:
+            # UPower can stop tracking this LED after seeing raw Auto (3 > 2).
+            with event_file:
+                watch_thinkpad(loop, event_file, Observer(None, emit), report)
+            return int(failed)
+
         connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
-        observer = Observer(connection, lambda value: print(json.dumps(value), flush=True))
+        observer = Observer(connection, emit)
 
         def changed(*_args):
             try:

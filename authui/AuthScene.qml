@@ -16,6 +16,7 @@ FocusScope {
     property bool backgroundVisible: true
     // Method switching belongs with the challenge, not in the screen footer.
     property string secondaryActionText: ""
+    property Component fingerprintIndicator
     signal secondaryActionRequested
     signal cleanPreviewRequested
     signal previewPositionRequested(real pixels)
@@ -35,8 +36,8 @@ FocusScope {
     readonly property bool showSeparateStatus: statusText.length > 0 && !showPromptProgress
     readonly property bool statusAtIdentity: statusPlacement === "identity" && !inlineStartup && showSeparateStatus
     readonly property bool showRecovery: !controller.available && !controller.showCredential && controller.message.length > 0
-    readonly property rect blockBounds: Qt.rect(composition.x, viewport.y + compositionShift.shownY - viewport.contentY, composition.width, composition.height)
-    readonly property rect fieldBounds: Qt.rect(composition.x + group.x, viewport.y + compositionShift.shownY + groupShift.shownY - viewport.contentY, credentialSlot.width, credentialSlot.height)
+    readonly property rect blockBounds: Qt.rect(composition.x, compositionShift.shownY, composition.width, composition.height)
+    readonly property rect fieldBounds: Qt.rect(composition.x + group.x, compositionShift.shownY + groupShift.shownY, credentialSlot.width, credentialSlot.height)
     function prepareStateMotion() {
         if (!motionReady || !visible || !style.motionEnabled)
             return;
@@ -77,7 +78,6 @@ FocusScope {
     function resetView() {
         clearDraft();
         closeMenus();
-        viewport.contentY = 0;
         Qt.callLater(focusInput);
     }
     onVisibleChanged: {
@@ -150,22 +150,21 @@ FocusScope {
         color: root.style.background
         visible: root.backgroundVisible
     }
-    Flickable {
+    Item {
         id: viewport
         anchors.fill: parent
         anchors.bottomMargin: root.style.px(64)
-        contentWidth: width
-        contentHeight: Math.max(height, composition.y + composition.height + root.style.px(24), feedback.visible ? composition.y + group.y + feedback.y + feedback.implicitHeight + root.style.px(24) : 0)
-        boundsBehavior: Flickable.StopAtBounds
-        onMovementStarted: root.closeMenus()
         clip: true
         Item {
             id: composition
             width: Math.min(root.style.scaledFieldWidth, Math.max(root.style.px(120), viewport.width - root.style.px(40)))
             height: visualBottom
             x: Math.round((viewport.width - width) / 2)
-            // Center on the whole canvas, not the footer-reduced scroll viewport.
-            y: Math.max(root.style.px(24), Math.round((root.height - height) / 2 + root.style.scaledCompositionOffset))
+            // Center on the canvas, reserving feedback space at large scales
+            // without moving the field when a message appears.
+            y: Math.max(root.style.px(24), Math.min(
+                Math.round((root.height - height) / 2 + root.style.scaledCompositionOffset),
+                viewport.height - height - root.style.px(32)))
             transform: PositionShift {
                 id: compositionShift
                 style: root.style
@@ -173,14 +172,13 @@ FocusScope {
                 animate: root.animatePositions
             }
             readonly property real slotVisualBottom: root.showPromptProgress || root.showPromptInstruction ? credentialSlot.height : root.showRecovery ? recovery.height : root.controller.showCredential ? credentialSlot.height : root.inlineStartup ? inlineStatus.y + inlineStatus.height : root.passiveStartup ? activityIndicator.y + activityIndicator.height : root.controller.methodInstructionWaiting ? methodInstruction.y + methodInstruction.height : 0
-            // Measure visible ink, not a label's line box or a button's hit target.
-            readonly property real iconPromptGap: Math.max(0, (root.statusAtIdentity ? identityGroup.y + identityStatus.y + identityStatus.inkTop : group.y + lowerStatus.y + lowerStatus.inkTop) - (identityGroup.y + harmonyMark.y + harmonyMark.height))
+            // Measure challenge ink, not the label's line box.
             readonly property var challengeText: root.showRecovery ? recovery : methodInstruction
             readonly property real challengeInkBottom: root.showRecovery || root.controller.methodInstructionWaiting
                 ? challengeText.y + challengeText.baselineOffset + challengeInkMetrics.tightBoundingRect.y + challengeInkMetrics.tightBoundingRect.height
                     + (challengeText.lineCount > 1 ? Math.max(0, challengeText.contentHeight - challengeFontMetrics.height) : 0)
                 : credentialSlot.height
-            // Empty field/feedback reservations must not bias the visual center.
+            // Feedback and fingerprint availability must not move the password field.
             readonly property real visualBottom: Math.max(harmonyMark.y + harmonyMark.height, identityStatus.visible ? identityStatus.y + identityStatus.height : 0, lowerStatus.visible ? group.y + lowerStatus.y + lowerStatus.height : 0, slotVisualBottom > 0 ? group.y + credentialSlot.y + slotVisualBottom : 0, secondaryAction.visible ? group.y + secondaryAction.y + secondaryAction.labelInkBottom : 0)
             TextMetrics {
                 id: challengeInkMetrics
@@ -325,8 +323,8 @@ FocusScope {
                 Item {
                     width: root.style.px(1)
                     height: secondaryAction.visible
-                        ? Math.max(0, composition.iconPromptGap - (credentialSlot.height - composition.challengeInkBottom) - secondaryAction.labelInkTop)
-                        : root.style.spaceRelated
+                        ? Math.max(0, root.style.spaceRelated - (credentialSlot.height - composition.challengeInkBottom) - secondaryAction.labelInkTop)
+                        : fingerprint.visible ? 0 : root.style.spaceRelated
                 }
                 AuthButton {
                     id: secondaryAction
@@ -338,6 +336,16 @@ FocusScope {
                     text: root.secondaryActionText
                     visible: text.length > 0
                     onClicked: root.secondaryActionRequested()
+                }
+                Item {
+                    width: root.style.px(1)
+                    height: fingerprint.visible ? root.style.spaceRelated : 0
+                }
+                Loader {
+                    id: fingerprint
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    sourceComponent: root.fingerprintIndicator
+                    visible: item !== null
                 }
                 Item {
                     width: root.style.px(1)

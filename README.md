@@ -20,8 +20,8 @@ From a checkout or unpacked source archive:
 ./setup.sh --install
 ```
 
-Setup installs files only. It does not fetch packages, use sudo, enable/start
-services, reload the compositor, or replace your main Hyprland/Voxtype config.
+The standard install does not fetch packages, use sudo, enable/start services,
+reload the compositor, or replace your main Hyprland/Voxtype config.
 Existing settings are retained and overwritten runtime files are backed up.
 For upgrades, stop Harmony yourself before installation to avoid file-watcher
 reloads against a partially updated tree, then restart it after setup succeeds.
@@ -79,10 +79,12 @@ Harmony alongside another notification server. Polkit activation is separate,
 because registering an agent can present pending authentication requests.
 See the [Polkit guide](harmony-polkit/README.md) before switching agents.
 
-An opt-in native session locker shares the greeter presentation and reads
-`~/.config/wallpaper`. The session menu and launcher use `harmony-lock`; installation
-does not change idle or key bindings. Review [lock setup and owner validation](docs/LOCK.md)
-before launching it; PAM installation is a separate, explicit system change.
+The native session locker shares the greeter presentation and reads
+`~/.config/wallpaper`. Add `--with-lock` to `./setup.sh --install` to install
+its PAM profiles alongside the normal Harmony files. Run it as your desktop
+user; it uses sudo only if a locker PAM profile is missing. It does not change
+idle or key bindings. Review [lock setup and owner validation](docs/LOCK.md)
+before launching it.
 
 The resident panel provides native OSD feedback. Use Harmony's native compositor
 events or OSD IPC for keybindings; no compatibility wrapper or SwayOSD server is
@@ -120,21 +122,10 @@ These previews are source-only and do not authenticate or change session state.
 
 The experimental `greeter.qml` integration and `deploy/stage_login.py` build a
 separate, inactive system-login payload. See `docs/LOGIN.md` in a source checkout.
-It requires Quickshell with the greetd fix below and is not activated by setup.
-
-**Quickshell greetd requirement:** upstream `0.3.2` mishandles delayed replies to
-cancelled authentication attempts, which can break retries and account switching.
-The greeter requires upstream fix
-[`5c4f4c7`](https://github.com/quickshell-mirror/quickshell/commit/5c4f4c71484f84e12d45c3c988db3c80d3029670),
-either in a release or backported onto `v0.3.2`. Do not substitute unpatched
-`0.3.2` based on its version number alone. Rebuild Quickshell when Qt changes;
-Quickshell uses private Qt APIs. This requirement is specific to real greetd
-authentication, not the dummy previews.
-
-For local greetd testing, keep the patched runtime separate at
-`/opt/quickshell-greetd/bin/quickshell`; do not overwrite `/usr/bin/quickshell` or
-change the desktop's `PATH`. Harmony's greetd example explicitly selects that
-private runtime. See [the side-by-side build notes](docs/LOGIN.md#side-by-side-quickshell).
+It uses the distribution's `/usr/bin/quickshell` and is not activated by setup.
+Unpatched Quickshell 0.3.2 can mishandle delayed greetd cancellation replies,
+breaking retries or account switching. The [upstream fix](https://github.com/quickshell-mirror/quickshell/commit/5c4f4c71484f84e12d45c3c988db3c80d3029670)
+does not require any Harmony changes once it ships in the distribution package.
 
 `make check` checks Python, shell, and QML syntax without starting the shell.
 `make package` builds a local self-contained preview archive under `dist/`;

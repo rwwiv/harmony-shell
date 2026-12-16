@@ -15,7 +15,7 @@ Scope {
     property var scaling: null
     property var screens: Quickshell.screens
     readonly property bool compositorScaling: scaling?.owner === "compositor"
-    readonly property bool initialSettled: !enabled || !compositorScaling || state.settled
+    readonly property bool initialSettled: !enabled || state.settled
     readonly property var scaleMetrics: screens.map(screen => ({name: screen.name,
         width: screen.width, height: screen.height, density: screen.physicalPixelDensity}))
 
@@ -41,9 +41,16 @@ Scope {
         else console.warn(record);
     }
 
-    // The caller may also request a debounced query after a known resume.
     function refresh() {
-        if (!state.stopping && enabled) debounce.restart();
+        if (state.stopping || !enabled) return;
+        if (state.settled) debounce.restart();
+        else Qt.callLater(root.startInitialQuery);
+    }
+
+    function startInitialQuery() {
+        // Coalesce startup bindings without delaying the first visible frame.
+        if (!state.settled && state.screens.length > 0)
+            launch(null, null);
     }
 
     function observeScreens(screens) {
@@ -81,7 +88,7 @@ Scope {
         debounce.stop();
         state.settled = false;
         initialBudget.stop();
-        if (enabled && compositorScaling) initialBudget.start();
+        if (enabled) initialBudget.start();
         if (state.transaction) state.transaction.abort("cancelled");
         refresh();
     }
@@ -95,7 +102,8 @@ Scope {
             return;
         }
         state.transaction = transactionFactory.createObject(root, {
-            argv: argv, change: change, readback: readback, generation: state.generation
+            argv: argv, change: change, readback: readback, generation: state.generation,
+            initial: !state.settled
         });
         if (state.transaction) state.transaction.start();
         else {
@@ -107,7 +115,9 @@ Scope {
     function completed(transaction, error, code, output) {
         if (state.transaction !== transaction) return;
         state.transaction = null;
-        if (state.stopping) return;
+        // A missed startup deadline must not queue another startup modeset
+        // once the surface is visible.
+        if (state.stopping || (transaction.initial && state.settled)) return;
         if (transaction.generation !== state.generation || !enabled) {
             refresh();
             return;
@@ -184,8 +194,9 @@ Scope {
         interval: 3000
         onTriggered: {
             if (!state.settled) {
-                root.diagnostic({kind: "scale"}, "initial", -1, "initial-budget");
+                root.diagnostic(null, "initial", -1, "initial-budget");
                 state.settled = true;
+                if (state.transaction) state.transaction.abort("initial-budget");
             }
         }
     }
@@ -215,6 +226,7 @@ Scope {
             required property var change
             required property var readback
             required property int generation
+            required property bool initial
             property bool started: false
             property bool exited: false
             property bool stdoutDone: false

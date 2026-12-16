@@ -22,7 +22,9 @@ GENERATED = {stage_login.PAM_MODULE_ORIGIN: stage_login.PAM_MODULE_DESTINATION,
              "generated/greetd.toml": Path("etc/greetd/config.toml"),
              "generated/greetd.pam": Path("etc/pam.d/greetd")}
 COMMANDS = ("sway", "swaymsg", "greetd", "uwsm", "Hyprland", "timeout", "busctl", "gdbus", "systemd-cat")
+SYSTEM_RUNTIME = "/usr/bin/quickshell"
 PRIVATE_RUNTIME = "/opt/quickshell-greetd/bin/quickshell"
+RUNTIMES = (SYSTEM_RUNTIME, PRIVATE_RUNTIME)
 PAM_STOCK = (
     "auth required pam_securetty.so",
     "auth requisite pam_nologin.so",
@@ -116,7 +118,7 @@ def host_dependencies(quickshell):
     print(f"system-login: Quickshell runtime: {runtime}")
     require_account("greeter", "greeter")
     transaction.check(Path("/etc/pam.d/greetd").is_file(), "greetd PAM configuration is missing")
-    print("system-login: Quickshell must include the documented cancellation fix; package provenance is owner-verified.")
+    print("system-login: unpatched Quickshell 0.3.2 has a known greeter retry/account-switch bug (docs/LOGIN.md).")
 
 
 def keyring_hook(tokens):
@@ -176,7 +178,7 @@ def keyring_pam(data):
 
 def fingerprint_pam(data, enabled):
     lines, parsed, profile, _ = pam_stack(data, "fingerprint")
-    if profile == enabled:
+    if profile == (enabled or None):
         return data
     if not profile:
         indices = [index for index, tokens in enumerate(parsed) if tokens == PAM_STOCK[2].split()]
@@ -358,8 +360,10 @@ def generated_entries(inputs, root, username, label, preferred_output, configure
                         (json.dumps(policy, indent=2) + "\n").encode(), policy_mode))
     if configure_greetd:
         data = templates["integrations/greetd/greetd.toml"]
-        transaction.check(data.count(PRIVATE_RUNTIME.encode()) == 1, "invalid greetd command template")
-        data = data.replace(PRIVATE_RUNTIME.encode(), quickshell.encode())
+        # Older staged payloads use the private runtime in the template.
+        markers = [runtime.encode() for runtime in RUNTIMES if runtime.encode() in data]
+        transaction.check(len(markers) == 1 and data.count(markers[0]) == 1, "invalid greetd command template")
+        data = data.replace(markers[0], quickshell.encode())
         entries.append(("generated/greetd.toml", GENERATED["generated/greetd.toml"], data, 0o644))
     return entries
 
@@ -438,21 +442,21 @@ def main():
                         help="back up and add optional GNOME Keyring hooks to greetd PAM only")
     fingerprint = parser.add_mutually_exclusive_group()
     fingerprint.add_argument("--password-first", dest="fingerprint", action="store_const", const="password-first",
-                             help="require a local account password for the first greetd login per user each boot (default for full installs)")
+                             help="opt in to fingerprint after the first local password login per user each boot")
     fingerprint.add_argument("--fingerprint", dest="fingerprint", action="store_const", const="fingerprint", default=None,
                              help="enable greetd-only fingerprint first: three attempts, no idle timeout")
     fingerprint.add_argument("--no-fingerprint", dest="fingerprint", action="store_const", const=False,
-                             help="remove Harmony's fingerprint auth profile and restore the system auth include")
+                             help="use the system auth include without Harmony fingerprint (default for full installs)")
     scaling = parser.add_mutually_exclusive_group()
     scaling.add_argument("--compositor-scaling", dest="scaling_owner", action="store_const", const="compositor",
                          help="back up login JSON and move greeter physical sizing to Sway output scales")
     scaling.add_argument("--content-scaling", dest="scaling_owner", action="store_const", const="content",
                          help="back up login JSON and retain the legacy content-sizing policy")
-    parser.add_argument("--quickshell", choices=(PRIVATE_RUNTIME, "/usr/bin/quickshell"), default=PRIVATE_RUNTIME,
-                        help="explicit greeter runtime; never changes desktop PATH or system Quickshell")
+    parser.add_argument("--quickshell", choices=RUNTIMES, default=SYSTEM_RUNTIME,
+                        help=f"greeter runtime (default: {SYSTEM_RUNTIME}); never changes desktop PATH or system Quickshell")
     args = parser.parse_args()
     if not args.restore and not args.pam_only and args.fingerprint is None:
-        args.fingerprint = "password-first"
+        args.fingerprint = False
     root = Path(os.path.abspath(args.destdir)) if args.destdir else Path("/")
     source = Path(__file__).resolve().parents[1]
     old_umask = os.umask(0o022)
@@ -462,6 +466,8 @@ def main():
         elif args.fingerprint:
             print("system-login: requested fingerprint first, three verification attempts, no idle timeout.")
             print("system-login: password fallback waits for PAM; no immediate password-switch action is provided.")
+        elif args.fingerprint is False:
+            print("system-login: use the system auth include without Harmony fingerprint; locker PAM is unchanged.")
         transaction.check(sys.version_info >= (3, 11), "Python 3.11 or later is required")
         transaction.check(not args.destdir or root != Path("/"), "--destdir must be an isolated system root")
         transaction.check(not (args.destdir and args.check), "--check inspects live host dependencies and cannot be combined with --destdir")

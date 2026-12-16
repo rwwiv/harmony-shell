@@ -69,7 +69,9 @@ Scope {
     }
 
     function validReading(reading, kind) {
-        return reading && typeof reading.device === "string" && reading.device.length > 0 && (kind === "keyboard" ? reading.backend === "keyboard" : ["backlight", "ddc"].includes(reading.backend)) && Number.isInteger(reading.current) && Number.isInteger(reading.minimum) && Number.isInteger(reading.maximum) && reading.maximum > 0 && reading.minimum >= 0 && reading.minimum <= reading.maximum && reading.current >= 0 && reading.current <= reading.maximum;
+        return reading && typeof reading.device === "string" && reading.device.length > 0 && (kind === "keyboard" ? reading.backend === "keyboard" : ["backlight", "ddc"].includes(reading.backend)) && Number.isInteger(reading.minimum) && Number.isInteger(reading.maximum) && reading.maximum > 0 && reading.minimum >= 0 && reading.minimum <= reading.maximum
+            && ((kind === "keyboard" && reading.current === null)
+                || (Number.isInteger(reading.current) && reading.current >= 0 && reading.current <= reading.maximum));
     }
 
     function pump() {
@@ -149,7 +151,8 @@ Scope {
             else if (active.operation === "read") {
                 if (desired === intent) {
                     intent.reading = reading;
-                    intent.target = reading.current;
+                    // Auto has no manual level. Up/cycle selects Low; Down selects Off.
+                    intent.target = reading.current ?? reading.minimum;
                     if (intent.action === "keyboard-read") {
                         showReading(intent, reading);
                         desired = null;
@@ -173,8 +176,9 @@ Scope {
 
     function showReading(intent, reading) {
         if (intent.serial === controller.sequence && controller.screens.includes(intent.screen)) {
-            if (!controller.display({kind: intent.kind, level: reading.current / reading.maximum,
-                current: reading.current, maximum: reading.maximum, text: "", muted: false}, intent.screen))
+            const auto = reading.current === null;
+            if (!controller.display({kind: intent.kind, level: auto ? -1 : reading.current / reading.maximum,
+                current: reading.current, maximum: reading.maximum, text: auto ? "Auto" : "", muted: false}, intent.screen))
                 fail("presentation_rejected");
         }
     }

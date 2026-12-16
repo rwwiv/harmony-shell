@@ -13,18 +13,20 @@ Scope {
     readonly property bool capsLock: false
     readonly property bool echoResponse: state.echo
     property bool enabled: false
-    readonly property bool error: state.failed || state.error
-    readonly property string fingerprintPlacement: "Touch the fingerprint reader."
+    readonly property bool error: state.failed || (passwordAvailable ? fingerprint.error : state.error)
+    readonly property string fingerprintHint: parallelAuth && enabled && fingerprint.ready ? fingerprint.message : ""
+    readonly property bool fingerprintHintError: fingerprint.error
     property string holdMessage: "Securing session…"
     readonly property bool isGreeter: false
     readonly property string layout: ""
     readonly property bool layoutAvailable: false
     readonly property string layoutLabel: ""
     readonly property var layouts: []
-    readonly property string message: !enabled ? holdMessage : state.message
+    readonly property string message: !enabled ? holdMessage : passwordAvailable ? fingerprint.message : state.message
     readonly property bool methodInstructionWaiting: available && !showCredential
     readonly property bool missingArt: false
-    readonly property bool passwordAvailable: enabled && state.method === "fingerprint"
+    readonly property bool parallelAuth: Quickshell.env("HARMONY_LOCK_PARALLEL_AUTH") !== "0"
+    readonly property bool passwordAvailable: enabled && !parallelAuth && fingerprint.running
     readonly property bool pending: state.submitted && state.context !== null
     readonly property bool powerAvailable: false
     readonly property string powerFailure: ""
@@ -33,10 +35,10 @@ Scope {
     readonly property string prompt: state.prompt || "Password"
     readonly property string requestKey: String(state.revision)
     readonly property bool restartAvailable: false
-    readonly property bool retryAvailable: enabled && state.failed && state.method === "password"
+    readonly property bool retryAvailable: enabled && state.failed
     readonly property string session: ""
     readonly property var sessions: []
-    readonly property bool showCredential: available && state.method === "password" && (state.responseRequired || pending)
+    readonly property bool showCredential: available && (state.responseRequired || pending)
     readonly property bool shutdownAvailable: false
     readonly property bool startup: false
     readonly property bool suspendAvailable: false
@@ -44,35 +46,43 @@ Scope {
     signal authenticated
     signal stateWillChange(bool animated)
 
-    function begin(method, explanation = "", animate = true) {
-        stateWillChange(enabled && animate);
-        cancel();
-        if (!enabled)
+    function activate() {
+        if (state.accepted)
             return;
-        state.method = method;
+        if (parallelAuth) {
+            beginPassword("", false);
+            if (enabled && !state.accepted)
+                fingerprint.start();
+        } else {
+            fingerprint.start();
+        }
+    }
+    function beginPassword(explanation = "", animate = true) {
+        if (!enabled || state.accepted)
+            return;
+        stateWillChange(animate);
+        cancelPassword();
         state.failed = false;
         state.error = explanation !== "";
         state.prompt = "";
         state.feedback = explanation;
-        state.message = explanation || (method === "fingerprint" ? fingerprintPlacement : "Connecting to password authentication…");
+        state.message = explanation || "Connecting to password authentication…";
         const context = conversation.createObject(root, {
             generation: state.generation,
-            firstMessageIsInitial: !animate,
-            config: method === "fingerprint" ? "harmony-lock-fingerprint" : "harmony-lock"
-        });
+            firstMessageIsInitial: !animate
+        }) as PamContext;
         if (!context) {
             unavailable("Could not create the authentication conversation.");
             return;
         }
         state.context = context;
-        // Bound startup until PAM speaks. An established fingerprint wait has
-        // no idle deadline; its scan budget is enforced by pam_fprintd.
+        // Bound startup until PAM speaks. A password prompt has no idle deadline.
         conversationDeadline.restart();
         diagnostic("authenticate", "started");
-        if (!state.context.start() && owns(context))
+        if (!context.start() && owns(context))
             unavailable("Could not start authentication. Check the Harmony PAM service.");
     }
-    function cancel() {
+    function cancelPassword() {
         state.generation++;
         const previous = state.context;
         state.context = null;
@@ -87,24 +97,30 @@ Scope {
             previous.destroy();
         }
     }
+    function accept() {
+        if (!enabled || state.accepted)
+            return;
+        state.accepted = true;
+        fingerprint.cancel();
+        cancelPassword();
+        authenticated();
+    }
     function completed(context, result) {
         if (!owns(context))
             return;
         diagnostic("authenticate", PamResult.toString(result));
-        stateWillChange(result === PamResult.Failed || state.method === "fingerprint");
-        const method = state.method;
-        cancel();
         if (result === PamResult.Success) {
-            authenticated();
-        } else if (method === "fingerprint") {
-            state.passwordChosen = true;
-            begin("password", "Fingerprint did not authenticate. Use your password.");
-        } else if (result === PamResult.Failed) {
+            accept();
+            return;
+        }
+        stateWillChange(result === PamResult.Failed);
+        cancelPassword();
+        if (result === PamResult.Failed) {
             // A fresh conversation preserves PAM's own faillock/rate-limit policy.
             const generation = state.generation;
             Qt.callLater(function () {
                 if (generation === state.generation && root.enabled && state.context === null && !state.failed)
-                    root.begin("password", "Authentication failed. Try again.");
+                    root.beginPassword("Authentication failed. Try again.");
             });
         } else {
             state.failed = true;
@@ -115,28 +131,20 @@ Scope {
         // Never log responses, PAM message contents or wallpaper paths.
         console.info("harmony-lock " + JSON.stringify({
             operation: operation,
-            method: state.method,
+            method: "password",
             attempt: state.generation,
             result: outcome
         }));
     }
     function owns(context) {
-        return enabled && state.context === context && context.generation === state.generation;
-    }
-    function instructionLabel(text, isError) {
-        if (state.method !== "fingerprint")
-            return text || "Verifying…";
-        // Normalize only placement hints; preserve PAM errors and corrective instructions.
-        if (!text || (!isError && /^Place your (?:finger|(?:left|right) (?:thumb|(?:index|middle|ring|little) finger)) on the fingerprint reader[.!]?$/.test(text.trim())))
-            return fingerprintPlacement;
-        return text;
+        return enabled && !state.accepted && state.context === context && context.generation === state.generation;
     }
     function receive(context) {
         if (!owns(context))
             return;
         const text = context.message;
         const nextPrompt = !text || /^\s*password\s*:?\s*$/i.test(text) ? "Password" : text;
-        const nextMessage = context.responseRequired ? state.feedback : instructionLabel(text, context.messageIsError);
+        const nextMessage = context.responseRequired ? state.feedback : text || "Verifying…";
         if (state.responseRequired !== context.responseRequired || state.message !== nextMessage || (context.responseRequired && (state.prompt !== nextPrompt || state.submitted || state.echo !== context.responseVisible)))
             stateWillChange(!context.firstMessageIsInitial);
         context.firstMessageIsInitial = false;
@@ -144,10 +152,6 @@ Scope {
         state.responseRequired = context.responseRequired;
         state.error = context.messageIsError;
         if (context.responseRequired) {
-            if (state.method !== "password") {
-                unavailable("Fingerprint requested unsupported text input.");
-                return;
-            }
             state.submitted = false;
             state.responseRequired = true;
             state.echo = context.responseVisible;
@@ -160,32 +164,28 @@ Scope {
             if (hadPrompt && !state.submitted)
                 state.revision++;
             state.echo = false;
-            if (state.method === "fingerprint")
-                conversationDeadline.stop();
-            else if (!conversationDeadline.running)
+            if (!conversationDeadline.running)
                 conversationDeadline.restart();
             // Instructions are plain text in the view, never interpreted as commands.
             state.message = nextMessage;
         }
     }
-    // New lock requests reset the method; suspend/resume does not re-enable a
-    // fingerprint method the user explicitly left or already exhausted.
     function reset() {
         stateWillChange(false);
-        cancel();
-        state.passwordChosen = false;
-        state.method = "fingerprint";
+        fingerprint.cancel();
+        cancelPassword();
+        state.accepted = false;
         state.failed = false;
         state.error = false;
         state.message = "";
     }
     function retryPassword() {
         if (retryAvailable)
-            begin("password");
+            beginPassword();
     }
     function submit(response) {
         const context = state.context;
-        if (typeof response !== "string" || !context || !owns(context) || state.method !== "password" || !state.responseRequired || state.submitted || !context.responseRequired)
+        if (typeof response !== "string" || !context || !owns(context) || !state.responseRequired || state.submitted || !context.responseRequired)
             return;
         stateWillChange(true);
         state.responseRequired = false;
@@ -201,46 +201,52 @@ Scope {
         }
     }
     function unavailable(explanation) {
-        const wasFingerprint = state.method === "fingerprint";
-        stateWillChange(enabled && wasFingerprint);
+        stateWillChange(false);
         diagnostic("authenticate", "unavailable");
-        cancel();
+        cancelPassword();
         if (!enabled)
             return;
-        if (wasFingerprint) {
-            state.passwordChosen = true;
-            begin("password", "Fingerprint unavailable. Use your password.");
-        } else {
-            state.failed = true;
-            state.message = explanation;
-        }
+        state.failed = true;
+        state.message = explanation;
     }
     function usePassword() {
         if (!passwordAvailable)
             return;
-        state.passwordChosen = true;
-        begin("password");
+        fingerprint.cancel();
+        beginPassword();
     }
 
-    Component.onCompleted: if (enabled)
-        begin("fingerprint", "", false)
-    Component.onDestruction: cancel()
-    onEnabledChanged: {
+    Component.onCompleted: {
+        state.ready = true;
         if (enabled)
-            begin(state.passwordChosen ? "password" : "fingerprint", "", false);
+            activate();
+    }
+    Component.onDestruction: cancelPassword()
+    onEnabledChanged: {
+        if (!state.ready)
+            return;
+        if (enabled)
+            activate();
         else {
             stateWillChange(false);
-            // A suspended/withdrawn fingerprint conversation must not reset the
-            // scan budget by automatically starting another one in this lock.
-            if (state.context !== null && state.method === "fingerprint")
-                state.passwordChosen = true;
-            cancel();
+            fingerprint.cancel();
+            cancelPassword();
         }
     }
 
+    FingerprintAuth {
+        id: fingerprint
+
+        onAuthenticated: root.accept()
+        onFailed: explanation => {
+            if (!root.parallelAuth)
+                root.beginPassword(explanation);
+        }
+    }
     QtObject {
         id: state
 
+        property bool accepted: false
         property var context: null
         property bool echo: false
         property bool error: false
@@ -248,9 +254,8 @@ Scope {
         property string feedback: ""
         property int generation: 0
         property string message: ""
-        property string method: "fingerprint"
-        property bool passwordChosen: false
         property string prompt: ""
+        property bool ready: false
         property bool responseRequired: false
         property int revision: 0
         property bool submitted: false
@@ -271,6 +276,7 @@ Scope {
             required property int generation
             required property bool firstMessageIsInitial
 
+            config: "harmony-lock"
             configDirectory: "/etc/pam.d"
 
             onCompleted: result => root.completed(context, result)

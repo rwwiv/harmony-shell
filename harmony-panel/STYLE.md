@@ -572,6 +572,10 @@ the current confirmed snapshot or artwork. Expansion restores the current level
 proportionally with the morph, without a hold. Both directions use the same 240ms
 InOutCubic curve, with gentle early motion rather than a pause. Animation opt-out
 settles the final shape immediately.
+Keyboard Auto uses the same reversible morph, but fits the keyboard glyph and
+`Auto` label instead of centering an icon alone. The label appears halfway
+through contraction, or immediately when animations are disabled. Manual
+brightness restores the strip; Auto never paints a level track.
 The transparent native host reserves the largest width and height plus 24px on
 every side, throughout the morph; only painted geometry changes. Both shapes
 retain the same screen-relative center.

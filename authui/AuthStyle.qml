@@ -57,7 +57,7 @@ QtObject {
     readonly property real fieldHeight: px(Tokens.controlHeight)
     property int compositionOffset: 0
     // Artwork bottom to the nominal input-slot top.
-    property int credentialGap: 54
+    property int credentialGap: Tokens.spaceGroup
     readonly property real spaceAttached: px(Tokens.spaceAttached)
     readonly property real spaceRelated: px(Tokens.spaceRelated)
     readonly property real spaceGroup: px(Tokens.spaceGroup)

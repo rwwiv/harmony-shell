@@ -17,7 +17,6 @@ Scope {
     AuthStyle {
         id: appearance
         fieldWidth: root.unifiedPrompt ? 284 : 264
-        credentialGap: root.unifiedPrompt ? 30 : 54
     }
     // Only a freshly launched physical-output helper opts into mode changes.
     // Existing/nested previews must not change mode on a source hot reload.

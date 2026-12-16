@@ -23,6 +23,8 @@ class InstallError(Exception):
 
 
 BACKUPS = Path(".local/state/harmony/install-backups")
+LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
+LOCK_PAM_KIND = "harmony-lock-pam-install"
 REQUIRED = {*stage.ENTRYPOINTS, *stage.INSTALLER_FILES, *stage.LOCK_WALLPAPER_ASSETS,
             "config/harmony/settings.json", "integrations/hyprland/harmony.lua"}
 
@@ -214,6 +216,65 @@ def dependencies(source, payload, *, report=False):
     check(not core, f"missing core dependencies: {', '.join(label for label, _ in core)}")
 
 
+def lock_dependencies():
+    check(os.access("/usr/bin/quickshell", os.X_OK), "locker requires /usr/bin/quickshell")
+    missing = [command for command in ("flock", "timeout", "busctl", "gdbus") if not shutil.which(command)]
+    check(not missing, f"missing locker dependencies: {', '.join(missing)}")
+    if not Path("/usr/lib/security/pam_fprintd.so").is_file():
+        print("Fingerprint requires the fprintd PAM module and enrollment.", file=sys.stderr)
+
+
+def lock_pam_destination(origin):
+    if str(origin) in stage.LOCK_PAM_EXAMPLES:
+        return Path("etc/pam.d") / Path(origin).name
+    return None
+
+
+def lock_pam_safe(root, target, *, directory=False):
+    safe_path(target, directory=directory)
+    owner = 0 if root == Path("/") else os.geteuid()
+    for path in (target, *target.parents):
+        if not path.is_relative_to(root):
+            break
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        check(info.st_uid == owner and not info.st_mode & 0o022,
+              f"unexpected owner or writable PAM path: {path}")
+
+
+def lock_pam_changes(root, source):
+    lock_pam_safe(root, root / LOCK_PAM_BACKUPS, directory=True)
+    if root == Path("/"):
+        login = root / "etc/pam.d/login"
+        lock_pam_safe(root, login)
+        data, _ = read_file(login)
+        check(any(line.partition(b"#")[0].split()[:1] == [b"auth"] for line in data.splitlines()),
+              "locker requires a reviewed /etc/pam.d/login auth stack")
+    archive = (source / "manifest.json").is_file()
+    changes = []
+    for origin in stage.LOCK_PAM_EXAMPLES:
+        name = lock_pam_destination(origin)
+        target = root / name
+        lock_pam_safe(root, target)
+        template = source / (f"share/harmony/examples/pam/{name.name}" if archive else origin)
+        data, _ = read_file(template)
+        before = fingerprint(target)
+        after = metadata(data, 0o644)
+        if before is not None:
+            check(before == after, f"existing PAM policy differs; review and manage it manually: {target}")
+            continue
+        changes.append({"path": str(name), "source": origin,
+                        "before": None, "after": after, "data": data})
+    return changes
+
+
+def install_lock_pam(root, changes):
+    install(root, changes, {"kind": LOCK_PAM_KIND}, backup_root=LOCK_PAM_BACKUPS,
+            destination_for=lock_pam_destination, expected_kind=LOCK_PAM_KIND)
+
+
 def preflight(home, entries):
     safe_path(home, directory=True)
     safe_path(home / BACKUPS, directory=True)
@@ -381,12 +442,31 @@ def main():
     action.add_argument("--restore", type=Path, metavar="BACKUP", help="guardedly undo an installation")
     parser.add_argument("--destdir", type=Path, help="isolated home-like root; skip host dependency/XDG checks")
     parser.add_argument("--payload", type=Path, help="install a staged payload, verifying its manifest")
+    parser.add_argument("--with-lock", action="store_true",
+                        help="also install the locker password and fingerprint PAM profiles")
+    parser.add_argument("--lock-pam", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     source = Path(__file__).resolve().parents[1]
     payload = Path(os.path.abspath(args.payload)) if args.payload else (source if (source / "manifest.json").is_file() else None)
     home = Path(os.path.abspath(args.destdir)) if args.destdir else Path.home()
     try:
         check(sys.version_info >= (3, 11), "Python 3.11 or later is required")
+        if args.lock_pam:
+            check(args.install and not (args.destdir or args.payload or args.with_lock) and os.geteuid() == 0,
+                  "internal locker PAM installation requires root")
+            os.umask(0o022)
+            root = Path("/")
+            install_lock_pam(root, lock_pam_changes(root, source))
+            return 0
+        if args.with_lock:
+            check(os.geteuid() != 0, "run --with-lock as the desktop user; it invokes sudo only for PAM")
+            check(not args.restore, "use --restore without --with-lock to restore the user files")
+            check(not args.destdir or home != Path("/"), "--destdir must be an isolated install root")
+            if not args.destdir:
+                lock_dependencies()
+            if args.check:
+                lock_pam_changes(home if args.destdir else Path("/"), source)
+                print("Locker dependencies and PAM destinations checked.")
         if args.check:
             return 0 if dependencies(source, payload, report=True) else 2
         if not args.destdir:
@@ -399,9 +479,25 @@ def main():
         for entry in changes:
             print(f"{'replace + back up' if entry['before'] else 'create'} {entry['path']}")
         print(f"{len(changes)} file(s) would change; existing settings and unlisted files are preserved.")
+        if args.install and not args.destdir:
+            dependencies(source, payload)
+        if args.with_lock:
+            root = home if args.destdir else Path("/")
+            pam_changes = lock_pam_changes(root, source)
+            for entry in pam_changes:
+                print(f"create locker PAM profile: {root / entry['path']}")
+            if args.install and pam_changes:
+                if args.destdir:
+                    install_lock_pam(root, pam_changes)
+                else:
+                    check(Path("/usr/bin/sudo").is_file(), "sudo is required to install the locker PAM profiles")
+                    print("Installing locker PAM profiles with sudo.", flush=True)
+                    result = subprocess.run(
+                        ["/usr/bin/sudo", "/usr/bin/python3", "-B", str(Path(__file__).resolve()),
+                         "--install", "--lock-pam"],
+                    )
+                    check(result.returncode == 0, "locker PAM installation failed; user files were not changed")
         if args.install:
-            if not args.destdir:
-                dependencies(source, payload)
             install(home, changes, provenance)
     except (InstallError, stage.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
         print(f"install: {error}", file=sys.stderr)

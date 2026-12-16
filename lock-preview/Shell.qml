@@ -55,15 +55,15 @@ Scope {
 
                     Auth.AuthButton {
                         style: appearance
-                        text: "Fingerprint"
+                        text: "Password + fingerprint"
 
                         onClicked: preview.selectScenario("fingerprint")
                     }
                     Auth.AuthButton {
                         style: appearance
-                        text: "Fingerprint exhausted"
+                        text: "Password only"
 
-                        onClicked: preview.selectScenario("fingerprint-exhausted")
+                        onClicked: preview.selectScenario("password")
                     }
                     Auth.AuthButton {
                         style: appearance

@@ -38,14 +38,14 @@ Keep the existing Polkit UI, launcher and OSD unchanged.
   Exclude the footer, development chrome, empty field/feedback reservations and
   transient feedback lines from that measurement. Errors grow below the block
   without moving the input target. The same rule applies to 16:9 and 16:10 outputs.
-- The requested gap from artwork bottom to the nominal input-slot top is 54 logical
+- The baseline gap from artwork bottom to the nominal input-slot top is 16 logical
   pixels. Account selection never occupies this gap or the central composition.
   Only the status row can require more
   clearance; do not overlap it to force the requested gap. Gap changes recompute the
   block's center rather than stretching with
   screen height. An optional pixel center offset nudges the complete composition;
-  its default is zero. Short canvases enforce clearance and scrolling rather than
-  overlap or shrink the controls.
+  its default is zero. The credential area is fixed, with a native layout
+  target of 1200×800 logical pixels or larger.
 - Login and phase statuses share one quieter, 17px secondary-ink line.
   The placement study offers both requested options: Status with controls puts
   it immediately above the lower input/progress row; Status by icon keeps it 8px
@@ -81,7 +81,7 @@ Keep the existing Polkit UI, launcher and OSD unchanged.
 The production greeter now applies a per-output physical-density content
 multiplier by default; see `LOGIN.md` for its formula, bounds and overrides.
 Controls are laid out at that size, not enlarged as a rendered image. All sizes
-below remain authored baseline units, including the approved 54px gap. The
+below remain authored baseline units, including the 16px gap. The
 standalone design preview keeps baseline sizing unless explicitly adjusted;
 its native-size assertions do not establish production physical size.
 
@@ -165,7 +165,7 @@ there is no whole-scene zoom. Bounds outlines the field's mapped slot. Mark and
 Field cycle the candidate sizes without changing other Harmony surfaces.
 
 The pixel-value button beside the keyboard selector opens two live sliders,
-including in clean fullscreen mode. Icon / form gap defaults to 54px and covers
+including in clean fullscreen mode. Icon / form gap defaults to 16px and covers
 16–160 logical pixels in 1px steps. Center offset defaults to 0px and covers
 −160–160px in 1px steps. The main block centers automatically from its component
 bounds; offset is only an optional optical nudge. Bounds outlines both the input

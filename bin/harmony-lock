@@ -5,7 +5,7 @@ if [ "$#" -ne 0 ]; then
     printf '%s\n' 'Usage: harmony-lock (starts a real session lock)' >&2
     exit 2
 fi
-runtime=${HARMONY_LOCK_QUICKSHELL:-/opt/quickshell-greetd/bin/quickshell}
+runtime=${HARMONY_LOCK_QUICKSHELL:-/usr/bin/quickshell}
 config="$HOME/.local/share/harmony/lock.qml"
 if [ "$(id -u)" -eq 0 ]; then
     printf '%s\n' 'harmony-lock: run as the desktop session owner, never root' >&2

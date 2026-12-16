@@ -20,8 +20,9 @@ Missing core dependencies make `--check` and live `--install` fail; missing
 optional dependencies do not. Live installs check only core commands and modules,
 without querying the package manager. These checks do not verify dependency
 versions, Qt modules, Python GI typelibs, or a working desktop.
-Setup never installs packages, uses sudo or the network, starts or stops services,
-enables services, reloads systemd, or changes the main Hyprland or Voxtype configuration.
+The standard install never installs packages, uses sudo or the network, starts
+or stops services, enables services, reloads systemd, or changes the main
+Hyprland or Voxtype configuration.
 Activation is a separate user action. Only Harmony's Hyprland Lua integration and
 Voxtype OSD theme are installed, not Hyprland or Voxtype binaries.
 For upgrades, stop Harmony's running services yourself first, and restart them
@@ -128,6 +129,20 @@ and ordinary mode bits, never deployment symlinks. Partial staging output is
 cleaned on catchable failures; a caller-provided empty output root is retained.
 Do not modify source files while staging or installing.
 
+## Optional locker PAM profiles
+
+`./setup.sh --install --with-lock` adds the two locker PAM profiles to the
+standard install. It invokes sudo only if one of the profiles is missing.
+Matching profiles are left alone and differing profiles are refused,
+not replaced. `--dry-run --with-lock` lists changes without writing or invoking
+sudo. An isolated `--destdir` receives the home files and a simulated `etc/pam.d/`
+under the same root, without sudo.
+
+User-file recovery uses the standard `--restore` command. PAM additions are
+journaled separately under `/var/lib/harmony/lock-pam-backups/` and are not
+removed by a home restore. This mode never configures greetd, key bindings, or
+hypridle. See [lock setup](../docs/LOCK.md) before first use.
+
 ## Optional system-login files
 
 In a full source checkout/archive, `setup.sh --system-login` selects the separate
@@ -135,9 +150,8 @@ system-root installer documented in `docs/LOGIN.md`. It is not part of a home-on
 payload. Its `--destdir` is a system root, not a home-like directory. Existing home
 installation commands and backups are unchanged.
 
-The mode defaults to the side-by-side runtime
-`/opt/quickshell-greetd/bin/quickshell`, leaves `/usr/bin/quickshell` and desktop
-PATH alone, and uses root-owned backups under `/var/lib/harmony/login-backups/`.
+The mode defaults to `/usr/bin/quickshell`, does not replace it or change desktop
+PATH, and uses root-owned backups under `/var/lib/harmony/login-backups/`.
 It never installs dependencies or activates services. Only `--configure-greetd`
 writes greetd's configuration, with backups; display-manager selection remains a
 separate owner action. Existing login JSON and greeter Sway settings are defaults
@@ -150,11 +164,14 @@ overrides are never silently reinterpreted as output scales. These flags are
 not PAM-only operations; the normal system-login PAM policy also applies.
 
 `--gnome-keyring` separately opts into two optional keyring hooks.
-The full system-login install defaults to `--password-first`: a local password for the first greetd login per
-user per boot, then permits fingerprint after logout. `--fingerprint` enables
+The full system-login install defaults to `--no-fingerprint`, using the system
+auth include without Harmony's greetd fingerprint policy. `--password-first`
+opts in to fingerprint after the first local password login per user per boot.
+`--fingerprint` enables
 the recognized greetd-only Arch auth profile with three
 fingerprint attempts and no idle timeout; `--no-fingerprint` restores the system
 auth include from that managed profile. These options have guarded backups and
 refuse unsupported custom stacks. `--pam-only` applies explicit PAM options
-without deploying unrelated runtime files or other configuration. No option changes SDDM, sudo, lock-screen PAM, enrollment or
-keyring contents; see `docs/LOGIN.md` for policy and cancellation limitations.
+without deploying unrelated runtime files or other configuration. No
+system-login option changes SDDM, sudo, lock-screen PAM, enrollment or keyring
+contents; see `docs/LOGIN.md` for policy and cancellation limitations.

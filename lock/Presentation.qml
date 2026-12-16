@@ -43,6 +43,7 @@ Item {
         backgroundVisible: false
         controller: root.controller
         enabled: root.interactive
+        fingerprintIndicator: root.controller.fingerprintHint.length > 0 ? readerIndicator : null
         secondaryActionText: root.controller.retryAvailable ? "Retry password" : root.controller.passwordAvailable ? "Use password" : ""
         style: root.style
         visible: root.interactive
@@ -53,6 +54,15 @@ Item {
                 root.controller.retryPassword();
             else
                 root.controller.usePassword();
+        }
+    }
+    Component {
+        id: readerIndicator
+
+        FingerprintIcon {
+            style: root.style
+            hint: root.controller.fingerprintHint
+            color: root.controller.fingerprintHintError ? style.error : style.secondary
         }
     }
 }

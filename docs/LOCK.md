@@ -1,10 +1,24 @@
 # Native session lock
 
 Status: opt-in implementation, pending owner-run VM and hardware validation.
-Installation copies files only. Harmony's Lock action dispatches `harmony-lock`;
-installation does not edit desktop bindings, hypridle or live PAM.
+Harmony's Lock action dispatches `harmony-lock`. Neither installation mode
+edits desktop bindings or hypridle, or launches the locker.
 Never run `lock.qml` as a rendering smoke check: it acquires a
 real compositor lock. Use the separate fake-backed preview below.
+
+## Install the locker
+
+Run from a checkout or unpacked release as your desktop user:
+
+```sh
+./setup.sh --install --with-lock
+```
+
+This adds the locker PAM profiles to the standard Harmony installation. It
+uses sudo only for those profiles. Plain `--install` still installs the
+locker runtime and inactive PAM examples but leaves system PAM alone.
+Review the policy below before choosing `--with-lock`. Use
+`./setup.sh --dry-run --with-lock` to preview it without sudo or writes.
 
 ## Boundaries
 
@@ -18,10 +32,15 @@ not proof of protection. Look for `operation=lock,result=secure` in its output.
 The shared artwork, credential editor and controls are presentation only.
 Both greeter and locker instantiate `authui/AuthScene.qml`; the scene owns
 the compact, centered secondary action directly beneath its authentication
-challenge. The locker supplies **Use password** or **Retry password** as needed.
-Spacing matches the artwork-to-heading ink gap to the instruction-to-button-label
-ink gap, excluding the button's padding and hit target. The first prompt appears
-without a slide or fade when authentication becomes ready. Later method switches and
+challenge. While the reader is active, the locker shows a centered fingerprint
+icon below the password field. The instruction is available on hover and to
+assistive technology. The locker offers **Retry password** if needed.
+The locker and greeter use the standard 16px group spacing below the mark at
+baseline scale.
+The secondary action sits close to the challenge, targeting an 8px baseline gap
+between visible edges without overlapping the challenge and button hit target.
+The first prompt appears without a slide or fade when authentication becomes
+ready. Later method switches and
 authentication-state changes use the shared phase translations and incoming
 content fade. Layout and authentication change immediately; no credential or
 outgoing content is retained for animation. Withdrawal and motion-off settle
@@ -48,14 +67,22 @@ work before pilot checks. Do not add automatic force-unlock recovery.
 
 ## Authentication
 
-Fingerprint starts first. The separate `harmony-lock-fingerprint` PAM example
-uses `pam_fprintd.so max-tries=3 timeout=-1`: PAM counts failed verifications and
-enforces the limit without an idle reader timeout. Scan-quality retries are not
-necessarily failed verifications. Exhaustion, unavailable hardware or module failure switches to
-password. The visible **Use password** button cancels fingerprint immediately;
-only one conversation is active. Once started, a fingerprint conversation that is
-withdrawn for suspend, observation loss or loss of all outputs also falls back to
-password, rather than resetting its scan budget. Each new lock starts with fingerprint again.
+The locker starts separate password and fingerprint PAM conversations. The field
+accepts input as soon as password PAM is ready; scanning doesn't interrupt typing.
+The first successful conversation cancels the other before releasing the lock.
+The `harmony-lock-fingerprint` PAM example uses `pam_fprintd.so max-tries=3
+timeout=-1`: PAM counts failed verifications and enforces the limit without an
+idle reader timeout. Scan-quality retries are not necessarily failed
+verifications. Exhaustion, unavailable hardware or module failure removes the
+fingerprint hint without resetting the password field, and does not retry while
+the current prompt is active. After suspend, observation loss or loss of all
+outputs, the locker starts fresh PAM conversations once authentication is
+available again. PAM owns the scan limit for each fingerprint conversation.
+
+Set `HARMONY_LOCK_PARALLEL_AUTH=0` in the lock process environment before starting
+the resident to restore fingerprint-first behavior with **Use password**. If the
+locker is already resident, replace that process while unlocked; an IPC lock
+request does not change the resident's environment.
 
 The independent 35-second deadline bounds PAM startup until its first fingerprint
 message, and bounds password startup/verification. Waiting at a fingerprint or
@@ -67,22 +94,24 @@ unlock a replacement attempt. Authentication and drafts are withdrawn across
 observed power transitions, monitor observation loss and the loss of all outputs.
 
 The password service example mirrors the inspected hyprlock auth policy with
-`auth include login`. Review it against the target system rather than assuming
-that include is portable. Quickshell calls `pam_authenticate` only, not
+`auth include login`. Review the target's include chain: it must not claim the
+fingerprint reader, which belongs to the separate fingerprint service.
+Quickshell calls `pam_authenticate` only, not
 `pam_acct_mgmt`, `pam_open_session` or password-change functions. Account-expiry
 and session-management checks are not supplied by this client. Never point it at
 a user-controlled PAM directory or run the locker as root.
 
-PAM services are **examples, not installed policy**:
+The two profiles installed by `--with-lock` are:
 
 - `integrations/pam/harmony-lock`
 - `integrations/pam/harmony-lock-fingerprint`
 
-A separately authorized owner/system administrator must review and install them
-root-owned under `/etc/pam.d/` before native use. Missing password service prevents
-the initial lock request. The source entrypoint performs the same presence check;
-it does not establish that the stack can authenticate. No sudo/greetd PAM changes
-are needed. Fingerprint supplies no password for encrypted keyrings or LUKS.
+The installer adds missing profiles under `/etc/pam.d/`, leaves matching files
+alone, and refuses differing files so it won't overwrite local policy. It
+does not edit the PAM stacks for sudo, greetd, or login. Missing password
+service prevents the initial lock request; a presence check does not establish
+that the stack can authenticate. Fingerprint supplies no password for
+encrypted keyrings or LUKS.
 
 ## Wallpaper and outputs
 
@@ -137,19 +166,18 @@ neutral canvas and do not read this user-home wallpaper.
 Owner-run, normal window, fake controller only; enter dummy text:
 
 ```sh
-/opt/quickshell-greetd/bin/quickshell --path "$PWD/lock-preview.qml"
+/usr/bin/quickshell --path "$PWD/lock-preview.qml"
 ```
 
-The preview offers fingerprint, exhaustion/fallback, password retry, backend
+The preview offers password with and without fingerprint, password retry, backend
 failure and neutral/wallpaper specimens. Submission stays pending; no timer
 pretends to authenticate. Closing it exits only the preview. This source-only
 entrypoint and `lock-preview/` are excluded from release payloads.
 
-Use a trusted Quickshell build matched to installed Qt. The investigated private
-runtime is `/opt/quickshell-greetd/bin/quickshell` (Qt 6.12.1); its greetd backport
-does not change session-lock behavior. The distro binary was built for Qt 6.12.0
-while the runtime is 6.12.1. Do not move the private runtime into desktop PATH or
-replace the distro package implicitly. Rebuild it when Qt changes.
+The locker uses the same distro Quickshell as the desktop services. Use a trusted
+build matched to installed Qt; if Quickshell reports a Qt version mismatch,
+resolve it before enabling automatic locking. The private greetd build and
+its backport are not required for session locking.
 The native process also needs `busctl` and `gdbus` for read-only logind observation;
 the launcher uses `flock` and `timeout`. On Arch these come from systemd, glib2,
 util-linux and coreutils. Fingerprint requires fprintd and existing enrollment.
@@ -158,14 +186,14 @@ After separate PAM authorization and VM validation, the owner can invoke the
 real source entrypoint:
 
 ```sh
-/opt/quickshell-greetd/bin/quickshell --path "$PWD/lock.qml"
+/usr/bin/quickshell --path "$PWD/lock.qml"
 ```
 
 It stays resident after authenticated unlock so Wayland can process the release.
 File watching is disabled. Only a `lock lock` IPC admission method is exposed;
 there is no IPC unlock. After explicit file installation, `harmony-lock` launches
 the installed entrypoint or sends that bounded IPC request to its resident. Its
-default runtime is the private path above; `HARMONY_LOCK_QUICKSHELL` selects another
+default runtime is `/usr/bin/quickshell`; `HARMONY_LOCK_QUICKSHELL` selects another
 reviewed, Qt-matched executable. Do not interpret its return as compositor lock
 acknowledgement, or use it as a synchronous suspend gate.
 
@@ -185,14 +213,17 @@ then a saved-work hardware pilot, with an independently authenticated retained V
 
 Verify first focus on each preferred connector, mixed-scale sizing, wallpaper
 fallback, Ctrl+A replacement, reveal/conceal, protected copy/cut/primary export,
-wrong-password retry and host lockout policy. Verify three failed fingerprint
-attempts, automatic password fallback, **Use password** during an active scan,
-missing/busy reader, module failure and cancellation near a successful scan.
+wrong-password retry and host lockout policy. Verify password entry while the
+reader is active, three failed fingerprint verifications without losing a
+password draft, and missing/busy reader or module failure. Verify either method
+can succeed while the other is waiting and simultaneous completions unlock only
+once. Check **Use password** separately with parallel authentication disabled.
 An abandoned attempt must not unlock a later lock or post-resume attempt.
 
-While locked, remove/reconnect active/passive/all outputs, suspend/resume, exhaust
-graphics resources only in the VM, and deliberately terminate/disconnect the
-locker. Check that normal desktop content/input never becomes available after
+While locked, remove/reconnect active/passive/all outputs and suspend/resume.
+Verify that fingerprint scanning is offered again once authentication resumes.
+Exhaust graphics resources only in the VM, and deliberately terminate/disconnect
+the locker. Check that normal desktop content/input never becomes available after
 process failure; separately document the accepted upstream surface-creation
 release behavior. Check logind monitoring loss and failed acquisition. Do not
 approve the integration from one successful password/fingerprint attempt.

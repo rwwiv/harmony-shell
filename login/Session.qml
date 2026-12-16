@@ -12,15 +12,13 @@ Scope {
         id: appearance
         motionEnabled: true
         fieldWidth: 284
-        credentialGap: 30
     }
     PowerController {
         id: power
     }
     OutputRefresh {
         id: outputs
-        enabled: greeter.transportAvailable
-            && (root.configuration.maximumRefresh || root.configuration.scaling.owner === "compositor")
+        enabled: root.configuration.maximumRefresh || root.configuration.scaling.owner === "compositor"
         maximumRefresh: root.configuration.maximumRefresh
         scaling: root.configuration.scaling.owner === "compositor" ? root.configuration.scaling : null
     }

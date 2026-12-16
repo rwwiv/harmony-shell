@@ -413,6 +413,10 @@ default base lift (giving `#1c1917`); `PanelStyle.osdSurfaceOpacity = 0.75`
 matches `dmenu/PickerStyle.qml` independently of `appearance.popup.surface.opacity`.
 Level feedback uses artwork and a continuous track, without a percentage;
 custom messages use the same compact surface without a fabricated level.
+ThinkPad keyboard backlights use hardware change events directly, so firmware
+Auto appears as `Auto` rather than a level. Other keyboards retain UPower
+observation. A manual adjustment exits Auto: Up or Cycle selects Low, Down
+selects Off.
 OSD remains pill-shaped, independently of `appearance.roundedCorners`,
 with a radius of half its painted height.
 `osdBorderWidth = 1` draws the edge using live popup edge RGB at independent

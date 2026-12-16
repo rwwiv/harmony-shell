@@ -21,63 +21,65 @@ Rectangle {
     property real cornerRadius: height / 2
     readonly property real contentScale: Style.osdScale * sizeScale
     readonly property bool audio: snapshot.kind === "output" || snapshot.kind === "input"
+    readonly property bool keyboard: snapshot.kind === "keyboard"
+    readonly property bool keyboardAuto: keyboard && snapshot.current === null
     readonly property bool media: ["media", "media-pause", "media-stop", "media-next", "media-previous"].includes(snapshot.kind)
     readonly property bool hasLevel: Number.isFinite(snapshot.level) && snapshot.level >= 0
-    readonly property int keyboardSteps: snapshot.kind === "keyboard" && Number.isInteger(snapshot.maximum)
+    readonly property int keyboardSteps: keyboard && Number.isInteger(snapshot.maximum)
         && snapshot.maximum > 0 && Number.isInteger(snapshot.current)
         && snapshot.current >= 0 && snapshot.current <= snapshot.maximum ? snapshot.maximum : 0
     // Dense ranges retain the continuous level rather than painting subpixel ticks.
     readonly property bool segmented: keyboardSteps > 0
         && keyboardSteps * 6 * contentScale <= track.width
-    property real muteAmount: 0
+    property real compactAmount: 0
     property bool initialized: false
     property string previousKind: ""
-    property bool previousMuted: false
+    property bool previousCompact: false
     property bool wasPresented: false
     // The host keeps this view alive while hidden. Remember only displayed
     // presentation targets, never hidden snapshot updates or observed history.
     property string lastPresentedKind: ""
-    property bool lastPresentedMuted: false
+    property bool lastPresentedCompact: false
 
     function syncShape(allowMotion) {
-        const isAudio = snapshot.kind === "output" || snapshot.kind === "input";
-        const isMuted = isAudio && snapshot.muted === true;
-        const target = isMuted || media ? 1 : 0;
-        const changed = previousKind === snapshot.kind && previousMuted !== isMuted;
-        // Repeated level readings must not restart a running mute transition.
-        if (!allowMotion || !initialized || !presented || !animationsEnabled || !isAudio || (isMuted && !hasLevel)) {
+        const isMuted = audio && snapshot.muted === true;
+        const compact = isMuted || keyboardAuto;
+        const target = compact || media ? 1 : 0;
+        const changed = previousKind === snapshot.kind && previousCompact !== compact;
+        // Repeated readings must not restart a running transition.
+        if (!allowMotion || !initialized || !presented || !animationsEnabled
+                || (!audio && !keyboard) || (isMuted && !hasLevel)) {
             morph.stop();
-            muteAmount = target;
-        } else if (isMuted && (!wasPresented || previousKind !== snapshot.kind)) {
+            compactAmount = target;
+        } else if (compact && (!wasPresented || previousKind !== snapshot.kind)) {
             morph.stop();
-            // Paint the current retained level, never invent a prior mute state.
-            muteAmount = 0;
-            morph.from = muteAmount;
+            // Morph the frame from the strip without inventing a prior reading.
+            compactAmount = 0;
+            morph.from = compactAmount;
             morph.to = target;
             morph.start();
-        } else if (!wasPresented && !isMuted && lastPresentedKind === snapshot.kind && lastPresentedMuted) {
+        } else if (!wasPresented && !compact && lastPresentedKind === snapshot.kind && lastPresentedCompact) {
             morph.stop();
-            // Reopen from the last displayed pill without delaying unmute.
-            muteAmount = 1;
-            morph.from = muteAmount;
+            compactAmount = 1;
+            morph.from = compactAmount;
             morph.to = target;
             morph.start();
         } else if (wasPresented && changed) {
             morph.stop();
-            morph.from = muteAmount;
+            morph.from = compactAmount;
             morph.to = target;
-            if (muteAmount !== target)
+            if (compactAmount !== target)
                 morph.start();
         } else if (!wasPresented || previousKind !== snapshot.kind || changed) {
             morph.stop();
-            muteAmount = target;
+            compactAmount = target;
         }
         wasPresented = presented;
         previousKind = snapshot.kind;
-        previousMuted = isMuted;
+        previousCompact = compact;
         if (presented) {
             lastPresentedKind = snapshot.kind;
-            lastPresentedMuted = isMuted;
+            lastPresentedCompact = compact;
         }
     }
 
@@ -102,13 +104,23 @@ Rectangle {
     NumberAnimation {
         id: morph
         target: root
-        property: "muteAmount"
+        property: "compactAmount"
         duration: Style.osdMorphDuration
         easing.type: Easing.InOutCubic
     }
 
-    width: (Style.osdWidth + (Style.osdMutedWidth - Style.osdWidth) * muteAmount) * sizeScale
-    height: (Style.osdHeight + (Style.osdMutedHeight - Style.osdHeight) * muteAmount) * sizeScale
+    TextMetrics {
+        id: autoLabel
+        font: message.font
+        text: "Auto"
+    }
+
+    readonly property real stripWidth: Style.osdWidth * sizeScale
+    readonly property real compactWidth: keyboard
+        ? track.x + Math.ceil(autoLabel.advanceWidth) + track.rightInset
+        : Style.osdMutedWidth * sizeScale
+    width: stripWidth + (compactWidth - stripWidth) * compactAmount
+    height: (Style.osdHeight + (Style.osdMutedHeight - Style.osdHeight) * compactAmount) * sizeScale
     radius: cornerRadius
     color: Shared.PopupStyle.osdSurface
     border.width: Style.osdBorderWidth
@@ -128,11 +140,11 @@ Rectangle {
         AudioIcon {
             objectName: "osdAudioIcon"
             readonly property real stripX: 12 * root.contentScale + 11 * (root.contentScale - 1)
-            x: stripX + ((parent.width - width) / 2 - stripX) * root.muteAmount
+            x: stripX + ((parent.width - width) / 2 - stripX) * root.compactAmount
             y: (parent.height - height) / 2 - (microphone && !heavy && ripple ? Style.osdMicrophoneOpticalLift * scale : 0)
             width: 22
             height: 22
-            scale: root.contentScale * (1 + (Style.osdMutedIconScale - 1) * root.muteAmount)
+            scale: root.contentScale * (1 + (Style.osdMutedIconScale - 1) * root.compactAmount)
             visible: root.audio
             microphone: root.snapshot.kind === "input"
             muted: root.snapshot.muted === true
@@ -168,17 +180,18 @@ Rectangle {
             x: 46 * root.contentScale
             y: (parent.height - height) / 2
             // Match the speaker's left ink clearance, including its 3.5px bearing.
-            width: Math.max(0, root.width - x - 15.5 * root.contentScale)
+            readonly property real rightInset: 15.5 * root.contentScale
+            width: Math.max(0, root.width - x - rightInset)
             height: 4 * root.contentScale
             radius: height / 2
             visible: root.hasLevel && !root.media
-            opacity: 1 - root.muteAmount
+            opacity: 1 - root.compactAmount
             color: root.segmented ? "transparent" : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.2)
 
             Rectangle {
                 objectName: "osdFill"
                 visible: !root.segmented
-                width: parent.width * Math.max(0, Math.min(1, root.snapshot.level)) * (1 - root.muteAmount)
+                width: parent.width * Math.max(0, Math.min(1, root.snapshot.level)) * (1 - root.compactAmount)
                 height: parent.height
                 radius: height / 2
                 color: root.foreground
@@ -204,12 +217,15 @@ Rectangle {
         }
 
         Text {
+            id: message
             objectName: "osdMessage"
             x: track.x
             width: track.width
             height: parent.height
+            // Reveal Auto after the pill is already contracting, not on the wide strip.
             visible: !root.hasLevel && !root.media
-            opacity: 1 - root.muteAmount
+                && (!root.keyboardAuto || !root.animationsEnabled || root.compactAmount >= 0.5)
+            opacity: root.keyboardAuto ? 1 : 1 - root.compactAmount
             text: root.hasLevel || root.media ? "" : root.snapshot.text || "—"
             color: root.foreground
             font.pixelSize: Math.max(1, Math.round(Style.primarySize * root.contentScale))

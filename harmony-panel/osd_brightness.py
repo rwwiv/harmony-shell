@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from audio_mute_led import child_setup
+from keyboard_backlight import THINKPAD_LED, read_thinkpad
 
 
 ERRORS = (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError)
@@ -79,10 +80,14 @@ def keyboard_read(led_root):
     devices = sorted(led_root.glob("*kbd_backlight*"))
     if not devices:
         raise ValueError("keyboard backlight unavailable")
-    device = devices[0].name
-    prefix = ["brightnessctl", "--device=" + device]
-    maximum = int(command(prefix + ["max"]))
-    current = int(command(prefix + ["get"]))
+    led = devices[0]
+    device = led.name
+    if device == THINKPAD_LED:
+        current, maximum = read_thinkpad(led)
+    else:
+        prefix = ["brightnessctl", "--device=" + device]
+        maximum = int(command(prefix + ["max"]))
+        current = int(command(prefix + ["get"]))
     return {"backend": "keyboard", "device": device, "current": current,
             "maximum": maximum, "minimum": 0}
 
@@ -90,8 +95,10 @@ def keyboard_read(led_root):
 def validate_reading(reading):
     if (not isinstance(reading, dict) or reading.get("backend") not in {"backlight", "ddc", "keyboard"}
             or not isinstance(reading.get("device"), str) or not reading["device"]
-            or any(type(reading.get(key)) is not int for key in ("current", "minimum", "maximum"))
-            or not 0 <= reading["current"] <= reading["maximum"]
+            or any(type(reading.get(key)) is not int for key in ("minimum", "maximum"))
+            or not (("current" in reading and reading["current"] is None
+                     and reading["backend"] == "keyboard" and reading["device"] == THINKPAD_LED)
+                    or (type(reading.get("current")) is int and 0 <= reading["current"] <= reading["maximum"]))
             or not 0 <= reading["minimum"] <= reading["maximum"] or reading["maximum"] <= 0):
         raise ValueError("invalid brightness device/range")
     return reading
@@ -133,7 +140,7 @@ def write(kind, monitor, expected, target, led_root=Path("/sys/class/leds")):
         if actual["backend"] == "backlight":
             actual = backlight_read(device)
         else:
-            actual["current"] = int(command(["brightnessctl", "--device=" + device, "get"]))
+            actual = keyboard_read(led_root)
     validate_reading(actual)
     if any(actual[key] != expected[key] for key in identity):
         raise ValueError("brightness device/range changed during write")

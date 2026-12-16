@@ -2,8 +2,8 @@
 
 Status: native greeter under owner-run validation. It is the login screen at boot
 and after logout.
-The native greetd transport requires Quickshell's cancellation-reply fix, either
-in an upstream release or backported to `v0.3.2`. Unpatched `0.3.2` is unsupported.
+The greeter uses the distribution Quickshell. Unpatched 0.3.2 has a known
+[cancellation-reply bug](#quickshell-dependency).
 Nothing here is deployed or enabled by the home installer.
 
 ## Boundaries
@@ -67,15 +67,16 @@ preview makes no system power requests.
 
 ### Fingerprint login
 
-The full system-login installer defaults to password-first for local Unix accounts:
-it enables fingerprint **after the first password login per user per boot**.
-It is a greetd PAM policy, not a
-UI setting. With a separately authenticated VT available, run:
+The full system-login installer defaults to `--no-fingerprint`. It uses the
+system auth include and removes any previously installed Harmony fingerprint
+policy from greetd, without changing the screen lock. To opt in to fingerprint
+**after the first password login per user per boot**, pass `--password-first`.
+This is a greetd PAM policy, not a UI setting:
 
 ```sh
-./setup.sh --system-login --check
-./setup.sh --system-login --dry-run
-sudo ./setup.sh --system-login --install
+./setup.sh --system-login --check --password-first
+./setup.sh --system-login --dry-run --password-first
+sudo ./setup.sh --system-login --install --password-first
 ```
 
 The first login skips the reader and requires a nonempty local password. This
@@ -123,7 +124,7 @@ backup, and starts greetd. It does not deploy unrelated runtime changes. Use
 from Harmony's profile. The install journal also supports byte-exact guarded
 restoration. Neither option changes sudo, SDDM, lock-screen PAM, enrollment or
 keyring encryption. Pass the desired override on subsequent full installs;
-without one they apply password-first. A `--pam-only --gnome-keyring` update
+without one they apply `--no-fingerprint`. A `--pam-only --gnome-keyring` update
 leaves the fingerprint selection alone.
 
 The installer recognizes the stock Arch greetd/system-local-login/system-login/
@@ -170,7 +171,7 @@ Source inspection against installed greetd 0.10.3 and fprintd 1.94.5 establishes
   D-Bus connection that claimed the device. Restarting the daemon or signalling
   loosely discovered root PIDs is not an acceptable fallback mechanism.
 
-The Quickshell cancelled-response backport does not resolve this daemon-side
+The Quickshell cancelled-response fix does not resolve this daemon-side
 interruption limitation. An immediate password-switch action remains separate
 backend work: it would need explicit capability, worker/attempt identity, safe
 signal masking and verified reader release, without manufacturing PAM success.
@@ -245,16 +246,13 @@ legacy `outputs` list; migration refuses other combinations before writes.
 Preview explicitly from an already logged-in plain spare VT:
 
 ```sh
-/usr/bin/python3 -B scripts/vt-preview.py greeter --scale-owner compositor \
-  --quickshell /opt/quickshell-greetd/bin/quickshell
+/usr/bin/python3 -B scripts/vt-preview.py greeter --scale-owner compositor
 ```
 
 This changes only that preview compositor's outputs. The default preview remains
 content-owned; nested previews cannot enable compositor-owned scaling. Scale-only
 testing can also use `--refresh unchanged`. No running pre-feature preview gains
 scale changes through a source reload without the explicit startup environment.
-The explicit runtime option matches production's Qt-compatible private build;
-it does not change desktop PATH or the nested preview's system-runtime default.
 
 After native review, `scripts/test-greetd.sh --compositor-scaling` explicitly
 deploys the runtime and migrates/backups login JSON in the same install journal.
@@ -278,8 +276,8 @@ or global Qt scale overrides are applied.
 
 Each output gets its own style. Geometry, typography, hit targets and popup
 constraints scale directly, without a whole-scene image transform. The authored
-64-unit artwork, 284-unit field and 30-unit gap retain their proportions; footer order is
-unchanged. Short screens retain scrolling/clearance rather than fit-to-window zoom.
+64-unit artwork, 284-unit field and 16-unit gap retain their proportions; footer order is
+unchanged. The credential area is fixed rather than scrollable or fit to window.
 
 The initial reference is 144 DPI (a 284-unit field is approximately 50mm wide
 when the automatic correction is not bounded). Quickshell forwards Qt's physical
@@ -387,11 +385,17 @@ mode; Harmony raises only its refresh rate. It does not trade resolution for Hz
 or construct custom modes. Mode availability still depends on the connected
 GPU, cable and dock, not just the panel's specification.
 
-Selection runs at startup and when Quickshell's screen list changes. A 15-second
-snapshot also covers resume/DPMS without a screen-list change. Bounded Sway IPC
-queries and mode requests run outside
-interactive button/key handlers. Failures are logged and do not hold up
-authentication or remove the UI. Rejected targets are not repeatedly attempted
+At startup, the greeter queries Sway as soon as a screen is available, without
+the debounce used for later changes. It shows the prompt after initial output
+setup and readback, or after a three-second budget if setup stalls. On timeout
+it stops the initial sequence rather than issuing more startup mode requests
+behind the visible prompt. When neither refresh selection nor compositor-owned
+scaling is enabled, there is no output setup wait.
+
+Later selection runs when Quickshell's screen list changes. A 15-second snapshot
+also covers resume/DPMS without a screen-list change. Bounded Sway IPC queries
+and mode requests run outside interactive button/key handlers. Failures are
+logged and do not remove the UI. Rejected targets are not repeatedly attempted
 for the same connected output; reconnecting allows another attempt. Readback
 distinguishes a mode-request acknowledgement from an observed refresh change.
 Once an upgrade is observed, its attempt is cleared so a later same-screen
@@ -450,11 +454,8 @@ sound login client lifecycle.
 
 Upstream fixed the cancelled-response accounting in
 [`5c4f4c71484f84e12d45c3c988db3c80d3029670`](https://github.com/quickshell-mirror/quickshell/commit/5c4f4c71484f84e12d45c3c988db3c80d3029670).
-Treat this as a package dependency, not a Harmony-maintained commit allowlist.
-For `v0.3.2`, backport the two greetd source files from that fix and verify the
-cancel/retry behavior before installation. A build reporting `0.3.2` alone does
-not establish whether it includes the fix. Do not replace acknowledgement-safe
-response accounting with delays or deferred callbacks in the UI.
+Harmony uses the system package with this known issue until the fix ships there.
+It does not work around cancellation with delays or deferred UI callbacks.
 
 Quickshell uses private Qt APIs and must be rebuilt when Qt changes. Install a
 trusted package built against the installed Qt; do not deploy a build that warns
@@ -462,71 +463,10 @@ about a Qt build/runtime mismatch. Harmony does not probe build metadata or run 
 subprocess to approve the runtime. Configuration still must validate and freeze
 before the authentication controller and fullscreen surfaces are loaded.
 
-Native PAM/session validation remains incomplete. The host's original Arch `0.3.2-1`
-package is unpatched and must not be used for the production greeter.
-
-The local `v0.3.2` backport was built with all features enabled against Qt 6.12.1.
-Its two changed source files match the upstream fix exactly. A private fake peer
-reproduced false readiness on the original installed binary; the patched binary
-passed delayed cancellation acknowledgement, pending-response cancellation, rapid
-replacement and authentication-failure retry checks, including a genuine final
-success after the stale responses. Harmony's actual controller also passed
-account-switch and wrong-password retry checks without issuing a launch request.
-These checks used no PAM, real credentials or session execution. The build is not
-installed merely by compiling it; use a system package before live activation.
-
-### Side-by-side Quickshell
-
-Use `/opt/quickshell-greetd` as the secondary patched installation prefix:
-
-- `/opt/quickshell-greetd/bin/quickshell`: the runtime used only by greetd.
-- `/opt/quickshell-greetd/lib/qt6/qml`: its tooling metadata.
-- `/usr/bin/quickshell`: remains owned by the distribution package and unchanged.
-
-Do not add the private `bin` directory to the desktop's `PATH`, replace the system
-binary, or symlink the greeter to a user-writable build checkout. The whole private
-prefix and its ancestors must be root-owned and not group/other writable.
-
-The historical local package name `quickshell-greetd` collides with the unrelated
-AUR greeter project. On December 4, 2026, an upgrade from local `0.3.2-1.1` to
-that project's `2.1.0-1` removed this private prefix while leaving Harmony's
-configured runtime path unchanged. The local runtime package is now named
-`harmony-quickshell-runtime`, preserving the configured prefix; do not downgrade the unrelated
-greeter package or substitute an unpatched system binary for real authentication.
-
-The companion checkout is `../quickshell`, based on `v0.3.2` with only the upstream
-cancellation fix backported. Configure a **separate** build for the private prefix:
-
-```sh
-cmake -S ../quickshell -B ../quickshell/build/greetd -GNinja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_INSTALL_PREFIX=/opt/quickshell-greetd \
-  -DINSTALL_QML_PREFIX=lib/qt6/qml \
-  '-DDISTRIBUTOR=Local v0.3.2 + upstream greetd fix 5c4f4c7'
-cmake --build ../quickshell/build/greetd --parallel 6
-```
-
-The existing verified `../quickshell/build/src/quickshell` was configured for `/usr`.
-Do not relocate its installation with just `cmake --install --prefix`: upstream's
-`qs` alias embeds the configured binary directory. Configuring the private prefix
-up front avoids writing an alias under `/usr/bin`. The companion
-`packaging/README.md` describes the local `harmony-quickshell-runtime` Arch package that
-owns only this private prefix, with no replacement/conflict against `quickshell`.
-These are build/install instructions, not a claim the private prefix is installed.
-
-The greetd example selects the executable explicitly:
-
-```toml
-[default_session]
-user = "greeter"
-command = "/usr/lib/harmony/login/run-greeter /opt/quickshell-greetd/bin/quickshell"
-```
-
-The compositor launcher passes that exact runtime path to `run-ui`; there is no
-desktop-global environment override. With no executable argument, the launcher
-uses `/usr/bin/quickshell`, appropriate only once that package includes the fix.
-Both installations still share the system Qt libraries, so the private runtime
-must also be rebuilt after Qt updates.
+The backport previously passed fake-peer cancellation and retry checks without
+PAM or a session launch. Native PAM/session validation remains incomplete.
+Existing installations can still opt into that build with
+`--quickshell /opt/quickshell-greetd/bin/quickshell`.
 
 ## Configuration
 
@@ -576,8 +516,7 @@ run from this checkout, without sudo:
 /usr/bin/python3 -B scripts/vt-preview.py greeter
 ```
 
-`./preview-greeter.sh` selects compositor-owned scaling and the private
-Quickshell runtime for the same physical preview.
+`./preview-greeter.sh` selects compositor-owned scaling for the same physical preview.
 
 This is still a dummy preview, not a greeter login session. It does not register
 PAM/login hooks, change VT login, stop a display manager, install files, authenticate
@@ -693,20 +632,22 @@ greetd manages the session. The next greeter launch reads the installed UI.
 Let the operation finish before logging out: files are replaced atomically
 one at a time, not as an entire tree.
 
-The default runtime is `/opt/quickshell-greetd/bin/quickshell`; it must already be
+The default runtime is `/usr/bin/quickshell`; it must already be
 installed root-owned, along with greetd, its dedicated `greeter` account and PAM
 configuration, Sway, Hyprland, UWSM, `busctl`, `gdbus` and `systemd-cat`. Use
-`--quickshell /usr/bin/quickshell` only
-after separately verifying that the system package includes the upstream fix.
-No command changes the desktop PATH or replaces the distribution's binary.
+`--configure-greetd` to back up and update an existing configuration that still
+points at the private binary. Review the template first: this rewrites greetd's
+configuration, not just the executable path. No command changes the desktop
+PATH or replaces the distribution's binary.
 
 An isolated system-root install uses a real non-root account name only to generate
 public login metadata; it does not copy the account's home settings or state:
 
 ```sh
 mkdir -p /path/to/isolated-system
-# Seed this root with the target's /etc/pam.d/{greetd,system-local-login,system-login,system-auth}
-# and /usr/lib/security/pam_fprintd.so to validate the default policy offline.
+# Seed this root with the target's /etc/pam.d/greetd to validate the default
+# policy offline. The opt-in fingerprint profiles also need the referenced
+# PAM includes and pam_fprintd.so.
 ./setup.sh --system-login --dry-run --destdir /path/to/isolated-system \
   --login-user YOUR_ACCOUNT --configure-greetd
 ./setup.sh --system-login --install --destdir /path/to/isolated-system \
@@ -810,12 +751,12 @@ is established by the isolated file-installer checks.
 
 ## Before any live switch
 
-Use a disposable VM first, with the fixed Quickshell dependency:
+Use a disposable VM first:
 
 1. Install a supported Quickshell build, greetd, Sway and the selected user session
    through the OS package manager. The payload installer does not install these
-   dependencies. Rebuild Quickshell if its Qt build/runtime versions do not match,
-   and verify that its source/package contains the cancellation fix. Do not use
+   dependencies. Rebuild Quickshell if its Qt build/runtime versions do not match.
+   On unpatched 0.3.2, check the known retry and account-switch failure. Do not use
    verbose version reporting when collecting basic version metadata; it also
    gathers environment/system diagnostics.
 2. Install the reviewed Harmony files through the explicit system-login installer,
