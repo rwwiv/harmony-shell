@@ -7,9 +7,8 @@ Status monitoring is read-only; controls change settings only on explicit use.
 The supported entrypoints are `../panel.qml` and `../notifications.qml`, sharing
 the parent Quickshell configuration root while running as independent processes.
 This directory holds implementation and helper files; `PanelShell.qml` owns the
-shell composition. Its `shell.qml` is a compatibility launcher, not the systemd
-or IPC target. Helper paths are injected from the entrypoint so they do not
-depend on the process working directory or the former subfolder config root.
+shell composition. Helper paths are injected from the entrypoints so they do not
+depend on the process working directory.
 
 Installed QML, JavaScript and assets live in `$XDG_DATA_HOME/harmony`
 (`~/.local/share/harmony` by default); executable helpers and sibling Python
@@ -37,51 +36,31 @@ This temporary comparison layout reserves no desktop space. Normal
 exclusion respects Waybar's existing reservation without hardcoding its height;
 the bar stays on Top above ordinary application windows. Hyprland manages its
 fullscreen visibility and fades; QS does not switch its layer or opacity.
-Each screen owns its bar,
-same-screen popup and focus grab; collectors and command runners
-are shared at the shell root. Only one popup group (root plus optional connectivity
-child) is open globally: switching
+Each screen owns its bar, same-screen popover and keyboard focus handoff;
+collectors and command runners are shared at the shell root. Only one bar
+popover is open globally: switching
 screens closes the old popup before opening the new one, and removing its screen
 clears ownership. Screen additions/removals follow `Quickshell.screens`. Historical
 hidden fixtures covered screen binding and reloads; physical hotplug and cross-monitor input
 routing still require desktop verification. Stop it with Ctrl+C in that terminal.
 The native host, half-opacity background, and input region span the screen with
-opposing horizontal anchors. Status icons stay right-aligned. The 和 Control Center
-trigger leads the right-aligned system icon group; the clock stays screen-centered and workspace
-buttons stay left-aligned. Tray icons open from the leading bar module and remain
-in Control Center until its grid is retired. Native and background widths stay stable through
+opposing horizontal anchors. Status icons stay right-aligned, the clock stays
+screen-centered, and workspace buttons stay left-aligned. Tray icons open from
+their bar module. Native and background widths stay stable through
 content changes and animation endpoints. Popup palettes support live semantic
 configuration with Zenbones defaults and optional accent emphasis.
 
-Status popovers and their adjacent connectivity popovers use fixed-height native
-windows so disclosures can grow without resizing the window. Their input masks
-cover only the cards and menus; outside clicks still follow the configured focus
-policy.
+The shared status popover uses a fixed-height native window so disclosures can
+grow without resizing it. Its input mask covers only the card and menus.
 
-### Desktop-study layout
+### Controls and bar layout
 
-The approved Controls arrangement is the default layout. It exposes DND and Keep
-awake, Capture/Record selection and the existing tray. Bluetooth and Tailscale use
-their own exclusive bar popovers, so the right group reads 和 · Tailscale ·
-Bluetooth · network · microphone · volume · battery.
-Night light and dark appearance are not added by this build.
-
-The settings key `panel.studyLayout` (default `true`, [live configuration](#live-configuration))
-selects it. `"panel": {"studyLayout": false}` restores the previous Controls
-arrangement (title, Bluetooth and Tailscale split tiles, adjacent child card) and
-the five-module bar, live and without a restart. It is the rollback until a
-later commit removes the key and the legacy menu together.
-The key changes Controls/bar placement only; it does not undo the independently
-approved Audio, Battery, Bluetooth, Session or palette changes.
-
-`HARMONY_DESKTOP_STUDY` and `HARMONY_CONNECTIVITY_CONTROLS` are no longer read. A
-value left in the user manager's environment is ignored; clear it yourself with
-`systemctl --user unset-environment HARMONY_DESKTOP_STUDY`, and remove any
-`Environment=` service override that set either variable.
-
-Recording has Stop only while confirmed active. Elapsed video time remains
-unavailable until reliable recorder metadata exists; process age is not used as
-a substitute.
+Controls shows machine identity with Notifications and Session entries, followed
+by Keep awake, Do not disturb, Dark style and display brightness when available.
+The footer shows weather when available and opens the System readings disclosure.
+The right group reads Tray (when registered) · Tailscale · Launcher (opt-in) ·
+Tunnels (when available) · Bluetooth · Network · Microphone · Volume · Battery ·
+和. Bluetooth and Tailscale open from their own bar modules.
 
 The watched `appearance.popup` settings contract below is the theme-engine input;
 no theme-switch hook or additional daemon is installed. Preserve other settings
@@ -125,231 +104,48 @@ For Harmony restart use `systemctl --user restart harmony-panel.service`.
 
 ### Calendar events
 
-The clock calendar shows event dots and a five-day rolling agenda from
-enabled, selected Evolution Data Server calendars. Google Calendar opens in the
-browser for editing; Harmony never creates, edits or deletes calendar objects.
-`harmony-menu calendar` sends one `calendar toggle` request to the running panel:
+The clock opens a six-week month grid beside a read-only Google Calendar agenda.
+The agenda starts on the selected day, then shows days with events within the
+next three weeks, limited to the fetched range. Event colors come from Google
+Calendar. Clicking a linked event opens its video meeting or Google Calendar
+event page. Harmony never creates, edits or deletes events.
+
+Add a Google account in GNOME Online Accounts and enable Calendar for that
+account. In Google Calendar's web sidebar, tick the calendars you want to see.
+Harmony reads selected, non-hidden calendars across enabled Google accounts and
+omits cancelled events and invitations you've declined. If the agenda asks you
+to sign in or reports no calendars, use **Open Online Accounts** to open the
+settings app (`gnome-online-accounts-gtk`).
+
+`harmony-menu calendar` sends `calendar toggle` to the running panel:
 
 ```sh
 quickshell ipc --path ~/.local/share/harmony/panel.qml call -- calendar toggle
 ```
 
-The keyboard route opens on the focused screen, falling back to the first, with
-focus and its ring on today. A second call closes Calendar on any screen before
-checking opening guards. Opening refuses while the bar or that screen's clock is
-hidden, no host exists, or Capture is busy or committed to its handoff. Admission
-closes Session and Capture before opening the shared popover. Another
-popover switches in place on that screen or closes on the previous screen.
-The wrapper accepts no argument, has a two-second deadline and one-second kill
-grace, exits 0 only for `true`, and exits 2 otherwise without a retry, Walker or
-cold start. No keyboard binding is installed.
+The shortcut opens on the focused screen (or the first screen) and focuses
+today. Calling it again closes Calendar. **Go to today** appears beside month
+navigation when another day is selected. Pointer month navigation fades the
+grid and agenda together by default; `appearance.calendarMonthFadeTogether: false`
+keeps the agenda opaque. Keyboard navigation skips the fade.
 
-Opening starts today; selecting a date starts the five-day range there. Day headings
-stick while scrolling, with the shared touchpad controller and discrete wheel steps.
-Events mode reserves a 360×712px card, even for empty or unavailable results.
-The agenda takes the height left below the six-week 36px-cell grid and above the
-fixed footer. A wrapping header status takes space from the agenda, not the footer.
-Short hosts shrink the agenda to one heading plus one row; below that floor the
-outer frame scrolls. The navigator header puts previous and next before the month,
-with tooltips naming each direction and descriptions naming the target month.
-Status wrapping is measured against all twelve localized month titles for the year.
-Day headings use Heading text (13px, weight 600), with Today or Tomorrow when true,
-and No events in the trailing slot only when the day is known empty. There is no
-section fill or inset. Event titles use Content text (15px system), one line with
-a tooltip when cut; times use Quiet text (13px Dank Mono), formatted `hh:mm AP`.
-An ongoing one-day event reads Now · until followed by its end time. Multi-day
-all-day events name their inclusive end on their first visible agenda day only.
-Day gaps are 16px and event gaps 8px. Sticky headings clip rows beneath them.
-Quiet Open Google Calendar and Go to today commands share the footer, with 32px
-targets and Content-size labels. The shared indicator appears on movement,
-hover or drag and hides after its hold without a fade.
-The selected month's six-week query already covers all five agenda days, including
-month/year boundaries. Days outside a received snapshot remain Unknown.
-Pointer month navigation fades the grid and agenda together on one content entrance.
-`appearance.calendarMonthFadeTogether: false` selects the comparison form: only the grid fades,
-and the agenda stays opaque, settling any previous day-selection fade. The default
-is together. This boolean applies live through the existing settings file, without
-a restart. Changing it settles current motion rather than replaying a transition.
-Within a month, pointer selection fades the agenda and swaps the chip immediately;
-date-only selection blends the chip. Keyboard changes paint immediately without
-fades, including autorepeat. Today's outline remains as an inner ring when selected.
-An outside-month day press guards the replacement grid against its second
-double-click; the stationary month arrows still accept two presses as two months.
-Completed helper prefetches reach the UI before navigation, so a buffered month
-stays unmarked while its pipe reply arrives.
-GOA/EDS own authentication. Runtime dependencies are `python-gobject`,
-`evolution-data-server` (including ECal introspection), and `libical` introspection
-(4.0 on this system, 3.0 on older EDS). Account setup remains in Online Accounts.
+The panel-owned `google_calendar_monitor.py` worker uses PyGObject (`Gio` and
+`GLib`) to obtain an existing OAuth token from GNOME Online Accounts, then reads
+the Google Calendar API directly. Google expands recurring events; the worker
+maps timed events to local time and preserves all-day dates. Harmony keeps
+tokens and event snapshots in memory and sends only fixed diagnostic codes to
+the journal.
 
-One root-owned `calendar_monitor.py` process receives bounded six-week ranges over
-stdin. ECal expands recurrence, exclusions and detached exceptions; timed events
-use the local timezone, all-day dates keep their exclusive end. Reads run away
-from the UI, refresh every minute, and have a 25-second helper deadline plus a
-panel watchdog. Navigation never waits. Source changes immediately discard the
-reader's old snapshot. Changed agenda rows from background refreshes wait while
-the pointer is in the region plus 16px; a navigation reply bypasses that hold.
-Failed v2 refreshes retain an in-memory snapshot marked as a failed
-read, independently of Offline; unknown results never say “No events.” A helper
-exit clears details because source
-membership can no longer be watched. Nothing is persisted by Harmony; EDS may maintain
-its own cache. Logs contain only fixed failure codes, never event/account data.
-Retries back off to one minute. `HARMONY_CALENDAR_EVENTS=0` restores date-only mode.
-V2 is the default; `HARMONY_CALENDAR_V2=0` restores the complete version-1 path
-after a panel restart, including its old stale-as-Offline behavior and no range
-cache. The temporary flag remains until V35 and V36 pass.
+The worker receives six-week range requests over stdin and returns V2 snapshots.
+It prefetches up to two neighboring grids after serving the visible range and
+refreshes the active range about every five minutes. The panel can show held
+ranges immediately while the worker fetches updates. A failed refresh can keep
+held events with a status; a worker exit clears them. The agenda doesn't mark
+unread days as empty, and background row changes wait while the pointer is over
+the agenda or within 16px of it. Navigation replies bypass that hold.
 
-The helper accepts protocol v2 and retains protocol v1 for rollback.
-V2 opens EDS clients without waiting for their remote-connected state, then
-queries the available events. It does not request a refresh or bypass EDS;
-sync and account status remain separate from the read. V1 keeps its existing
-connection wait.
-V2 retains opened EDS clients across month navigation and refreshes. Source/account
-configuration changes invalidate them on the serialized worker; read failures and
-backend death discard affected clients before the next read. Navigation dispatches
-without the legacy QML/helper delays, including during a pending source-change
-debounce. Source/event-change bursts coalesce for 150ms. V1 retains both original
-delays and per-read connections.
-
-The v2 helper prefetches exact six-week month grids for twelve months either side
-of the viewed month (25 grids), nearest first, after the foreground reply. Civil
-date arithmetic preserves the requested weekday alignment; the 1971–2100 limits
-also bound each grid's end. Recentering retains overlapping chunks and evicts those
-outside the new window. Navigation cancels background work, serves a held chunk
-without an EDS query, and prioritizes an unheld foreground range before resuming
-prefetch. Non-cancellable ECal UID reads can still delay a cache miss until they
-return or the existing helper deadline expires. This does not establish live UI
-latency.
-
-The buffer holds at most 25 chunks, 8,192 event records and 8 MiB of serialized
-event JSON in total; Python objects have additional bounded overhead. Every chunk
-and wire reply still obeys the 42-day, 2,048-event and 1 MiB limits. Failed, partial,
-cancelled or oversized reads are not buffered. Budget-limited or failed prefetches
-wait for navigation or the next minute refresh rather than spinning. The minute
-refresh drops buffered chunks, refreshes the foreground, then replenishes them.
-An oversized prefetched chunk reports non-terminal `prefetch_limit` without
-discarding the healthy foreground or other held chunks. Retiring any view also
-invalidates its buffered coverage, even when navigation superseded the failed
-read; the current foreground is re-read through replacement coverage.
-
-Each retained client owns an ECal view with initial object notifications disabled.
-Its first read waits for the view's initial completion under the same 25-second
-deadline, so no buffered snapshot predates live change coverage. Subsequent reads
-reuse the ready view.
-Added, modified and removed events invalidate both helper and QML-held details;
-transient client/account connection changes also invalidate details without
-reconnecting healthy clients. Account facts are recomputed on cache hits, not
-replayed from chunks. Watch failures and backend death clear details and report
-`calendar_watch_failed`; repeated watch failures fall back to the minute refresh.
-Disconnected callbacks cannot invalidate replacement watches. Shutdown disconnects
-handlers and releases views through ECal's asynchronous disposal, without blocking
-the main loop on its non-cancellable synchronous Stop call. Nothing survives a
-helper restart.
-
-Range-wide ECal expansion is not used: EDS 3.60's `get_objects_sync()` drops the
-range query's error and omits its timezone argument, so it cannot preserve the
-explicit read-failure and floating/all-day filtering contracts. Per-UID expansion
-continues to let ECal merge detached recurrence exceptions.
-V1 payloads and failure behavior are unchanged. V2 separates real collection
-accounts (`provider`, `state`, `selected`) from an aggregate `offline` boolean,
-so a selected offline client needs no invented account. An unrelated disconnected
-collection is omitted; sign-in needs remain visible even without selected
-calendars. V2 isolates failed selected calendars in `unreadable`, preserves other
-calendars' events, and skips malformed occurrences with constant diagnostics.
-Only a failed refresh after a success is `stale`; `loading` distinguishes a new
-range or source invalidation, and `range` rejects unsupported years without
-exiting. All-day `spanFirst`/`spanLast` preserve unclipped dates. V2 text keeps
-joiners and unassigned characters while removing control, surrogate, private-use
-and bidi-override/isolate characters. Account identity and native error text do
-not cross the protocol boundary.
-
-The v2 client keeps at most three recently used range snapshots in memory. A
-held range appears immediately and stays unmarked while its replacement loads;
-it also holds up to 25 ready foreground or speculative chunks, independently
-bounded to 8,192 event records and 8 MiB of serialized event JSON measured as UTF-16.
-Speculative replies carry `preload: true`, the foreground request id, and its
-`generation` (the helper epoch). They enter only that generation's cache after
-its ready reply, never replace the visible snapshot or extend a watchdog, and
-never enter the v1 path. Navigation displays the exact requested range, not the
-old month's details. An unheld range is Unknown. A source-change loading reply
-invalidates every held range, even when its request has been superseded. Event-change loading replies
-do the same, fencing speculative replies until the next ready generation.
-For an event refresh of the current request and range, the displayed ready/stale
-snapshot stays until its replacement arrives; it is not restored to the cache.
-Source changes still clear that snapshot, preserving their reason through the
-handoff so the agenda's pointer freeze can hold the current presentation.
-After a ready foreground reply, the helper replays still-held chunks under that
-request and epoch, one bounded reply per low-priority idle turn. This replaces
-old-id preloads that reached the pipe before navigation but the UI correctly
-rejected afterward, without rereading EDS. New navigation, invalidation, refresh
-and shutdown cancel the replay queue; each turn rechecks chunk membership and
-current account facts before emitting, and input/foreground work takes priority.
-Helper exit, terminal diagnostics and watchdog
-termination also clear both the visible snapshot and cache. Restarting is
-Unknown until a reply; three consecutive starts without a usable reply become
-Unavailable, including after further navigation, until a usable reply arrives.
-`registry_unavailable`, `output_limit` and `bridge_unavailable`
-are immediately Unavailable. Any non-loading snapshot reply, including a stale
-reply, resets backoff. Only allowlisted constant diagnostic codes enter the
-journal, once per code change as `harmony-panel: calendar <code>`; malformed
-output is redacted and restarts the reader. Further diagnostics cannot extend
-an interruption's forced-kill deadline. No request is sent outside the
-1971 to 2100 bounds. Title validation counts up to 160 Unicode codepoints,
-not UTF-16 units, matching the helper's bound.
-
-`Calendar.snapshotState` separates Ready, Unknown, Offline, Needs action,
-Refresh failed, unreadable calendars, Unavailable and No calendars. Needs action
-retains each sign-in account's provider and selected-calendar fact.
-`Calendar.presentation` maps those facts to one header status and at most two
-condition lines inside the reserved agenda region, with failures first. Sign-in
-takes precedence over Offline in the header. Its line says Google or Account
-events aren't shown when none of the sign-in accounts owns a selected calendar,
-otherwise events can't update; multiple accounts use Some events. A failed refresh
-keeps rows with "Couldn't refresh events."; unreadable counts name the affected
-calendars. A read failure without held data says "Couldn't read calendars." and hides
-the list. "Events unavailable" and "No calendars to show." also hide the list.
-Sign-in and No calendars condition rows offer compact Quiet Open Online Accounts in their trailing
-lane, described as "Opens Online Accounts". It runs the `accounts.online` catalogue
-command through the shell's Online Accounts runner. Calendar requests dismissal
-only on successful launch-helper completion, not merely helper startup. Start or
-completion failure keeps the popup open and replaces the condition text with
-"Couldn't open. Try again." in error ink; the command label stays unchanged.
-While pending, its accessible description adds Pending immediately and its drawn
-label becomes "Opening…" after the shared 200ms delay, within the reserved width.
-
-Open Google Calendar requests dismissal when its URL launcher returns true. A false
-result keeps both footer labels and shows "Couldn't open the browser." directly
-above the footer in error ink, taking space from the agenda inside the reserved
-680px content height, so the footer stays fixed. An accounts failure replaces its
-condition text without moving its command. A retry clears its own failure; a fresh
-opening clears both. Closing drops Calendar's ownership of the pending result,
-not the helper, so a late result neither dismisses a later opening nor adds a stale failure.
-Runner diagnostics remain independent of popup lifetime. Go to today never requests
-dismissal. These are request/result contracts, not proof that an external app mapped
-or took focus. Native V36 (browser dismissal/focus and Online Accounts window
-matching) remains owner verification, as do the Google sign-in repair and V37.
-Unknown shows five headings with no empty claims; after 200ms the first heading's
-trailing slot carries static waiting dots. A held range never gains a waiting mark.
-An unchanged refresh preserves rows, current row and scroll position; changes
-wait while the pointer is in the agenda's 16px freeze margin, except navigation replies.
-Left and Right do nothing inside the agenda; Page keys scroll without moving the
-current row, hiding its tooltip when it leaves the viewport.
-Historical private offscreen `test_calendar_state_native.py` fixtures exercised the
-shell's actual CalendarState flag binding with fake helpers, never EDS accounts.
-The suite was removed pending a rewrite.
-
-Read-only metadata verification on 2026-10-01 found two selected calendars (local
-and contacts), no Google CalDAV calendar, and one enabled Google collection
-awaiting credentials. EDS recorded the last credential request as `rejected`,
-without an underlying error. GOA reported calendar access enabled and no attention
-needed; both Secret Service collections were unlocked. The rejection's underlying
-cause (for example, revoked consent or missing permissions) remains unknown.
-Google event delivery needs account/EDS credential recovery outside Harmony.
-No sign-in or account changes were performed. Empty agendas keep all five headings
-inside the same bounded viewport as populated agendas.
-
-Reload Harmony yourself with `systemctl --user restart harmony-panel.service`
-if automatic configuration reload has not picked up the change. Live Google
-sync, browser handoff, and compositor layout remain user-run checks.
+Set `HARMONY_CALENDAR_EVENTS=0` in the panel service environment for date-only
+mode. This disables the worker and agenda.
 
 ### Show/hide
 
@@ -377,8 +173,9 @@ does not launch another instance.
 ### Native OSD
 
 Native feedback runs in primary-panel mode (`HARMONY_PANEL_PRIMARY=1`, set by
-the panel service). Audio bindings publish through the Harmony Lua module;
-other requests use the resident OSD IPC. No compatibility scripts, external OSD
+the panel service). Audio, brightness and media bindings can publish through
+the Harmony Lua module without spawning an IPC client. Other callers can use
+the resident OSD IPC. No compatibility scripts, external OSD
 server, or opt-in marker are required. Manual comparison bars do not admit
 screen-global feedback.
 
@@ -503,9 +300,9 @@ images still follow its global setting. Palette values do not animate.
 Fullscreen feedback temporarily prevents direct scanout; unmapping
 restores eligibility, subject to the compositor's other constraints.
 
-Common volume and display commands use a shell fast path and one `osd admitV1`
-IPC call, without Python startup or a readiness round trip. The resident returns
-`accepted` after admission, not after confirmed hardware success. Initial audio
+Native volume and display bindings publish one compositor event without process
+startup. The resident uses the same admission and readback for events and direct
+IPC; `accepted` in an IPC reply does not confirm hardware success. Initial audio
 targets come from the shared `AudioDeviceState`, clamp at 100%, and preserve mute.
 The resident serializes one `wpctl set-volume` per admitted nonzero delta, with
 independent input/output target accumulators. It never also invokes the native
@@ -522,19 +319,9 @@ superseded feedback lease does not cancel admitted writes. Failed or cancelled
 operations log ticket, node, direction, expected/observed levels and attempt count.
 No mutation is retried.
 
-Read-only inspection found the current sink advertising `volumeStep: 0.076923`.
-Quickshell 0.3.1's `PwNodeBoundAudio::setVolumes` skips smaller device writes but
-updates its local value optimistically. This is consistent with the observed
-5% action timeouts, though no live mutation reproduction was performed. Using
-wpctl as the sole write owner avoids that native suppression. Its volume setter
-normalizes channels to the requested level, unlike Quickshell's proportional
-balance setter. The old ticketed endpoint remains available for compatibility;
-its confirmation now compares predicted channel zero (what wpctl reports), not
-the native channel average. Neither route displays optimistic native state as
-confirmed feedback.
-
-Decisions: `~/Developer/memory/decisions/20261001-harmony-osd-resident-admission.md`
-and `20261001-harmony-osd-single-owner-audio-write.md`.
+The resident uses `wpctl` for audio-key writes and final readback. Its volume
+setter normalizes channels to the requested level. Feedback does not treat an
+optimistic local value as confirmed.
 
 `+0` is presentation-only. Mute helpers remain sole owners of their synchronous
 toggle and hardware LED logic, then enter the one-call read-only path without
@@ -546,30 +333,10 @@ then displays the verified target without a redundant hardware read.
 DDC hardware can still dominate latency. Zero remains zero, and DDC at a limit
 refreshes feedback without rewriting the value.
 
-The compatibility router reads media metadata before running `playerctl` once,
-then polls every 30ms for up to 0.65s for a confirmed playback state or changed
-track tuple (track ID, artist, title). Each read is bounded by 0.5s and the
-remaining settle budget. It presents play, pause, stop, next or previous artwork
-only after confirmation. Media feedback is a filled icon centered in the same
-compact pill and at the same icon scale as mute, with no title or progress track.
-Track metadata remains part of confirmation but is not displayed.
-Unreadable or unsettled metadata shows nothing and logs at most one sanitized
-readback diagnostic; a completed action still exits 0. Action failures retain
-exit 1 and their existing diagnostic, without feedback or replay. Passive
-player changes open nothing. The live wrapper forwards media keys with their
-original arguments to this router. Unsupported actions and native-off calls
-retain SwayOSD's handling and feedback.
-
-IPC has a two-second timeout and one-second kill grace. Explicit pre-dispatch
-`unavailable`/`rejected`, the exact Quickshell 0.3.1 absent-method response, or an
-unambiguous absent-instance response can enter the old compatibility router.
-Timeouts, lost replies and unknown responses never replay an action. Thus a
-still-running old panel safely uses its ticketed endpoint until this revision is
-loaded. Clients do not start or restart the panel. If automatic QML reload has
-not loaded the revision, restart the panel yourself before expecting the faster
-route. `HARMONY_OSD_FAST_PATH=0` restores the previous Python router; the native
-enable file and `HARMONY_NATIVE_OSD` override retain their existing meaning.
-Feedback failure does not fail or repeat a completed brightness or mute action.
+The resident media observer makes one native MPRIS request and shows feedback
+only after confirming playback state or track change.
+The pill shows artwork, not track metadata. A failed or unconfirmed request
+does not replay the action.
 
 Do not adjust actual audio, brightness, media playback or input devices as
 automated verification. Live layer placement,
@@ -654,14 +421,14 @@ Reopening clears confirmation. Opening a bar popup dismisses this surface and
 vice versa. Monitor removal dismisses a surface on that monitor.
 
 The native host maps with keyboard input disabled, then enables OnDemand input
-and its single-window focus grab after the first submitted frame, matching the
-popover mapping policy. Keyboard transitions into and out of confirmation keep
-the native grab through the layout change. After keyboard cancellation, a
-press in the action menu resumes pointer-following behavior if enabled. An
-outside press while the grab is held dismisses without click-through. A
-pointer-opened confirmation uses the usual pointer-following behavior.
-Closing releases both immediately. Historical offline
-fixtures covered this lifecycle; compositor focus acquisition still needs desktop verification.
+after the first submitted frame. Keyboard openings take the initial grab and
+then hand off on pointer movement, as bar popovers do. Entering or cancelling
+a confirmation with the keyboard holds the grab across the layout change, so
+focus stays on Cancel or returns to the initiating action. A pointer press in
+the restored action list resumes pointer-following focus. An outside press
+while the confirmation grab is held dismisses Session without click-through.
+Closing releases input immediately. Native focus acquisition and reentry still
+need desktop verification.
 
 The visual and focus order is Lock, Sleep, Log out, Restart, Shut down. Each is
 an ordinary Direct command, 40px tall at its normal label length, spanning the
@@ -813,85 +580,18 @@ produce a blurred halo.
   the selected day, and Today; Escape follows normal popup dismissal. Six week
   rows keep month navigation stable. Reopening selects today. No event service
   or timezone-changing action is attached.
-- The 和 **Controls** button leads the right-aligned system group:
-  **Controls → Tailscale → Bluetooth → network → microphone → volume → battery**,
-  or **Controls → network → microphone → volume → battery** with
-  `panel.studyLayout: false`, with 22px between fixed
-  optical bounds. The clock stays screen-centered and hides on collision with either
-  side group; Controls remains available. Control Center owns DND, idle inhibition,
-  and the application tray, plus connectivity with `panel.studyLayout: false`.
-  TrayItemIcon keeps its 12px implicit menu size and the existing grid keeps 20px
-  art. The tray popover uses the shared 16px `trayArtSize` token. Image requests
-  use logical dimensions; Qt applies provider DPR scaling. PreserveAspectFit,
-  smooth sampling and mipmaps retain aspect and improve final downscaling.
-  The historical TrayItemIcon source-contract fixture needed `QML_XHR_ALLOW_FILE_READ=1`;
-  the removed runner enabled it only for that fixture, never for the panel.
-  Inventory updates preserve surviving tray delegates by object identity, even
-  when apps share an id. Slots keep first-seen order, append arrivals and close
-  departure gaps. The legacy grid remains unfrozen and closes child menus on
-  changes. Future tooltip helpers prefer tooltipTitle, then title, id and
-  "Unnamed application", and retain app descriptions as literal text.
-- With `panel.studyLayout: false`, Controls opens **Quick settings** with
-  **Bluetooth** and **Tailscale** split tiles first,
-  then **Do not disturb** and **Keep awake**. Connectivity uses proportional
-  artwork and 20px icon slots with 40px details targets. Mode tiles use one
-  icon/label line, adding a status line only for Unknown. Mode presses show the
-  latest intent while busy; another press inverts that shown value, not stale
-  readback. Unknown alone refuses mode presses. Your changes blend and failures
-  blend back; external observations jump. The header and bar share selectable
-  font-independent 和 outlines; the DND corner dot stays confirmed, not optimistic.
-  Errors appear below only when needed, naming the failed mode request.
-   Keep awake shows requested intent while its logind idle-lock acquisition is
-   confirmed separately; acquisition failures show an error without rollback.
-   It inhibits idle actions that honor logind idle locks, not manual suspend. The mode popups
-   are retired. Controls' mode descriptions and tooltips read:
-   - Keep awake: "Pauses automatic lock and sleep for apps that honor idle inhibitors. Manual sleep still works."
-   - Do not disturb: "Hides notifications except notify-send's, and mutes notification sounds."
-   A stopped hypridle shows "hypridle is stopped; lock and sleep won't run" under
-   the grid, prefixed with Keep awake, independently of its intent. A failed PipeWire DND metadata
-   write while DND reads On shows "Notification sounds not muted" there until a
-   successful DND write or an Off/Unknown reading clears it, prefixed with Do not
-   disturb, not a second one-shot action error. Both conditions remain visible
-   through the rollback layout's existing error labels. Controls supports
-  whole-button pointer, keyboard, and accessible activation.
-  Connectivity chevrons have independent hover/focus targets and remain enabled
-   while the main action is unavailable or pending. They open one adjacent child
-   card while Controls stays visible and stationary. Child Escape returns focus
-   to its chevron; root dismissal closes both. Parent clicks dismiss the child
-   and activate their target normally. Both native hosts keep fixed dimensions;
-   only the content frame and input mask grow. Placement flips sides to fit,
-   then clamps; tiny screens allow overlap instead of offscreen children.
-   Bluetooth main toggles one unambiguous, ready adapter. Tailscale main connects
-   or disconnects a confirmed, configured profile. Unavailable main buttons stay
-   disabled with an accessible reason; they never fall back to opening details.
-   Pending connectivity actions disable repeats and show a fixed-size progress mark; confirmed
-   selection stays authoritative. Errors appear below the tiles; routine connection
-     transitions stay on the tiles and in details. Tailscale health warnings appear
-    below the connection status in details, separately from action errors.
-   The default layout has no tiles or child card: Tailscale and Bluetooth open from
-  their own bar entries, and the 和 hint omits their summaries.
+- Controls' mode buttons show state through artwork, paint and accessible text.
+  A second press during a mode write inverts the latest shown intent. User
+  changes blend, DND failures blend back, and external observations jump. Keep
+  awake shows requested intent immediately; logind idle-lock acquisition is
+  confirmed separately and failure shows without rolling back intent. It only
+  inhibits actions that honor logind idle locks, so manual suspend still works.
+  A stopped hypridle and failed DND sound synchronization are reported below
+  the toggles with the affected mode's name.
 - Left-click a module to toggle its compact, anchored popover.
-- Only legacy Controls (`panel.studyLayout: false`) retains its application-icon
-  grid alongside the bar module until 0.6c. Modern Controls has no tray entry,
-  divider or grid, regardless of registered apps. The legacy grid hides when empty.
-  Seven columns fit the normal 328px content width,
-  with 40px-high targets, 20px icons and 8px gaps. First-seen order and distinct
-  registrations remain intact, including passive items and 1Password. Missing
-  images reserve their art box without substitute artwork;
-  accessible names fall back through title, tooltip title, ID, and a neutral name.
-  Icons have no hover tooltip. Left-click, Space, Enter, or accessible activation
-  activates the app, or opens its menu for menu-only items. Right-click, Menu, and
-  Shift+F10 open the app menu in an item-only dropdown inside the existing host.
-  Control Center stays visible; app menus neither replace it nor create a native
-   child. App menus have no header, including in this retained grid. Long menus
-   scroll. Escape closes the app menu first and returns focus to
-  its icon, preserving keyboard/pointer modality. Inventory changes, scrolling,
-  connectivity navigation and root dismissal close the menu and release its DBus
-   handles and input region immediately.
 
-The default-on Tray module leads the right group, before Launcher (when enabled)
-and 和, under either layout. It is present only while an app is registered;
-arrivals and departures leave every other module in place. Its accessible name
+The Tray module leads the right group and is present only while an app is
+registered. Arrivals and departures leave every other module in place. Its accessible name
 is "Tray", with "1 app" or "N apps" as its accessible-only hint. Click or
 right-click toggles its popover; hover never opens it, and an open popover adds
 no module paint. Pressing 和 switches to Controls with a new entrance. The last
@@ -925,7 +625,7 @@ module. Focus and the ring start on cell 1, with its tooltip quiet until focus
 moves. Another popover switches directly, replaying the entrance. No apps, a
 hidden bar, a missing host/module or a committed/busy capture refuses the open
 without closing Session or Capture. An admitted open closes those
-three surfaces first. Both bar layouts use the same route.
+surfaces first.
 
 The strip keeps one keyboard stop, Left moving away from the module, Up/Down by
 row, Home/End and no wrap. Inventory slots freeze while the pointer uses the grid
@@ -1036,17 +736,13 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
     purple or green circle in the screen's right padding when confirmed on; unknown
     states do not activate them. They cluster with the recording indicator.
 - The bar owns one shared `PanelPopover` surface. Clicking another module switches its
-  content and anchor directly; clicking the same module closes it. A shared
-   Hyprland focus grab admits bars, root, and connectivity child and dismisses the
-    group on outside clicks.
-    Root and child map without keyboard interactivity, then enable OnDemand after
-    the first submitted frame. This avoids Hyprland 0.56.2's unconditional pointer
-    focus on interactive layer mapping. Two synchronous focus-grab commits select
-    the requested popup alone, then restore the whole group and bars, preserving
-    keyboard focus while re-hit-testing the stationary pointer. Child Escape also
-    restores the parent's native keyboard focus. This depends on Quickshell 0.3.1's
-    synchronous grab commits and Hyprland's focus-grab behavior; historical offscreen
-    checks covered lifecycle, not compositor routing or protocol timing.
+  content and anchor directly; clicking the same module closes it. It maps
+  without keyboard interactivity and enables OnDemand after the first submitted
+  frame to avoid Hyprland's pointer focus on interactive layer mapping.
+  Keyboard openings initially grab the popover, then admit the bars while
+  preserving keyboard focus. Pointer motion hands focus back to the compositor;
+  [outside presses](#outside-presses-with-pointer-following-focus) close the
+  innermost menu or the popover itself.
 - Popups are 360px wide with 16px headings, 15px controls, and 13px secondary text.
   Menu content is 328px wide.
   Menus use related detailed, compact-status, and purpose-specific families from the
@@ -1073,7 +769,7 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
    keyboard copy. Their styled Copy/Select all context menu is an item inside the
    existing host, including its input mask, rather than a separate native window.
    Escape closes it first. Unrecognized battery details remain intact paragraphs. Audio
-   device selection and Applications start closed; Mixer is directly accessible.
+   device selection and Applications start closed.
   Menus reset focus to the root. Quiet hover/press brightens text; keyboard focus
   adds a faint fill, without persistent mouse-focus chrome. Application sliders retain their
   existing row heights and reserve a scrollbar gutter only for longer lists.
@@ -1113,11 +809,11 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
   only when it arrives before the native observation. A late mark moves nothing
   twice. This does not change the OSD's admission, timing or presentation.
 - **Applications** and **Dictation** use the shared disclosure form. Applications
-  reveals unboxed per-application streams; **Mixer** is in the header's
-  "More actions" menu and closes the popup before launch.
+  reveals unboxed per-application streams.
   Playback streams appear under volume, recording streams under microphone.
   Multiple streams remain independently controllable; long lists scroll.
   The section starts collapsed. Application-to-device routing remains deferred.
+  Device profiles, ports, and advanced routing are configured outside Harmony.
 - Slider style is controlled by the single `sliderStyle` property near the top
   of `AudioMenu.qml`: `"rounded"` is the default, sharing the switch's 18×14px light
   thumb and neutral colors on a 4px track. The independent continuous-control
@@ -1125,16 +821,15 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
   and 4px track; `"filled"` retains a 12px track without a separate thumb. All preserve the
   same hit area, keyboard controls, range, and audio behavior.
 - With PipeWire not ready or no device listed, the header says "Unavailable"
-  once; the field, volume and Applications hide, while Mixer stays and Dictation
-  follows its own controller. With devices listed but no usable default, the
+  once; the field, volume and Applications hide, while Dictation follows its own
+  controller. With devices listed but no usable default, the
   field stays, reading "None" for no default or "Unknown" for one not ready;
   the volume row hides without a repeated header status.
 - The mute button is named "Mute" and exposes its pressed state, not a second
   "Unmute" label or checked state. Its ink aligns with the content edge.
 - Device failures sit under the field, mute failures under the volume row,
-  stream failures under Applications' rows, and Mixer failures under the header
-  on the next opening. Each channel clears only on its own next request.
-  The bar's accessible description still reads the first device, mute or Mixer
+  and stream failures under Applications' rows. Each channel clears only on
+  its own next request. The bar's accessible description reads the first device or mute
   error. Device checkmarks follow the actual default, not a requested preference.
   A switch still unconfirmed after two seconds reports an error.
 
@@ -1157,21 +852,15 @@ Real stream names, capture cleanup, CPU cost and Bluetooth profile behavior
 remain owner checks. A profile switch would require a Bluetooth-source exclusion
 in a follow-up, not an unverified claim of compatibility.
 
-Mixer settings dispatch `wiremix` through `xdg-terminal-exec` directly. The
-microphone action requests its Recording view; output requests its default view.
-No focus/reuse helper or command alias is involved. Compositor admission does
-not establish that the terminal application has become ready.
-
 ## Live configuration
 
-Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony-panel/settings.json`
+Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.json`
 (normally `~/.config/harmony/settings.json`):
 
 ```json
 {
   "panel": {
     "edgeInset": 12,
-    "studyLayout": true,
     "launcherButton": false
   },
   "workspaces": {
@@ -1256,22 +945,20 @@ rolling back to a parser that predates it. Invalid values or other keys under
 Keep it off until owner verification V42 of interface binding, per-link DNS and
 the endpoint response. See [the probe contract](#captive-portal-probe).
 
-`interaction.focusFollowsPointer` accepts a boolean, default `false` (legacy
-focus grabs and outside-click dismissal). With `true`, real pointer movement
-transfers keyboard focus between panel controls without activating them. Keyboard
+Real pointer movement transfers keyboard focus between panel controls without
+activating them. Keyboard
 openings hold initial focus until pointer movement yields ownership to the
 compositor; leaving keeps the open UI visible. Actual outside presses dismiss
 through the shared compositor observer described below. Presses/drags and owned dropdowns
-suspend retargeting. The separate search-modal launcher is unchanged. This is
-opt-in pending owner verification of native handoff/reentry; historical offscreen
-fixtures did not prove compositor behavior. Remove the key before rolling back to an older
-settings parser.
+suspend retargeting. Existing `interaction.focusFollowsPointer` and
+`panel.studyLayout` boolean values are accepted and ignored; both keys can be
+removed from saved settings. Non-boolean values still reject the document.
 
 ### Outside presses with pointer-following focus
 
 Setup installs the self-contained `../integrations/hyprland/harmony.lua` as
 `~/.config/hypr/harmony.lua`.
-Hyprland's main Lua config must load it once, after ordinary bindings:
+Hyprland's main Lua config must load it once:
 
 ```lua
 require("harmony")
@@ -1296,29 +983,22 @@ rectangles and nested menu, not its native host's often full-screen bounds.
 Compositor acknowledgments fence openings and module switches; layout revisions
 reject presses for retired menus and windows. A press outside an owned menu
 closes that menu only, with its existing focus return. Bars retain their explicit
-same-button close/module-switch behavior. Ordinary panel popups cover history
+same-button close/module-switch behavior within their mapped bounds. The panel
+registers which layers suppress dismissal; Hyprland checks them at press time.
+Ordinary panel popups cover history
 without dismissing it, including while cross-process shell context is in flight.
 Unknown native identity keeps a surface open rather than guessing.
 
 Keyboard openings wait for the current observer acknowledgment before acquiring
 the initial native grab. A menu/layout revision releases that grab while its
-observer registration is unarmed, except while Session holds a grab for a
-keyboard confirmation or return to its action menu. Once armed, an outside bootstrap press dismisses,
-but can be dismissal-only like legacy behavior; no click is replayed. After pointer
+observer registration is unarmed, except for Session's keyboard confirmation
+and return to its action list. Once armed, an outside press during the
+initial grab can be dismissal-only; no click is replayed. After pointer
 handoff the observer does not grab or intercept input. Native delivery, focus
 reentry, screen transforms and stacking still require owner verification; historical
 offline fixtures checked classification and ordering, not physical click-through.
 
-`panel.studyLayout` is a live boolean, default `true`: the study's Controls and the
-seven-module bar ([desktop-study layout](#desktop-study-layout)). `false` brings
-back the legacy Controls and the five-module bar until a later commit retires the
-key. On each valid save that changes it, every screen dismisses its open popover,
-then swaps the Controls menu and the Tailscale and Bluetooth modules, and the
-shell logs one `harmony-panel: layout studyLayout=<value>` info line. A
-non-boolean value rejects the document (`$.panel.studyLayout: expected boolean`)
-and keeps the previous valid snapshot; before any valid document the study shows.
-
-`appearance.heavy` is a live boolean, default `false`, current trial `true`.
+`appearance.heavy` is a live boolean, default `false`.
 True selects Dela Gothic One and the approved solid-cutout native icon family
 across bar, headers, Controls and audio OSD. False restores Mochiy Pop One and
 the Custom artwork. Both wordmarks use full vector outlines, without runtime
@@ -1329,8 +1009,8 @@ uniformly fits either outline inside its existing 40×40px box (Dela is wider, s
 its header ink is shorter). Attribution and original OFL licenses live in
 `components/assets/symbols/`. Invalid values reject the document and retain the previous
 valid snapshot; omitting the field restores the lightweight family.
-Legacy `harmonySymbol` input remains accepted: `"dela"` maps to heavy true,
-`"mochiy"` to false, only when `heavy` is absent. Snapshots expose only `heavy`.
+If your settings still contain `appearance.harmonySymbol`, replace `"dela"` with
+`"heavy": true` or `"mochiy"` with `"heavy": false`. The old key is rejected.
 Heavy covers speaker/microphone, Ethernet/Wi-Fi, Bluetooth, Tailscale, battery
 and power profiles, DND, idle, unknown and audio-error artwork. Battery level
 remains continuous; charging/hold and connectivity follow existing observations.
@@ -1355,7 +1035,7 @@ Synthetic installed-component comparison (both bar and header, normal/inverse):
 settings file enables it. Edit only `appearance.roundedCorners` to switch between
 square containers and 8px outer surfaces with 4px tiles, filled commands, and
 selectors. Save to apply live, without restarting. This includes Session,
-popup frames, dropdowns, and Controls tiles (including the legacy tray grid). Compact detail commands use
+popup frames and dropdowns. Compact detail commands use
 14px pill corners when enabled. Rounded slider appearance retains 18×14px pill
 thumbs independently of container rounding; switches and other slider appearances
 keep their independent square geometry. OSD and launcher remain independent. Dimensions,
@@ -1468,7 +1148,7 @@ Ordinary commands are 40px minimum with 12px horizontal/6px vertical insets. Net
 24px between connection and task groups; switches retain 44px hit targets. Audio
 keeps the device selector and volume on one flat surface without a redundant
 subheading or card. Applications is a local quiet disclosure above unboxed stream
-controls; Mixer is quiet terminal navigation, accessible without opening Applications.
+controls.
 The existing device dropdown, observed selection,
 mute/volume requests, and stream-slider identity remain intact. Percentages use
 the system font. No actual audio operation is part of verification.
@@ -1485,41 +1165,12 @@ filled selector, showing the API value with no pending state or invented readbac
 Header-to-body spacing is the 16px group role. There is no Details disclosure.
 The historical preview used OpenGL RHI for the charging artwork's shader mask.
 
-Controls keeps the two-column mode layout, then Capture/Record, one divider and
-the entry row with the Session icon trailing. It has its own Tab stop after
-Record and announces a dialog. The entry closes Controls on that frame and
-opens its surface on Controls' screen. Session keeps
-its position. While the notification backend is ready, a quiet Notifications bell
-sits before Session, with its own Tab stop and "N missed" accessible description
-(including "0 missed" for an empty count). Its 5px attention dot and 0.6px halo
-reuse BarAttentionDot. The shared CustomIcon bell uses revisions.html's two 24-box
-paths with an absolute 1.5px stroke. Activation calls the same history-surface
-toggle as `notifications history`, closes Controls and opens the list on Controls'
-screen, preserving keyboard/pointer modality. IPC without a screen keeps its
-focused-screen fallback. Neither entry derives counts from transient cards.
-Tray inventory never changes its rest height or Tab path;
-the tray opens from its own bar module. Legacy connectivity details inherit the
-main segment's active/inactive fill and foreground, including pending/unavailable
-base styling, while pointer feedback and actions remain independent. Controls
-uses 8px corners and 4px tile corners; only legacy Controls has the 18px title
-and 40px 和 artwork.
-Its mode tiles stay live during pending writes, show On/Off through paint and
-accessible checked state, and add a text line only for Unknown. They keep only
-the latest queued intent. The current Controls layout puts icons before labels
-with a 12px gap in both mode tiles and Capture/Record. A second press can retarget
-an ongoing blend; background observation changes never animate as your press.
-
-Controls shows "Recording", not elapsed time, with Stop only while recording is
-confirmed active. Unknown recording state blocks Record with its reason in the
-accessible name and one "Recording status unknown" line; Capture remains available
-unless recording/capture work or a launch is already pending. Controls and the
-shell capture entry point share the same admission rules, including IPC/strip
-callers. Mode feedback spans the grid, prefixed by its mode name, with failures
-in error ink. Capture and Record use the strip's shared screenshot-corner and
-record-ring paths, with a fixed 1.5px stroke at their 16px command size.
-
-The removed Controls preview used OpenGL RHI for masked VPN artwork; its separate
-slider/switch comparison is historical evidence, not an available renderer.
+The Controls header places Notifications beside Session, both separate Tab stops.
+Either opens its surface on Controls' screen and preserves keyboard/pointer
+modality. The bell shows a 5px attention dot with a 0.6px halo when there are
+missed notifications; right-click or Menu toggles Do not disturb. The brightness
+readout reserves the width of `100%`. System stats are sampled while Controls
+is open, and details are active only while its disclosure is expanded.
 
 Bluetooth uses plain connected/saved device rows with compact Direct Connect/Disconnect
 and a floating row `⋮` for Trust/Remove trust and Forget device. Trust runs in
@@ -1531,7 +1182,7 @@ Regrouping after Connect/Disconnect guards the second pointer click for the
 platform double-click interval. Pair device is Quiet beside the Heading-style
 Devices label; Saved devices is one Heading-style disclosure. A current, empty
 adapter shows No paired devices, without a count or Saved section.
-Pair device opens a navigator sub-view with Back and Bluetooth settings, without
+Pair device opens a navigator sub-view with Back, without
 a power switch. Nearby devices heads one capped 352px region. Refresh reserves
 Searching… and refuses presses while discovery runs; leaving ends Harmony's
 search. Named rows sort case-insensitively before unnamed rows, with addresses
@@ -1539,23 +1190,15 @@ breaking ties. The list is one Tab stop; arrows move between rows without wrap,
 and Enter or Space runs its lone Pair command. Arrivals and reorders wait while
 the pointer is in the rows plus 16px or a prompt is open. A confirmed pair and
 connect returns to Devices; a partial success holds its row until Back.
-Bluetooth settings is quiet
-terminal navigation, superseding the right-aligned Pair/Advanced stack. Confirmed
-Off retains only header/power/settings; Unknown is distinct. On restores rows
+Confirmed Off retains only the header and power control; Unknown is distinct. On restores rows
 without scanning. The header and connected readings use the controller while
 current, then the independent Bluetooth observer. Controller rows never remain
 visible after that source is lost. A starting controller shows a "?" switch and
 keeps Pair device navigation available when the observer has a current adapter.
 An absent daemon reads Not running; a current empty adapter inventory says
 No Bluetooth adapter once, with no switch. Software and hardware blocks show
-Blocked with an unavailable Off switch and their distinct recovery command or
-line. Native controls disabled by configuration keep observer readings and
-Open Bluetooth settings, without an unavailable explanation.
-Labels have no trailing ellipses. Pair device opens discovery
-with local pairing prompts; Bluetooth settings stays visible and hands off to the
-existing external controls after ownership cleanup.
-Settings launch failures appear under the header on the next opening, chosen
-from CommandRunner's typed start/exit failure and cleared by the next attempt.
+Blocked with an unavailable Off switch. Labels have no trailing ellipses. Pair
+device opens discovery with local pairing prompts.
 Tailscale uses the shared header with status/dot and the client switch on the ink
 edge. Account is a filled selector in the main body; Exit node is a labelled
 filled field beside its routing toggle. Connection details holds individually
@@ -1632,18 +1275,18 @@ adding another observer. See
 `~/Developer/memory/decisions/20260930-harmony-native-power-profiles.md`. Follow the
 [feedback and fallback policy](STYLE.md#feedback-and-fallbacks) across all surfaces.
 
-Network uses `network_monitor.py` with standalone iwd and kernel interface/route
-data, not NetworkManager. `harmony-menu network` sends one `network toggle` request:
+Quickshell's Networking module supplies Wi-Fi state from NetworkManager.
+`network_monitor.py` separately reads kernel interfaces, addresses and routes.
+`harmony-menu network` sends one `network toggle` request:
 
 ```sh
 quickshell ipc --path ~/.local/share/harmony/panel.qml call -- network toggle
 ```
 
 The keyboard route opens the overview on the focused screen, falling back to the
-first, with focus and its ring on the first safe target: Choose network, the Wi-Fi
-switch when off, or More actions when no overview command is available. Without a
-Wi-Fi controller it still opens, focused on Open Network settings. Opening the
-overview never scans. A second call closes Network on any screen before checking
+first, and focuses an available control. If Wi-Fi controls are unavailable it
+still opens with the current observations and an unavailable status. Opening with
+Wi-Fi ready starts discovery. A second call closes Network on any screen before checking
 opening guards. Opening refuses with the bar hidden, no host or Network control,
 or Capture busy or committed to its handoff. Admission closes Session and Capture
 before opening the shared popover. Another popover switches in place on
@@ -1651,17 +1294,17 @@ that screen or closes on the previous screen. The wrapper accepts no argument,
 has a two-second deadline and one-second kill grace, exits 0 only for `true`, and
 exits 2 otherwise without retry, Walker or cold start. No binding is installed.
 
-The monitor subscribes to changes and samples counters every
-10 seconds. It does not scan, connect, or activate iwd. Physical default routes
+The monitor subscribes to kernel changes and samples counters every
+10 seconds. Physical default routes
 are ranked by metric within each address family. The header prefers IPv4, then
 IPv6, breaking equal-cost ties by interface name;
 tunnels, bridges, and veth interfaces are excluded. “Connected” means local link
 connectivity, not verified Internet access. The Network overview puts Wi-Fi first,
 then a divider and read-only physical links, so docking moves no Wi-Fi control.
 Heading-style labels introduce one Wi-Fi adapter's selectable regular-weight
-SSID with a compact Direct Disconnect, IPv4, signal, frequency, and separate
-Tx/Rx link rates. These are link rates, not throughput. Unknown values remain
-unknown; No IPv4 does not
+SSID with a compact Direct Disconnect, IPv4 and signal. Quickshell's Networking
+API does not report frequency or separate Tx/Rx link rates, so those values
+remain Unknown. No IPv4 does not
 mean offline. Primary marks the physical
 default route, with Primary IPv4/IPv6 when families diverge. Header artwork follows
 the link monitor's primary interface, with no connection count. A current monitor
@@ -1680,7 +1323,7 @@ The optional `PortalProbe.qml` backend is root-owned beside NetworkState and
 published as `services.portalProbe`. It exposes `state` (`off`, `idle`, `probing`,
 `online`, `portal`, `unknown`), `networkInterface` and an `association` counter.
 The Network overview shows "Sign-in required" in its Wi-Fi heading and a Quiet
-"Open sign-in page" command after Choose network. A current Tailscale exit node
+"Open sign-in page" command. A current Tailscale exit node
 replaces the command with "Turn off Tailscale's exit node to sign in." Opening
 the popup calls `opened()`. The shared `openSignIn()` handoff opens only the
 probe's fixed URL, closes the popup when the launch starts, and otherwise keeps
@@ -1757,26 +1400,16 @@ process and fake modules. It does not establish live endpoint or routing behavio
 
 ### Native wireless controls
 
-Network remains its own bar entry. Bluetooth opens in the existing Controls child.
-Each backend has one root-owned `WirelessController.qml` and persistent
-`wireless_control.py` process. Network uses service-free `NetworkMenu.qml`,
-`NetworkActions.qml`, `NetworkConnection.qml`,
-`NetworkPower.qml` and `NetworkAction.qml`;
-Bluetooth retains `WirelessControls.qml` and `WirelessEntry.qml`; these no longer
-provide a test-only Wi-Fi mode. Historical interaction fixtures exercised `NetworkMenu.qml`.
-The installed Python/Gio bindings are used, without NetworkManager or a new
-dependency. Set `HARMONY_NATIVE_WIRELESS_CONTROLS=0` before launching to keep
-monitor readings with Open Network settings and no Wi-Fi controls or failure line,
-and restore the previous Bluetooth power helper. Disabled native
-controllers do not launch processes.
-The shared controller's `unavailable` flag becomes true when a helper exits
+Network and Bluetooth each have a bar entry. `NetworkManagerController.qml`
+owns Wi-Fi control and observations through Quickshell's Networking module;
+Bluetooth uses `WirelessController.qml` and a resident `wireless_control.py`
+process for BlueZ. The Bluetooth controller's `unavailable` flag becomes true when a helper exits
 without a ready reading in that start, holds across the unchanged five-second
 retries, and clears only on a ready reading. An exit after a ready reading is
 Unknown instead; the first failed restart then becomes unavailable. Bluetooth shows
-observer readings, Bluetooth controls unavailable and Open Bluetooth settings
-steadily across retries; its switch and controller-only controls hide.
-Network keeps the monitor's SSID and details with Wi-Fi controls unavailable
-and Open Network settings. The controller's diagnostic text is not popup copy.
+observer readings and an unavailable status steadily across retries; its switch
+and controller-only controls hide. Network keeps current wired readings when
+Wi-Fi controls are unavailable. The controller's diagnostic text is not popup copy.
 
 Bluetooth offers adapter power, saved-device connect/disconnect, **Pair device**
 discovery, pairing, Trust/Remove trust, and confirmed Forget actions. PIN entry,
@@ -1789,9 +1422,8 @@ this bus connection's reference, ends after 45 seconds while idle, and is releas
 before pairing or when its popup closes. Other clients' discovery is not stopped.
 Connected and saved devices use plain rows with attached status, compact Direct
 Connect/Disconnect, and `⋮` for secondary actions. Unpaired discovery entries retain
-inline Pair. **Pair device** attaches to the devices heading. **Bluetooth settings**
-is shared quiet terminal navigation, stays accessible, and releases owned work
-before opening the existing Bluetooth launcher.
+inline Pair. **Pair device** attaches to the devices heading. Harmony does not
+accept pairing initiated by another device.
 
 Connected device batteries use BatteryIcon in a 19.5 by 13.5 box on the Quiet
 Connected line, with neutral case and fill and no charging badges or level hues.
@@ -1799,61 +1431,49 @@ The percentage is accessible description text only; no battery source leaves
 Connected without a glyph. Observer-only reading rows use the same form, while
 the bar's Bluetooth hint retains its percentage text.
 
-Network opens connection details and targeted Wi-Fi power at group scope.
-**Choose network**, a local Quiet command with a 32px minimum target,
-replaces the overview with a focused picker and starts discovery. **Back** cancels
-owned work, clears secrets, and restores the overview; **Refresh** rescans only
-in the picker. **Network settings** is a handoff in the header's More actions menu,
-available in either view, including offline. It opens Impala for saved and hidden
-networks and lifts a software block first; it does not offer Enterprise enrollment.
-Start/exit failures appear under the header in error ink on the next opening,
-and clear on the runner's next attempt.
+Network opens connection details, NetworkManager's global Wi-Fi power at group
+scope, and an inline **Other networks** list. **Refresh** requests discovery again.
+Closing cancels owned work and clears secrets. Hidden networks and new enterprise
+profiles must be configured outside Harmony.
 There are no adapter selectors, tabs, diagnostic disclosures, or Saved/Manual subpages;
 Ethernet remains read-only. Wi-Fi power shows your latest intent immediately,
 with one replay after the write in flight settles; dependent details still
 follow confirmed power. Turning on/off appears on the press; Joining comes from
-Station state. Disconnect and Choose network are Blocked during requested power
-Off. A soft block offers Unblock in Network settings; a hard block names the
-hardware switch or key. Unknown power refuses presses without hiding current
-monitor details. When both sources are current, the controller's SSID wins a
-disagreement, with Details unknown instead of mismatched metrics. Confirmed Off
-has no body; no adapter says No Wi-Fi adapter once.
+NetworkManager. Disconnect and network selection are blocked during requested power
+Off. A hardware block names the switch or key. When the kernel and NetworkManager
+disagree, the controller's SSID wins and details that need both sources stay
+Unknown. Confirmed Off has no body.
 Disconnect reserves its widest pending label and keeps an empty lane beside the
 SSID while joining or the controller is not current. Its verb appears after the
 pending delay. Confirmation removes the SSID and details, guards the second
-pointer click, restores focus from Disconnect to Choose network and announces
+pointer click, restores focus to an available control and announces
 the result. Failures stay below the SSID in error ink without moving the pill.
-Power still queues behind Disconnect; Choose network remains navigation.
+Power still queues behind Disconnect.
 Known in-range networks connect from the same list as new networks. Password
 controls stay under their initiating entry, bound by request/lease/target identity.
-**Network settings** releases owned work and clears secrets before the existing Impala
-handoff. Impala handles saved profiles out of range, manual/hidden enrollment, and
-other advanced Wi-Fi management. A Harmony settings tool is deferred; backend
-enrollment/forget safeguards remain intact. Hardware behavior remains user-run
-verification. Scope decision:
+Hardware behavior remains user-run verification. Scope decision:
 `~/Developer/memory/decisions/20261003-use-details-first-network-overview-and-explicit-picker.md`
-supersedes the earlier compact-summary composition while retaining the Impala handoff.
+supersedes the earlier compact-summary composition.
 
-Network's picker uses the navigator header, with Back leading and the same
-Network settings menu trailing. Nearby networks and Quiet Refresh stay above
-one 352px scroll region, with edge fades and the shared scroll indicator. Its
+The Other networks heading and Quiet Refresh sit above a 352px scroll region
+with edge fades and the shared scroll indicator. Its
 option rows have one-line names, full-name tooltips, an inset keyboard ring,
 a Quiet signal ripple and a reserved 32px lane for saved rows' menus. The ripple
 keeps 0.75px outlines at its 0.943 scale; the glyph's default stroke is unchanged.
-The overview uses 32px Quiet navigation and a compact Direct Disconnect,
+The current connection uses a compact Direct Disconnect,
 with system-font text including addresses.
 `cornerScale` supplies 8px outer/4px inner corners; 0 restores square corners.
 Switch hit targets and credential fields remain 44px. The reviewed role defaults
 are shared through `components/PanelStyle.js`. Bluetooth retains its own composition.
 
-Opening the overview and telemetry updates never scan. Entering the picker starts
-one scan, deferred until its controller is ready and the write slot is free;
-leaving drops that deferred scan. Refresh reserves Scanning and refuses presses
+Opening Network enables the adapter's scanner once the controller is ready and
+the write slot is free. Telemetry updates don't request scans. Closing drops a
+deferred request or stops the scanner if Harmony started it.
+Refresh reserves Scanning and refuses presses
 while scanning, with the shared pending delay for your scan and immediate text
 for a service-started scan. A scan failure uses the list heading's error slot.
-Back releases its owned
-join wait; an already-dispatched iwd scan can still finish. Selecting during a
-scan dispatches a connection at once. A newer choice supersedes the old join
+Closing releases its owned join wait. Selecting during a scan dispatches a connection
+at once. A newer choice supersedes the old join
 without blocking peer options. Rows use network paths as identity; becoming
 saved changes an attribute, not the delegate or its focus. A requested row holds
 its place and latest reading while it carries a request, prompt or outcome line.
@@ -1861,7 +1481,7 @@ Rows sort current, saved, joinable, then needs setup; within each bucket they so
 by signal band, name and path. Bands retain a five-point downward hysteresis.
 The current row reads the monitor's signal. WEP and unknown security types are
 omitted; unsaved Enterprise rows stay focusable and inert, naming their need for
-an iwd profile. Names that elide alike gain security and, where needed, signal-band
+a NetworkManager profile. Names that elide alike gain security and, where needed, signal-band
 qualifiers. Arrivals, departures and reorders freeze over the rows plus 16px,
 or while a prompt, row menu or confirmation is open. Focus follows the path.
 Confirmed joins return to the overview with Back's travel and focus on Choose
@@ -1876,7 +1496,8 @@ pending delay, and blocks rows, Refresh and row-menu items. Success leaves the
 row in its unsaved form; failure takes its status line in error ink. Both return
 focus to the row without leaving the picker. Native Forget consequences remain
 owner verification V38.7, including provisioned Enterprise profile deletion.
-WPA-Personal passwords appear only when iwd requests them. Credential drafts
+Unsaved WPA-Personal networks prompt before dispatch; a saved profile can also
+prompt if NetworkManager reports missing secrets. Credential drafts
 survive same-prompt inventory refreshes and stay read-only through a submitted
 join. Failure keeps and selects the draft. Join starts a new connect; only that
 retry's matching passphrase request receives the kept field contents, through
@@ -1905,8 +1526,8 @@ existing configuration; new Enterprise enrollment and additional Enterprise
 credential prompts remain external. Wi-Fi initially targets the first inventory
 entry, preserving that identity through telemetry refresh/reorder while present.
 Removal cancels connect/prompt ownership and clears secrets, then falls
-back to the first remaining adapter without scanning. Power, details, and picker
-share this one target. Multi-adapter selection and a global radio UI are deferred.
+back to the first remaining adapter without scanning. Details and the picker use
+this target; the Wi-Fi power switch applies to all adapters.
 
 Popover scrolling shares `components/TouchpadScrollController.qml` with the
 launcher: the same pixel scaling and release momentum, without doubling platform
@@ -1921,51 +1542,32 @@ use `ListView.Contain`, without an inset.
 Tailscale's account and exit-node lists keep their 180px cap without a peek until
 C4.3b moves them to `PopupSelector`.
 
-Writes serialize per backend and selection follows readback. The worker reads
+Writes serialize per backend and selection follows readback. The Bluetooth worker reads
 and publishes while a long operation awaits its reply, publishes after each
 readback refresh, and emits a one-second heartbeat while a write is active.
-Wi-Fi scans use a separate asynchronous read, without owning the write slot;
-their running state comes from the station reading, not the method reply.
-Successful scan completion has a separate lease/request/adapter tuple in the
-snapshot, published after the method outcome and a fresh powered, non-scanning
-inventory read. This also completes scans whose true phase polling misses.
-Dispatch acknowledgement alone never establishes an empty result; scan failure
-stays in the heading without claiming that no networks were found.
-Both wireless inventory and the monitor's station record carry the station's
-`state` and its `network` path while connecting, connected or roaming. Connecting
-does not claim a connected link or expose its SSID as confirmed telemetry.
-Every Wi-Fi interface also carries `blocked: "soft" | "hard" | null`, read
-from the wlan rfkill records matching its sysfs phy. A hard block takes precedence
-over a soft block. An unreadable tree yields null and one sanitized diagnostic
-per failure period. The monitor never writes rfkill; only the explicit Network
-settings handoff can lift a software block.
-Failed reads disable
-writes requiring fresh state. Any retained backend snapshot is not permission to
-display stale Network SSID or metrics; affected presentation shows Unknown.
-An action failure or cancellation does not itself clear readiness. A background
-read failure or retirement of the reading connection does; successful reads
-restore readiness independently of action outcomes.
-Each reply carries an allowlisted error code alongside the legacy failure text.
-Wi-Fi and Bluetooth have separate daemon-code allowlists; local deadlines,
-unconfirmed readback, agent loss, vanished targets and service restarts have
-distinct codes. Wi-Fi's `passphraseSent` reports only a delivered response in
-the current attempt. Cancellation reports `Cancelled` without a failure sentence.
-Diagnostics contain codes, never daemon error payloads or request arguments.
-D-Bus calls use unique daemon
+Wi-Fi scanning does not hold the write slot. An observed, enabled scanner
+acknowledges the request and stays active for the picker lease. Quickshell does
+not report completion of individual scans. Scanner failures appear beside Refresh.
+Kernel carrier alone
+does not establish a Wi-Fi association. The controller requires a managed Wi-Fi
+device and checks current device and network identity before acting. Wi-Fi
+addressing and routes come from the kernel; association and signal come from
+NetworkManager. Failed reads suppress affected state rather than showing stale
+SSID or metrics.
+
+Bluetooth replies carry an allowlisted error code; diagnostics never include
+daemon error payloads or request arguments. BlueZ D-Bus calls use unique daemon
 owners, prohibit autoactivation, and have two-second deadlines (15 seconds for
 scan/disconnect, 90 seconds for connect/pair), followed by bounded readback.
-The QML watchdog bounds a stalled controller. Radio blocks are not silently lifted.
-**Network settings** and **Bluetooth settings** retain the existing
-`launch-wifi`/`launch-bluetooth` fallbacks, which do unblock their radios and open
-Impala/bluetui only when the user explicitly selects external controls.
+The QML watchdog bounds a stalled controller.
 
-Agents exist only for an explicit connection/pairing operation. Bluetooth never
+The BlueZ agent exists only for explicit pairing. Bluetooth never
 requests default-agent ownership. Every registration gets a fresh object path;
 requests require the current daemon's unique bus owner and root UID, an active
-dispatched operation, and its exact device/network. Responses require matching
+dispatched operation, and its exact device. Responses require matching
 operation, prompt and popup-lease IDs. Switching screens or closing the owning
-popup rejects outstanding credentials. Password fields use password echo;
-Wi-Fi and Bluetooth PIN fields keep the submitted draft read-only through their
+popup rejects outstanding credentials. Bluetooth PIN fields keep the submitted
+draft read-only through their
 request. An authentication failure selects a PIN; only an explicit Pair retry
 may answer the matching new PIN request with that draft. Bluetooth passkeys clear
 and leave on commit. PIN and passkey fields stay masked; agent-provided codes
@@ -1976,23 +1578,19 @@ changes. Input travels only over private stdin and D-Bus,
 not argv, files, environment, clipboard or logs. Display PINs/passkeys are prompt
 data, not log data.
 
-Cancellation never uses global `CancelPairing` or iwd's station-wide `Disconnect`.
+Bluetooth cancellation never uses global `CancelPairing`.
 Bluetooth exports its agent, registers it and sends Pair on a fresh per-pairing
 bus connection. Cancellation closes only that connection, including after a PIN
 response; the reading connection stays open and readiness is unchanged. The next
 pairing gets a new connection, and callbacks must arrive on that connection as
-well as from the pinned daemon owner. Wi-Fi rejects outstanding credential requests and
-stops waiting: an already-dispatched connection or shared scan may still finish.
-Its resulting state remains observable.
-When a Wi-Fi join is waiting, a newer connect from the same lease rejects its
-prompt and supersedes its wait without disconnecting the station. The old
-request reports `Superseded` with no sentence, and the newer write starts after
-the old wait's cleanup. Other requests and other leases cannot preempt it.
-Leaving the picker cancels the wait; power Off then uses the ordinary write slot.
-Network does not invent a per-interface
-disconnect command; Wi-Fi power remains explicit. Ambiguous agent registration is cleaned up before another operation;
-unconfirmed unregister closes the pairing connection for Bluetooth and retires
-the controller connection for Wi-Fi, rather than leaving a stale agent.
+well as from the pinned daemon owner. Ambiguous agent registration is cleaned up
+before another operation by closing the pairing connection.
+
+Closing the Wi-Fi picker clears the credential prompt and stops waiting for a
+join; an already-dispatched connection can still complete and be observed.
+A newer choice from the same lease supersedes the previous wait without sending
+a disconnect. Wi-Fi passphrases go directly from the matched prompt to
+Quickshell's Networking API.
 
 Check cross-panel header ink, title gaps and equal frame insets during user-run
 presentation review.
@@ -2049,7 +1647,7 @@ the expanded parent. Disabling animations or closing the menu settles disclosure
 Wi-Fi discovery keeps supported network choices available during a scan. A
 choice dispatches at once, and a second choice supersedes a waiting join.
 Closing, Back, cancellation and source or lease loss clear its owned context.
-Refresh reads Scanning from the station and has no scan-cancellation command.
+Refresh reads Scanning from the adapter and has no scan-cancellation command.
 
 Keep awake holds one logind `idle` inhibitor in `block` mode through a root-owned
 `idle_inhibit.py` process. It requires no window and is independent of bar
@@ -2096,9 +1694,8 @@ to one compositor session. Actual idle suppression, including with the bar
 hidden, still needs a user-run idle interval. External `idle-toggle` still stops
 or starts hypridle; it does not control this lock.
 
-DND belongs to the native notification owner: the primary shell, or the separate
-notification service when opted in. Other panel instances do not create a second
-DND writer. Python 3 and PyGObject/Gio support the bounded PipeWire metadata
+DND belongs to the standalone notification service. Python 3 and PyGObject/Gio
+support the bounded PipeWire metadata
 helper. Explicit changes synchronize `0 dnd-mode`; WirePlumber's existing
 `dnd-mode.lua` mutes new Notification, Alert and Event streams. Metadata failures
 remain visible without hiding confirmed DND state. The shell does not select or
@@ -2106,30 +1703,20 @@ fall back to Mako as a notification backend.
 
 ### Independent notification service
 
-With `notification-service` present under
-`$XDG_CONFIG_HOME/harmony-panel` (default `~/.config`), the primary shell observes
-the separate `harmony-notifications` Quickshell configuration. That service owns
+The primary shell observes the separate `harmony-notifications` Quickshell
+configuration. That service owns
 reception, notification windows, history, DND and all notification IPC handlers.
 The panel button requests history directly and observes scalar count/status
 signals; no notification population or action authority crosses processes.
-`harmony-menu` uses the corresponding HOME marker to target the service directly.
+`harmony-menu` always sends notification and DND requests to the service.
 
 Service history lives only in memory. Shell restarts leave the service's windows,
-timers and live actions intact; service restarts/logout lose history. The service
-never instantiates or imports the recovery journal. The regular OSD remains in
+timers and live actions intact; service restarts/logout lose history. The regular OSD remains in
 the existing shell process. Shell popup/capture context is leased independently
 of notification state, and capture waits for suppression acknowledgment.
 
-See [the service guide](../harmony-notifications/README.md) for IPC, staged units,
-owner-run cutover, rollback and native focus/capture checks. The new marker is
-opt-in; without it, the existing in-process backend below is unchanged.
-
-### Legacy in-process native notifications backend
-
-Native notifications are the default, with no native/Mako configuration switch.
-Without the separate-service marker, the primary shell loads
-`NotificationState.qml` and owns the cards and list. Comparison panels never
-claim notification ownership or create a DND writer.
+See [the service guide](../harmony-notifications/README.md) for activation, IPC
+and native focus/capture checks.
 
 The server advertises body markup, actions, images and the three extra hints,
 but not persistence, hyperlinks, body images, action icons or inline replies.
@@ -2139,9 +1726,7 @@ Transient entries are listed while live, removed when they end, and never count
 as missed. Resident entries stay live after invoking an action. Coalescing and
 tag replacement retain one slot; an individual sender closing never orphans
 another coalesced live object. Read-only snapshots have no action authority,
-are capped at 50 and survive QML reloads. Non-transient presentation also survives
-panel process restarts through the session journal described below, without
-native action authority. Notification contents are not logged.
+are capped at 50 and survive QML reloads. Notification contents are not logged.
 
 Known-ID replacements use notification property signals and individual action
 `textChanged` signals. Captions update in 0.3.2. Accepted native limit (owner,
@@ -2165,8 +1750,8 @@ Typed IPC targets `notifications` and `dnd` acknowledge admitted actions and
 defer mutation to the next event-loop turn. `ready` confirms this process owns
 the private/session-bus notification name, not merely that the name has an owner.
 `history` toggles the summoned list on the focused screen; no invisible list
-opens. Opening history dismisses active popups, including restored and recovered
-ones, without clearing their non-transient history snapshots. Notifications
+opens. Opening history dismisses active popups, including restored ones, without
+clearing their non-transient history snapshots. Notifications
 arriving while history is open are also dismissed into history, so closing the
 list never replays them. Transient notifications retain their no-history policy.
 The selected screen's registry supplies drawn identities; the other
@@ -2175,22 +1760,15 @@ screen hosts never control the backend clock or list state. `notifications dismi
 exercised notification IPC without the live session. Those fixtures were removed
 with the suite; do not send real notifications as automated verification.
 
-Phase 0 menu wrappers are available as `harmony-menu notifications
+Menu wrappers are available as `harmony-menu notifications
 dismiss|dismiss-all|invoke|restore|history` and `harmony-menu dnd toggle`.
-They validate exactly two arguments before sourcing menu extensions. The first
+They validate exactly two arguments. The first
 argument is case-insensitive; verbs are lowercase. The wrapper always uses native
-IPC, targeting `~/.local/share/harmony/notifications.qml` when the HOME
-`notification-service` marker exists, otherwise `panel.qml`. It maps
+IPC, targeting `~/.local/share/harmony/notifications.qml`. It maps
 `dismiss-all` to `dismissAll`. Only exit 0 with reply `true` succeeds;
 other replies, failures and timeouts report exit 2 without retry, mako fallback
 or panel cold start. Calls use a 2s foreground timeout with a 1s kill deadline.
 The wrappers do not cold-start an owner, rewire bindings or write sound metadata.
-`dnd-toggle` and `toggle-notification-silencing` forward to `harmony-menu dnd toggle`.
-The old notification and DND keybindings are removed, without replacements.
-Theme changes skip Mako's reload while the notification-service marker exists;
-the unused Waybar `mako-indicator` helper is retired.
-Historical `test_notification_menu.py` exercised the actual wrapper only with a temporary
-HOME, private config/runtime directories and fake command boundaries.
 
 `NotificationSurface.qml` declares an Overlay host for each primary-panel screen,
 with namespace `harmony-notifications`, Ignore exclusion, no exclusive-zone
@@ -2287,16 +1865,6 @@ Wheel handlers and the resting input region stay stationary while the card
 slides. A 200ms inactivity fallback releases a gesture if its end packet is lost;
 stale velocity does not turn that fallback into a fling. History preserves its
 vertical clip and fades but gives cards a rightward runway to the screen edge.
-
-Non-transient notification presentation survives a panel process restart in the
-same login through `${XDG_RUNTIME_DIR}/harmony/notifications.json`. Recovered
-popups are read-only, with fresh negative keys, no retained D-Bus actions, and
-remaining timed budgets (checkpoints can retain about one extra second after a
-crash). Sticky popups remain pending; history retains at most 50 entries. The
-cache is atomic and bounded to 4,096 records and at most 4 MiB; capacity/write
-failures log without notification contents and preserve the last good checkpoint.
-Corrupt/newer journals are preserved rather than overwritten. Logout clears the
-runtime cache; this is not a cross-login notification archive.
 
 `NotificationListSurface.qml` owns a second per-screen Overlay host. IPC uses
 the focused screen (first-screen fallback); `notificationList.open(screen,
@@ -2422,11 +1990,8 @@ card hooks default to the existing live-card behavior. The removed runner enable
 local source reads only for that fixture and TrayItemIcon; this is historical
 verification detail, not an available check.
 
-Bluetooth's bar status still observes Quickshell's native BlueZ state. The main
-Controls tile targets only the sole ready adapter, through the shared native
-wireless controller when enabled. Blocked, missing, transitioning, or multiple
-adapters leave the main tile unavailable; details remain accessible. The external
-fallback retains `bluetooth_power.py` and its bounded request/readback path.
+Bluetooth's bar status observes Quickshell's native BlueZ state. The Bluetooth
+popup uses the resident BlueZ controller for writes.
 
 Tailscale uses one root-owned serialized `vpn_monitor.py` controller (the filename
 is retained for compatibility). It polls `status --json`, `get --json`, and
@@ -2560,18 +2125,17 @@ User-run acceptance checks (some change device state or interrupt audio):
 8. Check Escape, outside clicks, and clicking the same panel icon again.
 9. Select a device from the expanded list; verify the actual default and checkmark
    change. The preference is a PipeWire hint, so policy can reject it.
-10. Use Mixer and inspect terminal logs for failures.
-11. Check comparison geometry: the panel stays on Top and Hyprland controls
+10. Check comparison geometry: the panel stays on Top and Hyprland controls
     fullscreen visibility, at y=36 with height 38, while only
     Waybar's 36px row remains reserved on every monitor.
-12. Compare battery and network details with existing tools; switch among all
+11. Compare battery and network details with existing tools; switch among all
     four popovers and verify their anchors, Escape, and outside-click dismissal.
-13. Verify cold load and reload retain Custom icons; middle-click does not switch them.
-14. When convenient, test Wi-Fi controls, power-profile selection, and battery
+12. Verify cold load and reload retain Custom icons; middle-click does not switch them.
+13. When convenient, test Wi-Fi controls, power-profile selection, and battery
      notifications explicitly. These actions can change device state.
-15. Open audio Applications with an application playing or recording. Verify its slider
+14. Open audio Applications with an application playing or recording. Verify its slider
     remains interactive through live volume feedback and its row disappears when
-    the stream ends. Open Mixer from the same section.
+    the stream ends.
 
 PipeWire state is subscribed through trackers for default devices and application
 streams, not polled. Stream delegates retain their controls through volume feedback.

@@ -53,11 +53,10 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 | Launcher | compositor fade (179ms in, 139ms out) over still, opaque content; card height on `m.disclosure` while open; keyboard selection instant, pointer selection on `m.hover`; 84px wheel glide | M4, M8, M10, M3, M12 |
 | Regular OSD | compositor fade; level, waves and text jump; 1200ms hold restarted per event; reversible mute morph on `m.morph` from the form last shown; a static namespace for the opt-out | M2, M4, M6, M8, M13, O6, O7, M14 |
 | Voxtype theme | the layer fade; strip-to-pill change on `m.shift` either way; a dot loop with a static form; 250ms stale clear | M4, M8, M11, O6, O7 |
-| Bar | right group 和 · Tailscale · Bluetooth · Network · Microphone · Volume · Battery, the corner cluster at the edge, the clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; hints as accessible text only; never moves for feedback | M2, M9, O5, rule 7 |
+| Bar | right group Tray · Tailscale · Launcher · Tunnels · Bluetooth · Network · Microphone · Volume · Battery · 和 (where present); clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; hints as accessible text only; never moves for feedback | M2, M9, O5, rule 7 |
 
-The bar's order is the study layout's, selected by `panel.studyLayout` (default
-true); `false` restores the legacy Controls and the five-module bar as a
-rollback until 0.6c retires the key. The owner-approved bar additions are the
+The bar and Controls have one layout. Bluetooth and Tailscale open from their
+own bar modules. The owner-approved bar additions are the
 unseen dot on 和 (`native`), the launcher module, off by default
 (`native`), the tray module at the right group's leading end and its
 attention dot (`native`), the urgent workspace's accessible
@@ -112,8 +111,8 @@ on the bar's glyphs are `native`.
 - *Owner:* PopupHeader's navigator variant owns the slot, the pair's order and
   the derived title-text edge. The caller owns the subject and whether it shows
   Back or previous and next.
-- *Example:* Calendar's [‹][›] October 2026 with nothing trailing; Network's
-  [Back] Choose network … [⋮]; Bluetooth's [Back] Pair device … [⋮].
+- *Example:* Calendar's [‹][›] October 2026 with nothing trailing; Bluetooth's
+  [Back] Pair device.
 - *Counterexample:* tray submenus expand beneath their parent row; they have no
   header or separate Back row.
 
@@ -157,8 +156,8 @@ on the bar's glyphs are `native`.
     action.
 - *Owner:* the surface owns placement. ⋮, the footer, the disclosure and a
   handoff entry own only their form.
-- *Example:* Audio keeps the device and volume Direct, Applications as a
-  disclosure and Mixer in ⋮; the notification list's Clear all sits at rest in
+- *Example:* Audio keeps the device and volume Direct, and Applications as a
+  disclosure; the notification list's Clear all sits at rest in
   its footer.
 - *Counterexample:* Calendar's "Open Google Calendar" is a handoff to the
   domain's general tool, yet it stays visible, because editing events is the
@@ -288,8 +287,8 @@ on the bar's glyphs are `native`.
     commands of which you run one: Session, Capture), a confirmed success closes
     it, as the launcher does. Failure or ambiguity keeps it open with the draft
     intact.
-  - When a sub-view's whole purpose is one decision (Choose network, Pair
-    device), its confirmed success returns to the view that opened it with
+  - When a sub-view's whole purpose is one decision (Pair device), its
+    confirmed success returns to the view that opened it with
     Back's travel (M5), focus on the command that opened it with the same
     modality, and the result shown there and announced ("Connected to <name>").
     Failure, ambiguity or a partial success keeps the sub-view open, with a kept
@@ -304,8 +303,8 @@ on the bar's glyphs are `native`.
     class (O9), never by reopening the surface.
 - *Owner:* the surface or sub-view owns closing and returning; its controller
   says whether the request confirmed, failed or partly succeeded.
-- *Example:* a confirmed Wi-Fi join returns the picker to the overview with focus
-  on Choose network.
+- *Example:* a confirmed Bluetooth pair and connect returns to Devices, with
+  focus back on Pair device for keyboard navigation.
 - *Counterexample:* surfaces with ongoing controls (Audio, Bluetooth) stay open
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
@@ -321,14 +320,9 @@ on the bar's glyphs are `native`.
     press and on the next open; for a tray cell, its tooltip's failure line.
   - A failure that arrives after the popup has closed is reported where the
     handoff's runner reports it, never by reopening the popup.
-  - When the host closes the popup on the press, before the launch can report
-    (Network settings and Bluetooth settings through CommandRunner, the Mixer
-    through AudioDeviceState's launcher), the next opening shows the failure as
-    one error-ink line under the header from its first frame, cleared on the
-    next attempt, with the bar's mark where the module has one.
 - *Owner:* the host closes; the command reports started or failed; the caller
   owns the words.
-- *Example:* Audio's Mixer, Controls' bell and Session, the tray
+- *Example:* Controls' bell and Session, the tray
   popover's activation, and Calendar's Open Google Calendar and Open Online
   Accounts.
 - *Counterexample:* Go to today navigates inside the surface, and Bluetooth's
@@ -638,7 +632,7 @@ invent guarantees the API does not give.
   maps it to the form; the caller owns the words.
 - *Example:* with the Bluetooth helper failing at every start, Bluetooth shows
   Quickshell's connected devices as readings, then "Bluetooth controls
-  unavailable", then Quiet "Open Bluetooth settings", unchanged across retries.
+  unavailable", unchanged across retries.
 - *Counterexample:* Calendar's reader feeds no controls: its restarting helper
   is Unknown, and it becomes "Events unavailable" only after three consecutive
   starts with no reply. Dictation's worker follows an optional group's presence
@@ -671,8 +665,7 @@ invent guarantees the API does not give.
   it, a pointer to where (Needs action). It is the one dimmed value.
 - *Owner:* the control component owns the form; the caller owns the condition
   and the pointer.
-- *Example:* Wi-Fi's switch under a soft rfkill block, with "Wi-Fi · Blocked"
-  and Quiet "Unblock in Network settings"; Tailscale's client switch while
+- *Example:* Wi-Fi's switch under a radio block; Tailscale's client switch while
   Signed out or Not running.
 - *Counterexample:* a switch whose controller is restarting shows "?" and
   refuses presses, because its value is not known.
@@ -725,8 +718,8 @@ invent guarantees the API does not give.
   complete is omitted.
 - *Owner:* the row owns the form; the caller owns the line and whether the
   handoff can complete it.
-- *Example:* an unsaved eduroam reads "Enterprise · Needs an iwd profile" and
-  is inert, because Impala as launched refuses Enterprise setup.
+- *Example:* an unsaved eduroam reads "Enterprise · Needs a NetworkManager
+  profile" and is inert until the profile is provisioned outside Harmony.
 - *Counterexample:* a saved 802.1X network joins in place.
 
 **Failed, one channel per subject** `native`
@@ -738,8 +731,8 @@ invent guarantees the API does not give.
   and clears only on its own subject's outcomes.
 - *Owner:* the controller's snapshot owns one failure field per subject; the
   caller maps each to its line.
-- *Example:* Audio's device, mute, stream and Mixer failures each take a line
-  beside their subject, where native puts them in one end slot.
+- *Example:* Audio's device, mute and stream failures each take a line beside
+  their subject.
 - *Counterexample:* Session's five commands share one failure line under the
   list, because one request runs at a time and they are peers of one subject.
 
@@ -815,8 +808,7 @@ invent guarantees the API does not give.
 - *Owner:* the list owns reflow, the freeze and the holds; the surface owns the
   double-click guard; the controller says whether a request is live.
 - *Example:* a nearby phone drops out of a rescan while its prompt is open, and
-  its row, prompt and draft stay; a double-click on Choose network enters the
-  picker, and the second click on the row now under the pointer does nothing.
+  its row, prompt and draft stay.
 - *Counterexample:* validation under a field pushes content down, because focus
   and the next action are there. › keeps its place, so a double-click on it
   moves two months, as two presses on one control do.
@@ -838,8 +830,8 @@ invent guarantees the API does not give.
 - *Rule:* explain only consequences the control does not make obvious, only
   when the system guarantees them, and only at decision time or while degraded.
   Write fragments, never restating the control beside it. Labels are short and
-  literal, without trailing ellipses (Pair device, Choose network, Network
-  settings, Bluetooth settings, Custom), and a handoff's label names its
+  literal, without trailing ellipses (Pair device, Choose network, Custom),
+  and a handoff's label names its
   destination. Navigation, disclosure, selection and mutation are different
   roles even when they share a button primitive.
 - *Owner:* the caller owns the copy; the controller supplies the outcome codes
@@ -1434,10 +1426,11 @@ but does not restore it between the animation and removal.
 
 - *Rule:* events and processes are passive: an empty input region, no keyboard
   focus, no grab, Ignore exclusion, never revealing or restacking the bar. A
-  decision takes OnDemand focus after its first mapped frame and dismisses on an
-  outside press (a native grab in legacy mode, non-consuming compositor observation
-  with pointer-following focus), with an input region covering its painted
-  parts and the gaps between them. News takes pointer input on its drawn cards
+   decision takes OnDemand focus after its first mapped frame, with an input
+   region covering its painted parts and the gaps between them. Keyboard openings
+   take an initial native grab once the compositor press observer is armed.
+   Pointer movement hands focus back to the compositor; outside presses dismiss
+   through the observer without consuming clicks after handoff. News takes pointer input on its drawn cards
   only, never keyboard focus or a grab, and every action it offers is a Harmony
   IPC call. A member never changes class while mapped.
 - *Owner:* the component owns the mask, focus mode and grab per class; the
@@ -1695,8 +1688,7 @@ engine can generate that contract without a second parser or daemon. See
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `native` |
 
 Priority, hover, press and the error ink are provisional until the palette
-pass. Settings keys the rules name: `panel.studyLayout` (`native`, retired by
-`0.6c`), `panel.launcherButton` (`native`), `appearance.trayGlyph`,
+pass. Settings keys the rules name: `panel.launcherButton` (`native`), `appearance.trayGlyph`,
 `"layers"` or `"circle"` (`native`), `appearance.trayBacking`, `"tile"`
 or `"well"`, default `"tile"` (`native`),
 `appearance.popup.attention.color`
@@ -1906,7 +1898,7 @@ Each example is the decided composition, tagged with how much of it is native.
 
 **Audio** `native`. Keep the accepted composition: a flat
 information and control body with no redundant subheading or inner card.
-Header "Volume" with ⋮ holding "Mixer", a handoff that closes the popup. The
+Header "Volume". The
 output selector is a filled field labelled "Output device", a request bound to
 readback that shows the waiting mark in its caret slot, with its failure
 directly under it. Then, a group below, [mute | track | value]: the track takes
@@ -1914,7 +1906,7 @@ a neutral fill to the level, mute uses the native no-confirmation case and is na
 a pressed state, the value column has a fixed width, and the mute ink sits on
 the content edge. Applications is a compact disclosure above unboxed streams in
 the named layout. Each subject's failure sits beside it. With PipeWire not
-ready the header says "Unavailable" and only ⋮ Mixer stays; with devices listed
+ready the header says "Unavailable"; with devices listed
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
@@ -1922,8 +1914,8 @@ and no usable default, the field stays and says "None".
 its input variant: "Microphone", "Input device" over its field, and the volume
 row a group below. A thin neutral live input
 level sits 2 below the thumb and is 2 tall, inside the row, so nothing moves;
-Harmony's own capture stream is filtered out of Applications. ⋮ Mixer opens
-wiremix on its Recording view. Dictation is the popup's last group, a quiet noun
+Harmony's own capture stream is filtered out of Applications. Dictation is the
+popup's last group, a quiet noun
 disclosure whose presence is decided at opening; its body holds recognition
 [Model, Language] and input and output [Input, Output], and one group line
 after it holds at most a settings failure, a wait, or "Dictation unavailable.".
@@ -1932,7 +1924,7 @@ with "Restarting dictation…". Voxtype stays a standalone package: the group
 talks to it only through dictation_worker.py and the voxtype CLI.
 
 **Bluetooth** `native`. Header "Bluetooth", then
-[power switch][⋮], with no status phrase at rest; the switch is optimistic, and
+[power switch], with no status phrase at rest; the switch is optimistic, and
 the header carries a phrase only while your power request is in flight.
 "Devices · 1 connected" in the Heading style with Quiet "Pair device" at its
 trailing end. Connected rows show the name over "Connected · " and BatteryIcon
@@ -1942,11 +1934,11 @@ leaves with its gap when either empties. The row ⋮ holds Trust and Forget, and
 Forget confirms inline under its row. Failures take the row's own line in the
 error ink, on one line. Long names cut off with a tooltip. A device BlueZ blocks
 stays, inert, with "Blocked · Unblock with bluetoothctl". Confirmed Off keeps
-only the header, the switch and ⋮; On restores the inventory without scanning.
-It opens from its own bar module, and Bluetooth settings is a handoff.
+only the header and switch; On restores the inventory without scanning.
+It opens from its own bar module.
 
 **Bluetooth's Pair device** `native`. A sub-view, [Back] Pair
-device … [⋮], entered with depth travel. "Nearby devices" heads the list with
+device, entered with depth travel. "Nearby devices" heads the list with
 Refresh, which reads "Searching…" and refuses presses while BlueZ discovers;
 leaving the view ends Harmony's search, and a search otherwise ends by itself.
 Rows are the action variant's lone lane, [Pair] alone, with the device type
@@ -1979,22 +1971,17 @@ and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `native`. Headerless.
-Two mode tiles, Do not disturb and Keep awake, each a single icon/label row
-with a 12px gap and a 44px minimum target. On/Off uses state paint and accessible
-checked state, not a repeated text line; Unknown alone adds a status line.
-The tiles are optimistic, each its own Tab stop;
-Keep awake shows your requested value; logind lock acquisition is confirmed
-separately, and failure is reported without rolling intent back. Failures and
-degraded conditions take one full-width line under the grid, prefixed with the
-mode's name ("Do not disturb: notification sounds not muted"). Then a group
-below, Capture | Record as equal Direct commands with the Capture strip's
-glyphs before their labels, also with a 12px gap; while recording, "Recording" with Stop in the same slot. A divider, then
-the entry row: [bell][Session] at the
-trailing end, Session's ink on the content edge; under mako the bell is omitted.
-Each entry closes Controls and opens its surface. No tray entry, divider or
-grid. Do not disturb's and Keep awake's popups are retired; their tiles' copy
-describes what mako and hypridle actually do.
+**Controls** `native`. The header shows machine identity and the trailing
+Notifications and Session icons. Either icon closes Controls and opens its
+surface; right-clicking the bell toggles Do not disturb. Below the header,
+Keep awake, Do not disturb and Dark style use circular buttons with their own
+Tab stops. On/Off uses state paint and accessible checked state. Keep awake
+shows your requested value; logind lock acquisition is confirmed separately
+and failure is reported without rolling back intent. Degraded conditions
+appear below the toggles, prefixed with the mode's name. Display brightness
+uses a slider and a reserved percentage readout when available. The divider
+separates the footer, with available weather and a disclosure for System
+readings. Tray, Bluetooth and Tailscale open from the bar.
 
 **The tray** `native`.
 A default-on bar module at the right group's leading end, present only while an
@@ -2047,24 +2034,23 @@ moves nothing above it. Ethernet is read-only: one group per connected wired
 link, with IPv4 and Link speed. The current network's row is [SSID] …
 [Disconnect], Bluetooth's connected-row form, with selectable details below
 (IPv4, Signal, Frequency, Tx and Rx rates) and no Interface row or repeated
-Connected line. Choose network opens the picker; opening the overview never
-scans, and only the first Wi-Fi adapter is used. Every fact reads Unknown only
-while its own source is not current. Network settings is ⋮'s handoff; its
-failure shows on the next opening. The opt-in portal probe adds
+Connected line. Opening Network shows nearby networks and scans when Wi-Fi is
+ready. Only the first Wi-Fi adapter is used. Every fact reads Unknown only
+while its own source is not current. The opt-in portal probe adds
 "Wi-Fi · Sign-in required" with "Open sign-in page", and posts one notification
 per association (`native`).
 The keyboard twin is `native`: `network toggle` and `harmony-menu network`,
 opening the overview with the ring on its first safe target, even without a Wi-Fi
 controller.
 
-**Network's picker** `native`. A sub-view, [Back] Choose network …
-[⋮], scanning on entry, with Refresh on the list heading above one capped scroll
+**Other networks** `native`. An inline list, scanning on open, with Refresh on
+the list heading above one capped scroll
 region. Rows are the option variant: name over one line, the signal ripple, and
 ⋮ on saved rows holding Forget network, confirmed inline. Pressing a row joins at
 once; a newer choice goes first; the chosen row's line reads "Joining…" while the
 current row keeps "Connected". The passphrase prompt sits in the row and keeps
-its draft through the join. A confirmed join returns to the overview with focus
-on Choose network. Arrivals and re-sorts freeze while the pointer is in the
+its draft through the join. A confirmed join updates the current connection in
+place. Arrivals and re-sorts freeze while the pointer is in the
 list.
 
 **Capture** `partial: C5.1b`. A decision-class member in stage slot 1:
@@ -2075,22 +2061,19 @@ fragment only while true, and an options row ([Desktop audio][switch]
 filled attention-red disc with "Stop recording", never the default target. A
 helper failure reopens the strip with its mode and one fragment.
 
-**Notifications** `native`. Harmony's native notification server is the default,
-not a native/Mako configuration option. The `notification-service` marker moves
-the whole system into a separate Quickshell process. Cards are news members in the news corner: no app name,
+**Notifications** `native`. Harmony's standalone notification service owns
+notification state and surfaces. Cards are news members in the news corner: no app name,
 timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not
 disturb keeps the owner's semantics: only `notify-send` cards show, everything
 else is held, listed and counted missed. The notification list is a summoned
 surface opened by the bell or `notifications history`; the unseen dot on 和 and
 the bell clears on its first mapped frame.
 
-Phase 0 adds `harmony-menu notifications dismiss|dismiss-all|invoke|restore|history`
-and `harmony-menu dnd toggle`, using native IPC directly to the owner selected by
-the HOME `notification-service` marker. Failure never retries, falls back to Mako
-or starts the panel. The process cutover remains owner-run; these wrappers alone
-do not change notification ownership.
+`harmony-menu notifications dismiss|dismiss-all|invoke|restore|history`
+and `harmony-menu dnd toggle` call the standalone service. Failure never
+retries, falls back to another owner, or starts the panel.
 
-The flagged backend tracks native objects, coalesces repeat entries, keeps
+The service tracks native objects, coalesces repeat entries, keeps
 read-only snapshots across QML reloads, and restarts holds on observable
 replacements. Accepted native limit (owner, October 16): an identical known-ID
 replacement with no property changes keeps its deadline. Action-caption-only
@@ -2131,21 +2114,16 @@ Each stays out until its trigger reopens it.
   the repository's baseline commit, 1a11190.
 - **Visible bar hints:** a bar tooltip surface was declined (a protected bar
   change and a new native surface). Reopened by an owner decision.
-- **Hidden and manual Wi-Fi enrollment:** the unused helpers in NetworkActions.qml
-  and the backend's `connect-hidden` contract stay, and hidden networks stay in
-  Impala. Reopened if Impala as launched can no longer join a hidden network, or
-  the owner asks for hidden enrollment in the popup.
-- **Setting up unsaved Enterprise networks:** they stay listed and inert.
-  Reopened by a setup path that works without root, or a decision (with an ADR)
-  to hand off to a root Impala.
+- **Hidden and manual Wi-Fi enrollment:** not yet available in Harmony.
+- **Setting up unsaved Enterprise networks:** they stay listed and inert until
+  a NetworkManager profile is provisioned.
 - **Calendar's Join while the Google sign-in is broken:** Join waits for the
   Google sign-in repair and a read-only check of which property carries the
   link. Reopened when both are done.
 - **A pointer entry for dictation:** the keys are the way in, and push-to-talk
   cannot be held from a popup. Reopened by an owner decision, with an ADR
   superseding the dictation worker ADR's "no duplicate popover status".
-- **Pairing started from the other device:** Bluetooth settings covers it.
-  Reopened by a decision to answer unsolicited agent requests.
+- **Pairing started from the other device:** not yet available in Harmony.
 - **A multi-adapter Bluetooth view:** native's adapter list stays. Reopened by a
   second adapter.
 - **Bluetooth power from Controls:** no code is kept once 0.6c deletes the old
@@ -2209,14 +2187,13 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 | 37, 56 | A captive portal probe | opt-in, after every association |
 | 38 | Test-only Wi-Fi code | deleted |
 | 39 | Network's rule text | signed |
-| 40 | One Controls | `panel.studyLayout`, default true, until 0.6c retires it |
+| 40 | One Controls | The rollback layout and its runtime selector are retired |
 | 41 | PIN and passkey echo | masked |
 | 42 | Bluetooth's visible changes | adopted |
 | 43 | Trust on pair | no; Trust stays in the row ⋮ |
 | 44 | Device type on Pair device rows | shown, from a closed allowlist |
 | 45 | A live input level | yes |
 | 46 | Where Dictation sits | last, after Applications |
-| 47 | The microphone's Mixer | opens wiremix's Recording view |
 | 48 | A pointer way to start dictation | none |
 | 49 | The device field's label | labelled, with the volume row a group below |
 | 50 | Dictation writes in flight | the other fields are Blocked |

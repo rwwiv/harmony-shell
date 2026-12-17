@@ -28,7 +28,7 @@ Scope {
         if (toggleMute && queue.filter(action => action.toggleMute).length >= 32)
             return "busy";
         const previous = controller.pending;
-        const ticket = controller.audio(direction, delta, monitor, true);
+        const ticket = controller.audio(direction, delta, monitor);
         if (!ticket)
             return "rejected";
         ownedTicket = ticket;

@@ -8,7 +8,6 @@ Scope {
     id: root
     property bool active: true
     property string servicePath: Quickshell.shellPath("notifications.qml")
-    readonly property bool remote: true
     property bool ready: false
     property int unseen: 0
     property bool historyShown: false

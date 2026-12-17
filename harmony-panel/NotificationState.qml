@@ -11,10 +11,7 @@ Scope {
     id: root
     required property var dndState
     required property var memory
-    // Keep reload memory and native objects, but never recover across processes.
-    property bool sessionOnly: false
     property bool retainActions: false
-    readonly property var journal: journalLoader.item
     property bool ready: false
     property var entries: []
     readonly property var electronApps: electronRegistry.apps
@@ -36,8 +33,6 @@ Scope {
     property bool memoryRestored: false
     property var reloadLive: ({})
     property bool shuttingDown: false
-    property bool journalReady: false
-    property double checkpointClock: 0
     // Paint consumers capture the exit cause before the live entry disappears.
     signal entryEnded(var key, bool expired)
     onListOpenChanged: if (listOpen)
@@ -55,22 +50,8 @@ Scope {
         if (memoryRestored)
             return;
         memoryRestored = true;
-        // Upgrading an already-running pre-journal shell also has valid reload
-        // memory, but cannot have populated the new initialized marker yet.
-        const existingReloadMemory = memory.snapshotsJson !== "[]" || memory.liveJson !== "{}";
-        if (memory.initialized || existingReloadMemory) {
-            entries = JSON.parse(memory.snapshotsJson);
-            reloadLive = JSON.parse(memory.liveJson);
-            if (!sessionOnly && journal)
-                journal.writable = memory.journalWritable;
-            memory.initialized = true;
-        } else {
-            if (!sessionOnly && journal) {
-                entries = journal.read();
-                memory.journalWritable = journal.writable;
-            }
-            memory.initialized = true;
-        }
+        entries = JSON.parse(memory.snapshotsJson);
+        reloadLive = JSON.parse(memory.liveJson);
         for (const entry of entries) {
             entry.clock = holdClock.elapsedMs();
             entry.counting = false;
@@ -98,13 +79,13 @@ Scope {
                     }))
         };
     }
-    function publish(checkpoint = true) {
+    function publish() {
         if (shuttingDown)
             return;
         let history = 0;
         const evicted = [];
         entries = entries.filter(entry => {
-            if ((entry.members.length && !entry.popupHidden) || entry.recoveryPending || history++ < 50)
+            if ((entry.members.length && !entry.popupHidden) || history++ < 50)
                 return true;
             evicted.push(entry);
             return false;
@@ -113,7 +94,7 @@ Scope {
             for (const member of entry.members.slice())
                 // Admission may still be registering this native ID.
                 Qt.callLater(() => { if (member && member.tracked) member.expire(); });
-        // Persistent data contains no service objects or stale action authority.
+        // Reload memory contains no service objects or stale action authority.
         memory.snapshotsJson = JSON.stringify(entries.filter(entry => !entry.members.length));
         const live = {};
         for (const entry of entries.filter(value => value.members.length)) {
@@ -129,10 +110,6 @@ Scope {
                 };
         }
         memory.liveJson = JSON.stringify(live);
-        if (checkpoint && journalReady && !sessionOnly && journal) {
-            journal.save(entries);
-            checkpointClock = holdClock.elapsedMs();
-        }
     }
     function refreshTraits(entry) {
         entry.transient = entry.members.every(member => member.transient);
@@ -218,7 +195,7 @@ Scope {
     }
     function closed(notification, reason) {
         // Child service objects emit closed while the old engine is torn down.
-        // Those are not user dismissals and must not replace the last checkpoint.
+        // Those are not user dismissals and must not overwrite reload memory.
         if (shuttingDown)
             return;
         const entry = entries.find(candidate => candidate.members.includes(notification));
@@ -260,7 +237,7 @@ Scope {
         restoreMemory();
         const now = holdClock.elapsedMs();
         for (const entry of entries.slice()) {
-            if (entry.popupHidden || (!entry.members.length && !entry.recoveryPending))
+            if (entry.popupHidden || !entry.members.length)
                 continue;
             const elapsed = Math.max(0, now - entry.clock);
             entry.clock = now;
@@ -281,12 +258,7 @@ Scope {
                 else if (entry.counting)
                     entry.paused = true;
                 if (counting && entry.remaining === 0) {
-                    if (entry.recoveryPending) {
-                        entryEnded(entry.key, true);
-                        entry.recoveryPending = false;
-                        publish();
-                    }
-                    if (retainActions && !entry.transient && entry.members.length)
+                    if (retainActions && !entry.transient)
                         hidePopup(entry, true);
                     else
                         for (const member of entry.members.slice())
@@ -303,10 +275,10 @@ Scope {
             }
         }
         restoredClock = now;
-        publish(now - checkpointClock >= 1000);
+        publish();
     }
     function drawnLive() {
-        return entries.filter(entry => !entry.popupHidden && (entry.members.length || entry.recoveryPending) && drawnIds.includes(entry.key));
+        return entries.filter(entry => !entry.popupHidden && entry.members.length && drawnIds.includes(entry.key));
     }
     function hidePopup(entry, expired = false) {
         if (entry.popupHidden)
@@ -334,7 +306,7 @@ Scope {
         for (const entry of entries.slice()) {
             if (retainActions && entry.members.length && !entry.transient)
                 hidePopup(entry);
-            else if (entry.members.length || entry.recoveryPending)
+            else if (entry.members.length)
                 dismissEntry(entry);
         }
         publish();
@@ -344,14 +316,7 @@ Scope {
             return false;
         entry.removeOnClose = fromList || retainActions;
         if (!entry.members.length) {
-            if (entry.recoveryPending) {
-                entryEnded(entry.key, false);
-                entry.recoveryPending = false;
-            } else {
-                fromList = true;
-            }
-            if (fromList)
-                entries = entries.filter(candidate => candidate !== entry);
+            entries = entries.filter(candidate => candidate !== entry);
             publish();
         } else {
             for (const member of entry.members.slice())
@@ -388,7 +353,7 @@ Scope {
             publish();
             return true;
         }
-        const entry = entries.find(candidate => !candidate.members.length && !candidate.recoveryPending);
+        const entry = entries.find(candidate => !candidate.members.length);
         if (!entry)
             return false;
         restored = entry;
@@ -406,18 +371,12 @@ Scope {
     ElapsedTimer {
         id: holdClock
     }
-    Loader {
-        id: journalLoader
-        active: !root.sessionOnly
-        sourceComponent: NotificationJournal {}
-    }
     Component.onCompleted: {
         // PersistentProperties restores after component construction, before
         // native lastGeneration notifications and this deferred initialization.
         Qt.callLater(() => {
             if (!shuttingDown) {
                 restoreMemory();
-                journalReady = !sessionOnly && journal !== null;
                 publish();
             }
         });

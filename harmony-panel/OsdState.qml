@@ -37,7 +37,7 @@ Item {
 
     function cancelAudio(ticket) {
         if (pending && pending.serial === ticket) {
-            if (!pending.externalWrite || pending.writeCompleted)
+            if (pending.writeCompleted)
                 clearTarget(pending);
             pending = null;
             deadline.stop();
@@ -104,7 +104,7 @@ Item {
         }, screen);
     }
 
-    function audio(direction, delta, monitor, externalWrite) {
+    function audio(direction, delta, monitor) {
         if (!["input", "output"].includes(direction) || !Number.isInteger(delta) || Math.abs(delta) > 100)
             return false;
 
@@ -118,13 +118,7 @@ Item {
         const target = direction === "input" ? inputTarget : outputTarget;
         const base = target && target.service === service && target.node === service.node ? target.expected : service.volume;
         const expected = delta === 0 ? service.volume : Math.max(0, Math.min(1, base + delta / 100));
-        // wpctl reports channel zero, whereas Quickshell exposes the average.
-        // Compare against the setter's proportional channel-zero target, not the
-        // average (which can never match an intentionally unbalanced device).
-        const channels = service.node.audio ? service.node.audio.volumes : [];
-        const first = channels.length ? channels[0] : service.volume;
-        const expectedReadback = !externalWrite && service.volume > 0 ? first * expected / service.volume : expected;
-        if (!Number.isFinite(expectedReadback))
+        if (!Number.isFinite(expected))
             return false;
         sequence++;
         const ticket = sequence;
@@ -135,9 +129,8 @@ Item {
             "screen": screen,
             "kind": direction,
             "expected": expected,
-            "expectedReadback": expectedReadback,
+            "expectedReadback": expected,
             "readOnly": delta === 0,
-            "externalWrite": !!externalWrite,
             "writeCompleted": false,
             "lastObserved": -1,
             "attempts": 0,
@@ -153,18 +146,8 @@ Item {
             outputTarget = pending;
             outputLease.restart();
         }
-        // The resident owns bounded writes. Its final read starts the
-        // confirmation budget, including read-only tickets queued behind writes.
-        // Native compatibility actions have no resident queue to await.
-        if (externalWrite)
-            deadline.stop();
-        else
-            deadline.restart();
-        if (delta !== 0 && !externalWrite)
-            service.setVolume(expected);
-
-        // A synchronous device disappearance after the setter must not turn a
-        // dispatched mutation into a rejection that a client might replay.
+        // The resident's final read starts the confirmation budget.
+        deadline.stop();
         checkAudio();
         return ticket;
     }
@@ -182,12 +165,11 @@ Item {
         }
     }
 
-    // The resident never calls the native setter for an external write, so a
-    // change of the node's volume or mute is the server's own report. Show it as
-    // it arrives; confirm() still owns the final level and the ticket.
+    // Show the server's reported volume or mute while the write is pending.
+    // confirm() still owns the final level and the ticket.
     function observeAudio(direction) {
         const action = pending;
-        if (!action || !action.externalWrite || action.readOnly || action.kind !== direction)
+        if (!action || action.readOnly || action.kind !== direction)
             return;
 
         const service = direction === "input" ? audioInput : audioOutput;
@@ -209,12 +191,7 @@ Item {
             return "stale";
         if (!Number.isFinite(level) || level < 0 || level > 10)
             return "invalid";
-        if (action.externalWrite && !action.readOnly && !action.writeCompleted)
-            return "pending";
-        // A fresh external read after wpctl's write barrier is actual state,
-        // including hardware quantization. Native optimistic writes lack that
-        // barrier and still require a matching observation.
-        if (!action.externalWrite && !action.readOnly && Math.abs(level - action.expectedReadback) > 0.0051)
+        if (!action.readOnly && !action.writeCompleted)
             return "pending";
         clearTarget(action);
         pending = null;
@@ -232,7 +209,7 @@ Item {
     // latest target or changing its presentation generation.
     function observeReadback(action, level, muted) {
         const current = pending;
-        if (!current || !action.externalWrite || !action.writeCompleted || !action.feedback || current.feedback !== action.feedback || current.service !== action.service || current.node !== action.node || current.kind !== action.kind || !action.service.available || action.service.node !== action.node || !Number.isFinite(level) || level < 0 || level > 10)
+        if (!current || !action.writeCompleted || !action.feedback || current.feedback !== action.feedback || current.service !== action.service || current.node !== action.node || current.kind !== action.kind || !action.service.available || action.service.node !== action.node || !Number.isFinite(level) || level < 0 || level > 10)
             return false;
         return display({kind: current.kind, level: level, muted: muted, text: ""}, current.screen);
     }
@@ -240,7 +217,7 @@ Item {
     onScreensChanged: {
         if ((targetScreen && !screens.includes(targetScreen)) || (pending && !screens.includes(pending.screen))) {
             sequence++;
-            if (pending && (!pending.externalWrite || pending.writeCompleted))
+            if (pending?.writeCompleted)
                 clearTarget(pending);
             pending = null;
             deadline.stop();
@@ -297,7 +274,7 @@ Item {
         id: inputLease
         interval: 700
         onTriggered: {
-            if (!root.inputTarget || !root.inputTarget.externalWrite || root.inputTarget.writeCompleted)
+            if (root.inputTarget?.writeCompleted)
                 root.inputTarget = null;
         }
     }
@@ -306,7 +283,7 @@ Item {
         id: outputLease
         interval: 700
         onTriggered: {
-            if (!root.outputTarget || !root.outputTarget.externalWrite || root.outputTarget.writeCompleted)
+            if (root.outputTarget?.writeCompleted)
                 root.outputTarget = null;
         }
     }

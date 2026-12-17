@@ -46,8 +46,11 @@ silently unify the versions while packaging.
 Canonical integration sources are `integrations/hyprland/harmony.lua`,
 `integrations/voxtype/osd/harmony/`, and `systemd/`. Keep Harmony's Hyprland
 rules together in `harmony.lua`; the installer does not edit the main compositor
-configuration. Old `migration/` scripts describe the one-time layout migration,
-not upgrades. No installation starts/enables services, reloads Hyprland, installs
+configuration. The integration is additive: it may observe input but must not
+claim or replace user-facing shortcuts. Keep event publishing in Lua limited to
+transport and compositor facts; the resident panel owns supported actions,
+value validation, and behavior.
+No installation starts/enables services, reloads Hyprland, installs
 OS packages, or changes the user's Voxtype configuration automatically.
 
 The keybind reference reads described live bindings, never executes them, and

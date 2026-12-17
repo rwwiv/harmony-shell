@@ -13,7 +13,6 @@ Scope {
     property bool screenshotBusy: false
     required property var compositor
     property bool enabled: true
-    property bool focusFollowsPointer: false
     property bool shown: false
     property bool mappedFrameSubmitted: false
     property var targetScreen: null
@@ -31,7 +30,6 @@ Scope {
             return false;
         targetScreen = screen;
         coordinator.dismiss();
-        coordinator.notificationList?.close();
         sessionSurface.close();
         focusHandoff.beginOpening(true, host);
         view.reset();
@@ -137,7 +135,6 @@ Scope {
     }
     NativeFocusHandoff {
         id: focusHandoff
-        focusFollowsPointer: root.focusFollowsPointer
         targetWindow: host
         windows: [host]
         outsideRole: "decision"

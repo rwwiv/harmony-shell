@@ -5,8 +5,6 @@ import Quickshell.Io
 Scope {
     id: root
     property string helperPath: Quickshell.shellPath("wireless_control.py")
-    property string kind: "bluetooth"
-    property bool active: true
     property var snapshot: ({
             adapters: [],
             entries: []
@@ -25,7 +23,6 @@ Scope {
     property bool codeSent: false
     property int replyRequestId: 0
     property int promptWithdrawal: 0
-    property bool passphraseSent: false
     property string requestAction: ""
     property string requestOwner: ""
     property var prompt: null
@@ -71,7 +68,7 @@ Scope {
     function acquire() {
         if (lease)
             release(lease);
-        lease = kind + ":" + (++leaseId);
+        lease = "bluetooth:" + (++leaseId);
         return lease;
     }
     function release(owner) {
@@ -87,16 +84,15 @@ Scope {
             process.write(JSON.stringify(value) + "\n");
     }
     function request(action, target, value, owner) {
-        const supersedes = kind === "wifi" && action === "connect" && requestAction === "connect" && requestOwner === owner && owner === lease;
-        if (!ready || ((busy || pending) && !supersedes) || (owner !== lease && owner !== "tile"))
+        if (!ready || busy || pending || !owner || owner !== lease)
             return;
         requestAction = action;
         requestOwner = owner;
         const reading = action === "scan";
-        if (kind === "bluetooth" && reading) {
+        if (reading) {
             scanPending = true;
             scanRequestId = requestId + 1;
-        } else if (!reading) {
+        } else {
             scanPending = false;
             scanRequestId = -1;
         }
@@ -106,7 +102,6 @@ Scope {
         errorCode = "";
         phase = "";
         codeSent = false;
-        passphraseSent = false;
         send({
             action: action,
             target: target,
@@ -158,9 +153,9 @@ Scope {
     }
     Process {
         id: process
-        command: ["python3", "-B", root.helperPath, root.kind]
+        command: ["python3", "-B", root.helperPath, "bluetooth"]
         stdinEnabled: true
-        running: root.active
+        running: true
         onStarted: {
             root.failed = false;
             root.readyThisStart = false;
@@ -183,9 +178,8 @@ Scope {
                 deadline.stop();
                 healthDeadline.stop();
                 killDeadline.stop();
-                root.errorText = "Wireless controller unavailable; use external controls.";
-                if (root.active)
-                    retry.restart();
+                root.errorText = "Bluetooth controls unavailable.";
+                retry.restart();
             }
         }
         stdout: SplitParser {
@@ -210,7 +204,6 @@ Scope {
                     root.codeSent = value.codeSent === true;
                     root.replyRequestId = value.requestId;
                     root.promptWithdrawal = Number.isInteger(value.promptWithdrawal) ? value.promptWithdrawal : 0;
-                    root.passphraseSent = value.passphraseSent === true;
                     root.discovering = value.discovering === true;
                     if (value.requestId === root.scanRequestId)
                         root.scanPending = false;
@@ -242,7 +235,7 @@ Scope {
         stderr: SplitParser {
             // Never forward helper output: even an unexpected library diagnostic
             // must not cross the credential boundary into Quickshell logs.
-            onRead: line => console.warn("harmony-panel: wireless backend error", root.kind)
+            onRead: line => console.warn("harmony-panel: Bluetooth backend error")
         }
     }
     Timer {
@@ -266,9 +259,6 @@ Scope {
     Timer {
         id: retry
         interval: 5000
-        onTriggered: {
-            if (root.active)
-                process.running = true;
-        }
+        onTriggered: process.running = true
     }
 }

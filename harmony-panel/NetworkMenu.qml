@@ -18,8 +18,6 @@ Control {
             connections: [],
             primaryInterface: ""
         })
-    property string errorText: ""
-    property string failure: ""
     property var controller: null
     property var portalProbe: null
     property var vpnState: null
@@ -29,21 +27,19 @@ Control {
     signal closePopupRequested
     property Item popupHost: Overlay.overlay
     property int navigationFocusReason: Qt.OtherFocusReason
-    property bool advancedDispatched: false
     property string lastEntryKey: ""
     property Item credentialHost: null
     readonly property var password: credentials.field
     readonly property alias actions: networkActions
     readonly property alias wifiDetails: wifiDetails
-    readonly property PopupOverflow overflowMenu: header.loadedTrailing as PopupOverflow
     // Row menus (Forget network) must join the popup's input region to take clicks.
     property PopupOverflow openRowMenu: null
-    readonly property Item dropdownSurface: (overflowMenu ? overflowMenu.dropdownSurface : null) || (openRowMenu ? openRowMenu.dropdownSurface : null)
+    readonly property Item dropdownSurface: openRowMenu ? openRowMenu.dropdownSurface : null
     readonly property bool picking: networkActions.page === "nearby"
     readonly property var connections: networkState.connections || []
     readonly property bool observationsCurrent: networkState.available !== false
     readonly property bool wirelessCurrent: !!controller && controller.ready
-    readonly property bool controlsUnavailable: !!controller && controller.unavailable === true
+    readonly property bool controlsUnavailable: !controller || controller.unavailable === true
     readonly property bool noAdapter: wirelessCurrent && !networkActions.adapter
     readonly property bool powerBlocked: wirelessCurrent && !!networkActions.adapter && ["soft", "hard", "both"].includes(networkActions.adapter.blocked)
     readonly property bool confirmedOff: wirelessCurrent && !!networkActions.adapter && networkActions.adapter.powered === false
@@ -82,23 +78,21 @@ Control {
         if (stationJoining)
             return qsTr("Joining…");
         if (powerBlocked)
-            return qsTr("Blocked");
+            return networkActions.adapter.blocked === "soft" ? qsTr("Blocked by software") : qsTr("Blocked");
         if (wirelessCurrent && !noAdapter && !confirmedOff && !stationConnected)
             return qsTr("Disconnected");
         if (portalRequired)
             return qsTr("Sign-in required");
         if (wifiConnection)
             return badge(wifiConnection);
-        return !controller && observationsCurrent && !monitorWifi ? qsTr("Disconnected") : "";
+        return "";
     }
-    readonly property string overviewCommand: noAdapter || powerBlocked && networkActions.adapter.blocked !== "soft" ? "" : powerBlocked ? qsTr("Unblock in Network settings") : !controller || controlsUnavailable ? qsTr("Open Network settings") : ""
     readonly property string connectionKey: JSON.stringify(connections.filter(c => c.kind === "ethernet" || c.kind === "other").map(c => JSON.stringify([c.kind, c.interface])).sort())
     property var disconnectRequest: null
     property string disconnectError: ""
     property string disconnectErrorSsid: ""
     property string powerFailure: ""
     property bool powerAttemptValue: false
-    property bool powerRadioUnavailable: false
     property string announcement: ""
     readonly property bool portalStatusVisible: wifiPhase === qsTr("Sign-in required")
     onPortalStatusVisibleChanged: {
@@ -237,7 +231,6 @@ Control {
     property bool scanOnEntry: false
     property int scanRequestId: -1
     property bool ownScan: false
-    property bool sawScan: false
     property string scanFailure: ""
     property double lastChoiceAt: 0
     property int currentRow: 0
@@ -247,7 +240,6 @@ Control {
     readonly property string waitingName: forgetRequest ? forgetRequest.entry.name : networkActions.connectionContext && networkActions.connectionContext.entry ? networkActions.connectionContext.entry.name : disconnectRequest ? disconnectRequest.ssid : ""
     readonly property string waitingVerb: forgetPending ? qsTr("Forgetting") : disconnectPending ? qsTr("Disconnecting") : networkActions.operation === "power" ? qsTr("Changing Wi-Fi power") : qsTr("Joining")
     readonly property string waitingReason: qsTr("Waiting: %1 %2").arg(waitingVerb).arg(waitingName)
-    signal actionRequested
     signal viewChanged
     implicitWidth: Style.contentWidth
     implicitHeight: contentItem.implicitHeight
@@ -346,8 +338,8 @@ Control {
             const next = availableRows.find(row => row.identity === focused.identity) || availableRows[Math.min(focusedIndex, availableRows.length - 1)];
             if (next)
                 next.command.forceActiveFocus(navigationFocusReason);
-            else if (overflowMenu)
-                overflowMenu.forceActiveFocus(navigationFocusReason);
+            else
+                focusSafe();
         }
     }
     function nearbyRows() {
@@ -364,7 +356,7 @@ Control {
     function statusText(entry, width) {
         if (!entry)
             return "";
-        let line = currentEntry(entry) ? qsTr("Connected") : entry.saved ? qsTr("Saved") : entry.security === "open" ? qsTr("Open") : entry.security === "psk" ? qsTr("Password required") : qsTr("Enterprise · Needs an iwd profile");
+        let line = currentEntry(entry) ? qsTr("Connected") : entry.saved ? qsTr("Saved") : entry.security === "open" ? qsTr("Open") : entry.security === "psk" ? qsTr("Password required") : qsTr("Enterprise · Needs a NetworkManager profile");
         if (entry.security === "open" && (entry.saved || currentEntry(entry)))
             line += qsTr(" · Open");
         const peers = nearbyRows().filter(row => row.entry && row.identity !== entry.path && elidedName(entry.name, width) === elidedName(row.entry.name, width));
@@ -402,13 +394,19 @@ Control {
         }
     }
     function refreshNetworks() {
-        if (!networkActions.idle || !inventoryCurrent || networkActions.scanning)
+        if (!networkActions.idle || !inventoryCurrent || networkActions.scanning || ownScan)
             return;
         scanFailure = "";
-        ownScan = true;
-        sawScan = false;
-        networkActions.scan();
-        scanRequestId = controller.requestId;
+        scanRequestId = networkActions.scan();
+        ownScan = scanRequestId >= 0;
+        settleScan();
+    }
+    function settleScan() {
+        const reply = controller ? controller.scanReply : null;
+        if (!picking || !networkActions.ownsLease || !reply || reply.id !== scanRequestId || reply.owner !== networkActions.owner || reply.target !== networkActions.adapterPath)
+            return;
+        ownScan = false;
+        scanFailure = reply.error;
     }
     function settlePicker() {
         if (!picking || !controller || !networkActions.ownsLease)
@@ -432,13 +430,6 @@ Control {
             }
         }
         scanWhenReady();
-        const completed = controller.snapshot.scanCompleted;
-        if (ownScan && inventoryCurrent && !networkActions.scanning && completed && completed.lease === networkActions.owner && completed.requestId === scanRequestId && completed.target === networkActions.adapterPath)
-            ownScan = false;
-        if (!networkActions.scanning && !writePending && controller.requestId === scanRequestId && (!("replyRequestId" in controller) || controller.replyRequestId === scanRequestId) && controller.errorCode) {
-            scanFailure = ["Timeout", "Deadline"].includes(controller.errorCode) ? qsTr("Scan timed out") : qsTr("Could not scan");
-            ownScan = false;
-        }
         attachCredentials();
     }
     function settleJoin() {
@@ -523,7 +514,7 @@ Control {
         if (!entry)
             return "";
         const current = currentEntry(entry);
-        const consequence = entry.security === "open" ? current ? qsTr("This disconnects it, and Wi-Fi stops joining it by itself.") : qsTr("Wi-Fi stops joining it by itself.") : (current ? qsTr("This disconnects it. ") : "") + (entry.security === "8021x" ? qsTr("Its iwd profile is deleted, and only root can set it up again.") : qsTr("Enter its password to join again."));
+        const consequence = entry.security === "open" ? current ? qsTr("This disconnects it, and Wi-Fi stops joining it by itself.") : qsTr("Wi-Fi stops joining it by itself.") : (current ? qsTr("This disconnects it. ") : "") + (entry.security === "8021x" ? qsTr("Set up its NetworkManager profile again to join.") : qsTr("Enter its password to join again."));
         return qsTr("Forget %1? ").arg(entry.name) + consequence;
     }
     function escaped(text) {
@@ -537,6 +528,8 @@ Control {
     }
     onInventoryCurrentChanged: {
         if (!inventoryCurrent) {
+            ownScan = false;
+            scanRequestId = -1;
             menuInInventory = false;
             forgetTarget = "";
             forgetContext = null;
@@ -582,7 +575,6 @@ Control {
         signInFailed = false;
         if (portalProbe)
             portalProbe.opened();
-        advancedDispatched = false;
         lastEntryKey = "";
         password.text = "";
         networkActions.open();
@@ -590,7 +582,6 @@ Control {
         disconnectRequest = null;
         disconnectError = "";
         powerFailure = "";
-        powerRadioUnavailable = false;
         regroupGuardUntil = 0;
         currentRow = 0;
         rowFailure = "";
@@ -606,12 +597,9 @@ Control {
         lastEntryKey = "";
         scanFailure = "";
         scanOnEntry = true;
-        const previous = controller ? controller.requestId : -1;
+        ownScan = false;
+        scanRequestId = -1;
         networkActions.openPicker();
-        scanOnEntry = !controller || controller.requestId === previous;
-        scanRequestId = controller ? controller.requestId : -1;
-        ownScan = !scanOnEntry;
-        sawScan = false;
         scanWhenReady();
         inventory.contentY = 0;
     }
@@ -624,6 +612,8 @@ Control {
         settleInventoryMoves();
         closeDropdown();
         scanOnEntry = false;
+        ownScan = false;
+        scanRequestId = -1;
         forgetTarget = "";
         forgetRequest = null;
         if (credentials)
@@ -632,26 +622,14 @@ Control {
         disconnectRequest = null;
         disconnectError = "";
         powerFailure = "";
-        powerRadioUnavailable = false;
         if (password)
             password.text = "";
     }
-    function advanced() {
-        if (advancedDispatched)
-            return;
-        advancedDispatched = true;
-        closed();
-        actionRequested();
-    }
     function closeDropdown() {
-        if (overflowMenu)
-            overflowMenu.closeDropdown();
         for (const row of nearbyRows())
             row.command.menu.closeDropdown();
     }
     function handleEscape(reason) {
-        if (overflowMenu && overflowMenu.handleEscape())
-            return true;
         navigationFocusReason = reason === undefined ? Qt.TabFocusReason : reason;
         for (const row of nearbyRows())
             if (row.command.menu.handleEscape())
@@ -711,16 +689,16 @@ Control {
         if (!target && picking) {
             for (let i = 0; i < nearbyNetworks.count; i++) {
                 const row = nearbyNetworks.itemAt(i) as NearbyRow;
-                if (row && row.identityKey === lastEntryKey && row.command.enabled) {
+                if (row && row.identityKey === lastEntryKey && row.entry && row.entry.available !== false && row.command.visible && row.command.enabled) {
                     target = row.command;
                     break;
                 }
             }
         }
-        if (!target)
-            target = chooseCommand.visible ? chooseCommand : wifiPower.visible && wifiPower.enabled && confirmedOff ? wifiPower : overflowMenu;
-        if (!target)
-            return;
+        if (!target) {
+            const readings = connectionCards.itemAt(0)?.disclosure;
+            target = [refresh, wifiPower, signInCommand, wifiDetails.disclosure, readings].find(item => item && item.visible && item.enabled) || root;
+        }
         target.forceActiveFocus(navigationFocusReason);
     }
     function disconnectNetwork() {
@@ -787,6 +765,9 @@ Control {
         }
         function onSnapshotChanged() {
             Qt.callLater(root.settlePicker);
+        }
+        function onScanReplyChanged() {
+            root.settleScan();
         }
         function onPromptChanged() {
             root.settleJoin();
@@ -879,6 +860,8 @@ Control {
         onAdapterChanged: if (!adapter && opened)
             Qt.callLater(networkActions.chooseAdapter)
         onAdapterPathChanged: {
+            root.ownScan = false;
+            root.scanRequestId = -1;
             root.stopOutcomeMotion();
             root.lastEntryKey = "";
             root.closeDropdown();
@@ -949,12 +932,11 @@ Control {
         }
         onPendingChanged: if (pending) {
             root.powerFailure = "";
-            root.powerRadioUnavailable = false;
             root.powerAttemptValue = root.controller.powerIntent === true;
         }
         onPowerErrorChanged: if (powerError) {
-            root.powerRadioUnavailable = root.powerAttemptValue && root.controller && root.controller.errorCode === "NotAvailable";
-            root.powerFailure = root.powerRadioUnavailable ? qsTr("Could not turn Wi-Fi on: radio unavailable.") : root.powerAttemptValue ? qsTr("Could not turn Wi-Fi on. Try again.") : qsTr("Could not turn Wi-Fi off. Try again.");
+            const radioUnavailable = root.powerAttemptValue && root.controller && root.controller.errorCode === "NotAvailable";
+            root.powerFailure = radioUnavailable ? qsTr("Could not turn Wi-Fi on: radio unavailable.") : root.powerAttemptValue ? qsTr("Could not turn Wi-Fi on. Try again.") : qsTr("Could not turn Wi-Fi off. Try again.");
         }
     }
     FontMetrics {
@@ -977,8 +959,6 @@ Control {
             Qt.callLater(root.settlePicker);
         }
         function onScanningChanged() {
-            if (networkActions.scanning)
-                root.sawScan = true;
             Qt.callLater(root.settlePicker);
         }
     }
@@ -1101,7 +1081,7 @@ Control {
                 root.currentRow = row.index;
                 root.revealItem(command);
             }
-            KeyNavigation.tab: credentials.showing ? credentials.field : root.forgetTarget ? nearbyRows().find(item => item.identity === root.forgetTarget).cancelForget : root.overflowMenu
+            KeyNavigation.tab: credentials.showing ? credentials.field : root.nearbyRows().find(item => item.identity === root.forgetTarget)?.cancelForget || null
             Keys.onUpPressed: event => row.moveFocus(event, -1)
             Keys.onDownPressed: event => row.moveFocus(event, 1)
             Keys.onPressed: event => {
@@ -1293,35 +1273,8 @@ Control {
     contentItem: ColumnLayout {
         spacing: Style.spaceGroup
         CompactPopupTitle {
-            id: header
             Layout.fillWidth: true
             title: qsTr("Network")
-            navigation: ""
-            backName: qsTr("Back to Network")
-            navigationAnimationsEnabled: root.animationsEnabled
-            onBackRequested: {
-                root.navigationFocusReason = backControl.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
-                root.back();
-            }
-            trailingComponent: Component {
-                PopupOverflow {
-                    id: overflow
-                    objectName: "networkOverflow"
-                    description: qsTr("Network settings")
-                    KeyNavigation.tab: wifiPower.visible ? wifiPower : chooseCommand.visible ? chooseCommand : refresh.visible ? refresh : null
-                    popupHost: root.popupHost
-                    animationsEnabled: root.animationsEnabled
-                    cornerScale: root.cornerScale
-                    actions: [
-                        {
-                            text: qsTr("Network settings"),
-                            objectName: "advancedAction",
-                            description: qsTr("Saved and hidden networks, in Impala. Lifts a software block first."),
-                            action: () => root.advanced()
-                        }
-                    ]
-                }
-            }
             subtitleLabel.objectName: "networkStatus"
             subtitle: !root.observationsCurrent ? qsTr("Unknown") : ""
             iconComponent: Component {
@@ -1335,13 +1288,6 @@ Control {
                     color: PopupStyle.foreground
                 }
             }
-        }
-        Copy {
-            objectName: "networkHandoffError"
-            Layout.fillWidth: true
-            text: root.failure === "start" ? qsTr("Could not open Network settings.") : root.failure === "exit" ? qsTr("Network settings exited with an error.") : ""
-            color: PopupStyle.error
-            visible: text.length > 0
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -1371,7 +1317,7 @@ Control {
                 Item {
                     implicitWidth: wifiPower.width
                     implicitHeight: Style.popupTrailingActionWidth
-                    visible: !!root.controller && !root.controlsUnavailable && !root.noAdapter
+                    visible: !root.controlsUnavailable && !root.noAdapter
                     NetworkPower {
                         id: wifiPower
                         y: (parent.height - height) / 2
@@ -1380,8 +1326,7 @@ Control {
                         powered: networkActions.shownPower
                         pending: networkActions.pending
                         enabled: networkActions.ready && !root.powerBlocked
-                        Accessible.description: root.powerBlocked ? networkActions.adapter.blocked === "soft" ? qsTr("Blocked. Unblock in Network settings.") : qsTr("Blocked. Use the Wi-Fi hardware switch or key.") : !known ? qsTr("Unknown") : checked ? qsTr("On") : qsTr("Off")
-                        KeyNavigation.tab: root.stationConnected ? root.disconnectPill : wifiDetails.disclosure.visible ? wifiDetails.disclosure : chooseCommand.visible ? chooseCommand : refresh.visible ? refresh : root.overflowMenu
+                        Accessible.description: root.powerBlocked ? networkActions.adapter.blocked === "soft" ? qsTr("Blocked by software") : qsTr("Blocked. Use the Wi-Fi hardware switch or key.") : !known ? qsTr("Unknown") : checked ? qsTr("On") : qsTr("Off")
                         animationsEnabled: root.animationsEnabled
                         onClicked: {
                             root.navigationFocusReason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
@@ -1456,25 +1401,6 @@ Control {
                 text: root.noAdapter ? qsTr("No Wi-Fi adapter") : root.powerBlocked && networkActions.adapter.blocked !== "soft" ? qsTr("Use the Wi-Fi hardware switch or key.") : root.controlsUnavailable ? qsTr("Wi-Fi controls unavailable") : ""
             }
             Action {
-                id: chooseCommand
-                objectName: "chooseNetworkAction"
-                Layout.fillWidth: false
-                Layout.maximumWidth: parent.width
-                implicitWidth: label.implicitWidth + leftPadding + rightPadding
-                flat: true
-                visible: root.overviewCommand.length > 0 || root.powerRadioUnavailable
-                enabled: !root.powerOffPending
-                Accessible.description: root.powerOffPending ? root.wifiPhase : ""
-                text: root.powerRadioUnavailable ? qsTr("Open Network settings") : root.overviewCommand
-                minimumTargetHeight: Style.popupDetailTargetHeight
-                KeyNavigation.tab: signInCommand.visible ? signInCommand : refresh.visible ? refresh : root.overflowMenu
-                onClicked: {
-                    if (Date.now() < root.regroupGuardUntil)
-                        return;
-                    root.advanced();
-                }
-            }
-            Action {
                 id: signInCommand
                 objectName: "openSignInPage"
                 Layout.fillWidth: false
@@ -1485,7 +1411,6 @@ Control {
                 visible: root.portalRequired && !root.exitNodeActive
                 text: qsTr("Open sign-in page")
                 Accessible.description: qsTr("In your browser")
-                KeyNavigation.tab: root.overflowMenu
                 onClicked: {
                     root.signInFailed = !root.portalProbe.openSignIn();
                     if (!root.signInFailed)
@@ -1538,17 +1463,17 @@ Control {
                 PopupDetailCommand {
                     id: refresh
                     objectName: "refreshAction"
-                    text: networkActions.scanning && (!root.ownScan || scanMark.marked) ? qsTr("Scanning…") : qsTr("Refresh")
+                    text: networkActions.scanning || scanMark.marked ? qsTr("Scanning…") : qsTr("Refresh")
                     implicitWidth: refreshMetrics.advanceWidth
                     tier: "quiet"
                     visible: !root.confirmedOff && !root.noAdapter && !root.controlsUnavailable
                     enabled: root.wirelessCurrent
-                    pending: root.writePending || networkActions.scanning
+                    pending: root.writePending || root.ownScan || networkActions.scanning
                     label.color: root.writePending && writeMark.marked ? PopupStyle.disabledText : textColor
                     Accessible.name: qsTr("Refresh")
                     Accessible.description: root.writePending ? root.waitingReason : qsTr("Scan for networks")
                     animationsEnabled: root.animationsEnabled
-                    KeyNavigation.tab: root.nearbyRows().length ? root.nearbyRows()[Math.min(root.currentRow, root.nearbyRows().length - 1)].command : root.overflowMenu
+                    KeyNavigation.tab: nearbyNetworks.itemAt(Math.min(root.currentRow, nearbyNetworks.count - 1))?.command || null
                     onClicked: root.refreshNetworks()
                     TextMetrics {
                         id: refreshMetrics
@@ -1601,14 +1526,7 @@ Control {
                         Copy {
                             objectName: "nearbyEmptyState"
                             visible: text.length > 0
-                            text: root.controlsUnavailable ? qsTr("Wi-Fi controls unavailable") : !root.wirelessCurrent ? qsTr("Unknown") : root.noAdapter ? qsTr("No Wi-Fi adapter") : root.confirmedOff ? qsTr("Wi-Fi is off") : nearbyModel.count === 0 && !networkActions.scanning && !root.scanOnEntry && !root.ownScan && !root.scanFailure ? qsTr("No networks found") : ""
-                        }
-                        PopupDetailCommand {
-                            text: qsTr("Open Network settings")
-                            tier: "quiet"
-                            animationsEnabled: root.animationsEnabled
-                            visible: root.controlsUnavailable
-                            onClicked: root.advanced()
+                            text: nearbyModel.count === 0 && !networkActions.scanning && !root.scanOnEntry && !root.ownScan && !root.scanFailure ? qsTr("No networks found") : ""
                         }
                         Column {
                             id: nearbyContent
@@ -1662,6 +1580,7 @@ Control {
                 color: PopupStyle.popupEdge
             }
             Repeater {
+                id: connectionCards
                 model: connectionModel
                 NetworkConnection {
                     required property string identityKey

@@ -37,20 +37,13 @@ Scope {
     readonly property alias networkState: networkState
     readonly property alias portalProbe: portalProbe
     readonly property alias bluetoothState: bluetoothState
-    readonly property var bluetoothWireless: nativeWireless ? bluetoothWirelessService : null
-    readonly property var wifiWireless: nativeWireless ? (nativeNetworkManager ? networkManagerLoader.item : wifiWirelessService) : null
-    readonly property bool nativeWireless: Quickshell.env("HARMONY_NATIVE_WIRELESS_CONTROLS") !== "0"
-    readonly property bool nativeNetworkManager: Quickshell.env("HARMONY_NETWORK_BACKEND") === "networkmanager"
+    readonly property alias bluetoothWireless: bluetoothWirelessService
+    readonly property alias wifiWireless: networkManagerController
     readonly property alias vpnState: vpnState
     readonly property alias tunnelsState: tunnelsState
-    readonly property var dndState: notificationService ? notificationState?.dndState || null : dndLoader.item
+    readonly property var dndState: notificationState?.dndState ?? null
     readonly property var notificationState: notificationsLoader.item
-    readonly property var notificationList: notificationListLoader.item
-    property var notificationScreen: null
     readonly property bool notificationCaptureActive: screenshotSurface.busy
-    readonly property var notificationSurfaces: [sessionHost, keybindsHost]
-    property bool notificationCheckDone: !primaryPanel
-    property bool notificationService: false
     readonly property alias idleState: idleState
     readonly property alias recordingState: recordingService
     readonly property bool nativeScreenshot: Quickshell.env("HARMONY_NATIVE_SCREENSHOT") !== "0"
@@ -59,10 +52,6 @@ Scope {
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
-    readonly property bool focusFollowsPointer: panelSettings.snapshot.interaction.focusFollowsPointer
-    // Each PanelInstance applies the layout; log each change once, not per screen.
-    readonly property bool studyLayout: panelSettings.snapshot.panel.studyLayout
-    onStudyLayoutChanged: console.info("harmony-panel: layout studyLayout=" + studyLayout)
     Binding {
         target: Icons.IconStyle
         property: "heavy"
@@ -132,9 +121,7 @@ Scope {
         sessionHost.open(screen, keyboard);
         return true;
     }
-    readonly property alias bluetoothActions: bluetoothActions
     readonly property alias batteryActions: batteryActions
-    readonly property alias networkActions: networkActions
     readonly property alias onlineAccountsActions: onlineAccountsActions
     readonly property var audioSource: Pipewire.defaultAudioSource
     readonly property var audioSink: Pipewire.defaultAudioSink
@@ -208,8 +195,7 @@ Scope {
     NetworkState {
         id: networkState
         helperPath: root.helperDirectory + "/network_monitor.py"
-        networkManager: root.nativeNetworkManager
-        wirelessController: networkManagerLoader.item
+        wirelessController: networkManagerController
     }
     PortalProbe {
         id: portalProbe
@@ -222,27 +208,13 @@ Scope {
     }
     BluetoothState {
         id: bluetoothState
-        helperPath: root.helperDirectory + "/bluetooth_power.py"
-        wirelessController: root.bluetoothWireless
     }
     WirelessController {
         id: bluetoothWirelessService
         helperPath: root.helperDirectory + "/wireless_control.py"
-        kind: "bluetooth"
-        active: root.nativeWireless
     }
-    WirelessController {
-        id: wifiWirelessService
-        helperPath: root.helperDirectory + "/wireless_control.py"
-        kind: "wifi"
-        active: root.nativeWireless && !root.nativeNetworkManager
-    }
-    Loader {
-        id: networkManagerLoader
-        active: root.nativeNetworkManager
-        sourceComponent: Component {
-            NetworkManagerController {}
-        }
+    NetworkManagerController {
+        id: networkManagerController
     }
     VpnState {
         id: vpnState
@@ -252,60 +224,15 @@ Scope {
         id: tunnelsState
         active: panelSettings.snapshot.panel.tunnels === true
     }
-    PersistentProperties {
-        id: notificationMemory
-        reloadableId: "harmonyNotifications"
-        property string snapshotsJson: "[]"
-        property string liveJson: "{}"
-        property bool initialized: false
-        property bool journalWritable: true
-    }
-    FileView {
-        id: notificationServiceFlag
-        path: root.primaryPanel ? (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/notification-service" : ""
-        printErrors: false
-        preload: false
-        blockLoading: true
-        Component.onCompleted: if (root.primaryPanel)
-            notificationServiceFlag.text()
-        onLoaded: {
-            root.notificationService = true;
-            root.notificationCheckDone = true;
-        }
-        onLoadFailed: error => {
-            if (error !== FileViewError.FileNotFound) {
-                // An unreadable opt-in marker must not make the shell compete
-                // with a service that systemd may already have started.
-                root.notificationService = true;
-                console.warn("harmony-panel notifications: service flag read failed", FileViewError.toString(error));
-            }
-            root.notificationCheckDone = true;
-        }
-    }
-    Loader {
-        id: dndLoader
-        active: root.primaryPanel && root.notificationCheckDone && !root.notificationService
-        sourceComponent: nativeDnd
-    }
-    Component {
-        id: nativeDnd
-        NotificationDndState {
-            helperPath: root.helperDirectory + "/toggle_monitor.py"
-        }
-    }
     Loader {
         id: notificationsLoader
-        active: root.primaryPanel && root.notificationCheckDone && (root.notificationService || root.dndState !== null)
-        sourceComponent: root.notificationService ? externalNotifications : legacyNotifications
-    }
-    Component {
-        id: externalNotifications
-        NotificationStatus {
+        active: root.primaryPanel
+        sourceComponent: NotificationStatus {
             servicePath: root.notificationServicePath
             contextJson: JSON.stringify({
                 hosts: popovers.hosts.filter(host => host.screen).map(host => ({
                     screenName: host.screen.name,
-                    popupVisible: host.popup.visible || host.childPopup.visible || [sessionHost, keybindsHost].some(surface => surface.window?.visible && surface.window.screen === host.screen),
+                    popupVisible: host.popup.visible || [sessionHost, keybindsHost].some(surface => surface.window?.visible && surface.window.screen === host.screen),
                     reservedHeight: host.popup.reservedHeight,
                     edgeOffset: host.popup.edgeOffset
                 })),
@@ -313,19 +240,6 @@ Scope {
                 exclusiveActive: sessionHost.shown || keybindsHost.shown || root.notificationCaptureActive,
                 popupOwner: popovers.owner !== null
             })
-        }
-    }
-    Component {
-        id: legacyNotifications
-        NotificationState {
-            id: notifications
-            dndState: root.dndState
-            memory: notificationMemory
-            NotificationRouting {
-                controller: notifications
-                dndState: root.dndState
-                historySurface: root.notificationList
-            }
         }
     }
     IdleState {
@@ -337,16 +251,8 @@ Scope {
         helperPath: root.helperDirectory + "/recording_status.py"
     }
     CommandRunner {
-        id: bluetoothActions
-        operation: "Bluetooth controls"
-    }
-    CommandRunner {
         id: batteryActions
         operation: "battery action"
-    }
-    CommandRunner {
-        id: networkActions
-        operation: "network controls"
     }
     CommandRunner {
         id: onlineAccountsActions
@@ -354,16 +260,6 @@ Scope {
     }
     PopupCoordinator {
         id: popovers
-    }
-    Loader {
-        id: notificationListLoader
-        active: !root.notificationService
-        sourceComponent: Component {
-            NotificationListSurface {
-                services: root
-                coordinator: popovers
-            }
-        }
     }
     // Action helpers stay resident when their menu windows close.
     ControlsIdentity {
@@ -382,7 +278,6 @@ Scope {
     }
     SessionSurface {
         id: sessionHost
-        focusFollowsPointer: root.focusFollowsPointer
         animationsEnabled: root.animationsEnabled
         controller: sessionState
         coordinator: popovers
@@ -394,7 +289,6 @@ Scope {
         coordinator: popovers
         sessionSurface: sessionHost
         screenshotBusy: screenshotSurface.busy
-        focusFollowsPointer: root.focusFollowsPointer
     }
     ScreenshotService {
         id: screenshotWorker
@@ -407,7 +301,7 @@ Scope {
         helperPath: root.helperDirectory + "/screenshot.py"
         screenshotService: screenshotWorker
         palette: PopupStyle.palette
-        notificationBridge: root.notificationService ? root.notificationState : null
+        notificationBridge: root.notificationState
         onSaved: result => screenshotPreview.present(result)
         onFinished: success => {
             if (!success && previewEnabled)

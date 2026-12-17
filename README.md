@@ -55,29 +55,33 @@ native screenshot service; the old Capture strip and Super+Ctrl+C are retired.
 The integration observes native compositor events; it does not supply your
 whole Hyprland configuration. See [integration notes](docs/INTEGRATIONS.md).
 
-The integration binds **Super+K** to the native keyboard shortcut reference,
-replacing any earlier binding for that chord. It reads Hyprland's current
-described bindings, groups them into balanced columns, and keeps section headers
-visible while scrolling. Type to filter; press Esc, click outside, or press
-Super+K again to close. Rows are reference text, never commands to execute.
-`harmony-menu keybinds` is the equivalent IPC toggle. Walker and Elephant are
-not used or installed; the old main/toggle/hardware/share menus are retired.
+`harmony-menu keybinds` toggles the native keyboard shortcut reference. It reads
+Hyprland's current described bindings, groups them into balanced columns, and keeps section headers
+visible while scrolling. Type to filter; press Esc, click outside, or toggle
+again to close. Rows are reference text, never commands to execute.
+Walker and Elephant are not used or installed; the old main/toggle/hardware/share
+menus are retired.
 The footer explains the Hyper and Meh modifier aliases; expanded names still
 work in the filter.
 
-After reviewing the installed files, start the panel yourself:
+After reviewing the installed files, stop any competing notification server and
+start the panel yourself:
 
 ```sh
 systemctl --user daemon-reload
 systemctl --user enable --now harmony-panel.service
 ```
 
-Choose only one notification server and one Polkit agent. The standalone
-notification service is opt-in through `~/.config/harmony/notification-service`;
-without it the panel retains its legacy notification backend. Do not start
-Harmony alongside another notification server. Polkit activation is separate,
+The panel's systemd unit pulls in Harmony's standalone notification service.
+Do not run two notification servers or two Polkit agents. Polkit activation is separate,
 because registering an agent can present pending authentication requests.
 See the [Polkit guide](harmony-polkit/README.md) before switching agents.
+
+The launcher has its own user service. The shortcut starts it on demand;
+run `systemctl --user enable --now harmony-launcher.service` after `daemon-reload`
+to preload it at login. On upgrade, remove the old Hyprland
+`harmony-launcher start` autostart entry and run the previous
+`harmony-launcher stop` before replacing the launcher files.
 
 The native session locker shares the greeter presentation and reads
 `~/.config/wallpaper`. Add `--with-lock` to `./setup.sh --install` to install

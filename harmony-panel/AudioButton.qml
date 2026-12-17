@@ -22,7 +22,6 @@ Rectangle {
     property string streamError: ""
     signal streamVolumeRequested(int streamId, real volume)
     signal popupRequested
-    signal closePopupRequested
     property Component menuComponent: AudioMenu {
         animationsEnabled: root.animationsEnabled
         deviceName: root.deviceName
@@ -41,16 +40,11 @@ Rectangle {
         pendingDevice: root.controller.pendingDevice ?? -1
         deviceError: root.controller.deviceError ?? ""
         muteError: root.controller.muteError ?? ""
-        mixerError: root.controller.mixerError ?? ""
         streamError: root.streamError
         onStreamVolumeRequested: (streamId, volume) => root.streamVolumeRequested(streamId, volume)
         onMuteRequested: root.controller.toggleMute()
         onVolumeRequested: volume => root.controller.setVolume(volume)
         onDeviceRequested: deviceId => root.controller.selectDevice(deviceId)
-        onMixerRequested: {
-            root.closePopupRequested();
-            root.controller.openMixer();
-        }
     }
     readonly property var node: controller.node
     readonly property bool microphone: controller.microphone

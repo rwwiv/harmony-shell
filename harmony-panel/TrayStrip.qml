@@ -42,7 +42,6 @@ Controls.Control {
     }
     signal activated
     signal emptied
-    signal trayMenuRequested
     implicitWidth: columns * Style.trayCellPitch + 2 * Style.trayFramePadding
     implicitHeight: Math.min(9, rows) * Style.trayCellPitch + 2 * Style.trayFramePadding
     padding: 0
@@ -192,7 +191,6 @@ Controls.Control {
             selectedItem = item;
             keyboardMenu = keyboard;
             restoreMenuFocus = true;
-            trayMenuRequested();
             dropdown.open();
             appMenu.reset(keyboard);
         } catch (error) {

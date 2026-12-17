@@ -48,8 +48,6 @@ Scope {
         reloadableId: "harmonyNotifications"
         property string snapshotsJson: "[]"
         property string liveJson: "{}"
-        property bool initialized: false
-        property bool journalWritable: true
         property bool retainActions: false
     }
     Binding {
@@ -68,7 +66,6 @@ Scope {
         id: state
         dndState: dnd
         memory: notificationMemory
-        sessionOnly: true
         retainActions: notificationMemory.retainActions
     }
     NotificationShellContext {

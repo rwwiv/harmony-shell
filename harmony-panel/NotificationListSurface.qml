@@ -23,12 +23,7 @@ Scope {
     readonly property bool popupOwnsFocus: coordinator.owner !== null && coordinator.owner !== undefined
     readonly property var controller: services.notificationState
     readonly property var window: hosts.instances.find(host => host.screen === targetScreen) || null
-    Component.onCompleted: coordinator.notificationList = root
-    Component.onDestruction: {
-        close(false);
-        if (coordinator.notificationList === root)
-            coordinator.notificationList = null;
-    }
+    Component.onDestruction: close(false)
 
     function toggle(screen = null, keyboard = true) {
         if (shown) {
@@ -41,8 +36,6 @@ Scope {
         if (!controller?.ready || !Quickshell.screens.includes(screen))
             return false;
         close(false);
-        for (const surface of services.notificationSurfaces)
-            surface.close();
         targetScreen = screen;
         if (window?.focusLease)
             window.focusLease.beginOpening(keyboard && !popupOwnsFocus, window);
@@ -59,17 +52,6 @@ Scope {
             controller.listOpen = false;
         targetScreen = null;
     }
-    Instantiator {
-        model: root.services.notificationSurfaces
-        delegate: Connections {
-            required property var modelData
-            target: modelData
-            function onShownChanged() {
-                if (modelData.shown)
-                    root.close();
-            }
-        }
-    }
     Connections {
         target: Quickshell
         function onScreensChanged() {
@@ -85,7 +67,7 @@ Scope {
         readonly property alias viewContent: content
         readonly property alias focusLease: historyFocus
         readonly property var panel: root.coordinator.hosts.find(candidate => candidate.screen === screen)
-        readonly property bool popupAbove: !!panel && (panel.popup.visible || panel.childPopup.visible)
+        readonly property bool popupAbove: panel?.popup.visible === true
         readonly property real edgeInset: Style.panelEdgeInset + Style.notificationExtraInset
         readonly property real newsTop: (panel ? panel.popup.reservedHeight + panel.popup.edgeOffset : Style.panelEdgeInset) + Style.notificationExtraInset
         readonly property real surfaceTop: root.fullScreenHost ? 0 : Math.max(0, newsTop - Style.popupShadowPadding)
@@ -133,7 +115,6 @@ Scope {
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
             frameDevicePixelRatio: host.devicePixelRatio
             swipeRunway: Math.max(0, host.width - x - width - frameClearance)
-            focusFollowsPointer: root.services.settings?.snapshot?.interaction?.focusFollowsPointer === true
             groupSources: root.services.settings?.snapshot?.appearance?.notificationGrouping !== false
             // The edge-fade texture must not acquire a second fractional translation.
             x: Frame.pixelPosition(host.width - width - Style.panelEdgeInset - Style.notificationExtraInset + (1 - slideAmount) * (width + Style.panelEdgeInset + Style.notificationExtraInset + frameClearance), host.devicePixelRatio)
@@ -173,7 +154,6 @@ Scope {
             targetWindow: host
             opened: host.visible && content.shown && !content.exiting && !root.popupOwnsFocus
             ready: host.visible && content.mapped && !content.exiting && !root.popupOwnsFocus
-            focusFollowsPointer: content.focusFollowsPointer
             outsideRole: "history"
             outsideSurfaces: [
                 {
@@ -217,7 +197,6 @@ Scope {
         property bool keyboardInput: false
         property bool keyboardNavigated: false
         property bool surfaceActive: Window.window?.active ?? false
-        property bool focusFollowsPointer: false
         property bool groupSources: true
         property var groups: []
         property string clearSourceKey: ""
@@ -677,7 +656,7 @@ Scope {
             return null;
         }
         function followPointer(position) {
-            if (!focusFollowsPointer || !shown || !mapped || !surfaceActive || menuSurface || confirming || groupClearArmed || inputPress.active)
+            if (!shown || !mapped || !surfaceActive || menuSurface || confirming || groupClearArmed || inputPress.active)
                 return false;
             const target = pointerTarget(position);
             if (!target)
@@ -922,7 +901,7 @@ Scope {
                     toggleSource(group.sourceKey);
                 return;
             }
-            if (!focusedCard?.activeFocus && !group?.toggleControl.activeFocus && !group?.clearControl.activeFocus && !(focusFollowsPointer && focusedCard?.focusWithin)) {
+            if (!focusedCard?.activeFocus && !group?.toggleControl.activeFocus && !group?.clearControl.activeFocus && !focusedCard?.focusWithin) {
                 event.accepted = false;
                 return;
             }
@@ -1002,7 +981,7 @@ Scope {
         }
         PointerFocus {
             scope: view
-            enabled: view.focusFollowsPointer && view.shown && view.mapped
+            enabled: view.shown && view.mapped
             suspended: !view.surfaceActive || !!view.menuSurface || inputPress.active
             resolveTarget: point => null
             onMoved: position => view.followPointer(view.mapFromGlobal(position.x, position.y))

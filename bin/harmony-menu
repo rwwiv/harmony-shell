@@ -42,7 +42,7 @@ notifications)
 esac
 
 config="$HOME/.local/share/harmony/panel.qml"
-if [[ $target == notifications || $target == dnd ]] && [[ -e "$HOME/.config/harmony/notification-service" ]]; then
+if [[ $target == notifications || $target == dnd ]]; then
   config="$HOME/.local/share/harmony/notifications.qml"
 fi
 

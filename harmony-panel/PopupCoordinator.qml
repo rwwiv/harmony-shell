@@ -6,7 +6,6 @@ QtObject {
     property var current: null
     property string activeKind: ""
     property var hosts: []
-    property var notificationList: null
     readonly property var bars: hosts.map(host => host.bar)
     readonly property bool visible: owner !== null && owner.popup.opened
 

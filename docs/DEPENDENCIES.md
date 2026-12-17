@@ -8,7 +8,7 @@ below are Arch names, not a claim of support for every distribution.
 ## Shell and installation
 
 - Quickshell 0.3.2, including its Hyprland, Wayland, PipeWire, MPRIS, tray,
-  notifications, Bluetooth, and Polkit modules. Qt Quick Controls, Layouts,
+  notifications, Bluetooth, Networking, and Polkit modules. Qt Quick Controls, Layouts,
   Effects, Shapes, and QtQml modules must be available to its Qt installation.
 - Hyprland with Lua configuration/event APIs. The observed live version is
   0.57.2; the Lua outside-press integration contains a 0.56.2 geometry baseline.
@@ -20,9 +20,9 @@ below are Arch names, not a claim of support for every distribution.
   live icon refresh, and clipboard image thumbnails.
 - PipeWire and WirePlumber (`pipewire`, `wireplumber`, `pipewire-pulse` for
   `pactl`), plus `brightnessctl` for backlights/keyboard LEDs where supported.
-- NetworkManager (`networkmanager`, including `nmtui`) and BlueZ (`bluez`,
-  `bluez-utils`). The shipped user-service drop-in selects NetworkManager.
-  Other backends remain source-level compatibility paths, not installer defaults.
+- NetworkManager (`networkmanager`, including `nmcli`) and BlueZ
+  (`bluez`, `bluez-utils`). Harmony Wi-Fi requires NetworkManager to manage the
+  adapter.
 
 Install `qt6-declarative` and `lua` for the development syntax checker's Qt 6
 `qmlformat` and `luac`. When Qt 5 is also installed, `/usr/bin/qmlformat` may be
@@ -46,9 +46,7 @@ monospace text.
   of hiding shortcuts. No Python, Walker, or Elephant is needed for the sheet.
 - **Application launching:** `uwsm-app` (UWSM), `systemd-cat`, `gtk-launch`
   (`gtk3`), `gio` (`glib2`), `xdg-terminal-exec`, and your terminal. The
-  launcher uses the desktop-entry launch APIs. Settings handoffs additionally
-  need `wiremix`, `bluetui`, or `nmtui`, and use direct terminal commands rather
-  than packaged launch wrappers; see [action boundaries](ACTION_HELPERS.md).
+  launcher uses the desktop-entry launch APIs.
 - **Screenshots:** Pillow, `hyprctl`, `wl-copy` (`wl-clipboard`), and
   `notify-send` (`libnotify`). `satty` provides optional annotation. The generic
   Capture strip and its OCR/recording pipeline are not included.

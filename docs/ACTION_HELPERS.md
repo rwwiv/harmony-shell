@@ -17,14 +17,7 @@ commands or activate desktop services.
 
 ## Direct tool handoffs
 
-Audio settings open `wiremix`, Bluetooth settings open `bluetui`, and network
-settings open `nmtui` through `xdg-terminal-exec`. The panel submits a bounded,
-fixed Hyprland launch transaction; the terminal application's lifetime is not
-bounded by that timeout. Settings handoffs do not unblock radios or implement
-window-focus/reuse logic. Only compositor admission is acknowledged, not app
-readiness. Harmony-specific terminal window rules live in `harmony.lua`.
-
-Online Accounts and help links likewise use direct application/URL launches.
+Online Accounts and help links use direct application/URL launches.
 Session actions use `harmony-lock`, `uwsm stop`, and standard systemd power commands,
 without pre-closing windows, clearing unrelated state, or managing brightness.
 The lock path checks that the locker exists before submitting it.

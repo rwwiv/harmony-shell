@@ -31,12 +31,10 @@ Controls.Control {
     property int pendingDevice: -1
     property string deviceError: ""
     property string muteError: ""
-    property string mixerError: ""
     property string streamError: ""
     property alias devicesExpanded: deviceVisibility.expanded
     property Item popupHost: Controls.Overlay.overlay
-    readonly property var overflow: header.loadedTrailing
-    readonly property Item dropdownSurface: (overflow ? overflow.dropdownSurface : null) || dictationSettings.dropdownSurface || deviceSelector.dropdownSurface || effectsSelector.dropdownSurface
+    readonly property Item dropdownSurface: dictationSettings.dropdownSurface || deviceSelector.dropdownSurface || effectsSelector.dropdownSurface
     readonly property alias deviceDropdown: deviceSelector.dropdown
     readonly property alias deviceButton: deviceSelector.field
     readonly property alias deviceList: deviceSelector.choiceList
@@ -50,7 +48,6 @@ Controls.Control {
     signal volumeRequested(real volume)
     signal deviceRequested(int deviceId)
     signal streamVolumeRequested(int streamId, real volume)
-    signal mixerRequested
 
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
@@ -61,8 +58,6 @@ Controls.Control {
     }
 
     function closeDropdown() {
-        if (overflow)
-            overflow.closeDropdown();
         deviceSelector.dropdown.close();
         effectsSelector.closeDropdown();
         dictationSettings.closeDropdown();
@@ -71,7 +66,7 @@ Controls.Control {
         closeDropdown();
     }
     function handleEscape() {
-        return (overflow && overflow.handleEscape()) || dictationSettings.handleEscape();
+        return dictationSettings.handleEscape();
     }
 
     QtObject {
@@ -102,56 +97,19 @@ Controls.Control {
         id: contents
         spacing: Style.popupGroupSpacing
 
-        Column {
+        CompactPopupTitle {
+            objectName: "popupHeader"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            spacing: Style.spaceAttached
-            CompactPopupTitle {
-                id: header
-                objectName: "popupHeader"
-                width: parent.width
-                title: root.microphone ? "Microphone" : "Volume"
-                subtitle: !root.devices.length ? "Unavailable" : ""
-                trailingComponent: Component {
-                    PopupOverflow {
-                        objectName: "audioOverflow"
-                        popupHost: root.popupHost
-                        animationsEnabled: root.animationsEnabled
-                        cornerScale: root.cornerScale
-                        actions: [
-                            {
-                                text: qsTr("Mixer"),
-                                objectName: "mixerButton",
-                                action: function () {
-                                    root.closeDropdown();
-                                    root.mixerRequested();
-                                }
-                            }
-                        ]
-                        onDropdownSurfaceChanged: if (dropdownSurface) {
-                            deviceSelector.dropdown.close();
-                            dictationSettings.closeDropdown();
-                        }
-                    }
+            title: root.microphone ? "Microphone" : "Volume"
+            subtitle: !root.devices.length ? "Unavailable" : ""
+            iconComponent: Component {
+                AudioIcon {
+                    microphone: root.microphone
+                    muted: root.muted
+                    volume: root.volume
+                    color: root.available ? root.foreground : PopupStyle.disabledText
                 }
-                iconComponent: Component {
-                    AudioIcon {
-                        microphone: root.microphone
-                        muted: root.muted
-                        volume: root.volume
-                        color: root.available ? root.foreground : PopupStyle.disabledText
-                    }
-                }
-            }
-            SelectableLabel {
-                objectName: "mixerErrorMessage"
-                width: parent.width
-                visible: text.length > 0
-                text: root.mixerError
-                textFormat: Text.PlainText
-                font.pixelSize: Style.quietSize
-                color: PopupStyle.error
-                wrapMode: Text.Wrap
             }
         }
 
@@ -191,11 +149,7 @@ Controls.Control {
                     if (root.devicesExpanded !== deviceSelector.dropdown.visible)
                         root.devicesExpanded = deviceSelector.dropdown.visible;
                 }
-                function onOpened() {
-                    if (root.overflow)
-                        root.overflow.closeDropdown();
-                    dictationSettings.closeDropdown();
-                }
+                function onOpened() { dictationSettings.closeDropdown(); }
             }
             SelectableLabel {
                 objectName: "deviceErrorMessage"
@@ -413,11 +367,8 @@ Controls.Control {
                 popupHost: root.popupHost
                 animationsEnabled: root.animationsEnabled
                 cornerScale: root.cornerScale
-                onDropdownSurfaceChanged: if (dropdownSurface) {
+                onDropdownSurfaceChanged: if (dropdownSurface)
                     deviceSelector.dropdown.close();
-                    if (root.overflow)
-                        root.overflow.closeDropdown();
-                }
             }
         }
     }

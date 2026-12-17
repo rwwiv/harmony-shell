@@ -7,7 +7,6 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
-    property string failure: ""
     readonly property var view: BluetoothView.view(snapshot)
     hint: hintMetrics.elidedText
 
@@ -28,9 +27,5 @@ ModuleButton {
         animationsEnabled: root.animationsEnabled
         controller: root.controller
         bluetoothState: root.view
-        errorText: root.errorText
-        failure: root.failure
-        // CommandRunner bounds compositor admission, not the terminal's lifetime.
-        onActionRequested: root.actionRequested(["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.bluetui -- bluetui')"])
     }
 }

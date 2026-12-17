@@ -43,16 +43,16 @@ direction. This section supersedes historical layout descriptions below for
 Controls, Bluetooth, Audio, Battery and Session. Their domain safeguards and
 capabilities remain independent of the visual changes.
 
-- Controls has two labelled temporary modes, Capture/Record commands and the
-  existing tray. Bluetooth and Tailscale move to exclusive bar popovers. The new
-  Controls arrangement is the default through `panel.studyLayout` (default true); false retains legacy Controls.
+- The study put temporary modes and Capture/Record in Controls and moved
+  Bluetooth and Tailscale to exclusive bar popovers. The layout rollback and
+  legacy Controls tray grid are now removed.
 - Compact detail commands use pill paint inside independent 32px targets. Larger
   modes/commands use gentler 6px corners. These are roles, not a global radius change.
 - Bluetooth attaches optional known battery information to identity, keeps normal
   rows single-line, and retains exceptional local states. Pair belongs with inventory,
-  Saved owns its disclosure, and Bluetooth settings is the terminal handoff.
-- Audio keeps mute unboxed and separates Applications content from its trigger and
-  Mixer. Battery puts available remaining-time information with charge/state;
+  and Saved owns its disclosure.
+- Audio keeps mute unboxed and separates Applications content from its trigger.
+  Battery puts available remaining-time information with charge/state;
   additional properties retain a purposeful Details disclosure.
 - Session is headerless in its normal view: one full-width Direct column, Lock/Sleep above Log out/Restart/Shut
   down. Filled commands, balanced insets and tighter confirmation spacing retain
@@ -136,7 +136,7 @@ and `20261006-show-unknown-for-failed-harmony-network-observations.md`.
 
 Command and navigation labels never use trailing ellipses, including commands
 that open a picker, confirmation, or external tool. Use Pair device,
-Choose network, Network settings, Bluetooth settings, and Custom. See the shared [label rule](../components/STYLE.md#labels).
+Choose network and Custom. See the shared [label rule](../components/STYLE.md#labels).
 
 Battery stays flat: status-led shared header with percentage/state subject and
 estimate inline or at the title edge on a second line, then a label-above filled
@@ -151,8 +151,7 @@ latest intent owns shown state. Only your own changes and failure rollback blend
 including mid-blend retargeting; observation flips jump. Keep awake stays the
 native no-confirmation case, and the DND corner dot keeps confirmed state.
 
-Tray art stays 20px in the legacy Controls grid behind `panel.studyLayout: false`
-until 0.6c. The tray popover's shared
+The former Controls grid used 20px tray art. The tray popover's shared
 `trayArtSize` token is 16px; menu icons keep TrayItemIcon's implicit 12px size.
 TrayItemIcon requests its logical image size, leaving provider DPR scaling to
 Qt, with PreserveAspectFit, smooth sampling and mipmaps for the final GPU scale.
@@ -260,8 +259,8 @@ The header stays in its 40px square; Dela fits by width. Original brush artwork 
 retained as inactive legacy artwork.
 
 Bluetooth uses a reviewed title with an optimistic power switch and plain
-device content only when not confirmed Off. Off keeps the header, power switch,
-and Bluetooth settings, without device rows or Pair. It cancels owned work and
+device content only when not confirmed Off. Off keeps the header and power switch,
+without device rows or Pair. It cancels owned work and
 clears prompts; On restores the overview without scanning. Unknown keeps
 uncertainty explicit rather than pretending the radio is Off.
 The switch stays live during controller writes and holds the latest intent;
@@ -285,16 +284,13 @@ An empty current adapter shows No paired devices without a count or Saved sectio
 Do not repeat Saved under each name. Battery, blocked, pending, and unknown
 status remains visible when relevant. Unsaved discovery entries retain inline
 Pair. Pair device attaches to the devices heading and opens a navigator header
-with Back and settings, no power switch. Nearby devices and a Quiet Refresh sit
+with Back, no power switch. Nearby devices and a Quiet Refresh sit
 above the 352px region. Searching… reserves its width and refuses another read;
 no Stop command is drawn. Rows abut, use one roving list stop and a lone Pair
 lane, and keep arrivals and reorders frozen under the pointer or an open prompt.
-Bluetooth settings uses shared quiet terminal navigation.
-This supersedes the right-aligned Pair/Advanced footer stack.
 Pair device opens discovery rather than scanning on overview open;
 pairing prompts and confirmations remain attached to their device. Secondary device
-actions retain confirmed Forget/Trust. Bluetooth settings stays accessible in either view and
-releases owned work before the existing external Bluetooth handoff.
+actions retain confirmed Forget/Trust.
 Bluetooth's asking row uses PopupCredentialPrompt's PIN, passkey, confirm-code
 and display variants. The PIN remains read-only after a response, selects after
 authentication failure and answers only an explicitly authorized matching retry.
@@ -395,8 +391,7 @@ retain their existing families. See the central decision
 `20261006-align-header-icons-by-fixed-family-bounds.md`.
 Workspace selection retains its configurable default 80ms fade and disclosure
 interiors their 180ms InOutCubic height/opacity expansion. The tray popover uses
-TrayStrip; the legacy Controls grid remains behind `panel.studyLayout: false`
-until 0.6c.
+TrayStrip.
 Bluetooth off/blocked uses a 1.5px 45° slash with about 1px of
 transparent clearance cut into the rune on each side, never a background-colored mask.
 Muted audio uses a centered square backdrop sized to
@@ -662,9 +657,7 @@ Wi-Fi comes first, with Heading typography and phase beside its switch, the trac
 ink on the content edge. Physical-link readings follow a divider. Unknown is
 scoped by source: a restarting controller keeps monitor details; a mismatched
 SSID uses the controller's subject and Details unknown. Unavailable controls
-hide steadily across retries and leave Open Network settings. With native
-controls disabled, that handoff remains without a failure line or Disconnect
-lane. Handoff failures map the runner's start/exit kind below the header.
+hide steadily across retries; observed wired details remain.
 
 ### Historical Network/Audio presentation record (superseded)
 
@@ -693,8 +686,7 @@ local quiet command with a 40px minimum target; Network settings is quiet termin
 Passwords attach beneath their initiating entry using request, lease, adapter, and
 target identity. Reordering does not move credentials to another network; target
 replacement cancels the prompt. Network settings clears secrets and releases owned work
-before opening Impala. Saved-profile management, Forget, manual/hidden enrollment,
-and a future Harmony settings tool stay outside this popover.
+before opening `nmtui`. Manual and hidden enrollment stay outside this popover.
 Power uses a standalone 32×18px switch in a 44px hit target, without visible
 On/Off text or a resting button box. Both states keep the same light thumb; its
 position and a stronger neutral track fill distinguish on from off. The heading
@@ -724,10 +716,8 @@ their stronger focus treatment. Experimental blur is opt-in and
 independent of radius. Icon contours and semantic
 status/event dots are artwork, not corner-style targets. Existing square surfaces
 stay square in either mode. Tray menus share only the
-8px outer frame, including the legacy Controls dropdown, which follows its corner scale.
-Legacy Controls tray icon tiles use the same 4px inner corners and live corner scale as
-the other legacy tiles; 0 restores square corners. The modern tray lives only in
-the bar module's compact OSD-material popover. Application menu rows keep
+8px outer frame. The tray lives in the bar module's compact OSD-material
+popover. Application menu rows keep
 their existing geometry. Bar geometry and OSD sizing do not
 consume these role tokens. Commands use `popupCommandHeight = 40` and
 `popupCommandVerticalInset = 6`. Network and Audio use the relationship tokens
@@ -740,8 +730,7 @@ unchanged. The narrower task scope draws on GNOME's
 [quick connection picker](https://help.gnome.org/gnome-help/quick-settings.html)
 and the Windows Wi-Fi quick-setting flow. KDE deliberately exposes richer connection
 inspection; minimal scope is Harmony's choice, not a universal desktop rule.
-Spacing and measurements remain Harmony-specific. Network settings uses Impala rather than
-adding a native settings surface in this pass.
+Spacing and measurements remain Harmony-specific. Network settings opens `nmtui`.
 Audio uses one flat surface: header with Mixer in its overflow, a request-mode
 PopupSelector labelled "Output device" or "Input device", then the mute/volume
 row. The label is attached at 4px; the row starts a new group at 16px.
@@ -816,7 +805,7 @@ precedence over older descriptions of generic error banners.
 - Failed explicit actions may need concise feedback beside the initiating
   control. Say what could not be done, or what the user can do next. Keep raw
   stderr, exit statuses, paths, and instructions to inspect logs out of the UI.
-- Do not duplicate child-popover feedback in Control Center. Keep authentication,
+- Keep authentication,
   validation, and recovery prompts local to the affected action.
 - Do not conceal meaningful uncertainty: unknown recording, lock, connectivity,
   or inhibition state must not look like confirmed success. Long-running explicit
@@ -857,22 +846,19 @@ openings, leaving a 249px rest card; inhibitor blocks never change presence.
 Reason codes map through pure Session.js copy. Closed-surface and confirmed
 failures become persistent news, never a reopened surface.
 
-## Notification menu routing (Phase 0)
+## Notification menu routing
 
 `harmony-menu notifications dismiss|dismiss-all|invoke|restore|history` and
-`harmony-menu dnd toggle` always use native IPC; the HOME `notification-service`
-marker chooses the separate service rather than the in-process owner. Arguments are validated
-before user extensions; valid routes retain normal extension sourcing. Native
+`harmony-menu dnd toggle` send native IPC to the standalone service. Native
 calls require `true` and exit 0, never retry or fall back, and fail with exit 2.
 Both command routes use a 2s foreground timeout and 1s kill deadline. There is no
 Mako fallback. These wrappers do not rewire bindings or synchronize DND sound.
 
 ## Live notification cards
 
-The opt-in `notification-service` mode moves these hosts, their registry, history
-and native controller together into `harmony-notifications`. The panel has only
-an IPC status observer and history request; it neither hosts the cards nor handles
-notification IPC in that mode. Service restart loses session memory; restarting
+The `harmony-notifications` service owns these hosts, their registry, history
+and native controller. The panel observes status and requests history over IPC.
+Service restart loses session memory; restarting
 the panel does not change notification presentation or its hold budgets. Shell
 placement/popup/capture facts cross through a leased scalar context. Capture
 dispatch requires acknowledgment of the current suppression context.

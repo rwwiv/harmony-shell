@@ -42,7 +42,7 @@ paths, so standalone tests can still use relative imports outside their test roo
 ## Labels
 
 Keep command and navigation labels short and literal, without trailing ellipses
-(`…` or `...`): Pair device, Network settings, Bluetooth settings, Choose network, Custom. Opening a picker,
+(`…` or `...`): Pair device, Choose network, Custom. Opening a picker,
 confirmation, or external tool does not change this rule. Preserve confirmation
 and ownership safeguards independently of wording. The `⋮` overflow icon is not
 a label suffix, and input placeholders retain their own wording. Progressive
@@ -785,10 +785,9 @@ project's chosen interpretation, not literal KDE or Windows platform requirement
   Refresh is picker-only. Overview opening and observation updates never scan.
   The first Wi-Fi inventory entry is the stable target for power, details, and picker;
   removal cancels owned work and falls back without scanning. No adapter selector,
-   global radio abstraction, nested cards, or diagnostic disclosure. Terminal Network settings
-  requests Impala after releasing ownership and clearing secrets. Passwords, progress,
-  and errors stay local to the initiating entry. Saved-profile and manual/hidden
-   management remain external. Failed relevant reads show Unknown, not stale SSID,
+   global radio abstraction, nested cards, or diagnostic disclosure. Passwords,
+  progress, and errors stay local to the initiating entry. Hidden network and
+  new enterprise profile setup remain external. Failed relevant reads show Unknown, not stale SSID,
    metrics, or Last observed details. Off/disconnected targets also hide old details;
    Unknown remains distinct. Logs and mutation freshness gates are retained.
 
@@ -836,7 +835,7 @@ ownership safeguards below remain relevant; old layouts are not approved example
 
 - Audio preserves `PopupTitle`, its unboxed device selector and volume row.
   Applications is a local quiet disclosure above unboxed stream controls, initially
-  collapsed; Mixer is always-accessible terminal `PopupNavigation`.
+  collapsed.
    Device selection uses `ChoiceDropdown`, `PopupChoiceList`, and `PopupChoiceRow`
   with 36px elided choice rows, accessible full names, observed selected fill, and
   a 126px viewport cap (three and a half rows, so past three devices half of the next
@@ -860,13 +859,10 @@ ownership safeguards below remain relevant; old layouts are not approved example
   connected/saved rows show names, status, quiet inline Connect/Disconnect, and `⋮`
   for secondary actions. Unpaired discovery entries retain inline Pair. Pair device
   attaches to the devices heading; Refresh/Stop searching stays local to discovery.
-  Bluetooth settings uses terminal `PopupNavigation`, superseding the old
-  right-aligned Pair/Advanced footer stack. Confirmed Off leaves only header/power
-  and settings; Unknown stays distinct from Off. On restores rows without scanning.
-  Pair device opens discovery; prompts and confirmations stay local to the
-  initiating device. Bluetooth settings is always accessible and releases owned work before
-  requesting the existing Bluetooth launcher. Controller-null menus retain selectable
-  status data without pretending it is writable.
+  Confirmed Off leaves only the header and power switch; Unknown stays distinct
+  from Off. On restores rows without scanning. Pair device opens discovery;
+  prompts and confirmations stay local to the initiating device. Controller-null
+  menus retain selectable status data without pretending it is writable.
 - Tailscale uses PopupHeader with status/dot and the client switch on the ink edge.
   Account is a filled selector in the main body, outside Preferences. Exit node
   is a labelled filled field beside its routing switch. Connection details is a

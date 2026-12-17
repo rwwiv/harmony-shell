@@ -34,7 +34,7 @@ Item {
     readonly property bool selected: !!screen && !!route && route.notificationScreen === screen
     readonly property bool suppressed: captureActive || !!controller?.listOpen
     readonly property bool listed: controller?.listOpen === true
-    readonly property var live: controller ? controller.entries.filter(entry => !entry.popupHidden && (entry.members.length || entry.recoveryPending)).concat(controller.restored ? [controller.restored] : []).sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key)) : []
+    readonly property var live: controller ? controller.entries.filter(entry => !entry.popupHidden && entry.members.length).concat(controller.restored ? [controller.restored] : []).sort((a, b) => b.received - a.received || Number(b.key) - Number(a.key)) : []
     readonly property var eligible: live.filter(entry => !Rules.held(entry, controller?.dndState?.enabled === true))
     readonly property var inputItems: suppressed || !selected ? [] : slots.filter(slot => slot.card && !slot.hidden).map(slot => slot.input)
     readonly property var drawnIds: suppressed || !selected ? [] : slots.filter(slot => slot.card && !slot.hidden).map(slot => slot.key)

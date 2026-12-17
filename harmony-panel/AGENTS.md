@@ -14,9 +14,9 @@ checks in the [root README](../README.md). Do not exercise real session,
 connectivity, power, recording, or idle actions. Native checks are user-run.
 
 The process entrypoints are `../panel.qml` and `../notifications.qml`, under one
-common Quickshell config root. `PanelShell.qml` holds the shell implementation;
-this directory's `shell.qml` is only a compatibility launcher. Keep IPC selectors
-separate from helper directories, and inject helper paths from the entrypoints.
+common Quickshell config root. `PanelShell.qml` holds the shell implementation.
+Keep IPC selectors separate from helper directories, and inject helper paths
+from the entrypoints.
 Any future startup smoke checks must exercise the real entrypoint imports, not absolute
 `file:` imports that bypass Quickshell's config-root scanner.
 

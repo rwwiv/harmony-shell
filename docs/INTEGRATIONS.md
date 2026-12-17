@@ -4,7 +4,7 @@
 
 Setup installs `integrations/hyprland/harmony.lua` to
 `~/.config/hypr/harmony.lua`. It does not touch the main Lua configuration or
-bindings. Load `require("harmony")` once after ordinary bindings. The module
+bindings. Load `require("harmony")` once in the main configuration. The module
 owns outside-press handling, native OSD events, lock feedback, and Harmony
 authentication window rules. Keep these rules in that module.
 
@@ -17,10 +17,8 @@ test setup.
 
 ## Keyboard shortcuts
 
-The Harmony Lua module replaces **Super+K** with a native compositor event for
-the resident shortcut sheet. To choose another shortcut, override it after
-`require("harmony")` in your own bindings. `harmony-menu keybinds` toggles the same
-surface through bounded IPC; neither route starts a separate UI or Python process.
+`harmony-menu keybinds` toggles the resident shortcut sheet through bounded
+IPC. The integration does not assign a shortcut.
 
 The sheet snapshots `hyprctl -j binds` on opening. Only described bindings are
 shown; internal Harmony observers and lid-switch hooks are omitted. It groups
@@ -43,34 +41,36 @@ numeric code labels. Lookup failure does not discard the binding list. Reads and
 compilation are bounded and canceled on close; the sheet never executes binding
 commands or polls while closed.
 
-Esc, an outside click, Super+K again, or opening another exclusive Harmony
+Esc, an outside click, another toggle, or opening another exclusive Harmony
 surface dismisses it. Notification history is excluded while it is open, and
 capture waits for compositor-confirmed release of its layer. Set
-`HARMONY_KEYBINDS=0` in the panel service environment to disable the surface;
-remove/override the Lua shortcut separately if you also want to free Super+K.
+`HARMONY_KEYBINDS=0` in the panel service environment to disable the surface.
 
 ## Notifications and OSD
 
-Do not run competing notification servers. To use Harmony's separate service,
-stop/disable your existing notification server through its normal mechanism,
-then create the marker and enable the service yourself:
+Do not run competing notification servers. Stop or disable the existing owner
+through its normal mechanism before starting Harmony. The panel unit pulls in
+the standalone notification service. Setup installs but does not activate it.
+See the [notification guide](../harmony-notifications/README.md) for activation
+and IPC.
 
-```sh
-mkdir -p ~/.config/harmony
-touch ~/.config/harmony/notification-service
-systemctl --user enable --now harmony-notifications.service
+Native OSD runs in the resident panel. To bind audio, brightness or media
+without spawning an IPC client, call the installed Harmony Lua module from
+the key callback. For example, after loading `harmony.lua`:
+
+```lua
+hl.bind("XF86MonBrightnessUp", function()
+  harmony_outside.osd("brightness", 5)
+end, { repeating = true, locked = true, description = "Brightness up" })
+hl.bind("XF86AudioNext", function()
+  harmony_outside.osd("media-next", 0)
+end, { locked = true, description = "Next track" })
 ```
 
-Read the panel's notification documentation before switching an already-running
-panel from its legacy in-process backend. The setup script never performs this
-handoff. The shipped panel service wants the notification service, whose
-`ConditionPathExists` keeps it inactive without the marker.
-
-Native OSD runs in the resident panel. Audio bindings can call the Lua module's
-`audio(action, value)` method; other event types use the panel's OSD IPC. The
-old opt-in marker and compatibility wrapper are no longer used. Existing
-audio/media bindings are user configuration, not setup output; do not give
-multiple feedback providers ownership of the same keys.
+When moving an existing `osd admitV1` binding, keep its action, value and key
+flags. Install both the updated integration and panel before switching the
+bindings. Existing `audio(action, value)` callbacks and direct IPC still work.
+Do not bind two feedback providers to the same key.
 
 ## Voxtype
 

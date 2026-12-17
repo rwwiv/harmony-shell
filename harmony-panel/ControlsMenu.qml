@@ -14,7 +14,6 @@ Controls.Control {
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     property Item popupHost: null
-    property string harmonySymbol: "mochiy"
     property var brightness: null
     property var stats: null
     property bool popupOpen: true
@@ -108,7 +107,6 @@ Controls.Control {
             iconComponent: Component {
                 ControlsIcon {
                     objectName: "controlsMark"
-                    harmonySymbol: root.harmonySymbol
                     color: PopupStyle.foreground
                 }
             }

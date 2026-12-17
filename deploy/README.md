@@ -34,8 +34,8 @@ After updating locker files in a live Wayland session, setup calls
 `harmony-lock --restart`. The locker only retires an idle resident and reloads
 on the next lock. Setup doesn't take over the session or force an older resident
 to exit. Dry runs and isolated installs don't contact a live locker.
-The shipped `90-networkmanager.conf` drop-in selects the NetworkManager backend;
-review it before activating the panel on systems using another network manager.
+Harmony Wi-Fi requires NetworkManager. Setup preserves any previously installed
+`90-networkmanager.conf` drop-in; the panel no longer reads the variable it sets.
 
 To verify an install without touching the live home or needing desktop dependencies:
 

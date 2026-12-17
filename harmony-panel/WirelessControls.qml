@@ -13,7 +13,6 @@ Column {
     property real detailCornerScale: PopupStyle.cornerScale
     property bool savedExpanded: true
     property real maximumInventoryHeight: Style.popupListMaximumHeight
-    property Component footerComponent: null
     // Row menus open inside the popup's own surface so every command stays clickable.
     property Item popupHost: Controls.Overlay.overlay
     readonly property bool flatBluetooth: flatPresentation
@@ -498,6 +497,7 @@ Column {
             focusBack(discoveryFocusReason);
     }
     signal backFocusRequested(int reason)
+    signal returnFocusRequested(int reason)
     function focusBack(reason) {
         if (flatBluetooth)
             backFocusRequested(reason);
@@ -637,7 +637,7 @@ Column {
                     pairCommand.forceActiveFocus(reason);
                     pairCommand.focusReason = reason;
                 } else
-                    (advancedLoader.item as Item)?.forceActiveFocus(reason);
+                    returnFocusRequested(reason);
             });
         else
             discoveryButton.forceActiveFocus(reason);
@@ -1119,22 +1119,6 @@ Column {
             root.showAvailable = true;
             if (!entering && root.actionable && root.powered)
                 root.request(root.controller.discovering ? "stopScan" : "scan", root.adapterPath, null);
-        }
-    }
-    Column {
-        width: parent.width
-        visible: root.flatBluetooth && !root.nearbyView && root.adapters.length > 0 && (root.overview || root.showAvailable)
-        Item {
-            width: parent.width
-            height: root.confirmedOff ? 0 : Style.popupGroupSpacing - root.spacing
-        }
-        Loader {
-            id: advancedLoader
-            objectName: "bluetoothFooter"
-            visible: root.flatBluetooth && (root.overview || root.showAvailable)
-            width: parent.width
-            active: root.flatBluetooth && !!root.controller
-            sourceComponent: root.footerComponent
         }
     }
     Component {

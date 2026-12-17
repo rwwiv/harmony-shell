@@ -16,7 +16,7 @@ PanelWindow {
     property bool animationsEnabled: true
     readonly property real boost: Placement.sizeBoost(root.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
     readonly property real newsTop: panelInstance.popup.reservedHeight + panelInstance.popup.edgeOffset + Style.notificationExtraInset
-    readonly property bool popupAbove: [panelInstance.popup, panelInstance.childPopup].concat((services.notificationSurfaces || []).map(surface => surface.window)).some(window => window && window.visible && window.screen === screen)
+    readonly property bool popupAbove: panelInstance.popup.visible
     readonly property var fullscreenState: fullscreen()
     readonly property bool suppressed: services.notificationCaptureActive === true || services.notificationState?.listOpen === true
     property bool fullScreenHost: false

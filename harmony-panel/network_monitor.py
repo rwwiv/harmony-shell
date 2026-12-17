@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only Linux/iwd JSON-lines monitor (Python 3, PyGObject/Gio, iproute2).
+"""Read-only Linux kernel JSON-lines monitor (Python 3, PyGObject, iproute2).
 
 Selection: only sysfs physical devices or wireless devices are candidates;
 loopback, tunnels, veth, bridges and other software interfaces are excluded.
@@ -7,21 +7,10 @@ Publish every candidate; select the summary from the lowest-metric physical
 main-table defaults, IPv4 before IPv6, then interface name. This describes a local link,
 not Internet reachability or policy-routing/VPN egress. Disconnected candidates
 remain available. No candidates or failed link inventory means unavailable.
+QML overlays NetworkManager association and signal on these kernel observations.
 
-iwd APIs: official iwd doc/{device,station,station-diagnostic,network}-api.txt
-at https://kernel.googlesource.com/pub/scm/network/wireless/iwd/+/master/doc/.
-ConnectedNetwork also exists during association: State is authoritative.
-GetOrderedNetworks only reads cached scan results; its strength is 100*dBm.
-Diagnostics are optional/experimental; Frequency is MHz, RSSI is dBm.
-Diagnostic TxBitrate/RxBitrate (documented as TxRate/RxRate) are 100 kbit/s,
-converted to decimal Mb/s. Sysfs speed is Mb/s.
-Signal percentage uses the conventional clamped 2*(dBm+100) approximation.
-
-No imports open sockets, read interfaces, spawn commands, or connect to D-Bus.
-With --kernel-only, no iwd connection is constructed: QML overlays native
-NetworkManager association and signal data onto the kernel observations.
 Only main() starts collection. stdout is the contract; stderr contains generic
-structured failure codes, never exception text, SSIDs, addresses or bus payloads.
+structured failure codes, never exception text or addresses.
 """
 
 import ipaddress
@@ -38,15 +27,6 @@ import threading
 import time
 
 
-IWD = "net.connman.iwd"
-DEVICE = IWD + ".Device"
-STATION = IWD + ".Station"
-NETWORK = IWD + ".Network"
-DIAGNOSTIC = IWD + ".StationDiagnostic"
-OBJECT_MANAGER = "org.freedesktop.DBus.ObjectManager"
-PROPERTIES = "org.freedesktop.DBus.Properties"
-DBUS = "org.freedesktop.DBus"
-CALL_TIMEOUT_MS = 1500
 IP_TIMEOUT = 2
 
 
@@ -69,18 +49,6 @@ def empty_status(message="Network status unavailable"):
 def numeric(value):
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
             and math.isfinite(value))
-
-
-def strength(dbm):
-    return max(0, min(100, 2 * (dbm + 100))) if numeric(dbm) else None
-
-
-def diagnostic_rate(diagnostics, direction):
-    # iwd src/diagnostic.c exports *Bitrate, src/netdev.c passes through
-    # NL80211_RATE_INFO_BITRATE32 (linux/nl80211.h: 100 kbit/s). The official
-    # station-diagnostic-api.txt calls the same units *Rate. Prefer actual API.
-    value = diagnostics.get(direction + "Bitrate", diagnostics.get(direction + "Rate"))
-    return value / 10 if numeric(value) and value > 0 else None
 
 
 def address_entries(addresses):
@@ -150,27 +118,7 @@ def mac_address(value):
     return value.lower()
 
 
-def stations(objects):
-    result = {}
-    for path, interfaces in objects.items():
-        device = interfaces.get(DEVICE, {})
-        station = interfaces.get(STATION)
-        if not device.get("Name") or station is None:
-            continue
-        state = station.get("State")
-        if state not in ("disconnected", "connecting", "connected", "disconnecting", "roaming"):
-            state = None
-        connected = state in ("connected", "roaming")
-        network = station.get("ConnectedNetwork") if connected or state == "connecting" else None
-        result[device["Name"]] = {
-            "path": path, "connected": connected, "network": network, "state": state,
-            "name": objects.get(network, {}).get(NETWORK, {}).get("Name", ""),
-            "diagnostic": DIAGNOSTIC in interfaces,
-        }
-    return result
-
-
-def choose_status(links, addresses, routes, devices, wifi, partial=False):
+def choose_status(links, addresses, routes, devices, partial=False):
     """Pure physical-link observations, independent of main-table default selection."""
     candidates = []
     for link in links:
@@ -179,17 +127,14 @@ def choose_status(links, addresses, routes, devices, wifi, partial=False):
         if "LOOPBACK" in link.get("flags", []) or not (
                 facts.get("physical") or facts.get("wireless")):
             continue
-        wireless = facts.get("wireless") or name in wifi
-        kind = "wifi" if wireless else (
+        kind = "wifi" if facts.get("wireless") else (
             "ethernet" if link.get("link_type") == "ether" else "other")
-        station = wifi.get(name)
-        connected = ("LOWER_UP" in link.get("flags", []) and "UP" in link.get("flags", [])
-                     and (not wireless or station is None or station["connected"]))
+        flags = link.get("flags", [])
+        connected = "LOWER_UP" in flags and "UP" in flags
         result = empty_status()
         del result["interfaces"], result["primaryInterface"]
-        result.update(available=True, connected=bool(connected), kind=kind,
-                      interface=name, name=(station["name"] if station and connected
-                                            else "") if kind == "wifi" else name)
+        result.update(available=True, connected=connected, kind=kind,
+                      interface=name, name="" if kind == "wifi" else name)
         if connected:
             mtu = link.get("mtu")
             result.update(address=first_address(addresses.get(name, [])),
@@ -197,10 +142,8 @@ def choose_status(links, addresses, routes, devices, wifi, partial=False):
                           mtu=mtu if isinstance(mtu, int) and not isinstance(mtu, bool)
                           and mtu > 0 else None,
                           mac=mac_address(link.get("address")))
-        incomplete = partial or (kind == "wifi" and (station is None or
-                                                   (connected and not result["name"])))
         result["message"] = "Connected locally" if connected else "Disconnected"
-        if incomplete:
+        if partial:
             result["message"] += "; some details unavailable"
         candidates.append(result)
     if not candidates:
@@ -312,207 +255,12 @@ def rfkill_for(name, sysfs=Path("/sys")):
     return "hard" if hard else "soft" if soft else None
 
 
-class Iwd:
-    """Private Gio bus connection; all iwd calls target a pinned unique owner."""
-
-    def __init__(self, gio, glib, changed):
-        self.gio, self.glib, self.changed = gio, glib, changed
-        self.bus = None
-        self.owner = ""
-        self.objects = {}
-        self.dirty = True
-        self.subscriptions = []
-        self.owner_subscription = None
-        self.connecting = None
-        self.connect_timeout = None
-        self.closed = False
-
-    def connect(self):
-        if self.closed or self.bus is not None or self.connecting is not None:
-            return
-        try:
-            address = self.gio.dbus_address_get_for_bus_sync(self.gio.BusType.SYSTEM, None)
-            self.connecting = self.gio.Cancellable()
-            self.connect_timeout = self.glib.timeout_add(3000, self.cancel_connect)
-            flags = (self.gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
-                     | self.gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION)
-            self.gio.DBusConnection.new_for_address(
-                address, flags, None, self.connecting, self.connected, None)
-        except Exception as error:
-            log_failure("bus_open", error)
-            if self.connect_timeout is not None:
-                self.glib.source_remove(self.connect_timeout)
-            self.cancel_connect()
-            self.connecting = None
-
-    def cancel_connect(self):
-        self.connect_timeout = None
-        if self.connecting is not None:
-            self.connecting.cancel()
-        return False
-
-    def connected(self, source, result, data):
-        if self.connect_timeout is not None:
-            self.glib.source_remove(self.connect_timeout)
-            self.connect_timeout = None
-        self.connecting = None
-        try:
-            bus = self.gio.DBusConnection.new_for_address_finish(result)
-            bus.set_exit_on_close(False)
-            if self.closed:
-                self.close_bus(bus)
-                return
-            self.bus = bus
-            bus.connect("closed", self.bus_closed)
-            self.owner_subscription = bus.signal_subscribe(
-                DBUS, DBUS, "NameOwnerChanged", "/org/freedesktop/DBus", IWD,
-                self.gio.DBusSignalFlags.NONE, self.owner_changed, None)
-            self.resolve_owner()
-        except Exception as error:
-            log_failure("bus_setup", error)
-        self.changed()
-
-    def call(self, destination, path, interface, method, parameters=None):
-        if self.bus is None:
-            raise RuntimeError("Bus unavailable")
-        return self.bus.call_sync(
-            destination, path, interface, method, parameters, None,
-            self.gio.DBusCallFlags.NO_AUTO_START, CALL_TIMEOUT_MS, None).unpack()[0]
-
-    def resolve_owner(self):
-        if self.bus is None or self.closed:
-            return
-        try:
-            owner = self.call(DBUS, "/org/freedesktop/DBus", DBUS, "GetNameOwner",
-                              self.glib.Variant("(s)", (IWD,)))
-            self.set_owner(owner)
-        except Exception as error:
-            log_failure("iwd_owner", error)
-            self.set_owner("")
-
-    def set_owner(self, owner):
-        if self.bus is None:
-            self.owner = ""
-            self.objects = {}
-            self.dirty = True
-            self.subscriptions = []
-            return
-        for subscription in self.subscriptions:
-            self.bus.signal_unsubscribe(subscription)
-        self.subscriptions = []
-        self.owner = owner if isinstance(owner, str) and owner.startswith(":") else ""
-        self.objects = {}
-        self.dirty = True
-        if self.owner:
-            for interface, member in ((PROPERTIES, "PropertiesChanged"),
-                                      (OBJECT_MANAGER, "InterfacesAdded"),
-                                      (OBJECT_MANAGER, "InterfacesRemoved")):
-                self.subscriptions.append(self.bus.signal_subscribe(
-                    self.owner, interface, member, None, None,
-                    self.gio.DBusSignalFlags.NONE, self.object_changed, None))
-
-    def owner_changed(self, bus, sender, path, interface, member, parameters, data):
-        # Resolve rather than trusting a queued old owner-change notification.
-        self.resolve_owner()
-        self.changed()
-
-    def object_changed(self, bus, sender, path, interface, member, parameters, data):
-        if sender == self.owner:
-            self.dirty = True
-            self.changed()
-
-    def bus_closed(self, bus, remote, error):
-        if bus is not self.bus:
-            return
-        log_failure("bus_closed", error)
-        self.bus = None
-        self.owner = ""
-        self.objects = {}
-        self.subscriptions = []
-        self.owner_subscription = None
-        self.changed()
-
-    def snapshot(self):
-        if not self.owner or self.bus is None:
-            return {}
-        if self.dirty:
-            try:
-                self.objects = self.call(self.owner, "/", OBJECT_MANAGER, "GetManagedObjects")
-                self.dirty = False
-            except Exception as error:
-                self.objects = {}
-                log_failure("iwd_objects", error)
-        return stations(self.objects)
-
-    def radio(self, station):
-        quality, frequency = None, None
-        tx, rx = None, None
-        if not station or not station["connected"] or not self.owner:
-            return quality, frequency, tx, rx
-        if station["diagnostic"]:
-            try:
-                diagnostics = self.call(self.owner, station["path"], DIAGNOSTIC, "GetDiagnostics")
-                quality = strength(diagnostics.get("RSSI"))
-                value = diagnostics.get("Frequency")
-                frequency = value if numeric(value) and value > 0 else None
-                tx, rx = (diagnostic_rate(diagnostics, direction) for direction in ("Tx", "Rx"))
-            except Exception as error:
-                log_failure("iwd_diagnostics", error)
-        if quality is None:
-            try:
-                cached = self.call(self.owner, station["path"], STATION, "GetOrderedNetworks")
-                for path, value in cached:
-                    if path == station["network"] and numeric(value):
-                        quality = strength(value / 100)
-                        break
-            except Exception as error:
-                log_failure("iwd_cached_strength", error)
-        return quality, frequency, tx, rx
-
-    def close_bus(self, bus):
-        cancel = self.gio.Cancellable()
-        timer = threading.Timer(2, cancel.cancel)
-        timer.start()
-        try:
-            bus.close_sync(cancel)
-        except Exception as error:
-            log_failure("bus_close", error)
-        finally:
-            timer.cancel()
-            timer.join()
-
-    def close(self):
-        self.closed = True
-        if self.connect_timeout is not None:
-            self.glib.source_remove(self.connect_timeout)
-            self.connect_timeout = None
-        if self.connecting is not None:
-            self.connecting.cancel()
-            # Complete a pending private-connection result so a successful
-            # connection racing shutdown is also explicitly closed.
-            deadline = time.monotonic() + 3
-            context = self.glib.MainContext.default()
-            while self.connecting is not None and time.monotonic() < deadline:
-                context.iteration(False)
-                time.sleep(0.01)
-            if self.connecting is not None:
-                log_failure("bus_open_cancel", TimeoutError())
-        if self.bus is not None:
-            bus, self.bus = self.bus, None
-            for subscription in self.subscriptions:
-                bus.signal_unsubscribe(subscription)
-            if self.owner_subscription is not None:
-                bus.signal_unsubscribe(self.owner_subscription)
-            self.close_bus(bus)
-
-
 class Monitor:
-    def __init__(self, gio, glib, glib_unix, output=None, *, kernel_only=False):
+    def __init__(self, glib, glib_unix, output=None):
         self.glib = glib
         self.glib_unix = glib_unix
         self.output = output if output is not None else sys.stdout
         self.loop = glib.MainLoop()
-        self.iwd = None if kernel_only else Iwd(gio, glib, self.schedule)
         self.rates = Rates()
         self.last = None
         self.netlink = None
@@ -604,11 +352,6 @@ class Monitor:
                 log_failure("ip_routes", error)
                 partial = True
                 routes_known = False
-        try:
-            wifi = self.iwd.snapshot() if self.iwd is not None else {}
-        except Exception as error:
-            log_failure("iwd_snapshot", error)
-            wifi = {}
         facts = {}
         for row in links:
             try:
@@ -616,7 +359,7 @@ class Monitor:
             except Exception as error:
                 log_failure("interface_facts", error)
                 partial = True
-        status = choose_status(links, addresses, routes if routes_known else [], facts, wifi, partial)
+        status = choose_status(links, addresses, routes if routes_known else [], facts, partial)
         rfkill_failed = False
         for item in status["interfaces"]:
             if item["kind"] == "wifi":
@@ -627,14 +370,10 @@ class Monitor:
                     if not self.rfkill_failed and not rfkill_failed:
                         log_failure("rfkill_read", error)
                     rfkill_failed = True
-            if not item["connected"]:
+            if not item["connected"] or item["kind"] != "ethernet":
                 continue
             try:
-                if item["kind"] == "wifi" and self.iwd is not None:
-                    (item["signal"], item["frequencyMHz"], item["txBitrateMbps"],
-                     item["rxBitrateMbps"]) = self.iwd.radio(wifi.get(item["interface"]))
-                elif item["kind"] == "ethernet":
-                    item["linkSpeedMbps"] = link_speed_for(item["interface"])
+                item["linkSpeedMbps"] = link_speed_for(item["interface"])
             except Exception as error:
                 log_failure("interface_details", error)
                 item["message"] = "Connected locally; some details unavailable"
@@ -647,8 +386,6 @@ class Monitor:
         if not status["connected"]:
             self.rates.previous = None
             return status
-        if status["kind"] == "wifi":
-            partial = partial or status["signal"] is None or status["frequencyMHz"] is None
         counters = None
         try:
             counters = counters_for(name)
@@ -656,9 +393,7 @@ class Monitor:
             log_failure("interface_counters", error)
             partial = True
         index = next(row.get("ifindex") for row in links if row["ifname"] == name)
-        identity = (name, index, self.iwd.owner if status["kind"] == "wifi" and self.iwd is not None else "",
-                    wifi.get(name, {}).get("network"))
-        down, up = self.rates.sample(identity, counters, time.monotonic())
+        down, up = self.rates.sample((name, index), counters, time.monotonic())
         status.update(downBytesPerSecond=down, upBytesPerSecond=up)
         if partial and "unavailable" not in status["message"]:
             status["message"] += "; some details unavailable"
@@ -677,10 +412,6 @@ class Monitor:
         return False
 
     def tick(self):
-        if self.iwd is not None:
-            self.iwd.connect()
-            if self.iwd.bus is not None and not self.iwd.owner:
-                self.iwd.resolve_owner()
         self.open_netlink()
         self.schedule()
         return not self.stopped
@@ -697,8 +428,6 @@ class Monitor:
                 self.glib.PRIORITY_DEFAULT, sig, self.stop)
                 for sig in (signal.SIGTERM, signal.SIGINT))
             self.open_netlink()
-            if self.iwd is not None:
-                self.iwd.connect()
             self.refresh()
             self.sources.append(self.glib.timeout_add_seconds(10, self.tick))
             if not self.stopped:
@@ -710,26 +439,20 @@ class Monitor:
                     self.glib.source_remove(source)
             if self.netlink is not None:
                 self.netlink.close()
-            if self.iwd is not None:
-                self.iwd.close()
 
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--kernel-only", action="store_true",
-                        help="Collect kernel observations without opening an iwd bus connection")
-    arguments = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__).parse_args()
     try:
         import gi
-        gi.require_version("Gio", "2.0")
         gi.require_version("GLibUnix", "2.0")
-        from gi.repository import Gio, GLib, GLibUnix  # type: ignore[attr-defined]
+        from gi.repository import GLib, GLibUnix  # type: ignore[attr-defined]
     except (ImportError, ValueError) as error:
         log_failure("dependency", error)
-        print(json.dumps(empty_status("Network monitor requires PyGObject/Gio")), flush=True)
+        print(json.dumps(empty_status("Network monitor requires PyGObject/GLib")), flush=True)
         return 1
-    monitor = Monitor(Gio, GLib, GLibUnix, kernel_only=arguments.kernel_only)
+    monitor = Monitor(GLib, GLibUnix)
     try:
         monitor.run()
     except Exception as error:

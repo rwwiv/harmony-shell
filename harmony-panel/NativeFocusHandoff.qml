@@ -7,7 +7,6 @@ import "FocusHandoffPolicy.js" as Policy
 
 Scope {
     id: root
-    property bool focusFollowsPointer: false
     property bool opened: false
     property bool ready: opened
     property var windows: []
@@ -20,12 +19,14 @@ Scope {
     property string outsideRole: "panel"
     property bool outsideAdmitBars: true
     property int openingRevision: 0
+    // Session alone holds the same grab while a keyboard confirmation replaces
+    // its content, including the return to the initiating action.
+    property bool holdForKeyboardTransition: false
     // Never intercept a bootstrap press before the compositor observer can
     // classify it. Layout/menu revisions temporarily release that grab too.
-    readonly property bool outsideReady: !focusFollowsPointer || !outsideSurfaces.length || outsideObserver.armed
-    readonly property bool bootstrap: focusFollowsPointer && opened && state.bootstrap
-    readonly property bool active: grab.active
-    readonly property alias nativeGrab: grab
+    readonly property bool outsideReady: !outsideSurfaces.length || outsideObserver.armed
+    readonly property bool bootstrap: opened && !holdForKeyboardTransition && state.bootstrap
+    readonly property bool grabWanted: opened && ready && (holdForKeyboardTransition || bootstrap && outsideReady)
     signal dismissed
 
     function beginOpening(keyboard, target = null) {
@@ -41,7 +42,7 @@ Scope {
         else if (target)
             requestedWindow = target;
         const window = requestedWindow || targetWindow;
-        if (!opened || !ready || !outsideReady || !window || focusFollowsPointer && !state.bootstrap)
+        if (!grabWanted || !window)
             return;
         // Both commits are synchronous: choose keyboard focus, then admit all
         // pointer targets without changing it. Never defer half a transaction.
@@ -49,7 +50,7 @@ Scope {
         // A first-frame callback can precede the active binding's update.
         // Evaluate it synchronously while only the requested target is admitted,
         // and retain the binding so movement/close still releases ownership.
-        grab.active = Qt.binding(() => root.opened && root.ready && root.outsideReady && (!root.focusFollowsPointer || root.state.bootstrap));
+        grab.active = Qt.binding(() => root.grabWanted);
         grab.windows = Qt.binding(() => root.windows);
     }
 
@@ -67,32 +68,28 @@ Scope {
         state = Policy.begin(false);
         pressedWindows = [];
     }
-    onReadyChanged: if (ready)
-        requestFocus(targetWindow, false)
-    onFocusFollowsPointerChanged: {
-        // Enabling live must release an existing legacy grab, not acquire one.
+    onHoldForKeyboardTransitionChanged: if (holdForKeyboardTransition) {
         state = Policy.begin(false);
         pressedWindows = [];
-        if (!focusFollowsPointer)
-            requestFocus(requestedWindow || targetWindow, false);
+        requestFocus(targetWindow, false);
     }
+    onReadyChanged: if (ready)
+        requestFocus(targetWindow, false)
     HyprlandFocusGrab {
         id: grab
         windows: root.windows
-        active: root.opened && root.ready && root.outsideReady && (!root.focusFollowsPointer || root.state.bootstrap)
+        active: root.grabWanted
         onCleared: {
-            if (root.focusFollowsPointer) {
-                root.state = Policy.begin(false);
-                root.pressedWindows = [];
-            } else {
+            root.state = Policy.begin(false);
+            root.pressedWindows = [];
+            if (root.holdForKeyboardTransition)
                 root.dismissed();
-            }
         }
     }
     OutsidePressBroker {
         id: outsideObserver
         objectName: "outsidePressBroker"
-        enabled: root.focusFollowsPointer && root.opened && root.ready && root.outsideSurfaces.length > 0
+        enabled: root.opened && root.ready && !root.holdForKeyboardTransition && root.outsideSurfaces.length > 0
         opening: root.openingRevision
         surfaces: root.outsideSurfaces
         innerLayers: root.outsideInnerLayers
@@ -120,7 +117,7 @@ Scope {
                 pressGuard.parent = observer;
             }
             // No native input region changes. The grab forwards outside motion
-            // to a window; legacy hover, unlike PointerHandler, accepts it.
+            // to a window; MouseArea hover accepts it outside item bounds.
             MouseArea {
                 parent: observer.parent
                 x: -16777216

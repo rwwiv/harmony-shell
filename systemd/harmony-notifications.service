@@ -3,7 +3,6 @@ Description=Harmony notification service
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
-ConditionPathExists=%h/.config/harmony/notification-service
 
 [Service]
 Type=exec

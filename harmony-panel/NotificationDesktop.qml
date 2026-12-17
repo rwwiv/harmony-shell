@@ -22,7 +22,6 @@ Scope {
         readonly property var monitors: Hyprland.monitors.values
         readonly property var toplevels: Hyprland.toplevels.values
         readonly property bool notificationCaptureActive: root.context.captureActive
-        readonly property var notificationSurfaces: []
     }
     QtObject {
         id: popupCoordinator
@@ -30,7 +29,6 @@ Scope {
         // Native window handles cannot cross the process boundary.
         readonly property var bars: []
         readonly property var owner: root.context.popupOwner ? root.context : null
-        property var notificationList: null
     }
     QtObject {
         id: history
@@ -76,7 +74,6 @@ Scope {
             readonly property var screen: modelData
             readonly property var descriptor: root.context.hosts.find(host => host.screenName === screen.name) || null
             readonly property alias popup: popup
-            readonly property alias childPopup: childPopup
 
             QtObject {
                 id: popup
@@ -84,10 +81,6 @@ Scope {
                 readonly property bool visible: proxy.descriptor?.popupVisible === true
                 readonly property real reservedHeight: proxy.descriptor?.reservedHeight ?? 38
                 readonly property real edgeOffset: proxy.descriptor?.edgeOffset ?? root.services.settings?.snapshot?.panel?.edgeInset ?? Style.panelEdgeInset
-            }
-            QtObject {
-                id: childPopup
-                readonly property bool visible: false
             }
             NotificationSurface {
                 services: desktopServices

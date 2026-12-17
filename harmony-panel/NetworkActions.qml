@@ -9,7 +9,6 @@ Item {
     property bool pickerMode: false
     property string adapterPath: ""
     property string page: "overview"
-    property var hiddenProposal: null
     property bool submitted: false
     property string respondedPromptId: ""
     property bool retrying: false
@@ -65,7 +64,6 @@ Item {
     function close() {
         pickerMode = false;
         connectionContext = null;
-        hiddenProposal = null;
         submitted = false;
         retrying = false;
         clearSecret();
@@ -76,23 +74,20 @@ Item {
         opened = false;
     }
     function navigate(next) {
-        if (next !== "confirm-hidden")
-            hiddenProposal = null;
         localError = "";
         if (rawPrompt || (connectionContext && connectionContext.page !== next))
             cancel();
         page = next;
-        if (next === "nearby")
-            scan();
     }
     function scan() {
         if (page !== "nearby" || !idle || !adapter.powered || scanning)
-            return;
+            return -1;
         const previous = controller.requestId;
         controller.request("scan", adapterPath, null, owner);
         if (controller.requestId !== previous + 1)
-            return;
+            return -1;
         localError = "";
+        return controller.requestId;
     }
     function clearConnection() {
         connectionContext = null;
@@ -117,7 +112,6 @@ Item {
     }
     function leaveManagement() {
         cancel();
-        hiddenProposal = null;
         page = "overview";
     }
     function canConnect(entry) {
@@ -223,52 +217,6 @@ Item {
         operation = "disconnect";
         controller.request("disconnect", selectedAdapter, target, lease);
     }
-    function validSsid(value) {
-        if (!value || /[\u0000-\u001f\u007f]/.test(value))
-            return false;
-        try {
-            return unescape(encodeURIComponent(value)).length <= 32;
-        } catch (_) {
-            return false;
-        }
-    }
-    function manual(ssid, security) {
-        if (!idle || !adapter.powered || !validSsid(ssid) || (security !== "open" && security !== "psk"))
-            return;
-        dispatchConnect("connect-hidden", adapterPath, {
-            ssid: ssid,
-            security: security
-        }, {
-            ssid: ssid,
-            page: "manual"
-        });
-    }
-    function prepareHidden(ssid) {
-        if (!idle || !adapter.powered || !validSsid(ssid))
-            return;
-        const proposal = {
-            ssid: ssid,
-            adapter: adapterPath,
-            owner: owner
-        };
-        navigate("confirm-hidden");
-        hiddenProposal = proposal;
-    }
-    function confirmHidden() {
-        const proposal = hiddenProposal;
-        if (!idle || !adapter.powered || !proposal || proposal.adapter !== adapterPath || proposal.owner !== owner || !validSsid(proposal.ssid))
-            return;
-        hiddenProposal = null;
-        dispatchConnect("connect-hidden", adapterPath, {
-            ssid: proposal.ssid,
-            security: "auto",
-            allowUnsecured: true
-        }, {
-            ssid: proposal.ssid,
-            page: "manual"
-        });
-        navigate("manual");
-    }
     function power(path) {
         const target = adapters.find(a => a.path === (path || adapterPath));
         if (ready && target && typeof target.powered === "boolean") {
@@ -313,18 +261,13 @@ Item {
     onOwnsLeaseChanged: {
         if (!ownsLease) {
             connectionContext = null;
-            hiddenProposal = null;
             submitted = false;
             retrying = false;
             clearSecret();
         }
     }
-    onReadyChanged: {
-        if (!ready) {
-            cancel();
-            hiddenProposal = null;
-        }
-    }
+    onReadyChanged: if (!ready)
+        cancel()
     onPromptKeyChanged: {
         if (prompt && retrying) {
             retrying = false;

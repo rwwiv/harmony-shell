@@ -8,7 +8,6 @@ import Quickshell.Hyprland
 import "PopupPlacement.js" as PopupPlacement
 import "OsdPlacement.js" as OsdPlacement
 import "components/PanelStyle.js" as Style
-import "Bluetooth.js" as BluetoothView
 import "InputLevel.js" as InputLevel
 
 Scope {
@@ -18,10 +17,7 @@ Scope {
     required property var screen
     property bool presentationVisible: true
     property bool animationsEnabled: true
-    readonly property bool focusFollowsPointer: services.settings?.snapshot?.interaction?.focusFollowsPointer === true
     readonly property int barHeight: 34
-    // panel.studyLayout chooses Controls and the bar; without settings the study shows.
-    readonly property bool desktopStudyEnabled: services.settings?.snapshot.panel.studyLayout !== false
     property bool osdFullscreen: OsdPlacement.fullscreen(screen ? screen.name : "", services.monitors || [], services.toplevels || [], Hyprland.activeToplevel)
     readonly property bool barVisible: presentationVisible
     readonly property alias osdPresentation: osdPresentation
@@ -38,14 +34,6 @@ Scope {
             sharedPopup.cancelMapping();
         }
     }
-    // Dismiss before the menu and the two modules swap: this handler connects
-    // before the row's bindings, so it runs first (MotionPropagationFixture).
-    onDesktopStudyEnabledChanged: {
-        if (coordinator && sharedPopup) {
-            coordinator.dismiss(root);
-            sharedPopup.cancelMapping();
-        }
-    }
     readonly property var workspaceSettings: services.settings ? services.settings.snapshot.workspaces : null
     readonly property int edgeInset: services.settings ? services.settings.snapshot.panel.edgeInset : Style.panelEdgeInset
     // Substitute service-free content in hidden geometry tests, using the real host.
@@ -53,24 +41,12 @@ Scope {
     property Component leftContentComponent: workspaces
     readonly property alias bar: panel
     readonly property alias popup: sharedPopup
-    readonly property alias childPopup: connectivityPopup
-    Loader {
-        active: root.services.primaryPanel === true && !!root.services.notificationState && root.services.notificationState.remote !== true
-        sourceComponent: Component {
-            NotificationSurface {
-                services: root.services
-                panelInstance: root
-                animationsEnabled: root.animationsEnabled
-            }
-        }
-    }
     readonly property Item trayControl: content.loadedContent?.trayControl ?? null
     readonly property alias calendarControl: clockButton
     readonly property Item networkControl: content.loadedContent?.networkControl ?? null
-    // Keep the hidden menu alive while its action handler finishes (notably Mixer).
+    // Keep the hidden menu alive while its action handler finishes.
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
-    onSelectedControlChanged: connectivityPopup.close(false)
     readonly property bool ownsPopup: coordinator.owner === root
     readonly property var activeWorkspace: (services.monitors || []).find(monitor => monitor.name === root.screen?.name)?.activeWorkspace || null
     readonly property bool activeWorkspaceFullscreen: activeWorkspace?.hasFullscreen === true
@@ -93,8 +69,6 @@ Scope {
     PanelPopover {
         id: sharedPopup
         animationsEnabled: root.animationsEnabled
-        childPopup: connectivityPopup
-        focusFollowsPointer: root.focusFollowsPointer
         panelWindow: panel
         panelHeight: root.barHeight
         placement: "top"
@@ -104,49 +78,7 @@ Scope {
         onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspace : null
         onDismissed: root.coordinator.dismiss(root)
         onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard, sharedPopup)
-        onKeyboardFocusRequested: explicitRequest => root.focusPopup(sharedPopup, explicitRequest)
-    }
-
-    ConnectivityPopover {
-        id: connectivityPopup
-        animationsEnabled: root.animationsEnabled
-        parentPopup: sharedPopup
-        focusFollowsPointer: root.focusFollowsPointer
-        onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard, connectivityPopup)
-        onKeyboardFocusRequested: explicitRequest => root.focusPopup(connectivityPopup, explicitRequest)
-    }
-    Connections {
-        target: sharedPopup.menu
-        ignoreUnknownSignals: true
-        function onDetailsRequested(destination, origin) {
-            connectivityPopup.open(destination === "bluetooth" ? bluetoothDetails : tailscaleDetails, origin);
-        }
-        function onTrayMenuRequested() {
-            connectivityPopup.close(false);
-            sharedPopup.requestKeyboardFocus(false);
-        }
-    }
-    Component {
-        id: bluetoothDetails
-        BluetoothMenu {
-            animationsEnabled: root.animationsEnabled
-            controller: root.services.bluetoothWireless || null
-            bluetoothState: BluetoothView.view(root.services.bluetoothState.snapshot)
-            errorText: root.services.bluetoothState.errorText || root.services.bluetoothActions.errorText
-            failure: root.services.bluetoothActions.failure
-            onActionRequested: {
-                root.coordinator.dismiss(root);
-                root.services.bluetoothActions.run(["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.bluetui -- bluetui')"]);
-            }
-        }
-    }
-    Component {
-        id: tailscaleDetails
-        VpnMenu {
-            animationsEnabled: root.animationsEnabled
-            controller: root.services.vpnState
-            onCopyRequested: value => Quickshell.clipboardText = value
-        }
+        onKeyboardFocusRequested: explicitRequest => root.focusPopup(explicitRequest)
     }
 
     function openTray(keyboard) {
@@ -189,26 +121,19 @@ Scope {
 
     // Admit every bar so a cross-screen click reaches its module, too.
     // Only the owner's local grab is active; popups never change screens.
-    function focusPopup(popup, explicitRequest = true) {
-        if (!ownsPopup || !sharedPopup.opened || !popup.opened)
+    function focusPopup(explicitRequest) {
+        if (!ownsPopup || !sharedPopup.opened)
             return;
-        popupGrab.requestFocus(popup, explicitRequest);
+        popupGrab.requestFocus(sharedPopup, explicitRequest);
     }
 
     NativeFocusHandoff {
         id: popupGrab
-        focusFollowsPointer: root.focusFollowsPointer
-        windows: [sharedPopup, connectivityPopup].concat(root.coordinator.bars)
-        outsideSurfaces: [sharedPopup.outsideSurface].concat(connectivityPopup.opened ? [connectivityPopup.outsideSurface] : [])
-        outsideInnerLayers: connectivityPopup.opened ? connectivityPopup.outsideInnerLayers.concat(sharedPopup.outsideInnerLayers, [
-            {
-                surface: connectivityPopup.outsideSurface,
-                item: connectivityPopup.frame,
-                dismiss: () => connectivityPopup.close(false)
-            }
-        ]) : sharedPopup.outsideInnerLayers
+        windows: [sharedPopup].concat(root.coordinator.bars)
+        outsideSurfaces: [sharedPopup.outsideSurface]
+        outsideInnerLayers: sharedPopup.outsideInnerLayers
         opened: root.ownsPopup && sharedPopup.opened
-        ready: opened && (!root.focusFollowsPointer || sharedPopup.mappedFrameSubmitted)
+        ready: opened && sharedPopup.mappedFrameSubmitted
         onDismissed: {
             root.coordinator.dismiss(root);
         }
@@ -458,7 +383,6 @@ Scope {
                 objectName: "vpn"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
-                visible: root.desktopStudyEnabled || !controlsButton.connectivityEnabled
                 snapshot: root.services.vpnState.snapshot
                 controller: root.services.vpnState
                 onCopyRequested: value => Quickshell.clipboardText = value
@@ -507,17 +431,10 @@ Scope {
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 controller: root.services.bluetoothWireless || null
-                visible: root.desktopStudyEnabled || !controlsButton.connectivityEnabled
                 snapshot: root.services.bluetoothState.snapshot
                 anyPopupOpen: root.coordinator.visible
-                errorText: root.services.bluetoothActions.errorText
-                failure: root.services.bluetoothActions.failure
                 popupActive: root.ownsPopup && root.coordinator.current === bluetoothButton && sharedPopup.opened
                 onPopupRequested: root.coordinator.toggle(root, bluetoothButton, "bluetooth", bluetoothButton.closeRequested)
-                onActionRequested: command => {
-                    root.coordinator.dismiss(root);
-                    root.services.bluetoothActions.run(command);
-                }
             }
             NetworkButton {
                 id: networkButton
@@ -530,14 +447,8 @@ Scope {
                 onClosePopupRequested: root.coordinator.dismiss(root)
                 snapshot: root.services.networkState.snapshot
                 anyPopupOpen: root.coordinator.visible
-                errorText: root.services.networkActions.errorText
-                failure: root.services.networkActions.failure || ""
                 popupActive: root.ownsPopup && root.coordinator.current === networkButton && sharedPopup.opened
                 onPopupRequested: root.coordinator.toggle(root, networkButton, "network", networkButton.closeRequested)
-                onActionRequested: command => {
-                    root.coordinator.dismiss(root);
-                    root.services.networkActions.run(command);
-                }
             }
             InputLevelMonitor {
                 id: inputLevelMonitor
@@ -563,7 +474,6 @@ Scope {
                     root.services.easyEffects?.refresh();
                     root.coordinator.toggle(root, microphoneButton, "microphone", microphoneButton.closeRequested);
                 }
-                onClosePopupRequested: root.coordinator.dismiss(root)
             }
             AudioButton {
                 id: outputButton
@@ -581,7 +491,6 @@ Scope {
                     root.services.easyEffects?.refresh();
                     root.coordinator.toggle(root, outputButton, "output", outputButton.closeRequested);
                 }
-                onClosePopupRequested: root.coordinator.dismiss(root)
             }
             BatteryButton {
                 id: batteryButton
@@ -609,32 +518,19 @@ Scope {
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 objectName: "panelControls"
-                connectivityEnabled: !root.desktopStudyEnabled
-                desktopStudyEnabled: root.desktopStudyEnabled
                 notificationController: root.services.notificationState || null
                 onNotificationsRequested: keyboard => {
                     root.coordinator.dismiss(root);
-                    if (root.services.notificationState?.remote === true) {
-                        if (!root.services.notificationState.requestHistory(root.screen.name, keyboard))
-                            console.warn("harmony-shell notifications: history request not admitted screen=" + root.screen.name);
-                    } else {
-                        root.services.notificationList?.toggle(root.screen, keyboard);
-                    }
+                    if (!root.services.notificationState?.requestHistory(root.screen.name, keyboard))
+                        console.warn("harmony-shell notifications: history request not admitted screen=" + root.screen.name);
                 }
                 onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
-                trayItems: root.services.trayItems || []
-                trayMenuSourceComponent: Component {
-                    TrayMenuSource {}
-                }
-                bluetoothController: root.services.bluetoothState
-                vpnController: root.services.vpnState
                 weather: root.services.weather || null
                 brightness: root.services.brightness || null
                 stats: root.services.systemStats || null
                 userName: root.services.controlsIdentity?.userName || ""
                 hostName: root.services.controlsIdentity?.hostName || ""
                 colorSchemeService: root.services.colorSchemeService || null
-                bluetoothActionError: root.services.bluetoothActions.errorText
                 inhibited: root.services.idleState.enabled
                 dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
                 dndShown: root.services.dndState ? (root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown) : null

@@ -8,7 +8,6 @@ Item {
     property color color: "#e0e0e0"
     property bool active: false
     property int renderType: Text.NativeRendering
-    property string harmonySymbol: Icons.IconStyle.heavy ? "dela" : "mochiy"
     // Retain the original maximum envelope; only paint size follows the bar token.
     readonly property rect layoutBounds: Qt.rect(0, 0, 23, 18)
     readonly property rect opticalBounds: layoutBounds
@@ -23,7 +22,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width
         height: Style.barHarmonyInkHeight
-        symbol: root.harmonySymbol
+        symbol: Icons.IconStyle.heavy ? "dela" : "mochiy"
         color: root.color
     }
 }

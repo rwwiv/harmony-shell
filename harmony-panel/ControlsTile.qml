@@ -12,24 +12,18 @@ PopupActionRow {
     property bool ownChange: false
     readonly property bool travelEnabled: motionReady && animationsEnabled && enabled && modeEnabled !== null
     property Component iconComponent
-    // Split controls share readback, base tone and one animation clock.
-    property ControlsTile stateSource: null
-    property bool joinedLeft: false
-    property bool joinedRight: false
     property real iconSize: 24
     property real iconSpacing: Style.compactSpacing
     property int textSize: Style.secondarySize
     property bool accentEnabled: false
     readonly property bool usesAccent: accentEnabled && PopupStyle.palette.accent.enabled === true
     readonly property color activeFill: usesAccent ? PopupStyle.palette.accent.color : inactiveForeground
-    readonly property color baseFill: stateSource ? stateSource.baseFill : enabled ? PopupStyle.buttonFill : PopupStyle.disabledFill
+    readonly property color baseFill: enabled ? PopupStyle.buttonFill : PopupStyle.disabledFill
     readonly property bool inverted: modeEnabled === true
     readonly property color inactiveForeground: PopupStyle.foreground
-    readonly property color activeForeground: usesAccent ? PopupStyle.palette.accent.foreground : accentEnabled ? PopupStyle.palette.surface.color : PopupStyle.palette.surface.color
-    property real stateAmount: stateSource ? stateSource.stateAmount : 0
+    readonly property color activeForeground: usesAccent ? PopupStyle.palette.accent.foreground : PopupStyle.palette.surface.color
+    property real stateAmount: 0
     function updateState() {
-        if (stateSource)
-            return;
         // Ownership is sampled for this value event only. Clearing the latch
         // must not finish a blend; an unrelated observation stops it and jumps.
         stateFade.stop();
@@ -42,7 +36,7 @@ PopupActionRow {
         }
     }
     onModeEnabledChanged: updateState()
-    onTravelEnabledChanged: if (!travelEnabled && !stateSource) {
+    onTravelEnabledChanged: if (!travelEnabled) {
         stateFade.stop();
         stateAmount = modeEnabled === true ? 1 : 0;
     }
@@ -69,14 +63,9 @@ PopupActionRow {
         clip: true
         Rectangle {
             id: tileBackground
-            x: root.joinedLeft ? -1 : 0
-            width: parent.width + (root.joinedLeft ? 1 : 0)
+            width: parent.width
             height: parent.height
             radius: root.cornerRadius
-            topLeftRadius: root.joinedLeft ? 0 : radius
-            bottomLeftRadius: topLeftRadius
-            topRightRadius: root.joinedRight ? 0 : radius
-            bottomRightRadius: topRightRadius
             property color pointerFill: root.pointerMotion.mix(root.baseFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
             readonly property color inactiveFill: !root.enabled ? root.baseFill : root.visualFocus ? (root.down ? PopupStyle.buttonPressed : PopupStyle.buttonFocus) : pointerFill
             color: Colors.mix(inactiveFill, root.activeFill, root.stateAmount)
@@ -85,10 +74,6 @@ PopupActionRow {
             Rectangle {
                 anchors.fill: parent
                 radius: root.cornerRadius
-                topLeftRadius: tileBackground.topLeftRadius
-                bottomLeftRadius: tileBackground.bottomLeftRadius
-                topRightRadius: tileBackground.topRightRadius
-                bottomRightRadius: tileBackground.bottomRightRadius
                 visible: root.stateAmount > 0
                 color: root.activeForeground
                 property real pointerOpacity: !root.enabled ? 0 : root.visualFocus ? (root.down ? 0.18 : 0.12) : 0.08 * root.pointerMotion.hoverAmount * (1 - root.pointerMotion.pressAmount) + 0.18 * root.pointerMotion.pressAmount

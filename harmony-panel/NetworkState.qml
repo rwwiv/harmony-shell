@@ -6,9 +6,8 @@ import "NetworkManagerSnapshot.js" as NetworkManagerSnapshot
 Scope {
     id: root
     property string helperPath: Quickshell.shellPath("network_monitor.py")
-    property bool networkManager: false
-    property var wirelessController: null
-    readonly property var snapshot: networkManager ? NetworkManagerSnapshot.merge(kernelSnapshot, wirelessController) : kernelSnapshot
+    required property NetworkManagerController wirelessController
+    readonly property var snapshot: NetworkManagerSnapshot.merge(kernelSnapshot, wirelessController)
     property var kernelSnapshot: ({
             available: false,
             connected: false,
@@ -16,7 +15,7 @@ Scope {
         })
     Process {
         id: monitor
-        command: ["python3", "-B", root.helperPath].concat(root.networkManager ? ["--kernel-only"] : [])
+        command: ["python3", "-B", root.helperPath]
         running: true
         onRunningChanged: {
             if (!running) {

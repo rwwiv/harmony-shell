@@ -11,7 +11,7 @@ Controls.Control {
     required property var controller
     property string pendingId: ""
     property string confirmation: ""
-    // Both directions of a keyboard transition need the same native grab.
+    // Hold keyboard ownership across confirmation and the return to its action.
     property bool keyboardGrab: false
     property bool keyboardInput: false
     property string activeId: ""

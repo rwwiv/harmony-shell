@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import "AudioDevices.js" as AudioDevices
 
 Scope {
@@ -15,18 +14,13 @@ Scope {
     readonly property var deviceRows: pipewire.ready ? AudioDevices.rows(pipewire.nodes.values, microphone, node ? node.id : -1) : []
     property string deviceError: ""
     property string muteError: ""
-    property string mixerError: ""
-    readonly property string actionError: deviceError || muteError || mixerError
+    readonly property string actionError: deviceError || muteError
     property bool ownFlip: false
     onMutedChanged: Qt.callLater(clearOwnFlip)
     onAvailableChanged: if (!available)
         ownFlip = false
     property int pendingDevice: -1
     property int switchTimeout: 2000
-    property bool mixerAttempted: false
-    property bool mixerStarted: false
-    // Injectable transport for isolated tests. Production owns exactly one per direction.
-    property var mixerProcess: launcher
 
     onNodeChanged: {
         ownFlip = false;
@@ -85,18 +79,6 @@ Scope {
             switchDeadline.restart();
     }
 
-    function openMixer() {
-        if (mixerProcess.running)
-            return;
-        mixerError = "";
-        mixerAttempted = true;
-        mixerStarted = false;
-        // Bound compositor admission, not the detached terminal's lifetime.
-        // Only fixed commands enter this shell expression; admission is not app readiness.
-        mixerProcess.command = ["timeout", "--kill-after=1s", "10s", "hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-terminal-exec --app-id=org.harmony.wiremix -- wiremix" + (microphone ? " -v recording" : "") + "')"];
-        mixerProcess.running = true;
-    }
-
     Timer {
         id: switchDeadline
         interval: root.switchTimeout
@@ -106,38 +88,6 @@ Scope {
             root.deviceError = "Device switch was not confirmed.";
             console.warn("harmony-panel: switch unconfirmed; microphone:", root.microphone, "requested:", root.pendingDevice, "actual:", root.node ? root.node.id : -1);
             root.pendingDevice = -1;
-        }
-    }
-
-    Connections {
-        target: root.mixerProcess
-        function onStarted() {
-            root.mixerStarted = true;
-        }
-        function onRunningChanged() {
-            if (!root.mixerProcess.running && root.mixerAttempted && !root.mixerStarted) {
-                root.mixerAttempted = false;
-                root.mixerError = "Could not request audio mixer.";
-                console.error("harmony-panel: mixer admission request failed to start; microphone:", root.microphone);
-            }
-        }
-        function onExited(exitCode, exitStatus) {
-            root.mixerAttempted = false;
-            if (exitCode !== 0 || exitStatus !== 0) {
-                root.mixerError = "Could not request audio mixer.";
-                console.error("harmony-panel: mixer admission request failed:", JSON.stringify(root.mixerProcess.command), "exitCode:", exitCode, "exitStatus:", exitStatus);
-            }
-        }
-    }
-
-    Process {
-        id: launcher
-        stderr: SplitParser {
-            onRead: data => console.warn("harmony-panel launcher stderr; microphone:", root.microphone, data)
-        }
-        stdout: SplitParser {
-            // Drain compositor admission output, which does not confirm app readiness.
-            onRead: data => {}
         }
     }
 }

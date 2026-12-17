@@ -13,11 +13,6 @@ IpcHandler {
         return layoutSupported && controller !== null && controller.screens.length > 0;
     }
 
-    // Read-only rollout check for direct hardware bindings on this revision.
-    function hardwareReadyV1(): bool {
-        return ready() && audioObserver !== null && mediaObserver !== null && brightnessObserver !== null;
-    }
-
     // Versioned admission response, never a claim of confirmed hardware success.
     function admitV1(action: string, value: real, text: string, monitor: string): string {
         if (!ready())
@@ -55,22 +50,6 @@ IpcHandler {
         if (action.startsWith("present-"))
             return controller.present(action.slice(8), value, text, monitor) ? "accepted" : "invalid";
         return "invalid";
-    }
-
-    function audio(direction: string, delta: int, monitor: string): string {
-        if (!ready())
-            return "";
-        const service = direction === "input" ? controller.audioInput : controller.audioOutput;
-        const node = service && service.node ? service.node.id : -1;
-        const ticket = controller.audio(direction, delta, monitor);
-        return ticket ? JSON.stringify({
-            ticket: ticket,
-            node: node
-        }) : "";
-    }
-
-    function confirm(ticket: int, level: real, muted: bool): string {
-        return controller.confirm(ticket, level, muted);
     }
 
     function present(kind: string, level: real, text: string, monitor: string): bool {

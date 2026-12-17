@@ -37,13 +37,11 @@ PanelWindow {
     readonly property real edgeOffset: PopupPlacement.unreservedOffset(panelHeight, reservedHeight) + panelGap + (panelWindow ? (placement === "top" ? panelWindow.margins.top : panelWindow.margins.bottom) : 0)
     readonly property alias placementHost: popupPlacementHost
     property Component contentComponent
-    property var childPopup: null
     property bool animationsEnabled: true
     property bool mappingEnabled: true
     // Resource/input ownership ends at close; only pixels outlive logical openness.
     property bool opened: false
     property bool keyboardOpening: false
-    property bool focusFollowsPointer: false
     property bool contentResetPending: false
     property bool retained: false
     property real presentationOpacity: 0
@@ -60,7 +58,6 @@ PanelWindow {
     readonly property var outsideSurface: ({
             window: root,
             namespace: "harmony-panel-popover",
-            side: root.childPopup?.visible ? (root.childPopup.outsideSide === "left" ? "right" : "left") : "only",
             items: [frame, frame.dropdownSurface, frame.textMenuSurface, root.menu?.overflowSurface || null]
         })
     readonly property var outsideInnerLayers: frame.outsideInnerLayers.map(layer => ({
@@ -147,8 +144,6 @@ PanelWindow {
     function cancelMapping() {
         // Screen transfer and bar disappearance cannot retain a fading surface.
         close();
-        if (childPopup)
-            childPopup.cancelMapping();
         fade.stop();
         openingFramePending = false;
         retained = false;
@@ -161,8 +156,6 @@ PanelWindow {
         contentResetPending = false;
         const wasOpened = opened;
         opened = false;
-        if (childPopup)
-            childPopup.close(false);
 
         frame.closeTextContextMenu();
         if (menu && typeof menu.closeDropdown === "function")
@@ -336,7 +329,7 @@ PanelWindow {
     PanelPopupFrame {
         id: frame
         parent: popupPlacementHost
-        focusFollowsPointer: root.focusFollowsPointer && root.opened
+        focusFollowsPointer: root.opened
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
         attachedTop: root.placement === "top" && root.panelGap <= 0
@@ -354,28 +347,8 @@ PanelWindow {
             if (root.opened)
                 Qt.callLater(root.resetVisibleContent);
         }
-        Keys.onEscapePressed: {
-            if (root.childPopup && root.childPopup.opened) {
-                const childMenu = root.childPopup.menu;
-                if (!childMenu || typeof childMenu.handleEscape !== "function" || !childMenu.handleEscape())
-                    root.childPopup.close(true);
-            } else if (!root.menu || typeof root.menu.handleEscape !== "function" || !root.menu.handleEscape())
-                root.close();
-        }
-    }
-
-    Item {
-        // Observe presses before buttons or the Controls overlay consume them.
-        // A passive grab leaves the original target's action and focus intact.
-        anchors.fill: parent
-        z: frame.Controls.Overlay.overlay ? frame.Controls.Overlay.overlay.z + 2 : 2
-        PointHandler {
-            acceptedButtons: Qt.AllButtons
-            onActiveChanged: {
-                if (active && root.childPopup)
-                    root.childPopup.close(false);
-            }
-        }
+        Keys.onEscapePressed: if (!root.menu || typeof root.menu.handleEscape !== "function" || !root.menu.handleEscape())
+            root.close()
     }
 
     Connections {

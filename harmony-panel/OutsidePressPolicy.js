@@ -6,6 +6,20 @@ function identifier(pid) {
     return String(pid) + "-" + Date.now() + "-" + (++nextId);
 }
 
+function blockers(role, admitBars) {
+    const result = {"qs-dmenu": "mapped"};
+    if (role === "panel" || role === "history") {
+        result["harmony-session"] = "mapped";
+        result["harmony-session-static"] = "mapped";
+        result["harmony-keybinds"] = "mapped";
+    }
+    if (role === "history")
+        result["harmony-panel-popover"] = "mapped";
+    if (admitBars)
+        result["harmony-panel"] = "under-pointer";
+    return result;
+}
+
 function lua(value) {
     if (value === null || value === undefined)
         return "nil";

@@ -11,12 +11,12 @@ Item {
     function receive(message) {
         if (!active || !message.startsWith("harmony-osd-v1|"))
             return false;
-        const match = /^harmony-osd-v1\|(audio-output|audio-input|mute-output|mute-input)\|(-?\d{1,3})$/.exec(message);
-        const value = match ? Number(match[2]) : NaN;
-        if (!match || !Number.isInteger(value) || Math.abs(value) > 100 || (match[1].startsWith("mute-") && value !== 0)) {
+        const match = /^harmony-osd-v1\|(audio-(?:output|input)|mute-(?:output|input)|brightness(?:-set)?|keyboard(?:-read)?|media-(?:play-pause|play|pause|stop|next|previous))\|(-?\d{1,3})$/.exec(message);
+        if (!match) {
             console.warn("harmony-osd: operation=native_input reason=invalid_event");
             return false;
         }
+        const value = Number(match[2]);
         const reply = router.admitV1(match[1], value, "", "");
         if (reply !== "accepted") {
             console.warn("harmony-osd: operation=native_input reason=admission_failed action=" + match[1] + " value=" + value + " reply=" + reply);

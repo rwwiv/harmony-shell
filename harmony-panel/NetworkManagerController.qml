@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Networking
 
-// Native 0.3.2 adapter for the WirelessController/NetworkActions contract.
+// Native 0.3.2 NetworkManager adapter for NetworkActions.
 // No helper process or credential store. Discovery and activation require UI actions.
 Scope {
     id: root
@@ -11,8 +11,6 @@ Scope {
     readonly property string kind: "wifi"
     readonly property string powerScope: "global"
     readonly property string powerLabel: qsTr("Wi-Fi (all adapters)")
-    readonly property bool supportsPerAdapterPower: false
-    readonly property bool supportsHiddenEnrollment: false
     property int requestDeadlineMs: 45000
     property int scanActivationDeadlineMs: 15000
 
@@ -27,9 +25,8 @@ Scope {
     property bool failed: false
     property bool busy: false
     property bool pending: false
-    property bool discovering: false
     property bool scanPending: false
-    property int scanRequestId: -1
+    property var scanReply: null
     property string errorText: ""
     property string errorCode: ""
     property string phase: ""
@@ -213,10 +210,7 @@ Scope {
         }
         if (scan && (!ready || !value.enabled || !value.hardware || !devices.some(d => d.object === scan.device)))
             stopScan(true);
-        if (scan && scan.device.scannerEnabled) {
-            scanPending = false;
-            scanDeadline.stop();
-        }
+        acknowledgeScanner();
         if (!operation)
             return;
         const op = operation;
@@ -357,11 +351,11 @@ Scope {
             network = networks.find(n => n.path === value && device && n.device === device.object);
         const adapter = device || (network ? devices.find(d => d.object === network.device) : null);
         if (action === "scan") {
-            startScan(adapter, owner);
+            startScan(adapter, target, owner);
             return;
         }
         if (!["power", "connect", "disconnect", "forget"].includes(action)) {
-            reject("Unsupported", qsTr("Use Network settings for hidden networks and enrollment."));
+            reject("Unsupported", qsTr("This Wi-Fi operation is not supported."));
             return;
         }
         if (!adapter || (action !== "power" && !network)) {
@@ -376,7 +370,7 @@ Scope {
             return;
         }
         if (action === "connect" && (security === "unsupported" || security === "8021x" && !object.known || abandoned.includes(object) || object.stateChanging)) {
-            reject("Unsupported", qsTr("This connection needs Network settings."));
+            reject("Unsupported", qsTr("This network cannot be joined right now."));
             return;
         }
         if (action === "connect" && (!networking.wifiEnabled || !networking.wifiHardwareEnabled) || action === "disconnect" && (!object.connected || !adapter.object.connected) || action === "forget" && !object.known || action === "power" && (typeof value !== "boolean" || value && !networking.wifiHardwareEnabled)) {
@@ -479,30 +473,38 @@ Scope {
         }
     }
 
-    function startScan(adapter, owner) {
+    function startScan(adapter, target, owner) {
         if (!adapter || !networking.wifiEnabled || !networking.wifiHardwareEnabled || networking.backend !== NetworkBackendType.NetworkManager || !networking.devices.values.includes(adapter.object) || !adapter.object.nmManaged) {
-            reject("InvalidState", qsTr("Wi-Fi is not available for scanning."));
+            scanReply = {id: requestId, owner: owner, target: target, error: qsTr("Wi-Fi is not available for scanning.")};
             return;
         }
         stopScan(false);
         scan = {
             device: adapter.object,
+            target: target,
             owner: owner,
             id: requestId,
             owned: !adapter.object.scannerEnabled
         };
-        scanRequestId = requestId;
         scanPending = true;
-        discovering = true;
         try {
             if (scan.owned)
                 scan.device.scannerEnabled = true;
-            scanPending = !scan.device.scannerEnabled;
-            if (scanPending)
-                scanDeadline.restart();
+            scanDeadline.restart();
+            Qt.callLater(refresh);
         } catch (_) {
             stopScan(true);
         }
+    }
+
+    function acknowledgeScanner() {
+        if (!scanPending || !scan || !snapshot.adapters.some(adapter => adapter.path === scan.target && adapter.scanning))
+            return;
+        // Quickshell exposes scanner activation, not per-scan completion.
+        // Keep it enabled for this lease so nearby networks remain available.
+        scanPending = false;
+        scanDeadline.stop();
+        scanReply = {id: scan.id, owner: scan.owner, target: scan.target, error: ""};
     }
 
     function stopScan(failedScan) {
@@ -510,19 +512,15 @@ Scope {
         scan = null;
         scanDeadline.stop();
         scanPending = false;
-        discovering = false;
         if (!previous)
             return;
-        if (failedScan && requestId === previous.id)
-            reject("ScanFailed", qsTr("Could not search for networks."));
-        else if (requestId === previous.id)
-            replyRequestId = previous.id;
+        if (failedScan)
+            scanReply = {id: previous.id, owner: previous.owner, target: previous.target, error: qsTr("Could not search for networks.")};
         try {
             if (previous.owned && previous.device)
                 previous.device.scannerEnabled = false;
         } catch (_) {
-            if (requestId === previous.id)
-                reject("ScanFailed", qsTr("Could not stop network search."));
+            console.warn("harmony-panel: could not stop NetworkManager scanner");
         }
     }
 
@@ -534,7 +532,7 @@ Scope {
         unavailable = true;
         service = "";
         errorCode = "Unavailable";
-        errorText = qsTr("Network controller unavailable; use Network settings.");
+        errorText = qsTr("Network controller unavailable.");
     }
 
     onObservationChanged: Qt.callLater(refresh)

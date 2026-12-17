@@ -31,7 +31,7 @@ Scope {
         return {
             namespace: value.namespace,
             screen: window?.screen?.name || "",
-            side: value.side || "only",
+            side: "only", // Older loaded compositor helpers still require this field.
             rects: (value.items || []).map(item => Policy.rect(window, item)).filter(rect => rect !== null)
         };
     }
@@ -40,6 +40,8 @@ Scope {
             active: enabled,
             opening: opening,
             pid: Quickshell.processId,
+            blockedBy: Policy.blockers(role, admitBars),
+            // A running compositor may still have the previous helper loaded.
             role: role,
             bars: admitBars,
             surfaces: enabled ? surfaces.map(surface) : [],

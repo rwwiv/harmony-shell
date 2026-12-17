@@ -7,10 +7,10 @@
 var zenbonesAccents = Object.freeze({red: "#E8838F", green: "#8BAE68", orange: "#D68C67", blue: "#61ABDA", magenta: "#CF86C1", cyan: "#65B8C1"});
 
 function defaults() {
-    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, studyLayout: true, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false}), workspaces: Object.freeze({
+    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), notifications: Object.freeze({retainActions: false}), network: Object.freeze({captivePortalCheck: false}), interaction: Object.freeze({focusFollowsPointer: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
+    }), notifications: Object.freeze({retainActions: false}), network: Object.freeze({captivePortalCheck: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
 }
 
 function keys(value, allowed, field) {
@@ -53,13 +53,14 @@ function parse(text) {
     if (has(network, "captivePortalCheck") && typeof network.captivePortalCheck !== "boolean")
         return {error: "$.network.captivePortalCheck: expected boolean"};
     const captivePortalCheck = has(network, "captivePortalCheck") ? network.captivePortalCheck : fallback.network.captivePortalCheck;
+    // Accept retired booleans so older settings still load. Neither is
+    // published: pointer focus and the current panel layout are unconditional.
     const interaction = has(value, "interaction") ? value.interaction : {};
     error = keys(interaction, ["focusFollowsPointer"], "$.interaction");
     if (error)
         return {error: error};
     if (has(interaction, "focusFollowsPointer") && typeof interaction.focusFollowsPointer !== "boolean")
         return {error: "$.interaction.focusFollowsPointer: expected boolean"};
-    const focusFollowsPointer = has(interaction, "focusFollowsPointer") ? interaction.focusFollowsPointer : fallback.interaction.focusFollowsPointer;
     const dictation = has(value, "dictation") ? value.dictation : {};
     error = keys(dictation, ["enabled"], "$.dictation");
     if (error)
@@ -93,13 +94,12 @@ function parse(text) {
     if (own("durationMs") && !integer(workspace.durationMs, 1000))
         return {error: "$.workspaces.durationMs: expected integer 0..1000"};
     const edgeInset = has(panel, "edgeInset") ? panel.edgeInset : fallback.panel.edgeInset;
-    const studyLayout = has(panel, "studyLayout") ? panel.studyLayout : fallback.panel.studyLayout;
     const launcherButton = has(panel, "launcherButton") ? panel.launcherButton : fallback.panel.launcherButton;
     const nowPlaying = has(panel, "nowPlaying") ? panel.nowPlaying : fallback.panel.nowPlaying;
     const trayInline = has(panel, "trayInline") ? panel.trayInline : fallback.panel.trayInline;
     const tunnels = has(panel, "tunnels") ? panel.tunnels : fallback.panel.tunnels;
     const appearance = has(value, "appearance") ? value.appearance : {};
-    error = keys(appearance, ["roundedCorners", "sliderTrackHeight", "sliderHoverThumb", "heavy", "harmonySymbol", "trayGlyph", "trayBacking", "notificationDismissAnimation", "notificationGrouping", "calendarMonthFadeTogether", "popup"], "$.appearance");
+    error = keys(appearance, ["roundedCorners", "sliderTrackHeight", "sliderHoverThumb", "heavy", "trayGlyph", "trayBacking", "notificationDismissAnimation", "notificationGrouping", "calendarMonthFadeTogether", "popup"], "$.appearance");
     if (error)
         return {error: error};
     if (has(appearance, "roundedCorners") && typeof appearance.roundedCorners !== "boolean")
@@ -111,8 +111,6 @@ function parse(text) {
     if (has(appearance, "sliderHoverThumb") && typeof appearance.sliderHoverThumb !== "boolean")
         return {error: "$.appearance.sliderHoverThumb: expected boolean"};
     const sliderHoverThumb = has(appearance, "sliderHoverThumb") ? appearance.sliderHoverThumb : fallback.appearance.sliderHoverThumb;
-    if (has(appearance, "harmonySymbol") && !["mochiy", "dela"].includes(appearance.harmonySymbol))
-        return {error: "$.appearance.harmonySymbol: expected mochiy or dela"};
     if (has(appearance, "trayBacking") && !["tile", "well"].includes(appearance.trayBacking))
         return {error: "$.appearance.trayBacking: expected tile or well"};
     const trayBacking = has(appearance, "trayBacking") ? appearance.trayBacking : fallback.appearance.trayBacking;
@@ -130,8 +128,7 @@ function parse(text) {
     const trayGlyph = has(appearance, "trayGlyph") ? appearance.trayGlyph : fallback.appearance.trayGlyph;
     if (has(appearance, "heavy") && typeof appearance.heavy !== "boolean")
         return {error: "$.appearance.heavy: expected boolean"};
-    // Accept the former selector at the input boundary, never in snapshots.
-    const heavy = has(appearance, "heavy") ? appearance.heavy : appearance.harmonySymbol === "dela";
+    const heavy = has(appearance, "heavy") ? appearance.heavy : fallback.appearance.heavy;
     const popup = has(appearance, "popup") ? appearance.popup : {};
     const popupDefaults = fallback.appearance.popup;
     error = keys(popup, Object.keys(popupDefaults), "$.appearance.popup");
@@ -170,8 +167,8 @@ function parse(text) {
         }
         palette[group] = Object.freeze(result);
     }
-    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, studyLayout: studyLayout, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels}), workspaces: Object.freeze({
+    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), notifications: Object.freeze({retainActions: retainActions}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), interaction: Object.freeze({focusFollowsPointer: focusFollowsPointer}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
+    }), notifications: Object.freeze({retainActions: retainActions}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
 }
