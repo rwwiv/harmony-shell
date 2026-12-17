@@ -1,14 +1,12 @@
 """Shared implementation for harmony-launcher and the one-shot qs-dmenu picker."""
 
 import argparse
-from contextlib import contextmanager
-import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import select
 import signal
-import stat
 import subprocess
 import sys
 import tempfile
@@ -17,6 +15,7 @@ import time
 SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony")
 CONFIG = Path(os.environ.get("HARMONY_DMENU_CONFIG") or SHARE / "dmenu")
 LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.qml")
+LAUNCHER_UNIT = "harmony-launcher.service"
 THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
 ICON_THEME = THEME.parent / "icons.theme"
 MAX_INPUT = 4 * 1024 * 1024
@@ -99,15 +98,13 @@ def parse_display_args(parser, argv):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(prog="qs-dmenu", description="Select a stdin line or return typed text using Quickshell.")
-    parser.add_argument("--dmenu", action="store_true", help="accepted for Walker compatibility")
     parser.add_argument("--inputonly", action="store_true", help="return typed text instead of a choice")
     add_display_options(parser, "Search…")
-    parser.set_defaults(apps=False, launch_app=None, program="qs-dmenu")
     return parse_display_args(parser, argv)
 
 
 def parse_launcher_args(argv):
-    parser = argparse.ArgumentParser(prog="harmony-launcher", description="Toggle the Spotlight-style launcher. Start preloads it in the background; stop shuts it down.")
+    parser = argparse.ArgumentParser(prog="harmony-launcher", description="Toggle the Spotlight-style launcher. Start preloads its user service; stop shuts it down.")
     parser.add_argument("command", nargs="?", choices=("toggle", "start", "stop"), default="toggle")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--launch-app", metavar="ID", help=argparse.SUPPRESS)
@@ -120,13 +117,12 @@ def parse_launcher_args(argv):
     parser.add_argument("--mode", choices=("auto", "clipboard", "emoji"), default="auto")
     action.add_argument("--refresh-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
+    action.add_argument("--service-action", choices=("run", "ready", "stop"), help=argparse.SUPPRESS)
     add_display_options(parser, "Search…")
-    parser.set_defaults(apps=True, inputonly=False, program="harmony-launcher")
+    parser.set_defaults(program="harmony-launcher")
     args = parse_display_args(parser, argv)
-    if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons) and args.command != "toggle":
+    if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons or args.service_action) and args.command != "toggle":
         parser.error("private helper actions cannot be combined with start or stop")
-    args.warmup = args.command == "start"
-    args.stop = args.command == "stop"
     return args
 
 
@@ -161,46 +157,6 @@ def run_owned(command, *, timeout=None, **kwargs):
         return subprocess.CompletedProcess(command, returncode)
 
 
-@contextmanager
-def application_instance(enabled, wait=False):
-    if not enabled:
-        yield True
-        return
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime or not Path(runtime).is_absolute():
-        raise ValueError("harmony-launcher requires XDG_RUNTIME_DIR for its instance lock")
-    directory = Path(runtime) / "harmony"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    info = directory.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
-        raise ValueError(f"unsafe application runtime directory: {directory}")
-    if info.st_mode & 0o077:
-        directory.chmod(0o700, follow_symlinks=False)
-    path = directory / "launcher.lock"
-    descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
-    try:
-        info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
-            raise ValueError(f"unsafe application lock file: {path}")
-        deadline = time.monotonic() + 8
-        while True:
-            try:
-                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if not wait:
-                    yield False
-                    return
-                if time.monotonic() >= deadline:
-                    raise ValueError("timed out waiting for application launcher startup")
-                time.sleep(0.025)
-        yield True
-    finally:
-        # Closing releases the kernel lock, including on errors/signals. Do not
-        # unlink: replacing the inode would let racing invocations lock different files.
-        os.close(descriptor)
-
-
 def run_picker(request):
     # Private per-invocation files keep options out of argv/logs and concurrent
     # calls isolated. The context also cleans up on cancellation and failures.
@@ -214,8 +170,6 @@ def run_picker(request):
             "QS_DMENU_REQUEST": str(request_path),
             "QS_DMENU_RESPONSE": str(response_path),
         }
-        if request.get("apps", False):
-            env["QS_ICON_THEME"] = read_icon_theme()
         # Interactive: lifetime is controlled by selection, Escape, or a signal,
         # rather than a timeout. run_owned reaps the child on interruption.
         process = run_owned(
@@ -234,9 +188,7 @@ def run_picker(request):
         text = response.get("text")
         if not isinstance(text, str) or "\n" in text or "\0" in text:
             raise ValueError("picker returned an invalid selection")
-        if request.get("apps", False):
-            validate_desktop_id(text)
-        elif not request["inputOnly"] and text not in request["options"]:
+        if not request["inputOnly"] and text not in request["options"]:
             raise ValueError("picker returned an option not present in stdin")
         return text
 
@@ -275,12 +227,17 @@ def launch_application(desktop_id):
         raise ValueError(f"launch handoff for {desktop_id!r} exited with status {process.returncode}; inspect journalctl --user -t harmony-launcher")
 
 
-def launcher_ipc(method, argument=None):
-    command = ["quickshell", "ipc", "--path", str(LAUNCHER), "call", "launcher", method]
+def launcher_ipc(method, argument=None, *, pid=None):
+    instance = ["--pid", str(pid)] if pid is not None else ["--path", str(LAUNCHER)]
+    command = ["quickshell", "ipc", *instance, "call", "launcher", method]
     if argument is not None:
         command.append(argument)
     # Never retry a timed-out toggle: the remote side may already have applied it.
     return subprocess.run(command, capture_output=True, text=True, timeout=2, check=False)
+
+
+def ipc_detail(response):
+    return (response.stderr + response.stdout).strip() or f"exit status {response.returncode}"
 
 
 def open_file(filename):
@@ -334,60 +291,130 @@ def ipc_acknowledged(response, method):
     # Quickshell can return zero for a connection whose handler failed. Never
     # replay a mutating call when the response doesn't acknowledge its result.
     if response.returncode == 0 and method != "ping":
-        raise ValueError(f"launcher {method} was not acknowledged: " + response.stderr.strip() + response.stdout.strip())
+        raise ValueError(f"launcher {method} was not acknowledged: {ipc_detail(response)}")
     return False
 
 
-def toggle_launcher(args):
+def launcher_options(args):
     options = {"width": args.width, "minHeight": args.minheight, "maxHeight": args.maxheight, "prompt": args.prompt}
     if args.mode != "auto":
         options["mode"] = args.mode
-    method = "quit" if args.stop else "ping" if args.warmup else "toggle"
-    argument = json.dumps(options) if method == "toggle" else None
-    response = launcher_ipc(method, argument)
-    if ipc_acknowledged(response, method):
-        return 0
-    if args.stop:
-        raise ValueError("cannot stop launcher: " + response.stderr.strip() + response.stdout.strip())
+    return options
 
-    # Only cold starts take a lock. Retest after acquiring it, since another
-    # shortcut press may have finished starting the daemon while we waited.
-    with application_instance(True, wait=True):
-        response = launcher_ipc(method, argument)
-        if ipc_acknowledged(response, method):
+
+def run_launcher_service(args):
+    request = launcher_options(args) | {
+        "options": [], "inputOnly": False, "apps": True,
+        "palette": read_palette(), "looseIcons": read_loose_icons(),
+    }
+    env = os.environ | {
+        "QS_ICON_THEME": read_icon_theme(),
+        "QS_LAUNCHER_REQUEST": json.dumps(request),
+    }
+    command = ["/usr/bin/quickshell", "--no-duplicate", "--path", str(LAUNCHER)]
+    os.execve(command[0], command, env)
+
+
+def wait_for_launcher(pid):
+    if not pid:
+        raise ValueError("launcher process exited before IPC startup")
+    deadline = time.monotonic() + 8
+    while True:
+        response = launcher_ipc("ping", pid=pid)
+        if ipc_acknowledged(response, "ping"):
             return 0
-        request = options | {
-            "options": [], "inputOnly": False, "apps": True,
-            "palette": read_palette(), "looseIcons": read_loose_icons(),
-        }
-        env = os.environ | {
-            "QS_ICON_THEME": read_icon_theme(),
-            "QS_LAUNCHER_REQUEST": json.dumps(request),
-        }
-        started = subprocess.run(
-            ["quickshell", "--daemonize", "--no-duplicate", "--path", str(LAUNCHER)],
-            env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-            timeout=5, check=False,
-        )
-        if started.returncode != 0:
-            raise ValueError("launcher startup failed: " + started.stderr.strip() + started.stdout.strip())
-        deadline = time.monotonic() + 3
-        while True:
-            ready = launcher_ipc("ping")
-            if ipc_acknowledged(ready, "ping"):
-                break
-            if time.monotonic() >= deadline:
-                raise ValueError("launcher IPC did not become ready: " + ready.stderr.strip() + ready.stdout.strip())
-            time.sleep(0.025)
-        if not args.warmup:
-            response = launcher_ipc("toggle", argument)
-            if not ipc_acknowledged(response, "toggle"):
-                raise ValueError("launcher toggle failed: " + response.stderr.strip() + response.stdout.strip())
+        if time.monotonic() >= deadline:
+            raise ValueError(f"launcher IPC did not become ready: {ipc_detail(response)}")
+        time.sleep(0.05)
+
+
+def stop_launcher_service(pid):
+    if not pid:
+        return 0
+    try:
+        descriptor = os.pidfd_open(pid)
+    except ProcessLookupError:
+        return 0
+    try:
+        response = launcher_ipc("quit", pid=pid)
+        if not ipc_acknowledged(response, "quit") and not select.select([descriptor], [], [], 0)[0]:
+            raise ValueError(f"launcher quit failed: {ipc_detail(response)}")
+        # systemd signals the remaining cgroup as soon as ExecStop exits.
+        # Give the launcher time to finish its active handoff first.
+        if not select.select([descriptor], [], [], 17)[0]:
+            raise ValueError("launcher did not exit after accepting quit")
+    finally:
+        os.close(descriptor)
+    return 0
+
+
+def control_launcher_service(command):
+    response = subprocess.run(
+        ["systemctl", "--user", command, LAUNCHER_UNIT],
+        capture_output=True, text=True, timeout=15 if command == "start" else 45, check=False,
+    )
+    if response.returncode:
+        raise ValueError(f"cannot {command} {LAUNCHER_UNIT}: {ipc_detail(response)}")
+    return 0
+
+
+def toggle_launcher(args):
+    if args.service_action == "run":
+        return run_launcher_service(args)
+    if args.service_action == "ready":
+        return wait_for_launcher(int(os.environ.get("MAINPID") or 0))
+    if args.service_action == "stop":
+        return stop_launcher_service(int(os.environ.get("MAINPID") or 0))
+    if args.command != "toggle":
+        return control_launcher_service(args.command)
+
+    argument = json.dumps(launcher_options(args))
+    response = launcher_ipc("toggle", argument)
+    if ipc_acknowledged(response, "toggle"):
+        return 0
+    if response.returncode not in (1, 255):
+        raise ValueError(f"launcher toggle failed: {ipc_detail(response)}")
+
+    # systemd coalesces concurrent starts and waits for ExecStartPost's IPC probe.
+    control_launcher_service("start")
+    response = launcher_ipc("toggle", argument)
+    if not ipc_acknowledged(response, "toggle"):
+        raise ValueError(f"launcher toggle failed: {ipc_detail(response)}")
     return 0
 
 
 def main(argv=None):
-    return run_args(parse_args(argv))
+    args = parse_args(argv)
+    try:
+        options = [] if args.inputonly else read_options(sys.stdin)
+        if not options and not args.inputonly:
+            return 1
+        request = {
+            "options": options, "inputOnly": args.inputonly,
+            "prompt": args.prompt, "width": args.width,
+            "minHeight": args.minheight, "maxHeight": args.maxheight,
+            "palette": read_palette(),
+        }
+        selection = run_picker(request)
+        if selection is None:
+            return 1
+        print(selection, flush=True)
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    except BrokenPipeError:
+        return closed_stdout("qs-dmenu: stdout pipe closed before selection was delivered")
+    except (OSError, ValueError) as error:
+        print(f"qs-dmenu: {error}", file=sys.stderr)
+        return 2
+
+
+def closed_stdout(message):
+    # Prevent Python from retrying the failed buffered write at shutdown.
+    with open(os.devnull, "w") as sink:
+        os.dup2(sink.fileno(), sys.stdout.fileno())
+    print(message, file=sys.stderr)
+    return 2
 
 
 def launcher_main(argv=None):
@@ -425,33 +452,14 @@ def run_args(args):
         if args.launch_app is not None:
             launch_application(args.launch_app)
             return 0
-        if args.apps:
-            return toggle_launcher(args)
-        options = [] if args.inputonly else read_options(sys.stdin)
-        if not options and not args.inputonly:
-            return 1
-        request = {
-            "options": options, "inputOnly": args.inputonly, "apps": False,
-            "prompt": args.prompt, "width": args.width,
-            "minHeight": args.minheight, "maxHeight": args.maxheight,
-            "palette": read_palette(), "looseIcons": {},
-        }
-        selection = run_picker(request)
-        if selection is None:
-            return 1
-        print(selection, flush=True)
-        return 0
+        return toggle_launcher(args)
     except KeyboardInterrupt:
         return 130
     except subprocess.TimeoutExpired as error:
         print(f"{args.program}: launcher operation timed out after {error.timeout}s; not retried", file=sys.stderr)
         return 2
     except BrokenPipeError:
-        # Prevent Python from retrying the failed buffered write at shutdown.
-        with open(os.devnull, "w") as sink:
-            os.dup2(sink.fileno(), sys.stdout.fileno())
-        print("qs-dmenu: stdout pipe closed before selection was delivered", file=sys.stderr)
-        return 2
+        return closed_stdout(f"{args.program}: stdout pipe closed before the response was delivered")
     except (OSError, ValueError, UnicodeError) as error:
         print(f"{args.program}: {error}", file=sys.stderr)
         return 2

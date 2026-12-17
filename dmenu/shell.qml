@@ -7,8 +7,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import "components" as Shared
 import "components/scheme" as Scheme
-import "Applications.js" as Applications
-import "Icons.js" as Icons
 
 Scope {
     id: root
@@ -22,7 +20,6 @@ Scope {
     property bool finishing: false
     property bool animationsEnabled: true
     readonly property bool scrollTrace: Quickshell.env("QS_SCROLL_TRACE") === "1"
-    readonly property var applications: request && request.apps ? Applications.rows(DesktopEntries.applications.values, icon => Icons.resolve(icon, name => Quickshell.iconPath(name, true), request.looseIcons || {})) : []
 
     Component.onCompleted: {
         Quickshell.watchFiles = false;
@@ -40,24 +37,23 @@ Scope {
         }));
     }
 
-    function chooseApplication(desktopId) {
-        // An entry can disappear while the picker is open. Never substitute
-        // another app by looking up its display name.
-        if (!applications.some(application => application.desktopId === desktopId)) {
-            console.error("qs-dmenu: selected desktop entry is no longer available:", desktopId);
-            Qt.quit();
-            return;
-        }
-        finish(true, desktopId);
-    }
-
     FileView {
         id: requestFile
         preload: true
         path: Quickshell.env("QS_DMENU_REQUEST")
         onLoaded: {
             try {
-                root.request = JSON.parse(text());
+                const input = JSON.parse(text());
+                // Only stdin choices or typed text may reach this surface.
+                root.request = {
+                    options: input.options,
+                    inputOnly: input.inputOnly,
+                    prompt: input.prompt,
+                    width: input.width,
+                    minHeight: input.minHeight,
+                    maxHeight: input.maxHeight,
+                    palette: input.palette
+                };
             } catch (error) {
                 console.error("qs-dmenu: invalid request JSON:", error);
                 Qt.quit();
@@ -109,12 +105,10 @@ Scope {
                 lightScheme: Scheme.ColorScheme.light
                 animationsEnabled: root.animationsEnabled
                 scrollTrace: root.scrollTrace
-                applications: root.applications
                 availableWidth: window.screen.width
                 availableHeight: window.screen.height
                 enabled: !root.finishing
                 onChosen: text => root.finish(true, text)
-                onAppChosen: desktopId => root.chooseApplication(desktopId)
                 onCancelled: root.finish(false, "")
             }
         }

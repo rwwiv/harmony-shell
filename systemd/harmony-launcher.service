@@ -1,0 +1,18 @@
+[Unit]
+Description=Harmony Quickshell launcher
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -B %h/.local/lib/harmony/dmenu/launcher_entry.py --service-action run
+ExecStartPost=/usr/bin/python3 -B %h/.local/lib/harmony/dmenu/launcher_entry.py --service-action ready
+ExecStop=/usr/bin/python3 -B %h/.local/lib/harmony/dmenu/launcher_entry.py --service-action stop
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=10
+TimeoutStopSec=20
+
+[Install]
+WantedBy=graphical-session.target

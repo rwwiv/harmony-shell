@@ -1,8 +1,10 @@
 #!/bin/sh
 # Avoid Python startup for the resident launcher's default shortcut.
-config="$HOME/.local/share/harmony/dmenu"
+share="${HARMONY_SHARE_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/harmony}"
+config="${HARMONY_DMENU_CONFIG:-$share/dmenu}"
+launcher="${HARMONY_LAUNCHER_CONFIG:-$config/Launcher.qml}"
 
-if [ "$#" -eq 0 ] && [ "${QS_LAUNCHER_FAST_PATH:-1}" != 0 ]; then
+if [ "$#" -eq 0 ]; then
     reply=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/harmony-launcher-ipc.XXXXXX") || exit 2
     client=
     cleanup() {
@@ -21,7 +23,7 @@ if [ "$#" -eq 0 ] && [ "${QS_LAUNCHER_FAST_PATH:-1}" != 0 ]; then
     trap cancel HUP INT TERM
     # Keep these defaults in sync with launcher_cli.parse_launcher_args.
     options='{"width":644,"minHeight":350,"maxHeight":350,"prompt":"Search…"}'
-    timeout --foreground --kill-after=1s 2s quickshell ipc --path "$config/Launcher.qml" call launcher toggle "$options" >"$reply" &
+    timeout --foreground --kill-after=1s 2s quickshell ipc --path "$launcher" call launcher toggle "$options" >"$reply" &
     client=$!
     if wait "$client"; then
         client=
@@ -44,7 +46,7 @@ if [ "$#" -eq 0 ] && [ "${QS_LAUNCHER_FAST_PATH:-1}" != 0 ]; then
                 exit 2
                 ;;
         esac
-        # An unavailable resident follows the existing locked startup/recheck path.
+        # The full CLI can recover through the launcher user service.
     fi
     cleanup || exit 2
     trap - 0 HUP INT TERM

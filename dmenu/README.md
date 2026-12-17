@@ -8,7 +8,8 @@ Installed QML lives in `$XDG_DATA_HOME/harmony/dmenu` (default
 `~/.local/share/harmony/dmenu`); Python helpers and sibling modules live in
 `~/.local/lib/harmony/dmenu`. `HARMONY_SHARE_ROOT` selects a different resource
 root, `HARMONY_DMENU_CONFIG` a picker directory, and `HARMONY_LAUNCHER_CONFIG`
-an explicit launcher IPC/launch path for source runs.
+an explicit launcher config. Launcher path overrides must match between the
+client and service; set service-side overrides in a unit drop-in.
 
 Run these yourself: the menu takes keyboard focus until Enter or Escape.
 
@@ -66,8 +67,8 @@ is not repeated when result counts change or delegates reflow. Input-only mode
 describes accepting typed text instead of hidden results. No query or selection
 text is added to logs.
 
-Supported Walker-style flags: `--dmenu` (no-op), `-p`/`--prompt`, `--inputonly`,
-`--width`, `--minheight`, and `--maxheight`. Heights apply to the results area;
+Supported flags: `-p`/`--prompt`, `--inputonly`, `--width`, `--minheight`, and
+`--maxheight`. Heights apply to the results area;
 the search box, padding, and footer are additional. Dimensions are logical pixels
 and clamped to the screen. Selection input is limited to 10000 lines and 4 Mi
 characters; NULs are rejected. Stdin is read to EOF before opening the menu.
@@ -89,12 +90,11 @@ read failures log a warning and retain the previous list.
 Super+Space (or a second `harmony-launcher`) hides an open launcher. Escape, click-out, and
 selection also hide it; its process and app catalogue remain resident. Opening
 again clears the query and selection and restores keyboard focus to search.
-Only the first invocation initializes Qt and scans standalone icons. The warm
+Only service startup initializes Qt and scans standalone icons. The warm
 path is one IPC call, with no palette reads or icon scans. No-argument invocation
 uses a small shell client instead of starting Python. Explicit arguments and
-cold-start recovery use the full Python CLI. Set `QS_LAUNCHER_FAST_PATH=0` to
-bypass the shell optimization. Both paths validate acknowledgements and do not
-replay timed-out or ambiguously successful toggles. The shell path requires
+cold-start recovery use the full Python CLI. Both paths validate acknowledgements
+and do not replay timed-out or ambiguously successful toggles. The shell path requires
 coreutils `timeout` and bounds IPC to two seconds. Empty Auto queries
 skip result matching and create no result delegates; icons load asynchronously.
 Set `searchFirst: false` in `Launcher.qml` to restore the empty-query app list.
@@ -109,15 +109,18 @@ off by default. `blocking: false` leaves native delivery intact. Historical
 headless checks compared the same wheel sequences with tracing on and off;
 that suite has been removed pending a rewrite.
 
-Run these yourself: stopping closes the launcher, and toggling opens it with
-keyboard focus. Environment changes require a new resident process; exporting
-variables on a warm `harmony-launcher` invocation only changes the IPC client's
-environment.
+Set these variables in a service drop-in with
+`systemctl --user edit --drop-in=wheel-trace.conf harmony-launcher.service`:
+
+```ini
+[Service]
+Environment=QS_SCROLL_TRACE=1 QT_LOGGING_RULES=qt.quick.flickable.wheel.debug=true
+```
+
+Restart the resident yourself, then toggle it open:
 
 ```sh
-harmony-launcher stop
-QS_SCROLL_TRACE=1 QT_LOGGING_RULES='qt.quick.flickable.wheel.debug=true' harmony-launcher start
-quickshell log --path ~/.local/share/harmony/dmenu/Launcher.qml --rules 'qt.quick.flickable.wheel.debug=true'
+systemctl --user restart harmony-launcher.service
 harmony-launcher
 ```
 
@@ -125,7 +128,7 @@ Confirm `harmony-scroll enabled`, enter a query with overflowing results, wait
 for results to settle, then scroll over the list. Close with Escape and read:
 
 ```sh
-quickshell log --path ~/.local/share/harmony/dmenu/Launcher.qml --rules 'qt.quick.flickable.wheel.debug=true'
+journalctl --user -u harmony-launcher.service
 ```
 
 Qt 6.11.2's `qquickflickable.cpp` defines that exact category and logs the native
@@ -137,28 +140,40 @@ input mask; host records without list records narrow it to item delivery. List
 records expose bounds, interactivity, and viewport movement. Missing debug logs
 alone do not prove missing wheel events.
 
-Disable tracing by restarting without either variable:
+Disable tracing by removing the diagnostic drop-in, then reloading and
+restarting the service:
 
 ```sh
-harmony-launcher stop
-env -u QS_SCROLL_TRACE -u QT_LOGGING_RULES harmony-launcher start
+rm ~/.config/systemd/user/harmony-launcher.service.d/wheel-trace.conf
+systemctl --user daemon-reload
+systemctl --user restart harmony-launcher.service
 ```
 
 One-shot stdin pickers also accept `QS_SCROLL_TRACE=1`; they report picker/list
 boundaries to stderr and their own Quickshell log.
 
+### Launcher service
+
 ```sh
 harmony-launcher start  # start hidden, without taking keyboard focus
 harmony-launcher stop   # hide and stop; active launch handoff finishes first
-quickshell log --path ~/.local/share/harmony/dmenu/Launcher.qml
+journalctl --user -u harmony-launcher.service
 ```
 
-Hyprland's `hyprland.start` hook in `~/.config/hypr/lua/autostart.lua` runs
-`harmony-launcher start` to preload at login. `start` is idempotent and does not
-open or close an already-running launcher. Cold startup uses a kernel lock plus Quickshell's
-duplicate-instance guard. The empty lock file in `$XDG_RUNTIME_DIR` deliberately
-(`harmony/launcher.lock`) remains until logout; closing its descriptor releases the lock, so no stale PID
-file can block startup. Do not delete a lock file while another invocation runs.
+`start` and `stop` control `harmony-launcher.service`; starting an already running
+launcher leaves it as it is. A cold toggle starts the same service, waits for its
+IPC readiness check, then toggles. The service runs independently of the panel
+and stops with `graphical-session.target`.
+
+On upgrade, remove the old `harmony-launcher start` entry from Hyprland's
+autostart (for example, `~/.config/hypr/autostart.lua`) and stop the old
+resident using the previous `harmony-launcher stop` before installing. If the new
+CLI is already installed, use
+`quickshell ipc --path ~/.local/share/harmony/dmenu/Launcher.qml call launcher quit`
+to stop the old resident and wait for it to exit. After installation, run
+`systemctl --user daemon-reload`. To preload at login, run
+`systemctl --user enable --now harmony-launcher.service` from the graphical
+session. Enablement is optional for on-demand launch.
 
 Enter or a click hides the picker and launches the selected desktop ID through
 `uwsm-app -t scope -- systemd-cat --identifier=harmony-launcher -- gtk-launch -- ID`,
@@ -187,6 +202,7 @@ not confirmed, since the application may already have started. Feedback neither
 reopens the launcher nor retries the launch. Its Python helper bounds handoff to 15 seconds
 and warns that an app might already have started if it times out. Stop cancels
 queued selections with a log and lets the active handoff finish before exiting.
+systemd applies its stop timeout if graceful shutdown stalls.
 `uwsm-app`, `systemd-cat`, and `gtk-launch` must be installed. `harmony-launcher` supports
 default/explicit `toggle`, `start`, and `stop`, plus the display options.
 `qs-dmenu` retains stdin selection and `--inputonly`; it no longer accepts
@@ -340,8 +356,8 @@ cause directories to be indexed.
   The mask lives in `components/ListEdgeFade.qml`.
 - Palette read on resident startup (or each stdin picker invocation) from `~/.config/harmony/current/theme/walker.css`.
   If unavailable or unsupported, defaults are used with a stderr warning.
-- Application icon theme comes from Harmony's `icons.theme`, passed only to
-  the picker process via `QS_ICON_THEME`. An explicitly set `QS_ICON_THEME`
+- Application icon theme comes from Harmony's `icons.theme`, passed to
+  the resident launcher via `QS_ICON_THEME`. An explicitly set `QS_ICON_THEME`
   overrides that choice. Missing theme configuration warns and uses `hicolor`.
 - Icons resolve through Qt's selected theme first, then standalone SVG/PNG/XPM
   files directly in XDG icon/pixmap roots, then the generic application icon.
