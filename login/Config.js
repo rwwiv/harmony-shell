@@ -89,9 +89,8 @@ function scaling(value) {
 }
 
 function validate(value) {
-    // Ignore old account metadata during upgrades; it never feeds the picker.
     if (!fields(value, ["schemaVersion", "sessions", "defaultSession"],
-                ["preferredOutput", "operationTimeoutMs", "scaling", "maximumRefresh", "accounts", "defaultAccount"]) || value.schemaVersion !== 1)
+                ["preferredOutput", "operationTimeoutMs", "scaling", "maximumRefresh"]) || value.schemaVersion !== 1)
         return invalid();
 
     const outputPreference = hasOwn(value, "preferredOutput") ? value.preferredOutput : "";

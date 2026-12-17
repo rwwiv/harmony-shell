@@ -13,14 +13,6 @@ class StageError(Exception):
 
 RUNTIME_ROOTS = ("components", "dmenu", "harmony-panel", "harmony-polkit", "lock")
 ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml", "lock.qml")
-# Restore-only paths from before the auth components moved.
-LEGACY_AUTH_FILES = (
-    "AuthScene.qml", "AuthStyle.qml", "PositionShift.qml", "StatusLabel.qml",
-    "StartupIndicator.qml", "HarmonyMark.qml", "AuthButton.qml", "AuthIcon.qml",
-    "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml", "PowerMenu.qml",
-    "PreviewPosition.qml", "PreviewSlider.qml",
-)
-LEGACY_AUTH_DEPENDENCIES = ("DisplayScale.js", "PowerController.qml", "PowerPolicy.js")
 LOCK_PAM_EXAMPLES = ("integrations/pam/harmony-lock", "integrations/pam/harmony-lock-fingerprint")
 LOCK_WALLPAPER_ASSETS = ("lock/shaders/kawase-down.frag.qsb", "lock/shaders/kawase-up.frag.qsb",
                          "lock/shaders/finish.frag.qsb",

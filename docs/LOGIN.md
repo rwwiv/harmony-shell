@@ -645,12 +645,11 @@ sudo ./setup.sh --system-login --install --configure-greetd
 ```
 
 The initial session is the allowlisted Hyprland/UWSM command in the example policy;
-`--preferred-output` sets the initial display preference. Upgrades back up login
-JSON before removing legacy account fields; other settings and greeter Sway
-settings are preserved unless explicitly changed. `--configure-greetd` explicitly
-backs up and writes `/etc/greetd/config.toml` with the chosen runtime; without it,
-greetd's configuration is untouched. Writing this file does not activate greetd
-or replace SDDM as the selected display manager.
+`--preferred-output` sets the initial display preference. Existing login JSON
+and greeter Sway settings are preserved unless explicitly changed.
+`--configure-greetd` backs up and writes `/etc/greetd/config.toml` with the chosen
+runtime; without it, greetd's configuration is untouched. Writing this file does
+not activate greetd or replace SDDM as the selected display manager.
 
 ### Optional GNOME Keyring integration
 
@@ -716,7 +715,8 @@ writes. To restore an installation:
 sudo ./setup.sh --system-login --restore /var/lib/harmony/login-backups/INSTALL-ID
 ```
 
-Restore refuses files changed since installation, restores overwritten files and
+Restore accepts journals that match the current installer path mappings. It
+refuses files changed since installation, restores overwritten files and
 removes only newly installed files owned by that journal. It does not change
 service selection or restart anything. For isolated roots, also pass the same
 `--destdir`. Inspect generated configuration and complete the owner-run checks
