@@ -136,8 +136,7 @@ networking, capture, or hardware. Live behavior still requires owner checks.
 The release source includes the current live panel, launcher component snapshot,
 Polkit agent, keybind reference, screenshot entrypoint, helpers, Hyprland integration, and Voxtype
 theme. Personal settings, accounts, tunnel definitions, caches, logs, and
-screenshots are not release inputs. The historical `migration/` tooling is not
-an incremental installer.
+screenshots are not release inputs.
 
 Harmony's original code is [MIT-licensed](LICENSE). Bundled third-party code,
 outlines, and data retain their own licenses; see [NOTICE](NOTICE).

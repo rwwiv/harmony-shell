@@ -894,48 +894,11 @@ WantedBy=graphical-session.target
     print(f"Installed {target}. No tunnels started.")
 
 
-def import_legacy(p):
-    directory = Path(
-        os.environ.get("SSH_TUNNEL_PIDDIR", Path.home() / ".cache/ssh-tunnels")
-    )
-    with lock(p["config"] / ".operations.lock"):
-        for path in sorted(directory.glob("*.meta")):
-            name = valid_name(path.stem)
-            fields = {}
-            for line in path.read_text().splitlines():
-                key, separator, value = line.partition("=")
-                if (
-                    not separator
-                    or key not in ("host", "local_port", "remote_port")
-                    or key in fields
-                ):
-                    raise TunnelError(f"invalid legacy metadata: {path}")
-                fields[key] = value
-            try:
-                config = definition(
-                    name, fields["host"], fields["local_port"], fields["remote_port"]
-                )
-            except KeyError as error:
-                raise TunnelError(f"incomplete legacy metadata: {path}") from error
-            target = p["config"] / f"{name}.json"
-            if target.exists():
-                print(f"Skipped existing definition: {name}")
-                continue
-            write_json(target, config)
-            print(
-                f"Imported {name} (disabled). Existing SSH processes were not changed."
-            )
-
-
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
     commands.add_parser(
         "install", help="install the user-service template; do not start tunnels"
-    )
-    commands.add_parser(
-        "import-legacy",
-        help="import old metadata as disabled definitions, without stopping anything",
     )
     commands.add_parser("contract", help="print the versioned JSON contract")
     commands.add_parser("help", help="show help")
@@ -1003,8 +966,6 @@ def main():
         raise
     if args.command == "install":
         install(p)
-    elif args.command == "import-legacy":
-        import_legacy(p)
     elif args.command == "up":
         return up(p, args)
     elif args.command == "down":

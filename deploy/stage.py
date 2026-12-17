@@ -21,7 +21,7 @@ RELEASE_DOCS = ("README.md", "docs/DEPENDENCIES.md", "docs/INTEGRATIONS.md",
                 "docs/ACTION_HELPERS.md", "docs/LOCK.md", "deploy/README.md",
                 "harmony-notifications/README.md", "harmony-polkit/README.md",
                 "integrations/voxtype/osd/harmony/README.md")
-IGNORED_DIRS = {"tests", "docs", "__pycache__", "node_modules", "migration"}
+IGNORED_DIRS = {"tests", "docs", "__pycache__", "node_modules"}
 RESOURCE_SUFFIXES = {".qml", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp",
                      ".gif", ".ttf", ".otf", ".woff", ".woff2"}
 

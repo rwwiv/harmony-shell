@@ -86,10 +86,9 @@ Runtime roots are explicitly limited to
 `harmony-polkit/`, `lock/`, the five home QML entrypoints, `bin/`, `config/harmony/`,
 root `systemd/`, and the two integration paths above. Lock wallpaper shaders ship
 as baked `.qsb` assets, not `.frag` source. Preview tooling, tests, unselected
-docs, hidden paths and caches are excluded; unrelated root files and migration
-scripts are not scanned. Superseded
-`harmony-panel/{systemd,hyprland}/` templates are ignored. Unknown types inside
-runtime roots fail with an explicit classification error.
+docs, hidden paths and caches are excluded; unrelated root files are not scanned.
+Superseded `harmony-panel/{systemd,hyprland}/` templates are ignored. Unknown
+types inside runtime roots fail with an explicit classification error.
 Root license/notice files and `licenses/` are included under the resource tree,
 alongside bundled asset licenses. The Voxtype theme includes its `voxtype-osd.toml`.
 The documentation allowlist includes the root README, this deployment guide,
