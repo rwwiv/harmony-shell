@@ -421,14 +421,10 @@ Reopening clears confirmation. Opening a bar popup dismisses this surface and
 vice versa. Monitor removal dismisses a surface on that monitor.
 
 The native host maps with keyboard input disabled, then enables OnDemand input
-after the first submitted frame. Keyboard openings take the initial grab and
-then hand off on pointer movement, as bar popovers do. Entering or cancelling
-a confirmation with the keyboard holds the grab across the layout change, so
-focus stays on Cancel or returns to the initiating action. A pointer press in
-the restored action list resumes pointer-following focus. An outside press
-while the confirmation grab is held dismisses Session without click-through.
-Closing releases input immediately. Native focus acquisition and reentry still
-need desktop verification.
+and takes a native focus grab after the first submitted frame. Session retains
+keyboard focus on pointer exit and across confirmation layout changes. An
+outside press clears the grab and dismisses Session; Harmony does not replay
+the press. Closing releases input immediately.
 
 The visual and focus order is Lock, Sleep, Log out, Restart, Shut down. Each is
 an ordinary Direct command, 40px tall at its normal label length, spanning the
@@ -483,9 +479,12 @@ of popover and shared button opacity. Its one-pixel outer edge defaults to
 The `harmony-session` Hyprland layer rule supplies blur, dim-around, and fade,
 ignoring the transparent full-screen host. Bar popover surfaces are unchanged.
 
-Live centering, multi-monitor focus, outside-click dismissal, cold service start,
-and actual session effects remain manual checks. Do not run real session actions
-as automated tests.
+For a native focus check, open Session, move the pointer onto another window
+without clicking, and press Escape. Repeat in a confirmation without accepting
+it: the first Escape should return to the initiating action and the second
+should close Session. Reopen and verify that an outside click dismisses it.
+Live centering, multi-monitor focus, cold service start, and actual session
+effects remain manual checks. Do not run real session actions as automated tests.
 
 ### Recording indicator
 
@@ -737,12 +736,11 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
     states do not activate them. They cluster with the recording indicator.
 - The bar owns one shared `PanelPopover` surface. Clicking another module switches its
   content and anchor directly; clicking the same module closes it. It maps
-  without keyboard interactivity and enables OnDemand after the first submitted
-  frame to avoid Hyprland's pointer focus on interactive layer mapping.
-  Keyboard openings initially grab the popover, then admit the bars while
-  preserving keyboard focus. Pointer motion hands focus back to the compositor;
-  [outside presses](#outside-presses-with-pointer-following-focus) close the
-  innermost menu or the popover itself.
+  without keyboard interactivity, then takes a native keyboard and pointer
+  grab after the first submitted frame. The grab admits the popover and all
+  Harmony bars, so a bar click still switches modules directly. Clearing the
+  grab dismisses the popover without Harmony forwarding the click. Within the
+  popover, a press outside an item popup dismisses just that item popup.
 - Popups are 360px wide with 16px headings, 15px controls, and 13px secondary text.
   Menu content is 328px wide.
   Menus use related detailed, compact-status, and purpose-specific families from the
@@ -945,16 +943,15 @@ rolling back to a parser that predates it. Invalid values or other keys under
 Keep it off until owner verification V42 of interface binding, per-link DNS and
 the endpoint response. See [the probe contract](#captive-portal-probe).
 
-Real pointer movement transfers keyboard focus between panel controls without
-activating them. Keyboard
-openings hold initial focus until pointer movement yields ownership to the
-compositor; leaving keeps the open UI visible. Actual outside presses dismiss
-through the shared compositor observer described below. Presses/drags and owned dropdowns
-suspend retargeting. Existing `interaction.focusFollowsPointer` and
+Real pointer movement can transfer focus between controls inside a panel
+without activating them. Presses/drags and owned dropdowns suspend that
+retargeting. Set `HARMONY_PANEL_RETAIN_POPUP_FOCUS=0` in the panel service's
+environment to restore pointer handoff for the shared popover and disable
+the modal grab during keybind filter edits. Existing `interaction.focusFollowsPointer` and
 `panel.studyLayout` boolean values are accepted and ignored; both keys can be
 removed from saved settings. Non-boolean values still reject the document.
 
-### Outside presses with pointer-following focus
+### Outside presses
 
 Setup installs the self-contained `../integrations/hyprland/harmony.lua` as
 `~/.config/hypr/harmony.lua`.
@@ -972,9 +969,9 @@ Remove any older direct `outside_press.lua` include so the observer loads once.
 
 After installing the integration and QML, the owner reloads Hyprland with
 `hyprctl reload` and checks `hyprctl configerrors`. Nothing loads the helper or
-reloads the compositor automatically. Without it, an open pointer-following
-surface logs a missing registration acknowledgment; it does not silently switch
-back to a permanent native grab.
+reloads the compositor automatically. Without it, surfaces that use the
+observer log a missing registration acknowledgment and cannot dismiss from
+outside presses. Escape remains available while the surface has keyboard focus.
 
 The helper observes ordinary left/right/middle presses non-consumingly, without
 subprocesses, wheel/release bindings, input replay or overriding inhibitors and
@@ -989,14 +986,17 @@ Ordinary panel popups cover history
 without dismissing it, including while cross-process shell context is in flight.
 Unknown native identity keeps a surface open rather than guessing.
 
-Keyboard openings wait for the current observer acknowledgment before acquiring
-the initial native grab. A menu/layout revision releases that grab while its
-observer registration is unarmed, except for Session's keyboard confirmation
-and return to its action list. Once armed, an outside press during the
-initial grab can be dismissal-only; no click is replayed. After pointer
-handoff the observer does not grab or intercept input. Native delivery, focus
-reentry, screen transforms and stacking still require owner verification; historical
-offline fixtures checked classification and ordering, not physical click-through.
+Keyboard openings of pointer-following surfaces wait for the current observer
+acknowledgment before acquiring the initial native grab. A menu/layout revision
+releases that grab while its observer registration is unarmed. Once armed, an
+outside press during the initial grab can be dismissal-only; no click is
+replayed. After pointer handoff the observer does not grab or intercept input.
+For a desktop check, open a bar popover by click and by shortcut, move the
+pointer onto another window, and press Escape. Reopen it and click a harmless
+control in another app: verify the first press dismisses the popover without
+activating that control. Verify an in-popover press outside a nested menu closes
+just that menu, and a click on another bar module switches directly. Check
+switching across monitors if available. No network or pairing action is needed.
 
 `appearance.heavy` is a live boolean, default `false`.
 True selects Dela Gothic One and the approved solid-cutout native icon family

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import "components/PanelStyle.js" as Style
 
@@ -27,14 +28,11 @@ Scope {
     }
 
     function open(screen, keyboard = false) {
-        focusHandoff.beginOpening(keyboard, root.window);
         targetScreen = screen;
         keyboardOpening = keyboard;
         frame.resetScroll();
         frame.menu.reset();
         shown = true;
-        if (keyboard)
-            focusHandoff.requestFocus(root.window, false);
     }
     function close() {
         frame.closeTextContextMenu();
@@ -46,13 +44,11 @@ Scope {
     function frameSubmitted() {
         if (!window || !window.visible || !shown || mappedFrameSubmitted)
             return;
-        // Match popovers: map without keyboard interactivity, then let the
-        // single-window grab select this surface after its first frame.
-        mappedFrameSubmitted = true;
         frame.menu.keyboardInput = keyboardOpening;
         const first = frame.menu.actionButtons()[0];
         if (first)
             first.forceActiveFocus(keyboardOpening ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        mappedFrameSubmitted = true;
     }
     Connections {
         target: frame.Window.window
@@ -85,6 +81,7 @@ Scope {
     // confirmation. Errors can grow the host downward without moving controls.
     // qmllint disable uncreatable-type
     component Host: PanelWindow {
+        id: sessionWindow
         property string surfaceNamespace: "harmony-session"
         visible: root.shown && root.presentationEnabled
         screen: root.targetScreen
@@ -97,6 +94,14 @@ Scope {
         WlrLayershell.namespace: surfaceNamespace
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        HyprlandFocusGrab {
+            // Keep Escape available until dismissal, even when the pointer
+            // leaves the card or the confirmation replaces its contents.
+            windows: [sessionWindow]
+            active: sessionWindow.visible && root.mappedFrameSubmitted
+            onCleared: if (sessionWindow.visible && root.shown)
+                root.close()
+        }
         onVisibleChanged: {
             if (!visible)
                 root.mappedFrameSubmitted = false;
@@ -134,7 +139,7 @@ Scope {
     // Keep menu state while replacing only the platform host.
     SessionFrame {
         id: frame
-        focusFollowsPointer: root.shown && !frame.menu?.keyboardGrab
+        focusFollowsPointer: root.shown && !frame.menu?.keyboardConfirmationFocus
         objectName: "sessionFrame"
         parent: root.window ? root.window.contentItem : null
         animationsEnabled: root.animationsEnabled
@@ -157,28 +162,5 @@ Scope {
         y: root.fullHeightHost ? root.restScreenTop : Style.popupShadowPadding
         width: frame.width
         height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.verticalContentPadding, Math.max(1, root.screenHeight - 16))
-    }
-    NativeFocusHandoff {
-        id: focusHandoff
-        holdForKeyboardTransition: frame.menu?.keyboardGrab === true
-        targetWindow: root.window
-        windows: root.window ? [root.window] : []
-        outsideRole: "decision"
-        outsideAdmitBars: false
-        outsideSurfaces: root.window ? [
-            {
-                window: root.window,
-                namespace: root.window.surfaceNamespace,
-                items: [frame, frame.menu?.pendingId ? restRegion : null, frame.textMenuSurface]
-            }
-        ] : []
-        outsideInnerLayers: frame.outsideInnerLayers.map(layer => ({
-                    surface: focusHandoff.outsideSurfaces[0],
-                    item: layer.item,
-                    dismiss: layer.dismiss
-                }))
-        opened: root.shown
-        ready: root.window !== null && root.window.visible && root.mappedFrameSubmitted
-        onDismissed: root.close()
     }
 }

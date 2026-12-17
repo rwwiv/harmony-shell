@@ -39,6 +39,7 @@ PanelWindow {
     property Component contentComponent
     property bool animationsEnabled: true
     property bool mappingEnabled: true
+    readonly property bool modalGrab: Quickshell.env("HARMONY_PANEL_RETAIN_POPUP_FOCUS") !== "0"
     // Resource/input ownership ends at close; only pixels outlive logical openness.
     property bool opened: false
     property bool keyboardOpening: false
@@ -182,6 +183,8 @@ PanelWindow {
         openingProbe.mark("resetStart");
         contentResetPending = false;
         frame.resetScroll();
+        if (modalGrab)
+            frame.forceActiveFocus(Qt.OtherFocusReason);
         if (menu && typeof menu.reset === "function")
             menu.reset(keyboardOpening);
         keyboardOpening = false;
@@ -200,8 +203,8 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.namespace: "harmony-panel-popover"
     WlrLayershell.layer: WlrLayer.Overlay
-    // Hyprland 0.56 maps interactive layers with pointer focus even outside
-    // their input region. Enable keyboard input only after the mapping commit.
+    // Enable keyboard input only after the first mapping commit; the native
+    // grab in PanelInstance admits this surface and the bars.
     WlrLayershell.keyboardFocus: opened && mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     onImplicitHeightChanged: updatePosition()
     onSurfaceWidthChanged: updatePosition()
@@ -349,6 +352,16 @@ PanelWindow {
         }
         Keys.onEscapePressed: if (!root.menu || typeof root.menu.handleEscape !== "function" || !root.menu.handleEscape())
             root.close()
+    }
+
+    // The native grab admits the whole popover window. Within that window,
+    // shield the parent while an item popup in Qt's overlay is open.
+    MouseArea {
+        parent: popupPlacementHost
+        anchors.fill: frame
+        enabled: root.opened && root.modalGrab && root.outsideInnerLayers.length > 0
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onPressed: root.outsideInnerLayers[0]?.dismiss()
     }
 
     Connections {

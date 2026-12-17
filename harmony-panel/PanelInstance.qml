@@ -77,7 +77,7 @@ Scope {
         contentComponent: root.selectedControl ? root.selectedControl.menuComponent : null
         onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspace : null
         onDismissed: root.coordinator.dismiss(root)
-        onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard, sharedPopup)
+        onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard && !sharedPopup.modalGrab, sharedPopup)
         onKeyboardFocusRequested: explicitRequest => root.focusPopup(explicitRequest)
     }
 
@@ -129,6 +129,8 @@ Scope {
 
     NativeFocusHandoff {
         id: popupGrab
+        modalGrab: sharedPopup.modalGrab
+        targetWindow: sharedPopup
         windows: [sharedPopup].concat(root.coordinator.bars)
         outsideSurfaces: [sharedPopup.outsideSurface]
         outsideInnerLayers: sharedPopup.outsideInnerLayers

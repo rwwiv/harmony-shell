@@ -11,8 +11,8 @@ Controls.Control {
     required property var controller
     property string pendingId: ""
     property string confirmation: ""
-    // Hold keyboard ownership across confirmation and the return to its action.
-    property bool keyboardGrab: false
+    // Don't let hover move item focus off Cancel or the restored action.
+    property bool keyboardConfirmationFocus: false
     property bool keyboardInput: false
     property string activeId: ""
     readonly property real restHeight: restContents.implicitHeight + topPadding + bottomPadding
@@ -61,7 +61,7 @@ Controls.Control {
     }
     function cancel(reason = Qt.OtherFocusReason) {
         const previous = actionButtons().find(button => button.objectName === pendingId);
-        keyboardGrab = !!previous && reason === Qt.TabFocusReason;
+        keyboardConfirmationFocus = !!previous && reason === Qt.TabFocusReason;
         pendingId = "";
         confirmation = "";
         confirmationGuard.stop();
@@ -85,7 +85,7 @@ Controls.Control {
             for (let item = root; item; item = item.parent)
                 ancestors.push(item);
             confirmationAncestors = ancestors;
-            keyboardGrab = reason === Qt.TabFocusReason;
+            keyboardConfirmationFocus = reason === Qt.TabFocusReason;
             focusRoot(reason);
             pendingId = row.id;
             confirmation = row.confirmation;
@@ -176,7 +176,7 @@ Controls.Control {
                 return;
             root.keyboardInput = false;
             if (!root.pendingId)
-                root.keyboardGrab = false;
+                root.keyboardConfirmationFocus = false;
         }
     }
     component SessionGroup: Item {

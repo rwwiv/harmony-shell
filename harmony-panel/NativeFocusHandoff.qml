@@ -9,6 +9,7 @@ Scope {
     id: root
     property bool opened: false
     property bool ready: opened
+    property bool modalGrab: false
     property var windows: []
     property var targetWindow: null
     property var requestedWindow: null
@@ -19,14 +20,11 @@ Scope {
     property string outsideRole: "panel"
     property bool outsideAdmitBars: true
     property int openingRevision: 0
-    // Session alone holds the same grab while a keyboard confirmation replaces
-    // its content, including the return to the initiating action.
-    property bool holdForKeyboardTransition: false
     // Never intercept a bootstrap press before the compositor observer can
     // classify it. Layout/menu revisions temporarily release that grab too.
     readonly property bool outsideReady: !outsideSurfaces.length || outsideObserver.armed
-    readonly property bool bootstrap: opened && !holdForKeyboardTransition && state.bootstrap
-    readonly property bool grabWanted: opened && ready && (holdForKeyboardTransition || bootstrap && outsideReady)
+    readonly property bool bootstrap: opened && !modalGrab && state.bootstrap
+    readonly property bool grabWanted: opened && ready && (modalGrab || bootstrap && outsideReady)
     signal dismissed
 
     function beginOpening(keyboard, target = null) {
@@ -68,13 +66,13 @@ Scope {
         state = Policy.begin(false);
         pressedWindows = [];
     }
-    onHoldForKeyboardTransitionChanged: if (holdForKeyboardTransition) {
+    onReadyChanged: if (ready)
+        requestFocus(targetWindow, false)
+    onModalGrabChanged: if (modalGrab) {
         state = Policy.begin(false);
         pressedWindows = [];
         requestFocus(targetWindow, false);
     }
-    onReadyChanged: if (ready)
-        requestFocus(targetWindow, false)
     HyprlandFocusGrab {
         id: grab
         windows: root.windows
@@ -82,14 +80,16 @@ Scope {
         onCleared: {
             root.state = Policy.begin(false);
             root.pressedWindows = [];
-            if (root.holdForKeyboardTransition)
+            // A clear can also mean another shell surface took the grab.
+            // Dismiss this group rather than competing to reacquire it.
+            if (root.opened && root.ready && root.modalGrab)
                 root.dismissed();
         }
     }
     OutsidePressBroker {
         id: outsideObserver
         objectName: "outsidePressBroker"
-        enabled: root.opened && root.ready && !root.holdForKeyboardTransition && root.outsideSurfaces.length > 0
+        enabled: root.opened && root.ready && !root.modalGrab && root.outsideSurfaces.length > 0
         opening: root.openingRevision
         surfaces: root.outsideSurfaces
         innerLayers: root.outsideInnerLayers

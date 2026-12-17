@@ -1426,13 +1426,17 @@ but does not restore it between the animation and removal.
 
 - *Rule:* events and processes are passive: an empty input region, no keyboard
   focus, no grab, Ignore exclusion, never revealing or restacking the bar. A
-   decision takes OnDemand focus after its first mapped frame, with an input
-   region covering its painted parts and the gaps between them. Keyboard openings
-   take an initial native grab once the compositor press observer is armed.
-   Pointer movement hands focus back to the compositor; outside presses dismiss
-   through the observer without consuming clicks after handoff. News takes pointer input on its drawn cards
-  only, never keyboard focus or a grab, and every action it offers is a Harmony
-  IPC call. A member never changes class while mapped.
+  decision enables keyboard focus after its first mapped frame, with an input
+  region covering its painted parts and the gaps between them. Session holds
+  a native grab until dismissal so pointer movement cannot take Escape away.
+  Bar popovers also grab keyboard and pointer input, admitting Harmony's
+  bars so clicks can still switch modules. Clearing the grab dismisses the
+  popover. The keybind sheet grabs input while editing its filter, not while
+  reading. Pointer-following surfaces take an initial grab on keyboard openings
+  once the compositor press observer is armed, then hand focus back on pointer
+  movement. News takes pointer input on its drawn cards only, never keyboard
+  focus or a grab, and every action it offers is a Harmony IPC call. A member
+  never changes class while mapped.
 - *Owner:* the component owns the mask, focus mode and grab per class; the
   caller declares the class.
 - *Example:* OsdSurface is passive; CaptureSurface is a decision.

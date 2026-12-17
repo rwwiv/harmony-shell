@@ -16,18 +16,28 @@ FocusScope {
     readonly property var sections: controller.ready ? Model.sectionGroups(controller.rows, filter.text) : []
     property var columns: []
     readonly property int matchCount: sections.reduce((total, group) => total + group.rows.length, 0)
+    property bool filterFocusRetentionEnabled: false
+    property bool editingFilter: false
     signal dismissed
 
     implicitWidth: 1228 * sizeScale
     implicitHeight: Math.min(availableHeight, 686 * sizeScale)
 
     function reset() {
+        editingFilter = false;
         filter.text = "";
         scroll.stop();
         body.contentY = body.originY;
     }
     function focusFilter() {
         filter.forceActiveFocus(Qt.ShortcutFocusReason);
+    }
+    function finishFiltering() {
+        if (!editingFilter)
+            return;
+        editingFilter = false;
+        filter.focus = false;
+        root.forceActiveFocus(Qt.OtherFocusReason);
     }
     function balanceColumns() {
         if (measurements.count !== sections.length)
@@ -80,6 +90,10 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
         interactive: true
+        TapHandler {
+            enabled: root.editingFilter
+            onTapped: root.finishFiltering()
+        }
         Controls.ScrollBar.vertical: Controls.ScrollBar {
             policy: Controls.ScrollBar.AsNeeded
             width: 4 * root.sizeScale
@@ -221,6 +235,14 @@ FocusScope {
             background: null
             Accessible.name: "Filter keyboard shortcuts"
             selectByMouse: true
+            onTextEdited: root.editingFilter = root.filterFocusRetentionEnabled
+            onActiveFocusChanged: if (!activeFocus)
+                root.editingFilter = false
+            TapHandler {
+                enabled: root.filterFocusRetentionEnabled
+                onTapped: root.editingFilter = filter.activeFocus
+            }
+            onAccepted: root.finishFiltering()
             Keys.onEscapePressed: root.dismissed()
         }
         TextMetrics {

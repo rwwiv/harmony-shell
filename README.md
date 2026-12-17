@@ -57,8 +57,10 @@ whole Hyprland configuration. See [integration notes](docs/INTEGRATIONS.md).
 
 `harmony-menu keybinds` toggles the native keyboard shortcut reference. It reads
 Hyprland's current described bindings, groups them into balanced columns, and keeps section headers
-visible while scrolling. Type to filter; press Esc, click outside, or toggle
-again to close. Rows are reference text, never commands to execute.
+visible while scrolling. The sheet grabs input while you edit the
+filter; press Enter or click the results to finish editing without clearing
+the query. Press Esc, click outside, or toggle again to close. Rows are
+reference text, never commands to execute.
 Walker and Elephant are not used or installed; the old main/toggle/hardware/share
 menus are retired.
 The footer explains the Hyper and Meh modifier aliases; expanded names still

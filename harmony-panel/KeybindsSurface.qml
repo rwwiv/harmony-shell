@@ -114,6 +114,7 @@ Scope {
         KeybindsView {
             id: view
             controller: bindingsState
+            filterFocusRetentionEnabled: Quickshell.env("HARMONY_PANEL_RETAIN_POPUP_FOCUS") !== "0"
             sizeScale: host.sizeScale
             availableHeight: Math.max(240, (root.targetScreen ? root.targetScreen.height : 960) - 160)
             width: host.width - 2 * Style.osdSurfacePadding
@@ -135,6 +136,7 @@ Scope {
     }
     NativeFocusHandoff {
         id: focusHandoff
+        modalGrab: view.editingFilter
         targetWindow: host
         windows: [host]
         outsideRole: "decision"
