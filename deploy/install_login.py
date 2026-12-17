@@ -382,7 +382,8 @@ def main():
                         help="initial display preference (default: external)")
     parser.add_argument("--configure-greetd", action="store_true", help="back up and write greetd config; do not activate it")
     parser.add_argument("--pam-only", action="store_true",
-                        help="apply only explicit PAM options, without deploying runtime or other configuration")
+                        help="change only greetd PAM; explicitly select --no-fingerprint, --fingerprint, "
+                             "--password-first, or --gnome-keyring")
     parser.add_argument("--gnome-keyring", action="store_true",
                         help="back up and add optional GNOME Keyring hooks to greetd PAM only")
     fingerprint = parser.add_mutually_exclusive_group()
@@ -391,7 +392,7 @@ def main():
     fingerprint.add_argument("--fingerprint", dest="fingerprint", action="store_const", const="fingerprint", default=None,
                              help="enable greetd-only fingerprint first: three attempts, no idle timeout")
     fingerprint.add_argument("--no-fingerprint", dest="fingerprint", action="store_const", const=False,
-                             help="use the system auth include without Harmony fingerprint (default for full installs)")
+                             help="disable Harmony fingerprint for greetd; implicit on full installs, explicit with --pam-only")
     scaling = parser.add_mutually_exclusive_group()
     scaling.add_argument("--compositor-scaling", dest="scaling_owner", action="store_const", const="compositor",
                          help="back up login JSON and move greeter physical sizing to Sway output scales")
@@ -406,6 +407,19 @@ def main():
     source = Path(__file__).resolve().parents[1]
     old_umask = os.umask(0o022)
     try:
+        if args.pam_only:
+            conflicts = [flag for flag, active in (
+                ("--restore", args.restore),
+                ("--configure-greetd", args.configure_greetd),
+                ("--compositor-scaling", args.scaling_owner == "compositor"),
+                ("--content-scaling", args.scaling_owner == "content"),
+                ("--preferred-output", args.preferred_output),
+            ) if active]
+            transaction.check(not conflicts,
+                              f"--pam-only cannot be combined with {', '.join(conflicts)}; omit --pam-only to use those options")
+            transaction.check(args.fingerprint is not None or args.gnome_keyring,
+                              "--pam-only requires --no-fingerprint, --fingerprint, --password-first, or --gnome-keyring. "
+                              "To install the greeter with fingerprint off by default, omit --pam-only.")
         if args.fingerprint == "password-first":
             print("system-login: first greetd login per user per boot requires a local password; later logins offer fingerprint.")
         elif args.fingerprint:
@@ -420,10 +434,6 @@ def main():
                           "fingerprint options cannot be combined with --restore")
         transaction.check(not (args.restore and args.scaling_owner is not None),
                           "scaling options cannot be combined with --restore")
-        transaction.check(not args.pam_only or (
-            (args.fingerprint is not None or args.gnome_keyring)
-            and not (args.restore or args.configure_greetd or args.scaling_owner or args.preferred_output)),
-            "--pam-only requires a PAM option and cannot change other configuration or restore a backup")
         if args.destdir:
             transaction.check(os.geteuid() != 0, "run isolated system-login operations as an unprivileged user")
             transaction.safe_path(root, directory=True)

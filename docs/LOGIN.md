@@ -130,8 +130,11 @@ backup, and starts greetd. It does not deploy unrelated runtime changes. Use
 from Harmony's profile. The install journal also supports byte-exact guarded
 restoration. Neither option changes sudo, SDDM, lock-screen PAM, enrollment or
 keyring encryption. Pass the desired override on subsequent full installs;
-without one they apply `--no-fingerprint`. A `--pam-only --gnome-keyring` update
-leaves the fingerprint selection alone.
+without one they apply `--no-fingerprint`. To turn fingerprint off without
+reinstalling the greeter, use `--install --pam-only --no-fingerprint`.
+`--pam-only` requires an explicit PAM option and cannot be used with
+`--configure-greetd`. A `--pam-only --gnome-keyring` update leaves the
+fingerprint selection alone.
 
 The installer recognizes the stock Arch greetd/system-local-login/system-login/
 system-auth authentication chain and refuses custom authentication policy before

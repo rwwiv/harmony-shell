@@ -6,5 +6,9 @@
     {
         "desktopEntries": ["vesktop"],
         "appNames": ["Vesktop"]
+    },
+    {
+        "desktopEntries": ["dev.lizardbyte.app.Sunshine"],
+        "appNames": ["Sunshine"]
     }
 ]
