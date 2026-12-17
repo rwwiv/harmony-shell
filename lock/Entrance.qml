@@ -8,7 +8,6 @@ Scope {
     required property url wallpaperSource
     required property date clockDate
     required property var activeScreen
-    required property var scaling
     property var screens: []
     property var readyScreens: []
     property var coveredScreens: []
@@ -65,7 +64,6 @@ Scope {
             wallpaperSource: root.wallpaperSource
             clockDate: root.clockDate
             showPrompt: modelData === root.activeScreen
-            scaling: root.scaling
             amount: root.amount
             complete: root.complete
 

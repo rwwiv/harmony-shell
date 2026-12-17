@@ -1,15 +1,16 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../components/auth" as Auth
-import "../components/auth/DisplayScale.js" as DisplayScale
 
 Scope {
     id: root
 
     property var activeScreen: null
+    readonly property string focusedMonitorName: Hyprland.focusedMonitor?.name || ""
     property bool entranceCovered: false
     property bool passwordServiceReady: false
     property bool startupComplete: false
@@ -19,12 +20,6 @@ Scope {
     property bool requested: false
     property bool mayRetire: true
     property bool retiring: false
-    readonly property var scaling: ({
-            mode: "physical",
-            referenceDpi: 144,
-            factor: 1,
-            outputs: []
-        })
     property var views: []
     property int wallpaperGeneration: 0
     property url wallpaperSource
@@ -91,16 +86,19 @@ Scope {
         // Do not claim success, automatically replay the request or suspend.
         console.error("harmony-lock operation=lock result=lost-or-refused session_protection=not-confirmed");
     }
-    function selectOutput() {
+    function selectOutput(keepCurrent = false) {
         const screens = Quickshell.screens;
-        const current = screens.find(screen => screen === root.activeScreen);
-        const selected = current || screens.slice().sort((a, b) => a.name.localeCompare(b.name))[0] || null;
-        if (selected !== root.activeScreen) {
-            for (const view of root.views)
-                view.clearDraft();
-            root.activeScreen = selected;
-            diagnostic("select-output", selected ? selected.name : "no-output");
-        }
+        const current = keepCurrent && screens.includes(root.activeScreen) ? root.activeScreen : null;
+        const focused = screens.find(screen => screen.name === root.focusedMonitorName);
+        setActiveScreen(current || focused || screens.slice().sort((a, b) => a.name.localeCompare(b.name))[0] || null);
+    }
+    function setActiveScreen(screen) {
+        if (screen === root.activeScreen)
+            return;
+        for (const view of root.views)
+            view.clearDraft();
+        root.activeScreen = screen;
+        diagnostic("select-output", screen ? screen.name : "no-output");
     }
     function failPreflight(result) {
         preflightDeadline.stop();
@@ -146,7 +144,6 @@ Scope {
         wallpaperSource: root.wallpaperSource
         clockDate: clock.date
         activeScreen: root.activeScreen
-        scaling: root.scaling
         onCovered: {
             if (root.preparingWallpaper) {
                 root.entranceCovered = true;
@@ -203,7 +200,8 @@ Scope {
     }
     Connections {
         function onScreensChanged() {
-            root.selectOutput();
+            if (root.preparingWallpaper || root.requested)
+                root.selectOutput(true);
             if (entrance.active)
                 root.skipEntrance("outputs-changed");
         }
@@ -281,37 +279,18 @@ Scope {
 
             readonly property bool interactive: root.activeScreen === output
             readonly property var output: screen
-            property bool prepared: false
-            readonly property var sizing: DisplayScale.resolve(root.scaling, output?.name || "", output?.physicalPixelDensity || 0, output?.devicePixelRatio || 1, presentation.Window.window?.devicePixelRatio || output?.devicePixelRatio || 1)
+            // Hyprland can give keyboard focus to a different lock surface
+            // than the desktop monitor that was focused before locking.
+            readonly property var keyboardOutput: presentation.Window.window?.active ? output : null
 
             color: "#100e0d"
+            onKeyboardOutputChanged: if (root.requested && keyboardOutput)
+                root.setActiveScreen(keyboardOutput)
 
-            Component.onCompleted: {
-                prepared = true;
-                scaleReport.start();
-            }
-            onSizingChanged: if (prepared)
-                scaleReport.restart()
-
-            Timer {
-                id: scaleReport
-
-                interval: 100
-
-                onTriggered: console.info("harmony-lock " + JSON.stringify({
-                    operation: "content-scale",
-                    output: lockSurface.output?.name || "",
-                    reason: lockSurface.sizing.reason,
-                    dpi: lockSurface.sizing.dpi,
-                    factor: lockSurface.sizing.factor,
-                    windowDpr: presentation.Window.window?.devicePixelRatio || 1
-                }))
-            }
             Auth.AuthStyle {
                 id: appearance
 
                 overWallpaper: true
-                sizeScale: lockSurface.sizing.factor
             }
             Presentation {
                 id: presentation

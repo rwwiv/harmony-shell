@@ -61,7 +61,7 @@ nondefault overrides are rejected rather than silently installing elsewhere.
 - Voxtype theme: `~/.config/voxtype/osd/harmony/`.
 
 The optional native locker includes `lock.qml`, `lock/`, its shared presentation
-and sizing/power-observation dependencies, and `harmony-lock`. PAM examples go
+and power-observation dependencies, and `harmony-lock`. PAM examples go
 under `~/.local/share/harmony/examples/pam/`, never into `/etc/pam.d`. Installation
 does not launch a locker or replace existing lock/idle bindings. Source-only lock
 previews and greetd authentication are excluded. See [the lock guide](../docs/LOCK.md).

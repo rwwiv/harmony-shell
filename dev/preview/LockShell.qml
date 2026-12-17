@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../../components/auth" as Auth
-import "../../components/auth/DisplayScale.js" as DisplayScale
 import "../../lock" as Lock
 
 Scope {
@@ -16,8 +15,6 @@ Scope {
     }
     FloatingWindow {
         id: window
-
-        readonly property var output: screen
 
         color: "#100e0d"
         implicitHeight: 740
@@ -32,12 +29,6 @@ Scope {
             id: appearance
 
             overWallpaper: true
-            sizeScale: DisplayScale.resolve({
-                mode: "physical",
-                referenceDpi: 144,
-                factor: 1,
-                outputs: []
-            }, window.output?.name || "", window.output?.physicalPixelDensity || 0, window.output?.devicePixelRatio || 1, window.devicePixelRatio).factor
         }
         ColumnLayout {
             anchors.fill: parent

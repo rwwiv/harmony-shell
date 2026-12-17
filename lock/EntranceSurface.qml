@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components/auth" as Auth
-import "../components/auth/DisplayScale.js" as DisplayScale
 
 // Platform PanelWindow metadata is not exported by Quickshell.
 // qmllint disable uncreatable-type unqualified unresolved-type
@@ -15,7 +14,6 @@ PanelWindow {
     required property var output
     required property date clockDate
     required property bool showPrompt
-    required property var scaling
     signal frameSubmitted(bool fullyCovered)
     signal failed
 
@@ -38,7 +36,6 @@ PanelWindow {
     Auth.AuthStyle {
         id: appearance
         overWallpaper: true
-        sizeScale: DisplayScale.resolve(root.scaling, root.output?.name || "", root.output?.physicalPixelDensity || 0, root.output?.devicePixelRatio || 1, root.devicePixelRatio).factor
     }
 
     Wallpaper {

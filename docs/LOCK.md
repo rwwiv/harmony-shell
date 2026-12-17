@@ -76,9 +76,14 @@ The fade shares the two-second wallpaper budget. The entrance draws the
 password box but takes no input; the real field takes over once the compositor
 confirms the lock. No desktop capture or Hyprland xray is needed.
 
-The clock appears on every display. The password box stays on its current
-display while it's connected. Otherwise it uses the first connector by name
-and clears any draft.
+The clock appears on every display; only one shows the password box.
+Hyprland doesn't expose a primary display, so each lock starts with its
+currently focused output (or the first connector by name if focus is
+unavailable). The prompt then follows keyboard focus between lock surfaces.
+Moving the prompt clears any unsent password.
+
+The locker and its preview use the compositor's per-output scale without
+additional DPI correction. Physical-DPI sizing is specific to the greeter.
 
 ## Unlock
 
