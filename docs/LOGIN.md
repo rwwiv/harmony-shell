@@ -40,8 +40,11 @@ handoff or desktop startup.
 
 The settings loader reads `/etc/harmony/login.json` once and freezes its validated
 snapshot for the process lifetime. Configuration is not live desktop state.
-Session choices may be configured; passwords, tokens and arbitrary environment
-fields are not accepted. Replacing a request clears the input and its
+The greeter requires `schemaVersion: 1` and rejects invalid known settings and
+session definitions. Unknown top-level keys, including legacy `accounts` and
+`defaultAccount`, are ignored. The greeter logs only the number of ignored keys,
+not their names or values. Don't put passwords or tokens in the policy.
+Replacing a request clears the input and its
 undo history. Verification keeps a disabled-grey bullet count, never the response.
 QML/Qt strings do not guarantee immediate memory zeroization.
 

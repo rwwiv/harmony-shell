@@ -4,8 +4,12 @@ function hasOwn(value, key) {
     return Object.prototype.hasOwnProperty.call(value, key);
 }
 
+function isObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function fields(value, required, optional) {
-    if (value === null || typeof value !== "object" || Array.isArray(value))
+    if (!isObject(value))
         return false;
     const keys = Object.keys(value);
     for (let i = 0; i < keys.length; ++i) {
@@ -89,8 +93,11 @@ function scaling(value) {
 }
 
 function validate(value) {
-    if (!fields(value, ["schemaVersion", "sessions", "defaultSession"],
-                ["preferredOutput", "operationTimeoutMs", "scaling", "maximumRefresh"]) || value.schemaVersion !== 1)
+    if (!isObject(value) || !hasOwn(value, "schemaVersion") || !Number.isInteger(value.schemaVersion))
+        return invalid();
+    if (value.schemaVersion !== 1)
+        return {ok: false, error: "Unsupported login configuration schema version"};
+    if (!hasOwn(value, "sessions") || !hasOwn(value, "defaultSession"))
         return invalid();
 
     const outputPreference = hasOwn(value, "preferredOutput") ? value.preferredOutput : "";
@@ -138,8 +145,12 @@ function validate(value) {
     if (sessionIds.indexOf(value.defaultSession) === -1)
         return invalid();
 
+    // Unknown top-level settings are inert; only validated settings reach the policy.
+    const knownKeys = ["schemaVersion", "sessions", "defaultSession", "preferredOutput",
+        "operationTimeoutMs", "scaling", "maximumRefresh"];
+    const ignoredKeyCount = Object.keys(value).filter(key => knownKeys.indexOf(key) === -1).length;
     // Own every launch-policy container; callers cannot mutate the input into it.
-    return {ok: true, value: Object.freeze({
+    return {ok: true, ignoredKeyCount: ignoredKeyCount, value: Object.freeze({
         schemaVersion: 1,
         preferredOutput: outputPreference || "external",
         scaling: displayScaling,

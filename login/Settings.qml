@@ -52,6 +52,8 @@ Scope {
                 root.reject(result.error);
                 return;
             }
+            if (result.ignoredKeyCount > 0)
+                console.warn("harmony-login operation=load-policy result=ignored-unknown-keys count=" + result.ignoredKeyCount);
             state.configuration = result.value;
             state.finished = true;
             state.ready = true;
