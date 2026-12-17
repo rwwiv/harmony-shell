@@ -7,7 +7,7 @@ case "$#:${1-}" in
     1:--restart) mode=restart ;;
     *) printf '%s\n' 'Usage: harmony-lock [--immediate | --restart]' >&2; exit 2 ;;
 esac
-runtime=${HARMONY_LOCK_QUICKSHELL:-/usr/bin/quickshell}
+runtime=/usr/bin/quickshell
 config="$HOME/.local/share/harmony/lock.qml"
 if [ "$(id -u)" -eq 0 ]; then
     printf '%s\n' 'harmony-lock: run as the desktop session owner, never root' >&2
@@ -36,10 +36,15 @@ if flock -n -E 75 9; then
         printf '%s\n' 'harmony-lock: no resident; the next lock will start a fresh instance'
         exit 0
     fi
-    if [ "$mode" = lockImmediately ]; then
-        export HARMONY_LOCK_IMMEDIATE=1
-    fi
-    "$runtime" --path "$config" 9>&-
+    # FileView needs a regular file. Pass the one-shot request on stdin
+    # after unlinking it so another launch cannot find or replay it.
+    startup=$(mktemp -- "$XDG_RUNTIME_DIR/harmony-lock-start.XXXXXXXX")
+    trap 'rm -f -- "$startup"' EXIT
+    printf 'harmony-lock:%s\n' "$mode" >"$startup"
+    exec 8<"$startup"
+    rm -- "$startup"
+    trap - EXIT
+    "$runtime" --path "$config" <&8 8<&- 9>&-
     exit 0
 else
     status=$?

@@ -15,8 +15,8 @@ Scope {
     property string authenticationState: "withdrawn"
     readonly property bool enabled: authenticationState === "ready"
     readonly property bool initialPromptPending: state.initialPromptPending
-    readonly property bool error: state.failed || (passwordAvailable ? fingerprint.error : state.error)
-    readonly property string fingerprintHint: parallelAuth && enabled && fingerprint.ready ? fingerprint.message : ""
+    readonly property bool error: state.failed || state.error
+    readonly property string fingerprintHint: enabled && fingerprint.ready ? fingerprint.message : ""
     readonly property bool fingerprintHintError: fingerprint.error
     readonly property bool fingerprintStopping: fingerprint.stopping
     property string holdMessage: "Securing session…"
@@ -25,11 +25,9 @@ Scope {
     readonly property bool layoutAvailable: false
     readonly property string layoutLabel: ""
     readonly property var layouts: []
-    readonly property string message: !enabled ? holdMessage : passwordAvailable ? fingerprint.message : state.message
+    readonly property string message: enabled ? state.message : holdMessage
     readonly property bool methodInstructionWaiting: available && !showCredential
     readonly property bool missingArt: false
-    readonly property bool parallelAuth: Quickshell.env("HARMONY_LOCK_PARALLEL_AUTH") !== "0"
-    readonly property bool passwordAvailable: enabled && !parallelAuth && fingerprint.running && !state.openingPassword && state.context === null
     readonly property bool pending: state.submitted && state.context !== null
     readonly property bool powerAvailable: false
     readonly property string powerFailure: ""
@@ -54,15 +52,9 @@ Scope {
         if (authenticationState !== "ready" || state.accepted)
             return;
         state.suspended = false;
-        if (parallelAuth) {
-            beginPassword("", false);
-            if (enabled && !state.accepted)
-                fingerprint.start();
-        } else {
+        beginPassword("", false);
+        if (enabled && !state.accepted)
             fingerprint.start();
-            if (fingerprint.stopping && enabled && !state.accepted)
-                beginPassword("", false);
-        }
         state.initialPromptPending = false;
     }
     function beginPassword(explanation = "", animate = true) {
@@ -234,13 +226,6 @@ Scope {
         state.failed = true;
         state.message = explanation;
     }
-    function usePassword() {
-        if (!passwordAvailable)
-            return;
-        fingerprint.cancel();
-        beginPassword();
-    }
-
     Component.onCompleted: {
         state.ready = true;
         if (enabled)
@@ -271,10 +256,6 @@ Scope {
         id: fingerprint
 
         onAuthenticated: root.accept()
-        onFailed: explanation => {
-            if (!root.parallelAuth && state.context === null && !state.openingPassword)
-                root.beginPassword(explanation);
-        }
     }
     QtObject {
         id: state

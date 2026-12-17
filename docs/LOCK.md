@@ -46,8 +46,8 @@ For appearance testing from the source checkout:
 /usr/bin/quickshell --path "$PWD/lock-preview.qml"
 ```
 
-The preview is source-only and never authenticates. Use dummy text. Running
-`lock.qml` directly is **not** a preview.
+The preview is source-only and never authenticates. Use dummy text. Start the
+real locker through `harmony-lock`, which supplies its initial request.
 
 ## Use with keybindings and hypridle
 
@@ -63,34 +63,26 @@ while unlocked. The next lock starts a fresh process. The command refuses
 while locking or locked and cannot stop older residents that lack restart
 support.
 
-## Settings
+## Wallpaper and displays
 
 The locker reads `~/.config/wallpaper` as an image path, including symlinks.
 It reloads the image on each lock and uses a dark background if the image is
 missing or slow. Wallpaper preload has a two-second budget before the
 compositor is asked to lock. `harmony-lock --immediate` skips that wait and
-any entrance animation.
+any entrance animation, including when it starts a fresh locker.
 
-The wallpaper, clock, and lock controls fade in together by default. The fade
-shares the two-second wallpaper budget. The entrance draws the password box
-but takes no input; the real field takes over once the compositor confirms the
-lock. No desktop capture or Hyprland xray is needed.
+The wallpaper, clock, and lock controls fade in together on a normal lock.
+The fade shares the two-second wallpaper budget. The entrance draws the
+password box but takes no input; the real field takes over once the compositor
+confirms the lock. No desktop capture or Hyprland xray is needed.
 
-The clock appears on every display. The password box appears on one display;
-if that display is disconnected, another takes over and any draft is cleared.
-Set `HARMONY_LOCK_OUTPUT` to a connector name to choose the preferred display.
-
-These environment overrides take effect when the resident starts:
-
-- `HARMONY_LOCK_WAIT_FOR_WALLPAPER=0`: skip preload and the entrance animation
-  by default.
-- `HARMONY_LOCK_PARALLEL_AUTH=0`: try fingerprint first and offer
-  **Use password** during the scan.
-- `HARMONY_LOCK_QUICKSHELL`: use another Qt-matched Quickshell executable.
+The clock appears on every display. The password box stays on its current
+display while it's connected. Otherwise it uses the first connector by name
+and clears any draft.
 
 ## Unlock
 
-By default, type your password or touch the reader when the fingerprint icon
+Type your password or touch the reader when the fingerprint icon
 appears. You can type once the compositor confirms the lock and power
 monitoring allows authentication, even while password PAM is starting.
 Submitting early does not queue the password. If PAM asks for anything other

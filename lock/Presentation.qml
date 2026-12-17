@@ -49,16 +49,13 @@ Item {
         enabled: visible
         credentialSubmitReady: root.controller.submitReady
         fingerprintIndicator: root.interactive && root.controller.fingerprintHint.length > 0 ? readerIndicator : null
-        secondaryActionText: root.controller.retryAvailable ? "Retry password" : root.controller.passwordAvailable ? "Use password" : ""
+        secondaryActionText: root.controller.retryAvailable ? "Retry password" : ""
         style: root.style
         visible: root.interactive && !root.showHandoffPrompt
 
         onSecondaryActionRequested: {
             root.clearDraft();
-            if (root.controller.retryAvailable)
-                root.controller.retryPassword();
-            else
-                root.controller.usePassword();
+            root.controller.retryPassword();
         }
     }
     Loader {

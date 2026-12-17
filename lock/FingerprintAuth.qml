@@ -14,7 +14,6 @@ Scope {
     readonly property bool error: state.error
 
     signal authenticated
-    signal failed(string explanation)
 
     function start() {
         if (state.awaitingResume) {
@@ -128,7 +127,6 @@ Scope {
             authenticated();
         } else if (exitStatus === 0 && code === 1) {
             diagnostic("authenticate", "rejected");
-            failed("Fingerprint did not authenticate. Use your password.");
         } else {
             if (exitStatus === 0 && code === 3)
                 diagnostic("sleep-check", "unavailable");
@@ -151,7 +149,6 @@ Scope {
     function unavailable() {
         diagnostic("authenticate", "unavailable");
         cancel();
-        failed("Fingerprint unavailable. Use your password.");
     }
     function receive(line) {
         if (!running && (!state.parked || state.discardParked))

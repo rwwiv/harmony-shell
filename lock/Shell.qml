@@ -12,8 +12,8 @@ Scope {
     property var activeScreen: null
     property bool entranceCovered: false
     property bool passwordServiceReady: false
-    // Exact connector preference, never the pointer's current output.
-    property string preferredOutput: Quickshell.env("HARMONY_LOCK_OUTPUT")
+    property bool startupComplete: false
+    property string startupRequest
     property bool releasing: false
     property bool preparingWallpaper: false
     property bool requested: false
@@ -28,7 +28,6 @@ Scope {
     property var views: []
     property int wallpaperGeneration: 0
     property url wallpaperSource
-    readonly property bool waitForWallpaper: Quickshell.env("HARMONY_LOCK_WAIT_FOR_WALLPAPER") !== "0"
 
     function diagnostic(operation, result) {
         console.info("harmony-lock " + JSON.stringify({
@@ -37,7 +36,7 @@ Scope {
         }));
     }
     function lock(immediate = false) {
-        if (!passwordServiceReady || requested || sessionLock.locked || releasing || retiring)
+        if (!startupComplete || requested || sessionLock.locked || releasing || retiring)
             return false;
         if (preparingWallpaper) {
             if (!immediate)
@@ -48,9 +47,9 @@ Scope {
         }
         auth.reset();
         entranceCovered = false;
-        selectOutput(true);
+        selectOutput();
         wallpaperSource = Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper").toString() + "?lock=" + (++wallpaperGeneration);
-        if (!immediate && waitForWallpaper) {
+        if (!immediate) {
             preparingWallpaper = true;
             wallpaperDeadline.restart();
             wallpaperPreload.source = wallpaperSource;
@@ -92,18 +91,29 @@ Scope {
         // Do not claim success, automatically replay the request or suspend.
         console.error("harmony-lock operation=lock result=lost-or-refused session_protection=not-confirmed");
     }
-    function selectOutput(fresh) {
+    function selectOutput() {
         const screens = Quickshell.screens;
         const current = screens.find(screen => screen === root.activeScreen);
-        const preferred = screens.find(screen => screen.name === root.preferredOutput);
-        const fallback = screens.slice().sort((a, b) => a.name.localeCompare(b.name))[0];
-        const selected = (!fresh && current) || preferred || current || fallback || null;
+        const selected = current || screens.slice().sort((a, b) => a.name.localeCompare(b.name))[0] || null;
         if (selected !== root.activeScreen) {
             for (const view of root.views)
                 view.clearDraft();
             root.activeScreen = selected;
             diagnostic("select-output", selected ? selected.name : "no-output");
         }
+    }
+    function failPreflight(result) {
+        preflightDeadline.stop();
+        console.error("harmony-lock operation=preflight result=" + result + " not_locked=true");
+        Qt.exit(2);
+    }
+    function completeStartup() {
+        if (!preflightDeadline.running || !passwordServiceReady || !startupRequest)
+            return;
+        preflightDeadline.stop();
+        startupComplete = true;
+        if (!lock(startupRequest === "harmony-lock:lockImmediately\n"))
+            failPreflight("startup-request-refused");
     }
 
     WallpaperImage {
@@ -156,18 +166,31 @@ Scope {
         }
     }
     FileView {
+        // The launcher passes one private, unlinked regular file on stdin.
+        path: "/proc/self/fd/0"
+        preload: true
+        printErrors: false
+
+        onLoadFailed: root.failPreflight("startup-request-unavailable")
+        onLoaded: {
+            const request = text();
+            if (request !== "harmony-lock:lock\n" && request !== "harmony-lock:lockImmediately\n") {
+                root.failPreflight("startup-request-invalid");
+                return;
+            }
+            root.startupRequest = request;
+            Qt.callLater(root.completeStartup);
+        }
+    }
+    FileView {
         path: "/etc/pam.d/harmony-lock"
         preload: true
         printErrors: false
 
-        onLoadFailed: {
-            console.error("harmony-lock operation=preflight result=password-service-missing not_locked=true");
-            Qt.quit();
-        }
+        onLoadFailed: root.failPreflight("password-service-missing")
         onLoaded: {
             root.passwordServiceReady = true;
-            preflightDeadline.stop();
-            Qt.callLater(root.lock, Quickshell.env("HARMONY_LOCK_IMMEDIATE") === "1");
+            Qt.callLater(root.completeStartup);
         }
     }
     Timer {
@@ -176,14 +199,11 @@ Scope {
         interval: 5000
         running: true
 
-        onTriggered: {
-            console.error("harmony-lock operation=preflight result=timeout not_locked=true");
-            Qt.quit();
-        }
+        onTriggered: root.failPreflight("timeout")
     }
     Connections {
         function onScreensChanged() {
-            root.selectOutput(false);
+            root.selectOutput();
             if (entrance.active)
                 root.skipEntrance("outputs-changed");
         }
@@ -200,7 +220,7 @@ Scope {
         }
         function retire(): bool {
             // A lost lock is not proof that the compositor is unlocked.
-            if (!root.mayRetire || root.preparingWallpaper || root.requested || root.releasing
+            if (!root.startupComplete || !root.mayRetire || root.preparingWallpaper || root.requested || root.releasing
                 || root.retiring || sessionLock.locked || sessionLock.secure || auth.fingerprintStopping)
                 return false;
             root.retiring = true;
