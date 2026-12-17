@@ -120,6 +120,8 @@ bindings, or hypridle. See [lock setup](../docs/LOCK.md) before first use.
 
 `setup.sh --system-login` selects the separate system-root installer documented
 in `docs/LOGIN.md`. Its `--destdir` is a system root, not a home-like directory.
+Live installs and restores request sudo when run as a regular user. Checks,
+dry runs, and isolated installs never request sudo.
 
 The mode defaults to `/usr/bin/quickshell`, does not replace it or change desktop
 PATH, and uses root-owned backups under `/var/lib/harmony/login-backups/`.

@@ -85,7 +85,7 @@ This is a greetd PAM policy, not a UI setting:
 ```sh
 ./setup.sh --system-login --check --password-first
 ./setup.sh --system-login --dry-run --password-first
-sudo ./setup.sh --system-login --install --password-first
+./setup.sh --system-login --install --password-first
 ```
 
 The first login skips the reader and requires a nonempty local password. This
@@ -106,7 +106,7 @@ This does not change screen-lock, sudo or LUKS authentication.
 To verify, log in with a password, log out normally, and check that the reader
 is offered on the next login. After reboot, verify the password is required
 again. To restore fingerprint from the first login without changing other PAM
-services, run `sudo ./setup.sh --system-login --install --pam-only --fingerprint`.
+services, run `./setup.sh --system-login --install --pam-only --fingerprint`.
 
 The opt-in standard PAM flow tries a fingerprint first, with
 `max-tries=3 timeout=-1`. There is no idle scan countdown. Three failed
@@ -604,7 +604,9 @@ Run `setup.sh --system-login` from a trusted source checkout or unpacked source
 archive. This installs the greeter and shared auth components under
 `/usr/share/harmony/`, its launchers under `/usr/lib/harmony/login/`, and
 configuration under `/etc/harmony/`. It does not install the fake previews.
-There is no separate staged payload. This mode installs files only: no package
+There is no separate staged payload. Live installs and restores request sudo
+when run as a regular user. Checks, dry runs, and isolated operations never
+request sudo. This mode installs files only: no package
 installation, account creation, service control, display-manager selection, compositor reload or boot
 configuration changes. Install or restore from the logged-in desktop while
 greetd manages the session. The next greeter launch reads the installed UI.
@@ -644,7 +646,7 @@ For a later owner-controlled installation, first inspect dependencies and change
 ```sh
 ./setup.sh --system-login --check
 ./setup.sh --system-login --dry-run --configure-greetd
-sudo ./setup.sh --system-login --install --configure-greetd
+./setup.sh --system-login --install --configure-greetd
 ```
 
 The initial session is the allowlisted Hyprland/UWSM command in the example policy;
@@ -703,7 +705,7 @@ Keep a separately authenticated VT available when changing PAM. There is no
 need to stop the display manager to install the files.
 
 ```sh
-sudo ./setup.sh --system-login --install --gnome-keyring
+./setup.sh --system-login --install --gnome-keyring
 ```
 
 This preserves existing login JSON and greetd configuration and does not change
@@ -715,7 +717,7 @@ the home installer. System-login journals live under
 writes. To restore an installation:
 
 ```sh
-sudo ./setup.sh --system-login --restore /var/lib/harmony/login-backups/INSTALL-ID
+./setup.sh --system-login --restore /var/lib/harmony/login-backups/INSTALL-ID
 ```
 
 Restore accepts journals that match the current installer path mappings. It

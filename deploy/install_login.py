@@ -356,8 +356,8 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true", help="check host dependencies and selected options")
     action.add_argument("--dry-run", action="store_true", help="preview, without writing")
-    action.add_argument("--install", action="store_true", help="install system-login files without activation")
-    action.add_argument("--restore", type=Path, metavar="BACKUP", help="restore files from a system-login backup")
+    action.add_argument("--install", action="store_true", help="install without activation; request sudo for live writes")
+    action.add_argument("--restore", type=Path, metavar="BACKUP", help="restore from a backup; request sudo on the live system")
     parser.add_argument("--destdir", type=Path, help="isolated system-root tree, not a home directory")
     parser.add_argument("--preferred-output", choices=("external", "internal"),
                         help="initial display preference (default: external)")
@@ -401,13 +401,6 @@ def main():
             transaction.check(args.fingerprint is not None or args.gnome_keyring,
                               "--pam-only requires --no-fingerprint, --fingerprint, --password-first, or --gnome-keyring. "
                               "To install the greeter with fingerprint off by default, omit --pam-only.")
-        if args.fingerprint == "password-first":
-            print("system-login: first greetd login per user per boot requires a local password; later logins offer fingerprint.")
-        elif args.fingerprint:
-            print("system-login: requested fingerprint first, three verification attempts, no idle timeout.")
-            print("system-login: password fallback waits for PAM; no immediate password-switch action is provided.")
-        elif args.fingerprint is False:
-            print("system-login: use the system auth include without Harmony fingerprint; locker PAM is unchanged.")
         transaction.check(sys.version_info >= (3, 11), "Python 3.11 or later is required")
         transaction.check(not args.destdir or root != Path("/"), "--destdir must be an isolated system root")
         transaction.check(not (args.destdir and args.check), "--check inspects live host dependencies and cannot be combined with --destdir")
@@ -420,8 +413,19 @@ def main():
             transaction.safe_path(root, directory=True)
             transaction.check(root.is_dir(), "create the isolated system-root directory before installing")
             login_files.trusted_parent(root)
-        transaction.check(args.destdir is not None or not (args.install or args.restore) or os.geteuid() == 0,
-                          "live system-login install/restore requires root")
+        elif (args.install or args.restore) and os.geteuid() != 0:
+            sudo = "/usr/bin/sudo"
+            transaction.check(os.access(sudo, os.X_OK), "sudo is required for live system-login install/restore")
+            print("Requesting sudo for system-login files.", flush=True)
+            os.execv(sudo, [sudo, "-u", "root", "--", "/usr/bin/python3", "-B",
+                            str(Path(__file__).resolve()), *sys.argv[1:]])
+        if args.fingerprint == "password-first":
+            print("system-login: first greetd login per user per boot requires a local password; later logins offer fingerprint.")
+        elif args.fingerprint:
+            print("system-login: requested fingerprint first, three verification attempts, no idle timeout.")
+            print("system-login: password fallback waits for PAM; no immediate password-switch action is provided.")
+        elif args.fingerprint is False:
+            print("system-login: use the system auth include without Harmony fingerprint; locker PAM is unchanged.")
         pam_source = login_files.read_pam_source(source) if args.fingerprint == "password-first" else None
         if args.check:
             host_dependencies(args.quickshell)

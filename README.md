@@ -123,7 +123,7 @@ checks. See `docs/LOGIN.md` in the source tree for the greeter preview. Neither
 preview is installed or authenticates.
 
 The experimental `greeter.qml` integration installs separately with
-`sudo ./setup.sh --system-login --install --configure-greetd`.
+`./setup.sh --system-login --install --configure-greetd`, which requests sudo.
 `./setup.sh -h` shows both installer modes. See `docs/LOGIN.md` in the source tree.
 It uses the distribution's `/usr/bin/quickshell` and is not activated by setup.
 Unpatched Quickshell 0.3.2 can mishandle delayed greetd cancellation replies,
