@@ -5,10 +5,9 @@ import "Calendar.js" as Calendar
 
 Scope {
     id: root
-    property string helperPath: Quickshell.shellPath("calendar_monitor.py")
+    property string helperPath: Quickshell.shellPath("google_calendar_monitor.py")
     property date now: new Date(NaN)
     property bool active: true
-    property bool protocolV2: true
     property bool monthFadeTogether: true
     property bool closing: false
     property bool stopping: false
@@ -16,7 +15,6 @@ Scope {
     property string first: ""
     property string last: ""
     property int failures: 0
-    property bool warned: false
     property string lastCode: ""
     property string terminalCode: ""
     property var rangeCache: []
@@ -24,15 +22,14 @@ Scope {
     property double preloadGeneration: -1
     property int replyDeadlineMs: 35000
     property int idleDeadlineMs: 95000
-    property int sendDelayMs: 150
     property int retryBaseMs: 1000
     property int retryMaximumMs: 60000
     property int killDeadlineMs: 1000
-    property var snapshot: Calendar.emptySnapshot("", "", protocolV2 ? "loading" : "unavailable")
+    property var snapshot: Calendar.emptySnapshot("", "", "loading")
     readonly property var eventState: Calendar.snapshotState(snapshot)
 
     function waitingSnapshot(reason = "") {
-        const unavailable = !protocolV2 || failures >= 3 || !!terminalCode;
+        const unavailable = failures >= 3 || !!terminalCode;
         return Calendar.emptySnapshot(first, last, unavailable ? "unavailable" : "loading", terminalCode || (failures >= 3 ? "bridge_unavailable" : reason));
     }
     function requestRange(date) {
@@ -43,22 +40,19 @@ Scope {
         first = begin;
         last = end;
         requestId = (requestId + 1) % 2147483647;
-        const held = protocolV2 ? Calendar.heldRange(rangeCache, first, last) || Calendar.heldRange(preloadCache, first, last) : null;
+        const held = Calendar.heldRange(rangeCache, first, last) || Calendar.heldRange(preloadCache, first, last);
         preloadGeneration = -1;
         snapshot = held ? Object.assign({}, held, {
             id: requestId
         }) : waitingSnapshot();
         if (held)
             rangeCache = Calendar.cacheRange(rangeCache, held);
-        if (protocolV2)
-            send();
-        else
-            sendRange.restart();
+        send();
     }
     function send() {
         if (worker.running && !stopping && first) {
             worker.write(JSON.stringify({
-                version: protocolV2 ? 2 : 1,
+                version: 2,
                 op: "range",
                 id: requestId,
                 first: first,
@@ -66,18 +60,6 @@ Scope {
             }) + "\n");
             deadline.interval = replyDeadlineMs;
             deadline.restart();
-        }
-    }
-    function failed() {
-        snapshot = {
-            first: snapshot.first,
-            last: snapshot.last,
-            status: snapshot.events.length ? "stale" : "unavailable",
-            events: snapshot.events
-        };
-        if (!warned) {
-            console.warn("harmony-panel: calendar reader unavailable");
-            warned = true;
         }
     }
     function logCode(code) {
@@ -99,19 +81,15 @@ Scope {
         logCode(code);
         stopping = true;
         deadline.stop();
-        sendRange.stop();
         clearCaches();
-        if (protocolV2)
-            snapshot = waitingSnapshot();
-        else
-            failed();
+        snapshot = waitingSnapshot();
         worker.signal(15);
         killDeadline.restart();
     }
     function receive(value) {
-        if (!Calendar.validSnapshot(value) || value.version !== (protocolV2 ? 2 : 1))
+        if (!Calendar.validSnapshot(value))
             throw new Error("Invalid response");
-        if (protocolV2 && value.preload === true) {
+        if (value.preload === true) {
             // A speculative reply is never a foreground observation or heartbeat.
             // Accept it only after that request's ready frame, in the same epoch.
             if (value.id === requestId && preloadGeneration >= 0 && value.generation === preloadGeneration && !terminalCode) {
@@ -122,7 +100,7 @@ Scope {
             }
             return;
         }
-        if (protocolV2 && ["sources_changed", "events_changed"].includes(value.reason)) {
+        if (["sources_changed", "events_changed"].includes(value.reason)) {
             // A same-range event refresh invalidates navigation caches, not the
             // displayed observation. Source changes must still retire private data.
             const refreshing = value.reason === "events_changed" && value.id === requestId && value.first === first && value.last === last && ["ready", "stale"].includes(snapshot.status);
@@ -132,30 +110,24 @@ Scope {
         }
         if (value.id !== requestId || value.first !== first || value.last !== last)
             return;
-        if (protocolV2) {
-            if (value.status !== "loading")
-                terminalCode = Calendar.terminalReason(value.reason) ? value.reason : "";
-            if (terminalCode)
-                clearCaches();
-            if (terminalCode || failures >= 3 && value.status === "loading")
-                snapshot = waitingSnapshot();
-            else if (value.status !== "loading" || !["ready", "stale"].includes(snapshot.status))
-                snapshot = value;
-            if (!terminalCode)
-                rangeCache = Calendar.cacheRange(rangeCache, value);
-            if (value.status === "ready" && !terminalCode) {
-                preloadGeneration = value.generation ?? -1;
-                preloadCache = Calendar.cachePreload(preloadCache, value);
-            }
-        } else {
+        if (value.status !== "loading")
+            terminalCode = Calendar.terminalReason(value.reason) ? value.reason : "";
+        if (terminalCode)
+            clearCaches();
+        if (terminalCode || failures >= 3 && value.status === "loading")
+            snapshot = waitingSnapshot();
+        else if (value.status !== "loading" || !["ready", "stale"].includes(snapshot.status))
             snapshot = value;
+        if (!terminalCode)
+            rangeCache = Calendar.cacheRange(rangeCache, value);
+        if (value.status === "ready" && !terminalCode) {
+            preloadGeneration = value.generation ?? -1;
+            preloadCache = Calendar.cachePreload(preloadCache, value);
         }
         deadline.interval = idleDeadlineMs;
         deadline.restart();
-        if (value.status === "ready" || protocolV2 && value.status !== "loading") {
+        if (value.status !== "loading")
             failures = 0;
-            warned = false;
-        }
         if (value.reason && !["sources_changed", "events_changed"].includes(value.reason))
             logCode(value.reason);
     }
@@ -171,11 +143,6 @@ Scope {
         onTriggered: if (!root.first && !isNaN(root.now.getTime()))
             root.requestRange(Calendar.gridStart(root.now, Qt.locale().firstDayOfWeek))
     }
-    Timer {
-        id: sendRange
-        interval: root.sendDelayMs
-        onTriggered: root.send()
-    }
     Process {
         id: worker
         command: ["python3", "-B", root.helperPath]
@@ -183,15 +150,12 @@ Scope {
         running: root.active
         onStarted: {
             root.stopping = false;
-            sendRange.stop();
             root.send();
         }
         onRunningChanged: if (!running && !root.closing) {
             deadline.stop();
             killDeadline.stop();
-            if (!root.protocolV2)
-                root.failed();
-            // Without the registry watcher, source/account membership is unknown.
+            // After the worker stops, source/account membership is unknown.
             root.clearCaches();
             root.failures = Math.min(root.failures + 1, 6);
             root.snapshot = root.waitingSnapshot();
@@ -223,12 +187,10 @@ Scope {
                     if (Object.keys(value).join(",") !== "operation" || !Calendar.validReason(value.operation))
                         throw new Error("Invalid diagnostic");
                     root.logCode(value.operation);
-                    if (root.protocolV2 && Calendar.terminalReason(value.operation)) {
+                    if (Calendar.terminalReason(value.operation)) {
                         root.terminalCode = value.operation;
                         root.clearCaches();
                         root.snapshot = Calendar.emptySnapshot(root.first, root.last, "unavailable", value.operation);
-                    } else if (!root.protocolV2) {
-                        root.failed();
                     }
                 } catch (error) {
                     root.interrupt("invalid_response");

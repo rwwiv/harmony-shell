@@ -148,9 +148,7 @@ Scope {
     }
     CalendarState {
         id: calendarService
-        // Google Calendar through GNOME Online Accounts; calendar_monitor.py is the EDS reader.
         helperPath: root.helperDirectory + "/google_calendar_monitor.py"
-        protocolV2: Quickshell.env("HARMONY_CALENDAR_V2") !== "0"
         monthFadeTogether: panelSettings.snapshot.appearance.calendarMonthFadeTogether !== false
         now: clock.date
         active: Quickshell.env("HARMONY_CALENDAR_EVENTS") !== "0"

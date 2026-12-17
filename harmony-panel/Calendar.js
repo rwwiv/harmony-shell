@@ -125,7 +125,7 @@ function presentation(snapshot) {
     }
     if (snapshot.status === "unavailable" && snapshot.reason === "calendar_read_failed")
         result.conditions.push(condition("Couldn't read calendars.", true, false));
-    else if (state.refreshFailed && snapshot.version !== 1)
+    else if (state.refreshFailed)
         result.conditions.push(condition("Couldn't refresh events.", true, false));
     if (state.unreadable)
         result.conditions.push(condition("Couldn't read " + state.unreadable
@@ -141,21 +141,21 @@ function presentation(snapshot) {
 
 function validSnapshot(value) {
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-    return value && [1, 2].includes(value.version) && Number.isInteger(value.id)
+    return value && value.version === 2 && Number.isInteger(value.id)
         && datePattern.test(value.first) && datePattern.test(value.last)
-        && (value.version === 2 ? ["loading", "ready", "stale", "unavailable"] : ["ready", "stale", "unavailable"]).includes(value.status)
-        && (value.version === 1 || (typeof value.offline === "boolean"
-            && (value.generation === undefined || Number.isSafeInteger(value.generation) && value.generation >= 0)
-            && (value.preload === undefined || value.preload === true && Number.isSafeInteger(value.generation)
-                && value.status === "ready" && value.unreadable === 0 && value.reason === undefined)
-            && Number.isInteger(value.unreadable) && value.unreadable >= 0
-            && Array.isArray(value.accounts) && value.accounts.every(account => account
-                && Object.keys(account).sort().join(",") === "provider,selected,state"
-                && ["google", "other"].includes(account.provider)
-                && ["connected", "offline", "signin"].includes(account.state)
-                && typeof account.selected === "boolean")
-            && (!["stale", "unavailable"].includes(value.status) || validReason(value.reason))
-            && (value.reason === undefined || validReason(value.reason))))
+        && ["loading", "ready", "stale", "unavailable"].includes(value.status)
+        && typeof value.offline === "boolean"
+        && (value.generation === undefined || Number.isSafeInteger(value.generation) && value.generation >= 0)
+        && (value.preload === undefined || value.preload === true && Number.isSafeInteger(value.generation)
+            && value.status === "ready" && value.unreadable === 0 && value.reason === undefined)
+        && Number.isInteger(value.unreadable) && value.unreadable >= 0
+        && Array.isArray(value.accounts) && value.accounts.every(account => account
+            && Object.keys(account).sort().join(",") === "provider,selected,state"
+            && ["google", "other"].includes(account.provider)
+            && ["connected", "offline", "signin"].includes(account.state)
+            && typeof account.selected === "boolean")
+        && (!["stale", "unavailable"].includes(value.status) || validReason(value.reason))
+        && (value.reason === undefined || validReason(value.reason))
         && Array.isArray(value.events) && value.events.length <= 2048
         && value.events.every(event => typeof event.id === "string" && /^[a-f0-9]{64}$/.test(event.id)
             && typeof event.title === "string" && event.title.length <= 320 && boundedTitle(event.title)
@@ -163,7 +163,7 @@ function validSnapshot(value) {
             && Number.isFinite(event.start) && Number.isFinite(event.end) && event.end >= event.start
             && datePattern.test(event.first) && datePattern.test(event.last)
             && event.first >= value.first && event.last <= value.last && event.first < event.last
-            && (value.version !== 2 || !event.allDay || (datePattern.test(event.spanFirst)
+            && (!event.allDay || (datePattern.test(event.spanFirst)
                 && datePattern.test(event.spanLast) && event.spanFirst <= event.first
                 && event.spanLast >= event.last && event.spanFirst < event.spanLast)));
 }
@@ -214,7 +214,7 @@ function snapshotState(snapshot) {
         return Object.assign(detail, {kind: "unavailable"});
     if (accounts.length)
         return Object.assign(detail, {kind: "needs-action"});
-    if (snapshot.offline || snapshot.version !== 2 && snapshot.status === "stale")
+    if (snapshot.offline)
         return Object.assign(detail, {kind: "offline"});
     if (snapshot.status === "stale")
         return Object.assign(detail, {kind: "refresh-failed"});

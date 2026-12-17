@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Google Calendar bridge through GNOME Online Accounts. Read-only.
 
-Speaks the panel's v2 calendar protocol (see calendar_monitor.py): stdin takes
+Speaks the panel's v2 calendar protocol: stdin takes
 six-week range requests, stdout carries snapshots. Events come from the Google
 Calendar API for every calendar ticked in Google Calendar's sidebar, using the
 OAuth token GOA already holds; nothing here stores credentials. Each event adds
@@ -12,21 +12,24 @@ Diagnostics on stderr are only {"operation": <reason>} records; no event text,
 tokens or exception messages are logged.
 """
 
+import hashlib
 import json
 import os
 import select
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
-from calendar_monitor import MAX_BYTES, MAX_EVENTS, event_record, month_grids, parse_request
-
 API = "https://www.googleapis.com/calendar/v3"
 HTTP_TIMEOUT = 10
+MAX_EVENTS = 2048
+MAX_BYTES = 1024 * 1024
+BUFFER_MONTHS = 12
 # Refetch the shown range this often, and treat a cached range as fresh this long.
 REFRESH_SECONDS = 300
 # The panel restarts a reader silent for 95s; resend the shown snapshot this often.
@@ -44,6 +47,91 @@ EVENT_COLORS = {
 
 def diagnostic(operation):
     print(json.dumps({"operation": operation}), file=sys.stderr, flush=True)
+
+
+def month_grids(first):
+    """Nearest-first civil month grids, using the request's weekday alignment."""
+    viewed = first + timedelta(days=14)
+    month = viewed.year * 12 + viewed.month - 1
+    grids = []
+    for offset in [0, *(step for n in range(1, BUFFER_MONTHS + 1) for step in (n, -n))]:
+        year, index = divmod(month + offset, 12)
+        if not 1971 <= year <= 2100:
+            continue
+        start = date(year, index + 1, 1)
+        start -= timedelta(days=(start.weekday() - first.weekday()) % 7)
+        end = start + timedelta(days=42)
+        if start.year >= 1971 and end.year <= 2100:
+            grids.append((start.isoformat(), end.isoformat()))
+    return grids
+
+
+def clean_text(value):
+    def forbidden(character):
+        return unicodedata.category(character) in {"Cc", "Cs", "Co"} or character in (
+            "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        )
+
+    return " ".join(
+        "".join(
+            " " if forbidden(c) else c
+            for c in (value or "")[:640]
+        ).split()
+    )[:160]
+
+
+def validate_request(value):
+    if not isinstance(value, dict) or set(value) != {"version", "op", "id", "first", "last"}:
+        raise ValueError("request shape")
+    if value["version"] != 2 or value["op"] != "range":
+        raise ValueError("request version")
+    if type(value["id"]) is not int or not 0 <= value["id"] <= 2147483647:
+        raise ValueError("request id")
+    first, last = (date.fromisoformat(value[key]) for key in ("first", "last"))
+    if (
+        first.isoformat() != value["first"]
+        or last.isoformat() != value["last"]
+        or (last - first).days != 42
+    ):
+        raise ValueError("request range")
+
+
+def event_record(source, uid, recurrence, title, start, end, all_day, first, last):
+    """Project an expanded occurrence into civil days, with an exclusive end.
+
+    Timed inputs are aware datetimes in the display zone.
+    All-day inputs are dates: never shift them through UTC.
+    """
+    if not isinstance(uid, str) or not uid:
+        raise ValueError("missing uid")
+    if (end < start) if all_day else (end.timestamp() < start.timestamp()):
+        raise ValueError("negative duration")
+    if all_day:
+        end = max(end, start + timedelta(days=1))
+        day_first, day_last = start, end
+        start_ms = end_ms = 0
+    else:
+        day_first = start.date()
+        final_instant = datetime.fromtimestamp(
+            max(start.timestamp(), end.timestamp() - 0.000001), end.tzinfo
+        )
+        day_last = final_instant.date() + timedelta(days=1)
+        start_ms, end_ms = int(start.timestamp() * 1000), int(end.timestamp() * 1000)
+    if day_first >= last or day_last <= first:
+        return None
+    identity = json.dumps([source, uid, recurrence or start.isoformat()], ensure_ascii=True)
+    record = {
+        "id": hashlib.sha256(identity.encode()).hexdigest(),
+        "title": clean_text(title) or "Untitled event",
+        "allDay": all_day,
+        "start": start_ms,
+        "end": end_ms,
+        "first": max(day_first, first).isoformat(),
+        "last": min(day_last, last).isoformat(),
+    }
+    if all_day:
+        record.update(spanFirst=day_first.isoformat(), spanLast=day_last.isoformat())
+    return record
 
 
 class SignInNeeded(Exception):
@@ -137,7 +225,7 @@ def project(calendar, item, first, last):
         finish = datetime.fromisoformat(end.get("dateTime", start["dateTime"])).astimezone()
     record = event_record(
         calendar["id"], item.get("iCalUID") or item["id"], item["id"],
-        item.get("summary"), begin, finish, all_day, first, last, version=2,
+        item.get("summary"), begin, finish, all_day, first, last,
     )
     if record is None:
         return None
@@ -348,9 +436,7 @@ def main():
                 continue
             try:
                 value = json.loads(line)
-                parse_request(value)
-                if value["version"] != 2:
-                    raise ValueError("version")
+                validate_request(value)
                 latest = value
             except (ValueError, TypeError, KeyError):
                 diagnostic("invalid_request")

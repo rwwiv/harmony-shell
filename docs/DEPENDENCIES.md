@@ -64,10 +64,10 @@ monospace text.
 - **Dictation:** Voxtype with its Quickshell custom-QML OSD host. The theme
   consumes `daemonState` and the host's audio bridge. No Harmony-patched engine
   is installed or assumed; see the theme's own README.
-- **Calendar:** Evolution Data Server and its GI typelibs (`ECal` 2.0,
-  `EDataServer` 1.2, `ICalGLib`), GNOME Online Accounts for account integration.
-  Accounts/tokens are never bundled. Calendar support may make provider requests
-  when enabled by the user.
+- **Calendar:** `python-gobject` with the Gio and GLib 2.0 typelibs, and GNOME
+  Online Accounts with a Google account whose Calendar access is enabled. The
+  worker reads the Google Calendar API directly. The **Open Online Accounts**
+  shortcut requires `gnome-online-accounts-gtk`.
 - **File search:** LocalSearch/Tracker's `Tsparql` 3.0 GI typelib and an indexed
   file service. Calculator search uses `numbat`.
 - **Clipboard history:** `cliphist`, `wl-clipboard`, and an existing clipboard
