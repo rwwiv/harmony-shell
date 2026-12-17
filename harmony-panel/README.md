@@ -53,6 +53,11 @@ in Control Center until its grid is retired. Native and background widths stay s
 content changes and animation endpoints. Popup palettes support live semantic
 configuration with Zenbones defaults and optional accent emphasis.
 
+Status popovers and their adjacent connectivity popovers use fixed-height native
+windows so disclosures can grow without resizing the window. Their input masks
+cover only the cards and menus; outside clicks still follow the configured focus
+policy.
+
 ### Desktop-study layout
 
 The approved Controls arrangement is the default layout. It exposes DND and Keep

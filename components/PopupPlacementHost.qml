@@ -4,14 +4,7 @@ import QtQuick
 Item {
     id: root
     required property real availableHeight
-    property bool bottomAnchored: false
     property var reservations: []
-    readonly property real minimumTop: {
-        let top = height;
-        for (const reservation of reservations)
-            top = Math.min(top, reservation.bounds.y);
-        return top;
-    }
     readonly property real maximumBottom: {
         let bottom = 0;
         for (const reservation of reservations)
@@ -20,7 +13,6 @@ Item {
     }
     width: parent ? parent.width : 0
     height: availableHeight
-    y: bottomAnchored && parent ? parent.height - height : 0
 
     function registerPopup(reservation) {
         if (!reservations.includes(reservation))

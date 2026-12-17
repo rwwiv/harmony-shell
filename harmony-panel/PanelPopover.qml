@@ -35,11 +35,6 @@ PanelWindow {
     property int contentPadding: menu && "frameContentPadding" in menu ? menu.frameContentPadding : Style.outerInset
     readonly property int shadowPadding: Style.popupShadowPadding
     readonly property real edgeOffset: PopupPlacement.unreservedOffset(panelHeight, reservedHeight) + panelGap + (panelWindow ? (placement === "top" ? panelWindow.margins.top : panelWindow.margins.bottom) : 0)
-    // Placement and scrolling use screen space, not the fitted native height.
-    readonly property real maximumHeight: screen ? Math.max(1, screen.height - reservedHeight - edgeOffset - 8 + shadowPadding * 2) : 640
-    // Set true to restore the working full-height hosts, including children.
-    property bool fullHeightHost: false
-    readonly property real placementHeight: fullHeightHost ? height : maximumHeight
     readonly property alias placementHost: popupPlacementHost
     property Component contentComponent
     property var childPopup: null
@@ -51,12 +46,6 @@ PanelWindow {
     property bool focusFollowsPointer: false
     property bool contentResetPending: false
     property bool retained: false
-    // Do not resize the native window inward during popup focus restoration.
-    property real retainedHeight: 0
-    readonly property real fittedHeight: Math.ceil(Math.min(maximumHeight, Math.max(frame.height + shadowPadding * 2, placement === "top" ? popupPlacementHost.maximumBottom + shadowPadding : maximumHeight - popupPlacementHost.minimumTop + shadowPadding)))
-    onFittedHeightChanged: if (retained)
-        retainedHeight = Math.max(retainedHeight, fittedHeight)
-    onRetainedChanged: retainedHeight = retained ? fittedHeight : 0
     property real presentationOpacity: 0
     // presentationOpacity is the presentation's progress (0 hidden, 1 shown). The
     // panel slides its full height out from behind the bar, clipped at the bar's
@@ -209,7 +198,8 @@ PanelWindow {
     // A menu may declare its own frame width (popupWidth); others use the shared 360px.
     readonly property real surfaceWidth: menu && menu.popupWidth !== undefined ? menu.popupWidth : Style.popupWidth
     implicitWidth: surfaceWidth + shadowPadding * 2
-    implicitHeight: fullHeightHost ? maximumHeight : Math.min(maximumHeight, Math.max(fittedHeight, retainedHeight))
+    // Fallback before the compositor resolves the opposing anchors.
+    implicitHeight: screen ? Math.max(1, screen.height - reservedHeight - edgeOffset - 8 + shadowPadding * 2) : 640
     color: "transparent"
     visible: retained && mappingEnabled
     screen: panelWindow ? panelWindow.screen : null
@@ -253,7 +243,7 @@ PanelWindow {
         target: root.menu
         property: "maximumHeight"
         when: !!root.menu && "maximumHeight" in root.menu
-        value: Math.max(0, root.placementHeight - 2 * (root.shadowPadding + root.contentPadding))
+        value: Math.max(0, root.height - 2 * (root.shadowPadding + root.contentPadding))
         restoreMode: Binding.RestoreBindingOrValue
     }
     Binding {
@@ -332,15 +322,15 @@ PanelWindow {
     }
 
     anchors {
-        top: fullHeightHost || placement === "top"
-        bottom: fullHeightHost || placement !== "top"
+        // Disclosures grow inside the window; only the input mask follows the frame.
+        top: true
+        bottom: true
         right: true
     }
 
     PopupPlacementHost {
         id: popupPlacementHost
-        availableHeight: root.placementHeight
-        bottomAnchored: root.placement !== "top"
+        availableHeight: root.height
     }
 
     PanelPopupFrame {
@@ -354,8 +344,8 @@ PanelWindow {
         opacity: root.visualOpacity
         x: root.shadowPadding + (root.horizontalAlignment === "right" ? parent.width - root.shadowPadding * 2 - width : root.horizontalAlignment === "center" ? (parent.width - root.shadowPadding * 2 - width) / 2 : 0)
         width: frame.variant === "osd" ? Math.min(implicitWidth, parent.width - root.shadowPadding * 2) : parent.width - root.shadowPadding * 2
-        height: Math.min(Math.max(0, root.placementHeight - root.shadowPadding * 2), implicitHeight)
-        y: root.placement === "top" ? root.shadowPadding : root.placementHeight - height - root.shadowPadding
+        height: Math.min(Math.max(0, root.height - root.shadowPadding * 2), implicitHeight)
+        y: root.placement === "top" ? root.shadowPadding : root.height - height - root.shadowPadding
         contentPadding: frame.variant === "osd" ? 0 : root.contentPadding
         contentComponent: root.contentComponent
         popupHost: popupPlacementHost
