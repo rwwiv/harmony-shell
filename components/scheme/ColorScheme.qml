@@ -11,6 +11,9 @@ QtObject {
     id: root
     // "prefer-dark", "prefer-light", "default" or "" before the first read.
     property string scheme: ""
+    property string requested: ""
+    property string errorText: ""
+    readonly property string shown: requested || scheme
     readonly property bool known: scheme.length > 0
     readonly property bool dark: scheme === "prefer-dark"
     readonly property bool light: known && !dark
@@ -36,32 +39,82 @@ QtObject {
 
     function parse(line) {
         // `get` prints 'prefer-dark'; `monitor` prints color-scheme: 'prefer-dark'.
-        const match = /'([^']*)'/.exec(line);
+        const match = /^(?:color-scheme:\s*)?'(prefer-dark|prefer-light|default)'$/.exec(line.trim());
         return match ? match[1] : "";
     }
     function set(next) {
-        if (writer.running || next === scheme)
+        if (!running || !known || next === shown || !["prefer-dark", "prefer-light"].includes(next))
             return;
-        scheme = next;
-        writer.command = ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", next];
-        writer.running = true;
+        requested = next;
+        errorText = "";
+        writeNeeded = true;
+        dispatch();
     }
 
-    property Process reader: Process {
-        running: root.running
-        command: ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"]
-        stdout: SplitParser {
-            onRead: line => {
-                const value = root.parse(line);
-                if (value)
-                    root.scheme = value;
+    // Serialize writes and readbacks. Monitor events invalidate a read rather
+    // than publishing potentially delayed echoes of a superseded write.
+    property bool writeNeeded: false
+    property bool readNeeded: false
+    property string operation: ""
+    function refresh() {
+        readNeeded = true;
+        dispatch();
+    }
+    function dispatch() {
+        if (!running || operation || (!writeNeeded && !readNeeded))
+            return;
+        operation = writeNeeded ? "set" : "get";
+        const args = ["timeout", "--kill-after=1s", "3s", "gsettings", operation, "org.gnome.desktop.interface", "color-scheme"];
+        if (writeNeeded)
+            args.push(requested);
+        writeNeeded = false;
+        readNeeded = false;
+        worker.command = args;
+        worker.running = true;
+    }
+    function finish(success, output) {
+        if (!operation)
+            return;
+        const writing = operation === "set";
+        operation = "";
+        if (!success)
+            console.warn("harmony color scheme: gsettings " + (writing ? "set" : "get") + " failed");
+        if (writing) {
+            readNeeded = true;
+            if (!writeNeeded && !success) {
+                errorText = "Couldn't save the preference.";
+                requested = "";
+            }
+        } else if (!writeNeeded && !readNeeded) {
+            const value = success ? parse(output) : "";
+            if (value)
+                scheme = value;
+            if (requested && requested !== value)
+                errorText = "The change wasn't confirmed.";
+            requested = "";
+            if (!value) {
+                if (success)
+                    console.warn("harmony color scheme: invalid gsettings readback");
+                restart.start();
             }
         }
-        // qmllint disable signal-handler-parameters
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
-                console.warn("harmony color scheme: gsettings get exit=" + exitCode);
+        Qt.callLater(dispatch);
+    }
+    Component.onCompleted: refresh()
+    onRunningChanged: if (running)
+        refresh()
+    property Process worker: Process {
+        stdout: StdioCollector {
+            id: result
         }
+        onRunningChanged: if (!running)
+            Qt.callLater(checkStopped)
+        function checkStopped() {
+            if (!running && root.operation)
+                root.finish(false, "");
+        }
+        // qmllint disable signal-handler-parameters
+        onExited: (exitCode, exitStatus) => root.finish(exitCode === 0 && exitStatus === 0, result.text)
         // qmllint enable signal-handler-parameters
     }
     property Process monitor: Process {
@@ -69,9 +122,8 @@ QtObject {
         command: ["gsettings", "monitor", "org.gnome.desktop.interface", "color-scheme"]
         stdout: SplitParser {
             onRead: line => {
-                const value = root.parse(line);
-                if (value)
-                    root.scheme = value;
+                if (root.parse(line))
+                    root.refresh();
             }
         }
         // qmllint disable signal-handler-parameters
@@ -84,8 +136,9 @@ QtObject {
     property Timer restart: Timer {
         interval: 5000
         onTriggered: if (root.running) {
-            root.reader.running = true;
-            root.monitor.running = true;
+            root.refresh();
+            if (!root.monitor.running)
+                root.monitor.running = true;
         }
     }
     property Process applier: Process {
@@ -99,17 +152,6 @@ QtObject {
             if (root.applyPending) {
                 root.applyPending = false;
                 root.applyScheme();
-            }
-        }
-        // qmllint enable signal-handler-parameters
-    }
-    property Process writer: Process {
-        // qmllint disable signal-handler-parameters
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                console.warn("harmony color scheme: gsettings set exit=" + exitCode);
-                // Reread so the optimistic value can't outlive a failed write.
-                root.reader.running = true;
             }
         }
         // qmllint enable signal-handler-parameters

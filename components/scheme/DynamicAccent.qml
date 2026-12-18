@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../PopupPalette.js" as Palette
 
 // matugen's accent colors for the current wallpaper, shared through a cache
 // file: every process watches it, and the one with `helper` set (the panel)
@@ -22,8 +23,8 @@ QtObject {
     function parse(text) {
         try {
             const data = JSON.parse(text);
-            if (!data.material || !data.zenbones)
-                throw new Error("missing tone sets");
+            if (!Palette.validTones(data.material) || !Palette.validTones(data.zenbones))
+                throw new Error("invalid tone sets");
             root.tones = {material: data.material, zenbones: data.zenbones};
             root.image = data.image || "";
         } catch (error) {

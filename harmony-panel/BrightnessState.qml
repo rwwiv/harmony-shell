@@ -8,8 +8,9 @@ Scope {
     property string device: ""
     property real level: NaN
     property real maximum: NaN
-    readonly property bool available: device.length > 0 && maximum > 0
-    readonly property real fraction: available ? Math.max(0, Math.min(1, level / maximum)) : 0
+    readonly property bool available: device.length > 0 && Number.isFinite(maximum) && maximum > 0 && Number.isFinite(level)
+    readonly property real fraction: pending >= 0 ? pending : writing >= 0 ? writing : available ? Math.min(1, level / maximum) : 0
+    property real writing: -1
     property real pending: -1
     property string errorText: ""
 
@@ -19,16 +20,31 @@ Scope {
     }
     // Coalesces slider drags: the latest value is applied when the last write finishes.
     function set(value) {
+        if (!available || !Number.isFinite(value))
+            return;
         pending = Math.max(0.01, Math.min(1, value));
-        level = pending * maximum;
         flush();
     }
     function flush() {
-        if (pending < 0 || writer.running)
+        if (pending < 0 || writing >= 0)
             return;
-        writer.command = ["brightnessctl", "--quiet", "--device=" + device, "set", Math.round(pending * 100) + "%"];
+        writing = Math.round(pending * 100) / 100;
         pending = -1;
-        writer.running = true;
+        errorText = "";
+        writer.run(["brightnessctl", "--quiet", "--device=" + device, "set", Math.round(writing * 100) + "%"]);
+    }
+    function finish(success) {
+        if (writing < 0)
+            return;
+        if (success)
+            level = writing * maximum;
+        else
+            errorText = "Couldn't set brightness.";
+        writing = -1;
+        if (pending >= 0)
+            Qt.callLater(flush);
+        else
+            refresh();
     }
 
     Process {
@@ -50,24 +66,16 @@ Scope {
         printErrors: false
         // sysfs doesn't notify; the menu refreshes on open.
         watchChanges: false
-        onLoaded: if (root.pending < 0 && !writer.running)
-            root.level = Number(text())
+        onLoaded: if (root.pending < 0 && root.writing < 0) {
+            const value = text().trim();
+            root.level = /^\d+$/.test(value) ? Number(value) : NaN;
+        }
+        onLoadFailed: error => console.warn("harmony-panel brightness: read failed", root.device, error)
     }
-    Process {
+    CommandRunner {
         id: writer
-        stderr: SplitParser {
-            onRead: line => root.errorText = "Couldn't set brightness."
-        }
-        // qmllint disable signal-handler-parameters
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                root.errorText = "Couldn't set brightness.";
-                console.warn("harmony-panel brightness: brightnessctl exit=" + exitCode);
-            } else {
-                root.errorText = "";
-            }
-            root.flush();
-        }
-        // qmllint enable signal-handler-parameters
+        operation: "set brightness"
+        timeoutSeconds: 2
+        onFinished: success => root.finish(success)
     }
 }

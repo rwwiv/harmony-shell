@@ -66,7 +66,11 @@ Controls.Control {
             width: parent.width
             visible: root.profiles.length > 0
             label: "Power mode"
-            model: root.profiles.map(profile => Profiles.label(profile))
+            model: root.profiles.map(profile => ({
+                        profile: profile,
+                        label: Profiles.label(profile)
+                    }))
+            identityRole: "profile"
             currentIndex: root.profiles.indexOf(root.activeProfile)
             displayText: root.activeProfile ? Profiles.label(root.activeProfile) : "\u2014"
             commit: "request"

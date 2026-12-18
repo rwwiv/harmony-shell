@@ -44,6 +44,11 @@ function light(palette, lightAccent) {
 // Shown until the first matugen result arrives (Zenbones dark green).
 var dynamicFallback = Object.freeze({dark: {color: "#8BAE68", foreground: "#21201f"}, light: {color: "#4F6C31", foreground: "#F0EDEC"}});
 
+function validTones(tones) {
+    const hex = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    return !!tones && [tones.dark, tones.light].every(tone => tone && hex(tone.color) && hex(tone.foreground));
+}
+
 // The palette Harmony draws with: accent "dynamic" takes matugen's colors for
 // the wallpaper (dynamic: the DynamicAccent tone sets, or null before the first
 // result), then a light desktop swaps in the light palette.
@@ -53,7 +58,7 @@ function resolve(palette, lightScheme, dynamic) {
     if (palette.accent.color !== "dynamic")
         return lightScheme ? light(palette) : palette;
     const tones = dynamic ? dynamic[palette.accent.tones === "zenbones" ? "zenbones" : "material"] : null;
-    const pick = (tones || dynamicFallback)[lightScheme ? "light" : "dark"];
+    const pick = (validTones(tones) ? tones : dynamicFallback)[lightScheme ? "light" : "dark"];
     const accent = {color: pick.color, foreground: pick.foreground};
     if (lightScheme)
         return light(palette, accent);

@@ -36,7 +36,8 @@ Controls.Control {
     property string userName: ""
     property string hostName: ""
     property var colorSchemeService: null
-    readonly property string colorScheme: colorSchemeService ? colorSchemeService.scheme : ""
+    readonly property string colorScheme: colorSchemeService ? colorSchemeService.shown ?? colorSchemeService.scheme : ""
+    readonly property string schemeError: colorSchemeService?.errorText ?? ""
     readonly property bool darkScheme: colorScheme === "prefer-dark"
     signal sessionRequested(bool keyboard)
     signal notificationsRequested(bool keyboard)
@@ -234,7 +235,7 @@ Controls.Control {
             objectName: "controlsError"
             width: parent.width
             visible: text.length > 0
-            text: [root.dndError ? "Do not disturb: " + root.dndError : "", root.idleError ? "Keep awake: " + root.idleError : "", root.daemonStopped ? "Keep awake: hypridle is stopped; lock and sleep won't run" : "", root.soundSyncFailed ? "Do not disturb: Notification sounds not muted" : ""].filter(Boolean).join("\n")
+            text: [root.dndError ? "Do not disturb: " + root.dndError : "", root.idleError ? "Keep awake: " + root.idleError : "", root.daemonStopped ? "Keep awake: hypridle is stopped; lock and sleep won't run" : "", root.soundSyncFailed ? "Do not disturb: Notification sounds not muted" : "", root.schemeError ? "Dark style: " + root.schemeError : ""].filter(Boolean).join("\n")
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
             color: PopupStyle.error

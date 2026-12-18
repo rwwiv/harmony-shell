@@ -44,11 +44,41 @@ Scope {
         meminfo.reload();
         if (!temperatureReader.running)
             temperatureReader.running = true;
-        if (!df.running)
+        if (!df.running) {
+            df.current = true;
             df.running = true;
+        }
     }
-    onActiveChanged: if (active)
-        sample()
+    onActiveChanged: {
+        lastCpu = null;
+        cpu = NaN;
+        memory = NaN;
+        disk = NaN;
+        df.current = false;
+        if (active)
+            sample();
+    }
+
+    function readCpu(line) {
+        const previous = lastCpu;
+        lastCpu = cpuCounters(line);
+        if (!previous || !lastCpu) {
+            cpu = NaN;
+            return;
+        }
+        const elapsed = lastCpu.total - previous.total;
+        const resting = lastCpu.idle - previous.idle;
+        cpu = elapsed > 0 && resting >= 0 && resting <= elapsed ? 1 - resting / elapsed : NaN;
+    }
+    function cpuCounters(line) {
+        if (!active || !/^cpu(?:\s+\d+){4,10}$/.test(line))
+            return null;
+        // Guest counters are already included in user and nice.
+        const fields = line.split(/\s+/).slice(1, 9).map(Number);
+        const idle = fields[3] + (fields[4] || 0);
+        const total = fields.reduce((a, b) => a + b, 0);
+        return Number.isSafeInteger(total) && total > 0 ? {idle: idle, total: total} : null;
+    }
 
     Timer {
         interval: root.interval
@@ -59,29 +89,26 @@ Scope {
     FileView {
         id: stat
         path: "/proc/stat"
+        preload: false
         printErrors: false
         watchChanges: false
-        onLoaded: {
-            const fields = text().split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
-            const idle = fields[3] + (fields[4] || 0);
-            const total = fields.reduce((a, b) => a + b, 0);
-            if (root.lastCpu && total > root.lastCpu.total)
-                root.cpu = 1 - (idle - root.lastCpu.idle) / (total - root.lastCpu.total);
-            root.lastCpu = {
-                idle: idle,
-                total: total
-            };
-        }
+        onLoaded: root.readCpu(text().split("\n", 1)[0].trim())
+        onLoadFailed: root.readCpu("")
+    }
+    function memoryUsage(data) {
+        const value = key => Number((new RegExp("^" + key + ":[ \\t]+(\\d+)[ \\t]+kB[ \\t]*$", "m").exec(data) || [0, NaN])[1]);
+        const total = value("MemTotal");
+        const available = value("MemAvailable");
+        return Number.isSafeInteger(total) && total > 0 && available <= total ? 1 - available / total : NaN;
     }
     FileView {
         id: meminfo
         path: "/proc/meminfo"
+        preload: false
         printErrors: false
         watchChanges: false
-        onLoaded: {
-            const value = key => Number((new RegExp("^" + key + ":\\s+(\\d+)", "m").exec(text()) || [0, NaN])[1]);
-            root.memory = 1 - value("MemAvailable") / value("MemTotal");
-        }
+        onLoaded: root.memory = root.active ? root.memoryUsage(text()) : NaN
+        onLoadFailed: root.memory = NaN
     }
     function applyTemperature(sample) {
         const fields = sample.trim().split("|");
@@ -100,15 +127,36 @@ Scope {
             onStreamFinished: root.applyTemperature(text)
         }
     }
+    function diskUsage(output) {
+        const rows = output.trim().split("\n");
+        const match = rows.length === 2 && /^\S.*\s+\d+\s+\d+\s+-?\d+\s+(\d+)%\s+\/$/.exec(rows[1]);
+        return match && Number(match[1]) <= 100 ? Number(match[1]) / 100 : NaN;
+    }
     Process {
         id: df
-        command: ["df", "-P", "/"]
-        stdout: SplitParser {
-            onRead: line => {
-                const match = /\s(\d+)%\s+\/$/.exec(line);
-                if (match)
-                    root.disk = Number(match[1]) / 100;
+        property bool current: false
+        command: ["timeout", "--kill-after=0.5s", "1s", "df", "-P", "/"]
+        stdout: StdioCollector {
+            id: usage
+        }
+        onRunningChanged: if (!running)
+            Qt.callLater(checkStopped)
+        function checkStopped() {
+            if (!running && current) {
+                current = false;
+                root.disk = NaN;
+                console.warn("harmony-panel: df failed to start");
             }
         }
+        // qmllint disable signal-handler-parameters
+        onExited: (exitCode, exitStatus) => {
+            if (!current)
+                return;
+            current = false;
+            root.disk = exitCode === 0 && exitStatus === 0 ? root.diskUsage(usage.text) : NaN;
+            if (!Number.isFinite(root.disk))
+                console.warn("harmony-panel: invalid df result", exitCode, exitStatus);
+        }
+        // qmllint enable signal-handler-parameters
     }
 }
