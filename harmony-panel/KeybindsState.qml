@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "KeybindsModel.js" as KeybindsModel
-import "KeybindsKeymap.js" as Keymap
 
 Scope {
     id: root
@@ -117,7 +116,7 @@ Scope {
                 }
                 fallbackRows = parsed;
                 deadline.stop();
-                if (Keymap.needed(output.text)) {
+                if (parsed.some(row => row.needsKeymap)) {
                     resolving = true;
                     optionalDeadline.start();
                     keymap.start();

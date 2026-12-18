@@ -43,8 +43,23 @@ Rectangle {
     readonly property var modeInfo: SearchMode.modes().find(row => row.mode === (activatedMode || selectedMode))
     readonly property string providerStatus: emojiEnabled ? emojiStatus : clipboardEnabled ? clipboardStatus : calculationEnabled ? calculationStatus : fileSearchEnabled ? fileSearchStatus : "idle"
     readonly property bool providerError: ["unavailable", "timeout", "error"].includes(providerStatus) || (emojiEnabled && emojiPreferenceError.length > 0)
-    readonly property var results: suggestingModes ? modeSuggestions : searchIdle ? [] : emojiEnabled ? Emoji.matching(emojiRows, effectiveQuery) : appsMode ? SearchMode.results(route, Filter.matchingApplications(applications, effectiveQuery), fileResultQuery === effectiveQuery ? fileResults : [], calculationQuery === effectiveQuery ? calculationResults : [], clipboardQuery === effectiveQuery ? clipboardResults : []) : Filter.matching(request.options, search.text)
+    readonly property var results: {
+        if (!appsMode)
+            return Filter.matching(request.options, search.text);
+        if (suggestingModes)
+            return modeSuggestions;
+        if (searchIdle)
+            return [];
+        if (emojiEnabled)
+            return Emoji.matching(emojiRows, effectiveQuery);
+        const apps = route.apps ? Filter.matchingApplications(applications, effectiveQuery) : [];
+        const files = route.files && fileResultQuery === effectiveQuery ? fileResults : [];
+        const calculations = route.calculator && calculationQuery === effectiveQuery ? calculationResults : [];
+        const clipboard = route.clipboard && clipboardQuery === effectiveQuery ? clipboardResults : [];
+        return SearchMode.results(route, apps, files, calculations, clipboard);
+    }
     property int selectedIndex: 0
+    readonly property bool hasEmojiVariants: emojiEnabled && (results[selectedIndex]?.variants?.length ?? 0) > 1
     property string selectedKey: ""
     readonly property string selectionDescription: {
         if (request.inputOnly || searchIdle)
@@ -181,16 +196,18 @@ Rectangle {
         acceptSelection();
     }
 
-    function clickEmoji(index, anchor) {
+    function activateEmoji(index, anchor, keyboard) {
         if (!visible || !enabled || !emojiEnabled || index < 0 || index >= results.length)
             return;
         stopScrolling();
-        keyboardSelection = false;
+        keyboardSelection = keyboard;
         selectedIndex = index;
         const row = results[index];
-        if ((row.variants || []).length > 1)
-            variants.showVariants(row, anchor, Emoji.preferred(row, emojiChoices).value);
-        else
+        if ((row.variants || []).length > 1) {
+            if (keyboard)
+                emojiGrid.positionViewAtIndex(index, GridView.Contain);
+            variants.showVariants(row, anchor || emojiGrid, Emoji.preferred(row, emojiChoices).value, keyboard);
+        } else
             acceptSelection();
     }
 
@@ -452,7 +469,7 @@ Rectangle {
                 selectByMouse: true
                 Accessible.name: root.emojiEnabled ? "Emoji" : root.clipboardEnabled ? "Clipboard history" : root.request.prompt
                 Accessible.searchEdit: !root.request.inputOnly
-                Accessible.description: root.request.inputOnly ? "Enter accepts typed text. Escape cancels." : (root.emojiEnabled ? "Arrow keys select an emoji. Enter copies. " : "Up and Down or Tab and Shift+Tab select a result. Enter activates. ") + "Page Up and Page Down move by a page. Escape cancels." + (root.selectionDescription ? " " + root.selectionDescription : "")
+                Accessible.description: root.request.inputOnly ? "Enter accepts typed text. Escape cancels." : (root.emojiEnabled ? "Arrow keys select an emoji. Enter copies. Shift+Enter opens available skin tone variants. " : "Up and Down or Tab and Shift+Tab select a result. Enter activates. ") + "Page Up and Page Down move by a page. Escape cancels." + (root.selectionDescription ? " " + root.selectionDescription : "")
                 onAccepted: root.acceptSelection()
                 onTextChanged: {
                     if (!root.appsMode)
@@ -472,7 +489,10 @@ Rectangle {
                 }
                 Keys.onBacktabPressed: root.moveSelection(-1)
                 Keys.onPressed: event => {
-                    if (root.emojiEnabled && (event.key === Qt.Key_Left || event.key === Qt.Key_Right) && !(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                    if (root.hasEmojiVariants && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & ~Qt.KeypadModifier) === Qt.ShiftModifier) {
+                        root.activateEmoji(root.selectedIndex, emojiGrid.currentItem, true);
+                        event.accepted = true;
+                    } else if (root.emojiEnabled && (event.key === Qt.Key_Left || event.key === Qt.Key_Right) && !(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) {
                         root.moveSelection(event.key === Qt.Key_Right ? 1 : -1);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Backspace && search.text.length === 0 && (root.activatedMode || root.selectedMode) !== "auto" && root.appsMode) {
@@ -706,10 +726,10 @@ Rectangle {
                     readonly property bool selected: index === root.selectedIndex
                     Accessible.role: Accessible.ListItem
                     Accessible.name: Emoji.preferred(modelData, root.emojiChoices).text
-                    Accessible.description: modelData.detail + ((modelData.variants || []).length > 1 ? ". Skin tone variants available." : "")
+                    Accessible.description: modelData.detail + ((modelData.variants || []).length > 1 ? ". Press to choose a skin tone." : "")
                     Accessible.selectable: true
                     Accessible.selected: selected
-                    Accessible.onPressAction: root.activateResult(index)
+                    Accessible.onPressAction: root.activateEmoji(index, cell, true)
                     Shared.PointerMotion {
                         id: emojiMotion
                         animationsEnabled: root.animationsEnabled
@@ -749,7 +769,7 @@ Rectangle {
                         id: emojiMouse
                         anchors.fill: parent
                         onPressed: root.stopScrolling()
-                        onClicked: root.clickEmoji(cell.index, cell)
+                        onClicked: root.activateEmoji(cell.index, cell, false)
                     }
                 }
             }
@@ -797,7 +817,7 @@ Rectangle {
                 anchors.rightMargin: pickerStyle.textInset
                 anchors.verticalCenter: parent.verticalCenter
                 visible: (root.request.inputOnly || root.results.length > 0) && parent.width >= 280
-                text: root.suggestingModes ? "space activate · tab/enter select" : root.request.inputOnly ? "enter accept" : root.calculationEnabled || root.clipboardEnabled || root.emojiEnabled ? "enter copy" : root.appsMode ? (root.results[root.selectedIndex] && root.results[root.selectedIndex].kind === "file" ? "enter open" : "enter launch") : "enter select"
+                text: root.suggestingModes ? "space activate · tab/enter select" : root.request.inputOnly ? "enter accept" : root.hasEmojiVariants ? "shift+enter variants · enter copy" : root.calculationEnabled || root.clipboardEnabled || root.emojiEnabled ? "enter copy" : root.appsMode ? (root.results[root.selectedIndex] && root.results[root.selectedIndex].kind === "file" ? "enter open" : "enter launch") : "enter select"
                 font.family: pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.hintSize
                 color: pickerStyle.secondary

@@ -18,8 +18,8 @@ Controls.Popup {
     readonly property int columns: Math.max(1, Math.min(6, variants.length, Math.floor((host.width - padding * 2 - 16) / 48)))
     signal chosen(string base, string value)
 
-    function showVariants(value, anchor, preferred) {
-        keyboardSelection = false;
+    function showVariants(value, anchor, preferred, keyboard) {
+        keyboardSelection = keyboard;
         row = value;
         origin = anchor.mapToItem(host, 0, 0);
         anchorHeight = anchor.height;

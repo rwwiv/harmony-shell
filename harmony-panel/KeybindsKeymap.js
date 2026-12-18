@@ -2,14 +2,6 @@
 
 var maxBytes = 4 * 1024 * 1024;
 
-function needed(text) {
-    var bindings = JSON.parse(text);
-    return bindings.some(function(binding) {
-        return binding && (!binding.key || /^code:[0-9]+$/.test(binding.key))
-            && (Number.isInteger(binding.keycode) && binding.keycode > 0 || /^code:[0-9]+$/.test(binding.key || ""));
-    });
-}
-
 // hyprctl batch returns consecutive JSON objects, not a JSON array. Scan only
 // balanced JSON containers, respecting braces and escapes inside strings.
 function documents(text) {

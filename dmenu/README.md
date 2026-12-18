@@ -214,11 +214,12 @@ against your preferred terminal.
 
 ## Modes and calculator
 
-Mode routing is separate from providers and presentation. `SearchMode.js`
-resolves a query for Auto, Apps, Files, or Calculator; `Launcher.qml` currently
-selects Auto through its `searchMode` property. A future dropdown can select a
-mode, or a prefix parser can select the mode and strip the prefix before provider
-dispatch. Neither UI has been committed to or added yet.
+Type `:` to see search modes. Prefix a query with `:apps`, `:files`, `:calc`,
+`:clipboard`, `:emoji`, or `:auto` followed by a space to override the current
+mode. For example, `:files invoice` searches files for `invoice`.
+
+In emoji mode, press Enter to copy the preferred emoji or Shift+Enter to
+choose a skin tone when variants are available.
 
 In Auto, math-like input replaces app/file results with a Numbat calculation.
 Detection requires a numeric/known-math operand plus an operator or conversion

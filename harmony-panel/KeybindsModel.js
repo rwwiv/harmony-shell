@@ -29,11 +29,18 @@ function byteLength(text) {
     return size;
 }
 
+function physicalCode(binding) {
+    var key = typeof binding.key === "string" ? binding.key : "";
+    if (/^code:[0-9]+$/.test(key))
+        return key;
+    return !key && Number.isInteger(binding.keycode) && binding.keycode > 0 ? "code:" + binding.keycode : "";
+}
+
 function trigger(binding, keyNames) {
     var key = typeof binding.key === "string" ? binding.key : "";
-    var explicitCode = /^code:([0-9]+)$/.exec(key);
-    if (explicitCode || !key && Number.isInteger(binding.keycode) && binding.keycode > 0) {
-        var code = String(explicitCode ? Number(explicitCode[1]) : binding.keycode);
+    var rawCode = physicalCode(binding);
+    if (rawCode) {
+        var code = String(Number(rawCode.slice(5)));
         var resolved = keyNames && Object.prototype.hasOwnProperty.call(keyNames, code) ? keyNames[code] : "";
         if (typeof resolved !== "string" || !resolved || /^(NoSymbol|VoidSymbol)$/i.test(resolved))
             return "code:" + code;
@@ -170,9 +177,9 @@ function parse(text, keyNames) {
             key = "[" + submap + "] " + key;
             action += " [" + submap + "]";
         }
-        var physicalCode = /^code:[0-9]+$/.test(binding.key || "") ? " " + binding.key : !binding.key && Number.isInteger(binding.keycode) && binding.keycode > 0 ? " code:" + binding.keycode : "";
+        var rawCode = physicalCode(binding);
         var expandedKey = chord(binding, keyNames, true);
-        rows.push({key: key, action: action, category: group, search: (key + " " + expandedKey + " " + action + " " + group + physicalCode).toLowerCase()});
+        rows.push({key: key, action: action, category: group, needsKeymap: !!rawCode && !keyNames, search: (key + " " + expandedKey + " " + action + " " + group + (rawCode ? " " + rawCode : "")).toLowerCase()});
     }
     return rows.sort(compareRows);
 }

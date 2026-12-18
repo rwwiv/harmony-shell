@@ -191,6 +191,9 @@ FocusScope {
             visible: !!root.controller.errorText
             text: "Retry"
             onClicked: root.controller.refresh()
+            Shared.PopupFocusRing {
+                targetRadius: Style.popupButtonRadius * Shared.PopupStyle.cornerScale
+            }
             contentItem: Text {
                 text: retryAction.text
                 color: Shared.PopupStyle.foreground

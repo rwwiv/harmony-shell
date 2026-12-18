@@ -60,7 +60,7 @@ Item {
                     readonly property real chordLaneWidth: Math.min(158 * root.sizeScale, width * 0.46)
                     // Long key names get their own full-width line, never a
                     // mid-key break or overlap with the action description.
-                    readonly property bool stacked: chord.longestPart > chordLaneWidth + 0.5
+                    readonly property bool stacked: chord.longestPart > chordLaneWidth
                     height: Math.max(32 * root.sizeScale, stacked ? chord.implicitHeight + action.implicitHeight + 14 * root.sizeScale : Math.max(chord.implicitHeight, action.implicitHeight) + 10 * root.sizeScale)
                     Accessible.role: Accessible.StaticText
                     Accessible.name: modelData.key + ", " + modelData.action
@@ -90,9 +90,13 @@ Item {
                             Text {
                                 required property string modelData
                                 objectName: "keybindChordPart"
+                                width: Math.min(implicitWidth, chord.width)
                                 text: modelData
                                 font.family: Style.monospaceFontFamily
                                 font.pixelSize: 13 * root.sizeScale
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: Math.max(1, Math.round(10 * root.sizeScale))
+                                elide: Text.ElideMiddle
                                 color: Shared.PopupStyle.foreground
                                 textFormat: Text.PlainText
                                 wrapMode: Text.NoWrap
@@ -104,13 +108,13 @@ Item {
                     Text {
                         id: action
                         x: line.stacked ? 0 : line.chordLaneWidth + 14 * root.sizeScale
-                        width: line.width - x
+                        width: Math.max(0, line.width - x)
                         y: line.stacked ? chord.y + chord.height + 4 * root.sizeScale : (line.height - height) / 2
                         text: line.modelData.action
                         color: Shared.PopupStyle.foreground
                         font.pixelSize: Style.contentSize * Style.osdScale * root.sizeScale
                         textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.Wrap
                         Accessible.ignored: true
                     }
                 }
