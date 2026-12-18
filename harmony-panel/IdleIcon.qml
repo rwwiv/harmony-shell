@@ -9,10 +9,6 @@ Item {
 
     property var inhibited: null
     property color color: "#e0e0e0"
-    // Compatibility setting; status artwork always changes immediately.
-    property bool animationsEnabled: true
-    readonly property rect layoutBounds: Qt.rect((width - 18) / 2, (height - 18) / 2, 18, 18)
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(0, 1, 18, 16) : Qt.rect(1, 1.5, 16, 14.5)
 
     implicitWidth: 18
     implicitHeight: 18
@@ -21,52 +17,21 @@ Item {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && root.inhibited !== null && root.inhibited !== false
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            strokeColor: "transparent"
-            strokeWidth: 1.25
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            fillColor: root.color
-            fillRule: ShapePath.OddEvenFill
-
-            PathSvg {
-                // Solid almond, transparent iris, solid pupil. Nested contours
-                // keep the counter transparent on normal and inverse tiles.
-                path: "M 1,9 Q 9,-2 17,9 Q 9,20 1,9 Z M 12,9 A 3,3 0 1,1 6,9 A 3,3 0 1,1 12,9 Z M 10.25,9 A 1.25,1.25 0 1,1 7.75,9 A 1.25,1.25 0 1,1 10.25,9 Z"
-            }
-        }
-    }
-
-    Shape {
-        anchors.centerIn: parent
-        width: 18
-        height: 18
-        visible: !Icons.IconStyle.heavy && root.inhibited === false
+        visible: !Icons.IconStyle.heavy
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             strokeColor: root.color
-            strokeWidth: 2
+            strokeWidth: 1.5
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             fillColor: "transparent"
 
             PathSvg {
-                // A lowered lid and three short lashes stay inside the native envelope.
-                path: "M 2,7 Q 9,15 16,7 M 4.5,9.3 L 3,11.5 M 9,11 L 9,14 M 13.5,9.3 L 15,11.5"
+                // The cup names the mode; the switch carries its state.
+                path: "M1 3.5 H13 V11 Q13 15 9 15 H5 Q1 15 1 11 Z M13 5 H14 A3 3 0 0 1 14 11 H13"
             }
         }
-    }
-    CustomIcon {
-        anchors.centerIn: parent
-        width: 18
-        height: 18
-        visible: !Icons.IconStyle.heavy && root.inhibited === null
-        kind: "unknown"
-        color: root.color
     }
     HeavyIcon {
         anchors.centerIn: parent

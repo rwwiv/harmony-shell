@@ -6,16 +6,19 @@ Scope {
     id: root
     required property var controller
     required property var dndState
-    // C5.4 supplies the summoned list. No invisible list is opened here.
-    property var historySurface: null
     property var shellContext: null
     readonly property string epoch: String(Quickshell.processId) + ":" + Date.now()
     property int revision: 0
     property int advertisedUnseen: -1
+    NotificationHistoryStore {
+        id: store
+        controller: root.controller
+        epoch: root.epoch
+    }
     readonly property string statusPayload: JSON.stringify({
         ready: controller.ready,
         unseen: controller.unseen,
-        historyShown: historySurface?.shown === true,
+        historyRevision: controller.listOpen ? store.revision : 0,
         dnd: {
             enabled: dndState.enabled, shown: dndState.shown,
             loaded: dndState.loaded === true, busy: dndState.busy === true,
@@ -69,14 +72,14 @@ Scope {
         return true;
     }
     function history(screenName = "", keyboard = true): bool {
-        if (!controller.ready || !historySurface)
+        if (!controller.ready || !shellContext?.token || shellContext.screenshotActive || shellContext.exclusiveActive || shellContext.captureActive)
             return false;
-        if ((shellContext?.exclusiveActive || shellContext?.captureActive) && !historySurface.shown)
+        if (screenName && !shellContext.hosts.some(host => host.screenName === screenName))
             return false;
-        const screen = screenName ? Quickshell.screens.find(candidate => candidate.name === screenName) : null;
-        if (screenName && !screen)
-            return false;
-        Qt.callLater(() => historySurface.toggle(screen, keyboard));
+        // One-shot intent on the existing subscription, never replayed by status().
+        ipc.statusChanged(JSON.stringify(Object.assign(JSON.parse(status()), {
+            historyRequest: true, token: shellContext.token, screenName: screenName, keyboard: keyboard
+        })));
         return true;
     }
     function toggleDnd(): bool {
@@ -124,6 +127,15 @@ Scope {
         }
         function historyOnScreen(screen: string, keyboard: bool): bool {
             return root.history(screen, keyboard);
+        }
+        function historySnapshot(): string {
+            return store.snapshot();
+        }
+        function historyDismiss(epoch: string, tokens: string): bool {
+            return store.dismiss(epoch, tokens);
+        }
+        function historyInvoke(epoch: string, token: int, index: int): bool {
+            return store.invoke(epoch, token, index);
         }
     }
     IpcHandler {

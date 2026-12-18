@@ -14,6 +14,8 @@ function merge(kernel, wireless) {
         const adapter = adapters.find(candidate => candidate.name === item.interface);
         const entry = adapter ? entries.find(candidate => candidate.path === adapter.network) : null;
         const connected = !!(item.connected && adapter && adapter.connected && adapter.powered && entry && entry.connected);
+        // The monitor and Quickshell can observe a network change on different ticks.
+        const sameNetwork = connected && !!item.name && item.name === entry.name;
         return Object.assign({}, item, {
             connected: connected,
             name: connected ? entry.name : "",
@@ -22,10 +24,8 @@ function merge(kernel, wireless) {
             addresses: connected ? item.addresses : [],
             primaryFamilies: connected ? item.primaryFamilies : [],
             blocked: adapter ? adapter.blocked : item.blocked,
-            // These are not available through Quickshell.Networking.
-            frequencyMHz: null,
-            txBitrateMbps: null,
-            rxBitrateMbps: null,
+            frequencyMHz: sameNetwork ? item.frequencyMHz : null,
+            linkSpeedMbps: sameNetwork ? item.linkSpeedMbps : null,
             message: connected ? "Connected locally" : wireless && wireless.ready ? "Disconnected" : "NetworkManager status unavailable"
         });
     });

@@ -8,6 +8,9 @@ Rectangle {
     property Component contentComponent
     property Component menuComponent
     property string hint: ""
+    property string barHint: errorText || hint
+    readonly property bool hintHovered: mouse.containsMouse && !mouse.pressed
+    readonly property point hintPoint: Qt.point(mouse.mouseX, mouse.mouseY)
     // Set this for the shared name/action contract. Legacy wrappers that replace
     // Accessible.name directly, or expose a checkable action, retain their own
     // Accessible.onPressAction.

@@ -4,18 +4,15 @@ import QtQuick
 ModuleButton {
     id: root
     property var dndEnabled: null
-    property var dndShown: dndEnabled
-    property bool dndOwnChange: false
-    property bool soundSyncFailed: false
     property bool daemonStopped: false
     property var inhibited: null
-    property bool dndBusy: false
     property bool idleBusy: false
     property string dndError: ""
     property string idleError: ""
     property var notificationController: null
+    property bool showNotifications: true
     readonly property bool notificationsReady: notificationController?.ready === true
-    readonly property int missedNotifications: notificationsReady ? notificationController.unseen : 0
+    readonly property int missedNotifications: showNotifications && notificationsReady ? notificationController.unseen : 0
     property var weather: null
     property var brightness: null
     property var stats: null
@@ -23,6 +20,7 @@ ModuleButton {
     property string hostName: ""
     property var colorSchemeService: null
     readonly property bool modesActive: dndEnabled === true || inhibited === true
+    barHint: ["Controls", dndEnabled ? "Do not disturb" : "", inhibited ? "Keep awake" : "", missedNotifications ? missedNotifications + " missed" : ""].filter(Boolean).join(" · ")
     signal dndToggleRequested
     signal idleToggleRequested
     signal sessionRequested(bool keyboard)
@@ -69,16 +67,13 @@ ModuleButton {
             hostName: root.hostName
             colorSchemeService: root.colorSchemeService
             popupOpen: root.popupActive
-            dndEnabled: root.dndShown
-            dndOwnChange: root.dndOwnChange
-            dndBusy: root.dndBusy
+            dndEnabled: root.dndEnabled
             idleBusy: root.idleBusy
             inhibited: root.inhibited
-            dndError: root.dndError
             idleError: root.idleError
             daemonStopped: root.daemonStopped
-            soundSyncFailed: root.soundSyncFailed
             notificationController: root.notificationController
+            showNotifications: root.showNotifications
             brightness: root.brightness
             stats: root.stats
             weather: root.weather

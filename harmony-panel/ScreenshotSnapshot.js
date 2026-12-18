@@ -45,12 +45,14 @@ function parseBatch(text) {
     return values;
 }
 
-function overlaysMapped(value) {
+function overlaysMapped(value, includeNotifications) {
     if (!value || typeof value !== "object")
         return false;
-    if (["harmony-notifications", "harmony-notification-list", "harmony-screenshot-preview"].includes(value.namespace))
+    if (["harmony-screenshot", "harmony-screenshot-preview"].includes(value.namespace))
         return true;
-    return Object.values(value).some(overlaysMapped);
+    if (!includeNotifications && ["harmony-notifications", "harmony-notification-list"].includes(value.namespace))
+        return true;
+    return Object.values(value).some(child => overlaysMapped(child, includeNotifications));
 }
 
 function visibleWindows(monitors, clients) {
@@ -85,7 +87,7 @@ function visibleWindows(monitors, clients) {
     return visible.map(client => ({ x: client.at[0], y: client.at[1], width: client.size[0], height: client.size[1] }));
 }
 
-function snapshot(text) {
+function snapshot(text, includeNotifications) {
     const values = parseBatch(text);
     const [layers, monitors, clients, cursor] = values;
     if (!layers || typeof layers !== "object" || Array.isArray(layers) || !Array.isArray(monitors) || !monitors.length || !Array.isArray(clients) || !cursor || !Number.isFinite(cursor.x) || !Number.isFinite(cursor.y))
@@ -94,7 +96,7 @@ function snapshot(text) {
         if (!monitor || !Number.isInteger(monitor.id) || !monitor.activeWorkspace || typeof monitor.activeWorkspace !== "object")
             throw new Error("Invalid compositor monitor state");
     }
-    if (overlaysMapped(layers))
+    if (overlaysMapped(layers, includeNotifications))
         return { blocked: true };
     return { blocked: false, cursor: cursor, windows: visibleWindows(monitors, clients) };
 }

@@ -4,6 +4,7 @@ import QtQuick
 import "assets/icons" as Icons
 import "components"
 import "components/scheme"
+import "components/motion"
 import "components/PopupPalette.js" as PopupPalette
 import "RuntimePaths.js" as Paths
 import Quickshell
@@ -19,7 +20,7 @@ Scope {
     property string helperDirectory: Paths.helpers(panelDirectory, Quickshell.env("HOME"), Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HARMONY_HELPER_ROOT"), Quickshell.env("HARMONY_SHARE_ROOT"))
     property string notificationServicePath: Quickshell.shellPath("../notifications.qml")
     property string screenshotServicePath: Quickshell.shellPath("../screenshot.qml")
-    property bool animationsEnabled: true
+    property bool animationsEnabled: MotionPreference.animationsEnabled
     // Stable, explicit injection boundary. No provider is owned by a screen.
     readonly property alias audioStreams: audioStreams
     readonly property alias easyEffects: easyEffects
@@ -43,7 +44,7 @@ Scope {
     readonly property alias tunnelsState: tunnelsState
     readonly property var dndState: notificationState?.dndState ?? null
     readonly property var notificationState: notificationsLoader.item
-    readonly property bool notificationCaptureActive: screenshotSurface.busy
+    readonly property bool notificationCaptureActive: screenshotSurface.busy && !screenshotSurface.captureIncludesNotifications
     readonly property alias idleState: idleState
     readonly property alias recordingState: recordingService
     readonly property bool nativeScreenshot: Quickshell.env("HARMONY_NATIVE_SCREENSHOT") !== "0"
@@ -52,6 +53,8 @@ Scope {
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
+    readonly property alias moduleOrder: moduleOrder
+    readonly property bool moduleDragBlocked: screenshotSurface.busy || sessionHost.shown || keybindsHost.shown
     Binding {
         target: Icons.IconStyle
         property: "heavy"
@@ -153,6 +156,10 @@ Scope {
     PanelSettings {
         id: panelSettings
     }
+    ModuleOrder {
+        id: moduleOrder
+        enabled: panelSettings.snapshot.panel.reorderModules
+    }
     AudioStreamState {
         id: audioStreams
     }
@@ -168,6 +175,7 @@ Scope {
     }
     SystemStats {
         id: systemStats
+        helperPath: root.helperDirectory + "/system_monitor.py"
     }
     EasyEffectsState {
         id: easyEffects
@@ -231,6 +239,21 @@ Scope {
         active: root.primaryPanel
         sourceComponent: NotificationStatus {
             servicePath: root.notificationServicePath
+            historyOpen: popovers.visible && popovers.activeKind === "notifications"
+            onHistoryRequested: (screenName, keyboard) => {
+                if (root.moduleDragBlocked)
+                    return;
+                if (historyOpen) {
+                    popovers.dismiss();
+                    return;
+                }
+                const name = screenName || Hyprland.focusedMonitor?.name;
+                const host = popovers.hosts.find(candidate => candidate.screen?.name === name) ?? (!screenName ? popovers.hosts[0] : null);
+                if (host)
+                    host.openHistory(keyboard);
+            }
+            onHistoryAvailableChanged: if (!historyAvailable && historyOpen)
+                popovers.dismiss()
             contextJson: JSON.stringify({
                 hosts: popovers.hosts.filter(host => host.screen).map(host => ({
                     screenName: host.screen.name,
@@ -239,8 +262,12 @@ Scope {
                     edgeOffset: host.popup.edgeOffset
                 })),
                 captureActive: root.notificationCaptureActive,
+                screenshotActive: screenshotSurface.busy && screenshotSurface.captureIncludesNotifications,
                 exclusiveActive: sessionHost.shown || keybindsHost.shown || root.notificationCaptureActive,
-                popupOwner: popovers.owner !== null
+                // Older notification services require this field to admit capture context.
+                popupOwner: popovers.owner !== null,
+                historyOpen: historyOpen,
+                historyMapped: historyOpen && history.mapped
             })
         }
     }
@@ -305,6 +332,14 @@ Scope {
         screenshotService: screenshotWorker
         palette: PopupStyle.palette
         notificationBridge: root.notificationState
+        includeNotifications: panelSettings.snapshot.notifications.includeInScreenshots
+        onBusyChanged: if (busy && !captureIncludesNotifications) {
+            // Also retire a closing frame before the worker freezes the screen.
+            for (const host of popovers.hosts) {
+                if (host.historyControl && host.selectedControl === host.historyControl)
+                    host.popup.cancelMapping();
+            }
+        }
         onSaved: result => screenshotPreview.present(result)
         onFinished: success => {
             if (!success && previewEnabled)
@@ -317,7 +352,7 @@ Scope {
         helperPath: root.helperDirectory + "/screenshot.py"
         screenshotService: screenshotWorker
         focusedScreen: Hyprland.focusedMonitor?.name || ""
-        suppressed: root.notificationCaptureActive || !screenshotSurface.previewEnabled
+        suppressed: screenshotSurface.busy || !screenshotSurface.previewEnabled
     }
     IpcHandler {
         target: "screenshot"
@@ -353,6 +388,7 @@ Scope {
     BarVisibility {
         id: barVisibility
         coordinator: popovers
+        moduleOrder: root.moduleOrder
     }
     CalendarRouting {
         coordinator: popovers

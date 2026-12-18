@@ -57,6 +57,17 @@ function M.set_color_scheme(light)
 end
 
 hl.layer_rule({
+  name = "harmony-launcher",
+  match = { namespace = "^harmony-launcher$" },
+  dim_around = true,
+  blur = true,
+  -- Blur the card, not its drop shadow.
+  ignore_alpha = 0.3,
+  no_anim = false,
+  animation = "fade",
+})
+
+hl.layer_rule({
   name = "harmony-keybinds",
   match = { namespace = "harmony-keybinds" },
   blur = true,
@@ -68,6 +79,14 @@ hl.layer_rule({
 hl.layer_rule({
   name = "harmony-lock-entrance",
   match = { namespace = "^harmony-lock-entrance$" },
+  no_anim = true,
+})
+
+-- QML owns these transitions, including switches in the shared popup.
+-- The ordinary OSD still uses the compositor fade.
+hl.layer_rule({
+  name = "harmony-local-motion",
+  match = { namespace = "^harmony-(osd-static|panel-popover|notifications|panel-hint)$" },
   no_anim = true,
 })
 
@@ -109,6 +128,36 @@ end
 local function contains(box, x, y)
   return x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h
 end
+
+-- An unfocused Wayland bar can receive pointer input without keyboard modifiers.
+-- Changing layer keyboard focus mid-press can end the Wayland pointer grab.
+-- Only report Escape during a Ctrl+left press that began on the bar.
+local bar_press = false
+hl.bind("CTRL + mouse:272", function()
+  bar_press = false
+  local point = hl.get_cursor_pos()
+  if not point or not finite(point.x) or not finite(point.y) then return end
+  for _, layer in ipairs(hl.get_layers()) do
+    if layer.mapped and layer.namespace == "harmony-panel" and layer.monitor
+      and finite(layer.x) and finite(layer.y) and finite(layer.w) and finite(layer.h)
+      and contains(layer, point.x, point.y) then
+      bar_press = true
+      hl.dispatch(hl.dsp.event(("harmony-ctrl-left-v1|%s|%d"):format(
+        layer.monitor.name, math.floor(point.x - layer.x))))
+      return
+    end
+  end
+end, { non_consuming = true, transparent = true })
+
+hl.bind("mouse:272", function()
+  bar_press = false
+end, { release = true, ignore_mods = true, non_consuming = true, transparent = true })
+
+hl.bind("Escape", function()
+  if not bar_press then return end
+  bar_press = false
+  hl.dispatch(hl.dsp.event("harmony-bar-escape-v1"))
+end, { ignore_mods = true, non_consuming = true, transparent = true })
 
 local function emit(value, kind, inner)
   hl.dispatch(hl.dsp.event(table.concat({"harmony-outside-v1", value.id,

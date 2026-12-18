@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
 
-// Read-only body of Controls' System disclosure. Controls owns stats sampling.
+// Read-only body of Controls' System disclosure.
 Controls.Control {
     id: root
     property bool animationsEnabled: true
@@ -12,7 +12,6 @@ Controls.Control {
     property var stats: null
     property bool active: false
     property real uptimeSeconds: stats && Number.isFinite(stats.uptimeSeconds) ? stats.uptimeSeconds : NaN
-    signal uptimeRequested
     // Display range only: warning thresholds remain independent of normalization.
     readonly property bool temperatureHighAvailable: stats !== null && Number.isFinite(stats.temperatureHigh) && stats.temperatureHigh > 30
     readonly property real temperatureDisplayMaximum: temperatureHighAvailable ? stats.temperatureHigh : 85
@@ -67,15 +66,6 @@ Controls.Control {
         const days = Math.floor(minutes / 1440);
         const hours = Math.floor(minutes % 1440 / 60);
         return "up " + (days ? days + "d " : "") + (days || hours ? hours + "h " : "") + minutes % 60 + "m";
-    }
-    onActiveChanged: if (active)
-        uptimeRequested()
-    Timer {
-        objectName: "systemUptimeTimer"
-        interval: 60000
-        repeat: true
-        running: root.active
-        onTriggered: root.uptimeRequested()
     }
 
     contentItem: Column {

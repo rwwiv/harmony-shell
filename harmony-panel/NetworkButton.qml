@@ -12,6 +12,7 @@ ModuleButton {
     signal closePopupRequested
     readonly property var view: Network.view(snapshot)
     hint: hintMetrics.elidedText
+    barHint: "Network · " + view.summary
     accessibleName: "Network, " + (view.available ? view.title + ", " + view.status : "status unavailable")
     Accessible.description: view.summary
 

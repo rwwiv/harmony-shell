@@ -12,6 +12,7 @@ Scope {
     required property var dndState
     required property var memory
     property bool retainActions: false
+    property bool catchUpEnabled: true
     property bool ready: false
     property var entries: []
     readonly property var electronApps: electronRegistry.apps
@@ -36,6 +37,48 @@ Scope {
     property bool shuttingDown: false
     // Paint consumers capture the exit cause before the live entry disappears.
     signal entryEnded(var key, bool expired)
+    Connections {
+        target: root.dndState
+        function onEnabledChanged() {
+            if (root.dndState.enabled) {
+                if (root.restored?.catchUp)
+                    root.restored = null;
+            } else {
+                root.finishQuietPeriod();
+            }
+        }
+    }
+
+    // A missed mark lasts until history maps. The catch-up belongs only to
+    // this quiet period, including entries that already expired into history.
+    function finishQuietPeriod() {
+        const pending = entries.filter(entry => entry.quietArrival);
+        if (!pending.length)
+            return;
+        const count = pending.filter(entry => entry.missed && !entry.transient).length;
+        for (const entry of pending) {
+            entry.quietArrival = false;
+            if (!catchUpEnabled || !entry.members.length || entry.popupHidden)
+                continue;
+            hidePopup(entry);
+            // hidePopup already closes transient members on the next turn.
+            if (!retainActions && !entry.transient)
+                deferDismiss(entry);
+        }
+        publish();
+        if (!catchUpEnabled || listOpen || !count)
+            return;
+        // Reuse the timed, read-only presentation slot. This is not a sender,
+        // a history entry, or an acknowledgement of the underlying messages.
+        restored = {
+            key: "dnd-summary", catchUp: true, received: Date.now(),
+            appName: "Harmony", appIcon: "preferences-system-notifications",
+            summary: count === 1 ? qsTr("1 missed notification") : qsTr("%1 missed notifications").arg(count),
+            body: "", actions: [], members: [], count: 1, urgency: 1
+        };
+        restoredClock = holdClock.elapsedMs();
+        restoredRemaining = 5000;
+    }
     onListOpenChanged: {
         historyMapped = false;
         if (listOpen)
@@ -111,6 +154,7 @@ Scope {
                     received: entry.received,
                     count: entry.count,
                     missed: entry.missed,
+                    quietArrival: entry.quietArrival === true,
                     wasDrawn: entry.wasDrawn,
                     popupHidden: entry.popupHidden === true,
                     remaining: entry.remaining
@@ -173,7 +217,9 @@ Scope {
         if (!previous)
             entry.popupHidden = false;
         entry.clock = holdClock.elapsedMs();
-        entry.missed = !historyMapped && (entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled)));
+        const held = Rules.held(entry, dndState.enabled);
+        entry.missed = !historyMapped && (entry.missed || Rules.missed(entry, entry.wasDrawn, held));
+        entry.quietArrival = !historyMapped && held && (!previous || previous.quietArrival === true);
         publish();
         // Arrivals while the list is visible belong there, never in a deferred
         // popup queue that resurfaces when the list closes.
@@ -197,6 +243,9 @@ Scope {
         entry.remaining = Rules.lifetime(entry.urgency, entry.expireTimeout);
         entry.clock = holdClock.elapsedMs();
         entry.popupHidden = false;
+        entry.quietArrival = !historyMapped && Rules.held(entry, dndState.enabled);
+        if (entry.quietArrival && !entry.transient)
+            entry.missed = true;
         if (retainActions && listOpen && !entry.transient)
             hidePopup(entry);
         else if (retainActions && listOpen && entry.transient)
@@ -434,6 +483,7 @@ Scope {
         historyMapped = true;
         for (const entry of entries) {
             entry.missed = false;
+            entry.quietArrival = false;
             entry.wasDrawn = true;
         }
         publish();

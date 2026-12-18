@@ -111,26 +111,6 @@ function missed(value, wasDrawn, hidden) {
     return !value.transient && !wasDrawn && hidden;
 }
 
-// Entries are newest first. Overflow only hides, never closes a notification.
-function overflow(entries, limit, incumbents) {
-    const visible = (incumbents || []).filter(entry => entries.includes(entry)).reverse();
-    // Admit oldest first, preserving existing critical cards across new arrivals.
-    for (const entry of entries.slice().reverse()) {
-        if (visible.includes(entry))
-            continue;
-        if (visible.length < limit) {
-            visible.push(entry);
-            continue;
-        }
-        const replace = visible.findIndex(candidate => candidate.urgency !== 2);
-        if (replace >= 0) {
-            visible.splice(replace, 1);
-            visible.push(entry);
-        }
-    }
-    return entries.filter(entry => visible.includes(entry));
-}
-
 function countsHold(entry, listOpen, drawn, frozen, yielded, hidden) {
     return !listOpen && (hidden || (drawn && !frozen && !yielded));
 }

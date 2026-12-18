@@ -11,12 +11,15 @@ PopupSurface {
     id: root
     property int contentPadding: variant === "osd" ? 0 : Style.outerInset
     property real verticalContentPadding: contentPadding
+    readonly property real topInset: menu?.frameTopPadding ?? verticalContentPadding
+    readonly property real bottomInset: menu?.frameBottomPadding ?? verticalContentPadding
     property Component contentComponent
     // Native hosts supply a boolean. Independent menus retain their own setting.
     property var animationsEnabled: null
     // Native entrance already animates the whole frame. Only replay task paint
     // once that host is fully presented; never multiply two entrance fades.
     property bool contentMotionEnabled: true
+    property real incomingOpacity: 1
     property Item popupHost: parent
     property bool focusFollowsPointer: false
     PointerFocus {
@@ -54,7 +57,7 @@ PopupSurface {
     radius: variant === "osd" ? 0 : menu && "popupRadius" in menu ? menu.popupRadius : Style.popupOuterRadius * PopupStyle.cornerScale
     signal contentLoaded
     implicitWidth: variant === "osd" && loadedContent ? loadedContent.implicitWidth : Style.popupWidth
-    implicitHeight: (loadedContent ? loadedContent.implicitHeight : 0) + verticalContentPadding * 2
+    implicitHeight: (loadedContent ? loadedContent.implicitHeight : 0) + topInset + bottomInset
 
     // Follow actual focus transfers, as Network does, without acquiring focus.
     readonly property Item focusedItem: Window.window ? Window.window.activeFocusItem : null
@@ -227,8 +230,8 @@ PopupSurface {
         objectName: "popupViewport"
         anchors.fill: parent
         anchors.margins: root.contentPadding
-        anchors.topMargin: root.verticalContentPadding
-        anchors.bottomMargin: root.verticalContentPadding
+        anchors.topMargin: root.topInset
+        anchors.bottomMargin: root.bottomInset
         // Clip vertical scrolling, but allow feedback and scrollbar paint into
         // both margins, retaining a two-pixel surface-edge clearance.
         anchors.leftMargin: Math.min(root.contentPadding, Style.popupFeedbackClearance)
@@ -268,7 +271,7 @@ PopupSurface {
         }
         Loader {
             id: content
-            opacity: taskEntrance.amount
+            opacity: taskEntrance.amount * root.incomingOpacity
             transform: Translate {
                 x: taskEntrance.offsetX
             }

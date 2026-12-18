@@ -4,12 +4,13 @@ import "PanelStyle.js" as Style
 PopupCommand {
     id: root
     property string size: "regular"
-    readonly property real trackWidth: size === "compact" ? 42 : Style.popupSwitchTrackWidth
-    readonly property real trackHeight: size === "compact" ? 24 : Style.popupSwitchTrackHeight
+    readonly property real trackWidth: size === "inline" ? 36 : size === "compact" ? 42 : Style.popupSwitchTrackWidth
+    readonly property real trackHeight: size === "inline" ? 20 : size === "compact" ? 24 : Style.popupSwitchTrackHeight
+    readonly property real thumbInset: size === "inline" ? 3 : Style.popupSwitchThumbInset
     cornerScale: 1
     property var value: null
-    readonly property real inkInsetEnd: 6
-    readonly property real inkInsetStart: 6
+    readonly property real inkInsetEnd: size === "inline" ? 9 : 6
+    readonly property real inkInsetStart: inkInsetEnd
     readonly property bool known: typeof value === "boolean"
     enabled: known
     flat: true
@@ -29,7 +30,7 @@ PopupCommand {
         trackBlend.complete();
         thumbTravel.complete();
         track.color = Qt.binding(() => root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered));
-        thumb.x = Qt.binding(() => root.checked ? track.width - thumb.width - Style.popupSwitchThumbInset : Style.popupSwitchThumbInset);
+        thumb.x = Qt.binding(() => root.checked ? track.width - thumb.width - root.thumbInset : root.thumbInset);
     }
     FrameAnimation {
         running: root.ownChange && !root.pending && !root.down
@@ -41,8 +42,8 @@ PopupCommand {
     Accessible.description: !known ? qsTr("Unknown") : value ? qsTr("On") : qsTr("Off")
     implicitWidth: trackWidth + leftPadding + rightPadding
     implicitHeight: Style.popupSwitchTarget
-    leftPadding: 6
-    rightPadding: 6
+    leftPadding: inkInsetStart
+    rightPadding: inkInsetEnd
     background: Rectangle {
         objectName: "actionBackground"
         readonly property real centerX: root.contentItem.x + track.x + track.width / 2
@@ -86,9 +87,9 @@ PopupCommand {
             Rectangle {
                 id: thumb
                 objectName: "switchThumb"
-                x: root.checked ? parent.width - width - Style.popupSwitchThumbInset : Style.popupSwitchThumbInset
+                x: root.checked ? parent.width - width - root.thumbInset : root.thumbInset
                 anchors.verticalCenter: parent.verticalCenter
-                width: root.trackHeight - 2 * Style.popupSwitchThumbInset
+                width: root.trackHeight - 2 * root.thumbInset
                 height: width
                 radius: Math.min(width, height) / 2 * root.cornerScale
                 color: !root.enabled ? PopupStyle.foreground : root.visualFocus ? PopupStyle.quietHoverText : root.pointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)

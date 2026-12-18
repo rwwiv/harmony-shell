@@ -2,17 +2,25 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Shell-side status/actions only. Notification data and IPC handlers live in
-// harmony-notifications, including all windows and native action authority.
+// The service owns notification state and native actions. Only an open
+// history menu requests a copy of the rows to paint.
 Scope {
     id: root
     property bool active: true
     property string servicePath: Quickshell.shellPath("notifications.qml")
     property bool ready: false
     property int unseen: 0
-    property bool historyShown: false
+    property bool historyOpen: false
+    property int historyRevision: -1
+    readonly property bool historyAvailable: ready && historyRevision >= 0
+    readonly property alias history: historyModel
+    signal historyRequested(string screenName, bool keyboard)
+    NotificationHistory {
+        id: historyModel
+        bridge: root
+    }
     readonly property alias dndState: dnd
-    property string contextJson: '{"hosts":[],"captureActive":false,"exclusiveActive":false,"popupOwner":false}'
+    property string contextJson: '{"hosts":[],"captureActive":false,"exclusiveActive":false,"popupOwner":false,"historyOpen":false}'
     property string epoch: ""
     property int revision: -1
     property bool subscribed: false
@@ -40,14 +48,21 @@ Scope {
         } catch (error) {
             return false;
         }
+        if (value?.historyRequest === true) {
+            if (fromSignal && ready && value.token === token && value.epoch === epoch && typeof value.screenName === "string" && typeof value.keyboard === "boolean")
+                historyRequested(value.screenName, value.keyboard);
+            return true;
+        }
         if (!value || typeof value.epoch !== "string" || !Number.isInteger(value.revision) || typeof value.ready !== "boolean" || !Number.isInteger(value.unseen) || value.unseen < 0 || !value.dnd)
             return false;
         if (epoch === value.epoch && value.revision < revision)
             return true;
         if (!fromSignal && subscribed && epoch && epoch !== value.epoch)
             return true;
-        if (epoch && epoch !== value.epoch)
+        if (epoch && epoch !== value.epoch) {
             acknowledgedContext = "";
+            historyRevision = -1;
+        }
         epoch = value.epoch;
         revision = value.revision;
         if (fromSignal) {
@@ -57,13 +72,13 @@ Scope {
         }
         ready = subscribed && value.ready;
         unseen = ready ? value.unseen : 0;
-        historyShown = value.historyShown === true;
+        historyRevision = Number.isInteger(value.historyRevision) ? value.historyRevision : -1;
         dnd.serviceError = value.dnd.errorText || "";
         for (const key of ["enabled", "shown", "loaded", "busy", "actionError", "soundSyncFailed"])
             if (value.dnd[key] !== undefined)
                 dnd[key] = value.dnd[key];
         retryMs = 250;
-        if (ready)
+        if (ready && !contextSynced)
             Qt.callLater(queueContext);
         return true;
     }
@@ -72,7 +87,7 @@ Scope {
             console.warn("harmony-shell notifications: discarded queued commands after service disconnect count=" + queued.length);
         ready = false;
         unseen = 0;
-        historyShown = false;
+        historyRevision = -1;
         subscribed = false;
         epoch = "";
         revision = -1;
@@ -131,21 +146,19 @@ Scope {
         ipcProcess.command = ipc(current.target, current.method, current.args);
         ipcProcess.running = true;
     }
-    function request(target, method, args) {
+    function request(target, method, args, historyOperation = null) {
         if (!active || !ready || queued.length >= 16)
             return false;
         queued = queued.concat([
             {
                 target: target,
                 method: method,
-                args: args
+                args: args,
+                history: historyOperation
             }
         ]);
         Qt.callLater(flush);
         return true;
-    }
-    function requestHistory(screenName, keyboard) {
-        return request("notifications", "historyOnScreen", [screenName, String(keyboard)]);
     }
     function queryStatus() {
         if (active && !query.running) {
@@ -162,6 +175,8 @@ Scope {
         }
         if (operation?.target === "dnd")
             dnd.commandError = success ? "" : "Could not change Do not disturb.";
+        if (operation?.history)
+            historyModel.completed(operation, success);
         if (!success) {
             console.warn("harmony-shell notifications: IPC failed operation=" + (operation?.method || "unknown") + " exit=" + code);
         }

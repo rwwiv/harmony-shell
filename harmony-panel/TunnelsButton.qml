@@ -7,6 +7,7 @@ ModuleButton {
     property var controller: null
     visible: !!controller && controller.active
     accessibleName: "Tunnels" + (controller?.attention ? ", needs attention" : "")
+    barHint: "Tunnels · " + hint
     hint: Tunnels.summary(controller?.tunnels || [], controller?.available === true)
     contentComponent: BarAttentionDot {
         implicitWidth: 24

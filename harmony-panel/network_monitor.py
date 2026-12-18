@@ -8,6 +8,8 @@ main-table defaults, IPv4 before IPv6, then interface name. This describes a loc
 not Internet reachability or policy-routing/VPN egress. Disconnected candidates
 remain available. No candidates or failed link inventory means unavailable.
 QML overlays NetworkManager association and signal on these kernel observations.
+The monitor supplements them with the active access point's frequency and
+the device's current bitrate, neither exposed by Quickshell.Networking.
 
 Only main() starts collection. stdout is the contract; stderr contains generic
 structured failure codes, never exception text or addresses.
@@ -28,6 +30,9 @@ import time
 
 
 IP_TIMEOUT = 2
+NM = "org.freedesktop.NetworkManager"
+NM_PATH = "/org/freedesktop/NetworkManager"
+NM_TIMEOUT_MS = 300
 
 
 def log_failure(operation, error):
@@ -43,7 +48,7 @@ def empty_status(message="Network status unavailable"):
             "upBytesPerSecond": None, "message": message,
             "addresses": [], "mtu": None, "mac": "",
             "interfaces": [], "primaryInterface": "", "primaryFamilies": [],
-            "linkSpeedMbps": None, "txBitrateMbps": None, "rxBitrateMbps": None}
+            "linkSpeedMbps": None}
 
 
 def numeric(value):
@@ -234,6 +239,32 @@ def link_speed_for(name):
     return value if 0 < value < 0xFFFFFFFF else None
 
 
+def wifi_details(bus, name):
+    from gi.repository import Gio, GLib
+
+    def call(path, interface, method, argument, reply):
+        return bus.call_sync(
+            NM, path, interface, method, GLib.Variant("(s)", (argument,)),
+            GLib.VariantType.new(reply), Gio.DBusCallFlags.NO_AUTO_START,
+            NM_TIMEOUT_MS, None,
+        ).unpack()[0]
+
+    device = call(NM_PATH, NM, "GetDeviceByIpIface", name, "(o)")
+    properties = "org.freedesktop.DBus.Properties"
+    wireless = call(device, properties, "GetAll", NM + ".Device.Wireless", "(a{sv})")
+    path = wireless.get("ActiveAccessPoint", "/")
+    if path == "/":
+        return {}
+    ap = call(path, properties, "GetAll", NM + ".AccessPoint", "(a{sv})")
+    # Match this observation to Quickshell's current association before display.
+    ssid = bytes(ap.get("Ssid", [])).decode("utf-8")
+    frequency = ap.get("Frequency")
+    bitrate = wireless.get("Bitrate")  # Current kb/s, not the AP's MaxBitrate.
+    return {"name": ssid,
+            "frequencyMHz": frequency if numeric(frequency) and frequency > 0 else None,
+            "linkSpeedMbps": bitrate / 1000 if numeric(bitrate) and bitrate > 0 else None}
+
+
 def rfkill_for(name, sysfs=Path("/sys")):
     """Read only the wlan rfkill records belonging to this interface's phy."""
     if not name or "/" in name or name in (".", ".."):
@@ -269,6 +300,8 @@ class Monitor:
         self.sources = []
         self.stopped = False
         self.rfkill_failed = False
+        self.bus = None
+        self.wifi_failed = False
 
     def emit(self, status):
         if status == self.last or self.stopped:
@@ -361,6 +394,7 @@ class Monitor:
                 partial = True
         status = choose_status(links, addresses, routes if routes_known else [], facts, partial)
         rfkill_failed = False
+        wifi_failed = False
         for item in status["interfaces"]:
             if item["kind"] == "wifi":
                 item["blocked"] = None
@@ -370,6 +404,16 @@ class Monitor:
                     if not self.rfkill_failed and not rfkill_failed:
                         log_failure("rfkill_read", error)
                     rfkill_failed = True
+                if item["connected"]:
+                    try:
+                        if self.bus is None or self.bus.is_closed():
+                            from gi.repository import Gio
+                            self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                        item.update(wifi_details(self.bus, item["interface"]))
+                    except Exception as error:
+                        if not self.wifi_failed and not wifi_failed:
+                            log_failure("wifi_details", error)
+                        wifi_failed = True
             if not item["connected"] or item["kind"] != "ethernet":
                 continue
             try:
@@ -378,6 +422,7 @@ class Monitor:
                 log_failure("interface_details", error)
                 item["message"] = "Connected locally; some details unavailable"
         self.rfkill_failed = rfkill_failed
+        self.wifi_failed = wifi_failed
         selected = next((item for item in status["interfaces"]
                          if item["interface"] == status["interface"]), None)
         if selected:

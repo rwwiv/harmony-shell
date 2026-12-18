@@ -4,13 +4,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "components"
 import "components/PanelStyle.js" as Style
+import "Network.js" as Network
 
 Control {
     id: root
     required property var connection
     property string primaryLabel: ""
     property bool animationsEnabled: true
-    property bool showHeading: true
     property bool current: true
     property Component summaryAction: null
     property string summaryError: ""
@@ -20,8 +20,22 @@ Control {
     readonly property var reading: current ? connection : ({})
     readonly property bool wifi: connection.kind === "wifi"
     readonly property string addresses: !current ? qsTr("Unknown") : connection.ipv4 && connection.ipv4.length ? connection.ipv4.join(", ") : qsTr("No IPv4")
-    readonly property string name: wifi ? connection.ssid || qsTr("Unknown SSID") : connection.kind === "ethernet" ? connection.multiple ? connection.interface || qsTr("Wired") : qsTr("Wired") : connection.interface || ""
-    readonly property string summaryStatus: statusText || (!current ? qsTr("Unknown") : [qsTr("Connected"), primaryLabel, !wifi && connection.kind === "ethernet" ? shortSpeed(reading.linkSpeedMbps) : ""].filter(Boolean).join(" · "))
+    readonly property string name: {
+        if (wifi)
+            return connection.ssid || qsTr("Unknown SSID");
+        if (connection.kind === "ethernet")
+            return connection.multiple ? qsTr("Ethernet · %1").arg(connection.interface) : qsTr("Ethernet");
+        return connection.interface || "";
+    }
+    readonly property string summaryStatus: {
+        if (statusText || !current)
+            return statusText || qsTr("Unknown");
+        const state = primaryLabel || qsTr("Connected");
+        if (wifi)
+            return primaryLabel ? qsTr("Wi-Fi · %1").arg(state) : state;
+        const rate = connection.kind === "ethernet" ? shortSpeed(reading.linkSpeedMbps) : "";
+        return rate ? qsTr("%1 · %2").arg(state).arg(rate) : state;
+    }
     readonly property alias disclosure: disclosure
     function speed(value) {
         return Number.isFinite(value) && value > 0 ? value + " Mb/s" : qsTr("Unknown");
@@ -30,9 +44,6 @@ Control {
         if (!Number.isFinite(value) || value <= 0)
             return "";
         return value >= 1000 && value % 1000 === 0 ? value / 1000 + " Gb/s" : value + " Mb/s";
-    }
-    function frequency(value) {
-        return Number.isFinite(value) && value > 0 ? (value / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " GHz" : qsTr("Unknown");
     }
     onCurrentChanged: if (!current)
         expanded = false
@@ -44,22 +55,6 @@ Control {
     }
     contentItem: ColumnLayout {
         spacing: 0
-        RowLayout {
-            visible: root.showHeading
-            Layout.fillWidth: true
-            Layout.minimumHeight: Style.popupTrailingActionWidth
-            spacing: Style.spaceRelated
-            Label {
-                objectName: "connectionHeading"
-                text: root.wifi ? qsTr("Wi-Fi") : root.connection.kind === "ethernet" ? qsTr("Ethernet") : root.connection.interface || ""
-                color: PopupStyle.foreground
-                font.pixelSize: Style.groupHeadingSize
-                font.weight: Font.DemiBold
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-        }
         RowLayout {
             objectName: "connectionSummary"
             Layout.fillWidth: true
@@ -193,20 +188,18 @@ Control {
                 label: qsTr("Signal")
                 value: Number.isFinite(root.reading.signal) ? Math.round(root.reading.signal) + "%" : qsTr("Unknown")
             }
-            Detail {
-                visible: root.wifi
-                label: qsTr("Frequency")
-                value: root.frequency(root.reading.frequencyMHz)
+            Repeater {
+                model: root.wifi ? Network.radioRows(root.reading.frequencyMHz) : []
+                delegate: Detail {
+                    required property var modelData
+                    label: modelData.label
+                    value: modelData.value
+                }
             }
             Detail {
-                visible: root.wifi
-                label: qsTr("Tx link rate")
-                value: root.speed(root.reading.txBitrateMbps)
-            }
-            Detail {
-                visible: root.wifi
-                label: qsTr("Rx link rate")
-                value: root.speed(root.reading.rxBitrateMbps)
+                visible: root.wifi && Number.isFinite(root.reading.linkSpeedMbps) && root.reading.linkSpeedMbps > 0
+                label: qsTr("Link rate")
+                value: root.speed(root.reading.linkSpeedMbps)
             }
             Item {
                 width: parent.width

@@ -426,7 +426,9 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   Optional `iconComponent` replaces the text glyph; `iconInkInsetEnd` supplies
   its internal ink clearance, added to the centered artwork's target clearance.
   Defaults preserve text-glyph behavior. `glyphItem` exposes the active artwork.
-  PopupSwitch exposes 6 for its track. Clusters offset targets by these insets
+  PopupSwitch exposes 6 for regular and compact tracks. The inline variant
+  uses a 36×20 track with 9px insets inside the same 54×44 compact target.
+  Clusters offset targets by these insets
   to align visible ink, not target bounds, with the content edge.
 - `PopupOverflow`: PopupIconButton with header/row `variant`, `actions` and
   `popupHost`. Description defaults to Panel settings and external controls.
@@ -524,7 +526,8 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   `readingComponent` is the option's 16px glyph slot, and `nameTrailingComponent`
   is inline annotation. Option rows reserve the 32px menu lane on every row,
   outdent feedback/hit paint 6px, inset their focus ring and expose `current` as
-  checked without a mark. `actions` uses PopupOverflow's entries. The menu target
+  checked without a mark. An optional `commandText` pill names the option's
+  action without a second hit target or Tab stop. `actions` uses PopupOverflow's entries. The menu target
   never chooses the option; Menu, Shift+F10 and right-click return focus to the
   row with modality kept. `pending`/`inFlight` retain full paint and refuse
   activation; the status takes `pendingText` after `pendingDelay`. `inert`
@@ -872,12 +875,8 @@ ownership safeguards below remain relevant; old layouts are not approved example
   Floating selectors replace nested expanding lists;
   selection follows readback and offline exit nodes remain unselectable. This surface
   does not launch or modify the external vpn-picker.
-- Controls keeps two columns of 48px tiles and the tray. Connectivity details use
-  the same `ControlsTile` rendering and state-transition clock as the main action,
-  not a separately styled chevron box. Their 40px targets remain enabled when the
-  main action is busy or unavailable; hover, focus, and dispatch stay independent.
-  Its reviewed title preserves the existing 40px 和 artwork. The existing 120ms
-  inverse foreground/fill blend remains; intermediate colors can have low contrast.
+- Controls uses the standard frame width. `ControlsToggle` extends the compact
+  `PopupSwitch` across the label so the row has one hit target and one Tab stop.
 - Native Bluetooth retains confirmed Trust/Forget behind secondary device actions.
   Plain rows and local prompts share leading text edges; prompt input retains its
   input-specific focus edge. Back cancels owned discovery and preserves the return
@@ -886,8 +885,7 @@ ownership safeguards below remain relevant; old layouts are not approved example
 - Every menu resets focus to its root. Standard Qt Tab/slider navigation remains;
   keyboard activation keeps focus, while mouse-acquired focus has no persistent
   chrome after pointer exit. Errors and unavailable placeholders wrap as plain text.
-- DND and Keep awake use compact title/corner alignment; retain Keep awake as the
-  idle title. Shared roles own no services, request leases, or observed-state policy.
+- Shared roles own no services, request leases, or observed-state policy.
   Native focus, scale, and compositor appearance remain user-run verification after
   static checks; approved study sheets alone do not prove live behavior.
 

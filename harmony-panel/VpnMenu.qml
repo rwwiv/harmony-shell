@@ -37,7 +37,8 @@ Controls.Control {
     readonly property bool disconnecting: !!controller && !!controller.disconnecting
     readonly property var exitSelection: controller ? controller.exitSelection : null
     readonly property bool clientOff: !!snapshot && snapshot.canToggle && snapshot.tailscale === "disconnected"
-    readonly property bool identityKnown: !!snapshot && !["Not running", "Unknown"].includes(statusWord)
+    readonly property bool otherUser: statusWord === "In use by another user"
+    readonly property bool identityKnown: !!snapshot && !otherUser && !["Not running", "Unknown"].includes(statusWord)
     readonly property var selectedAccount: snapshot ? snapshot.accounts.find(row => row.selected) || null : null
     readonly property bool routing: !!snapshot && !!snapshot.exitNode
     readonly property string exitDisplay: !snapshot ? qsTr("Unknown") : activeExit ? activeExit.label : snapshot.exitNode || qsTr("None")
@@ -114,6 +115,7 @@ Controls.Control {
     padding: 0
     // The frame supplies real ancestor bounds for native targets in its gutter.
     property real frameFeedbackGutter: 0
+    readonly property real frameBottomPadding: otherUser || actionError || browserError ? Style.outerInset : Style.popupFooterInset
     onHealthWarningChanged: {
         if (healthWarning)
             console.warn("harmony-panel: Tailscale reports a health warning; check Tailscale diagnostics");
@@ -164,79 +166,14 @@ Controls.Control {
     }
     contentItem: Column {
         id: contents
-        spacing: Style.popupGroupSpacing
-        Column {
-            objectName: "vpnConnectionGroup"
-            x: root.frameFeedbackGutter
-            width: parent.width - 2 * x
-            spacing: Style.popupSectionSpacing
-            CompactPopupTitle {
-                id: header
-                objectName: "popupHeader"
-                width: parent.width
-                title: "Tailscale"
-                status: root.statusWord
-                titleLabel.objectName: "vpnTitle"
-                subtitleLabel.objectName: "vpnStatus"
-                subtitleLabel.leftPadding: statusDot.width + Style.spaceAttached
-                FontMetrics {
-                    id: statusFontMetrics
-                    font: header.subtitleLabel.font
-                }
-                Rectangle {
-                    id: statusDot
-                    parent: header.subtitleLabel
-                    objectName: "vpnStatusDot"
-                    // Retain the established status mark, independent of artwork.
-                    width: 5
-                    height: width
-                    radius: width / 2
-                    y: Math.round(header.subtitleLabel.baselineOffset - statusFontMetrics.xHeight / 2 - height / 2)
-                    color: root.statusWord === "Connected" ? PopupStyle.activeBackground : PopupStyle.secondary
-                }
-                iconComponent: Component {
-                    VpnIcon {
-                        objectName: "vpnHeaderIcon"
-                        vpnState: root.vpnState
-                        color: PopupStyle.foreground
-                        animationsEnabled: root.animationsEnabled
-                    }
-                }
-                stateControlComponent: Component {
-                    PopupSwitch {
-                        objectName: "tailscaleConnect"
-                        size: "compact"
-                        animationsEnabled: root.animationsEnabled
-                        pending: !!root.controller && root.controller.pending("enabled")
-                        value: root.statusWord === "Unknown" ? null : root.snapshot ? root.controller.shownValue("enabled") : false
-                        Accessible.name: "Tailscale connection"
-                        enabled: root.writable && ["Connected", "Disconnected", "Connecting…", "Disconnecting…"].includes(root.statusWord)
-                        onClicked: root.controller.toggle()
-                    }
-                }
-            }
-            SelectableLabel {
-                objectName: "vpnSetup"
-                width: parent.width
-                visible: !!text
-                text: ({
-                        "Signed out": "Sign in with the Tailscale app to connect.",
-                        "Not running": "Start the tailscaled service to connect.",
-                        "Needs approval": "Approve this device in the Tailscale admin console.",
-                        "In use by another user": "Another user on this computer is signed in to Tailscale."
-                    })[root.statusWord] || ""
-                font.pixelSize: Style.secondarySize
-                color: PopupStyle.secondary
-                wrapMode: Text.Wrap
-            }
-        }
+        spacing: Style.popupSectionSpacing
         PopupSelector {
             id: accountChoice
             objectName: "accountChooser"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             visible: root.identityKnown
-            label: qsTr("Account")
+            label: qsTr("Tailscale account")
             commit: "request"
             identityRole: "identity"
             optionEnabledRole: "enabled"
@@ -262,6 +199,59 @@ Controls.Control {
             onChosen: index => root.controller.request("switch", model[index].value)
             onVisibleChanged: if (!visible)
                 dropdown.close()
+        }
+        RowLayout {
+            objectName: "vpnConnectionGroup"
+            visible: !root.otherUser
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
+            spacing: Style.spaceRelated
+            Rectangle {
+                objectName: "vpnStatusDot"
+                implicitWidth: 5
+                implicitHeight: 5
+                radius: width / 2
+                color: root.statusWord === "Connected" ? PopupStyle.activeBackground : PopupStyle.secondary
+            }
+            Controls.Label {
+                objectName: "vpnStatus"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: root.identityKnown ? root.statusWord : qsTr("Tailscale · %1").arg(root.statusWord)
+                textFormat: Text.PlainText
+                font.pixelSize: Style.secondarySize
+                color: PopupStyle.secondary
+                wrapMode: Text.Wrap
+            }
+            PopupCommand {
+                objectName: "tailscaleConnect"
+                visible: root.writable && ["Connected", "Disconnected", "Connecting…", "Disconnecting…"].includes(root.statusWord)
+                animationsEnabled: root.animationsEnabled
+                pending: !!root.controller && root.controller.pending("enabled")
+                refusesWhilePending: false
+                text: root.controller?.shownValue("enabled") ? qsTr("Disconnect") : qsTr("Connect")
+                Accessible.name: qsTr("%1 Tailscale").arg(text)
+                minimumTargetHeight: Style.popupDetailTargetHeight
+                paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
+                paintRadius: Style.popupDetailRadius
+                font.pixelSize: Style.quietSize
+                onClicked: root.controller.toggle()
+            }
+        }
+        SelectableLabel {
+            objectName: "vpnSetup"
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
+            visible: !!text
+            text: ({
+                    "Signed out": "Sign in with the Tailscale app to connect.",
+                    "Not running": "Start the tailscaled service to connect.",
+                    "Needs approval": "Approve this device in the Tailscale admin console.",
+                    "In use by another user": "Another user on this computer is signed in to Tailscale."
+                })[root.statusWord] || ""
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.secondary
+            wrapMode: Text.Wrap
         }
         Column {
             objectName: "vpnRoutingGroup"
@@ -365,6 +355,7 @@ Controls.Control {
         }
         Column {
             objectName: "vpnOptionsGroup"
+            visible: !root.otherUser
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             spacing: 0

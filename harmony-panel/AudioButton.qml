@@ -58,6 +58,9 @@ Rectangle {
     readonly property var deviceRows: controller.deviceRows
     readonly property string description: !available ? (microphone ? "Microphone unavailable" : "Output unavailable") : (microphone ? deviceName : volume + "% | " + deviceName)
     readonly property string actionError: controller.actionError
+    readonly property string barHint: (microphone ? "Microphone" : "Volume") + " · " + (!available ? "Unavailable" : muted ? "Muted" : volume + "%")
+    readonly property bool hintHovered: mouse.containsMouse && !mouse.pressed
+    readonly property point hintPoint: Qt.point(mouse.mouseX, mouse.mouseY)
 
     implicitWidth: presentation.implicitWidth
     implicitHeight: 28

@@ -227,9 +227,31 @@ Column {
             regroupGuard.restart();
         }
         groupIdentity = identity;
-        rows.reconcile(desired);
+        const groupConnected = flatBluetooth && overview;
+        // A successful Connect or Disconnect replaces the delegate in the
+        // other section. Keep keyboard focus on the same device.
+        const focused = groupConnected && Window.window?.activeFocusItem ? overviewDevice(item => item.bluetoothPrimary.activeFocus) : null;
+        const path = focused?.entry.path;
+        const reason = focused?.bluetoothPrimary.focusReason;
+        connectedRows.reconcile(groupConnected ? desired.filter(item => item.connected) : []);
+        rows.reconcile(groupConnected ? desired.filter(item => !item.connected) : desired);
+        const next = path ? overviewDevice(item => item.entry.path === path) : null;
+        if (path && next !== focused) {
+            if (next && next.bluetoothPrimary.visible && next.bluetoothPrimary.enabled)
+                next.bluetoothPrimary.forceActiveFocus(reason);
+            else if (devicesHeading.visible)
+                devicesHeading.forceActiveFocus(reason);
+        }
         inventoryCurrent = !!controller && controller.ready;
         reconcileNearbyFocus();
+    }
+    function overviewDevice(matches) {
+        for (let i = 0; i < connectedRepeater.count; ++i) {
+            const item = connectedRepeater.itemAt(i);
+            if (item && matches(item))
+                return item;
+        }
+        return nearbyRows().find(matches);
     }
     function reconcileNearbyFocus() {
         if (!nearbyView)
@@ -308,6 +330,8 @@ Column {
             return "";
         const shown = nearbyMetrics.elidedText(entry.name, Text.ElideRight, width);
         const rendered = [];
+        for (let i = 0; i < connectedRows.count; ++i)
+            rendered.push(connectedRows.get(i).entryData);
         for (let i = 0; i < rows.count; ++i)
             rendered.push(rows.get(i).entryData);
         const collisions = rendered.filter(item => item.path !== entry.path && nearbyMetrics.elidedText(item.name, Text.ElideRight, width) === shown);
@@ -623,8 +647,9 @@ Column {
             }
         }
     }
-    ListModel {
-        id: rows
+    DeviceRows { id: connectedRows }
+    DeviceRows { id: rows }
+    component DeviceRows: ListModel {
         dynamicRoles: true
         function paths() {
             const result = [];
@@ -723,21 +748,56 @@ Column {
         color: root.flatBluetooth ? PopupStyle.secondary : PopupStyle.secondary
         font.pixelSize: Style.secondarySize
     }
+    Column {
+        width: root.width
+        visible: root.overview && !root.confirmedOff && connectedRows.count > 0
+        spacing: Style.smallSpacing
+        Repeater {
+            id: connectedRepeater
+            model: connectedRows
+            delegate: WirelessEntry {
+                required property var entryData
+                width: root.width
+                controls: root
+                entry: entryData
+                animationsEnabled: root.animationsEnabled
+            }
+        }
+    }
     Item {
         objectName: "bluetoothDevicesHeader"
         width: parent.width
         implicitHeight: Math.max(32, devicesHeading.implicitHeight, pairCommand.implicitHeight)
         visible: root.flatBluetooth && root.overview && !root.confirmedOff && !!root.controller && root.controller.ready && !!root.adapter
-        SelectableLabel {
+        PopupDisclosure {
             id: devicesHeading
             objectName: "bluetoothDevicesHeading"
-            x: 0
             width: parent.width - x - pairCommand.width - Style.compactSpacing
             anchors.verticalCenter: parent.verticalCenter
-            text: root.observedPower === true && root.entries.some(item => item.connected) ? "Connected" : "Devices"
+            visible: rows.count > 0
+            text: "Saved devices"
+            heading: true
+            flat: true
+            disclosure: true
+            expanded: root.savedExpanded
+            label.color: PopupStyle.foreground
+            cornerScale: root.detailCornerScale
+            animationsEnabled: root.animationsEnabled
+            implicitHeight: Math.max(32, contentItem.implicitHeight + topPadding + bottomPadding)
             font.pixelSize: Style.groupHeadingSize
-            font.weight: Style.groupHeadingWeight
-            color: PopupStyle.foreground
+            leftPadding: 0
+            rightPadding: 0
+            onClicked: root.savedExpanded = !root.savedExpanded
+        }
+        SelectableLabel {
+            objectName: "bluetoothEmptyDevices"
+            width: devicesHeading.width
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !rows.count && root.observedPower === true
+            text: connectedRows.count ? "Add another device" : "No paired devices"
+            font.pixelSize: Style.quietSize
+            color: PopupStyle.secondary
+            activeFocusOnTab: false
         }
         PopupDetailCommand {
             id: pairCommand
@@ -818,7 +878,7 @@ Column {
         implicitWidth: inventory.implicitWidth
         implicitHeight: inventory.implicitHeight
         width: inventory.width
-        visible: !root.confirmedOff && (root.displayedEntries.length > 0 || (root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true) || root.inventoryEmpty || root.nearbyView)
+        visible: !root.confirmedOff && (rows.count > 0 || root.inventoryEmpty || root.nearbyView)
     }
     Flickable {
         id: inventory
@@ -842,16 +902,6 @@ Column {
             id: inventoryHover
             margin: 16
             enabled: root.nearbyView
-        }
-        MouseArea {
-            parent: inventory
-            anchors.fill: parent
-            z: 100
-            enabled: regroupGuard.running
-            acceptedButtons: Qt.AllButtons
-            onPressed: mouse => {
-                mouse.accepted = root.guardsPointer(inventory, Qt.point(mouse.x, mouse.y));
-            }
         }
         onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
         TouchpadScrollController {
@@ -898,15 +948,6 @@ Column {
                 activeFocusOnTab: false
             }
             SelectableLabel {
-                objectName: "bluetoothEmptyDevices"
-                width: parent.width
-                visible: root.flatBluetooth && root.overview && !!root.controller && root.controller.ready && root.observedPower === true && !root.entries.some(item => item.saved || item.connected)
-                text: "No paired devices"
-                font.pixelSize: Style.quietSize
-                color: PopupStyle.secondary
-                activeFocusOnTab: false
-            }
-            SelectableLabel {
                 id: nearbyEmpty
                 objectName: "wirelessEmptyInventory"
                 x: root.flatBluetooth ? 0 : Style.innerInset
@@ -937,40 +978,13 @@ Column {
         spacing: root.flatBluetooth ? 0 : Style.compactSpacing
         readonly property bool savedRow: root.flatBluetooth && root.overview && entryData.saved && !entryData.connected
         readonly property var rowControl: entryControl
-        Item {
-            width: parent.width
-            height: savedDisclosure.visible && root.flatBluetooth && entryRow.index > 0 ? Style.popupGroupSpacing - inventoryRows.spacing : 0
-        }
-        PopupDisclosure {
-            id: savedDisclosure
-            objectName: "wirelessSection-Saved"
-            width: parent.width
-            visible: root.overview && !root.confirmedOff && entryRow.entryData.saved && !entryRow.entryData.connected && !root.displayedEntries.slice(0, entryRow.index).some(item => item.saved && !item.connected)
-            text: root.flatBluetooth ? "Saved devices" : "Saved"
-            heading: root.flatBluetooth
-            flat: true
-            disclosure: true
-            expanded: root.savedExpanded
-            label.color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.secondary
-            cornerScale: root.detailCornerScale
-            animationsEnabled: root.animationsEnabled
-            implicitHeight: Math.max(32, contentItem.implicitHeight + topPadding + bottomPadding)
-            font.pixelSize: root.flatBluetooth ? Style.groupHeadingSize : Style.secondarySize
-            leftPadding: root.flatBluetooth ? 0 : Style.popupCommandInset
-            rightPadding: root.flatBluetooth ? 0 : Style.popupCommandInset
-            onClicked: root.savedExpanded = !root.savedExpanded
-        }
         ExpandingSection {
             // The section clips; widen it by the row-highlight outset so row cards keep their edges.
             x: root.flatBluetooth ? -Style.popupQuietPaintInsetX : 0
             width: parent.width - 2 * x
             animationsEnabled: root.animationsEnabled
             expanded: !entryRow.savedRow || root.savedExpanded || root.selectedPath === entryRow.entryData.path || root.operationTarget === entryRow.entryData.path
-            focusTarget: savedDisclosure.visible ? savedDisclosure : root
-            Item {
-                width: parent.width
-                height: savedDisclosure.visible ? Style.popupSectionSpacing - entryRow.spacing : 0
-            }
+            focusTarget: devicesHeading.visible ? devicesHeading : root
             WirelessEntry {
                 id: entryControl
                 activeFocusOnTab: activeFocus || root.nearbyView && !entry.departed && entryRow.index === root.nearbyIndex

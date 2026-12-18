@@ -7,14 +7,12 @@ function identifier(pid) {
 }
 
 function blockers(role, admitBars) {
-    const result = {"qs-dmenu": "mapped"};
-    if (role === "panel" || role === "history") {
+    const result = {"harmony-launcher": "mapped"};
+    if (role === "panel") {
         result["harmony-session"] = "mapped";
         result["harmony-session-static"] = "mapped";
         result["harmony-keybinds"] = "mapped";
     }
-    if (role === "history")
-        result["harmony-panel-popover"] = "mapped";
     if (admitBars)
         result["harmony-panel"] = "under-pointer";
     return result;

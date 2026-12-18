@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
+import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
@@ -16,6 +17,8 @@ Item {
     property bool animationsEnabled: true
     property bool freezeZone: false
     property bool interactive: true
+    property bool embedded: false
+    readonly property real frameRadius: embedded ? 0 : 8 * sizeBoost
     // History can disclose a source stack without changing explicit commands.
     property bool disclosureOnClick: false
     property bool dismissOnClick: true
@@ -59,6 +62,7 @@ Item {
     readonly property alias dismissControl: dismissButton
     readonly property alias expandControl: bodyExpand
     readonly property alias bodyViewport: bodyView
+    readonly property bool bodyScrollHovered: bodyView.interactive && bodyHover.hovered
     readonly property bool canExpandBody: !!body && collapsedBody.truncated
     property real wheelLastTime: 0
     property double lastMotionTime: 0
@@ -87,8 +91,10 @@ Item {
     onArtworkSourcesChanged: artworkIndex = 0
     readonly property real readingLeft: 50.6 * sizeBoost
     readonly property real readingRight: 17.05 * sizeBoost
-    readonly property bool hasExtra: !!body || !!previewSource || entry.hints?.value !== undefined || (actions.length > 0 && !readOnly)
-    readonly property real naturalHeight: hasExtra ? Math.max(44 * sizeBoost, contents.y + contents.height + (actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y)) : 44 * sizeBoost
+    readonly property real progressFraction: Math.max(0, Math.min(100, Number(entry.hints?.value) || 0)) / 100
+    readonly property bool hasExtra: !!body || !!previewSource || (actions.length > 0 && !readOnly)
+    readonly property real contentBottomInset: actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y
+    readonly property real naturalHeight: hasExtra ? Math.max(44 * sizeBoost, contents.y + contents.height + contentBottomInset) : 44 * sizeBoost
     readonly property Item dropdownSurface: overflow.dropdownSurface
     readonly property Item paintedItem: paint
     readonly property font messageFont: summaryLabel.font
@@ -98,7 +104,7 @@ Item {
     signal disclosureRequested
     signal swipeCommitted
 
-    implicitWidth: 300 * sizeBoost
+    implicitWidth: Style.notificationCardWidth * sizeBoost
     implicitHeight: naturalHeight
     width: implicitWidth
     height: frozen && heldHeight > 0 ? heldHeight : naturalHeight
@@ -118,13 +124,10 @@ Item {
     function nonBodyHeight() {
         let extra = 0;
         if (previewSource)
-            extra += preview.height + contents.spacing;
-        if (entry.hints?.value !== undefined)
-            extra += progress.height + contents.spacing;
+            extra += previewSlot.height + contents.spacing;
         if (actions.length && !readOnly)
             extra += root.actionRow.height + contents.spacing;
-        const bottom = actions.length && !readOnly ? 4.4 * sizeBoost : summaryLabel.y;
-        return contents.y + extra + bottom;
+        return contents.y + extra + contentBottomInset;
     }
     function bodyHeightLimit(limit = expandedHeightLimit) {
         return Math.max(2 * bodyMetrics.height, limit - nonBodyHeight());
@@ -183,10 +186,13 @@ Item {
     function projectedEnd(offset, velocity) {
         return Swipe.projectedEnd(offset, velocity);
     }
-    function beginSwipe() {
+    function stopSwipeMotion() {
         wheelRelease.stop();
         wheelSwiping = false;
         settle.stop();
+    }
+    function beginSwipe() {
+        stopSwipeMotion();
         catchOffset = swipeOffset;
         releaseVelocity = 0;
         wheelLastTime = 0;
@@ -263,23 +269,42 @@ Item {
     }
     FloatShadow {
         objectName: "notificationShadow"
+        visible: !root.embedded
         x: root.swipeOffset + root.frameOffset.x
         y: root.frameOffset.y
         width: root.width
         height: root.height
-        radius: 22 * root.sizeBoost
+        radius: root.frameRadius
     }
     // Keep the fractional frame's antialiasing outside the tight content clip.
     Rectangle {
+        id: frame
         objectName: "notificationFrame"
         x: root.swipeOffset + root.frameOffset.x
         y: root.frameOffset.y
         width: root.width
         height: root.height
-        radius: 22 * root.sizeBoost
-        color: PopupStyle.osdSurface
-        border.width: Style.osdBorderWidth
+        radius: root.frameRadius
+        color: root.embedded ? "transparent" : PopupStyle.osdSurface
+        border.width: root.embedded ? 0 : Style.osdBorderWidth
         border.color: PopupStyle.osdEdge
+        // Reveal the card silhouette, not a second pill with a rounded leading edge.
+        Item {
+            objectName: "notificationProgress"
+            x: frame.border.width
+            y: frame.border.width
+            width: Math.max(0, frame.width - 2 * x) * root.progressFraction
+            height: Math.max(0, frame.height - 2 * y)
+            visible: root.progressFraction > 0
+            clip: true
+            Rectangle {
+                objectName: "notificationProgressFill"
+                width: Math.max(0, frame.width - 2 * frame.border.width)
+                height: parent.height
+                radius: Math.max(0, frame.radius - frame.border.width)
+                color: PopupStyle.translucent(PopupStyle.activeBackground, PopupStyle.light ? 0.14 : 0.16)
+            }
+        }
     }
     Item {
         id: paint
@@ -322,24 +347,17 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
-        Shape {
+        // Use the same cached SVG path as the bell. The software Shape
+        // renderer can leave old strokes outside a scrolling viewport.
+        Image {
             objectName: "notificationArtworkFallback"
             x: artwork.x
             y: artwork.y
             width: artwork.width
             height: artwork.height
-            scale: artwork.width / 22
-            transformOrigin: Item.TopLeft
             visible: !root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: PopupStyle.foreground
-                strokeWidth: 1.5
-                fillColor: "transparent"
-                PathSvg {
-                    path: "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
-                }
-            }
+            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+            source: visible ? "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22"><path stroke="' + PopupStyle.foreground + '" stroke-width="1.5" fill="none" d="M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"/></svg>') : ""
         }
         Text {
             id: summaryLabel
@@ -399,6 +417,10 @@ Item {
             spacing: 4 * root.sizeBoost
             Flickable {
                 id: bodyView
+                HoverHandler {
+                    id: bodyHover
+                    parent: bodyView
+                }
                 PopupEdgeFade {
                     objectName: "notificationBodyFade"
                     view: bodyView
@@ -462,46 +484,39 @@ Item {
                     font: bodyLabel.font
                 }
             }
-            Image {
-                id: preview
-                objectName: "notificationImage"
+            Item {
+                id: previewSlot
                 visible: !!root.previewSource
                 width: parent.width
-                height: Math.min(88 * root.sizeBoost, sourceSize.height > 0 && sourceSize.width > 0 ? width * sourceSize.height / sourceSize.width : 88 * root.sizeBoost)
-                source: root.previewSource
-                fillMode: Image.PreserveAspectFit
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: ShaderEffectSource {
-                        sourceItem: Rectangle {
-                            width: preview.width
-                            height: preview.height
-                            radius: Style.popupInnerRadius * root.sizeBoost
+                height: preview.y + preview.height + Style.spaceRelated * root.sizeBoost
+                Image {
+                    id: preview
+                    objectName: "notificationImage"
+                    readonly property real aspect: sourceSize.width > 0 && sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Style.spaceGroup * root.sizeBoost
+                    width: aspect > 0 ? Math.min(parent.width, height * aspect) : parent.width
+                    height: Math.min(88 * root.sizeBoost, aspect > 0 ? parent.width / aspect : 88 * root.sizeBoost)
+                    source: root.previewSource
+                    fillMode: Image.PreserveAspectFit
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: ShaderEffectSource {
+                            sourceItem: Rectangle {
+                                width: preview.width
+                                height: preview.height
+                                radius: Style.popupInnerRadius * root.sizeBoost
+                            }
+                            hideSource: true
                         }
-                        hideSource: true
                     }
                 }
             }
-            Rectangle {
-                id: progress
-                objectName: "notificationProgress"
-                visible: root.entry.hints?.value !== undefined
-                width: parent.width
-                height: 4.4 * root.sizeBoost
-                radius: height / 2
-                color: PopupStyle.inkTint(0.2)
-                Rectangle {
-                    objectName: "notificationProgressFill"
-                    width: parent.width * Math.max(0, Math.min(100, Number(root.entry.hints?.value || 0))) / 100
-                    height: parent.height
-                    radius: parent.radius
-                    color: PopupStyle.foreground
-                }
-            }
-            Row {
+            RowLayout {
                 id: actionRow
                 x: -Style.popupQuietFeedbackOutset
+                width: contents.width - x
                 visible: root.actions.length > 0 && !root.readOnly
                 spacing: 4 * root.sizeBoost
                 Repeater {
@@ -516,10 +531,10 @@ Item {
                         flat: true
                         tier: "quiet"
                         text: modelData.text
-                        width: Math.min(root.actionWidthLimit, Math.ceil(implicitWidth))
+                        Layout.preferredWidth: Math.min(root.actionWidthLimit, Math.ceil(implicitWidth))
                         font.family: summaryLabel.font.family
                         font.pixelSize: Style.quietSize
-                        height: 35.2 * root.sizeBoost
+                        Layout.preferredHeight: 35.2 * root.sizeBoost
                         leftPadding: Style.popupQuietFeedbackOutset
                         rightPadding: leftPadding
                         paintVerticalInset: 4.4 * root.sizeBoost
@@ -539,15 +554,39 @@ Item {
                         }
                     }
                 }
+                Item {
+                    Layout.fillWidth: true
+                    enabled: false
+                }
                 PopupOverflow {
                     id: overflow
                     objectName: "notificationOverflow"
                     visible: root.actions.length > 2
                     enabled: root.interactive && !root.readOnly
-                    height: 35.2 * root.sizeBoost
-                    width: height
+                    Layout.preferredHeight: 35.2 * root.sizeBoost
+                    Layout.preferredWidth: Style.popupTrailingActionWidth
+                    Layout.rightMargin: -inkInsetEnd
                     popupHost: root.popupHost
                     animationsEnabled: root.animationsEnabled
+                    menuShadowEnabled: false
+                    // Centre the dots themselves, independent of the font's ⋮ baseline.
+                    iconComponent: Component {
+                        Item {
+                            width: 2
+                            height: 8
+                            Repeater {
+                                model: 3
+                                Rectangle {
+                                    required property int index
+                                    y: index * 3
+                                    width: 2
+                                    height: 2
+                                    radius: 1
+                                    color: overflow.label.color
+                                }
+                            }
+                        }
+                    }
                     actions: root.actions.slice(1).map(action => ({
                                 objectName: "notificationAction-" + action.identifier,
                                 text: action.text,

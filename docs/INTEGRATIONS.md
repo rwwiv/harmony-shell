@@ -5,8 +5,13 @@
 Setup installs `integrations/hyprland/harmony.lua` to
 `~/.config/hypr/harmony.lua`. It does not touch the main Lua configuration or
 bindings. Load `require("harmony")` once in the main configuration. The module
-owns outside-press handling, native OSD events, lock feedback, and Harmony
+owns outside-press handling, bar modifier feedback, native OSD events, lock feedback, and Harmony
 authentication window rules. Keep these rules in that module.
+
+The unfocused bar may receive pointer presses without keyboard modifiers.
+Non-consuming observers report Ctrl+left presses over the bar and Escape
+during that press. Only a matching local press and drag can move a module.
+The focused application can still receive Escape.
 
 The module requires Hyprland's Lua API, including `hl.bind`, `hl.dispatch`,
 `hl.dsp.event`, `hl.get_layers`, and `hl.get_cursor_pos`. It does not require an

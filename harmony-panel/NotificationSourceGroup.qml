@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Shapes
 import "components"
 import "components/PanelStyle.js" as Style
 
@@ -12,7 +11,7 @@ Item {
     property real sizeBoost: 1
     property real frameClearance: 0
     property real swipeRunway: 0
-    property real clearControlOffset: 0
+    property real headingOffset: 0
     property Item popupHost: root
     property bool animationsEnabled: true
     property bool entering: false
@@ -29,10 +28,8 @@ Item {
     readonly property bool pressing: toggle.down || clear.down || stackMouse.pressed
     readonly property real firstHeight: slots[0]?.height || 0
     readonly property real fullHeight: Math.max(0, slots.reduce((sum, slot) => sum + slot.height + Style.spaceRelated * sizeBoost, -Style.spaceRelated * sizeBoost))
-    // Clearing a collapsed stack uses the newest card's existing timestamp lane.
-    readonly property real contentTop: 0
+    readonly property real contentTop: hasStack ? toggle.height : 0
     readonly property real contentBottom: contentTop + firstHeight + (fullHeight - firstHeight) * reveal
-    readonly property real footerHeight: hasStack ? (Style.spaceRelated * sizeBoost + toggle.height) * reveal : 0
     readonly property int stackedCount: Math.min(2, Math.max(0, slots.length - 1))
     readonly property real stackStep: 10 * sizeBoost
     readonly property real stackDepth: stackedCount * stackStep * (1 - reveal)
@@ -45,7 +42,7 @@ Item {
     signal clearCancelled
     signal focused(Item control)
     signal geometryChanged
-    height: contentBottom + stackDepth + footerHeight
+    height: contentBottom + stackDepth
     onHeightChanged: geometryChanged()
     onAnimationsEnabledChanged: if (!animationsEnabled) {
         motion.stop();
@@ -77,63 +74,36 @@ Item {
         id: toggle
         objectName: "notificationSourceToggle"
         z: 1
-        x: clear.x - width - Style.spaceAttached
-        y: root.contentBottom + Style.spaceRelated * root.sizeBoost
-        visible: root.hasStack && root.expanded && !root.animating
-        enabled: visible
+        x: root.headingOffset
+        width: Math.max(0, root.width - clear.width - Style.spaceRelated)
+        visible: root.hasStack
         opacity: root.headingOpacity
-        text: qsTr("Collapse")
+        text: root.sourceName + " · " + root.slots.length
+        horizontalAlignment: Text.AlignLeft
         flat: true
         disclosure: true
         expanded: root.expanded
-        leftPadding: Style.popupQuietFeedbackOutset
-        rightPadding: leftPadding
+        font.pixelSize: Style.quietSize
+        label.elide: Text.ElideMiddle
         label.wrapMode: Text.NoWrap
         animationsEnabled: root.animationsEnabled
-        Accessible.name: qsTr("Collapse notifications from %1").arg(root.sourceName)
+        Accessible.name: (expanded ? qsTr("Collapse notifications from %1") : qsTr("Expand notifications from %1")).arg(root.sourceName)
         Accessible.description: qsTr("%1 notifications").arg(root.slots.length)
         onClicked: root.toggled()
         onActiveFocusChanged: if (activeFocus)
             root.focused(toggle)
-        trailingComponent: Component {
-            Shape {
-                objectName: "notificationSourceChevron"
-                width: 12
-                height: 12
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    strokeColor: toggle.textColor
-                    strokeWidth: 1.5
-                    fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
-                    joinStyle: ShapePath.RoundJoin
-                    PathSvg {
-                        path: "M3 8 L6 5 L9 8"
-                    }
-                }
-            }
-        }
-        background: Rectangle {
-            y: toggle.paintInsetY
-            width: toggle.width
-            height: Math.max(0, toggle.height - 2 * y)
-            radius: height / 2
-            color: toggle.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed)
-            border.width: Style.osdBorderWidth
-            border.color: PopupStyle.osdEdge
-            PopupFocusRing {
-                active: toggle.enabled && toggle.visualFocus
-                inset: true
-                targetRadius: parent.radius
-            }
+        trailingComponent: UtilityIcon {
+            objectName: "notificationSourceChevron"
+            kind: root.expanded ? "up" : "down"
+            color: toggle.textColor
         }
     }
     NotificationClearButton {
         id: clear
         objectName: "notificationSourceClear"
         z: 1
-        x: (!root.expanded && root.firstCard ? root.firstCard.paintedItem.x + root.firstCard.dismissControl.x + (root.firstCard.dismissControl.width + Style.popupTrailingActionWidth) / 2 - width : root.width - width) + root.clearControlOffset
-        y: !root.expanded && root.firstCard ? root.firstCard.frameOffset.y + root.firstCard.dismissControl.y + (root.firstCard.dismissControl.height - height) / 2 : root.contentBottom + Style.spaceRelated * root.sizeBoost
+        x: root.width - width + root.headingOffset
+        y: (toggle.height - height) / 2
         visible: root.hasStack && !root.animating
         enabled: visible
         opacity: root.headingOpacity
@@ -141,7 +111,7 @@ Item {
         armed: root.clearArmed
         iconOnly: true
         restText: "×"
-        restPainted: root.expanded
+        restPainted: false
         artworkNamePrefix: "notificationSource"
         name: (root.clearArmed ? qsTr("Close notifications from %1?") : qsTr("Clear notifications from %1")).arg(root.sourceName)
         tooltipHost: root.popupHost
@@ -166,7 +136,7 @@ Item {
             y: frontBottom - height + (index + 1) * step
             width: Math.max(0, root.width - 2 * x)
             height: 44 * root.sizeBoost
-            radius: 22 * root.sizeBoost
+            radius: root.firstCard?.frameRadius ?? 0
             color: Qt.darker(PopupStyle.osdSurface, 1 + (index + 1) * 0.08)
             edge: PopupStyle.osdEdge
             opacity: root.headingOpacity

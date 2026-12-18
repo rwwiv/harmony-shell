@@ -29,6 +29,9 @@ Keep the existing Polkit UI, launcher and OSD unchanged.
   the study's Mochiy outline, not a font-dependent substitute.
 - Keep artwork, progress status, credential field and feedback on one vertical axis.
   Prompt, retry and pending states keep the field and its actions stationary.
+  Login and lock keep the same field contrast during verification. The submit
+  arrow gives way to the pending dots; feedback sits 8px below its preceding
+  control. Standalone phase text is centred in the field slot.
 - Reserve a feedback slot. Longer backend messages wrap and remain readable;
   do not truncate instructions or move the commit under the pointer.
 - The greeter has no idle heading. It uses the selected account identity and the backend's

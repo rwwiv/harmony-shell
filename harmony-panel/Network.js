@@ -70,6 +70,44 @@ function rate(value) {
     return value.toFixed(index === 0 ? 0 : 1) + " " + units[index];
 }
 
+function wifiBand(mhz) {
+    if (!Number.isFinite(mhz) || mhz <= 0)
+        return null;
+    // Channel numbers overlap between bands. 2484 and 5935 are off-grid.
+    let band, channel;
+    if (mhz === 2484) {
+        band = 2.4;
+        channel = 14;
+    } else if (mhz >= 2412 && mhz <= 2472 && (mhz - 2412) % 5 === 0) {
+        band = 2.4;
+        channel = (mhz - 2407) / 5;
+    } else if (mhz >= 5035 && mhz <= 5895 && mhz % 5 === 0) {
+        band = 5;
+        channel = (mhz - 5000) / 5;
+    } else if (mhz === 5935) {
+        band = 6;
+        channel = 2;
+    } else if (mhz >= 5955 && mhz <= 7115 && (mhz - 5955) % 20 === 0) {
+        band = 6;
+        channel = (mhz - 5950) / 5;
+    } else {
+        return null;
+    }
+    return {band, channel};
+}
+
+function radioRows(mhz) {
+    if (!positive(mhz))
+        return [];
+    const radio = wifiBand(mhz);
+    if (!radio)
+        return [{label: qsTr("Frequency"), value: mhz + " MHz"}];
+    return [
+        {label: qsTr("Band"), value: radio.band + " GHz"},
+        {label: qsTr("Channel"), value: String(radio.channel)}
+    ];
+}
+
 function view(snapshot) {
     const source = snapshot || {};
     const records = source.available === true && source.connected === true && Array.isArray(source.interfaces)
@@ -99,8 +137,8 @@ function view(snapshot) {
     if (available) {
         if (singleLine(data.interface)) lines.push("Interface: " + singleLine(data.interface));
         if (connected && kind === "wifi") {
-            if (Number.isFinite(data.frequencyMHz) && data.frequencyMHz > 0)
-                lines.push("Frequency: " + (data.frequencyMHz / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " GHz");
+            for (const row of radioRows(data.frequencyMHz))
+                lines.push(row.label + ": " + row.value);
         }
         if (connected && (Number.isFinite(data.downBytesPerSecond) || Number.isFinite(data.upBytesPerSecond)))
             lines.push("Down: " + rate(data.downBytesPerSecond) + " · Up: " + rate(data.upBytesPerSecond));
@@ -126,9 +164,7 @@ function connection(item, primaryInterface) {
         ipv4: addresses.filter(address => address && address.family === "inet" && singleLine(address.address))
             .map(address => singleLine(address.address) + (Number.isInteger(address.prefixlen)
                 && address.prefixlen >= 0 && address.prefixlen <= 32 ? "/" + address.prefixlen : "")),
-        linkSpeedMbps: item.kind === "ethernet" ? positive(item.linkSpeedMbps) : null,
-        txBitrateMbps: item.kind === "wifi" ? positive(item.txBitrateMbps) : null,
-        rxBitrateMbps: item.kind === "wifi" ? positive(item.rxBitrateMbps) : null,
+        linkSpeedMbps: positive(item.linkSpeedMbps),
         signal: item.kind === "wifi" && Number.isFinite(item.signal) ? Math.max(0, Math.min(100, item.signal)) : null,
         frequencyMHz: item.kind === "wifi" ? positive(item.frequencyMHz) : null,
         primaryFamilies: [4, 6].filter(family => Array.isArray(item.primaryFamilies) && item.primaryFamilies.includes(family)),
@@ -151,8 +187,7 @@ function detailRows(data, available, connected, title, strength) {
         // Match connection identity before display whitespace normalization.
         rows.push({label: "SSID", value: singleLine(data.name) || "—", rawValue: typeof data.name === "string" ? data.name : ""});
         rows.push({label: "Signal", value: strength === null ? "—" : Math.round(strength) + "%"});
-        rows.push({label: "Frequency", value: Number.isFinite(data.frequencyMHz) && data.frequencyMHz > 0
-            ? (data.frequencyMHz / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + " GHz" : "—"});
+        rows.push(...radioRows(data.frequencyMHz));
     }
     rows.push({label: "Download", value: rate(data.downBytesPerSecond)});
     rows.push({label: "Upload", value: rate(data.upBytesPerSecond)});

@@ -4,12 +4,12 @@ import QtQml.Models
 import QtQuick.Controls.Basic as Controls
 import "components"
 import "components/PanelStyle.js" as Style
-import "Tunnels.js" as Tunnels
 
 Controls.Control {
     id: root
     property var controller: null
     property bool animationsEnabled: true
+    readonly property real frameBottomPadding: adding || controller?.errorText || controller?.actionError ? Style.outerInset : Style.popupFooterInset
     property Item popupHost: Controls.Overlay.overlay
     property bool adding: false
     property bool motionReady: false
@@ -40,7 +40,7 @@ Controls.Control {
         contentTransitionDirection = "shallower";
         navigationResizing = true;
         adding = false;
-        header.loadedTrailing?.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        addButton.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
     }
     function reconcileRows() {
         const names = tunnels.map(tunnel => tunnel.name);
@@ -114,58 +114,17 @@ Controls.Control {
     }
     contentItem: Column {
         id: contents
-        spacing: Style.popupGroupSpacing
+        spacing: Style.spaceRelated
         CompactPopupTitle {
-            id: header
+            visible: root.adding
             width: parent.width
-            title: root.adding ? qsTr("Add tunnel") : qsTr("Tunnels")
-            navigation: root.adding ? "back" : ""
+            title: qsTr("Add tunnel")
+            navigation: "back"
             navigationAnimationsEnabled: root.animationsEnabled
             backName: qsTr("Back to tunnels")
             onBackRequested: {
                 if (!root.controller?.actionBusy)
                     root.showList(false);
-            }
-            status: root.adding ? "" : Tunnels.summary(root.tunnels, root.controller?.available === true)
-            iconComponent: Component {
-                TunnelsIcon {
-                    color: PopupStyle.foreground
-                }
-            }
-            trailingComponent: Component {
-                PopupIconButton {
-                    id: addButton
-                    name: qsTr("Add tunnel")
-                    visible: !root.adding
-                    enabled: root.controller?.writable === true
-                    animationsEnabled: root.animationsEnabled
-                    tooltipHost: root.popupHost
-                    iconComponent: Component {
-                        Item {
-                            implicitWidth: 16
-                            implicitHeight: 16
-                            Rectangle {
-                                x: 7
-                                y: 2
-                                width: 2
-                                height: 12
-                                radius: 1
-                                color: addButton.textColor
-                            }
-                            Rectangle {
-                                x: 2
-                                y: 7
-                                width: 12
-                                height: 2
-                                radius: 1
-                                color: addButton.textColor
-                            }
-                        }
-                    }
-                    onClicked: {
-                        root.showAdd();
-                    }
-                }
             }
         }
         TunnelsAdd {
@@ -200,6 +159,41 @@ Controls.Control {
                 controller: root.controller
                 animationsEnabled: root.animationsEnabled
             }
+        }
+        SelectableLabel {
+            width: parent.width
+            visible: !root.adding && !root.tunnels.length && !root.controller?.errorText
+            text: root.controller?.available ? qsTr("No saved tunnels") : qsTr("Tunnel status unavailable")
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.secondary
+        }
+        Rectangle {
+            width: parent.width
+            height: 1
+            visible: !root.adding && root.tunnels.length > 0
+            color: PopupStyle.popupEdge
+        }
+        PopupDetailCommand {
+            id: addButton
+            objectName: "addTunnel"
+            x: -leftPadding
+            visible: !root.adding
+            enabled: root.controller?.writable === true
+            animationsEnabled: root.animationsEnabled
+            tier: "quiet"
+            leftPadding: Style.spaceRelated
+            rightPadding: leftPadding
+            paintInsetX: 0
+            paintRadius: Style.popupInnerRadius
+            font.pixelSize: Style.primarySize
+            text: qsTr("Add tunnel")
+            leadingComponent: Text {
+                text: "+"
+                font.pixelSize: Style.identitySize
+                color: addButton.textColor
+                Accessible.ignored: true
+            }
+            onClicked: root.showAdd()
         }
         SelectableLabel {
             width: parent.width

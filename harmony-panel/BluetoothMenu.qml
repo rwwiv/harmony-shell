@@ -8,6 +8,7 @@ import "Bluetooth.js" as BluetoothView
 Controls.Control {
     id: root
     property bool animationsEnabled: true
+    readonly property real frameBottomPadding: powerRow.visible && powerRow.powered && !controller?.powerError ? Style.popupFooterInset : Style.outerInset
     readonly property string contentTransitionKey: wireless.showAvailable ? "discovery" : wireless.showSaved ? "saved" : "overview"
     property string contentTransitionDirection: "replace"
     property real cornerScale: PopupStyle.cornerScale
@@ -17,14 +18,10 @@ Controls.Control {
     property var bluetoothState: BluetoothView.view(null)
     property var controller: null
     property Item popupHost: Controls.Overlay.overlay
-    readonly property Item powerSwitch: header.loadedStateControl
     readonly property bool controllerCurrent: !!controller && controller.ready
     readonly property bool controlsUnavailable: !controller || controller.unavailable === true
     readonly property bool serviceAbsent: !!controller && controller.service === "absent"
-    readonly property var headerState: serviceAbsent ? BluetoothView.controllerView(null, "") : controllerCurrent ? BluetoothView.controllerView(controller.snapshot, wireless.adapterPath) : bluetoothState
     readonly property bool controllerBody: controllerCurrent && !!wireless.adapter && !wireless.confirmedOff
-    readonly property bool showPower: !wireless.showAvailable && !controlsUnavailable && !(controllerCurrent && wireless.adapters.length === 0)
-    readonly property string headerStatus: serviceAbsent ? "Not running" : controllerCurrent && !wireless.adapters.length ? "" : wireless.powerBlocked || headerState.power === "blocked" ? "Blocked" : controllerCurrent && wireless.powerChanging ? wireless.powerStatus : !headerState.available || controllerCurrent && wireless.observedPower === null ? "Unknown" : ""
     onControllerBodyChanged: if (!controllerBody && presentationActive)
         Qt.callLater(focusBodyFallback)
     onControlsUnavailableChanged: if (controlsUnavailable)
@@ -64,8 +61,8 @@ Controls.Control {
             wireless.focusBack(reason);
             return;
         }
-        if (powerSwitch && powerSwitch.visible && powerSwitch.enabled && wireless.observedPower === false)
-            powerSwitch.forceActiveFocus(reason);
+        if (powerRow.visible && powerRow.enabled && wireless.observedPower === false)
+            powerRow.action.forceActiveFocus(reason);
         else
             root.forceActiveFocus(reason);
     }
@@ -81,15 +78,24 @@ Controls.Control {
             Qt.callLater(focusBodyFallback);
     }
 
+    // A confirmed change may move a device between the fixed and scrolling rows.
+    MouseArea {
+        id: regroupShield
+        anchors.fill: parent
+        z: 100
+        enabled: wireless.pointerGuardActive
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => mouse.accepted = wireless.guardsPointer(regroupShield, Qt.point(mouse.x, mouse.y))
+    }
     contentItem: Column {
         id: contents
-        spacing: wireless.powerBlocked || root.serviceAbsent ? Style.spaceRelated : Style.popupInventoryHeaderBodySpacing
+        spacing: Style.spaceRelated
         CompactPopupTitle {
             id: header
+            visible: wireless.showAvailable
             objectName: "popupHeader"
             width: parent.width
-            title: wireless.showAvailable ? "Pair device" : "Bluetooth"
-            subtitle: wireless.showAvailable ? "" : root.headerStatus
+            title: "Pair device"
             navigation: wireless.showAvailable ? "back" : ""
             backName: "Back to Bluetooth"
             onBackRequested: wireless.leaveDiscovery(backControl && backControl.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
@@ -99,25 +105,6 @@ Controls.Control {
                 value: "wirelessDiscoveryBack"
                 when: header.backControl !== null
             }
-            stateControlComponent: root.showPower ? powerControl : null
-            titleLabel.objectName: "bluetoothTitle"
-            subtitleLabel.objectName: "bluetoothStatus"
-            iconComponent: Component {
-                BluetoothIcon {
-                    color: PopupStyle.foreground
-                    bluetoothState: root.headerState
-                }
-            }
-        }
-        SelectableLabel {
-            objectName: "bluetoothPowerError"
-            width: parent.width
-            visible: !!text
-            text: root.controllerCurrent && !wireless.powerBlocked && root.controller.powerError ? root.controller.powerError : ""
-            textFormat: Text.PlainText
-            font.pixelSize: Style.secondarySize
-            color: PopupStyle.error
-            wrapMode: Text.Wrap
         }
         WirelessControls {
             id: wireless
@@ -259,7 +246,10 @@ Controls.Control {
                         return "Use the Bluetooth hardware switch or key.";
                     if (wireless.adapter.blocked === "soft")
                         return "Bluetooth is blocked by software.";
+                    return "Bluetooth is blocked.";
                 }
+                if (root.controllerCurrent ? wireless.adapter && wireless.observedPower === null : !root.bluetoothState.available)
+                    return "Bluetooth status unknown";
                 return "";
             }
             textFormat: Text.PlainText
@@ -267,18 +257,34 @@ Controls.Control {
             color: PopupStyle.secondary
             wrapMode: Text.Wrap
         }
-    }
-    Component {
-        id: powerControl
-        PopupSwitch {
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: PopupStyle.popupEdge
+            visible: powerRow.visible && wireless.powered
+        }
+        RadioPower {
+            id: powerRow
+            width: parent.width
+            visible: wireless.overview && !root.controlsUnavailable && !root.serviceAbsent && wireless.powerReady
+            action.objectName: "wirelessPower"
+            radio: "Bluetooth"
+            adapterName: wireless.adapter?.name ?? ""
             animationsEnabled: root.animationsEnabled
-            objectName: "wirelessPower"
-            size: "compact"
-            value: root.serviceAbsent ? false : wireless.shownPower
+            powered: wireless.powered
+            shownPower: wireless.shownPower === true
             pending: wireless.powerChanging
-            enabled: wireless.powerReady
-            Accessible.name: "Bluetooth power" + (wireless.adapter ? " · " + wireless.adapter.name : "")
-            onClicked: wireless.togglePower()
+            onRequested: wireless.togglePower()
+        }
+        SelectableLabel {
+            objectName: "bluetoothPowerError"
+            width: parent.width
+            visible: !!text
+            text: root.controllerCurrent && !wireless.powerBlocked && root.controller.powerError ? root.controller.powerError : ""
+            textFormat: Text.PlainText
+            font.pixelSize: Style.secondarySize
+            color: PopupStyle.error
+            wrapMode: Text.Wrap
         }
     }
 }

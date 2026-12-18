@@ -44,6 +44,7 @@ Scope {
     readonly property Item trayControl: content.loadedContent?.trayControl ?? null
     readonly property alias calendarControl: clockButton
     readonly property Item networkControl: content.loadedContent?.networkControl ?? null
+    readonly property Item historyControl: content.loadedContent?.historyControl ?? null
     // Keep the hidden menu alive while its action handler finishes.
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
@@ -66,20 +67,49 @@ Scope {
     Component.onCompleted: coordinator.registerHost(root)
     Component.onDestruction: coordinator.unregisterHost(root)
 
+    BarHint {
+        screen: root.screen
+        bar: panel
+        delay: root.services.settings?.snapshot.panel.hintDelayMs ?? 1500
+        control: {
+            if (!root.barVisible || root.coordinator.visible || root.services.moduleDragBlocked
+                    || content.loadedContent?.dragging)
+                return null;
+            if (clockButton.visible && clockButton.hintHovered)
+                return clockButton;
+            if (nowPlayingButton.visible && nowPlayingButton.hintHovered)
+                return nowPlayingButton;
+            return content.loadedContent?.hintControl ?? null;
+        }
+    }
+
     PanelPopover {
         id: sharedPopup
+        continuityEnabled: root.services.settings?.snapshot.panel.popupContinuity !== false
         screenshotBusy: root.services.notificationCaptureActive === true
         animationsEnabled: root.animationsEnabled
         panelWindow: panel
         panelHeight: root.barHeight
         placement: "top"
-        horizontalAlignment: PopupPlacement.alignmentFor(root.selectedControl)
-        triggerItem: root.selectedControl
-        contentComponent: root.selectedControl ? root.selectedControl.menuComponent : null
+        horizontalAlignment: PopupPlacement.alignmentFor(triggerItem)
+        triggerItem: root.selectedControl?.popupAnchor ?? root.selectedControl
+        // Retain the closing frame, not a hidden copy of notification text.
+        contentComponent: root.selectedControl === root.historyControl && !root.ownsPopup && !retained
+            ? null : root.selectedControl?.menuComponent ?? null
         onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspace : null
         onDismissed: root.coordinator.dismiss(root)
         onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard && !sharedPopup.modalGrab, sharedPopup)
         onKeyboardFocusRequested: explicitRequest => root.focusPopup(explicitRequest)
+    }
+
+    function openHistory(keyboard, closeOnly = false) {
+        const control = historyControl;
+        if (!control || !root.services.notificationState?.historyAvailable || root.services.moduleDragBlocked)
+            return;
+        sharedPopup.keyboardOpening = keyboard;
+        coordinator.toggle(root, control, "notifications", closeOnly);
+        if (!sharedPopup.opened)
+            sharedPopup.keyboardOpening = false;
     }
 
     function openTray(keyboard) {
@@ -215,6 +245,21 @@ Scope {
             height: root.barHeight
             color: Shared.PopupStyle.barSurface
         }
+        // Follow the owning control through row moves without reserving space.
+        Rectangle {
+            readonly property var owner: root.ownsPopup && sharedPopup.opened ? sharedPopup.triggerItem : null
+            parent: owner ?? frame
+            visible: !!owner && root.services.settings?.snapshot.panel.activeUnderline !== false
+            width: 16
+            height: 2
+            radius: 1
+            // Network's fixed layout bounds are half a pixel left of its artwork.
+            x: (owner?.iconCenterX ?? 0) + (owner === root.networkControl ? 0.5 : 0) - width / 2
+            // The control is vertically centered in the bar, not bar-height.
+            y: parent ? parent.mapFromItem(frame, 0, frame.height - height).y : 0
+            z: 2
+            color: Shared.PopupStyle.barForeground
+        }
         Item {
             // Even an oversized workspace strip must yield the stop target.
             width: Math.max(0, frame.width - content.anchors.rightMargin)
@@ -323,18 +368,39 @@ Scope {
 
     Component {
         id: buttons
-        Row {
+        ModuleRow {
             id: systemButtons
+            preference: root.services.moduleOrder
+            animationsEnabled: root.animationsEnabled
+            blocked: root.services.moduleDragBlocked
+            onDragStarted: root.coordinator.dismiss()
+            Connections {
+                target: Hyprland
+                function onRawEvent(event) {
+                    if (event.name !== "custom" || !systemButtons.canReorder)
+                        return;
+                    if (event.data === "harmony-bar-escape-v1") {
+                        systemButtons.cancelPress();
+                        return;
+                    }
+                    const match = /^harmony-ctrl-left-v1\|([^|]+)\|(\d+)$/.exec(String(event.data));
+                    if (match && match[1] === root.screen?.name)
+                        systemButtons.observeControlPress(Number(match[2]) - content.x);
+                }
+            }
+            drawer: trayDrawer
+            modules: ({
+                tray: trayButton, tailscale: vpnButton, launcher: launcherButton,
+                tunnels: tunnelsButton, bluetooth: bluetoothButton, network: networkButton,
+                microphone: microphoneButton, volume: outputButton, battery: batteryButton,
+                notifications: bell, controls: controlsButton
+            })
+            readonly property alias historyControl: bell
             readonly property alias trayControl: trayButton
             readonly property alias networkControl: networkButton
+            readonly property Item hintControl: trayDrawer.hintControl ?? hoveredModule
             property real centerPitch: Style.barIconCenterPitch
             readonly property string popupAlignment: "right"
-            spacing: 0
-            // The nearest shown module after item in row order, or null.
-            function visibleAfter(item) {
-                const index = children.indexOf(item);
-                return index < 0 ? null : children.slice(index + 1).find(child => child.visible && child.width > 0 && child.opticalBounds !== undefined) ?? null;
-            }
             TrayInlineDrawer {
                 id: trayDrawer
                 objectName: "panelTrayDrawer"
@@ -393,7 +459,6 @@ Scope {
                     }
                 }
             }
-            // Trial: Tailscale leads the module icons; the tray stays at the end of the chain.
             VpnButton {
                 id: vpnButton
                 objectName: "vpn"
@@ -414,6 +479,7 @@ Scope {
                 timeoutSeconds: 10
             }
             LauncherButton {
+                id: launcherButton
                 objectName: "panelLauncher"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
@@ -528,17 +594,32 @@ Scope {
                 }
                 onNotifyRequested: message => root.services.batteryActions.run(["notify-send", "--urgency=low", "Battery", message])
             }
+            NotificationButton {
+                id: bell
+                objectName: "panelNotifications"
+                controller: root.services.notificationState
+                visible: !!controller && root.services.settings?.snapshot.panel.notificationButton !== false
+                animationsEnabled: root.animationsEnabled
+                centerPitch: systemButtons.centerPitch
+                readonly property Item popupAnchor: visible ? bell : controlsButton
+                popupActive: root.ownsPopup && root.coordinator.current === bell && sharedPopup.opened
+                menuComponent: NotificationMenu {
+                    controller: bell.controller.history
+                    dnd: bell.controller.dndState
+                    groupSources: root.services.settings?.snapshot.appearance.notificationGrouping !== false
+                    onCloseRequested: if (bell.popupActive) root.coordinator.dismiss(root)
+                }
+                onPopupRequested: root.openHistory(activeFocus, closeRequested)
+                onSecondaryRequested: if (ready) root.services.dndState?.refresh(true)
+            }
             ControlsButton {
                 id: controlsButton
+                showNotifications: !bell.visible
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 objectName: "panelControls"
                 notificationController: root.services.notificationState || null
-                onNotificationsRequested: keyboard => {
-                    root.coordinator.dismiss(root);
-                    if (!root.services.notificationState?.requestHistory(root.screen.name, keyboard))
-                        console.warn("harmony-shell notifications: history request not admitted screen=" + root.screen.name);
-                }
+                onNotificationsRequested: keyboard => root.openHistory(keyboard)
                 onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
                 weather: root.services.weather || null
                 brightness: root.services.brightness || null
@@ -548,19 +629,13 @@ Scope {
                 colorSchemeService: root.services.colorSchemeService || null
                 inhibited: root.services.idleState.enabled
                 dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
-                dndShown: root.services.dndState ? (root.services.dndState.shown === undefined ? root.services.dndState.enabled : root.services.dndState.shown) : null
-                dndOwnChange: root.services.dndState ? root.services.dndState.ownChange === true : false
-                soundSyncFailed: root.services.dndState ? root.services.dndState.soundSyncFailed === true : false
                 daemonStopped: root.services.idleState.daemonStopped === true
                 idleBusy: root.services.idleState.actionBusy
-                dndBusy: root.services.dndState ? root.services.dndState.actionBusy : false
                 idleError: root.services.idleState.errorText
                 dndError: root.services.dndState ? root.services.dndState.errorText : ""
                 anyPopupOpen: root.coordinator.visible
                 onPopupRequested: {
                     root.services.idleState.refresh(false);
-                    if (root.services.dndState)
-                        root.services.dndState.refresh(false);
                     root.coordinator.toggle(root, controlsButton, "controls", controlsButton.closeRequested);
                 }
                 popupActive: root.ownsPopup && root.coordinator.current === controlsButton && sharedPopup.opened

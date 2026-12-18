@@ -9,6 +9,7 @@ Controls.Popup {
     required property Item trigger
     property Item host: Controls.Overlay.overlay
     property bool animationsEnabled: true
+    property bool shadowEnabled: true
     // Directional choice reveals already animate paint through clipping.
     property bool entranceFadeEnabled: !((trigger as Templates.Control)?.visualFocus ?? false)
     property Item inputSurface: background
@@ -46,7 +47,10 @@ Controls.Popup {
     modal: false
     dim: false
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
-    background: PopupSurface { color: PopupStyle.smallPopupSurface }
+    background: PopupSurface {
+        color: PopupStyle.smallPopupSurface
+        shadowEnabled: root.shadowEnabled
+    }
     // Animate paint independently of Popup's focus/open lifecycle.
     onAboutToShow: {
         updatePosition();

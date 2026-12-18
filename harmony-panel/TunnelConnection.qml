@@ -68,9 +68,21 @@ Controls.Control {
                     elide: Text.ElideRight
                 }
             }
+            PopupDetailCommand {
+                objectName: "tunnelRetry_" + root.tunnel.name
+                visible: root.broken && ["failed", "dropped"].includes(root.tunnel.state)
+                enabled: root.controller?.writable === true
+                animationsEnabled: root.animationsEnabled
+                text: qsTr("Retry")
+                Accessible.name: qsTr("Retry %1").arg(root.tunnel.name)
+                minimumTargetHeight: Style.popupDetailTargetHeight
+                paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
+                paintRadius: Style.popupDetailRadius
+                onClicked: root.controller.request(root.tunnel.name, true)
+            }
             PopupSwitch {
                 objectName: "tunnelSwitch_" + root.tunnel.name
-                size: "compact"
+                size: "inline"
                 animationsEnabled: root.animationsEnabled
                 value: root.controller ? root.controller.shownValue(root.tunnel.name) : null
                 pending: root.pending

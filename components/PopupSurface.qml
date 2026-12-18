@@ -9,6 +9,7 @@ import "Squircle.js" as Squircle
 Rectangle {
     id: root
     property string variant: "popup"
+    property bool shadowEnabled: true
     // Native toplevels can delegate their outer geometry to the compositor.
     // The caller then supplies a rectangular material fill, not a second edge.
     property bool compositorDecorated: false
@@ -35,7 +36,7 @@ Rectangle {
 
     Loader {
         objectName: "surfaceShadowLoader"
-        active: !root.compositorDecorated && root.variant !== "osd"
+        active: root.shadowEnabled && !root.compositorDecorated && root.variant !== "osd"
         anchors.fill: parent
         anchors.topMargin: root.attachedTop ? Style.popupShadowPadding : 0
         z: -1

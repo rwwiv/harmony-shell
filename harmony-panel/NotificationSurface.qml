@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -13,6 +14,7 @@ PanelWindow {
     id: root
     required property var services
     required property var panelInstance
+    signal historyRequested
     property bool animationsEnabled: true
     readonly property real boost: Placement.sizeBoost(root.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
     readonly property real newsTop: panelInstance.popup.reservedHeight + panelInstance.popup.edgeOffset + Style.notificationExtraInset
@@ -21,7 +23,7 @@ PanelWindow {
     readonly property bool suppressed: services.notificationCaptureActive === true || services.notificationState?.listOpen === true
     property bool fullScreenHost: false
     readonly property real framePadding: fullScreenHost ? 0 : Style.popupShadowPadding
-    readonly property real surfaceTop: fullScreenHost ? 0 : Math.max(0, newsTop - framePadding)
+    readonly property real surfaceTop: fullScreenHost ? 0 : Math.max(0, newsTop - framePadding - 2 * Style.spaceRelated * boost)
     readonly property real placementHeight: Math.max(1, (screen ? screen.height : 1) - surfaceTop)
     readonly property real stackHeight: {
         let height = registry.height;
@@ -116,10 +118,11 @@ PanelWindow {
         // Admission must not depend on the backer's zero-size configure phase.
         x: root.implicitWidth - width - edgeInset
         y: root.newsTop - root.surfaceTop
-        availableHeight: Math.max(0, (root.screen ? root.screen.height : 1) - root.newsTop - 8)
+        availableHeight: Math.max(0, (root.screen ? root.screen.height : 1) - root.newsTop - Style.spaceRelated)
         popupHost: popupPlacementHost
         resolveIcon: root.resolveIcon
         invokeAction: root.invokeEntry
+        onHistoryRequested: root.historyRequested()
         // BandRegistry compares paint by value. A new owner can supply identical
         // captions, but its commands must still replace any pressed/open ones.
         onChanged: {
@@ -130,22 +133,16 @@ PanelWindow {
         }
     }
     // Each input slot includes its trailing gap; exit snapshots have no region.
+    Instantiator {
+        model: registry.inputItems.length
+        delegate: Region {
+            required property int index
+            item: registry.inputItems[index] || null
+        }
+        onObjectAdded: (index, object) => inputMask.regions.push(object)
+    }
     mask: Region {
-        Region {
-            item: registry.inputItems[0] || null
-        }
-        Region {
-            item: registry.inputItems[1] || null
-        }
-        Region {
-            item: registry.inputItems[2] || null
-        }
-        Region {
-            item: registry.inputItems[3] || null
-        }
-        Region {
-            item: registry.inputItems[4] || null
-        }
+        id: inputMask
         Region {
             item: registry.slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
         }

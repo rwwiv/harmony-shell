@@ -38,6 +38,12 @@ PanelWindow {
     readonly property alias placementHost: popupPlacementHost
     property Component contentComponent
     property bool animationsEnabled: true
+    property bool continuityEnabled: true
+    property real destinationRight: 0
+    property real previousRight: 0
+    property real previousHeight: 0
+    property real switchProgress: 1
+    readonly property real shownRight: PopupPlacement.interpolateRight(previousRight, destinationRight, switchProgress)
     property bool mappingEnabled: true
     property bool screenshotBusy: false
     readonly property bool modalGrab: Quickshell.env("HARMONY_PANEL_RETAIN_POPUP_FOCUS") !== "0"
@@ -98,28 +104,49 @@ PanelWindow {
         // The exported qmltypes omit this value type; the hidden Wayland test
         // verifies these assignments against the actual panel implementation.
         // qmllint disable unresolved-type
-        margins.right = placement.right - shadowPadding;
+        destinationRight = placement.right;
         margins.top = (root.placement === "top" ? root.edgeOffset : 8) - shadowPadding;
         margins.bottom = (root.placement === "top" ? 8 : root.edgeOffset) - shadowPadding;
     }
 
-    function open() {
+    // Capture before the coordinator swaps the trigger and its Loader. Never
+    // retain outgoing content or delay the new control's input ownership.
+    function switchOrigin() {
+        if (!continuityEnabled || !animationsEnabled || !opened || !mappedFrameSubmitted || presentationOpacity !== 1)
+            return null;
+        return {right: shownRight, height: frame.height, width: surfaceWidth};
+    }
+
+    function settleSwitch() {
+        travel.stop();
+        switchProgress = 1;
+    }
+
+    function open(previous) {
         openingProbe.mark("openStart");
         openingFocusRequested(keyboardOpening);
         contentResetPending = true;
         updatePosition();
         fade.stop();
         const freshMapping = !retained;
-        // An already-open host is reused when switching modules. Its old
-        // opacity is 1, so animating to 1 alone cannot reveal the new menu.
-        if (opened && animationsEnabled && mappingEnabled)
+        settleSwitch();
+        // Different-width menus and distant jumps use the ordinary entrance
+        // rather than sweeping a native window across unrelated controls.
+        if (previous && mappingEnabled && previous.width === surfaceWidth
+                && PopupPlacement.nearby(previous.right, destinationRight, Style.popupWidth)) {
+            previousRight = previous.right;
+            previousHeight = previous.height;
+            switchProgress = 0;
+            travel.start();
+        } else if (opened && animationsEnabled && mappingEnabled) {
             presentationOpacity = 0;
+        }
         retained = true;
         opened = true;
         requestKeyboardFocus(false);
         if (freshMapping && animationsEnabled && mappingEnabled)
             openingFramePending = true;
-        else
+        else if (!travel.running)
             animateOpacity(1, Style.popupSlideInDuration);
         Qt.callLater(resetVisibleContent);
         openingProbe.mark("openEnd");
@@ -158,6 +185,7 @@ PanelWindow {
         contentResetPending = false;
         const wasOpened = opened;
         opened = false;
+        travel.stop();
 
         frame.closeTextContextMenu();
         if (menu && typeof menu.closeDropdown === "function")
@@ -195,6 +223,9 @@ PanelWindow {
     // A menu may declare its own frame width (popupWidth); others use the shared 360px.
     readonly property real surfaceWidth: menu && menu.popupWidth !== undefined ? menu.popupWidth : Style.popupWidth
     implicitWidth: surfaceWidth + shadowPadding * 2
+    // qmllint disable missing-property
+    margins.right: Math.round(shownRight - shadowPadding)
+    // qmllint enable missing-property
     // Fallback before the compositor resolves the opposing anchors.
     implicitHeight: screen ? Math.max(1, screen.height - reservedHeight - edgeOffset - 8 + shadowPadding * 2) : 640
     color: "transparent"
@@ -229,18 +260,20 @@ PanelWindow {
     }
     onAnimationsEnabledChanged: {
         if (!animationsEnabled) {
+            settleSwitch();
             fade.stop();
             openingFramePending = false;
             presentationOpacity = opened ? 1 : 0;
             retained = opened;
         }
     }
+    onContinuityEnabledChanged: if (!continuityEnabled) settleSwitch()
 
     Binding {
         target: root.menu
         property: "maximumHeight"
         when: !!root.menu && "maximumHeight" in root.menu
-        value: Math.max(0, root.height - 2 * (root.shadowPadding + root.contentPadding))
+        value: Math.max(0, root.height - 2 * root.shadowPadding - frame.topInset - frame.bottomInset)
         restoreMode: Binding.RestoreBindingOrValue
     }
     Binding {
@@ -296,7 +329,7 @@ PanelWindow {
     Connections {
         target: frame.Window.window
         function onFrameSwapped() {
-            root.openingProbe.frame(frame.height, root.height, root.presentationOpacity);
+            root.openingProbe.frame(frame.height, root.height, root.presentationOpacity * root.switchProgress);
             // Start only after the newly mapped transparent frame was submitted.
             root.frameSubmitted();
         }
@@ -305,6 +338,15 @@ PanelWindow {
         target: root.contentItem
         property: "enabled"
         value: root.opened
+    }
+    NumberAnimation {
+        id: travel
+        target: root
+        property: "switchProgress"
+        to: 1
+        duration: Style.disclosureMotionDuration
+        easing.type: Easing.OutCubic
+        onFinished: root.openingProbe.finish("complete")
     }
     NumberAnimation {
         id: fade
@@ -341,7 +383,9 @@ PanelWindow {
         opacity: root.visualOpacity
         x: root.shadowPadding + (root.horizontalAlignment === "right" ? parent.width - root.shadowPadding * 2 - width : root.horizontalAlignment === "center" ? (parent.width - root.shadowPadding * 2 - width) / 2 : 0)
         width: frame.variant === "osd" ? Math.min(implicitWidth, parent.width - root.shadowPadding * 2) : parent.width - root.shadowPadding * 2
-        height: Math.min(Math.max(0, root.height - root.shadowPadding * 2), implicitHeight)
+        height: Math.min(Math.max(0, root.height - root.shadowPadding * 2),
+                         implicitHeight + (root.previousHeight - implicitHeight) * (1 - root.switchProgress))
+        incomingOpacity: root.switchProgress
         y: root.placement === "top" ? root.shadowPadding : root.height - height - root.shadowPadding
         contentPadding: frame.variant === "osd" ? 0 : root.contentPadding
         contentComponent: root.contentComponent

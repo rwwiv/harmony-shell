@@ -10,7 +10,6 @@ Scope {
     id: root
     required property var services
     required property var context
-    readonly property alias notificationList: history
 
     QtObject {
         id: desktopServices
@@ -22,48 +21,6 @@ Scope {
         readonly property var monitors: Hyprland.monitors.values
         readonly property var toplevels: Hyprland.toplevels.values
         readonly property bool notificationCaptureActive: root.context.captureActive
-    }
-    QtObject {
-        id: popupCoordinator
-        readonly property var hosts: proxies.instances
-        // Native window handles cannot cross the process boundary.
-        readonly property var bars: []
-        readonly property var owner: root.context.popupOwner ? root.context : null
-    }
-    QtObject {
-        id: history
-        readonly property bool shown: list.shown
-        readonly property var targetScreen: list.targetScreen
-        readonly property var window: list.window
-
-        function toggle(screen = null, keyboard = true) {
-            if (shown) {
-                close();
-                return true;
-            }
-            if (root.context.exclusiveActive || root.context.captureActive)
-                return false;
-            return open(screen || Quickshell.screens.find(candidate => candidate.name === (Hyprland.focusedMonitor?.name || "")) || Quickshell.screens[0], keyboard);
-        }
-        function open(screen, keyboard = false) {
-            if (root.context.exclusiveActive || root.context.captureActive)
-                return false;
-            return list.open(screen, keyboard);
-        }
-        function close() {
-            list.close();
-        }
-    }
-    Connections {
-        target: root.context
-        function onExclusiveActiveChanged() {
-            if (root.context.exclusiveActive)
-                history.close();
-        }
-        function onCaptureActiveChanged() {
-            if (root.context.captureActive)
-                history.close();
-        }
     }
     Variants {
         id: proxies
@@ -86,12 +43,9 @@ Scope {
                 services: desktopServices
                 panelInstance: proxy
                 animationsEnabled: root.services.animationsEnabled
+                onHistoryRequested: if (!root.services.requestHistory(proxy.screen.name))
+                    console.warn("harmony-notifications: catch-up history unavailable screen=" + proxy.screen.name)
             }
         }
-    }
-    NotificationListSurface {
-        id: list
-        services: desktopServices
-        coordinator: popupCoordinator
     }
 }

@@ -46,7 +46,7 @@ Controls.Control {
     readonly property bool marked: waiting.marked
     readonly property bool hasMenuLane: option || !inert && lane === "menu"
     readonly property real laneWidth: hasMenuLane ? Style.popupTrailingActionWidth : 0
-    readonly property real actionWidth: !option && !inert && lane !== "none" ? commandWidth : 0
+    readonly property real actionWidth: !inert && lane !== "none" && (!option || commandText.length > 0) ? commandWidth : 0
     readonly property real readingWidth: option || readingLeading && readingComponent !== null ? Style.popupListReadingSize : 0
     readonly property real readingGap: readingLeading ? Style.popupGlyphGutterGap : Style.spaceRelated
     readonly property real textX: readingLeading && readingWidth ? readingWidth + readingGap : 0
@@ -216,15 +216,16 @@ Controls.Control {
             x: root.width - root.laneWidth - (root.laneWidth ? Style.spaceRelated : 0) - width
             y: (root.baseHeight - height) / 2
             width: root.commandWidth
-            visible: !root.option && !root.inert && root.lane !== "none" && root.commandText.length > 0
+            visible: !root.inert && root.lane !== "none" && root.commandText.length > 0
             text: root.commandText
             pending: root.pending || root.blocked
             inFlight: root.inFlight
             pendingText: root.commandPendingText
             cornerScale: root.cornerScale
             animationsEnabled: root.animationsEnabled
-            focusPolicy: root.lone ? Qt.NoFocus : Qt.StrongFocus
-            Accessible.ignored: root.lone
+            // On an option the pill names the row's action, not a second stop.
+            focusPolicy: root.lone || root.option ? Qt.NoFocus : Qt.StrongFocus
+            Accessible.ignored: root.lone || root.option
             Accessible.name: root.commandText + " " + root.text
             Accessible.description: root.blocked ? root.blockedReason : root.pending ? root.commandPendingText || "Pending" : ""
             PopupFocusRing {

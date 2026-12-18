@@ -15,6 +15,7 @@ ModuleButton {
     readonly property var visibleItems: Tray.visibleItems(items)
     accessibleName: "Tray"
     hint: Tray.moduleDescription(items)
+    barHint: "Tray · " + hint
     visible: visibleItems.length > 0
     onSecondaryRequested: activate()
     menuComponent: TrayStrip {

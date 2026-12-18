@@ -3,7 +3,7 @@ import QtQuick.Shapes
 
 // Dark style toggle art: Lucide sun (light) or moon (dark). Both paths are
 // centered on (12, 12) in Lucide's 24px box, so swapping never shifts the
-// icon; the outline moon stays distinct from DndIcon's filled crescent.
+// icon. Controls uses the sun for brightness and the moon for Dark style.
 Item {
     id: root
     // true: dark, false: light, null: unknown.

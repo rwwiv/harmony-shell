@@ -22,6 +22,7 @@ Scope {
     property string errorText: ""
     readonly property bool profiling: Quickshell.env("HARMONY_CAPTURE_PROFILE") === "1"
     readonly property bool previewEnabled: Quickshell.env("HARMONY_CAPTURE_PREVIEW") !== "0"
+    readonly property bool includeNotifications: Quickshell.env("HARMONY_CAPTURE_INCLUDE_NOTIFICATIONS") === "1"
     readonly property color outlineColor: Quickshell.env("HARMONY_CAPTURE_OUTLINE") === "accent" ? PopupStyle.palette.accent.color : "#ffffff"
     property real pointerX: 0
     property real pointerY: 0
@@ -93,7 +94,7 @@ Scope {
             return;
         if (notificationBridge && !notificationBridge.contextSynced) {
             if (pointerClock.elapsedMs() >= 2500)
-                fail("Notification service did not acknowledge capture suppression");
+                fail("Notification service did not acknowledge screenshot context");
             else
                 barrier.start();
             return;
@@ -362,6 +363,7 @@ Scope {
     }
     ScreenshotPreparation {
         id: prepare
+        includeNotifications: root.includeNotifications
         onReady: data => {
             if (!root.busy)
                 return;

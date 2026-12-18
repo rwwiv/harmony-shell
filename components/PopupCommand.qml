@@ -42,7 +42,7 @@ Controls.Control {
     // Navigation reserves divider space before the paint-only inset.
     property real backgroundTopInset: 0
     // Feedback owns breathing room; content padding must not move flat labels.
-    readonly property real paintInsetX: quiet ? Math.min(0, Math.min(leftPadding, rightPadding) - Style.popupQuietFeedbackOutset) : 0
+    property real paintInsetX: quiet ? Math.min(0, Math.min(leftPadding, rightPadding) - Style.popupQuietFeedbackOutset) : 0
     readonly property real paintInsetY: paintVerticalInset >= 0 ? paintVerticalInset : quiet ? Math.min(Style.popupQuietPaintInsetY, Math.max(0, Math.min(topPadding, bottomPadding) - 2)) : 0
     signal keyboardActivated
     leftPadding: quiet ? 0 : Style.popupCommandInset

@@ -1,5 +1,9 @@
 # Harmony design language
 
+**Design the interaction first. Only introduce a surface when the interaction needs one.**
+Apply this [shell-wide principle](../DESIGN.md#quiet-utility) before choosing
+a popup, an OSD, or an inline control.
+
 ## Authority and scope
 
 The generic Capture strip is retired. Examples below that name that strip are
@@ -53,12 +57,17 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 | Launcher | compositor fade (179ms in, 139ms out) over still, opaque content; card height on `m.disclosure` while open; keyboard selection instant, pointer selection on `m.hover`; 84px wheel glide | M4, M8, M10, M3, M12 |
 | Regular OSD | compositor fade; level, waves and text jump; 1200ms hold restarted per event; reversible mute morph on `m.morph` from the form last shown; a static namespace for the opt-out | M2, M4, M6, M8, M13, O6, O7, M14 |
 | Voxtype theme | the layer fade; strip-to-pill change on `m.shift` either way; a dot loop with a static form; 250ms stale clear | M4, M8, M11, O6, O7 |
-| Bar | right group Tray · Tailscale · Launcher · Tunnels · Bluetooth · Network · Microphone · Volume · Battery · 和 (where present); clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; hints as accessible text only; never moves for feedback | M2, M9, O5, rule 7 |
+| Bar | default right group Tray · Tailscale · Launcher · Tunnels · Bluetooth · Network · Microphone · Volume · Battery · 和 (where present); clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; delayed hints; never moves for status feedback | M2, M9, O5, rule 7 |
 
-The bar and Controls have one layout. Bluetooth and Tailscale open from their
+Ctrl+drag reorders the right group at uniform pitch. Only visible peers move
+aside during the drag. Release commits the order across screens; Escape restores
+it. The inline tray moves as a unit. Status changes never initiate a reorder.
+Underline the open popup's owner at its optical centre without dimming peers
+or moving controls. Keyboard focus, hover and attention remain independent.
+Bluetooth and Tailscale open from their
 own bar modules. The owner-approved bar additions are the
-unseen dot on 和 (`native`), the launcher module, off by default
-(`native`), the tray module at the right group's leading end and its
+notification bell with its unseen dot (`native`), the launcher module, off by default
+(`native`), the tray module at the right group's leading end by default and its
 attention dot (`native`), the urgent workspace's accessible
 name (`native`), the recording dot reading the attention role and drawing
 a ring while its state is unknown (`native`). Activating that ring opens Capture
@@ -70,22 +79,18 @@ on the bar's glyphs are `native`.
 
 ### 1. Header `native`
 
-- *Rule:* when a surface has one subject, its header is one owned row:
-  [artwork or navigation] [subject] [status] … [one control for the surface's
-  state] [⋮]. The subject names what the surface is about; a surface that exists
-  to read one observation may use that reading as its subject. The status is one
-  short state phrase, shown only when the trailing control cannot express the
-  whole state or there is none, and never an instruction or an explanation. If
-  it does not fit, it moves to a second line at the title-text edge. Headers
-  never clip.
+- *Rule:* start with the reading, choice or object the user opened the popup
+  for. Do not repeat the bar's icon and name to identify a surface. Use a
+  header when it carries a reading in its own right or gives the user a way
+  back. Keep a short status beside the subject when it fits; otherwise wrap
+  at the title-text edge. Headers never clip.
 - *Owner:* PopupHeader owns the slots, the title-text edge, the trailing
   cluster's alignment and the status wrap. The caller owns the subject, the
   status words and which control is the surface's state control.
-- *Example:* "Tailscale", its status phrase with the dot, then the client switch
-  with its ink on the content edge.
-- *Counterexample:* Controls, Session, the notification list and the tray
-  popover have no header: a collection has no single subject, so a title would
-  say nothing. OSD-family members have none either (O8).
+- *Example:* Battery's percentage, state and estimate answer the question
+  that opened the popup. Keep them on one line when they fit.
+- *Counterexample:* Audio starts with the device selector. Its stable label
+  identifies the choice even when the device has a technical name.
 - *Geometry* `native`: use the system font. Identity is single-line, regular
   18px text through `CompactPopupTitle`, never an oversized or bold title with a
   redundant subtitle. Header artwork uses the bar's native artwork at a shared
@@ -131,11 +136,11 @@ on the bar's glyphs are `native`.
   read's own verb stays on its command.
 - *Owner:* the heading row owns the slots and the edge; the caller owns the
   words.
-- *Example:* Network's "Wi-Fi · Turning off…" beside its switch while the header
-  stays "Network", and "Wi-Fi · Sign-in required" when the portal probe finds a
-  portal.
-- *Counterexample:* Bluetooth's power governs the whole surface, so its switch
-  and phrase stay in the header.
+- *Example:* Refresh belongs beside Other Wi-Fi networks, while Sign-in
+  required belongs to the active connection.
+- *Counterexample:* radio power is not a list heading. When on, put the
+  explicit Turn off action after the inventory. When off, show the state
+  beside Turn on. Only the inventory scrolls, not its controls or active links.
 
 ### 2. Place by kind, then frequency `native`
 
@@ -173,6 +178,9 @@ on the bar's glyphs are `native`.
   - **Quiet:** text with an imperative verb. Notification actions use rounded
     pill feedback, balanced around the text and bounded by their targets; the
     first label still aligns with the message reading edge (owner, October 19, 2026).
+    A standalone footer command owns only its label, glyph and padding. Empty
+    space beside it neither highlights nor activates the command. Disclosures
+    still own the row they expand.
   - **Quiet icon:** when an entry opens another Harmony surface, is used too
     rarely to earn a tile (rule 15) and has a universal glyph (bell, power),
     make it a quiet icon in its collection surface's entry row, the last row at
@@ -190,8 +198,8 @@ on the bar's glyphs are `native`.
   icon button, PopupOverflow's button generalized, owns its target, edge
   alignment and accessible name; PopupTooltip draws its tooltip. The caller owns
   the tier, the glyph, the name and the target surface.
-- *Example:* Controls' entry row opens the notification list through the bell
-  and Session through the power glyph, named "Session". No glyph means
+- *Example:* The bar bell opens the notification list. Controls opens
+  Session through the power glyph, named "Session". No glyph means
   "tray", so nothing in a popup opens the tray; on the bar the tray module draws
   layers (`appearance.trayGlyph: "circle"` draws the plain circle), named "Tray".
 - *Counterexample:* Controls' Capture and Record also open another Harmony
@@ -213,14 +221,14 @@ on the bar's glyphs are `native`.
   names two mechanisms.
 - *Owner:* each glyph's component owns its paths, strokes and states
   (NetworkIcon, BatteryIcon, BluetoothIcon, VpnIcon, AudioIcon with SpeakerIcon,
-  CustomIcon's table, DndIcon, IdleIcon, and HeavyArtwork.js for the heavy set).
+  CustomIcon's table, SchemeIcon, IdleIcon, and HeavyArtwork.js for the heavy set).
   A caller passes a size and a state, never a path. App art and a sender's
   notification art are not Harmony's glyphs.
 - *Example:* a Bluetooth device's battery is BatteryIcon, the bar's battery, at
   0.75 on the row's line.
 - *Counterexample:* the corner cluster's purple and green dots are mode marks,
   not depictions of Do not disturb and Keep awake, so they stay dots while the
-  tiles draw the crescent and the eye. Tailscale's own tray art and Harmony's
+  controls use a bell and a cup. Tailscale's own tray art and Harmony's
   shield both stay: the art is the app's and is never redrawn.
 - *Native implementation:* Custom's unknown "?" uses CustomIcon kind
   `"unknown"` in each glyph slot, scaled 0.72 inside the battery body; the power
@@ -322,7 +330,7 @@ on the bar's glyphs are `native`.
     handoff's runner reports it, never by reopening the popup.
 - *Owner:* the host closes; the command reports started or failed; the caller
   owns the words.
-- *Example:* Controls' bell and Session, the tray
+- *Example:* The bar bell, Session in Controls, the tray
   popover's activation, and Calendar's Open Google Calendar and Open Online
   Accounts.
 - *Counterexample:* Go to today navigates inside the surface, and Bluetooth's
@@ -392,7 +400,7 @@ invent guarantees the API does not give.
   their controller, with each flip marked yours through the OSD admission each
   makes next (C4.1a). harmony-menu's Notifications item and both DND wrappers
   route explicit intent through the notification service's DND controller.
-- *Example:* Tailscale's client switch moves to On on your press, and the status
+- *Example:* Tailscale offers Disconnect after you request Connect, and the status
   reads "Connecting…" from that frame. The routing group is content the
   connection unlocks, so it appears only on the frame Connected is confirmed;
   while a disconnect is in flight it stays, Blocked, with "Disconnecting…" as the
@@ -412,8 +420,8 @@ invent guarantees the API does not give.
   A control whose face is a verb (Connect, Lock, Record) keeps confirmed state
   and takes a progressive verb, even when it flips a two-state value.
 - *Owner:* the controller supplies the value to show; the control draws it.
-- *Example:* Controls' Do not disturb tile flips on your press and blends back
-  with a failure line if the request fails.
+- *Example:* Keep awake shows the requested state. A separate error line
+  reports when the idle lock could not be acquired.
 - *Counterexample:* Capture's Record is a verb; Stop appears only once recording
   is confirmed.
 
@@ -565,7 +573,7 @@ invent guarantees the API does not give.
   replay or deadline. A setter that leaves the value unchanged reports "Mute
   was not confirmed." or "Unmute was not confirmed."; a later server disagreement
   is an external flip, with no failure line.
-- Keep awake's tile and bar dot show requested intent immediately, without
+- Keep awake's switch and bar dot show requested intent immediately, without
   Pending or rollback. Its separate logind idle-lock holder confirms FD
   acquisition and reports acquisition/lifetime failures through the mode error
   line while retrying. Intent is not proof of effective idle suppression.
@@ -608,9 +616,8 @@ invent guarantees the API does not give.
 - *Owner:* the domain's view model maps each fact to its source; the reader owns
   the request, its deadline and the held snapshots; the component owns
   Unknown's form; PopupPending owns the delay and the mark.
-- *Example:* with the Wi-Fi controller restarting and Ethernet up, Network's
-  header shows the Ethernet glyph with no status, Ethernet is intact, and Wi-Fi
-  shows a "?" switch. › to a month with nothing held shows Calendar's grid and
+- *Example:* with the Wi-Fi controller restarting and Ethernet up, Ethernet
+  stays intact and Wi-Fi reports unknown status. › to a month with nothing held shows Calendar's grid and
   day headings at once, with the dots in the first heading's slot at 200ms.
 - *Counterexample:* Battery has one source, so it falls back as a whole to
   "Battery · Unknown". Audio's output selector puts the mark in its own caret
@@ -643,17 +650,17 @@ invent guarantees the API does not give.
   is missing (zero adapters), say it once as a Quiet line where the missing
   capability's content would be, naming the thing ("No Bluetooth adapter"),
   with no header status. When the source can say only that a whole surface's
-  capability cannot be used, the header's status says "Unavailable" once and the
+  capability cannot be used, a status line says "Unavailable" once and the
   body holds nothing that depends on it. When only one group or some controls
   lose their source, say it once as a Quiet line in that place and leave the
   header alone.
 - *Owner:* the domain's view model says which; the header and the list own each
   form; the caller owns the words.
-- *Example:* Bluetooth with no adapter: the slashed rune, no status, and "No
-  Bluetooth adapter"; a lost Dictation worker says "Dictation unavailable."
+- *Example:* Bluetooth with no adapter: "No Bluetooth adapter" without a
+  power action; a lost Dictation worker says "Dictation unavailable."
   under the group's trigger.
-- *Counterexample:* Audio's header says "Unavailable", because a PipeWire that
-  is not ready names nothing that is missing.
+- *Counterexample:* no usable default device does not mean no devices.
+  Keep the selector available when it offers a choice.
 
 **An unavailable control** `native`
 
@@ -664,8 +671,7 @@ invent guarantees the API does not give.
   it, a pointer to where (Needs action). It is the one dimmed value.
 - *Owner:* the control component owns the form; the caller owns the condition
   and the pointer.
-- *Example:* Wi-Fi's switch under a radio block; Tailscale's client switch while
-  Signed out or Not running.
+- *Example:* Tailscale's More settings is unavailable while disconnected.
 - *Counterexample:* a switch whose controller is restarting shows "?" and
   refuses presses, because its value is not known.
 
@@ -895,7 +901,7 @@ invent guarantees the API does not give.
   and the error ink. A listed hue is owned by the component that draws its one
   mark (WorkspaceButton for the urgent amber). Each mark's component owns its
   form and place; the caller owns only whether the fact is true.
-- *Example:* the unseen dot is red on the 和 glyph and on the bell, and the
+- *Example:* the unseen dot is red on the bell, and the
   recording dot is red in the corner cluster: one meaning, told apart by form
   and place.
 - *Counterexample:* a critical notification gets no red, though it needs you:
@@ -970,8 +976,7 @@ invent guarantees the API does not give.
 - *Counterexample:* filled fields and pills keep their internal padding: their
   container meets the edge and their text does not. Flat command labels start at
   their content edge, while centred commands centre the whole text and icon
-  group. A switch in the lane before a ⋮ keeps the lane's spacing, so
-  Bluetooth's power switch sits further in than Tailscale's.
+  group. A tunnel switch keeps its own hit target before the details chevron.
 
 ### 13. Names grow according to their role `native`
 
@@ -992,9 +997,8 @@ invent guarantees the API does not give.
 - *Rule:* a surface needs its own entry point that you actually encounter, and
   at least one decision or reading its compact form cannot carry.
 - *Owner:* the surface's domain.
-- *Example:* Do not disturb and Keep awake lose their popups: their Controls
-  tiles are their single home, and their degraded conditions take the line
-  under the grid.
+- *Example:* Do not disturb belongs to history and Keep awake to Controls.
+  Neither needs its own popup. Errors appear under the affected switch.
 - *Counterexample:* Battery is as small as Do not disturb, but its bar glyph
   cannot show the estimate or the power mode.
 
@@ -1014,8 +1018,8 @@ invent guarantees the API does not give.
 - *Owner:* the action (one catalogue entry or one IPC route) owns behaviour,
   confirmation and state. Each entry owns only its glyph and the state it shows.
   The surface that holds the entry owns where it sits (rules 2 and 3).
-- *Example:* Controls' entry row. The bell opens the notification list and
-  carries the unseen dot, as 和 does, and calls the same action as
+- *Example:* The bar bell opens the notification list,
+  carries the unseen dot and calls the same action as
   `notifications history`. Session has no bar button and no state, so it takes
   the entry row and calls the same action as `harmony-menu session` and IPC
   `session toggle`. The tray's attention is
@@ -1165,7 +1169,7 @@ invent guarantees the API does not give.
   while matching the OSD's alpha-aware blur (owner, October 19, 2026).
 - *Owner:* the host owns the choice through its namespace; content never adds a
   second fade.
-- *Example:* harmony-osd and qs-dmenu fade in Hyprland with no QML opacity;
+- *Example:* harmony-osd and harmony-launcher fade in Hyprland with no QML opacity;
   harmony-panel-popover is `no_anim` because QML travels it from the bar.
 - *Counterexample:* harmony-capture is stationary yet `no_anim`, because a
   compositor fade-out would end up in the capture. Session has
@@ -1180,10 +1184,11 @@ invent guarantees the API does not give.
   travels in from the leading side. Content that replaces content at the same
   level, a layer that floats at its own trigger, and a screen-anchored surface
   fade in place, except new notification cards slide in from the screen's right
-  edge on `m.newsEnter`. A module switch in an open popover replays the entrance,
-  travel included. A warm handoff between the cells of one grid is one tooltip
-  whose text and place jump. Only paint moves; host size, hit regions and
-  anchors stay fixed; a sliding notification's input region instead follows its
+  edge on `m.newsEnter`. A nearby module switch in a fully open popover moves
+  the frame between owners, adapting height and fading in the new content.
+  A warm handoff between the cells of one grid is one tooltip whose text and
+  place jump. Ordinary entrances move only paint; the input region follows a
+  moving module frame, and a sliding notification's input region follows its
   card so it never covers undrawn space.
 - *Owner:* one ContentEntrance that takes a direction owns the paint; the
   caller owns the revision key and its kind: deeper, back or replace.
@@ -1209,8 +1214,8 @@ invent guarantees the API does not give.
 - *Example:* the OSD morph runs from its current value; ExpandingSection
   reverses in place; reopening a popover mid-fade continues from the current
   opacity.
-- *Counterexample:* switching modules in an open popover replays the entrance,
-  because the new module replaces the old one rather than undoing it.
+- *Counterexample:* switching to a different width or moving more than one
+  standard popup width replays the entrance rather than crossing the desktop.
 
 ### M7. Durations come from the role ladder; compositions write none `native`
 
@@ -1257,15 +1262,18 @@ invent guarantees the API does not give.
 - *Example:* "No service-change signal opens feedback" in the OSD; observation
   updates never replay ContentEntrance.
 - *Counterexample:* a clock publication, replacement or cross-screen relocation
-  never replays an existing card's entrance. Only new cards slide; a burst joins
-  one running entrance rather than restarting it.
+  never replays an existing card's entrance. New live cards start their own
+  slide without overlapping. Visible and overflow admissions are at least
+  200ms apart and wait for any active entrance to finish.
 
 ### M10. Layout animates only where you opened space, and never under a pointer that is using it `native`
 
 - *Rule:* when you open space at a spot (a disclosure, results growing under a
   query you typed), height and revealed opacity animate together on
   `m.disclosure`, reversibly, inside a host that already reserves the largest
-  size. Every other layout change jumps on the frame that confirms it. In a
+  size. Live notification exits reserve their positions until clear, then
+  surviving cards close the gaps together on `m.shift`. Other layout changes
+  jump on the frame that confirms them. In a
   stack whose items arrive by themselves, nothing reflows while the pointer is
   in its freeze zone (the drawn items plus 16·s) or a menu hung from one of its
   items is open: arrivals wait undrawn and gaps stay until both end. The holds
@@ -1360,11 +1368,12 @@ but does not restore it between the animation and removal.
 
 - *Rule:* when reduced motion is on, every decorative animation completes to its
   target on that frame and dispatches nothing. Travel becomes 0,
-  compositor-owned hosts are recreated under `-static` namespaces, and loops
+  the level OSD is recreated under its `-static` namespace, and loops
   take their static form. Functional motion, holds, the pending delay and safety
-  timing are untouched. There is no user setting: each process keeps the flag
-  as a constant.
-- *Owner:* the component owns finishing early; each process owns its constant.
+  timing are untouched. Follow the desktop appearance portal; the
+  `HARMONY_REDUCED_MOTION=1` override also works without a portal.
+- *Owner:* the component owns finishing early; `MotionPreference` supplies
+  the session preference. The greeter uses only its own environment.
 - *Example:* ExpandingSection completes both animations and rebinds; the OSD
   recreates its host as harmony-osd-static.
 - *Counterexample:* mirroring Hyprland's `animations:enabled` was rejected: the
@@ -1467,13 +1476,16 @@ but does not restore it between the animation and removal.
 - *Rule:* the OSD anchor never moves or yields. Each decision row takes its own
   stage slot. Panel popups render above news: covered cards stay painted,
   arrivals continue and timed holds keep running. While the
-  notification list is open live cards yield to it. When a member's command
-  will capture the screen, every Harmony member's paint is gone before the
-  helper runs and stays gone until it exits. A protected member never moves.
+  notification list is open live cards yield to it. When you open the native
+  screenshot selector, already visible live notifications and
+  history stay in the frozen frame. The screenshot preview always yields.
+  `notifications.includeInScreenshots: false` also makes live cards and history
+  yield before the frame is captured. A protected member never moves.
 - *Owner:* a per-screen band registry in the primary panel arbitrates; members
   declare their class and painted rectangle.
 - *Example:* Controls covers the intersecting part of a notification rather than
-  hiding its entire card. The notification list still suppresses live cards.
+  hiding its entire card. Pressing Print can capture the visible part. The
+  notification list still suppresses live cards.
 - *Counterexample:* Voxtype runs in its own host and cannot join the registry;
   geometry alone keeps it clear.
 
@@ -1515,13 +1527,23 @@ but does not restore it between the animation and removal.
   a level exists, otherwise text, or one row of peer commands. It never has a
   title, header, app name, number on a level or invented level. Ink is
   `PanelStyle.foreground`, `PanelStyle.secondary` for a second text job, and the
-  error ink only on a failure line. The only hues are a switch's On paint and
-  the attention red for something that needs you. Geometry derives from the
+  error ink only on a failure line. The only hues are a switch's On paint,
+  attention red and a subtle accent tint for sender-reported notification
+  progress. Geometry derives from the
   strip: height 44, artwork box 24.2 at x 13.2, reading from x 50.6 to the
   17.05 right inset, a 4.4 concentric inset for targets, a 9.9 vertical artwork
-  inset. Notification artwork instead uses a smaller 20·s box, centred in the
-   original artwork lane and vertically centred on the summary/dismiss header
-   band, regardless of body height; wide artwork centres within that box.
+   inset. Live and listed notification cards share a width of 380·s
+   (`notificationCardWidth`). Their action overflow sits at the trailing
+   reading edge and keeps the floating menu's fill and edge, without a shadow.
+   Attachment previews leave 20·s above and 12·s below between content rows.
+   Progress tints the card background from left to right without adding a row
+   or changing the text, artwork or border. Notification artwork
+   uses a smaller 20·s box, centred in the original artwork lane and vertically
+   centred on the summary/dismiss header band, regardless of body height; wide
+   artwork centres within that box.
+   Live overflow shows rounded, receding edges. Scroll to unfold the next
+   card from its edge, not from the side. Unlike a square history group,
+   this stack spans sources and has no group heading or click-to-expand action.
    Its dismiss glyph is 16px within a 24px target
   and hover circle, both without extra scaling, centred vertically on the
   summary line (owner, October 19, 2026).
@@ -1608,7 +1630,7 @@ compositions name the role, never the number (M7).
 | `m.press` | 40ms, OutCubic | `pressMotionDuration` | `native` |
 | `m.hover` | 80ms, OutCubic: hover, press release, a tooltip's fade | `hoverMotionDuration` | `native` |
 | `m.enter` | 100ms, OutCubic: QML-owned fades and depth travel, including the manual notification fade option | `popupMotionDuration` | `native` |
-| `m.newsEnter` | 200ms, OutCubic: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
+| `m.newsEnter` | 250ms, OutQuad: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
 | `m.newsExit` | 200ms, OutCubic: timeout/default dismiss snapshots slide to the right edge; manual fade remains selectable | `notificationExitDuration` | `native` |
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
@@ -1634,7 +1656,8 @@ them, and the opt-out never touches them.
 | Name | Value | Variable | Status |
 | --- | --- | --- | --- |
 | `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `native` |
-| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid. On the bar a hint is accessible text, and nothing draws a bar tooltip | `tooltipDelay` | `native` |
+| `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid | `tooltipDelay` | `native` |
+| `t.barHint` | 1500ms of stationary hover; no warm handoff, no keyboard grab. Suppress while pressed, reordering or using a popup. | `panel.hintDelayMs` | `native` |
 | `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `native` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | Notifications.js, NotificationState.qml | `native` |
@@ -1682,6 +1705,7 @@ engine can generate that contract without a second parser or daemon. See
 | Role | Value | Where | Status |
 | --- | --- | --- | --- |
 | On | the configured accent | `PopupStyle.activeBackground` | `native` |
+| Notification progress | configured accent, or foreground with accent off, at 16% opacity (14% on light) | `PopupStyle.activeBackground` | `native` |
 | Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
 | Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `native` |
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
@@ -1875,7 +1899,7 @@ secondary, failure is the error ink).
   a group of two every arrow moves to the other member; peers in unequal groups
   lie on one axis. When the group is its view's only stop in every state (Session's
   rest view), Tab walks it like the arrows. Fixed, independent controls in a
-  composite surface (the mode tiles, Capture | Record, the entry row) are each
+  composite surface (the Controls switches and footer buttons) are each
   their own stop, and the Tab path never depends on which apps are running. Tray
   cells are one sequence wrapped into rows only by width: Left and Right follow
   the visual direction across rows, Up and Down move one row in the same column,
@@ -1899,20 +1923,19 @@ Each example is the decided composition, tagged with how much of it is native.
 
 **Audio** `native`. Keep the accepted composition: a flat
 information and control body with no redundant subheading or inner card.
-Header "Volume". The
-output selector is a filled field labelled "Output device", a request bound to
+The output selector is a filled field labelled "Output device", a request bound to
 readback that shows the waiting mark in its caret slot, with its failure
 directly under it. Then, a group below, [mute | track | value]: the track takes
 a neutral fill to the level, mute uses the native no-confirmation case and is named "Mute" with
 a pressed state, the value column has a fixed width, and the mute ink sits on
 the content edge. Applications is a compact disclosure above unboxed streams in
-the named layout. Each subject's failure sits beside it. With PipeWire not
-ready the header says "Unavailable"; with devices listed
+the named layout. Each subject's failure sits beside it. With no devices
+the body says "No output device"; with devices listed
 and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
 `native`. The same AudioMenu in
-its input variant: "Microphone", "Input device" over its field, and the volume
+its input variant: "Input device" over its field, and the volume
 row a group below. A thin neutral live input
 level sits 2 below the thumb and is 2 tall, inside the row, so nothing moves;
 Harmony's own capture stream is filtered out of Applications. Dictation is the
@@ -1924,18 +1947,14 @@ While a write that restarts Voxtype is in flight, the other fields are Blocked
 with "Restarting dictation…". Voxtype stays a standalone package: the group
 talks to it only through dictation_worker.py and the voxtype CLI.
 
-**Bluetooth** `native`. Header "Bluetooth", then
-[power switch], with no status phrase at rest; the switch is optimistic, and
-the header carries a phrase only while your power request is in flight.
-"Devices · 1 connected" in the Heading style with Quiet "Pair device" at its
-trailing end. Connected rows show the name over "Connected · " and BatteryIcon
-at 0.75, then a compact Disconnect and ⋮; saved devices sit under "Saved
-devices" as single-line rows with Connect. The divider between populated groups
-leaves with its gap when either empties. The row ⋮ holds Trust and Forget, and
+**Bluetooth** `native`. Connected rows come first, with status, available
+battery, Disconnect and ⋮. Pair device sits beside the Saved devices disclosure
+or the empty state. Only the saved rows scroll. Turn off Bluetooth stays
+below the list. The row ⋮ holds Trust and Forget, and
 Forget confirms inline under its row. Failures take the row's own line in the
 error ink, on one line. Long names cut off with a tooltip. A device BlueZ blocks
 stays, inert, with "Blocked · Unblock with bluetoothctl". Confirmed Off keeps
-only the header and switch; On restores the inventory without scanning.
+only the off state and Turn on; On restores the inventory without scanning.
 It opens from its own bar module.
 
 **Bluetooth's Pair device** `native`. A sub-view, [Back] Pair
@@ -1949,12 +1968,12 @@ its row with "Paired. Could not connect." and Connect until you leave. The
 prompts are PopupCredentialPrompt's `pin`, `passkey`, `confirm-code` and
 `display` variants. "No devices found" shows once a search has ended.
 
-**Tailscale** `native`. Header "Tailscale", the status phrase
-with its dot, then the optimistic client switch with its ink on the edge. At most
+**Tailscale** `native`. Start with Tailscale account. Place the status and
+dot beside Connect or Disconnect directly beneath the selector. At most
 one explanation line, only while Signed out, Not running, Needs approval or
 In use by another user, pointing outside Harmony without repeating the status.
-Account is a filled selector in the main body whenever the snapshot is current,
-absent only in Not running and Unknown. Exit node is a labelled filled field
+The account selector is absent for Not running and Unknown. If another user
+owns the connection, show only the explanation. Exit node is a labelled filled field
 that routes through the selected node immediately. Choose "None" to stop
 routing. The routing group appears only on confirmed
 Connected and is Blocked with "Disconnecting…" until Off is confirmed. Connection
@@ -1964,25 +1983,26 @@ switch rows (Local network access only while routing is on), never Account.
 A setting pressed during a write queues as your latest intent. Observed routing
 and account selection stay authoritative. Do not modify the external vpn-picker.
 
+**Tunnels** `native`. Start with the saved tunnels, each with its state,
+enable switch and details. Failed or dropped enabled tunnels offer Retry.
+Add tunnel follows the list and opens a form with Back.
+
 **Battery** `native`. A status-led header: the charge reading, its state
 and the available estimate together. The power mode is a Quiet label over a
 filled selector that shows the API's value, rule 7's no-confirmation case. No
 Details and no invented properties; with no battery, the bar module is hidden.
 
-**Controls** `native`. The header shows machine identity and the trailing
-Notifications and Session icons. Either icon closes Controls and opens its
-surface; right-clicking the bell toggles Do not disturb. Below the header,
-Keep awake, Do not disturb and Dark style use circular buttons with their own
-Tab stops. On/Off uses state paint and accessible checked state. Keep awake
+**Controls** `native`. Use the standard popup width so switching to history
+keeps the frame in motion. Start with brightness and a reserved percentage
+when available. Keep awake and Dark style use labelled switch rows with
+one Tab stop each. Keep awake
 shows your requested value; logind lock acquisition is confirmed separately
-and failure is reported without rolling back intent. Degraded conditions
-appear below the toggles, prefixed with the mode's name. Display brightness
-uses a slider and a reserved percentage readout when available. The divider
-separates the footer, with available weather and a disclosure for System
-readings. Tray, Bluetooth and Tailscale open from the bar.
+and failure is reported without rolling back intent. The footer's account
+and host disclose weather and System readings. Its trailing power icon
+opens Session. The bar bell opens history and its Do not disturb switch.
 
 **The tray** `native`.
-A default-on bar module at the right group's leading end, present only while an
+A bar module at the right group's leading end by default, present only while an
 app is registered, draws layers (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click
 opens, never hover, a
@@ -2026,12 +2046,11 @@ Closed popups ignore late runner results. Native focus and window matching remai
 owner verification V36. Join is `pending: C4.16d`;
 the keyboard twin is `native`: `calendar toggle` and `harmony-menu calendar`.
 
-**Network's overview** `native`. Details first: Wi-Fi first, with its
-switch on the heading at group scope, then Ethernet below a divider, so docking
-moves nothing above it. Ethernet is read-only: one group per connected wired
+**Network's overview** `native`. Group active connections before the list,
+Wi-Fi first. Each link owns its details chevron. Ethernet is read-only: one row per connected wired
 link, with IPv4 and Link speed. The current network's row is [SSID] …
 [Disconnect], Bluetooth's connected-row form, with selectable details below
-(IPv4, Signal, Frequency, Tx and Rx rates) and no Interface row or repeated
+(IPv4 and Signal, plus band/channel and link rate when reported) and no Interface row or repeated
 Connected line. Opening Network shows nearby networks and scans when Wi-Fi is
 ready. Only the first Wi-Fi adapter is used. Every fact reads Unknown only
 while its own source is not current. The opt-in portal probe adds
@@ -2041,10 +2060,11 @@ The keyboard twin is `native`: `network toggle` and `harmony-menu network`,
 opening the overview with the ring on its first safe target, even without a Wi-Fi
 controller.
 
-**Other networks** `native`. An inline list, scanning on open, with Refresh on
+**Other Wi-Fi networks** `native`. An inline list, scanning on open, with Refresh on
 the list heading above one capped scroll
 region. Rows are the option variant: name over one line, the signal ripple, and
-⋮ on saved rows holding Forget network, confirmed inline. Pressing a row joins at
+Connect on eligible rows and ⋮ on saved rows holding Forget network, confirmed inline.
+Turn off Wi-Fi follows the list and never controls Ethernet. Pressing a row joins at
 once; a newer choice goes first; the chosen row's line reads "Joining…" while the
 current row keeps "Connected". The passphrase prompt sits in the row and keeps
 its draft through the join. A confirmed join updates the current connection in
@@ -2060,12 +2080,22 @@ filled attention-red disc with "Stop recording", never the default target. A
 helper failure reopens the strip with its mode and one fragment.
 
 **Notifications** `native`. Harmony's standalone notification service owns
-notification state and surfaces. Cards are news members in the news corner: no app name,
+notification state and live cards. The panel owns history presentation in
+the shared `PanelPopover`. Cards are news members in the news corner: no app name,
 timestamp, urgency paint or accent border, lifetime by the sender's tags. Do not
 disturb keeps the owner's semantics: only `notify-send` cards show, everything
-else is held, listed and counted missed. The notification list is a summoned
-surface opened by the bell or `notifications history`; the unseen dot on 和 and
-the bell clears on its first mapped frame.
+else is held. When it ends, show one count of missed history entries from
+that quiet period rather than replaying arrivals. The summary opens history
+but never enters it. The notification list is a summoned
+surface opened by the bell or `notifications history`; the unseen dot
+clears on its first mapped frame. Round floating cards only (8px at s=1).
+History uses a single square surface attached to the bar, with Do not disturb
+above the grouped list even when empty. Multi-entry groups show the source,
+count and disclosure above the newest card. The footer pairs the total count
+with Clear all. A message without a default action
+does not dismiss on body click. Keep dismissal explicit. History enters from
+the bar, not the news edge. Switching between history and a nearby module
+moves the frame horizontally rather than replaying the entrance.
 
 `harmony-menu notifications dismiss|dismiss-all|invoke|restore|history`
 and `harmony-menu dnd toggle` call the standalone service. Failure never
@@ -2094,9 +2124,6 @@ Each stays out until its trigger reopens it.
 - **A per-id tray display name:** written by the owner, it would feed tooltips
   and accessible names only, never a label. Reopened by a decision to write
   names per app id.
-- **A reduce-motion setting:** declined October 8; every component already
-  finishes correctly with the flag on, so one could be added without changing
-  any component. Reopened by an owner decision.
 - **Final hue values:** Priority, hover, press and the error ink are
   provisional. Reopened by the palette pass, or sooner if the attention red and
   the error ink do not tell apart natively.
@@ -2107,11 +2134,6 @@ Each stays out until its trigger reopens it.
 - **Do not disturb's end time or an allow-list:** either would earn Do not
   disturb a surface of its own, reached from a chevron on its tile. Reopened by a
   decision to add one.
-- **The brightness surface:** brightness left Controls on October 7, and its
-  observer and helper are deleted. Reopened by an owner request; it rebuilds from
-  the repository's baseline commit, 1a11190.
-- **Visible bar hints:** a bar tooltip surface was declined (a protected bar
-  change and a new native surface). Reopened by an owner decision.
 - **Hidden and manual Wi-Fi enrollment:** not yet available in Harmony.
 - **Setting up unsaved Enterprise networks:** they stay listed and inert until
   a NetworkManager profile is provisioned.
@@ -2154,7 +2176,7 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 
 | Call | Subject | Decision |
 | --- | --- | --- |
-| 1 | Controls' power entry | named "Session", label and accessible name |
+| 1 | Controls' power entry | power icon, accessible name "Session" |
 | 2 | Unseen dot hue | the attention red |
 | 3 | Critical notifications | always stay until dismissed |
 | 4, 11 | The bar's mute blend, the OSD's fresh-show morph | M2's standing-indicator clause; neither surface changes |
@@ -2172,7 +2194,7 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 | 19 | App attention on the bar | the dot on the tray module |
 | 20 | A keyboard path to the tray | `tray toggle` and `harmony-menu tray`, no binding |
 | 21 | Pins | none |
-| 22 | Bar hints | accessible text only |
+| 22 | Bar hints | accessible text plus optional delayed visual hints |
 | 24 to 26 | Calendar's header, glance and height | the navigator header; the five-day agenda with glance aids; a fixed 712 card |
 | 27 | Join | yes, with no setting, after the Google sign-in repair |
 | 28 | Calendar's keyboard twin | yes |

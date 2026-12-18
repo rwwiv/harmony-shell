@@ -79,27 +79,23 @@ selector in the main body whenever the snapshot is current.
 Connected status sits beside the title with a centered dot; addresses are selectable
 and individually labelled, without an extra Copy button.
 
-Controls shows "Recording" with Stop only while confirmed active, never elapsed
-time. Unknown blocks Record, not Capture, and has one reason line. Shared capture
-admission rejects busy/pending launches in Controls and the shell entry point.
-Capture/Record glyphs share the strip's 22px path table and retain a 1.5px stroke
-when drawn at command size 16. Mode failures take a full-width, prefixed error
-line. Elsewhere an unavailable timer stays unavailable, not recorder process age.
-
-After capture, one divider introduces the entry row. Session is its trailing
+Session is the Controls footer's trailing
 quiet icon, with power ink on the content edge, its own Tab stop and literal
 tooltip/name. It closes Controls immediately and opens Session on that screen.
 The power path is shared through CustomIcon: default 1.5 at the entry, 1.25 for
 Shut down. Other kinds retain their default weights and native boxes; the unused
-second SessionIcon drawing is removed. Session's position stays fixed. The bell
-arrives separately.
+second SessionIcon drawing is removed. Session's position stays fixed.
 
-DND and Keep awake have no separate popups. Their Controls tiles carry the
-behavior descriptions in both tooltips and accessibility. Degraded feedback is
-prefixed with its mode's name under the mode grid: stopped hypridle is independent of requested
-inhibition; failed DND sound synchronization persists only while DND reads On,
-until a clean write or an Off/Unknown reading. It has no duplicate one-shot error.
-The rollback layout retains both conditions through its existing error labels.
+Controls uses `Style.contentWidth` like history. Both share the 360px frame,
+including when the footer disclosure is open. The account and host disclose
+weather and System readings. `PanelShell` owns one `system_monitor.py` child
+across displays. It samples at startup and refreshes all readings together
+250 ms after expansion. CPU, memory and temperature share a 2s tick while
+expanded and a 15s tick while hidden. Disk and uptime update less often.
+`SystemStats` sends visibility over stdin and reads JSON snapshots from
+stdout. Disclosure changes never clear readings or delay the transition.
+Keep awake reports stopped hypridle separately from the requested inhibition.
+Do not disturb and its sound synchronization feedback live in history.
 
 Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`
 and `20261007-build-harmony-task-controls-with-explicit-display-ownership.md`.
@@ -127,8 +123,7 @@ Unknown instead of Last observed details after failed Network observations.
 Shared `PopupNavigation` provides quiet terminal navigation with an inset divider,
 leading label and trailing chevron. Local commands/disclosures stay with their
 subject. Geometry belongs in `PanelStyle.js`; do not infer exact new spacing from
-the sheets. Battery and Controls retain their approved layouts. DND and Keep awake
-use compact title/corner alignment; the idle title is Keep awake. Session, Calendar,
+the sheets. Session, Calendar,
 and Tray preserve their semantics without invented navigation.
 
 Decisions: `~/Developer/memory/decisions/20261006-use-related-harmony-popover-layout-families.md`
@@ -145,11 +140,9 @@ without pending/readback state. Unknown uses the question-mark BatteryIcon case.
 There is no Details disclosure or invented property. Profile availability and
 requests stay native; shared selector keyboard handling owns the dropdown.
 
-Controls retains two columns, with no tray entry, divider or grid. Mode tiles
-size to two content lines, icon/label then On/Off/Unknown. Pending writes do not disable mode presses; the
-latest intent owns shown state. Only your own changes and failure rollback blend,
-including mid-blend retargeting; observation flips jump. Keep awake stays the
-native no-confirmation case, and the DND corner dot keeps confirmed state.
+Controls places the optional brightness slider above two labelled 44px switch
+rows. The cup and moon name the modes; the track and accessible checked state
+show their values. Keep awake shows intent; the DND dot uses confirmed state.
 
 The former Controls grid used 20px tray art. The tray popover's shared
 `trayArtSize` token is 16px; menu icons keep TrayItemIcon's implicit 12px size.
@@ -188,6 +181,22 @@ The host resolves its trigger through the loaded row's `trayControl` alias.
 Only `toggle()` is exposed by the nested IPC handler; injected objects stay on
 the routing object.
 
+`ModuleRow` moves stable slots, not copies of module controls. The inline drawer
+and Tray button share a slot. Ctrl+drag previews a local order using the initial
+slot positions, so moving neighbors cannot change the drop target. Only release
+publishes to the shell's shared `ModuleOrder`. Hidden slots stay in place.
+The bar never requests keyboard focus during a drag. Switching to exclusive
+focus can end the pointer grab before the first slot change. Hyprland reports
+Escape during a bar press without consuming it.
+Keep both observers even on keyboards without remapping. With keyboard focus
+in a separate Wayland client, the compositor can see Ctrl while the bar gets
+pointer modifiers of zero, and Escape goes to the focused client. The bar still
+requires a matching local press before it accepts a reorder.
+
+The popup owner's 16 × 2 underline follows `iconCenterX`, independent of
+focus and hit bounds. `BarHint` is one input-transparent layer per screen.
+Movement restarts its own 1500ms dwell, not the shared popup tooltip timer.
+
 PanelPopover consumes `keyboardOpening` once per opening, including direct
 module switches. Its deferred open/content-load resets coalesce behind
 `contentResetPending`; close clears both flags before any early return. The
@@ -196,10 +205,10 @@ without a hook also clears it. TrayStrip replaces its prior keyboard mode on
 reset, focuses the first live cell and keeps that initial tooltip quiet. Keyboard
 entry draws the ring immediately; pointer reopening clears it.
 
-TrayModuleButton occupies the leading 38px bar slot, before Launcher and 和, with
-the shared 28px hit height, foreground shadow and no fill or open-state paint.
+TrayModuleButton defaults to the leading 38px bar slot, with
+the shared 28px hit height, foreground shadow and active underline.
 It is present only with registered apps and reads no layout key. Its name is
-"Tray" and its accessible-only hint counts apps and declared attention. Click and
+"Tray" and its hint counts apps and declared attention. Click and
 right-click toggle the right-aligned popover; hover does not. Last departure cancels mapping even
 during exit. Controls retains its grid for this intermediate revision.
 `appearance.trayGlyph` selects layers or circle (default layers) with immediate
@@ -224,12 +233,10 @@ area or pitch changes.
   `unknown` at 18 by 18, with the battery's mark scaled 0.72 about its body
   centre (11, 9). PopupSwitch draws its unknown state as value text.
 
-ControlsButton reuses BarAttentionDot with a 23 by 14 ink box centred inside its
-unchanged 23 by 18 layout envelope, and the same 4px paint-capture margin. The
-dot and accessible-only missed count require a ready notification backend and
-unseen > 0. ControlsMenu's Notifications entry uses the same helper on CustomIcon's
-bell, whose two 24-box revision paths scale their geometry but keep a 1.5px
-absolute stroke. The entry is absent when not ready; Session's position stays fixed.
+NotificationButton uses BarAttentionDot on an 18px bell with 4px paint clearance.
+The dot and missed count require a ready notification backend and unseen > 0.
+With `panel.notificationButton` off, the bell returns to the Controls footer
+and the bar dot moves to ControlsButton's 23 by 14 ink box.
 The corner cluster is unchanged. Native checks remain for the symbol's clear
 top-right in both fonts, halo/shadow appearance and red legibility over light,
 warm wallpaper; offline bounds tests do not establish those checks.
@@ -258,15 +265,14 @@ heavier by design. Only inner paint shrinks, never layout or hit geometry.
 The header stays in its 40px square; Dela fits by width. Original brush artwork is
 retained as inactive legacy artwork.
 
-Bluetooth uses a reviewed title with an optimistic power switch and plain
-device content only when not confirmed Off. Off keeps the header and power switch,
+Bluetooth starts with connected devices. Off keeps the state and Turn on,
 without device rows or Pair. It cancels owned work and
 clears prompts; On restores the overview without scanning. Unknown keeps
 uncertainty explicit rather than pretending the radio is Off.
-The switch stays live during controller writes and holds the latest intent;
+The power action stays live during controller writes and holds the latest intent;
 the controller sends it after the write in flight settles, only if it differs.
-Only an owned power request shows Turning on… or Turning off… in the header;
-confirmed Off has no status phrase. Power failures sit under the header and name
+Only an owned power request shows a transition next to the action.
+Power failures sit under the action and name
 the failed request. Rows stay Blocked with that phrase until power is confirmed.
 The On overview uses plain
 connected/saved device rows. Names and status remain readable while actions are
@@ -279,11 +285,11 @@ and compact filled Forget, clear of the just-closed menu item's rectangle.
 Failures take one name-column line, preserving the identity and pill positions.
 Connected devices appear first; disconnected saved
 devices share one Heading-style Saved devices disclosure and single-line rows
-with 4px between them. Devices uses the Heading style with Quiet Pair device.
+with 4px between them. Quiet Pair device stays beside the disclosure or empty state.
 An empty current adapter shows No paired devices without a count or Saved section.
 Do not repeat Saved under each name. Battery, blocked, pending, and unknown
 status remains visible when relevant. Unsaved discovery entries retain inline
-Pair. Pair device attaches to the devices heading and opens a navigator header
+Pair. Pair device opens a navigator header
 with Back, no power switch. Nearby devices and a Quiet Refresh sit
 above the 352px region. Searching… reserves its width and refuses another read;
 no Stop command is drawn. Rows abut, use one roving list stop and a lone Pair
@@ -304,8 +310,8 @@ high, with its bottom on the text baseline; case and fill share secondary ink.
 The percentage lives in the row's accessible description. Fractional artwork
 centering keeps that small case on the baseline.
 
-Tailscale uses PopupHeader with status/dot and the client switch's ink on the edge.
-Account is a filled selector in the main body; Exit node is a labelled filled
+Tailscale starts with the account selector, then a status dot and phrase
+opposite Connect or Disconnect. Exit node is a labelled filled
 field with a None option to stop routing. Connection details uses PopupDisclosure and
 holds selectable tailnet/addresses without Copy. Local network access is a
 labelled switch shown only with an exit node. Preferences reveals DNS and
@@ -317,7 +323,7 @@ and authentication remain external, and the separate vpn-picker is untouched.
 Harmony owns desktop services, menu state, Custom artwork and bar metrics.
 Disclosure state resets when a menu opens; selection checkmarks follow service
 state. Native power-profile selection is optimistic in Quickshell 0.3.1, not
-independently confirmed. Bluetooth header status uses secondary text, and muted bar audio
+independently confirmed. Bluetooth device status uses secondary text, and muted bar audio
 uses dark artwork on a light background. Bar metrics remain independent of
 popup tokens.
 
@@ -347,7 +353,7 @@ and hold plug stay neutral; the bar's attention marks are red (rule 10).
 The attention red (#F07083 by default, the palette's `attention` role) is the
 bar's attention hue. It marks only something Harmony knows needs you: a live
 recording, an app's declared attention on the tray module, missed notifications
-on the Controls glyph and bell. The urgent workspace's
+on the bell or its Controls fallback. The urgent workspace's
 outline stays amber, the one other hue that says something needs you.
 The original outline geometry stays intact outside that halo.
 All states reserve the same 26px canvas. Percentage stays beside the icon.
@@ -359,13 +365,11 @@ Unknown state preserves
 the battery outline with a curve-rendered vector question mark; it never switches to a glyph.
 Wi-Fi retains its outer bands, with a pointed lowest wave and no detached dot.
 Draw Bluetooth and VPN at their intended size rather than shrinking thin strokes
-with fractional transforms. Custom eye has a transparent iris around a solid pupil.
-DND uses the same crescent silhouette in both known states, with no slash.
+with fractional transforms.
 VPN uses an outlined shield with an open interior and no connected checkmark.
 VPN off subtracts a supersampled alpha halo for 1px clearance around a 1.5px
 slash, so all backgrounds show through.
-Idle inhibition and DND retain their active inverse tiles.
-The inactive eye is a closed lid. Status shapes, known/unknown readings, inverse
+Status shapes, known/unknown readings, inverse
 backgrounds and foreground colors stay within fixed slots. Known On/Off and mute
 states blend their inverse fill and foreground together; selected checkmarks fade.
 Logical state, text, error indicators, and icon silhouettes update immediately.
@@ -419,6 +423,12 @@ check ink bounds, centers and clipping; perceived weight still needs desktop rev
 
 ## Motion
 
+`MotionPreference` watches the appearance portal once per process. Only
+`uint32 1` requests reduced motion. A missing key leaves motion enabled;
+`HARMONY_REDUCED_MOTION=1` skips portal access and forces the static path.
+Keyboard lock feedback pairs the confirmed on/off label with a Caps, Num
+or Scroll glyph. Backlight feedback retains the illuminated-key artwork.
+
 Use 100ms entrance and exit fades for native popovers, with 4px of vertical
 paint-only travel from/toward the bar. Children inherit the parent's direction.
 Keep input geometry stationary; no bouncing; text never scales; artwork scales
@@ -431,8 +441,12 @@ their entrance fade when opened by the pointer; opened from the keyboard they
 appear on the next frame. Dropdowns close immediately to restore focus
 and cancel interaction without delay.
 
-Switching modules in an already-mapped host replays its incoming entrance without
-remapping or waiting for another keyboard handshake. Network/Bluetooth task keys
+For nearby same-width module switches, `PanelPopover` moves the mapped host's
+right margin and interpolates frame height over 180ms while fading in the new
+content. A second switch starts from the current position and height. Distant or
+different-width switches replay the incoming entrance. Neither path waits for
+another keyboard handshake. Notification history uses the same frame and
+switch logic as other modules. Network/Bluetooth task keys
 drive shared `ContentEntrance` paint through `PanelPopupFrame`, suppressed during
 the native entrance. Inline authentication/confirmation, Session confirmation,
 and Calendar month/agenda navigation reuse
@@ -574,7 +588,7 @@ retain the same screen-relative center.
 `osdBorderWidth = 1` enables its outline; `PopupStyle.osdEdge` retains live popup
 edge RGB with independent `launcherEdgeOpacity = 0.10`. Surface opacity, artwork, and level-track geometry
 remain unchanged. OSD's pill radius stays independent of `popupCornerScale`.
-Match the actual `qs-dmenu` compositor fade: no translation, staged controls or
+Match the launcher compositor fade: no translation, staged controls or
 QML opacity animation. Hyprland's inherited `fadeLayersIn`/`fadeLayersOut` use
 speed 1.79/1.39 (179/139ms), `almostLinear` (0.5, 0.5, 0.75, 1).
 The QML morph starts on logical presentation, concurrently with the independent
@@ -632,18 +646,18 @@ Mouse navigation restores focus without keyboard-focus highlighting; Escape and
 keyboard navigation retain a visible focus target. Never manufacture a Tab focus
 reason for a pointer-driven return. Hover styling remains tied to pointer position.
 
-Network's power switch binds controller-owned latest intent and stays live while
+Network's power action binds controller-owned latest intent and stays live while
 known. Requested power does not unlock dependent content. Its picker dispatches
 choices during scans, and a second choice supersedes the first wait. Path-only
 row identity survives becoming saved; a request, prompt or outcome holds its row
 and position. The Wi-Fi field keeps a submitted draft read-only, selects it on
 failure, and answers only the matching passphrase request of an explicit retry.
 No credential enters a connect request. The picker uses PopupListRow options and
-PopupCredentialPrompt, with Back in the navigator header and Refresh on the list
+PopupCredentialPrompt, with Refresh on the list
 heading. Rows alone scroll within the shared 352 cap, with edge fades and a
 shared indicator. Saved rows' floating menus open inline Forget confirmations;
 Cancel takes focus and Forget blocks its peers while pending. Confirmed joins
-return to the overview with Back's travel; Forget stays in the picker. Pointer
+update the active connection in place; Forget stays in the picker. Pointer
 and open-layer freezes preserve positions and departed prompt space, while focus
 follows path identity through reorders. NetworkIcon uses the same dim-sector
 fill in the bar, headers and picker, whose glyph scale remains 0.943.
@@ -652,9 +666,9 @@ reserving its widest label even while hidden. It settles by request and lease,
 maps failure codes below the SSID, and guards confirmed regrouping against the
 second pointer click. Initial focus never lands on Disconnect.
 
-The Network identity header reads only the link monitor, without a count.
-Wi-Fi comes first, with Heading typography and phase beside its switch, the track
-ink on the content edge. Physical-link readings follow a divider. Unknown is
+Network groups the active Wi-Fi and physical links above a divider. Only the
+alternatives scroll. `RadioPower` follows the inventory, independent of Ethernet.
+Unknown is
 scoped by source: a restarting controller keeps monitor details; a mismatched
 SSID uses the controller's subject and Details unknown. Unavailable controls
 hide steadily across retries; observed wired details remain.
@@ -859,11 +873,12 @@ Mako fallback. These wrappers do not rewire bindings or synchronize DND sound.
 ## Live notification cards
 
 The `harmony-notifications` service owns these hosts, their registry, history
-and native controller. The panel observes status and requests history over IPC.
+data and native controller. The panel hosts the history menu.
 Service restart loses session memory; restarting
 the panel does not change notification presentation or its hold budgets. Shell
-placement/popup/capture facts cross through a leased scalar context. Capture
-dispatch requires acknowledgment of the current suppression context.
+placement/popup/capture facts cross through a leased scalar context. Screenshot
+dispatch requires acknowledgment of the capture context, including whether
+notifications must be suppressed.
 
 NotificationCard is service-free paint and pointer handling. BandRegistry owns
 the screen-local slots, freeze, admission and snapshot exits;
@@ -875,6 +890,17 @@ entry by key at activation, never use an exit snapshot as authority.
 The screen-sized host uses its implicit viewport for column placement and
 admission, not its transient native backing size. Creating a zero-size backer
 must not evict the cards whose admission makes that host visible.
+The available screen height, not a card count, limits the stack. One or two
+fading edges at either end indicate cards beyond that end of the viewport.
+The upper edges compress into the existing gap below the bar.
+The bottom edges grow in after the last visible card finishes its entrance.
+They use the remaining space without displacing a card. Vertical wheel and
+touchpad travel reveal waiting cards in place, reversing with the scroll.
+Only a revealed summary counts as drawn. Pause expiration and hold new
+arrivals until the pointer leaves and the stack returns to the top. Keep
+horizontal swipe and expanded-body scrolling independent. Reduced motion
+keeps scrolling but skips the unfolding effect and animated return.
+Only visible portions of cards own input; the overflow menu has a separate region.
 The fine OSD frame is outside the card's tight content clip, so fractional-scale
 antialiasing has transparent clearance without letting frozen content overflow.
 Native hosts supply DPR and the resting card origin. `NotificationFrame` matches
@@ -886,15 +912,23 @@ History's padded edge-fade texture has integral device-pixel bounds so it does
 not resample the corrected edge a second time. Other popup frames are unchanged.
 Notification layers match OSD alpha-aware blur (`ignore_alpha = 0`), while
 `no_anim = true` leaves entry/exit motion owned by QML.
-Live cards and history use an extra 12px right/top inset, separate from ordinary
-window/popover edges (24px gaps by default, after the bar reservation vertically).
+`PopupCoordinator` handles module switches including the bell. The service
+doesn't receive trigger coordinates or animate history. Only floating cards
+use the extra 12px right/top inset.
 
 Each new notification, including a new member of a coalesced card, selects the
 focused screen for the whole live stack. Drawn IDs do not veto that selection:
 the old screen can publish them before the target registry processes an arrival.
 Clock publications, member removal and focus changes alone do not move the stack.
 
-At s=1 the column is 300 wide, cards have radius 22 and a 44-high first band.
+At s=1 the column is 300 wide, floating cards have radius 8 and a 44-high first band.
+Attached history uses one square PopupSurface. Its header and footer stay
+outside the scrolling viewport. Embedded rows have no shadow, border or radius.
+The Do not disturb row shares the Controls brightness centreline, 32px from
+the frame top. `frameTopPadding` accommodates the full 44px switch target.
+Like other panels ending in a padded control, populated history uses
+`frameBottomPadding` to leave 8px below the target. Empty history keeps
+the standard 16px inset.
 Artwork uses a 20px box centred in the original 24.2px lane at x13.2, with its
 centre aligned to the summary/dismiss header band, even when body content makes
 the card taller. Wide images paint at the box's vertical centre. Glyph and vector
@@ -944,16 +978,26 @@ cards and hit regions reflow, but arrivals and ordering remain held.
 The hold lasts through animation, with hit regions/footer following every frame.
 Pixel-phase alignment resumes after reflow stops rather than quantizing motion.
 
-Arrival slides from the right edge at full opacity on m.newsEnter (200ms,
-OutCubic). Timeout and default manual-dismiss snapshots slide right on m.newsExit
+Arrival slides from the right edge at full opacity on m.newsEnter (250ms,
+OutQuad). Timeout and default manual-dismiss snapshots slide right on m.newsExit
 (200ms) from their captured position, without a fade. The live
 `appearance.notificationDismissAnimation` setting can select the old m.enter
 fade for manual dismissals; policy holds retain their fade. Exit cause and
 mode are captured before removing the live slot, including transient entries.
-A burst shares one entrance.
+Append new cards below the incumbents, oldest waiting first within each
+priority. Never re-sort visible cards when admitting a delayed arrival.
+With animations enabled, space admissions at least 200ms apart and wait for
+any active entrance to finish. This applies to the visible stack and its
+browsable overflow. A card returning from overflow also takes a
+slot even if it skips the slide. Waiting entries remain in
+the service, not a second queue of snapshots. Critical entries get the next
+opening. Replacements and relocations do not consume an entrance.
+Exit snapshots lose input immediately but hold their slots until the last
+overlapping exit finishes. Surviving cards then close the gaps over `m.shift`,
+with input following the painted position. Pointer holds pause that motion.
 Input regions follow the sliding cards, including any simultaneous swipe offset.
-Rerouted incumbents and restored/reloaded cards do not replay the slide. Layout,
-progress and replacements jump. PointerMotion owns summary hover/press amounts
+Rerouted incumbents and restored/reloaded cards do not replay the slide. Progress
+and replacements jump. PointerMotion owns summary hover/press amounts
 only when a default action exists; palette changes and animation opt-out do not
 animate colors. A drag tracks 1:1, projects offset + 0.4s of velocity capped at
 2500px/s, and commits rightward at half width. Cancellation returns on m.settle.
@@ -1003,31 +1047,16 @@ only entries with that source identity, including live entries and same-source
 arrivals before confirmation. Cancel returns to the source command if it survives.
 `appearance.notificationGrouping: false` restores the flat list without changing
 the notification backend, expiry retention, or live popup layout.
-The source disclosure's target/hover is content-sized, capped before Clear.
-Collapsed layers use opaque OSD material, 10·s steps and a 24% foreground edge
-so the second layer does not disappear through translucent overlaps. Clicking
+The source disclosure spans the heading up to the separate Clear target. Clicking
 the collapsed card or exposed layers expands the source; explicit actions,
 dismissal and swipes retain their original behavior. Enter on a collapsed card
 expands the source instead of invoking its default action.
 
-Clear all is a content-sized, right-aligned floating Quiet command with unboosted
-13px text, 16px horizontal/4px vertical padding and the compact 32px minimum
-target (not display-boosted), without a full-width stadium backing. Hover/press
-fills its whole pill inside the unchanged fine border. The confirmation and empty
-state use the card component with bell artwork. The empty pill fits its artwork,
-label and normal card insets, centres in the history column, and caps at the
-available width. Its input bounds follow that compact pill, not the empty column.
-Confirmation uses compact Quiet
-Cancel and Direct Clear commands (32px targets, 28px pill paint, 13px text), each
-sized to its own label rather than equalized across tiers, with feedback contained
-inside its target. The row follows the actual question/body
-by 4·s, with 8·s below it, not a reserved empty consequence row. Confirmation keeps
-the old entries/footer input region and checks actual verb/trigger rectangles for
-clearance, shifting the row left before falling back below the old trigger.
-Cancel takes focus first. Its content replacement uses m.content, and list entrances
-share m.enter except for previously drawn live cards, which stay fully painted.
-The scroll layer alone fades by 16·s. The sibling indicator and the three
-non-scrolling forms never inherit that alpha ramp. Closing has no retained paint.
+The fixed footer aligns the entry count on the left with Clear all on the right.
+Both use 13px text. The count includes collapsed entries, not just visible cards.
+The clear command keeps its right edge as its label changes to Confirm. A guard
+rejects accidental double-clicks. Empty history omits the footer but keeps
+Do not disturb available. Only the scrolling list gets an edge fade.
 
 Keyboard gesture menus return to their originating entry after popup restoration
 and thaw/model reconciliation. One owned zero-delay timer carries the entry

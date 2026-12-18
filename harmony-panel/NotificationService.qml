@@ -5,17 +5,17 @@ import Quickshell
 import "assets/icons" as Icons
 import "components"
 import "components/scheme"
+import "components/motion"
 import "components/PopupPalette.js" as PopupPalette
 
 Scope {
     id: root
-    property bool animationsEnabled: true
+    property bool animationsEnabled: MotionPreference.animationsEnabled
     property string dndHelperPath: Quickshell.shellPath("toggle_monitor.py")
     property var settings: panelSettings
     readonly property alias notificationState: state
     readonly property alias dndState: dnd
     readonly property alias shellContext: context
-    readonly property alias notificationList: desktop.notificationList
     // Substituting a service-free desktop never instantiates compositor services.
     property Component desktopComponent: Component {
         NotificationDesktop {
@@ -67,22 +67,27 @@ Scope {
         dndState: dnd
         memory: notificationMemory
         retainActions: notificationMemory.retainActions
+        catchUpEnabled: root.settings.snapshot.notifications?.catchUp !== false
     }
     NotificationShellContext {
         id: context
+        onHistoryOpenChanged: state.listOpen = historyOpen
+        onHistoryMappedChanged: if (historyMapped && state.listOpen)
+            state.listMapped()
     }
     NotificationRouting {
+        id: routing
         controller: state
         dndState: dnd
-        historySurface: root.notificationList
         shellContext: root.shellContext
     }
     Loader {
         id: desktop
-        readonly property var implementation: item
-        readonly property var notificationList: implementation?.notificationList || null
         sourceComponent: root.desktopComponent
         onStatusChanged: if (status === Loader.Error)
             console.error("harmony-notifications: desktop failed to load")
+    }
+    function requestHistory(screenName) {
+        return routing.history(screenName, false);
     }
 }

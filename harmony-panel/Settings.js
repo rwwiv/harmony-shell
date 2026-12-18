@@ -7,10 +7,10 @@
 var zenbonesAccents = Object.freeze({red: "#E8838F", green: "#8BAE68", orange: "#D68C67", blue: "#61ABDA", magenta: "#CF86C1", cyan: "#65B8C1"});
 
 function defaults() {
-    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false}), workspaces: Object.freeze({
+    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false, reorderModules: true, activeUnderline: true, hintDelayMs: 1500, popupContinuity: true, notificationButton: true}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), notifications: Object.freeze({retainActions: false}), network: Object.freeze({captivePortalCheck: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
+    }), notifications: Object.freeze({retainActions: false, includeInScreenshots: true, catchUp: true}), network: Object.freeze({captivePortalCheck: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
 }
 
 function keys(value, allowed, field) {
@@ -40,12 +40,21 @@ function parse(text) {
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
     const notifications = has(value, "notifications") ? value.notifications : {};
-    error = keys(notifications, ["retainActions"], "$.notifications");
+    error = keys(notifications, ["retainActions", "includeInScreenshots", "attachedHistory", "catchUp"], "$.notifications");
     if (error)
         return {error: error};
     if (has(notifications, "retainActions") && typeof notifications.retainActions !== "boolean")
         return {error: "$.notifications.retainActions: expected boolean"};
     const retainActions = has(notifications, "retainActions") ? notifications.retainActions : fallback.notifications.retainActions;
+    if (has(notifications, "includeInScreenshots") && typeof notifications.includeInScreenshots !== "boolean")
+        return {error: "$.notifications.includeInScreenshots: expected boolean"};
+    const includeInScreenshots = has(notifications, "includeInScreenshots") ? notifications.includeInScreenshots : fallback.notifications.includeInScreenshots;
+    // Accept configurations from the separate history host without reviving it.
+    if (has(notifications, "attachedHistory") && typeof notifications.attachedHistory !== "boolean")
+        return {error: "$.notifications.attachedHistory: expected boolean"};
+    if (has(notifications, "catchUp") && typeof notifications.catchUp !== "boolean")
+        return {error: "$.notifications.catchUp: expected boolean"};
+    const catchUp = has(notifications, "catchUp") ? notifications.catchUp : fallback.notifications.catchUp;
     const network = has(value, "network") ? value.network : {};
     error = keys(network, ["captivePortalCheck"], "$.network");
     if (error)
@@ -69,7 +78,7 @@ function parse(text) {
         return {error: "$.dictation.enabled: expected boolean"};
     const dictationEnabled = has(dictation, "enabled") ? dictation.enabled : fallback.dictation.enabled;
     const panel = has(value, "panel") ? value.panel : {};
-    error = keys(panel, ["edgeInset", "studyLayout", "launcherButton", "nowPlaying", "trayInline", "tunnels"], "$.panel");
+    error = keys(panel, ["edgeInset", "studyLayout", "launcherButton", "nowPlaying", "trayInline", "tunnels", "reorderModules", "activeUnderline", "hintDelayMs", "popupContinuity", "notificationButton"], "$.panel");
     if (error)
         return {error: error};
     if (has(panel, "edgeInset") && !integer(panel.edgeInset, 256))
@@ -84,6 +93,16 @@ function parse(text) {
         return {error: "$.panel.trayInline: expected boolean"};
     if (has(panel, "tunnels") && typeof panel.tunnels !== "boolean")
         return {error: "$.panel.tunnels: expected boolean"};
+    if (has(panel, "reorderModules") && typeof panel.reorderModules !== "boolean")
+        return {error: "$.panel.reorderModules: expected boolean"};
+    if (has(panel, "activeUnderline") && typeof panel.activeUnderline !== "boolean")
+        return {error: "$.panel.activeUnderline: expected boolean"};
+    if (has(panel, "popupContinuity") && typeof panel.popupContinuity !== "boolean")
+        return {error: "$.panel.popupContinuity: expected boolean"};
+    if (has(panel, "notificationButton") && typeof panel.notificationButton !== "boolean")
+        return {error: "$.panel.notificationButton: expected boolean"};
+    if (has(panel, "hintDelayMs") && !integer(panel.hintDelayMs, 10000))
+        return {error: "$.panel.hintDelayMs: expected integer 0..10000"};
     const workspace = has(value, "workspaces") ? value.workspaces : {};
     error = keys(workspace, ["animation", "durationMs"], "$.workspaces");
     if (error)
@@ -98,6 +117,11 @@ function parse(text) {
     const nowPlaying = has(panel, "nowPlaying") ? panel.nowPlaying : fallback.panel.nowPlaying;
     const trayInline = has(panel, "trayInline") ? panel.trayInline : fallback.panel.trayInline;
     const tunnels = has(panel, "tunnels") ? panel.tunnels : fallback.panel.tunnels;
+    const reorderModules = has(panel, "reorderModules") ? panel.reorderModules : fallback.panel.reorderModules;
+    const activeUnderline = has(panel, "activeUnderline") ? panel.activeUnderline : fallback.panel.activeUnderline;
+    const popupContinuity = has(panel, "popupContinuity") ? panel.popupContinuity : fallback.panel.popupContinuity;
+    const notificationButton = has(panel, "notificationButton") ? panel.notificationButton : fallback.panel.notificationButton;
+    const hintDelayMs = has(panel, "hintDelayMs") ? panel.hintDelayMs : fallback.panel.hintDelayMs;
     const appearance = has(value, "appearance") ? value.appearance : {};
     error = keys(appearance, ["roundedCorners", "sliderTrackHeight", "sliderHoverThumb", "heavy", "trayGlyph", "trayBacking", "notificationDismissAnimation", "notificationGrouping", "calendarMonthFadeTogether", "popup"], "$.appearance");
     if (error)
@@ -167,8 +191,8 @@ function parse(text) {
         }
         palette[group] = Object.freeze(result);
     }
-    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels}), workspaces: Object.freeze({
+    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels, reorderModules: reorderModules, activeUnderline: activeUnderline, hintDelayMs: hintDelayMs, popupContinuity: popupContinuity, notificationButton: notificationButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), notifications: Object.freeze({retainActions: retainActions}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
+    }), notifications: Object.freeze({retainActions: retainActions, includeInScreenshots: includeInScreenshots, catchUp: catchUp}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
 }

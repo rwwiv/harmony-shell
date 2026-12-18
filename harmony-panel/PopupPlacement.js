@@ -14,6 +14,14 @@ function alignedRightMargin(screenWidth, triggerScreenRight, triggerWidth, popup
     return Math.max(inset, Math.min(Math.max(inset, screenWidth - popupWidth - inset), desiredRight));
 }
 
+function nearby(from, to, limit) {
+    return Number.isFinite(from) && from >= 0 && Math.abs(from - to) <= limit;
+}
+
+function interpolateRight(from, to, progress) {
+    return to + (from - to) * (1 - progress);
+}
+
 // Position above a bottom bar. Coordinates are logical pixels; the trigger's
 // right edge is relative to the bar, not to the full screen.
 function aboveBottomBar(screenWidth, screenHeight, barWidth, barHeight, barLeft, barRight, barBottom, anchoredLeft, anchoredRight, triggerRight, popupWidth, popupHeight, gap, triggerWidth = 0, alignment = "right") {

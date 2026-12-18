@@ -10,6 +10,7 @@ PopupIconButton {
     property string variant: "header"
     circularPaintInset: variant === "header" ? 5 : 0
     property bool keyboardOpen: false
+    property bool menuShadowEnabled: true
     property Item popupHost: Controls.Overlay.overlay
     readonly property Item dropdownSurface: dropdown.surface
     readonly property bool opened: dropdown.visible
@@ -54,6 +55,7 @@ PopupIconButton {
         trigger: root
         host: root.popupHost
         animationsEnabled: root.animationsEnabled
+        shadowEnabled: root.menuShadowEnabled
         implicitWidth: Math.min(240, root.popupHost ? root.popupHost.width : 240)
         width: Math.min(implicitWidth, host ? Math.max(0, host.width - Style.popupShadowPadding * 2) : implicitWidth)
         onOpened: {

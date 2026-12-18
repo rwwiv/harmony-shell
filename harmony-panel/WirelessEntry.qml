@@ -408,10 +408,9 @@ Controls.Control {
                 parent: bluetoothRow.statusLabel.parent
                 x: bluetoothRow.textX
                 y: bluetoothRow.statusLabel.y
-                width: bluetoothRow.nameWidth - root.controls.batteryColumnWidth - Style.spaceRelated
+                width: Math.max(0, bluetoothRow.nameWidth - (root.hasDeviceBattery ? root.controls.batteryColumnWidth + Style.spaceRelated : 0))
                 visible: root.connectedReading
-                // The Connected heading carries the state; the line names the device type.
-                text: [root.controls.deviceType(root.entry) || "Connected", root.connectedTail].filter(Boolean).join(" · ")
+                text: ["Connected", root.connectedTail].filter(Boolean).join(" · ")
                 font.pixelSize: Style.quietSize
                 color: PopupStyle.secondary
                 elide: Text.ElideRight

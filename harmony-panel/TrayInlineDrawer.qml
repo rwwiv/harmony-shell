@@ -14,6 +14,7 @@ Item {
     property bool animationsEnabled: true
     property bool anyPopupOpen: false
     property Item currentControl: null
+    readonly property Item hintControl: apps.children.find(item => item.visible && item.enabled && item.hintHovered) ?? null
     property real centerPitch: 0
     property Component menuSourceComponent
     readonly property real featherWidth: 12

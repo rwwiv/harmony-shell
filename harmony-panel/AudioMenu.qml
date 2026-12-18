@@ -9,6 +9,7 @@ import "components/PanelStyle.js" as Style
 Controls.Control {
     id: root
     property real frameFeedbackGutter: 0
+    readonly property real frameBottomPadding: (devices.length || dictationSettings.present) && !streamError ? Style.popupFooterInset : Style.outerInset
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -97,20 +98,15 @@ Controls.Control {
         id: contents
         spacing: Style.popupGroupSpacing
 
-        CompactPopupTitle {
-            objectName: "popupHeader"
+        SelectableLabel {
+            objectName: "audioUnavailable"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            title: root.microphone ? "Microphone" : "Volume"
-            subtitle: !root.devices.length ? "Unavailable" : ""
-            iconComponent: Component {
-                AudioIcon {
-                    microphone: root.microphone
-                    muted: root.muted
-                    volume: root.volume
-                    color: root.available ? root.foreground : PopupStyle.disabledText
-                }
-            }
+            visible: !root.devices.length
+            text: root.microphone ? qsTr("No input device") : qsTr("No output device")
+            font.pixelSize: Style.primarySize
+            color: PopupStyle.secondary
+            wrapMode: Text.Wrap
         }
 
         Column {

@@ -3,53 +3,31 @@ import QtQuick
 import "components"
 import "components/PanelStyle.js" as Style
 
-// A round mode toggle with its label underneath. The circle carries the
-// ControlsTile state machinery (fade, pointer fills, accent, unknown state).
-Column {
+// The label and track share a pointer target and a single keyboard stop.
+PopupSwitch {
     id: root
-    property string text: ""
-    property alias modeEnabled: tile.modeEnabled
-    property alias busy: tile.busy
-    property alias ownChange: tile.ownChange
-    property alias iconComponent: tile.iconComponent
-    property alias animationsEnabled: tile.animationsEnabled
-    readonly property alias tile: tile
-    readonly property alias foregroundColor: tile.foregroundColor
-    property real diameter: 48
-    property bool labelVisible: true
-    signal clicked
-    spacing: Style.spaceRelated
+    required property Component iconComponent
+    property string description: ""
+    size: "compact"
+    width: parent.width + inkInsetEnd
+    leftPadding: Math.max(0, width - trackWidth - rightPadding)
+    Accessible.description: [known ? (checked ? "On" : "Off") : "Unknown", description].filter(Boolean).join(". ")
 
-    ControlsTile {
-        id: tile
-        objectName: root.objectName ? root.objectName + "Tile" : ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: root.diameter
-        implicitHeight: root.diameter
-        cornerRadius: root.diameter / 2
-        accentEnabled: true
-        iconSize: 22
-        iconSpacing: 0
-        horizontalPadding: (root.diameter - iconSize) / 2
-        verticalPadding: 0
-        // The label below names the control; the circle shows only the icon.
-        text: ""
-        Accessible.name: root.text
-        onClicked: root.clicked()
+    Loader {
+        id: icon
+        anchors.verticalCenter: parent.verticalCenter
+        sourceComponent: root.iconComponent
     }
     Text {
-        objectName: root.objectName ? root.objectName + "Label" : ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: root.labelVisible
-        width: root.width
-        horizontalAlignment: Text.AlignHCenter
+        objectName: "toggleLabel"
+        anchors.verticalCenter: parent.verticalCenter
+        x: icon.width + Style.innerInset
+        width: Math.max(0, root.leftPadding - x - Style.innerInset)
         text: root.text
-        font.pixelSize: Style.secondarySize
-        color: tile.enabled ? PopupStyle.foreground : PopupStyle.disabledText
+        textFormat: Text.PlainText
+        font.pixelSize: Style.primarySize
+        color: root.textColor
         elide: Text.ElideRight
-        TapHandler {
-            enabled: tile.enabled
-            onTapped: tile.clicked()
-        }
+        Accessible.ignored: true
     }
 }

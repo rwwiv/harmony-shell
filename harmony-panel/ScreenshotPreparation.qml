@@ -6,6 +6,7 @@ import "ScreenshotSnapshot.js" as Snapshot
 Scope {
     id: root
     property bool pending: false
+    property bool includeNotifications: false
     property bool started: false
     property int attempts: 0
     readonly property bool busy: pending || query.running
@@ -78,7 +79,7 @@ Scope {
                 return;
             }
             try {
-                const result = Snapshot.snapshot(reply.text);
+                const result = Snapshot.snapshot(reply.text, root.includeNotifications);
                 if (result.blocked) {
                     if (clock.elapsedMs() >= 2000)
                         root.fail("Capture or notification overlay is still mapped; capture cancelled");

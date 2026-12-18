@@ -10,6 +10,11 @@ The generic Capture strip and its Super+Ctrl+C shortcut are retired. Do not
 reintroduce it or build recording/OCR backends to support that unused menu.
 Native ScreenshotService/Launcher/Surface and its preview are separate and stay.
 
+The notification service owns incoming cards, history data, DND and native
+actions. History presentation belongs to the panel's shared `PanelPopover`.
+Exchange display snapshots and versioned intents, not popup geometry or
+native action objects.
+
 Harmony handles account login and session locking, not disk unlock. Leave
 early boot to the host's LUKS and Plymouth configuration; don't install
 password agents or modify TPM enrollment from the greeter installer.
@@ -49,6 +54,9 @@ of a developer's live configuration or state.
 `harmony-panel/components`. `dmenu/components/` intentionally retains the
 launcher's distinct deployed snapshot. Do not replace it with a symlink or
 silently unify the versions while packaging.
+Quickshell's standalone dmenu root cannot resolve a sibling singleton via
+`../components`. Keep the two `dmenu/motion` file links to the shared motion
+module so the installer stages it within the launcher root.
 
 Canonical integration sources are `integrations/hyprland/harmony.lua`,
 `integrations/voxtype/osd/harmony/`, and `systemd/`. Keep Harmony's Hyprland

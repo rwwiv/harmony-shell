@@ -69,7 +69,7 @@ var lightSurface = "#F0EDEC";
 // Light surfaces read heavier than dark ones at equal alpha; let more through.
 var lightPopupSurfaceOpacity = 0.5;
 var lightOsdSurfaceOpacity = 0.4;
-// Hyprland skips blur at or below a layer's ignore_alpha (0.3 for qs-dmenu and
+// Hyprland skips blur at or below a layer's ignore_alpha (0.3 for harmony-launcher and
 // harmony-panel-popover), so launcher and popup cards must stay above it.
 var lightLauncherSurfaceOpacity = 0.45;
 // Light floating surfaces (OSD, notifications, launcher): a faint ink hairline
@@ -88,9 +88,13 @@ var workspaceAnimation = "fade";
 var workspaceAnimationDuration = 80; // m.workspace, configurable
 // Decorative motion only. Action deadlines and scroll momentum are independent.
 var popupMotionDuration = 100; // m.enter
-var notificationEnterDuration = 200; // m.newsEnter, right-edge slide only
+var notificationEnterDuration = 250; // m.newsEnter, right-edge slide only
+var notificationOverflowRevealDuration = 180;
+var notificationArrivalInterval = 200; // Minimum spacing; visible slides never overlap.
+var notificationBrowseReturnDelay = 400;
 var notificationExitDuration = 200; // m.newsExit, timeout/dismiss right-edge slide
 var notificationExtraInset = 12; // Separate news from ordinary window edges.
+var notificationCardWidth = 380; // Base width for live cards and history.
 var contentMotionDuration = 120; // m.content
 var popupMotionOffset = 4; // m.travel, paint only
 // Bar popovers slide out from behind the bar.
@@ -165,6 +169,8 @@ var popupDetailPaintHeight = 28;
 var popupDetailRadius = 14;
 var popupDetailInset = 10;
 var popupDetailTextSize = 13;
+// Footer controls already provide space below their label inside the target.
+var popupFooterInset = spaceRelated;
 var popupPrimaryRadius = 6;
 var popupDisclosureSpacing = 12;
 var popupDeviceHeight = 44;
