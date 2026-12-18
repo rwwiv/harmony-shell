@@ -1,5 +1,12 @@
 # Quiet utility
 
+**Design the interaction first. Only introduce a surface when the interaction needs one.**
+
+Start with what the user wants to do. Can they act directly on the thing
+they're looking at? If they only need confirmation, show the result. Open a
+surface when they need to choose, inspect, or recover. For example, changing
+volume shows a level; choosing an output device opens the audio controls.
+
 Desktop design language for Harmony's Quickshell surfaces. The launcher is the
 first application of this guide, and its launcher sections remain the launcher's
 rules. For the panel's popups, Session, the bar's additions and the OSD family,
@@ -18,7 +25,7 @@ active controls; existing popups use system-font labels and monospaced technical
 values. Extend that hierarchy rather than copying another desktop's skin.
 
 - Use one frame per surface. Avoid a bordered input inside a padded bordered card.
-- Migrated Network, Audio, Battery, Controls, Bluetooth, Tailscale, and launcher surfaces use shared 8px frame/4px inner
+- Migrated Network, Audio, Battery, Controls, Bluetooth and Tailscale surfaces use shared 8px frame/4px inner
   corners, with `popupCornerScale: 0` restoring square corners. Bar, OSD, and
   unmigrated surfaces retain their own geometry. Popovers use a fine outer edge and
   faint shadow; OSD retains independent 8px rounding with no outline or shadow.
@@ -36,16 +43,17 @@ values. Extend that hierarchy rather than copying another desktop's skin.
 
 | Role | Treatment |
 | --- | --- |
-| Launcher search query | Hack Nerd Font Mono, 20px, bold |
-| Launcher result name | Hack Nerd Font Mono, 18px, bold |
-| Launcher result metadata | Hack Nerd Font Mono, 12px, regular |
+| Launcher search query | Adwaita Sans, 20px, medium |
+| Launcher result name | Adwaita Sans, 16px, regular; calculations use Hack Nerd Font Mono |
+| Launcher result detail | Adwaita Sans, 13px for descriptions; Hack Nerd Font Mono, 12px for paths, expressions and file sizes |
 | Launcher footer and keyboard hints | Hack Nerd Font Mono, 11px, regular |
 | Existing panel popups | Keep their shared-controls typography unchanged |
 
-The launcher keeps the pre-styling font and palette roles. Query and selected
-labels use `selected-text`; unselected labels and metadata use `text`. The
-placeholder and search icon use 50% opacity. Footer opacity remains 25% at rest
-and during provider activity; errors use 50% with muted red (`#de6e7c`) status text.
+The stdin and input-only pickers retain their bold monospace text. Query and selected
+labels use `selected-text`; launcher names mix 36% of that ink into `text`
+while metadata stays muted. The placeholder uses 50% opacity and the launcher
+search icon 85%. Launcher hints use 55% opacity, stdin hints 25%;
+errors use 50% with muted red (`#de6e7c`) status text.
 These are intentional muted treatments,
 not disabled states to brighten automatically. Keep text plain, elide long
 labels and paths, and retain the full value for activation. Test both selection
@@ -60,15 +68,15 @@ or capability sentence. The query receives focus immediately.
 
 - Retain the existing 644px default width; compact height is 56px at normal font
   metrics. Width remains configurable and screen-clamped.
-- The icon's 24px slot starts 20px from the frame. Query and result names share
-  a 56px left edge (20 + 24 + 12). Stdin rows without icons use the 20px edge.
+- The icon's 20px slot starts 20px from the frame. Query and result names share
+  a 52px left edge (20 + 20 + 12). Stdin rows without icons use the 20px edge.
 - Results appear below the same search row, separated by a quiet rule. Their
   viewport has an 8px inset; each row adds 12px before its icon or text.
-- Rows are at least 48px high, with primary and optional secondary text arranged
-  as a vertically centered group, 4px between name and metadata, and at least
-  6px above and below that group. Do not stretch single-line labels into a fake
+- Launcher rows are at least 46px high, with primary and optional secondary text arranged
+  as a vertically centered group, 2px between name and metadata, and at least
+  4px above and below that group. Do not stretch single-line labels into a fake
   two-line hierarchy. Preserve app artwork; the search icon is a simple outline.
-- Keep the existing results-height options and stable search position. A 32px
+- Fit the list to results up to the requested maximum. Keep the search position stable. A 32px
   footer appears only with results or an input-only prompt; it shows provider
   status and the action actually available. No Enter hint for an empty result set.
 - Fade list contents over 20px at an edge only while more content exists beyond

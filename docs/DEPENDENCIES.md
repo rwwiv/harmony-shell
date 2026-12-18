@@ -15,6 +15,9 @@ below are Arch names, not a claim of support for every distribution.
   Do not assume legacy `hyprland.conf` syntax is interchangeable with Lua.
 - Python 3.11+, Bash, coreutils, findutils, systemd, a session D-Bus, GLib/GIO,
   iproute2, libnotify, and the freedesktop XDG utilities.
+- `gdbus` (GLib) reads and watches the desktop portal's optional
+  `org.freedesktop.appearance` `reduced-motion` preference. Without portal
+  support, `HARMONY_REDUCED_MOTION=1` selects reduced motion.
 - PyGObject (`python-gobject`) for resident D-Bus helpers; Pillow
   (`python-pillow`) for screenshots; PySide6 (`pyside6`) for icon resolution,
   live icon refresh, and clipboard image thumbnails.
@@ -35,7 +38,8 @@ not a pip-only virtual environment.
 
 Harmony does not bundle fonts. Install `JetBrainsMono Nerd Font` for the panel
 and shared controls' icon glyphs and `Hack Nerd Font Mono` for the launcher's
-monospace text.
+monospace text. The launcher uses `Adwaita Sans` (`adwaita-fonts` on Arch)
+for queries, app names and descriptions. Qt substitutes a local font if absent.
 
 ## Feature dependencies
 

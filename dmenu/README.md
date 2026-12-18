@@ -1,22 +1,19 @@
-# Harmony launcher and qs-dmenu
+# Harmony launcher
 
-Quickshell 0.3.1 picker and resident search launcher. Super+Space opens a compact
+Quickshell resident search launcher. Super+Space opens a compact
 search bar; results appear after typing. The previous Walker binding remains commented out in Hyprland.
 Other Walker/Elephant menus are unchanged.
 
 Installed QML lives in `$XDG_DATA_HOME/harmony/dmenu` (default
 `~/.local/share/harmony/dmenu`); Python helpers and sibling modules live in
 `~/.local/lib/harmony/dmenu`. `HARMONY_SHARE_ROOT` selects a different resource
-root, `HARMONY_DMENU_CONFIG` a picker directory, and `HARMONY_LAUNCHER_CONFIG`
+root, `HARMONY_DMENU_CONFIG` the launcher resource directory, and `HARMONY_LAUNCHER_CONFIG`
 an explicit launcher config. Launcher path overrides must match between the
 client and service; set service-side overrides in a unit drop-in.
 
 Run these yourself: the menu takes keyboard focus until Enter or Escape.
 
 ```sh
-printf '%s\n' '󰒙  Audioengine 2+' '󰋋  Headphones' '󰍬  Microphone' | qs-dmenu -p 'Audio…'
-printf '%s\n' jpg png webp | qs-dmenu -p 'Format…' --width 295 --maxheight 300
-qs-dmenu --inputonly -p 'Name…' --width 400
 harmony-launcher
 ```
 
@@ -52,26 +49,18 @@ scroll phases release via WheelHandler's inactivity timeout. Matching is
 case-insensitive, with contiguous matches ahead of fuzzy subsequence matches.
 It is not intended to reproduce Walker's ranking exactly.
 
-In stdin mode, only the original selected line is printed to stdout, preserving
-icons, tabs, and spaces. Typed input is returned in input-only mode. Neither mode
-executes input or interprets it as markup. Exit status is 0 for selection (including an empty string),
-1 for cancellation/empty stdin, 2 for errors, and 130 for interruption.
-Diagnostics go to stderr. Do not use this as a password prompt: input is visible.
-
 Search keeps typing focus while navigation changes the selected result. Results
 expose list-item roles, full visible names and metadata, selected state, and a
 press action shared with pointer activation. Search's accessible description
 includes the keyboard contract and current selection. Qt's polite accessibility
 announcement reports selection changes without moving focus; unchanged selection
-is not repeated when result counts change or delegates reflow. Input-only mode
-describes accepting typed text instead of hidden results. No query or selection
-text is added to logs.
+is not repeated when result counts change or delegates reflow. No query or
+selection text is added to logs.
 
-Supported flags: `-p`/`--prompt`, `--inputonly`, `--width`, `--minheight`, and
+Supported flags: `-p`/`--prompt`, `--width`, `--minheight`, and
 `--maxheight`. Heights apply to the results area;
 the search box, padding, and footer are additional. Dimensions are logical pixels
-and clamped to the screen. Selection input is limited to 10000 lines and 4 Mi
-characters; NULs are rejected. Stdin is read to EOF before opening the menu.
+and clamped to the screen.
 
 ## Applications
 
@@ -205,8 +194,6 @@ queued selections with a log and lets the active handoff finish before exiting.
 systemd applies its stop timeout if graceful shutdown stalls.
 `uwsm-app`, `systemd-cat`, and `gtk-launch` must be installed. `harmony-launcher` supports
 default/explicit `toggle`, `start`, and `stop`, plus the display options.
-`qs-dmenu` retains stdin selection and `--inputonly`; it no longer accepts
-`--apps`, `--warmup`, or `--stop`.
 
 Verify a normal GUI app, a Terminal=true entry, and a D-Bus-activated app from
 your desktop. Terminal selection is delegated to GTK/GIO and should be checked
@@ -318,14 +305,15 @@ cause directories to be indexed.
 ## Appearance
 
 - 644px default width. Empty Auto search shows only the search field and padding,
-  with no results or footer. Typing reveals a fixed 350px results area, including for zero matches.
-  `--maxheight` changes that fixed height; explicit `--minheight 0` opts back
-  into shrinking to fit. Input-only mode still omits the results area.
+  with no results or footer. The launcher fits results up to 350px by default.
+  Set `--minheight 350 --maxheight 350` for a fixed list.
 - Integrated 56px search row with persistent magnifier and `Search…` placeholder.
   One quiet outer edge replaces the nested input border.
-- Hack Nerd Font Mono typography: 20px bold query, 18px bold results, 12px regular
-  metadata, and 11px regular hints. Placeholder/search icon remain at 50% opacity;
-   footer stays at 25% while idle, searching/calculating, and settled; errors use 50%
+- The launcher uses Adwaita Sans for its 20px medium query, 16px results and
+  13px descriptions. Calculations, 12px technical details and 11px hints use
+  Hack Nerd Font Mono.
+  The launcher placeholder uses 50% opacity, the magnifier 85%, and footer
+  hints 55%. Errors use 50%
    with Harmony's muted red (`#de6e7c`) for the status text.
 - The panel uses the unlightened theme base (default `#1c1917`)
   at 75% opacity and the original muted text palette.
@@ -336,26 +324,26 @@ cause directories to be indexed.
 - The launcher-specific Hyprland `ignore_alpha = 0.5` blurs the 75%-opaque
   panel but excludes the shadow, preventing a blurred halo. Global dimming
   and other layer rules are unchanged. Reload Hyprland after changing this rule.
-- Query and app labels share a 56px left edge; icons sit at 20px. Result rows
-  have a 48px minimum height and an 8px viewport inset.
+- Query and app labels share a 52px left edge; 20px icons sit at 20px.
+  Launcher rows have a 46px minimum height and an 8px viewport inset.
 - Original 7%-opacity selected-row tint is the default. Optional inversion is
   controlled by `invertSelection` in `PickerStyle.qml`; leave it `false` for
   the muted appearance. See [the design guide](../DESIGN.md).
-- Launcher and stdin/input-only pickers always use 8px frame and 4px selection
-  corners, intentionally ignoring the panel's `appearance.roundedCorners` setting.
+- The launcher uses an 8px frame and 6px selection corners. Stdin pickers
+  retain square selection. Both ignore the panel's `appearance.roundedCorners` setting.
   Each process root fixes its engine-local `PopupStyle.roundedCorners` to `true`
   for shared controls; `PickerStyle.cornerScale` is independently fixed at 1.
   These roots own no panel settings watcher and do not write settings.
   Shadows follow the same frame radius. The 1px outer edge uses theme border RGB
   at 10% opacity, shared with the OSD's edge treatment.
-  Names and optional metadata form a centered block with a 4px gap and at least
-  6px vertical padding. Single-line labels stay centered in the same row height.
+  Launcher names and metadata form a centered block with a 2px gap and at least
+  4px vertical padding. Single-line labels stay centered in the same row height.
 - Overflowing list edges fade over 20px through an alpha mask, leaving the
   translucent surface unchanged. At the start/end, the corresponding edge stays
   unfaded. Set `listEdgeFade: false` in `Picker.qml` to disable it; software-only
   rendering falls back to clipping. Fade size lives in `PickerStyle.qml`.
   The mask lives in `components/ListEdgeFade.qml`.
-- Palette read on resident startup (or each stdin picker invocation) from `~/.config/harmony/current/theme/walker.css`.
+- Palette read on resident startup from `~/.config/harmony/current/theme/walker.css`.
   If unavailable or unsupported, defaults are used with a stderr warning.
 - Application icon theme comes from Harmony's `icons.theme`, passed to
   the resident launcher via `QS_ICON_THEME`. An explicitly set `QS_ICON_THEME`
@@ -365,21 +353,20 @@ cause directories to be indexed.
   This covers unthemed files such as `/usr/share/icons/xpra.png` without scanning
   entire theme trees. Absolute icon paths are supported and URL-encoded.
 
-The `qs-dmenu` Hyprland layer rule mirrors Walker's blur/dimming settings but
+The `harmony-launcher` layer rule in `integrations/hyprland/harmony.lua` mirrors Walker's blur/dimming settings but
 uses a simple compositor fade with the existing layer fade timings. There is no
 QML opening/closing opacity or slide animation. The resident launcher retains
 180ms InOutCubic result expansion. Its window
 reserves the expanded height so the search field stays in place while results
 grow downward, without compositor resize round trips. Input focus and the input
-mask are released immediately on close; Hyprland handles the visual fade. Stdin
-pickers use the same compositor fade but still size their windows to their content.
+mask are released immediately on close; Hyprland handles the visual fade.
 Pointer-selected row fills use the shared 80ms hover/release and 40ms press
 feedback. Selection targets, text, keyboard feedback, and activation stay
 immediate. Inverse selection switches colors immediately to preserve contrast.
-Set `animationsEnabled: false` in `Launcher.qml` or `shell.qml` to disable QML
-decorative motion, including result expansion, and settle active transitions.
-This local setting does not control Hyprland's compositor fade or functional
-wheel/touchpad scrolling; it is not an automatic system reduced-motion setting.
+The launcher follows the desktop portal's reduced-motion
+preference. Set `HARMONY_REDUCED_MOTION=1` in its environment to skip QML
+decorative motion even without portal support. Selection and wheel/touchpad
+scrolling remain functional. Hyprland controls its own compositor fade.
 Reload Hyprland from your desktop terminal after installing it:
 
 ```sh
@@ -392,14 +379,11 @@ live theme updates. Restart with `harmony-launcher stop` and then `harmony-launc
 changing the palette/icon theme or installing standalone icons. QML source
 watching stays enabled in resident mode during styling work.
 
-Stdin/input-only invocations remain independent one-shot Quickshell processes,
-with private temporary request/response files removed when they exit. SIGINT,
-SIGTERM, and SIGHUP interrupt and reap their child; SIGKILL cannot be cleaned up
-by any process. Quickshell itself may retain its normal runtime logs.
+The old `qs-dmenu` command is no longer shipped. If you maintain local
+launcher layer rules, replace the old `qs-dmenu` namespace with `harmony-launcher`
+when switching to this release. Existing installations are not pruned by setup.
 
-`qs-dmenu` and the launcher's full Python entry point (`launcher_entry.py`)
-import `launcher_cli.py` for shared theme, process, and IPC helpers. The default
-resident shortcut bypasses that module through the shell fast path.
+The default resident shortcut bypasses `launcher_cli.py` through the shell fast path.
 
 ## Checks
 

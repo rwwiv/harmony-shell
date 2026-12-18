@@ -19,6 +19,6 @@ function resolve(icon, themeLookup, looseIcons) {
         return fallback;
     if (Object.prototype.hasOwnProperty.call(looseIcons, "application-x-executable"))
         return looseIcons["application-x-executable"];
-    console.warn("qs-dmenu: icon and generic fallback unavailable:", name);
+    console.warn("harmony-launcher: icon and generic fallback unavailable:", name);
     return "";
 }

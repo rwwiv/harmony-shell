@@ -66,7 +66,7 @@ var lightSurface = "#F0EDEC";
 // Light surfaces read heavier than dark ones at equal alpha; let more through.
 var lightPopupSurfaceOpacity = 0.5;
 var lightOsdSurfaceOpacity = 0.4;
-// Hyprland skips blur at or below a layer's ignore_alpha (0.3 for qs-dmenu and
+// Hyprland skips blur at or below a layer's ignore_alpha (0.3 for harmony-launcher and
 // harmony-panel-popover), so launcher and popup cards must stay above it.
 var lightLauncherSurfaceOpacity = 0.45;
 // Light floating surfaces (OSD, notifications, launcher): a faint ink hairline

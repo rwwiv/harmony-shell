@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import "components" as Shared
 import "components/scheme" as Scheme
+import "motion"
 import "Applications.js" as Applications
 import "SearchResults.js" as SearchResults
 
@@ -49,7 +50,7 @@ Scope {
     property bool stopping: false
     property int stopDepth: 0
     property bool searchFirst: true
-    property bool animationsEnabled: true
+    property bool animationsEnabled: MotionPreference.animationsEnabled
     property bool contentSearchEnabled: true
     readonly property bool scrollTrace: Quickshell.env("QS_SCROLL_TRACE") === "1"
     Component.onCompleted: {
@@ -133,7 +134,7 @@ Scope {
         if (stopping)
             return;
         if (!applications.some(application => application.desktopId === desktopId)) {
-            console.error("qs-dmenu: selected desktop entry is no longer available:", desktopId);
+            console.error("harmony-launcher: selected desktop entry is no longer available:", desktopId);
             return;
         }
         launcherState.close();
@@ -201,7 +202,7 @@ Scope {
         if (!handoffActive)
             return;
         if (!launch.startedSuccessfully) {
-            console.error("qs-dmenu: launch helper failed to start:", launch.desktopId);
+            console.error("harmony-launcher: launch helper failed to start:", launch.desktopId);
             notifyLaunchError(true);
         }
         handoffActive = false;
@@ -229,7 +230,7 @@ Scope {
             stopping = true;
             launcherState.close();
             if (launchQueue.length)
-                console.warn("qs-dmenu: cancelling queued launches during shutdown:", launchQueue.length);
+                console.warn("harmony-launcher: cancelling queued launches during shutdown:", launchQueue.length);
             launchQueue = [];
         } finally {
             stopDepth--;
@@ -261,17 +262,17 @@ Scope {
                 Qt.callLater(root.finishLaunch);
         }
         stdout: SplitParser {
-            onRead: data => console.log("qs-dmenu launch:", data)
+            onRead: data => console.log("harmony-launcher: launch:", data)
         }
         stderr: SplitParser {
-            onRead: data => console.warn("qs-dmenu launch:", data)
+            onRead: data => console.warn("harmony-launcher: launch:", data)
         }
         // Installed Quickshell metadata omits QProcess::ExitStatus's enum type.
         // Keep checking crash status as well as the numeric exit code.
         // qmllint disable signal-handler-parameters
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0 || exitStatus !== 0) {
-                console.error("qs-dmenu: launch handoff not confirmed:", desktopId, "exitCode:", exitCode, "exitStatus:", exitStatus);
+                console.error("harmony-launcher: launch handoff not confirmed:", desktopId, "exitCode:", exitCode, "exitStatus:", exitStatus);
                 root.notifyLaunchError(false);
             }
         }
@@ -301,7 +302,7 @@ Scope {
     PanelWindow {
         id: window
         visible: launcherState.opened
-        WlrLayershell.namespace: "qs-dmenu"
+        WlrLayershell.namespace: "harmony-launcher"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: launcherState.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore

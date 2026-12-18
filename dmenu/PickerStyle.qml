@@ -18,24 +18,27 @@ QtObject {
     // Launcher geometry remains independent of panel appearance settings.
     readonly property real cornerScale: 1
     readonly property real outerRadius: 8 * cornerScale
-    readonly property real innerRadius: 0
+    readonly property real innerRadius: launcher ? 6 : 0
 
-    readonly property string fontFamily: "Hack Nerd Font Mono"
-    readonly property string technicalFontFamily: fontFamily
+    required property bool launcher
+    readonly property string technicalFontFamily: "Hack Nerd Font Mono"
+    readonly property string fontFamily: launcher ? "Adwaita Sans" : technicalFontFamily
     readonly property int querySize: 20
-    readonly property int primarySize: 18
+    readonly property int primarySize: launcher ? 16 : 18
+    readonly property int glyphSize: 18
+    readonly property int descriptionSize: 13
     readonly property int secondarySize: 12
     readonly property int hintSize: 11
-    readonly property bool primaryBold: true
+    readonly property bool primaryBold: !launcher
     readonly property int searchHeight: 56
-    readonly property int rowHeight: 48
+    readonly property int rowHeight: launcher ? 46 : 48
     readonly property int footerHeight: 32
     readonly property int resultInset: 8
     readonly property int rowInset: 12
-    readonly property int rowVerticalInset: 6
-    readonly property int detailSpacing: 4
+    readonly property int rowVerticalInset: launcher ? 4 : 6
+    readonly property int detailSpacing: launcher ? 2 : 4
     readonly property int textInset: 20
-    readonly property int iconSize: 24
+    readonly property int iconSize: launcher ? 20 : 24
     readonly property int thumbnailWidth: 96
     readonly property int thumbnailHeight: 40
     readonly property string emojiFontFamily: "Noto Color Emoji"
@@ -49,6 +52,7 @@ QtObject {
     readonly property color surfaceBase: base
     readonly property color muted: colors.text
     readonly property color foreground: colors["selected-text"]
+    readonly property color primaryInk: launcher ? Qt.tint(muted, Qt.rgba(foreground.r, foreground.g, foreground.b, 0.36)) : muted
     readonly property color secondary: colors.text
     // Harmony's existing critical-battery/dictation red.
     readonly property color error: light ? "#A8334C" : "#de6e7c"

@@ -44,7 +44,7 @@ Item {
     implicitWidth: Math.min(request.width + shadowPadding * 2, availableWidth - 32)
     implicitHeight: picker.implicitHeight + shadowPadding * 2
 
-    // Keep opacity below qs-dmenu's Hyprland ignore_alpha=0.5 threshold:
+    // Keep opacity below the launcher's Hyprland ignore_alpha threshold:
     // the shadow darkens the backdrop but must not blur it into a halo.
     RectangularShadow {
         objectName: "panelShadow"

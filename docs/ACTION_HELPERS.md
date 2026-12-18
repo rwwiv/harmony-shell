@@ -7,7 +7,6 @@ capture, or OSD scripts.
 ## Included commands
 
 - `harmony-launcher`: resident launcher shortcut and explicit startup options.
-- `qs-dmenu`: a one-shot picker for scripts.
 - `harmony-menu`: bounded IPC to already-running native Harmony surfaces.
 - `tunnelctl`: optional SSH tunnels managed through user services. No tunnel
   definitions, credentials, or SSH configuration are bundled.

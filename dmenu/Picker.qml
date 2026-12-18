@@ -97,7 +97,13 @@ Rectangle {
         pixelSize: pickerStyle.primarySize,
         bold: pickerStyle.primaryBold
     })
-    readonly property int rowHeight: Math.max(pickerStyle.rowHeight, Math.ceil(metrics.height + detailMetrics.height) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
+    // Measure the actual font pairs. A taller calculation must not clip, and
+    // switching providers must not move the rows under the pointer.
+    readonly property real labelHeight: appsMode
+        ? Math.max(metrics.height + Math.max(descriptionMetrics.height, detailMetrics.height),
+                   calculationMetrics.height + detailMetrics.height)
+        : metrics.height + detailMetrics.height
+    readonly property int rowHeight: Math.max(pickerStyle.rowHeight, Math.ceil(labelHeight) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
     readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + 20)
     readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultInset * 2)
     readonly property real requestedListHeight: request.inputOnly || searchIdle ? 0 : Math.min(listHeightLimit, Math.max(request.minHeight, emojiEnabled ? Math.max(1, Math.ceil(results.length / emojiColumns)) * pickerStyle.emojiCellSize : Math.max(1, results.length) * rowHeight))
@@ -123,6 +129,7 @@ Rectangle {
 
     PickerStyle {
         id: pickerStyle
+        launcher: root.appsMode
         palette: root.request.palette
         light: root.lightScheme
     }
@@ -375,6 +382,16 @@ Rectangle {
         font.family: pickerStyle.technicalFontFamily
         font.pixelSize: pickerStyle.secondarySize
     }
+    FontMetrics {
+        id: descriptionMetrics
+        font.family: pickerStyle.fontFamily
+        font.pixelSize: pickerStyle.descriptionSize
+    }
+    FontMetrics {
+        id: calculationMetrics
+        font.family: pickerStyle.technicalFontFamily
+        font.pixelSize: pickerStyle.primarySize
+    }
 
     Column {
         id: contents
@@ -389,7 +406,7 @@ Rectangle {
 
             Item {
                 objectName: "searchIcon"
-                opacity: 0.5
+                opacity: root.appsMode ? 0.85 : 0.5
                 x: pickerStyle.textInset
                 anchors.verticalCenter: parent.verticalCenter
                 width: pickerStyle.iconSize
@@ -397,22 +414,23 @@ Rectangle {
 
                 Rectangle {
                     visible: !modeIcon.visible && !root.emojiEnabled && !root.clipboardEnabled
-                    x: 1.5
-                    y: 1.5
+                    x: 2
+                    y: 2
                     width: 15
                     height: 15
                     radius: 7.5
                     color: "transparent"
-                    border.width: 2.5
+                    border.width: 1.8
                     border.color: pickerStyle.secondary
                     antialiasing: true
                 }
                 Rectangle {
                     visible: !modeIcon.visible && !root.emojiEnabled && !root.clipboardEnabled
-                    x: 15.5
-                    y: 14.25
-                    width: 9
-                    height: 2.5
+                    x: 14
+                    y: 13
+                    width: 10
+                    height: 2
+                    radius: 1
                     rotation: 45
                     transformOrigin: Item.Left
                     color: pickerStyle.secondary
@@ -424,7 +442,7 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: root.appsMode && !root.suggestingModes && !root.emojiEnabled && !root.clipboardEnabled && root.modeInfo && root.modeInfo.mode !== "auto"
                     text: root.modeInfo ? root.modeInfo.iconGlyph : ""
-                    font.family: pickerStyle.fontFamily
+                    font.family: pickerStyle.technicalFontFamily
                     font.pixelSize: pickerStyle.iconSize
                     color: pickerStyle.secondary
                 }
@@ -433,7 +451,7 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: root.emojiEnabled
                     text: "󰞅"
-                    font.family: pickerStyle.fontFamily
+                    font.family: pickerStyle.technicalFontFamily
                     font.pixelSize: pickerStyle.iconSize
                     color: pickerStyle.secondary
                 }
@@ -442,7 +460,7 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: root.clipboardEnabled
                     text: "󰅌"
-                    font.family: pickerStyle.fontFamily
+                    font.family: pickerStyle.technicalFontFamily
                     font.pixelSize: pickerStyle.iconSize
                     color: pickerStyle.secondary
                 }
@@ -460,7 +478,7 @@ Rectangle {
                 verticalAlignment: TextInput.AlignVCenter
                 font.family: pickerStyle.fontFamily
                 font.pixelSize: pickerStyle.querySize
-                font.bold: pickerStyle.primaryBold
+                font.weight: root.appsMode ? Font.Medium : Font.Bold
                 color: pickerStyle.foreground
                 selectionColor: root.borderColor
                 selectedTextColor: root.baseColor
@@ -586,6 +604,7 @@ Rectangle {
                     readonly property bool selected: index === root.selectedIndex
                     readonly property string thumbnailSource: modelData.kind === "clipboard" ? root.clipboardPreviews[modelData.clipboardId] || modelData.thumbnailSource || "" : ""
                     readonly property bool hasThumbnail: thumbnailSource.length > 0
+                    readonly property bool proseDetail: root.appsMode && (modelData.kind === "mode" || (modelData.kind === "clipboard" && !modelData.image))
                     width: linearList.width
                     height: root.rowHeight
                     color: root.invertSelection ? (selected ? pickerStyle.selection : "transparent") : pointerMotion.mix("transparent", pickerStyle.selection, pickerStyle.pressedSelection)
@@ -632,7 +651,9 @@ Rectangle {
                         visible: root.appsMode && (!!row.modelData.iconGlyph || appIcon.status !== Image.Ready)
                         Accessible.ignored: true
                         text: row.modelData.iconGlyph || "◇"
-                        font: root.textFont
+                        font.family: pickerStyle.technicalFontFamily
+                        font.pixelSize: pickerStyle.glyphSize
+                        font.bold: true
                         color: row.selected && root.invertSelection ? pickerStyle.selectionText : pickerStyle.secondary
                     }
 
@@ -653,7 +674,7 @@ Rectangle {
                             font.family: row.modelData.kind === "calculation" ? pickerStyle.technicalFontFamily : pickerStyle.fontFamily
                             font.pixelSize: pickerStyle.primarySize
                             font.bold: pickerStyle.primaryBold
-                            color: row.selected ? pickerStyle.selectionText : pickerStyle.muted
+                            color: row.selected ? pickerStyle.selectionText : pickerStyle.primaryInk
                             elide: Text.ElideRight
                         }
 
@@ -664,8 +685,7 @@ Rectangle {
                             visible: !!row.modelData.detail
                             text: row.modelData.detail || ""
                             textFormat: Text.PlainText
-                            font.family: pickerStyle.technicalFontFamily
-                            font.pixelSize: pickerStyle.secondarySize
+                            font: row.proseDetail ? descriptionMetrics.font : detailMetrics.font
                             color: row.selected ? pickerStyle.selectionSecondary : pickerStyle.secondary
                             elide: Text.ElideMiddle
                         }
@@ -791,13 +811,13 @@ Rectangle {
             width: parent.width
             visible: !root.searchIdle
             height: visible ? pickerStyle.footerHeight : 0
-            opacity: root.providerError ? 0.5 : 0.25
+            opacity: root.providerError ? 0.5 : root.appsMode ? 0.55 : 0.25
             Rectangle {
                 x: pickerStyle.textInset
                 width: parent.width - pickerStyle.textInset * 2
                 height: 1
                 color: root.borderColor
-                opacity: 0.3
+                opacity: root.appsMode ? 0.13 : 0.3
             }
             Text {
                 objectName: "providerStatus"
@@ -806,7 +826,7 @@ Rectangle {
                 width: Math.max(0, parent.width - pickerStyle.textInset * 2 - (actionHint.visible ? actionHint.width + pickerStyle.rowInset : 0))
                 elide: Text.ElideRight
                 text: root.emojiEnabled ? (root.emojiStatus === "error" ? "emoji catalogue unavailable · see launcher logs" : root.emojiPreferenceError || (root.results[root.selectedIndex] ? Emoji.preferred(root.results[root.selectedIndex], root.emojiChoices).text : "esc cancel")) : root.clipboardEnabled ? (root.providerStatus === "searching" ? "searching clipboard…" : root.providerStatus === "timeout" ? "clipboard search timed out" : root.providerError ? "clipboard search failed · see launcher logs" : "esc cancel") : root.calculationEnabled ? (root.providerStatus === "searching" ? "calculating…" : root.providerStatus === "unavailable" ? "calculator unavailable · check Numbat" : root.providerStatus === "timeout" ? "calculation timed out" : root.providerStatus === "error" ? "calculator failed · see launcher logs" : "esc cancel") : root.providerStatus === "searching" ? "searching files…" : root.providerStatus === "unavailable" ? "file search unavailable · start LocalSearch" : root.providerStatus === "timeout" ? "file search timed out" : root.providerStatus === "error" ? "file search failed · see launcher logs" : "esc cancel"
-                font.family: pickerStyle.fontFamily
+                font.family: pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.hintSize
                 color: root.providerError ? pickerStyle.error : pickerStyle.secondary
             }

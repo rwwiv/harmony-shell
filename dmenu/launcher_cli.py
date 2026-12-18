@@ -1,4 +1,4 @@
-"""Shared implementation for harmony-launcher and the one-shot qs-dmenu picker."""
+"""Command-line implementation for the resident Harmony launcher."""
 
 import argparse
 import json
@@ -9,7 +9,6 @@ import select
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 
 SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony")
@@ -18,7 +17,6 @@ LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.
 LAUNCHER_UNIT = "harmony-launcher.service"
 THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
 ICON_THEME = THEME.parent / "icons.theme"
-MAX_INPUT = 4 * 1024 * 1024
 PALETTE = {
     "base": "#1C1917",
     "text": "#888F94",
@@ -33,7 +31,7 @@ def read_palette():
         colors = dict(re.findall(r"@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{6})\s*;", css))
         return {key: colors[key] for key in PALETTE}
     except (OSError, UnicodeError, KeyError) as error:
-        print(f"qs-dmenu: cannot read Walker palette, using defaults: {error}", file=sys.stderr)
+        print(f"harmony-launcher: cannot read Walker palette, using defaults: {error}", file=sys.stderr)
         return PALETTE.copy()
 
 
@@ -46,7 +44,7 @@ def read_icon_theme():
             raise ValueError("empty icon theme name")
         return theme
     except (OSError, UnicodeError, ValueError) as error:
-        print(f"qs-dmenu: cannot read icon theme, using hicolor: {error}", file=sys.stderr)
+        print(f"harmony-launcher: cannot read icon theme, using hicolor: {error}", file=sys.stderr)
         return "hicolor"
 
 
@@ -74,14 +72,14 @@ def read_loose_icons(*, strict=False):
         except OSError as error:
             if strict:
                 raise OSError(f"cannot scan standalone icons in {directory}: {error}") from error
-            print(f"qs-dmenu: cannot scan standalone icons in {directory}: {error}", file=sys.stderr)
+            print(f"harmony-launcher: cannot scan standalone icons in {directory}: {error}", file=sys.stderr)
     return icons
 
 
 def add_display_options(parser, prompt):
     parser.add_argument("-p", "--prompt", default=prompt)
     parser.add_argument("--width", type=int, default=644, help="panel width in logical pixels")
-    parser.add_argument("--minheight", type=int, help="minimum list height (defaults to --maxheight for fixed sizing)")
+    parser.add_argument("--minheight", type=int, help="minimum list height (set equal to --maxheight for fixed sizing)")
     parser.add_argument("--maxheight", type=int, default=350, help="maximum list height")
 
 
@@ -94,13 +92,6 @@ def parse_display_args(parser, argv):
     if not 0 <= args.minheight <= args.maxheight <= 2160:
         parser.error("require 0 <= --minheight <= --maxheight <= 2160")
     return args
-
-
-def parse_args(argv):
-    parser = argparse.ArgumentParser(prog="qs-dmenu", description="Select a stdin line or return typed text using Quickshell.")
-    parser.add_argument("--inputonly", action="store_true", help="return typed text instead of a choice")
-    add_display_options(parser, "Search…")
-    return parse_display_args(parser, argv)
 
 
 def parse_launcher_args(argv):
@@ -119,29 +110,11 @@ def parse_launcher_args(argv):
     action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--service-action", choices=("run", "ready", "stop"), help=argparse.SUPPRESS)
     add_display_options(parser, "Search…")
-    parser.set_defaults(program="harmony-launcher")
+    parser.set_defaults(program="harmony-launcher", minheight=0)
     args = parse_display_args(parser, argv)
     if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons or args.service_action) and args.command != "toggle":
         parser.error("private helper actions cannot be combined with start or stop")
     return args
-
-
-def read_options(stream):
-    if stream.isatty():
-        raise ValueError("pipe newline-separated options on stdin, or use --inputonly")
-    text = stream.read(MAX_INPUT + 1)
-    if len(text) > MAX_INPUT:
-        raise ValueError("stdin exceeds 4 Mi characters")
-    if "\0" in text:
-        raise ValueError("NUL bytes are not supported")
-    if not text:
-        return []
-    lines = text.split("\n")
-    if lines[-1] == "":
-        lines.pop()
-    if len(lines) > 10000:
-        raise ValueError("stdin exceeds 10000 options")
-    return lines
 
 
 def run_owned(command, *, timeout=None, **kwargs):
@@ -150,47 +123,11 @@ def run_owned(command, *, timeout=None, **kwargs):
             returncode = process.wait(timeout=timeout)
         except BaseException:
             # Popen's KeyboardInterrupt cleanup may skip reaping after its
-            # short grace period. Explicitly reap our private UI process.
+            # short grace period. Explicitly reap the handoff process.
             process.kill()
             process.wait()
             raise
         return subprocess.CompletedProcess(command, returncode)
-
-
-def run_picker(request):
-    # Private per-invocation files keep options out of argv/logs and concurrent
-    # calls isolated. The context also cleans up on cancellation and failures.
-    with tempfile.TemporaryDirectory(prefix="qs-dmenu-") as directory:
-        directory = Path(directory)
-        request_path = directory / "request.json"
-        response_path = directory / "response.json"
-        request_path.write_text(json.dumps(request), encoding="utf-8")
-        response_path.write_text("{}", encoding="utf-8")
-        env = os.environ | {
-            "QS_DMENU_REQUEST": str(request_path),
-            "QS_DMENU_RESPONSE": str(response_path),
-        }
-        # Interactive: lifetime is controlled by selection, Escape, or a signal,
-        # rather than a timeout. run_owned reaps the child on interruption.
-        process = run_owned(
-            ["quickshell", "--path", str(CONFIG)],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=sys.stderr,
-        )
-        if process.returncode != 0:
-            raise ValueError(f"Quickshell exited with status {process.returncode}")
-        response = json.loads(response_path.read_text(encoding="utf-8"))
-        if not isinstance(response, dict) or type(response.get("accepted")) is not bool:
-            raise ValueError("picker closed without a valid response; inspect Quickshell logs")
-        if not response["accepted"]:
-            return None
-        text = response.get("text")
-        if not isinstance(text, str) or "\n" in text or "\0" in text:
-            raise ValueError("picker returned an invalid selection")
-        if not request["inputOnly"] and text not in request["options"]:
-            raise ValueError("picker returned an option not present in stdin")
-        return text
 
 
 def validate_desktop_id(desktop_id):
@@ -381,32 +318,6 @@ def toggle_launcher(args):
     if not ipc_acknowledged(response, "toggle"):
         raise ValueError(f"launcher toggle failed: {ipc_detail(response)}")
     return 0
-
-
-def main(argv=None):
-    args = parse_args(argv)
-    try:
-        options = [] if args.inputonly else read_options(sys.stdin)
-        if not options and not args.inputonly:
-            return 1
-        request = {
-            "options": options, "inputOnly": args.inputonly,
-            "prompt": args.prompt, "width": args.width,
-            "minHeight": args.minheight, "maxHeight": args.maxheight,
-            "palette": read_palette(),
-        }
-        selection = run_picker(request)
-        if selection is None:
-            return 1
-        print(selection, flush=True)
-        return 0
-    except KeyboardInterrupt:
-        return 130
-    except BrokenPipeError:
-        return closed_stdout("qs-dmenu: stdout pipe closed before selection was delivered")
-    except (OSError, ValueError) as error:
-        print(f"qs-dmenu: {error}", file=sys.stderr)
-        return 2
 
 
 def closed_stdout(message):
