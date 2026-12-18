@@ -468,6 +468,7 @@ Scope {
             }
             InputLevelMonitor {
                 id: inputLevelMonitor
+                animationsEnabled: root.animationsEnabled
                 node: root.services.audioInput.node
                 enabled: InputLevel.wanted(microphoneButton.popupActive, root.services.audioInput.available, root.services.audioInput.muted)
             }

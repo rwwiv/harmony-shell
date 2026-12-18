@@ -750,7 +750,9 @@ clear only on their own next request; Mixer failure appears under the header
 on the next opening. The bar retains its aggregate accessible error.
 Microphone input level reserves no extra row height: its 2px line sits at y25
 inside the 32px row, 2px below the thumb, sharing the track's x range. It draws
-Quiet ink only after a known peak vector and jumps on each reading. The output
+Quiet ink only after a known peak vector. Each reading retargets a damped
+spring without resetting its velocity. With motion off, show the reading directly.
+Source loss resets the reading. The output
 popup has no meter, and mute/unavailable/unknown hides it without moving controls.
 Rounded sliders use the same 18×14px light pill thumb
 and live neutral track colors as switches, with a 4px track and filled neutral

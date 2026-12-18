@@ -830,8 +830,10 @@ return, which stays quiet until focus moves. Press/blur/menu opening hide it.
 Microphone shows a 2px Quiet input-level line inside the unchanged volume row,
 2px below the thumb. It captures only while that screen owns the open microphone
 popup, with an available unmuted source, and stops as closing begins. Before a
-peak vector arrives, or while muted/unavailable, the line stays hidden; values
-jump without animation. The meter's own stream is excluded from Applications.
+peak vector arrives, or while muted/unavailable, the line stays hidden. The
+meter tracks every reading, including background noise. Damping keeps the
+line from twitching with each short fluctuation. This affects only
+the display, not recorded audio. The meter's own stream is excluded from Applications.
 Input level is an accessible Indicator, never announced.
 
 `InputLevelMonitor.qml` wraps `PwNodePeakMonitor` with `node`, `enabled`, `peak`
