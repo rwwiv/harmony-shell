@@ -94,7 +94,7 @@ Scope {
                 if (![label + " on", label + " off"].includes(value.text))
                     throw new Error("text");
                 if (workerTicket === controller.sequence && ticketScreen
-                        && !controller.display({kind: "keyboard", level: -1, text: value.text, muted: false}, ticketScreen))
+                        && !controller.display({kind: "keyboard", lockKey: workerKind, level: -1, text: value.text, muted: false}, ticketScreen))
                     console.warn("harmony-osd: operation=lock reason=presentation_rejected");
             } else {
                 if (!value.error || value.error.operation !== "osd_lock_read" || !["timeout", "read_failed"].includes(value.error.code))

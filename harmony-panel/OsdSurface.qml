@@ -14,7 +14,9 @@ PanelWindow {
     // QsWindow forwards native fractional DPR and notifies when it changes.
     readonly property real sizeScale: Style.osdSizeScale * Placement.sizeBoost(root.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
 
-    visible: presentation.selected && presentation.mapped && screen !== null && screen.width > 0 && screen.height > 0
+    // Mapping can notify QsWindow.screen. Read the stable output from the
+    // presentation instead of re-entering the visibility binding.
+    visible: presentation.selected && presentation.mapped && presentation.screen !== null && presentation.screen.width > 0 && presentation.screen.height > 0
     // Native geometry is integral; keep fractional paint centered without clipping.
     implicitWidth: Math.ceil(Math.max(Style.osdWidth, Style.osdMutedWidth) * sizeScale) + 2 * Style.osdSurfacePadding
     implicitHeight: Math.ceil(Math.max(Style.osdHeight, Style.osdMutedHeight) * sizeScale) + 2 * Style.osdSurfacePadding

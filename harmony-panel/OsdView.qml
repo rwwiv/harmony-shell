@@ -22,6 +22,13 @@ Rectangle {
     readonly property real contentScale: Style.osdScale * sizeScale
     readonly property bool audio: snapshot.kind === "output" || snapshot.kind === "input"
     readonly property bool keyboard: snapshot.kind === "keyboard"
+    // Only the validated LED observer supplies a key. Generic keyboard text
+    // and brightness stages keep their backlight glyph.
+    readonly property string lockPath: !keyboard || hasLevel ? "" : ({
+        caps: "M3 11 L11 3 L19 11 H15 V15 H7 V11 Z M7 19 H15",
+        num: "M9 3 L6 19 M16 3 L13 19 M4 8 H19 M3 14 H18",
+        scroll: "M5 3 H17 M5 19 H17 M11 6 V16 M7 10 L11 6 L15 10 M7 12 L11 16 L15 12"
+    })[snapshot.lockKey] ?? ""
     readonly property bool keyboardAuto: keyboard && snapshot.current === null
     readonly property bool media: ["media", "media-pause", "media-stop", "media-next", "media-previous"].includes(snapshot.kind)
     readonly property bool hasLevel: Number.isFinite(snapshot.level) && snapshot.level >= 0
@@ -153,13 +160,14 @@ Rectangle {
         }
 
         Shape {
+            id: statusIcon
             objectName: "osdStatusIcon"
             x: root.media ? (parent.width - width) / 2 : 12 * root.contentScale + 11 * (root.contentScale - 1)
             y: (parent.height - height) / 2
             width: 22
             height: 22
             scale: root.contentScale * (root.media ? Style.osdMutedIconScale : 1)
-            visible: !root.audio
+            visible: !root.audio && !root.lockPath
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
@@ -170,6 +178,24 @@ Rectangle {
                 PathSvg {
                     path: root.snapshot.kind === "brightness" ? "M11 6 A5 5 0 1 1 10.99 6 M11 1 V3 M11 19 V21 M1 11 H3 M19 11 H21 M4 4 L5.5 5.5 M16.5 16.5 L18 18 M4 18 L5.5 16.5 M16.5 5.5 L18 4" : root.snapshot.kind === "keyboard" ? "M5 16.25 L6.5 12.25 H15.5 L17 16.25 Z M11 8.45 V5.05 M13.54 8.18 L15.35 5.3 M8.46 8.18 L6.65 5.3 M16.39 9.62 L19.45 8.13 M5.61 9.62 L2.55 8.13" : root.snapshot.kind === "media" ? "M7 4 L18 11 L7 18 Z" : root.snapshot.kind === "media-pause" ? "M6 4 H9.5 V18 H6 Z M12.5 4 H16 V18 H12.5 Z" : root.snapshot.kind === "media-stop" ? "M5 5 H17 V17 H5 Z" : root.snapshot.kind === "media-next" ? "M4 4 L13 11 L4 18 Z M17 4 V18" : root.snapshot.kind === "media-previous" ? "M18 4 L9 11 L18 18 Z M5 4 V18" : root.snapshot.kind === "touchpad" ? "M3 3 H19 V19 H3 Z M3 14 H19 M11 14 V19" : root.snapshot.kind === "touchscreen" ? "M4 2 H18 V20 H4 Z M9 17 H13" : "M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"
                 }
+            }
+        }
+
+        Shape {
+            objectName: "osdLockKey"
+            anchors.centerIn: statusIcon
+            width: 22
+            height: 22
+            scale: root.contentScale
+            visible: !!root.lockPath
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: root.foreground
+                strokeWidth: 1.5
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.lockPath }
             }
         }
 
