@@ -11,6 +11,7 @@ Scope {
     required property var controller
     required property var coordinator
     property bool shown: false
+    property bool screenshotBusy: false
     property var targetScreen: null
     // Tests can load the actual host without mapping it or taking input.
     property bool presentationEnabled: true
@@ -93,13 +94,13 @@ Scope {
         exclusiveZone: 0
         WlrLayershell.namespace: surfaceNamespace
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted && !root.screenshotBusy ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         HyprlandFocusGrab {
             // Keep Escape available until dismissal, even when the pointer
             // leaves the card or the confirmation replaces its contents.
             windows: [sessionWindow]
-            active: sessionWindow.visible && root.mappedFrameSubmitted
-            onCleared: if (sessionWindow.visible && root.shown)
+            active: sessionWindow.visible && root.mappedFrameSubmitted && !root.screenshotBusy
+            onCleared: if (sessionWindow.visible && root.shown && !root.screenshotBusy)
                 root.close()
         }
         onVisibleChanged: {

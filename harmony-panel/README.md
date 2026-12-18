@@ -2053,9 +2053,10 @@ period. Their detached interactive applications are not subject to this deadline
 
 ## Native screenshots
 
-Print addresses the native `screenshot capture` IPC endpoint. The panel dismisses
-its popovers, session view, and keybind sheet, then opens `ScreenshotLauncher`
-directly. Its busy state drives notification suppression, preview suppression,
+Print addresses the native `screenshot capture` IPC endpoint. Open panel
+popovers, the session view and the keybind sheet stay visible in the screenshot
+and yield input to the selector until it exits. Hide sensitive content before
+pressing Print. `ScreenshotLauncher` controls notification suppression, preview suppression,
 and the guards against opening other views during selection. The launcher waits
 for the notification service's suppression acknowledgement before its worker runs.
 

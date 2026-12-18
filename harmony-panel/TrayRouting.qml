@@ -19,14 +19,13 @@ QtObject {
     }
 
     function toggle(): bool {
+        if (screenshotBusy)
+            return false;
         if (coordinator.visible && coordinator.activeKind === "tray") {
             coordinator.dismiss();
             return true;
         }
         if (!barShown || !Tray.visibleItems(trayItems).length || !screens.length)
-            return false;
-        // Never interrupt a capture committed to its release handoff.
-        if (screenshotBusy)
             return false;
         const screen = screens.find(candidate => candidate.name === focusedScreen) || screens[0];
         const host = coordinator.hosts.find(candidate => candidate.screen === screen);

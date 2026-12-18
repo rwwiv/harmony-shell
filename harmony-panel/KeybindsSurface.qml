@@ -19,11 +19,13 @@ Scope {
     readonly property var window: host
 
     function toggle(): bool {
+        if (screenshotBusy)
+            return false;
         if (shown) {
             close();
             return true;
         }
-        if (!enabled || screenshotBusy)
+        if (!enabled)
             return false;
         const screen = Quickshell.screens.find(candidate => candidate.name === root.compositor.focusedMonitor?.name) || Quickshell.screens[0];
         if (!screen)
@@ -83,8 +85,6 @@ Scope {
                 root.close();
         }
     }
-    onScreenshotBusyChanged: if (screenshotBusy)
-        close()
     Connections {
         target: Quickshell
         function onScreensChanged() {
@@ -105,7 +105,7 @@ Scope {
         color: "transparent"
         WlrLayershell.namespace: "harmony-keybinds"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted && !root.screenshotBusy ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         mask: Region {
             item: view
         }
@@ -143,7 +143,7 @@ Scope {
         outsideAdmitBars: false
         outsideSurfaces: [{window: host, namespace: "harmony-keybinds", items: [view]}]
         opened: root.shown
-        ready: root.shown && root.mappedFrameSubmitted
+        ready: root.shown && root.mappedFrameSubmitted && !root.screenshotBusy
         onDismissed: root.close()
     }
 }

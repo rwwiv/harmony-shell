@@ -39,6 +39,7 @@ PanelWindow {
     property Component contentComponent
     property bool animationsEnabled: true
     property bool mappingEnabled: true
+    property bool screenshotBusy: false
     readonly property bool modalGrab: Quickshell.env("HARMONY_PANEL_RETAIN_POPUP_FOCUS") !== "0"
     // Resource/input ownership ends at close; only pixels outlive logical openness.
     property bool opened: false
@@ -205,7 +206,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     // Enable keyboard input only after the first mapping commit; the native
     // grab in PanelInstance admits this surface and the bars.
-    WlrLayershell.keyboardFocus: opened && mappedFrameSubmitted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened && mappedFrameSubmitted && !screenshotBusy ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     onImplicitHeightChanged: updatePosition()
     onSurfaceWidthChanged: updatePosition()
     onScreenChanged: updatePosition()
@@ -332,7 +333,7 @@ PanelWindow {
     PanelPopupFrame {
         id: frame
         parent: popupPlacementHost
-        focusFollowsPointer: root.opened
+        focusFollowsPointer: root.opened && !root.screenshotBusy
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
         attachedTop: root.placement === "top" && root.panelGap <= 0

@@ -13,7 +13,7 @@ IpcHandler {
     }
 
     function toggle(): bool {
-        if (!ready())
+        if (!ready() || surface.screenshotBusy)
             return false;
         if (surface.shown) {
             surface.close();

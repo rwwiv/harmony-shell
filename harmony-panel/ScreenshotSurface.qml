@@ -328,7 +328,8 @@ Scope {
                     exporter.requestId = client.request("export", {
                         rect: root.selection,
                         sources: root.sources,
-                        deferSave: root.previewEnabled
+                        deferSave: root.previewEnabled,
+                        notify: !root.previewEnabled
                     });
                     exporter.captureGeneration = root.generation;
                     exporter.pending = true;
@@ -426,11 +427,6 @@ Scope {
                     });
                 }
                 root.close();
-                if (!root.previewEnabled)
-                    client.request("notify", {
-                        path: data.path,
-                        warning: data.warning
-                    });
             } catch (error) {
                 root.fail("Invalid screenshot export: " + error);
             }

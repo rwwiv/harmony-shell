@@ -112,6 +112,8 @@ Scope {
         workspace.activate();
     }
     function requestSession(screen, keyboard = false) {
+        if (screenshotSurface.busy)
+            return false;
         if (!Quickshell.screens.includes(screen)) {
             console.warn("harmony-panel: Session handoff skipped, screen unavailable", screen ? screen.name : "");
             return false;
@@ -278,6 +280,7 @@ Scope {
     }
     SessionSurface {
         id: sessionHost
+        screenshotBusy: screenshotSurface.busy
         animationsEnabled: root.animationsEnabled
         controller: sessionState
         coordinator: popovers
@@ -321,9 +324,8 @@ Scope {
         function capture(): bool {
             if (!root.nativeScreenshot || screenshotSurface.busy)
                 return false;
-            popovers.dismiss();
-            keybindsHost.close();
-            sessionHost.close();
+            // Keep the current view mapped for the frozen frame. Its input
+            // handoff follows busy, including startup failure and cancellation.
             return screenshotSurface.open();
         }
         function profile(): bool {

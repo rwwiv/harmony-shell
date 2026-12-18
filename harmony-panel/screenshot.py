@@ -506,6 +506,15 @@ def dispatch(request, leases, directories=None):
         return {"directory": directory}
     if operation == "export":
         result = export(args)
+        # The worker exits after queuing cleanup. Its socket can close before
+        # the cleanup reply, so hand off the notification before replying.
+        if args.get("notify") and not args.get("deferSave"):
+            try:
+                GUARDIAN.submit("notify", {"path": result["path"], "warning": result["warning"]})
+            except (OSError, ValueError, RuntimeError) as exc:
+                # The file is already saved. Never replay an ambiguous handoff.
+                print(f"harmony screenshot operation=notify id={request.get('id')}: {exc}",
+                      file=sys.stderr, flush=True)
         return result
     if operation == "cleanup":
         directory = args["directory"]

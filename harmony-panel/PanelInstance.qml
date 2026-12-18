@@ -68,6 +68,7 @@ Scope {
 
     PanelPopover {
         id: sharedPopup
+        screenshotBusy: root.services.notificationCaptureActive === true
         animationsEnabled: root.animationsEnabled
         panelWindow: panel
         panelHeight: root.barHeight
@@ -135,7 +136,7 @@ Scope {
         outsideSurfaces: [sharedPopup.outsideSurface]
         outsideInnerLayers: sharedPopup.outsideInnerLayers
         opened: root.ownsPopup && sharedPopup.opened
-        ready: opened && sharedPopup.mappedFrameSubmitted
+        ready: opened && sharedPopup.mappedFrameSubmitted && !sharedPopup.screenshotBusy
         onDismissed: {
             root.coordinator.dismiss(root);
         }
