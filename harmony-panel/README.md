@@ -1654,11 +1654,13 @@ Keep awake holds one logind `idle` inhibitor in `block` mode through a root-owne
 visibility and screen delegates. It does not take a `sleep` lock, so manual
 suspend remains available. `PersistentProperties` retains requested
 state across QML reloads; `idle_intent.py` restores it across process restarts.
-The one-shot helper atomically saves private intent under
+Both helpers start with the panel and accept bounded requests while it runs.
+The intent listener atomically saves private intent under
 `$XDG_RUNTIME_DIR/harmony-panel/`, keyed by boot ID and
 `HYPRLAND_INSTANCE_SIGNATURE`. A new login or compositor instance starts off.
-Missing session identity and invalid startup storage surface as errors. Toggles
-apply immediately; saving is asynchronous and does not disable the button.
+Missing session identity and invalid startup storage surface as errors. Once
+the initial load settles, toggles apply immediately. Saving is asynchronous
+and does not disable the button.
 Writes are serialized, with rapid clicks coalesced to the latest intent. Save
 failures are logged without rollback or visible errors. A crash before a save
 finishes can lose that change. The holder uses the existing PyGObject dependency;

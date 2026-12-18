@@ -17,9 +17,9 @@ Scope {
     readonly property bool soundSyncFailed: enabled && actionError !== ""
     readonly property bool actionBusy: busy
     property string operation: "get"
-    property string lastStderr: ""
-    property var response: null
-    property bool invalidResponse: false
+    property int requestId: 0
+    property bool workerReady: false
+    property bool workerInvalid: false
     property bool savingSeed: false
 
     function publish(value, owned) {
@@ -31,25 +31,32 @@ Scope {
     function startMetadata(action, value) {
         operation = action;
         sentDesired = value;
-        lastStderr = "";
-        response = null;
-        invalidResponse = false;
+        requestId++;
         busy = true;
-        metadata.running = true;
+        requestDeadline.restart();
+        if (workerReady)
+            sendMetadata();
     }
-    function finish(code, status) {
+    function sendMetadata() {
+        const request = {version: 1, id: requestId, op: operation};
+        if (operation === "set")
+            request.enabled = sentDesired;
+        metadata.write(JSON.stringify(request) + "\n");
+    }
+    function finish(error, value) {
         if (!busy)
             return;
+        requestDeadline.stop();
         busy = false;
-        if (code !== 0 || status !== 0 || (operation === "get" && (!response || invalidResponse))) {
-            console.warn("harmony-panel dnd: metadata " + operation + " failed: exit", code, lastStderr);
+        if (error) {
+            console.warn("harmony-panel dnd: metadata " + operation + " failed: id=" + requestId, error);
             if (operation === "set")
                 actionError = "PipeWire DND metadata sync failed.";
         } else if (operation === "get") {
             // A late seed must not overwrite an explicit choice.
             if (queuedDesired === null) {
                 savingSeed = true;
-                sentDesired = response.enabled;
+                sentDesired = value;
                 stateFile.setText(sentDesired ? "1" : "0");
             }
         } else {
@@ -57,6 +64,44 @@ Scope {
         }
         loaded = true;
         Qt.callLater(flush);
+    }
+    function invalidateWorker(reason) {
+        workerReady = false;
+        workerInvalid = true;
+        startupDeadline.stop();
+        if (busy)
+            finish(reason, false);
+        else
+            console.warn("harmony-panel dnd: " + reason);
+        if (metadata.running)
+            metadata.signal(9); // The worker's pw-metadata child dies with it.
+    }
+    function receive(line) {
+        if (workerInvalid)
+            return;
+        try {
+            if (line.length > 4096)
+                throw new Error("Oversized metadata response");
+            const reply = JSON.parse(line);
+            if (!reply || reply.version !== 1)
+                throw new Error("Invalid metadata protocol version");
+            if (!workerReady) {
+                if (reply.type !== "ready")
+                    throw new Error("Missing metadata worker readiness");
+                startupDeadline.stop();
+                workerReady = true;
+                if (busy)
+                    sendMetadata();
+                return;
+            }
+            if (!busy || reply.id !== requestId || reply.op !== operation || typeof reply.ok !== "boolean"
+                    || (reply.ok && operation === "get" && typeof reply.enabled !== "boolean")
+                    || (!reply.ok && (typeof reply.error !== "string" || !reply.error)))
+                throw new Error("Unexpected metadata response");
+            finish(reply.ok ? "" : reply.error, reply.enabled);
+        } catch (error) {
+            invalidateWorker(String(error));
+        }
     }
     function flush() {
         if (busy || queuedDesired === null)
@@ -137,32 +182,43 @@ Scope {
     }
     Process {
         id: metadata
-        command: ["timeout", "--kill-after=1s", "5s", "python3", "-B", root.helperPath, "dnd-metadata", root.operation].concat(root.operation === "set" ? [root.sentDesired ? "true" : "false"] : [])
+        command: ["python3", "-B", root.helperPath, "dnd-metadata", "--serve"]
+        stdinEnabled: true
+        running: true
+        onStarted: {
+            root.workerInvalid = false;
+            startupDeadline.restart();
+        }
         stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const value = JSON.parse(line);
-                    if (root.response !== null || typeof value.enabled !== "boolean")
-                        throw new Error("Invalid metadata response");
-                    root.response = value;
-                } catch (error) {
-                    root.invalidResponse = true;
-                    root.lastStderr = String(error);
-                }
-            }
+            onRead: line => root.receive(line)
         }
         stderr: SplitParser {
-            onRead: line => root.lastStderr = line.slice(0, 1024)
+            onRead: line => console.warn("harmony-panel dnd: metadata worker:", line.slice(0, 1024))
         }
-        // The installed metadata references but does not define QProcess enums.
-        // qmllint disable signal-handler-parameters
-        onExited: (code, status) => root.finish(code, status)
-        onRunningChanged: {
-            if (!running && root.busy) {
-                root.lastStderr = root.lastStderr || "Process failed to start";
-                root.finish(-1, 1);
-            }
+        onRunningChanged: if (!running) {
+            startupDeadline.stop();
+            root.workerReady = false;
+            if (!root.workerInvalid && root.busy)
+                root.finish("Metadata worker stopped before replying", false);
+            else if (!root.workerInvalid)
+                console.warn("harmony-panel dnd: metadata worker stopped");
+            root.workerInvalid = true;
+            retry.restart();
         }
-        // qmllint enable signal-handler-parameters
+    }
+    Timer {
+        id: startupDeadline
+        interval: 2000
+        onTriggered: root.invalidateWorker("Metadata worker readiness deadline exceeded")
+    }
+    Timer {
+        id: requestDeadline
+        interval: 5000
+        onTriggered: root.invalidateWorker("Metadata request deadline exceeded")
+    }
+    Timer {
+        id: retry
+        interval: 1000
+        onTriggered: metadata.running = true
     }
 }

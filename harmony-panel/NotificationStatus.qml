@@ -58,7 +58,8 @@ Scope {
         ready = subscribed && value.ready;
         unseen = ready ? value.unseen : 0;
         historyShown = value.historyShown === true;
-        for (const key of ["enabled", "shown", "loaded", "busy", "actionError", "errorText", "soundSyncFailed"])
+        dnd.serviceError = value.dnd.errorText || "";
+        for (const key of ["enabled", "shown", "loaded", "busy", "actionError", "soundSyncFailed"])
             if (value.dnd[key] !== undefined)
                 dnd[key] = value.dnd[key];
         retryMs = 250;
@@ -80,7 +81,8 @@ Scope {
         queued = [];
         dnd.enabled = null;
         dnd.shown = null;
-        dnd.errorText = "Notification service unavailable.";
+        dnd.commandError = "";
+        dnd.serviceError = "Notification service unavailable.";
         sync.stop();
         syncDeadline.stop();
         if (active && !stopping && !reconnect.running) {
@@ -158,8 +160,9 @@ Scope {
         if (operation?.context !== undefined) {
             acknowledgedContext = success && ready && operation.epoch === epoch ? operation.context : "";
         }
+        if (operation?.target === "dnd")
+            dnd.commandError = success ? "" : "Could not change Do not disturb.";
         if (!success) {
-            dnd.actionError = "Notification service command failed.";
             console.warn("harmony-shell notifications: IPC failed operation=" + (operation?.method || "unknown") + " exit=" + code);
         }
         Qt.callLater(flush);
@@ -190,9 +193,13 @@ Scope {
         property bool ownChange: false
         property bool soundSyncFailed: false
         property string actionError: ""
-        property string errorText: "Notification service unavailable."
+        property string serviceError: "Notification service unavailable."
+        property string commandError: ""
+        readonly property string errorText: serviceError || commandError
         function setEnabled(value) {
-            return typeof value === "boolean" && root.request("dnd", "set", [String(value)]);
+            const accepted = typeof value === "boolean" && root.request("dnd", "set", [String(value)]);
+            commandError = accepted ? "" : "Could not change Do not disturb.";
+            return accepted;
         }
         function refresh(toggle) {
             return toggle && typeof shown === "boolean" ? setEnabled(!shown) : false;

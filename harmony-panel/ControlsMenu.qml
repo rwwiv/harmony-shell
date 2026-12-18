@@ -205,7 +205,7 @@ Controls.Control {
                 labelVisible: false
                 text: "Do not disturb"
                 modeEnabled: root.dndEnabled
-                busy: root.dndBusy
+                // DND accepts new intent while its previous write settles.
                 ownChange: root.dndOwnChange
                 animationsEnabled: root.animationsEnabled
                 iconComponent: DndIcon {

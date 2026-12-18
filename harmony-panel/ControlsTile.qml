@@ -52,7 +52,7 @@ PopupActionRow {
     readonly property string statusText: modeEnabled === null ? "Unknown" : modeEnabled ? "On" : "Off"
     implicitHeight: Math.max(Style.popupButtonHeight, contentItem.implicitHeight + 2 * Style.popupButtonVerticalInset)
     horizontalPadding: Style.compactSpacing
-    enabled: modeEnabled !== null
+    enabled: modeEnabled !== null && !busy
     Accessible.checkable: true
     Accessible.checked: inverted
     Accessible.description: statusText

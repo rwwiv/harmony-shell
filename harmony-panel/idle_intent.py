@@ -1,4 +1,4 @@
-"""Atomic Keep awake intent for one Hyprland session. No idle/service actions."""
+"""Resident storage for Keep awake intent scoped to one Hyprland session."""
 
 import hashlib
 import json
@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 MAX_BYTES = 4096
+MAX_REQUEST_BYTES = 256
 
 
 def session_key(environ, boot_id):
@@ -94,24 +95,43 @@ def save(path, key, enabled):
     return {"found": True, "enabled": enabled}
 
 
-def main(args):
-    if args not in (["load"], ["save", "true"], ["save", "false"]):
-        raise ValueError("Usage: idle_intent.py load | save true|false")
+def apply_request(request):
     path, key = state_path(os.environ)
-    result = (
-        load(path, key) if args[0] == "load" else save(path, key, args[1] == "true")
-    )
-    print(json.dumps({"version": 1, "ok": True, **result}), flush=True)
+    if request["operation"] == "load":
+        return load(path, key)
+    return save(path, key, request["enabled"])
+
+
+def serve(stream):
+    print(json.dumps({"version": 1, "ready": True}), flush=True)
+    last_request = 0
+    while frame := stream.readline(MAX_REQUEST_BYTES + 1):
+        if len(frame) > MAX_REQUEST_BYTES or not frame.endswith(b"\n"):
+            raise ValueError("Invalid Keep awake intent request size")
+        request = json.loads(frame)
+        if (
+            not isinstance(request, dict)
+            or type(request.get("version")) is not int
+            or request["version"] != 1
+            or type(request.get("id")) is not int
+            or not last_request < request["id"] <= 2**31 - 1
+            or request.get("operation") not in ("load", "save")
+            or (request["operation"] == "save" and type(request.get("enabled")) is not bool)
+        ):
+            raise ValueError("Invalid Keep awake intent request")
+        last_request = request["id"]
+        try:
+            result = {"ok": True, **apply_request(request)}
+        except (OSError, ValueError) as error:
+            result = {"ok": False, "error": str(error)[:256]}
+        print(json.dumps({"version": 1, "id": last_request, **result}), flush=True)
 
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1:])
+        if sys.argv[1:] != ["--serve"]:
+            raise ValueError("Usage: idle_intent.py --serve")
+        serve(sys.stdin.buffer)
     except (OSError, ValueError) as error:
-        message = str(error)[:512]
-        print(
-            json.dumps({"operation": "keep_awake_intent", "error": message}),
-            file=sys.stderr,
-        )
-        print(json.dumps({"version": 1, "ok": False, "error": message}), flush=True)
+        print("keep_awake_intent: " + str(error)[:256], file=sys.stderr)
         sys.exit(1)

@@ -7,68 +7,114 @@ Scope {
     property string intentHelper: "idle_intent.py"
     property string helperDirectory: Quickshell.shellPath(".")
     property int persistenceTimeoutMs: 3000
+    property int retryIntervalMs: 5000
+    property bool listenerReady: false
     property bool loaded: false
-    property bool pending: false
-    property bool expired: false
-    property string operation: "load"
-    property bool desired: false
+    property var request: null
+    property int requestId: 0
     property var queuedDesired: null
-    property var response: null
     property string persistenceError: ""
     readonly property var enabled: persisted.initialized ? persisted.enabled : null
-    readonly property bool actionBusy: pending && operation === "load" && !persisted.initialized
+    readonly property bool actionBusy: !loaded || !persisted.initialized
     readonly property bool daemonStopped: daemon.enabled === true
     readonly property string errorText: persistenceError || inhibition.errorText || daemon.errorText
     onDaemonStoppedChanged: if (daemonStopped)
         console.warn("harmony-panel: idle inhibition", "hypridle is stopped; lock and sleep won't run")
-    onErrorTextChanged: {
-        if (errorText)
-            console.warn("harmony-panel: idle inhibition", errorText);
-    }
+    onErrorTextChanged: if (errorText)
+        console.warn("harmony-panel: idle inhibition", errorText)
 
-    function begin(action, value) {
-        if (pending)
-            return;
-        operation = action;
-        desired = value;
-        response = null;
-        expired = false;
-        persistenceError = "";
-        pending = true;
-        process.running = true;
+    function startListener() {
         deadline.restart();
+        worker.running = true;
+    }
+    function send(operation, value) {
+        if (!listenerReady || request !== null)
+            return;
+        const next = {version: 1, id: ++requestId, operation: operation};
+        if (operation === "save")
+            next.enabled = value;
+        request = next;
+        deadline.restart();
+        worker.write(JSON.stringify(request) + "\n");
     }
     function setEnabled(value) {
-        if (typeof value !== "boolean" || !loaded || !persisted.initialized)
+        if (typeof value !== "boolean" || actionBusy)
             return;
         persisted.enabled = value;
-        if (pending)
-            queuedDesired = value;
-        else {
-            queuedDesired = null;
-            begin("save", value);
-        }
+        queuedDesired = value;
+        flushQueued();
     }
     function flushQueued() {
-        if (pending || queuedDesired === null)
+        if (!listenerReady || request !== null || queuedDesired === null)
             return;
         const value = queuedDesired;
         queuedDesired = null;
-        begin("save", value);
+        send("save", value);
     }
     function persistenceFailed(message) {
-        if (operation === "save")
-            console.warn("harmony-panel keep_awake_intent", "operation=save", message);
+        const operation = request?.operation;
+        if (operation === "save" || loaded)
+            console.warn("harmony-panel keep_awake_intent", "operation=" + (operation || "startup"), message);
         else
             persistenceError = message;
     }
+    function invalidate(message) {
+        persistenceFailed(message);
+        request = null;
+        listenerReady = false;
+        deadline.stop();
+        worker.signal(9);
+    }
+    function receive(line) {
+        if (!deadline.running)
+            return;
+        let value;
+        try {
+            if (line.length > 4096)
+                throw new Error("Oversized reply");
+            value = JSON.parse(line);
+            if (!value || value.version !== 1)
+                throw new Error("Invalid version");
+            if (!listenerReady && value.ready === true) {
+                listenerReady = true;
+                send("load", false);
+                return;
+            }
+            if (request === null || value.id !== request.id || typeof value.ok !== "boolean"
+                    || (value.ok && (typeof value.enabled !== "boolean" || typeof value.found !== "boolean"))
+                    || (!value.ok && typeof value.error !== "string"))
+                throw new Error("Invalid reply");
+        } catch (_) {
+            invalidate("Invalid Keep awake persistence response.");
+            return;
+        }
+        deadline.stop();
+        if (!value.ok) {
+            persistenceFailed(value.error);
+        } else if (request.operation === "save") {
+            if (!value.found || value.enabled !== request.enabled)
+                persistenceFailed("Keep awake intent write was not confirmed.");
+        } else {
+            persistenceError = "";
+            loaded = true;
+            if (persisted.initialized) {
+                // A reload or worker restart must not replace a newer live choice.
+                queuedDesired = !value.found || value.enabled !== persisted.enabled ? persisted.enabled : null;
+            } else {
+                persisted.enabled = value.enabled;
+                persisted.initialized = true;
+            }
+        }
+        request = null;
+        flushQueued();
+    }
     function refresh(toggle) {
-        if (!pending && !loaded)
-            begin("load", false);
-        else if (toggle && enabled !== null)
+        if (!toggle && !loaded)
+            send("load", false);
+        else if (toggle && !actionBusy)
             setEnabled(!enabled);
     }
-    Component.onCompleted: begin("load", false)
+    Component.onCompleted: startListener()
 
     PersistentProperties {
         id: persisted
@@ -78,73 +124,33 @@ Scope {
     }
 
     Process {
-        id: process
-        command: ["python3", "-B", root.helperDirectory + "/" + root.intentHelper, root.operation].concat(root.operation === "save" ? [root.desired ? "true" : "false"] : [])
+        id: worker
+        command: ["python3", "-B", root.helperDirectory + "/" + root.intentHelper, "--serve"]
+        stdinEnabled: true
+        onRunningChanged: if (!running) {
+            if (deadline.running || root.listenerReady)
+                root.persistenceFailed("Keep awake persistence listener stopped.");
+            deadline.stop();
+            root.request = null;
+            root.listenerReady = false;
+            retry.restart();
+        }
         stdout: SplitParser {
-            onRead: line => {
-                if (root.expired)
-                    return;
-                try {
-                    const value = JSON.parse(line);
-                    if (root.response !== null || value.version !== 1 || typeof value.ok !== "boolean" || (value.ok && (typeof value.enabled !== "boolean" || typeof value.found !== "boolean")) || (!value.ok && typeof value.error !== "string"))
-                        throw new Error("Invalid response");
-                    root.response = value;
-                } catch (error) {
-                    root.expired = true;
-                    root.persistenceFailed("Invalid Keep awake persistence response.");
-                    process.signal(9);
-                }
-            }
+            onRead: line => root.receive(line)
         }
         stderr: SplitParser {
-            onRead: line => console.warn("harmony-panel keep_awake_intent", line.slice(0, 1024))
+            onRead: line => console.warn("harmony-panel keep_awake_intent", line.slice(0, 512))
         }
-        // Installed Quickshell metadata omits QProcess::ExitStatus's enum declaration.
-        // qmllint disable signal-handler-parameters
-        onExited: (exitCode, exitStatus) => {
-            deadline.stop();
-            root.pending = false;
-            Qt.callLater(root.flushQueued);
-            if (root.expired)
-                return;
-            const value = root.response;
-            if (exitCode !== 0 || exitStatus !== 0 || !value || !value.ok) {
-                root.persistenceFailed(value && value.error ? value.error : "Keep awake intent could not be " + (root.operation === "load" ? "loaded." : "saved."));
-                return;
-            }
-            if (root.operation === "save" && (!value.found || value.enabled !== root.desired)) {
-                root.persistenceFailed("Keep awake intent write was not confirmed.");
-                return;
-            }
-            root.loaded = true;
-            if (root.operation === "save")
-                return; // A completed write must never replace a newer live choice.
-            if (persisted.initialized) {
-                // Reloads retain live intent even if the previous save was unfinished.
-                if (!value.found || value.enabled !== persisted.enabled)
-                    root.begin("save", persisted.enabled);
-                return;
-            }
-            persisted.enabled = value.enabled;
-            persisted.initialized = true;
-        }
-        // qmllint enable signal-handler-parameters
     }
     Timer {
         id: deadline
         interval: root.persistenceTimeoutMs
-        onTriggered: {
-            root.expired = true;
-            root.persistenceFailed("Keep awake persistence timed out; saved intent is unknown.");
-            if (root.operation === "load")
-                root.loaded = false;
-            if (process.running)
-                process.signal(9);
-            else {
-                root.pending = false;
-                root.flushQueued();
-            }
-        }
+        onTriggered: root.invalidate("Keep awake persistence timed out; saved intent is unknown.")
+    }
+    Timer {
+        id: retry
+        interval: root.retryIntervalMs
+        onTriggered: root.startListener()
     }
 
     // Observe only. Never stop/start hypridle or infer saved intent from its state.
