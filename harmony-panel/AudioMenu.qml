@@ -126,6 +126,7 @@ Controls.Control {
                 label: root.microphone ? "Input device" : "Output device"
                 model: root.devices
                 textRole: "name"
+                identityRole: "id"
                 currentIndex: root.available ? root.devices.findIndex(device => device.selected) : -1
                 displayText: root.available ? root.deviceName : root.hasDefaultDevice ? "Unknown" : "None"
                 commit: "request"
@@ -262,19 +263,22 @@ Controls.Control {
             objectName: "audioEffectsControls"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            // Only while EasyEffects runs and has presets for this pipeline.
-            visible: root.effectsPresets.length > 0
+            visible: root.effectsPresets.length > 0 || !!root.effectsController?.errorText
             spacing: Style.spaceAttached
             PopupSelector {
                 id: effectsSelector
                 objectName: "effectsSelector"
+                visible: root.effectsPresets.length > 0
                 width: parent.width
                 label: "Effects"
-                model: root.effectsPresets
+                model: root.effectsPresets.map(preset => ({ label: preset }))
+                identityRole: "label"
                 currentIndex: root.effectsPresets.indexOf(root.effectsActive)
                 displayText: root.effectsActive || "\u2014"
                 commit: "request"
                 pending: root.effectsController !== null && root.effectsController.pendingKind === root.effectsKind
+                blocked: root.effectsController?.busy === true && !pending
+                blockedReason: qsTr("EasyEffects is busy.")
                 popupHost: root.popupHost
                 font.family: root.font.family
                 cornerScale: root.cornerScale

@@ -472,10 +472,9 @@ Scope {
                 streamError: root.services.audioStreams.errorText
                 onStreamVolumeRequested: (streamId, volume) => root.services.audioStreams.setVolume(streamId, volume, true)
                 popupActive: root.ownsPopup && root.coordinator.current === microphoneButton && sharedPopup.opened
-                onPopupRequested: {
-                    root.services.easyEffects?.refresh();
-                    root.coordinator.toggle(root, microphoneButton, "microphone", microphoneButton.closeRequested);
-                }
+                onPopupActiveChanged: if (popupActive)
+                    root.services.easyEffects?.refresh()
+                onPopupRequested: root.coordinator.toggle(root, microphoneButton, "microphone", microphoneButton.closeRequested)
             }
             AudioButton {
                 id: outputButton
@@ -489,10 +488,9 @@ Scope {
                 streamError: root.services.audioStreams.errorText
                 onStreamVolumeRequested: (streamId, volume) => root.services.audioStreams.setVolume(streamId, volume, false)
                 popupActive: root.ownsPopup && root.coordinator.current === outputButton && sharedPopup.opened
-                onPopupRequested: {
-                    root.services.easyEffects?.refresh();
-                    root.coordinator.toggle(root, outputButton, "output", outputButton.closeRequested);
-                }
+                onPopupActiveChanged: if (popupActive)
+                    root.services.easyEffects?.refresh()
+                onPopupRequested: root.coordinator.toggle(root, outputButton, "output", outputButton.closeRequested)
             }
             BatteryButton {
                 id: batteryButton

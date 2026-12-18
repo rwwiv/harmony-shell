@@ -1,8 +1,7 @@
 import QtQuick
 import Quickshell.Io
 
-// EasyEffects presets, read on demand through easyeffects_presets.py.
-// Nothing here starts EasyEffects; when it isn't running, `running` is false.
+// The bridge stays resident but only contacts an already running EasyEffects.
 QtObject {
     id: root
     required property string helperPath
@@ -10,80 +9,105 @@ QtObject {
     property bool running: false
     property var presets: ({output: [], input: []})
     property var active: ({output: "", input: ""})
-    // "output" or "input" while a load is in flight.
-    property string pendingKind: ""
     property string errorText: ""
-    property var response: null
-    readonly property bool busy: root.process.running
+    property bool ready: false
+    property int serial: 0
+    property var pending: null
+    readonly property string pendingKind: pending?.kind || ""
+    readonly property bool busy: pending !== null
 
     function refresh() {
-        if (busy)
-            return;
-        errorText = "";
         run(["status"]);
     }
     function load(kind, name) {
-        if (busy || !running || active[kind] === name)
-            return;
-        pendingKind = kind;
-        errorText = "";
-        run(["load", kind, name]);
+        if (running && presets[kind]?.includes(name) && active[kind] !== name)
+            run(["load", kind, name]);
     }
     function run(args) {
-        response = null;
-        root.process.command = ["python3", "-B", helperPath].concat(args);
-        root.process.running = true;
-        root.deadline.restart();
+        if (busy)
+            return;
+        if (!ready || !process.running) {
+            errorText = "EasyEffects helper unavailable.";
+            return;
+        }
+        errorText = "";
+        pending = {id: ++serial, kind: args[1], name: args[2]};
+        deadline.restart();
+        process.write(JSON.stringify({id: serial, args: args}) + "\n");
     }
-    function apply(value) {
-        if (!value || value.version !== 1 || typeof value.ok !== "boolean")
-            throw new Error("invalid response");
-        if (!value.ok) {
-            errorText = typeof value.error === "string" ? value.error : "EasyEffects request failed.";
+    function finish(error) {
+        if (!pending)
             return;
+        deadline.stop();
+        if (error) {
+            console.warn("harmony-panel easyeffects", pending.id, pendingKind || "status", error);
+            errorText = error;
         }
-        running = value.running === true;
-        if (!running) {
-            presets = {output: [], input: []};
-            active = {output: "", input: ""};
+        pending = null;
+    }
+    function validPipeline(value, kind) {
+        return Array.isArray(value.presets[kind]) && value.presets[kind].every(name => typeof name === "string") && typeof value.active[kind] === "string";
+    }
+    function receive(line) {
+        if (!ready || !pending)
             return;
+        try {
+            const value = JSON.parse(line);
+            if (!Number.isInteger(value.id))
+                throw new Error("missing request id");
+            if (value.id !== pending.id)
+                return;
+            if (value.version !== 1 || typeof value.ok !== "boolean")
+                throw new Error("invalid response");
+            if (!value.ok) {
+                finish(typeof value.error === "string" && value.error || "EasyEffects request failed.");
+                return;
+            }
+            if (typeof value.running !== "boolean" || (value.running && !["input", "output"].every(kind => validPipeline(value, kind))))
+                throw new Error("invalid status");
+            if (pendingKind && (!value.running || value.active[pendingKind] !== pending.name)) {
+                finish("EasyEffects didn't confirm the preset.");
+                return;
+            }
+            presets = value.running ? value.presets : {output: [], input: []};
+            active = value.running ? value.active : {output: "", input: ""};
+            running = value.running;
+            finish("");
+        } catch (_) {
+            finish("EasyEffects returned an unreadable response.");
         }
-        presets = {output: value.presets.output || [], input: value.presets.input || []};
-        active = {output: value.active.output || "", input: value.active.input || ""};
     }
 
     property Process process: Process {
+        command: ["python3", "-B", root.helperPath, "listen"]
+        stdinEnabled: true
+        running: true
+        onStarted: root.ready = true
+        onRunningChanged: if (!running) {
+            root.ready = false;
+            root.running = false;
+            root.finish("EasyEffects helper stopped.");
+            if (!root.errorText)
+                root.errorText = "EasyEffects helper unavailable.";
+            root.retry.restart();
+        }
         stdout: SplitParser {
-            onRead: line => {
-                try {
-                    root.response = JSON.parse(line);
-                } catch (error) {
-                    root.response = null;
-                }
-            }
+            onRead: line => root.receive(line)
         }
         stderr: SplitParser {
             onRead: line => console.warn("harmony-panel easyeffects", line.slice(0, 512))
         }
-        // qmllint disable signal-handler-parameters
-        onExited: (exitCode, exitStatus) => {
-            root.deadline.stop();
-            const kind = root.pendingKind;
-            root.pendingKind = "";
-            try {
-                root.apply(root.response);
-            } catch (error) {
-                root.errorText = "EasyEffects returned an unreadable response.";
-            }
-            if (root.errorText)
-                console.warn("harmony-panel easyeffects", "kind=" + (kind || "status"), "exit=" + exitCode, root.errorText);
-        }
-        // qmllint enable signal-handler-parameters
+    }
+    property Timer retry: Timer {
+        interval: 5000
+        onTriggered: root.process.running = true
     }
     property Timer deadline: Timer {
         interval: root.timeoutMs
         onTriggered: {
-            root.errorText = "EasyEffects didn't respond.";
+            root.ready = false;
+            root.running = false;
+            root.finish("EasyEffects didn't respond.");
             root.process.signal(9);
         }
     }

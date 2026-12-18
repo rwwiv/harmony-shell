@@ -110,18 +110,36 @@ def load(kind, name):
     return {"version": 1, "ok": False, "error": f"EasyEffects didn't confirm {name}."}
 
 
-def main(argv):
+def execute(argv):
     try:
         if argv == ["status"]:
             result = status()
         elif len(argv) == 3 and argv[0] == "load":
             result = load(argv[1], argv[2])
         else:
-            print("usage: easyeffects_presets.py status | load <output|input> <name>", file=sys.stderr)
-            return 2
+            return {"version": 1, "ok": False, "error": "Invalid preset request."}
     except OSError as error:
         print(f"easyeffects_presets: {type(error).__name__}", file=sys.stderr)
         result = {"version": 1, "ok": False, "error": "EasyEffects didn't respond."}
+    return result
+
+
+def main(argv):
+    if argv == ["listen"]:
+        for line in sys.stdin:
+            message = json.loads(line)
+            request_id = message["id"]
+            args = message["args"]
+            if type(request_id) is not int or not isinstance(args, list) or not all(
+                isinstance(arg, str) for arg in args
+            ):
+                raise ValueError("invalid preset request")
+            print(json.dumps(dict(execute(args), id=request_id)), flush=True)
+        return 0
+    if argv != ["status"] and not (len(argv) == 3 and argv[0] == "load"):
+        print("usage: easyeffects_presets.py status | load <output|input> <name> | listen", file=sys.stderr)
+        return 2
+    result = execute(argv)
     print(json.dumps(result), flush=True)
     return 0 if result.get("ok") else 1
 
