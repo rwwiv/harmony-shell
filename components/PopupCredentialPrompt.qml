@@ -20,6 +20,7 @@ Controls.Control {
     property string displayText: "Enter this code on the device."
     property bool animationsEnabled: true
     property Item returnFocus: null
+    property int openingReason: Qt.OtherFocusReason
     property alias field: inputField
     property alias visibilityCommand: visibilityButton
     property bool passwordVisible: false
@@ -83,18 +84,19 @@ Controls.Control {
         departureHeight = 0;
         contentEntrance.restart();
         if (hasField)
-            inputField.forceActiveFocus(Qt.PopupFocusReason);
+            inputField.forceActiveFocus(openingReason);
         else
-            cancelButton.forceActiveFocus(Qt.PopupFocusReason);
+            cancelButton.forceActiveFocus(openingReason);
         pairFocus.currentIndex = hasField ? 1 : 0;
         Qt.callLater(() => {
             if (showing)
                 revealRequested(implicitHeight + validationRoom);
         });
     }
-    function open() {
+    function open(reason = Qt.OtherFocusReason) {
         if (!validVariant || !contextCurrent || !controllerReady)
             return false;
+        openingReason = reason;
         clearDraft();
         validationText = "";
         failureText = "";
@@ -129,7 +131,7 @@ Controls.Control {
             lastDrawnHeight = 0;
         contentEntrance.settle();
         if (restoreFocus && returnFocus && returnFocus.visible && returnFocus.enabled)
-            returnFocus.forceActiveFocus(Qt.OtherFocusReason);
+            returnFocus.forceActiveFocus(openingReason);
         departing = false;
         dismissed(reason);
     }
@@ -451,7 +453,7 @@ Controls.Control {
                         border.width: 1
                         border.color: Qt.tint(color, PopupStyle.buttonEdge)
                         PopupFocusRing {
-                            active: inputField.activeFocus && inputField.focusReason !== Qt.MouseFocusReason
+                            active: inputField.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(inputField.focusReason)
                             targetRadius: parent.radius
                         }
                     }

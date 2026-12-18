@@ -7,6 +7,7 @@ import "components/PanelStyle.js" as Style
 Controls.Control {
     id: root
     property bool animationsEnabled: true
+    property int credentialFocusReason: Qt.OtherFocusReason
     required property var controls
     required property var entry
     readonly property string entryPath: entry.path
@@ -162,7 +163,7 @@ Controls.Control {
         credential.variant = variant;
         controls.credentialKind = variant;
         credential.code = candidate.code || "";
-        credential.open();
+        credential.open(credentialFocusReason);
     }
     function respondCredential(value, retry) {
         if (!credentialSourceCurrent)
@@ -192,12 +193,15 @@ Controls.Control {
     opacity: nearby && entry.departed ? 0 : 1
     focusPolicy: nearby ? Qt.StrongFocus : Qt.NoFocus
     Accessible.ignored: !nearby || !!entry.departed
-    Accessible.role: nearby ? Accessible.Button : Accessible.NoRole
-    Accessible.name: nearby && !entry.blocked && !prompt && !credentialShowing ? primaryText + " " + nearbyName : nearby ? nearbyName : ""
+    readonly property bool nearbyAction: nearby && !entry.departed && !bluetoothRow.inert && bluetoothPrimary.visible
+    Accessible.role: nearbyAction ? Accessible.Button : nearby ? Accessible.StaticText : Accessible.NoRole
+    Accessible.name: nearbyAction ? primaryText + " " + nearbyName : nearby ? nearbyName : ""
+    Accessible.onPressAction: if (nearbyAction)
+        bluetoothRow.activate()
     Accessible.description: nearby ? [connectedReading ? connectedDescription : bluetoothRow.statusText, connectedReading ? failureText : "", credentialShowing ? credentialWait : rowPending ? primaryAccessibleDescription : ""].filter(Boolean).join(" · ") : ""
     Keys.onPressed: event => {
         event.accepted = nearby && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
-        if (event.accepted && !event.isAutoRepeat)
+        if (event.accepted && !event.isAutoRepeat && nearbyAction)
             bluetoothRow.activate();
     }
     TapHandler {
@@ -285,6 +289,7 @@ Controls.Control {
         if (!canConnect)
             return;
         controls.operationAnchor = flatBluetooth ? (anchor || bluetoothPrimary) : nameButton;
+        credentialFocusReason = visualFocus || controls.operationAnchor.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
         if (flatBluetooth) {
             const fresh = controls.entries.find(item => item.path === entry.path) || (partialPair ? entry : null);
             if (!fresh || fresh.adapter !== entry.adapter || fresh.available === false || fresh.blocked)
@@ -798,11 +803,12 @@ Controls.Control {
             onResponseRequested: (value, retry) => root.respondCredential(value, retry)
             onCancelled: {
                 root.closeCredential("cancel");
-                root.controls.cancelOperation();
-                root.forceActiveFocus(Qt.OtherFocusReason);
+                const reason = root.credentialFocusReason;
+                root.controls.cancelOperation(reason);
+                root.forceActiveFocus(reason);
                 Qt.callLater(() => {
                     if (root && root.nearby && root.visible && root.enabled)
-                        root.forceActiveFocus(Qt.OtherFocusReason);
+                        root.forceActiveFocus(reason);
                 });
             }
             onRevealRequested: bottom => root.controls.revealCredential(credential, bottom)

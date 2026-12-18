@@ -676,7 +676,7 @@ Control {
             credentials.requestId = context.requestId;
             credentials.target = context.path;
             credentials.promptId = networkActions.prompt.id;
-            credentials.open();
+            credentials.open(navigationFocusReason);
         } else if (!host && credentials.showing)
             credentials.withdraw();
     }
