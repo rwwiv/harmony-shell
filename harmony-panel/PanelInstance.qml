@@ -214,22 +214,28 @@ Scope {
             height: root.barHeight
             color: Shared.PopupStyle.barSurface
         }
-        Loader {
-            id: leftContent
-            objectName: "panelLeftContent"
-            anchors.left: parent.left
-            // Match Controls' ink inset: workspaces have 4px less inner padding.
-            anchors.leftMargin: content.anchors.rightMargin + 4
-            anchors.verticalCenter: frame.verticalCenter
-            sourceComponent: root.leftContentComponent
+        Item {
+            // Even an oversized workspace strip must yield the stop target.
+            width: Math.max(0, frame.width - content.anchors.rightMargin)
+            height: frame.height
+            clip: cornerIndicators.atEdge && leftContent.x + leftContent.width > width
+            Loader {
+                id: leftContent
+                objectName: "panelLeftContent"
+                anchors.left: parent.left
+                // Match Controls' ink inset: workspaces have 4px less inner padding.
+                anchors.leftMargin: content.edgeMargin + 4
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: root.leftContentComponent
+            }
         }
         Loader {
             id: content
             objectName: "panelRightContent"
             readonly property var loadedContent: item
             anchors.right: parent.right
-            // The trailing module supplies its own inner padding; no dot reservation.
-            anchors.rightMargin: Math.max(0, (root.edgeInset - 4) / 2) + 4
+            readonly property real edgeMargin: Math.max(0, (root.edgeInset - 4) / 2) + 4
+            anchors.rightMargin: cornerIndicators.atEdge ? cornerIndicators.edgeInset + cornerIndicators.targetWidth + 8 : edgeMargin
             anchors.verticalCenter: frame.verticalCenter
             sourceComponent: root.contentComponent
         }
@@ -245,9 +251,9 @@ Scope {
             accountsRunner: root.services.onlineAccountsActions || null
             onClosePopupRequested: root.coordinator.dismiss(root)
             // Give the cluster only unused left padding; text and layout stay fixed.
-            pointerLeftInset: cornerIndicators.visible ? Math.max(0, cornerIndicators.x + cornerIndicators.width - x) : 0
+            pointerLeftInset: cornerIndicators.visible && !cornerIndicators.atEdge ? Math.max(0, cornerIndicators.x + cornerIndicators.width - x) : 0
             // Hide rather than move off-center when either group reaches us.
-            visible: available && (!leftContent.item || leftContent.width === 0 || (cornerIndicators.count ? cornerIndicators.x - cornerIndicators.hitPadding : x) >= leftContent.x + leftContent.width + 8) && x + width + 8 <= content.x
+            visible: available && (!leftContent.item || leftContent.width === 0 || (cornerIndicators.count ? cornerIndicators.preferredX - cornerIndicators.hitPadding : x) >= leftContent.x + leftContent.width + 8) && x + width + 8 <= content.x
             anyPopupOpen: root.coordinator.visible
             popupActive: root.ownsPopup && root.coordinator.current === clockButton && sharedPopup.opened
             onPopupRequested: root.coordinator.toggle(root, clockButton, "calendar", clockButton.closeRequested)
@@ -286,13 +292,16 @@ Scope {
             controller: root.services.recordingState || null
             dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
             inhibited: root.services.idleState ? root.services.idleState.enabled : null
-            anchors.right: clockButton.left
             // Optical compensation: 5px dots sit 4px closer than 18px Now playing artwork.
             // Exclude the clock slot and trailing dot canvas padding from the gap.
-            anchors.rightMargin: (Style.barNowPlayingClockGap - 4) - clockButton.layoutBounds.x - 1
+            readonly property real preferredX: clockButton.x - width - (Style.barNowPlayingClockGap - 4) + clockButton.layoutBounds.x + 1
+            // Test the unreserved layout so moving the modules cannot undo the reservation.
+            readonly property bool fits: preferredX - hitPadding >= leftContent.x + leftContent.width + 8 && preferredX + width + 8 <= frame.width - content.edgeMargin - content.width
+            readonly property bool atEdge: recordingVisible && !fits
+            readonly property real edgeInset: Math.min(content.edgeMargin, Math.max(0, frame.width - targetWidth))
+            x: atEdge ? frame.width - edgeInset - width : preferredX
             anchors.verticalCenter: frame.verticalCenter
-            // Keep the target local, even when the clock itself hides on collision.
-            visible: count > 0 && x - hitPadding >= Math.max(0, leftContent.x + leftContent.width) + 8 && x + width + 8 <= content.x
+            visible: count > 0 && (fits || atEdge)
             barHeight: root.barHeight
             anyPopupOpen: root.coordinator.visible
         }
@@ -330,6 +339,7 @@ Scope {
                 objectName: "panelTrayDrawer"
                 // Grows leftward: the tray dots keep their place at the drawer's right.
                 items: root.services.trayItems || []
+                currentControl: root.ownsPopup ? root.coordinator.current : null
                 centerPitch: systemButtons.centerPitch
                 animationsEnabled: root.animationsEnabled
                 anyPopupOpen: root.coordinator.visible
@@ -340,7 +350,10 @@ Scope {
                     sharedPopup.keyboardOpening = keyboard;
                     root.coordinator.toggle(root, button, "tray", false);
                 }
-                onActivated: root.coordinator.dismiss(root)
+                onDismissRequested: button => {
+                    if (root.ownsPopup && root.coordinator.current === button)
+                        root.coordinator.dismiss(root);
+                }
                 Connections {
                     target: trayButton
                     function onInlineChanged() {

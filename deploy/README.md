@@ -26,6 +26,9 @@ or stops services, enables services, reloads systemd, or changes the main
 Hyprland or Voxtype configuration.
 Activation is a separate user action. Only Harmony's Hyprland Lua integration and
 Voxtype OSD theme are installed, not Hyprland or Voxtype binaries.
+When the panel is enabled, it starts before systemd's XDG desktop autostart
+target and waits up to ten seconds for the tray watcher. Autostart still
+proceeds if the watcher is unavailable.
 For upgrades, stop Harmony's running services yourself first, and restart them
 only after setup succeeds. Quickshell watches runtime files; per-file updates
 are not an atomic switch of the entire shell and can otherwise trigger reloads

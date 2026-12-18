@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import "components/PanelStyle.js" as Style
 import "Tray.js" as Tray
 
 // Tray applications laid out in the bar itself (panel.trayInline). The tray
@@ -12,14 +13,14 @@ Item {
     property bool expanded: false
     property bool animationsEnabled: true
     property bool anyPopupOpen: false
+    property Item currentControl: null
     property real centerPitch: 0
     property Component menuSourceComponent
-    property string errorText: ""
     readonly property real featherWidth: 12
     readonly property var visibleItems: Tray.visibleItems(items)
     // Asks the bar to open `button`'s application menu in the shared popup.
     signal menuRequested(Item button, bool keyboard)
-    signal activated
+    signal dismissRequested(Item button)
     implicitWidth: expanded ? apps.implicitWidth : 0
     implicitHeight: 28
     width: implicitWidth
@@ -66,34 +67,63 @@ Item {
         }
         NumberAnimation {
             id: travel
-            duration: 200
-            easing.type: Easing.OutCubic
+            duration: Style.disclosureMotionDuration
+            easing.type: Easing.InOutCubic
         }
     }
-    onVisibleItemsChanged: if (!visibleItems.length)
-        expanded = false
+    onExpandedChanged: if (!expanded && currentControl && currentControl.parent === apps)
+        dismissRequested(currentControl)
 
-    function activate(item, button, keyboard) {
-        if (!expanded || !button.enabled)
+    // Keep the popup's trigger alive across unrelated registration changes.
+    ListModel {
+        id: appRows
+        dynamicRoles: true
+    }
+    function syncItems() {
+        if (!visibleItems.length)
+            expanded = false;
+        Tray.syncRows(appRows, visibleItems);
+    }
+    onVisibleItemsChanged: syncItems()
+    Component.onCompleted: syncItems()
+
+    function current(button) {
+        return expanded && button.enabled && !!button.trayItem && visibleItems.includes(button.trayItem);
+    }
+
+    function activate(button, keyboard) {
+        if (!current(button))
             return;
-        if (item.onlyMenu) {
-            menuRequested(button, keyboard);
-            return;
-        }
-        errorText = "";
+        const item = button.trayItem;
+        button.errorText = "";
         try {
+            if (item.onlyMenu) {
+                requestMenu(button, keyboard);
+                return;
+            }
             item.activate();
         } catch (error) {
-            errorText = Tray.title(item) + ": activation failed";
-            console.warn("harmony-panel tray activation failed", item.id || "", String(error));
+            button.errorText = Tray.failure(item, "activation", error);
             return;
         }
-        activated();
+        if (currentControl && currentControl.parent === apps)
+            dismissRequested(currentControl);
     }
 
     function requestMenu(button, keyboard) {
-        if (expanded && button.enabled)
+        if (!current(button))
+            return;
+        const item = button.trayItem;
+        button.errorText = "";
+        try {
+            if (!Tray.menuAvailable(item)) {
+                button.errorText = Tray.failure(item, "menu", "missing application menu");
+                return;
+            }
             menuRequested(button, keyboard);
+        } catch (error) {
+            button.errorText = Tray.failure(item, "menu", error);
+        }
     }
 
     Row {
@@ -104,10 +134,11 @@ Item {
         x: 0
         height: parent.height
         Repeater {
-            model: root.visibleItems
+            model: appRows
+            onItemRemoved: (index, item) => root.dismissRequested(item)
             ModuleButton {
                 id: app
-                required property var modelData
+                required property var trayItem
                 required property int index
                 objectName: "trayInlineApp-" + index
                 centerPitch: root.centerPitch
@@ -116,16 +147,16 @@ Item {
                 shadowEnabled: false
                 anyPopupOpen: root.anyPopupOpen
                 animationsEnabled: root.animationsEnabled
-                hint: Tray.title(modelData) + " · " + Tray.status(modelData)
+                hint: Tray.title(trayItem) + " · " + Tray.status(trayItem)
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
-                Accessible.name: Tray.title(modelData)
-                Accessible.description: Tray.status(modelData) + ". Press Menu or Shift+F10 for application menu."
-                Accessible.onPressAction: root.activate(modelData, app, true)
-                onPopupRequested: root.activate(modelData, app, false)
+                Accessible.name: Tray.title(trayItem)
+                Accessible.description: Tray.accessibleDescription(trayItem, errorText)
+                Accessible.onPressAction: root.activate(app, true)
+                onPopupRequested: root.activate(app, false)
                 onSecondaryRequested: root.requestMenu(app, false)
-                Keys.onSpacePressed: root.activate(modelData, app, true)
-                Keys.onReturnPressed: root.activate(modelData, app, true)
+                Keys.onSpacePressed: root.activate(app, true)
+                Keys.onReturnPressed: root.activate(app, true)
                 Keys.onMenuPressed: root.requestMenu(app, true)
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) {
@@ -134,14 +165,14 @@ Item {
                     }
                 }
                 menuComponent: TrayMenu {
-                    selectedItem: app.modelData
+                    selectedItem: app.trayItem
                     animationsEnabled: root.animationsEnabled
                     menuSourceComponent: root.menuSourceComponent
                     openedWithKeyboard: app.activeFocus
-                    onDismissRequested: root.activated()
+                    onDismissRequested: root.dismissRequested(app)
                 }
                 contentComponent: TrayItemIcon {
-                    source: app.modelData.icon || ""
+                    source: app.trayItem?.icon || ""
                 }
             }
         }

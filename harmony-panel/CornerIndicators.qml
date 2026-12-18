@@ -11,6 +11,7 @@ Item {
     property bool anyPopupOpen: false
     // Extend the local 28px target leftward, away from the clock text.
     readonly property real hitPadding: 14
+    readonly property real targetWidth: width + hitPadding
     property real barHeight: 38
     readonly property bool recordingVisible: controller !== null && controller.indicatorVisible === true
     readonly property int count: Number(recordingVisible) + Number(dndEnabled === true) + Number(inhibited === true)
@@ -59,7 +60,7 @@ Item {
         visible: root.recordingVisible
         x: -root.hitPadding
         y: (root.height - root.barHeight) / 2
-        width: root.width + root.hitPadding
+        width: root.targetWidth
         height: root.barHeight
         contentComponent: Item {
             readonly property rect layoutBounds: Qt.rect(0, 0, 0, 0)

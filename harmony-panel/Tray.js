@@ -27,6 +27,15 @@ function accessibleDescription(item, failure) {
     return status(item) + ". " + menu + (failure ? ". " + failure : "");
 }
 
+function menuAvailable(item) {
+    return !!(item && item.hasMenu && item.menu);
+}
+
+function failure(item, operation, error) {
+    console.warn("Tray " + operation + " failed", item?.id || "", String(error));
+    return operation === "menu" ? "No application menu available" : "Activation failed";
+}
+
 function slots(previous, items, frozen) {
     const current = visibleItems(items);
     if (!current.length) return [];
@@ -38,6 +47,19 @@ function slots(previous, items, frozen) {
         if (result.indexOf(item) < 0) result.push(item);
     }
     return result;
+}
+
+function syncRows(rows, next) {
+    for (let i = rows.count - 1; i >= 0; --i) {
+        if (!next.includes(rows.get(i).trayItem)) rows.remove(i);
+    }
+    for (let i = 0; i < next.length; ++i) {
+        let j = i;
+        while (j < rows.count && rows.get(j).trayItem !== next[i]) ++j;
+        if (j === rows.count) rows.insert(i, { trayItem: next[i] });
+        else if (j !== i) rows.move(j, i, 1);
+    }
+    if (rows.count > next.length) rows.remove(next.length, rows.count - next.length);
 }
 
 function attentionCount(items) {

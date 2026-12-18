@@ -81,27 +81,7 @@ Controls.Control {
                 if (appRows.get(i).trayItem !== next[i])
                     appRows.setProperty(i, "trayItem", next[i]);
         } else {
-            for (let i = appRows.count - 1; i >= 0; --i)
-                if (next.indexOf(appRows.get(i).trayItem) < 0)
-                    appRows.remove(i);
-            for (let i = 0; i < next.length; ++i) {
-                if (i < appRows.count && appRows.get(i).trayItem === next[i])
-                    continue;
-                let found = -1;
-                for (let j = i + 1; j < appRows.count; ++j)
-                    if (appRows.get(j).trayItem === next[i]) {
-                        found = j;
-                        break;
-                    }
-                if (found >= 0)
-                    appRows.move(found, i, 1);
-                else
-                    appRows.insert(i, {
-                        trayItem: next[i]
-                    });
-            }
-            if (appRows.count > next.length)
-                appRows.remove(next.length, appRows.count - next.length);
+            Tray.syncRows(appRows, next);
         }
         visibleItems = next;
         refreshMembers();
@@ -171,10 +151,6 @@ Controls.Control {
         dropdown.close();
         return true;
     }
-    function fail(cell, operation, message, error) {
-        cell.failure = message;
-        console.warn("Tray " + operation + " failed", cell.trayItem?.id || "", String(error));
-    }
     function openMenu(item, keyboard = false) {
         if (!current(item))
             return;
@@ -184,8 +160,8 @@ Controls.Control {
         closeDropdown();
         cell.failure = "";
         try {
-            if (!item.hasMenu || !item.menu) {
-                fail(cell, "menu", "No application menu available", "missing application menu");
+            if (!Tray.menuAvailable(item)) {
+                cell.failure = Tray.failure(item, "menu", "missing application menu");
                 return;
             }
             selectedItem = item;
@@ -195,7 +171,7 @@ Controls.Control {
             appMenu.reset(keyboard);
         } catch (error) {
             closeDropdown();
-            fail(cell, "menu", "No application menu available", error);
+            cell.failure = Tray.failure(item, "menu", error);
         }
     }
     function activate(item, keyboard = false) {
@@ -216,7 +192,7 @@ Controls.Control {
             item.activate();
             activated();
         } catch (error) {
-            fail(cell, "activation", "Activation failed", error);
+            cell.failure = Tray.failure(item, "activation", error);
         }
     }
     onItemsChanged: syncItems()
