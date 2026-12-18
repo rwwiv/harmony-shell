@@ -13,8 +13,8 @@ Item {
     property string respondedPromptId: ""
     property bool retrying: false
     property string localError: ""
-    property string powerError: ""
-    property string operation: ""
+    readonly property string powerError: ownsLease && controller.powerOwner === owner && controller.powerTarget === adapterPath ? controller.powerError : ""
+    readonly property string operation: ownsLease && (controller.busy || controller.pending) ? controller.requestAction : ""
     property var connectionContext: null
     readonly property var adapters: controller && controller.snapshot ? controller.snapshot.adapters : []
     readonly property var adapter: adapters.find(a => a.path === adapterPath) || null
@@ -51,8 +51,6 @@ Item {
         owner = controller ? controller.acquire() : "";
         page = "overview";
         localError = "";
-        powerError = "";
-        operation = "";
         chooseAdapter();
     }
     function openPicker() {
@@ -98,7 +96,6 @@ Item {
     }
     function cancel() {
         clearConnection();
-        operation = "";
         if (controller && ownsLease)
             controller.cancel(owner);
     }
@@ -168,6 +165,10 @@ Item {
     }
     function refreshContext() {
         const entry = connectionContext ? entries.find(e => e.path === connectionContext.path) : null;
+        if (connectionContext && !connectionPending && (!entry || entry.connected || entry.blocked)) {
+            clearConnection();
+            return;
+        }
         if (entry && entry !== connectionContext.entry)
             connectionContext = Object.assign({}, connectionContext, {
                 entry: entry
@@ -184,7 +185,6 @@ Item {
         // The controller returns undefined; only its incremented request ID acknowledges dispatch.
         if (controller.requestId !== previous + 1)
             return;
-        operation = "connect";
         submitted = !!keptDraft;
         retrying = !!keptDraft;
         connectionContext = Object.assign({}, context, {
@@ -193,12 +193,14 @@ Item {
             requestId: controller.requestId,
             obsoletePrompts: obsoletePrompts
         });
+        // Admission can reject without ever changing busy or pending.
+        if (idle && controller.replyRequestId === connectionContext.requestId)
+            validateContext();
     }
     function forget(path) {
         if (!idle || !entries.some(e => e.saved && e.known === path))
             return;
         clearConnection();
-        operation = "forget";
         controller.request("forget", path, null, owner);
     }
     function disconnect() {
@@ -214,16 +216,13 @@ Item {
         if (!idle || owner !== lease || adapterPath !== selectedAdapter || adapter.network !== target || adapter.connected !== true)
             return;
         clearConnection();
-        operation = "disconnect";
         controller.request("disconnect", selectedAdapter, target, lease);
     }
     function power(path) {
         const target = adapters.find(a => a.path === (path || adapterPath));
         if (ready && target && typeof target.powered === "boolean") {
-            powerError = "";
             if (!connectionPending)
                 clearConnection();
-            operation = "power";
             controller.requestPower(target.path, !(pending && target.path === adapterPath ? shownPower : target.powered), owner);
         }
     }
@@ -249,14 +248,8 @@ Item {
     onEntriesChanged: Qt.callLater(refreshContext)
     onRawPromptChanged: Qt.callLater(validateContext)
     onIdleChanged: {
-        if (idle) {
-            Qt.callLater(() => {
-                if (root)
-                    validateContext();
-                if (root && ownsLease && controller.requestId === controller.powerRequestId && controller.powerOwner === owner && controller.powerTarget === adapterPath)
-                    powerError = controller.errorText;
-            });
-        }
+        if (idle)
+            Qt.callLater(validateContext);
     }
     onOwnsLeaseChanged: {
         if (!ownsLease) {

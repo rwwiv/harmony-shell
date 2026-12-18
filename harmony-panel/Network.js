@@ -1,5 +1,67 @@
 .pragma library
 
+function signalBand(signal, old) {
+    if (signal === null || signal === undefined) return 0;
+    if (signal >= 67 || old === 3 && signal >= 62) return 3;
+    if (signal >= 34 || old >= 2 && signal >= 29) return 2;
+    return 1;
+}
+
+function nearbyInventory(fresh, previousBands) {
+    const entries = {};
+    const bands = Object.assign({}, previousBands);
+    for (const entry of fresh) {
+        entries[entry.path] = entry;
+        bands[entry.path] = signalBand(entry.signal, previousBands[entry.path]);
+    }
+    const rank = entry => entry.saved ? 1 : entry.security === "8021x" ? 3 : 2;
+    const paths = fresh.map(entry => entry.path).sort((a, b) =>
+        rank(entries[a]) - rank(entries[b]) || bands[b] - bands[a]
+        || entries[a].name.localeCompare(entries[b].name, undefined, {sensitivity: "base"})
+        || a.localeCompare(b));
+    return {entries, bands, paths};
+}
+
+function listedPaths(inventory, previous, frozen, held, outcome) {
+    const {paths, entries} = inventory;
+    if (frozen) {
+        // Only the user's own result may move its subject during a freeze.
+        const kept = previous.filter(path => !(outcome && outcome.connected && outcome.path === path));
+        if (outcome && !outcome.connected && entries[outcome.path] && !kept.includes(outcome.path))
+            kept.splice(Math.min(kept.length, paths.indexOf(outcome.path)), 0, outcome.path);
+        return kept;
+    }
+    const old = held && entries[held] ? previous.indexOf(held) : -1;
+    if (old < 0) return paths;
+    const next = paths.filter(path => path !== held);
+    next.splice(Math.min(old, next.length), 0, held);
+    return next;
+}
+
+function nameCollisions(names, width, elide) {
+    const result = {};
+    if (width <= 0 || names.length < 2) return result;
+    const groups = new Map();
+    for (const item of names) {
+        const prefix = elide(item.name, width);
+        let group = groups.get(prefix);
+        if (!group) {
+            group = [];
+            groups.set(prefix, group);
+        }
+        group.push(item);
+    }
+    for (const group of groups.values()) {
+        if (group.length < 2) continue;
+        const counts = new Map();
+        for (const item of group)
+            counts.set(item.security, (counts.get(item.security) || 0) + 1);
+        for (const item of group)
+            result[item.path] = {sameSecurity: counts.get(item.security) > 1};
+    }
+    return result;
+}
+
 function rate(value) {
     if (!Number.isFinite(value) || value < 0) return "—";
     const units = ["B/s", "KiB/s", "MiB/s", "GiB/s"];

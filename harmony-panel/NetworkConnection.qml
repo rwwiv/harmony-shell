@@ -138,27 +138,18 @@ Control {
                     objectName: "connectionDetailsToggle"
                     anchors.fill: parent
                     visible: root.current
-                    kind: "next"
+                    iconComponent: Component {
+                        UtilityIcon {
+                            objectName: "disclosureChevron"
+                            kind: root.expanded ? "up" : "down"
+                            color: disclosure.textColor
+                        }
+                    }
                     name: root.expanded ? qsTr("Hide details for %1").arg(root.name) : qsTr("Show details for %1").arg(root.name)
                     tooltipSuppressed: true
                     Accessible.checkable: true
                     Accessible.checked: root.expanded
                     animationsEnabled: root.animationsEnabled
-                    // The caret turns with the section's disclosure motion.
-                    property real turn: root.expanded ? 90 : 0
-                    Behavior on turn {
-                        enabled: root.animationsEnabled
-                        onEnabledChanged: if (!enabled) {
-                            disclosureTurn.complete();
-                            disclosure.turn = Qt.binding(() => root.expanded ? 90 : 0);
-                        }
-                        NumberAnimation {
-                            id: disclosureTurn
-                            duration: Style.disclosureMotionDuration
-                            easing.type: Easing.InOutCubic
-                        }
-                    }
-                    label.rotation: turn
                     onClicked: root.expanded = !root.expanded
                 }
             }

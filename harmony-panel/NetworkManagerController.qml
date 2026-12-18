@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Networking
@@ -41,6 +42,7 @@ Scope {
     property int leaseId: 0
     property string lease: ""
     property var powerIntent: null
+    property int powerRevision: 0
     property string powerTarget: ""
     property string powerOwner: ""
     property int powerRequestId: -1
@@ -168,7 +170,7 @@ Scope {
                         known: entry.known ? network.path : "",
                         connected: entry.connected,
                         available: true,
-                        blocked: security === "unsupported",
+                        blocked: security === "unsupported" || !entry.connected && abandoned.includes(entry.object),
                         signal: Math.round(Math.max(0, Math.min(1, entry.strength)) * 100)
                     });
                 }
@@ -188,7 +190,9 @@ Scope {
         }
         devices = nextDevices;
         networks = nextNetworks;
-        abandoned = abandoned.filter(n => networks.some(r => r.object === n) && !n.connected);
+        const unresolved = abandoned.filter(n => n && networks.some(r => r.object === n) && !n.connected);
+        if (unresolved.length !== abandoned.length)
+            abandoned = unresolved;
         const live = active && value.available && adapters.length > 0;
         // Publish the failure before ready changes: consumers cancel their lease
         // on loss, which must not turn an unconfirmed write into plain Cancelled.
@@ -267,8 +271,10 @@ Scope {
         const op = operation;
         if (!op)
             return;
-        if (["TargetChanged", "BackendError"].includes(code) && op.action === "connect" && op.dispatched && !prompt && op.network && !op.network.connected)
+        if (["TargetChanged", "BackendError", "Timeout", "Cancelled", "Superseded"].includes(code) && op.action === "connect" && op.dispatched && !prompt && op.network && !op.network.connected) {
             abandoned = abandoned.concat([op.network]);
+            Qt.callLater(refresh);
+        }
         deadline.stop();
         operation = null;
         withdrawPrompt();
@@ -276,7 +282,7 @@ Scope {
         errorText = message;
         replyRequestId = op.id;
         phase = "";
-        if (op.action === "power" && code) {
+        if (op.action === "power" && op.powerRevision === powerRevision) {
             powerError = message;
             powerIntent = null;
         }
@@ -285,19 +291,13 @@ Scope {
         Qt.callLater(flushPower);
     }
 
-    function abandonOperation(code) {
-        if (operation && operation.action === "connect" && operation.dispatched && !prompt && operation.network && !operation.network.connected)
-            abandoned = abandoned.concat([operation.network]);
-        finish(code, "");
-    }
-
     function cancel(owner) {
         if (!owner || owner !== lease)
             return;
         powerIntent = null;
         // Native 0.3.2 hides unsaved networks when the scanner stops. The
         // popup lease owns discovery; cancelling credentials must retain it.
-        abandonOperation("Cancelled");
+        finish("Cancelled", "");
         withdrawPrompt();
         // Closing the popup cancels ownership, not a connection. There is no
         // cancellable native connect handle; never call disconnect() here.
@@ -306,10 +306,11 @@ Scope {
     function requestPower(target, value, owner) {
         if (!ready || owner !== lease || !owner || typeof value !== "boolean" || !devices.some(d => d.path === target))
             return;
-        powerIntent = value;
+        powerRevision++;
         powerTarget = target;
         powerOwner = owner;
         powerError = "";
+        powerIntent = value;
         flushPower();
     }
 
@@ -334,7 +335,7 @@ Scope {
         if ((busy || pending) && !supersedes)
             return;
         if (supersedes)
-            abandonOperation("Superseded");
+            finish("Superseded", "");
         requestId++;
         requestAction = action;
         requestOwner = owner;
@@ -381,6 +382,7 @@ Scope {
             id: requestId,
             owner: owner,
             action: action,
+            powerRevision: powerRevision,
             adapter: adapter.path,
             device: adapter.object,
             target: network ? network.path : target,
@@ -547,6 +549,18 @@ Scope {
     Component.onCompleted: refresh()
     Component.onDestruction: release(lease)
 
+    // A late native failure releases only its own object, never the current join.
+    Instantiator {
+        model: root.abandoned
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onConnectionFailed(reason) {
+                root.abandoned = root.abandoned.filter(network => network !== modelData);
+                Qt.callLater(root.refresh);
+            }
+        }
+    }
     Connections {
         target: root.operation ? root.operation.network : null
         function onConnectionFailed(reason) {
@@ -559,8 +573,6 @@ Scope {
         onTriggered: {
             if (root.operation && root.operation.action === "connect" && !root.operation.dispatched)
                 return;
-            if (root.operation && root.operation.action === "connect" && !root.prompt && root.operation.network && !root.operation.network.connected)
-                root.abandoned = root.abandoned.concat([root.operation.network]);
             root.finish("Timeout", qsTr("Network request timed out; state not confirmed."));
         }
     }

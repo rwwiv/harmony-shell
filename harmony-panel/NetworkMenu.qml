@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "components"
 import "components/PanelStyle.js" as Style
+import "Network.js" as Network
 
 Control {
     id: root
@@ -216,8 +217,11 @@ Control {
     }
     property double regroupGuardUntil: 0
     readonly property var platformHints: Qt.styleHints
-    readonly property string nearbyKey: JSON.stringify(networkActions.displayedEntries)
     property var nearbyEntries: ({})
+    property var listedNames: []
+    // Every option reserves the same reading and overflow lanes.
+    readonly property real optionNameWidth: eligibleRows[0]?.command.nameWidth ?? 0
+    readonly property var collisions: Network.nameCollisions(listedNames, optionNameWidth, elidedName)
     property var signalBands: ({})
     property bool pointerInInventory: inventoryHover.hovered
     property bool menuInInventory: false
@@ -233,7 +237,9 @@ Control {
     property bool ownScan: false
     property string scanFailure: ""
     property double lastChoiceAt: 0
-    property int currentRow: 0
+    property var eligibleRows: []
+    property string currentPath: ""
+    readonly property Item tabRow: eligibleRows.find(row => row && row.identity === currentPath) || eligibleRows[0] || null
     readonly property bool writePending: !!controller && networkActions.ownsLease && (controller.busy || controller.pending)
     readonly property bool forgetPending: !!forgetRequest && writePending && controller.requestId === forgetRequest.id
     readonly property bool commandPending: writePending && networkActions.operation !== "connect"
@@ -272,45 +278,23 @@ Control {
         const shown = wifiSsid.length > 0;
         if (shown !== summaryShown || shown && summaryRecord.data.ssid !== wifiSsid)
             updateSummary(false);
-        const focused = nearbyRows().find(row => row.command.activeFocus);
-        let focusedIndex = focused ? nearbyRows().indexOf(focused) : -1;
+        const focusedIndex = eligibleRows.findIndex(row => row && (row.command.activeFocus || row.command.menu.opened || row.cancelForget.activeFocus || row.forgetCommand.activeFocus));
+        const focusedPath = focusedIndex >= 0 ? eligibleRows[focusedIndex].identity : "";
+        const focusReason = focusedPath && eligibleRows[focusedIndex].command.visualFocus ? Qt.TabFocusReason : navigationFocusReason;
         // The current network leads the Wi-Fi group, so the list holds only the others.
         const fresh = inventoryCurrent ? networkActions.displayedEntries.filter(e => e.available !== false && ["open", "psk", "8021x"].includes(e.security) && !currentEntry(e)) : [];
-        const entries = {};
-        const bands = Object.assign({}, signalBands);
-        for (const entry of fresh) {
-            const signal = currentEntry(entry) && monitorWifi ? monitorWifi.signal : entry.signal;
-            const old = bands[entry.path] || 0;
-            bands[entry.path] = signal === null || signal === undefined ? 0 : signal >= 67 ? 3 : old === 3 && signal >= 62 ? 3 : signal >= 34 ? 2 : old >= 2 && signal >= 29 ? 2 : 1;
-            entries[entry.path] = entry;
-        }
-        signalBands = bands;
-        let paths = fresh.map(e => e.path).sort((a, b) => {
-            const rank = e => currentEntry(e) ? 0 : e.saved ? 1 : e.security === "8021x" ? 3 : 2;
-            return rank(entries[a]) - rank(entries[b]) || bands[b] - bands[a] || entries[a].name.localeCompare(entries[b].name, undefined, {
-                sensitivity: "base"
-            }) || a.localeCompare(b);
-        });
+        const inventory = Network.nearbyInventory(fresh, signalBands);
+        const entries = inventory.entries;
+        signalBands = inventory.bands;
         const context = networkActions.connectionContext;
         const held = context && networkActions.validContext() ? context.path : rowFailurePath;
-        if (inventoryCurrent && inventoryFrozen && nearbyModel.count) {
-            const sorted = paths;
-            const outcome = validOutcome(layoutOutcome) ? layoutOutcome : null;
-            paths = nearbyRows().map(row => row.identity).filter(path => !(outcome && outcome.connected && outcome.path === path) && !currentEntry(nearbyEntries[path]));
-            // Your own result may move its subject; scan membership stays frozen.
-            if (outcome && !outcome.connected && entries[outcome.path] && !paths.includes(outcome.path))
-                paths.splice(Math.max(0, Math.min(paths.length, sorted.indexOf(outcome.path))), 0, outcome.path);
-        } else if (inventoryCurrent && held && !currentEntry(networkActions.entries.find(entry => entry.path === held))) {
-            const old = nearbyRows().findIndex(row => row.identity === held);
-            if (old >= 0) {
-                paths = paths.filter(path => path !== held);
-                paths.splice(Math.min(old, paths.length), 0, held);
-            }
-        }
+        const frozen = inventoryCurrent && inventoryFrozen && nearbyNetworks.count > 0;
+        const previous = nearbyRows().map(row => row.identity).filter(path => !frozen || !currentEntry(nearbyEntries[path]));
+        const paths = Network.listedPaths(inventory, previous, frozen, held, validOutcome(layoutOutcome) ? layoutOutcome : null);
         for (const path of paths)
             if (!entries[path] && nearbyEntries[path])
                 entries[path] = Object.assign({}, nearbyEntries[path], {
-                    available: path === held
+                    available: false
                 });
         const keys = paths.map(path => JSON.stringify(path));
         const membershipChanged = keys.length !== nearbyModel.count || keys.some((key, index) => nearbyModel.get(index).identityKey !== key);
@@ -326,18 +310,30 @@ Control {
             if (!outcomeReflow)
                 settleInventoryMoves();
         }
+        // Snapshot each survivor before Column assigns its new destination.
+        // ViewTransition metadata is shared across moves and expires at setup.
+        const origins = membershipChanged && outcomeReflow ? new Map(nearbyRows().map(row => [row.identity, row.y])) : null;
         nearbyEntries = entries;
         syncIdentities(nearbyModel, keys);
+        eligibleRows = nearbyRows().filter(row => row.entry && row.entry.available !== false);
+        syncListedNames();
         nearbyContent.forceLayout();
+        if (origins && outcomeReflow) {
+            for (const row of nearbyRows()) {
+                if (origins.has(row.identity))
+                    row.shiftFrom(origins.get(row.identity));
+            }
+        }
         // The outcome owns this synchronization only, even if an earlier
         // observation already applied its membership change.
         layoutOutcome = null;
         attachCredentials();
-        if (focused) {
-            const availableRows = nearbyRows().filter(row => row.entry && row.entry.available !== false);
-            const next = availableRows.find(row => row.identity === focused.identity) || availableRows[Math.min(focusedIndex, availableRows.length - 1)];
+        if (forgetTarget && !forgetPending && !eligibleRows.some(row => row.identity === forgetTarget && row.canForget))
+            forgetTarget = "";
+        if (focusedPath && !eligibleRows.some(row => row.identity === focusedPath)) {
+            const next = eligibleRows[Math.min(focusedIndex, eligibleRows.length - 1)];
             if (next)
-                next.command.forceActiveFocus(navigationFocusReason);
+                next.command.forceActiveFocus(focusReason);
             else
                 focusSafe();
         }
@@ -353,15 +349,21 @@ Control {
     function bandText(entry) {
         return [qsTr("Signal unknown"), qsTr("weak signal"), qsTr("fair signal"), qsTr("strong signal")][signalBands[entry.path] || 0];
     }
-    function statusText(entry, width) {
+    function syncListedNames() {
+        if (listedNames.length === eligibleRows.length && listedNames.every(item => {
+            const entry = nearbyEntries[item.path];
+            return entry && entry.available !== false && entry.name === item.name && entry.security === item.security;
+        }))
+            return;
+        listedNames = eligibleRows.map(row => ({path: row.identity, name: row.entry.name, security: row.entry.security}));
+    }
+    function statusText(entry) {
         if (!entry)
             return "";
         let line = currentEntry(entry) ? qsTr("Connected") : entry.saved ? qsTr("Saved") : entry.security === "open" ? qsTr("Open") : entry.security === "psk" ? qsTr("Password required") : qsTr("Enterprise · Needs a NetworkManager profile");
         if (entry.security === "open" && (entry.saved || currentEntry(entry)))
             line += qsTr(" · Open");
-        const peers = nearbyRows().filter(row => row.entry && row.identity !== entry.path && elidedName(entry.name, width) === elidedName(row.entry.name, width));
-        // Compare the rendered prefix, not a guessed character count.
-        if (peers.some(row => row.entry.security === entry.security))
+        if (collisions[entry.path]?.sameSecurity)
             line += " · " + bandText(entry);
         return line;
     }
@@ -381,6 +383,7 @@ Control {
                 NoAgent: qsTr("Could not ask for the password. Try again."),
                 NotAvailable: qsTr("Radio unavailable."),
                 Aborted: qsTr("Join interrupted. Try again."),
+                BackendError: qsTr("Not confirmed yet. It may still connect."),
                 Deadline: qsTr("Not confirmed yet. It may still connect."),
                 Unconfirmed: qsTr("Not confirmed yet. It may still connect."),
                 Timeout: qsTr("Not confirmed yet. It may still connect."),
@@ -468,7 +471,7 @@ Control {
         }
     }
     function finishForget() {
-        const row = nearbyRows().find(row => row.identity === forgetTarget);
+        const row = eligibleRows.find(row => row.identity === forgetTarget);
         if (row)
             row.command.forceActiveFocus(navigationFocusReason);
         forgetTarget = "";
@@ -485,7 +488,7 @@ Control {
         rowFailure = "";
         rowFailurePath = "";
         Qt.callLater(() => {
-            const row = nearbyRows().find(row => row.identity === forgetTarget);
+            const row = eligibleRows.find(row => row.identity === forgetTarget);
             if (row) {
                 row.cancelForget.forceActiveFocus(navigationFocusReason);
                 revealItem(row.forgetCommand);
@@ -508,6 +511,8 @@ Control {
                 id: controller.requestId,
                 entry: entry
             };
+            if (!writePending)
+                settlePicker();
         }
     }
     function forgetCopy(entry) {
@@ -521,6 +526,8 @@ Control {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
     onInventoryFrozenChanged: Qt.callLater(syncNearby)
+    onPickingChanged: if (picking)
+        Qt.callLater(syncNearby)
     onPointerInInventoryChanged: if (!pointerInInventory) {
         for (const row of nearbyRows()) {
             row.credentialSlot.heldHeight = credentials.parent === row.credentialSlot && credentials.showing ? credentials.implicitHeight : 0;
@@ -555,11 +562,6 @@ Control {
         if (root)
             root.syncIdentities(connectionModel, JSON.parse(root.connectionKey));
     })
-    onNearbyKeyChanged: Qt.callLater(() => {
-        if (root) {
-            root.syncNearby();
-        }
-    })
     onImplicitHeightChanged: Qt.callLater(() => {
         if (root && root.Window.window)
             root.revealItem(root.Window.window.activeFocusItem);
@@ -583,7 +585,7 @@ Control {
         disconnectError = "";
         powerFailure = "";
         regroupGuardUntil = 0;
-        currentRow = 0;
+        currentPath = "";
         rowFailure = "";
         rowFailurePath = "";
         announcement = "";
@@ -604,6 +606,7 @@ Control {
         inventory.contentY = 0;
     }
     function closed() {
+        eligibleRows = [];
         joinPresentation = null;
         summaryMotion = false;
         confirmedOutcome = null;
@@ -686,15 +689,8 @@ Control {
         if (networkActions.submitted && networkActions.connectionContext && networkActions.connectionContext.outcome)
             return;
         let target = networkActions.prompt && credentialHost && credentials.showing ? password : null;
-        if (!target && picking) {
-            for (let i = 0; i < nearbyNetworks.count; i++) {
-                const row = nearbyNetworks.itemAt(i) as NearbyRow;
-                if (row && row.identityKey === lastEntryKey && row.entry && row.entry.available !== false && row.command.visible && row.command.enabled) {
-                    target = row.command;
-                    break;
-                }
-            }
-        }
+        if (!target && picking)
+            target = eligibleRows.find(row => row.identityKey === lastEntryKey)?.command;
         if (!target) {
             const readings = connectionCards.itemAt(0)?.disclosure;
             target = [refresh, wifiPower, signInCommand, wifiDetails.disclosure, readings].find(item => item && item.visible && item.enabled) || root;
@@ -725,6 +721,8 @@ Control {
                 connection: connection,
                 pressedAt: navigationFocusReason === Qt.OtherFocusReason ? Date.now() : 0
             };
+            if (!writePending)
+                settleDisconnect();
         }
     }
     function settleDisconnect() {
@@ -847,6 +845,7 @@ Control {
     NetworkActions {
         id: networkActions
         controller: root.controller
+        onDisplayedEntriesChanged: Qt.callLater(root.syncNearby)
         onOwnsLeaseChanged: if (!ownsLease)
             root.stopOutcomeMotion()
         onReadyChanged: if (!ready)
@@ -889,10 +888,7 @@ Control {
                 credentials.depart(false, "cancel");
                 root.credentialHost.heldHeight = 0;
             }
-            Qt.callLater(() => {
-                if (root)
-                    root.syncNearby();
-            });
+            Qt.callLater(root.syncNearby);
         }
         onConnectionFailed: requestId => {
             const context = networkActions.connectionContext;
@@ -959,6 +955,11 @@ Control {
             Qt.callLater(root.settlePicker);
         }
         function onScanningChanged() {
+            if (networkActions.scanning) {
+                root.scanFailure = "";
+                if (refresh.activeFocus)
+                    wifiPower.forceActiveFocus(refresh.focusReason);
+            }
             Qt.callLater(root.settlePicker);
         }
     }
@@ -981,6 +982,8 @@ Control {
         required property string identityKey
         readonly property var identity: JSON.parse(identityKey)
         readonly property var entry: root.nearbyEntries[identity] || null
+        // PopupOverflow dismisses on model replacement, not telemetry updates.
+        readonly property bool canForget: !!entry && entry.available !== false && entry.saved
         readonly property bool pending: networkActions.connectionPending && !!networkActions.connectionContext && networkActions.connectionContext.path === identity
         readonly property alias credentialSlot: entryCredentials
         readonly property alias command: command
@@ -999,8 +1002,12 @@ Control {
             if (row)
                 row.rowReady = true;
         })
-        function shiftTo(destination) {
+        function shiftFrom(origin) {
+            const destination = y;
             rowMove.stop();
+            if (origin === destination)
+                return;
+            rowMove.from = origin;
             rowMove.to = destination;
             rowMove.start();
         }
@@ -1061,27 +1068,35 @@ Control {
             tooltip.suppressed: command.menu.opened || nameScroll.overflow <= 0
             tooltip.target: command.nameArea
             tooltip.anchorItem: command.nameArea
-            statusText: root.statusText(row.entry, nameWidth)
+            statusText: root.statusText(row.entry)
             current: root.currentEntry(row.entry)
             opacity: row.entry && row.entry.available === false ? 0 : 1
+            enabled: !!row.entry && row.entry.available !== false
             Accessible.ignored: !row.entry || row.entry.available === false
             menu.enabled: !!row.entry && row.entry.available !== false
             pendingText: credentials.showing && root.credentialHost === entryCredentials ? "" : qsTr("Joining…")
-            errorText: root.rowFailurePath === row.identity ? root.rowFailure : networkActions.connectionContext && networkActions.connectionContext.path === row.identity ? root.joinFailure(networkActions.connectionContext) : ""
+            errorText: {
+                if (row.entry && row.entry.blocked)
+                    return qsTr("Wait for the last join to finish.");
+                if (root.rowFailurePath === row.identity)
+                    return root.rowFailure;
+                const context = networkActions.connectionContext;
+                return context && context.path === row.identity ? root.joinFailure(context) : "";
+            }
             pending: row.pending
             blocked: root.commandPending && writeMark.marked
             blockedReason: root.waitingReason
-            inert: !row.entry || row.entry.available === false || row.entry.security === "8021x" && !row.entry.saved
+            inert: !row.entry || row.entry.available === false || row.entry.blocked || row.entry.security === "8021x" && !row.entry.saved
             readingText: row.entry ? root.bandText(row.entry) : ""
             readingLeading: true
-            Accessible.name: text + (row.entry && root.nearbyRows().some(other => other.entry && other.identity !== row.identity && root.elidedName(other.entry.name, nameWidth) === root.elidedName(text, nameWidth)) ? row.entry.security === "open" ? qsTr(", open") : qsTr(", secured") : "")
+            Accessible.name: text + (row.entry && root.collisions[row.identity] ? row.entry.security === "open" ? qsTr(", open") : qsTr(", secured") : "")
             Accessible.description: [errorText || (marked && pendingText ? pendingText : statusText), readingText && !statusText.includes(readingText) ? readingText : "", blocked ? blockedReason : "", pending ? qsTr("Pending") : "", row.entry && row.entry.saved ? qsTr("Press Menu or Shift+F10 for more actions") : ""].filter(Boolean).join(" · ")
-            focusPolicy: activeFocus || root.currentRow === row.index ? Qt.StrongFocus : Qt.ClickFocus
+            focusPolicy: !enabled ? Qt.NoFocus : root.tabRow === row ? Qt.StrongFocus : Qt.ClickFocus
             onActiveFocusChanged: if (activeFocus) {
-                root.currentRow = row.index;
+                root.currentPath = row.identity;
                 root.revealItem(command);
             }
-            KeyNavigation.tab: credentials.showing ? credentials.field : root.nearbyRows().find(item => item.identity === root.forgetTarget)?.cancelForget || null
+            KeyNavigation.tab: credentials.showing ? credentials.field : root.eligibleRows.find(item => item.identity === root.forgetTarget)?.cancelForget || null
             Keys.onUpPressed: event => row.moveFocus(event, -1)
             Keys.onDownPressed: event => row.moveFocus(event, 1)
             Keys.onPressed: event => {
@@ -1090,7 +1105,7 @@ Control {
                 else
                     handleKey(event);
             }
-            actions: row.entry && row.entry.saved ? [
+            actions: row.canForget ? [
                 {
                     text: qsTr("Forget network"),
                     refusesPresses: () => root.writePending,
@@ -1141,10 +1156,9 @@ Control {
                 }
             }
         }
-        required property int index
         function moveFocus(event, delta) {
             event.accepted = true;
-            const rows = root.nearbyRows().filter(row => row.entry && row.entry.available !== false);
+            const rows = root.eligibleRows;
             const position = rows.findIndex(row => row.identity === identity);
             const next = rows[Math.max(0, Math.min(rows.length - 1, position + delta))];
             if (next)
@@ -1460,25 +1474,35 @@ Control {
                 Item {
                     Layout.fillWidth: true
                 }
+                // An enabled scanner keeps discovering networks for the lease.
+                Label {
+                    objectName: "discoveryStatus"
+                    visible: networkActions.scanning
+                    Layout.minimumHeight: refresh.implicitHeight
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Scanning…")
+                    color: PopupStyle.secondary
+                    font.pixelSize: Style.quietSize
+                }
                 PopupDetailCommand {
                     id: refresh
                     objectName: "refreshAction"
-                    text: networkActions.scanning || scanMark.marked ? qsTr("Scanning…") : qsTr("Refresh")
+                    text: scanMark.marked ? qsTr("Starting…") : qsTr("Refresh")
                     implicitWidth: refreshMetrics.advanceWidth
                     tier: "quiet"
-                    visible: !root.confirmedOff && !root.noAdapter && !root.controlsUnavailable
+                    visible: !networkActions.scanning
                     enabled: root.wirelessCurrent
-                    pending: root.writePending || root.ownScan || networkActions.scanning
+                    pending: root.writePending || root.ownScan
                     label.color: root.writePending && writeMark.marked ? PopupStyle.disabledText : textColor
                     Accessible.name: qsTr("Refresh")
                     Accessible.description: root.writePending ? root.waitingReason : qsTr("Scan for networks")
                     animationsEnabled: root.animationsEnabled
-                    KeyNavigation.tab: nearbyNetworks.itemAt(Math.min(root.currentRow, nearbyNetworks.count - 1))?.command || null
+                    KeyNavigation.tab: root.tabRow?.command || null
                     onClicked: root.refreshNetworks()
                     TextMetrics {
                         id: refreshMetrics
                         font: refresh.font
-                        text: qsTr("Scanning…")
+                        text: qsTr("Starting…")
                     }
                 }
             }
@@ -1526,7 +1550,7 @@ Control {
                         Copy {
                             objectName: "nearbyEmptyState"
                             visible: text.length > 0
-                            text: nearbyModel.count === 0 && !networkActions.scanning && !root.scanOnEntry && !root.ownScan && !root.scanFailure ? qsTr("No networks found") : ""
+                            text: nearbyModel.count === 0 && !root.scanFailure ? qsTr("No other networks listed") : ""
                         }
                         Column {
                             id: nearbyContent
@@ -1536,19 +1560,6 @@ Control {
                             Layout.preferredWidth: 0
                             spacing: 0
                             visible: root.inventoryCurrent
-                            move: Transition {
-                                id: inventoryTransition
-                                enabled: root.outcomeReflow
-                                // Keep the native row hit target moving, but own each animation
-                                // so the opt-out can finish it (Qt clones transition animations).
-                                PropertyAction {
-                                    property: "y"
-                                    value: inventoryTransition.ViewTransition.item ? inventoryTransition.ViewTransition.item.y : 0
-                                }
-                                ScriptAction {
-                                    script: inventoryTransition.ViewTransition.item.shiftTo(inventoryTransition.ViewTransition.destination.y)
-                                }
-                            }
                             Repeater {
                                 id: nearbyNetworks
                                 model: root.picking ? nearbyModel : null
@@ -1652,7 +1663,7 @@ Control {
                 root.navigationFocusReason = Qt.TabFocusReason;
             event.accepted = false;
         }
-        returnFocus: root.nearbyRows().find(row => row.credentialSlot === root.credentialHost)?.command || null
+        returnFocus: root.eligibleRows.find(row => row.credentialSlot === root.credentialHost)?.command || null
         field.objectName: "passwordField"
         cancelCommand.objectName: "cancelPassword"
         commitCommand.objectName: "submitPassword"
