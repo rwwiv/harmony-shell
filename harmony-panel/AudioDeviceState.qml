@@ -16,7 +16,10 @@ Scope {
     property string muteError: ""
     readonly property string actionError: deviceError || muteError
     property bool ownFlip: false
-    onMutedChanged: Qt.callLater(clearOwnFlip)
+    onMutedChanged: if (ownFlip) {
+        flipExpiry.interval = 0;
+        flipExpiry.restart();
+    }
     onAvailableChanged: if (!available)
         ownFlip = false
     property int pendingDevice: -1
@@ -35,6 +38,7 @@ Scope {
             return;
         muteError = "";
         const desired = !muted;
+        flipExpiry.stop();
         ownFlip = true;
         node.audio.muted = desired;
         if (node.audio.muted !== desired) {
@@ -44,13 +48,20 @@ Scope {
         }
     }
 
-    function clearOwnFlip() {
-        ownFlip = false;
+    function keyReadback(value, toggleMute) {
+        // A volume read also reports mute, but doesn't own a mute transition.
+        ownFlip = available && toggleMute && typeof value === "boolean" && value !== muted;
+        if (ownFlip) {
+            flipExpiry.interval = 700;
+            flipExpiry.restart();
+        }
     }
 
-    function keyReadback(value) {
-        if (available && typeof value === "boolean" && value !== muted)
-            ownFlip = true;
+    Timer {
+        id: flipExpiry
+        // Hold through the observed change, but never arm a later passive flip
+        // indefinitely if the native property doesn't catch up.
+        onTriggered: root.ownFlip = false
     }
 
     function setVolume(value) {

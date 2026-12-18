@@ -9,6 +9,8 @@ Scope {
     required property string helperPath
     property bool enabled: true
     property var active: null
+    // A superseded write can still produce a firmware echo while draining.
+    onActiveChanged: controller.keyboardWriting = active?.operation === "write" && active.intent.kind === "keyboard"
     property var desired: null
     property int workerTimeoutMs: 25000
     property bool listenerReady: false
@@ -32,6 +34,7 @@ Scope {
             desired = {
                 serial: controller.sequence,
                 screen: screen,
+                monitor: screen.name,
                 kind: kind,
                 reading: null,
                 target: null,
@@ -98,7 +101,7 @@ Scope {
     }
 
     function fail(reason) {
-        console.warn("harmony-osd: operation=brightness reason=" + reason + " phase=" + active.operation + " monitor=" + active.intent.screen.name + " ticket=" + active.intent.serial + " target=" + active.target + " stderr=" + errorOutput);
+        console.warn("harmony-osd: operation=brightness reason=" + reason + " phase=" + active.operation + " monitor=" + active.intent.monitor + " ticket=" + active.intent.serial + " target=" + active.target + " stderr=" + errorOutput);
         if (desired === active.intent)
             desired = null;
     }
@@ -175,11 +178,20 @@ Scope {
     }
 
     function showReading(intent, reading) {
-        if (intent.serial === controller.sequence && controller.screens.includes(intent.screen)) {
+        if (intent === desired && intent.serial === controller.sequence && controller.screens.includes(intent.screen)) {
             const auto = reading.current === null;
             if (!controller.display({kind: intent.kind, level: auto ? -1 : reading.current / reading.maximum,
                 current: reading.current, maximum: reading.maximum, text: auto ? "Auto" : "", muted: false}, intent.screen))
                 fail("presentation_rejected");
+        }
+    }
+
+    Connections {
+        target: root.controller
+        function onScreensChanged() {
+            // Drain an in-flight reply, but don't write or present after unplug.
+            if (root.desired && !root.controller.screens.includes(root.desired.screen))
+                root.desired = null;
         }
     }
 

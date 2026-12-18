@@ -3,13 +3,11 @@
 import errno
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from gi.repository import Gio, GLib, GLibUnix
-
 from keyboard_backlight import THINKPAD_LED, read_thinkpad
-
 
 NAME = "org.freedesktop.UPower"
 PATH = "/org/freedesktop/UPower/KbdBacklight"
@@ -30,7 +28,7 @@ class Observer:
             Gio.DBusCallFlags.NONE, TIMEOUT_MS, None,
         ).unpack()[0]
 
-    def sample(self, changed=False, thinkpad=None):
+    def sample(self, changed=False, thinkpad=None, hardware_level=None):
         if thinkpad is None:
             maximum = self.read("GetMaxBrightness")
             current = self.read("GetBrightness")
@@ -40,9 +38,21 @@ class Observer:
                 or (current is not None and (type(current) is not int or not 0 <= current <= maximum))):
             raise ValueError("keyboard backlight unavailable or invalid range")
         reading = (current, maximum)
-        if reading != self.previous:
-            self.emit({"current": current, "maximum": maximum, "changed": changed})
-            self.previous = reading
+        # A queued hardware event must not present a newer software write.
+        if hardware_level is not None and current != hardware_level:
+            return
+        # A sourced hardware event can revisit a level after a silent write.
+        if hardware_level is None and reading == self.previous:
+            return
+        self.emit({"current": current, "maximum": maximum, "changed": changed})
+        self.previous = reading
+
+    def upower_changed(self, parameters):
+        level, source = parameters.unpack()
+        # Harmony writes present through their ticketed replies. A D-Bus
+        # echo can arrive before or after the reply.
+        if source == "internal":
+            self.sample(changed=True, hardware_level=level)
 
 
 def watch_thinkpad(loop, event_file, observer, report):
@@ -103,9 +113,9 @@ def main():
         connection = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
         observer = Observer(connection, emit)
 
-        def changed(*_args):
+        def changed(_connection, _sender, _path, _interface, _signal, parameters):
             try:
-                observer.sample(changed=True)
+                observer.upower_changed(parameters)
             except (GLib.Error, ValueError) as error:
                 report(error)
 
@@ -113,9 +123,9 @@ def main():
             if parameters.unpack()[0] == NAME:
                 report("UPower owner changed; reconnecting")
 
-        # Subscribe before the baseline read. Queued duplicate signals stay quiet.
+        # Subscribe before the baseline read so an intervening hotkey isn't lost.
         subscriptions.append(connection.signal_subscribe(
-            NAME, INTERFACE, "BrightnessChanged", PATH, None,
+            NAME, INTERFACE, "BrightnessChangedWithSource", PATH, None,
             Gio.DBusSignalFlags.NONE, changed,
         ))
         subscriptions.append(connection.signal_subscribe(

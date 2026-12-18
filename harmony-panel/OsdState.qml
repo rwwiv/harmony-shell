@@ -1,7 +1,7 @@
 import QtQuick
 
-// A service change shows feedback only while an admitted external write owns a
-// ticket. Only explicit commands own a lease.
+// Native audio setters echo optimistically, even during an unrelated key
+// command. Only ticketed external readbacks can present audio feedback.
 Item {
     id: root
     visible: false
@@ -20,6 +20,7 @@ Item {
             "text": ""
         })
     property int sequence: 0
+    property bool keyboardWriting: false
     property var pending: null
     property var inputTarget: null
     property var outputTarget: null
@@ -165,25 +166,6 @@ Item {
         }
     }
 
-    // Show the server's reported volume or mute while the write is pending.
-    // confirm() still owns the final level and the ticket.
-    function observeAudio(direction) {
-        const action = pending;
-        if (!action || action.readOnly || action.kind !== direction)
-            return;
-
-        const service = direction === "input" ? audioInput : audioOutput;
-        if (service !== action.service || service.node !== action.node || !service.available || !Number.isFinite(service.volume))
-            return;
-
-        display({
-            kind: action.kind,
-            level: service.volume,
-            muted: service.muted,
-            text: ""
-        }, action.screen);
-    }
-
     function confirm(ticket, level, muted) {
         checkAudio();
         const action = pending;
@@ -215,28 +197,16 @@ Item {
     }
 
     onScreensChanged: {
-        if ((targetScreen && !screens.includes(targetScreen)) || (pending && !screens.includes(pending.screen))) {
-            sequence++;
-            if (pending?.writeCompleted)
-                clearTarget(pending);
-            pending = null;
-            deadline.stop();
+        // A visible strip and the next admitted reply can own different outputs.
+        if (pending && !screens.includes(pending.screen))
+            cancelAudio(pending.serial);
+        if (targetScreen && !screens.includes(targetScreen)) {
             dismiss();
             targetScreen = null;
         }
     }
 
     Connections {
-        function onVolumeChanged() {
-            root.checkAudio();
-            root.observeAudio("input");
-        }
-
-        function onMutedChanged() {
-            root.checkAudio();
-            root.observeAudio("input");
-        }
-
         function onAvailableChanged() {
             root.checkAudio();
         }
@@ -249,16 +219,6 @@ Item {
     }
 
     Connections {
-        function onVolumeChanged() {
-            root.checkAudio();
-            root.observeAudio("output");
-        }
-
-        function onMutedChanged() {
-            root.checkAudio();
-            root.observeAudio("output");
-        }
-
         function onAvailableChanged() {
             root.checkAudio();
         }

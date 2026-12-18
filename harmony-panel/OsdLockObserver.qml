@@ -13,6 +13,7 @@ Scope {
     property bool closing: false
     property string desired: ""
     property int ticket: 0
+    property var ticketScreen: null
     property int workerTicket: 0
     property string workerKind: ""
     property bool busy: false
@@ -23,9 +24,13 @@ Scope {
     function observe(kind) {
         if (!active || !ready || failedGeneration || !["caps", "num", "scroll"].includes(kind))
             return;
+        const screen = controller.screenFor("");
+        if (!screen)
+            return;
         if (controller.pending)
             controller.cancelAudio(controller.pending.serial);
         ticket = ++controller.sequence;
+        ticketScreen = screen;
         desired = kind;
         pump();
     }
@@ -47,6 +52,7 @@ Scope {
     }
     function drop() {
         ready = false;
+        ticketScreen = null;
         busy = false;
         desired = "";
         workerKind = "";
@@ -87,7 +93,8 @@ Scope {
                 }[workerKind];
                 if (![label + " on", label + " off"].includes(value.text))
                     throw new Error("text");
-                if (workerTicket === controller.sequence && !controller.present("keyboard", -1, value.text, ""))
+                if (workerTicket === controller.sequence && ticketScreen
+                        && !controller.display({kind: "keyboard", level: -1, text: value.text, muted: false}, ticketScreen))
                     console.warn("harmony-osd: operation=lock reason=presentation_rejected");
             } else {
                 if (!value.error || value.error.operation !== "osd_lock_read" || !["timeout", "read_failed"].includes(value.error.code))
@@ -104,6 +111,15 @@ Scope {
             pump();
         } catch (_) {
             invalidate("invalid_readback");
+        }
+    }
+    Connections {
+        target: root.controller
+        function onScreensChanged() {
+            if (root.ticketScreen && !root.controller.screens.includes(root.ticketScreen)) {
+                root.ticketScreen = null;
+                root.desired = "";
+            }
         }
     }
     onActiveChanged: {

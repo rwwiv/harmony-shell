@@ -60,8 +60,20 @@ Item {
         return false;
     }
 
-    function track(player) {
-        return JSON.stringify([player.uniqueId, player.trackTitle, player.trackArtist]);
+    function trackId(player) {
+        const id = player.metadata?.["mpris:trackid"];
+        return typeof id === "string" && id.startsWith("/") && id !== "/org/mpris/MediaPlayer2/TrackList/NoTrack" ? id : "";
+    }
+
+    function changedTrack(request) {
+        // Compare the same identity source on the same player. A transient
+        // metadata gap or a corrected title isn't evidence of a skip.
+        if (request.trackId) {
+            const current = trackId(request.player);
+            return current !== "" && current !== request.trackId;
+        }
+        return Number.isInteger(request.uniqueId) && Number.isInteger(request.player.uniqueId)
+            && request.player.uniqueId !== request.uniqueId;
     }
 
     function admit(action, monitor) {
@@ -87,7 +99,8 @@ Item {
             action: action,
             screen: screen,
             serial: controller.sequence,
-            before: track(player),
+            trackId: trackId(player),
+            uniqueId: player.uniqueId,
             expected: expected
         };
         deadline.restart();
@@ -141,7 +154,7 @@ Item {
             return;
         }
         const skip = request.action === "next" || request.action === "previous";
-        if (skip ? track(request.player) === request.before : request.player.playbackState !== request.expected)
+        if (skip ? !changedTrack(request) : request.player.playbackState !== request.expected)
             return;
         const kind = skip ? "media-" + request.action : request.expected === playbackStates.playing ? "media" : request.expected === playbackStates.paused ? "media-pause" : "media-stop";
         pending = null;
@@ -152,6 +165,13 @@ Item {
     }
 
     onPlayersChanged: observe()
+    Connections {
+        target: root.controller
+        function onScreensChanged() {
+            if (root.pending && !root.controller.screens.includes(root.pending.screen))
+                root.fail("screen_disappeared");
+        }
+    }
     Component.onCompleted: observe()
     Instantiator {
         model: root.players
@@ -167,10 +187,7 @@ Item {
             function onUniqueIdChanged() {
                 root.confirm();
             }
-            function onTrackTitleChanged() {
-                root.confirm();
-            }
-            function onTrackArtistChanged() {
+            function onMetadataChanged() {
                 root.confirm();
             }
         }

@@ -185,7 +185,8 @@ Readiness can be checked without presenting feedback:
 quickshell ipc --path ~/.local/share/harmony/panel.qml call -- osd ready
 ```
 
-The `harmony-osd` blur/fade rules live in the installed Harmony Lua integration.
+The Harmony Lua integration does not set OSD blur or fade rules. These effects
+depend on your compositor configuration.
 Source changes do not implicitly restart services or reconfigure keybindings.
 
 Bars stay on Top with a fixed 38px native surface and input region. Hyprland
@@ -197,9 +198,7 @@ feedback. Clock, workspaces, indicators and popover placement use the same heigh
 
 Each screen has one normally unmapped 300×44 logical-pixel Overlay host for all feedback.
 Feedback is horizontally centered, with its center at 90% of the screen's logical
-height, independent of bar visibility and fullscreen state. The OSD uses
-ordinary application-background blur (`ignore_alpha = 0`); the OSD-only xray
-trial has been removed.
+height, independent of bar visibility and fullscreen state.
 Its empty input region,
 `WlrKeyboardFocus.None` and `focusable: false` make it passive. `OsdSurface.qml`
 also declares Ignore exclusion followed by `exclusiveZone: 0`; the native setter
@@ -291,12 +290,10 @@ fullscreen handoff. Activate this placement change yourself with
 `systemctl --user restart harmony-panel.service`.
 No new environment setting is required.
 
-Decision: `~/Developer/memory/decisions/20261002-harmony-detached-osd-dmenu-fade.md`.
-The compositor's global animation opt-out applies to dmenu and OSD. The shell's
-local `animationsEnabled` selects an otherwise identical `harmony-osd-static`
-host with `no_anim = true`. Changing it replaces only the passive OSD host;
-namespace cannot change after connection. Already-retained compositor exit
-images still follow its global setting. Palette values do not animate.
+Disabling `animationsEnabled` selects the `harmony-osd-static` namespace
+instead of `harmony-osd`. To suppress compositor transitions too, set
+`no_anim = true` for `harmony-osd-static` in your compositor configuration.
+Changing the setting replaces only the passive OSD host.
 Fullscreen feedback temporarily prevents direct scanout; unmapping
 restores eligibility, subject to the compositor's other constraints.
 
@@ -544,9 +541,8 @@ height and smooth interior disclosure animation. Production reserves 8px
 transparent shadow clearance around the 360px visible frame (376px native width).
 Placement still aligns the frame to its trigger; the input mask excludes shadow
 clearance. Frames and item menus use the [Quiet utility](../DESIGN.md) surface
-and fine edge, with opaque text and inverse active states. The popover layer
-retains `no_anim = true`; its blur threshold is 0.5 so the faint shadow does not
-produce a blurred halo.
+and fine edge, with opaque text and inverse active states. If compositor blur
+creates a halo around the shadow, use a 0.5 blur threshold for the popover layer.
 
 ### Controls and presentation
 
@@ -1795,10 +1791,9 @@ inset beyond the usual panel/news offsets: by default 24px from the right edge
 and 24px below the bar reservation. Other popup and window positions are unchanged.
 
 The OSD frame paints outside the card's content clip to preserve its fractional
-antialiased edge; frozen content remains clipped. Notification and history layer
-rules use `blur = true` and `ignore_alpha = 0`, matching the OSD's material, but
-retain `no_anim = true` because QML owns their motion. Exactly transparent pixels
-remain excluded from visible blur.
+antialiased edge; frozen content remains clipped. QML animates notifications
+and history. If your compositor adds a second transition, set `no_anim = true`
+for those layers. Harmony does not install blur or animation rules for them.
 
 Notification paint also matches the normal OSD's fractional device-pixel alignment;
 identical translucent strokes otherwise rasterize at different brightnesses.

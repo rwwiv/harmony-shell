@@ -24,19 +24,16 @@ Scope {
             console.warn("harmony-osd: operation=keyboard reason=invalid_readback");
             return false;
         }
-        // Startup and reconnect establish a baseline, not a user interaction.
-        if (!reading.changed)
+        // Only the ticketed reply can present a command. The independent
+        // firmware stream has neither a request id nor an admission screen.
+        if (!reading.changed || commandPending || controller.keyboardWriting)
             return true;
         const screen = controller.screenFor("");
         if (!screen)
             return false;
-        // A hardware event supersedes old feedback, except its own in-flight
-        // key command, whose confirmed readback still owns its target/sequence.
-        if (!commandPending) {
-            if (controller.pending)
-                controller.cancelAudio(controller.pending.serial);
-            controller.sequence++;
-        }
+        if (controller.pending)
+            controller.cancelAudio(controller.pending.serial);
+        controller.sequence++;
         return controller.display({kind: "keyboard", level: auto ? -1 : reading.current / reading.maximum,
             current: reading.current, maximum: reading.maximum, muted: false, text: auto ? "Auto" : ""}, screen);
     }

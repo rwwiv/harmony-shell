@@ -155,7 +155,7 @@ Scope {
         }
         const status = controller.confirm(action.serial, action.lastObserved, !!match[2]);
         if (status === "shown")
-            action.service.keyReadback(!!match[2]);
+            action.service.keyReadback(!!match[2], !!action.toggleMute);
         else if (status !== "stale")
             fail(action, "unconfirmed_readback", status);
         pump();
