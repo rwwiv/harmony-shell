@@ -2005,13 +2005,10 @@ Internet reachability.
 
 Explicit controls run bare `tailscale up` only for a configured stopped profile,
 `tailscale down`, or one `tailscale set` preference at a time. Exit node selection
-uses online eligible nodes; offline nodes remain visible but disabled. The caret
-chooses a node; the adjacent switch enables/disables routing. Disabling retains the
-account-scoped chosen node in root-controller memory, surviving menu close/helper
-restart but not shell restart. Choosing while routing is off changes that local
-preference without enabling routing; enabling revalidates its identity. No prior
-choice requires explicit selection. Confirmed client Off hides the routing group;
-connected-but-routing-Off keeps it available.
+uses online eligible nodes; offline nodes remain visible but disabled. Selecting
+a node routes traffic through it immediately. Choose **None** to stop routing
+without disconnecting Tailscale. **Mullvad VPN** opens the location selectors.
+The routing group is available while Tailscale is connected.
 Local network access reflects the saved preference and appears only with an active
 exit node, under **Preferences**, alongside Tailscale DNS and accepting subnet routes.
 Account is a filled selector in the main body whenever the snapshot is current,
@@ -2039,9 +2036,6 @@ account switch atomic with a write. Authentication, SSH, advertising routes or e
 nodes, and account creation/removal are not exposed. Standalone WireGuard support
 was removed from Harmony; the external `vpn-picker` project is untouched.
 
-Confirmed active exit-node readback and remembered inactive choice stay separate.
-An older enable confirmation cannot overwrite a newer inactive choice made while
-disable is queued. Restore validates that remembered node's identity/address again.
 An identical failed intent is removed before any queued successor leaves, so its
 failure cannot turn into an automatic retry after another setting settles.
 

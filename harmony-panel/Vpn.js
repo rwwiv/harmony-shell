@@ -56,8 +56,12 @@ function flag(code) {
     return String.fromCodePoint(...code.toUpperCase().split("").map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
 }
 function fold(a, b) { return a.localeCompare(b, undefined, {sensitivity: "base"}); }
-// Location-based (Mullvad) exits grouped as the systray does: countries and
-// cities sorted by name, each with its highest-priority node as "best".
+// Keep a disabled representative for locations with no online peers.
+function betterExit(row, best) {
+    if (!best) return true;
+    return row.online !== best.online ? row.online : row.location.priority > best.location.priority;
+}
+// Location-based (Mullvad) exits grouped by country and city, sorted by name.
 function countries(exits) {
     const byCode = {};
     for (const row of exits || []) {
@@ -66,8 +70,8 @@ function countries(exits) {
         const country = byCode[loc.countryCode] || (byCode[loc.countryCode] = {code: loc.countryCode, name: loc.country, best: null, cities: {}});
         const city = country.cities[loc.cityCode] || (country.cities[loc.cityCode] = {code: loc.cityCode, name: loc.city, best: null, peers: []});
         city.peers.push(row);
-        if (!city.best || loc.priority > city.best.location.priority) city.best = row;
-        if (!country.best || loc.priority > country.best.location.priority) country.best = row;
+        if (betterExit(row, city.best)) city.best = row;
+        if (betterExit(row, country.best)) country.best = row;
     }
     return Object.values(byCode).map(c => Object.assign(c, {flag: flag(c.code), cities: Object.values(c.cities).sort((a, b) => fold(a.name, b.name))})).sort((a, b) => fold(a.name, b.name));
 }

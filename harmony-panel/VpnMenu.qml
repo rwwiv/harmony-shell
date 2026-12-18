@@ -16,10 +16,8 @@ Controls.Control {
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     property Item popupHost: Controls.Overlay.overlay
-    readonly property Item dropdownSurface: accountChoice.dropdownSurface || exitChoice.dropdownSurface
-    property alias choosingAccount: accountChoice.dropdown.visible
-    property alias choosingExit: exitChoice.dropdown.visible
-    readonly property PopupSelector exitField: exitChoice
+    readonly property PopupSelector openSelector: [accountChoice, exitChoice, countryChoice, cityChoice].find(selector => selector.dropdown.visible) || null
+    readonly property Item dropdownSurface: openSelector ? openSelector.dropdownSurface : null
     property bool advanced: false
     property bool detailsExpanded: false
     onDetailsExpandedChanged: {
@@ -41,21 +39,27 @@ Controls.Control {
     readonly property bool clientOff: !!snapshot && snapshot.canToggle && snapshot.tailscale === "disconnected"
     readonly property bool identityKnown: !!snapshot && !["Not running", "Unknown"].includes(statusWord)
     readonly property var selectedAccount: snapshot ? snapshot.accounts.find(row => row.selected) || null : null
-    readonly property bool routing: !!exitSelection && exitSelection.shownRouting === true
-    readonly property string exitDisplay: !snapshot ? qsTr("Unknown") : exitSelection && exitSelection.selected ? (exitSelection.target || exitSelection.selected).label : qsTr("None")
+    readonly property bool routing: !!snapshot && !!snapshot.exitNode
+    readonly property string exitDisplay: !snapshot ? qsTr("Unknown") : activeExit ? activeExit.label : snapshot.exitNode || qsTr("None")
     signal copyRequested(string value)
     signal closePopupRequested
     property var urlLauncher: url => Qt.openUrlExternally(url)
+    property string browserError: ""
     // Tailscale's local web client, which the systray's "More settings" opens.
     readonly property string webClientUrl: "http://100.100.100.100/"
     readonly property string deviceAddress: snapshot ? snapshot.ips.find(ip => !ip.includes(":")) || snapshot.ips[0] || "" : ""
     property bool addressCopied: false
     // Choosing "Mullvad VPN" reveals Country before any routing change.
     property bool mullvadDraft: false
+    readonly property string routeOwner: snapshot ? JSON.stringify([snapshot.profile, snapshot.tailnet]) : ""
+    onRouteOwnerChanged: {
+        mullvadDraft = false;
+        closeDropdown();
+    }
     readonly property bool exitWritable: !!exitSelection && exitSelection.writable
     readonly property var tailnetExits: snapshot ? snapshot.exits.filter(row => !row.location) : []
     readonly property var mullvadCountries: snapshot ? Vpn.countries(snapshot.exits) : []
-    readonly property var activeExit: routing && exitSelection.selected ? snapshot.exits.find(row => row.id === exitSelection.selected.id && row.address === exitSelection.selected.address) || null : null
+    readonly property var activeExit: routing && exitSelection ? exitSelection.selected : null
     readonly property var activeCountry: activeExit && activeExit.location ? mullvadCountries.find(c => c.code === activeExit.location.countryCode) || null : null
     readonly property bool mullvadShown: mullvadCountries.length > 0 && (!!activeCountry || mullvadDraft)
     onSnapshotChanged: if (!snapshot || !mullvadCountries.length)
@@ -78,7 +82,7 @@ Controls.Control {
         const rows = [{identity: "none", id: "", label: qsTr("None"), value: "", selected: !routing && !mullvadDraft, enabled: exitWritable}];
         const suggested = snapshot.suggested ? snapshot.exits.find(row => row.id === snapshot.suggested) : null;
         if (suggested)
-            rows.push(exitRow(suggested, qsTr("Recommended: ") + (suggested.location ? (Vpn.flag(suggested.location.countryCode) + " " + suggested.location.country + ": " + suggested.location.city).trim() : suggested.label), {identity: "suggested", selected: false}));
+            rows.push(exitRow(suggested, qsTr("Recommended: ") + (suggested.location ? (Vpn.flag(suggested.location.countryCode) + " " + suggested.location.country + ": " + suggested.location.city).trim() : suggested.label), {identity: JSON.stringify(["suggested", suggested.id, suggested.address]), selected: false}));
         for (const row of tailnetExits)
             rows.push(exitRow(row, row.label + (row.online ? "" : qsTr(" · Offline")), {selected: !mullvadDraft && !!activeExit && activeExit.id === row.id}));
         if (mullvadCountries.length)
@@ -93,7 +97,11 @@ Controls.Control {
         copiedReset.restart();
     }
     function openWebClient() {
-        urlLauncher(webClientUrl);
+        if (!urlLauncher(webClientUrl)) {
+            browserError = qsTr("Could not open Tailscale settings in the browser.");
+            return;
+        }
+        browserError = "";
         closePopupRequested();
     }
     Timer {
@@ -111,31 +119,21 @@ Controls.Control {
             console.warn("harmony-panel: Tailscale reports a health warning; check Tailscale diagnostics");
     }
     function closeDropdown() {
-        accountChoice.closeDropdown();
-        if (exitField)
-            exitField.closeDropdown();
+        if (openSelector)
+            openSelector.closeDropdown();
     }
     function reset() {
         closeDropdown();
+        browserError = "";
         advanced = false;
         detailsExpanded = false;
         forceActiveFocus();
     }
     function handleEscape() {
-        if (exitField && exitField.dropdown.visible) {
-            exitField.closeDropdown();
-            exitField.field.forceActiveFocus(Qt.TabFocusReason);
-            return true;
-        }
-        if (accountChoice.dropdown.visible) {
-            accountChoice.closeDropdown();
-            accountChoice.field.forceActiveFocus(Qt.TabFocusReason);
-            return true;
-        }
-        return false;
-    }
-    function selectedExit(row) {
-        return !!snapshot && !!exitSelection && !!exitSelection.selected && row.id === exitSelection.selected.id && row.address === exitSelection.selected.address;
+        if (!openSelector)
+            return false;
+        openSelector.closeDropdown(Qt.TabFocusReason);
+        return true;
     }
     component Preference: RowLayout {
         id: preference
@@ -194,7 +192,7 @@ Controls.Control {
                     height: width
                     radius: width / 2
                     y: Math.round(header.subtitleLabel.baselineOffset - statusFontMetrics.xHeight / 2 - height / 2)
-                    color: root.statusWord === "Connected" ? "#819B69" : PopupStyle.secondary
+                    color: root.statusWord === "Connected" ? PopupStyle.activeBackground : PopupStyle.secondary
                 }
                 iconComponent: Component {
                     VpnIcon {
@@ -287,7 +285,7 @@ Controls.Control {
                 pending: !!root.controller && root.controller.pending("exit-node")
                 inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "exit-node"
                 readonly property bool routingShown: !!root.exitSelection && root.exitSelection.shownRouting === true
-                displayText: !root.snapshot ? qsTr("Unknown") : root.activeCountry || root.mullvadDraft ? qsTr("Mullvad VPN") : routingShown ? root.exitDisplay : qsTr("None")
+                displayText: root.activeCountry || root.mullvadDraft ? qsTr("Mullvad VPN") : root.exitDisplay
                 currentIndex: model.findIndex(row => row.selected)
                 model: root.exitModel()
                 enabled: model.length > 1 || routingShown
@@ -351,7 +349,13 @@ Controls.Control {
                 inFlight: exitChoice.inFlight
                 blocked: root.disconnecting
                 blockedPaintDelayed: false
-                model: !root.activeCountry ? [] : [root.exitRow(root.activeCountry.best, qsTr("Best available"), {identity: "best", selected: false})].concat(root.activeCountry.cities.map(city => root.exitRow(city.best, city.name, {identity: city.code, selected: city.peers.includes(root.activeExit)})))
+                model: !root.activeCountry ? [] : [root.exitRow(root.activeCountry.best, qsTr("Best available"), {
+                        identity: JSON.stringify(["best", root.activeCountry.code]),
+                        selected: false
+                    })].concat(root.activeCountry.cities.map(city => root.exitRow(city.best, city.name, {
+                        identity: JSON.stringify(["city", root.activeCountry.code, city.code]),
+                        selected: city.peers.includes(root.activeExit)
+                    })))
                 currentIndex: model.findIndex(row => row.selected)
                 displayText: currentIndex >= 0 ? model[currentIndex].label : qsTr("Best available")
                 onChosen: index => root.exitSelection.use(model[index].value, model[index].id)
@@ -537,7 +541,7 @@ Controls.Control {
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             visible: !!text
-            text: root.actionError
+            text: [root.actionError, root.browserError].filter(Boolean).join("\n")
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
             color: PopupStyle.foreground

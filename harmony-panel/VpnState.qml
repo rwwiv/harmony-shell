@@ -30,10 +30,8 @@ Scope {
         id: exitSelection
         snapshot: root.snapshot
         available: root.available
-        busy: root.actionBusy
         blocked: root.disconnecting
-        shownRouting: !root.available ? null : !!root.shownValue("exit-node")
-        routePending: root.pending("exit-node")
+        shownRouting: root.available && !!root.shownValue("exit-node")
         onRequested: (address, identity) => root.request("exit-node", address, identity)
     }
 

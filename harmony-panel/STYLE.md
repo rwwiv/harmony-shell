@@ -306,7 +306,7 @@ centering keeps that small case on the baseline.
 
 Tailscale uses PopupHeader with status/dot and the client switch's ink on the edge.
 Account is a filled selector in the main body; Exit node is a labelled filled
-field beside its routing switch. Connection details uses PopupDisclosure and
+field with a None option to stop routing. Connection details uses PopupDisclosure and
 holds selectable tailnet/addresses without Copy. Local network access is a
 labelled switch shown only with an exit node. Preferences reveals DNS and
 subnet-route switches, never the account selector. Selector lists use the existing

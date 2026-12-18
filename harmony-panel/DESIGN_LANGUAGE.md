@@ -341,8 +341,7 @@ on the bar's glyphs are `native`.
   owns the field; PopupDisclosure and ExpandingSection own the chevron and the
   reveal. The caller owns the label or the noun.
 - *Example:* Audio's "Output device" over its filled field; Tailscale's account
-  and exit node as filled fields, where today the exit node is a two-line
-  name with a caret.
+  and exit node as filled fields.
 - *Counterexample:* an open list where every option is visible (the Wi-Fi
   picker) shows the choice on the row: the current network says "Connected" on
   its line. Battery has no Details disclosure.
@@ -1816,8 +1815,6 @@ secondary, failure is the error ink).
   a known absence says so in a word ("None"); below 240 the label stacks above
   the value. *Example:* Network's Wi-Fi details. *Counterexample:* the SSID is
   the group's subject, so it is selectable Content text with no label.
-- **A switch that governs a selector's subject** (Tailscale's exit node): one
-  consumer, so it stays a recipe.
 - **The empty collection:** rule 7, Empty.
 - **App-owned entries (the tray)**:
   - *The cell:* each app's entry is a cell holding the app's art and nothing
@@ -1958,17 +1955,14 @@ one explanation line, only while Signed out, Not running, Needs approval or
 In use by another user, pointing outside Harmony without repeating the status.
 Account is a filled selector in the main body whenever the snapshot is current,
 absent only in Not running and Unknown. Exit node is a labelled filled field
-beside its routing switch. The routing group appears only on confirmed
+that routes through the selected node immediately. Choose "None" to stop
+routing. The routing group appears only on confirmed
 Connected and is Blocked with "Disconnecting…" until Off is confirmed. Connection
 details is a quiet disclosure, starting collapsed, holding the tailnet and
 selectable, labelled IPv4 and IPv6 without Copy; Preferences holds three
 switch rows (Local network access only while routing is on), never Account.
-The relabel is plan-approved and open to veto. A setting pressed during a write queues as your latest
-intent. Tailscale remembers an explicitly chosen node per account across menu
-close and helper restart, not shell restart; choosing while routing is Off does
-not enable routing, restoring needs a fresh eligible node, and observed routing
-and account selection stay authoritative. Do not modify the external
-vpn-picker.
+A setting pressed during a write queues as your latest intent. Observed routing
+and account selection stay authoritative. Do not modify the external vpn-picker.
 
 **Battery** `native`. A status-led header: the charge reading, its state
 and the available estimate together. The power mode is a Quiet label over a
