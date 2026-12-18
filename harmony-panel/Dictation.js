@@ -44,9 +44,16 @@ function pruneHeld(snapshot, held) {
     }
     return kept;
 }
+function selectorValues(snapshot, key) {
+    const choices = snapshot.choices[key] || [];
+    const configured = snapshot.configured[key];
+    // A custom setting outside the presets is a cancellation target, not a new preset.
+    return configured && pendingFor(snapshot, key) && !choices.includes(configured)
+        ? [configured].concat(choices) : choices;
+}
 function selectDecision(snapshot, held, key, value) {
     let reason = "";
-    if (!engineKeys(snapshot.engine).includes(key) || !(snapshot.choices[key] || []).includes(value))
+    if (!engineKeys(snapshot.engine).includes(key) || !selectorValues(snapshot, key).includes(value))
         reason = "invalid";
     else if (blockedReason(snapshot, key))
         reason = "blocked";
@@ -64,14 +71,18 @@ function normalize(snapshot) {
 function reconcileAdmissions(snapshot, outstanding) {
     const pending = Object.assign({}, snapshot.pending);
     const remaining = {};
+    let rejection = "";
     for (const key of Object.keys(outstanding)) {
         const request = outstanding[key];
-        if (snapshot.id < request.id && engineKeys(snapshot.engine).includes(key)) {
+        if (snapshot.id === request.id && snapshot.admissionError)
+            rejection = snapshot.admissionError;
+        if (snapshot.id < request.id) {
             remaining[key] = request;
-            pending[key] = request.value;
+            if (request.engine === snapshot.engine)
+                pending[key] = request.value;
         }
     }
-    return {snapshot: Object.assign({}, snapshot, {pending: pending}), outstanding: remaining};
+    return {snapshot: Object.assign({}, snapshot, {pending: pending}), outstanding: remaining, rejection: rejection};
 }
 function settingsFeedback(snapshot, lostRequest) {
     return errorLabel(snapshot.settingsError) || (lostRequest ? "Settings not confirmed." : "");
@@ -106,6 +117,7 @@ function valid(value) {
         && typeof value.error === "string" && /^[a-z_]{0,64}$/.test(value.error)
         && (value.waitingFor === undefined || ["", "dictation", "meeting", "service"].includes(value.waitingFor))
         && (value.settingsError === undefined || typeof value.settingsError === "string" && /^[a-z_]{0,64}$/.test(value.settingsError))
+        && (value.admissionError === undefined || ["", "choice_unavailable", "write_in_flight"].includes(value.admissionError))
         && (value.inFlight === undefined || Array.isArray(value.inFlight) && value.inFlight.length <= allowed.length
             && value.inFlight.every(key => allowed.includes(key)) && new Set(value.inFlight).size === value.inFlight.length)
         && Number.isInteger(value.id) && value.id >= 0 && value.id <= 2147483647
@@ -126,7 +138,7 @@ function diagnostic(line) {
         "output_modes", "config_path", "command_unavailable", "command_timeout", "command_output_limit",
         "command_failed", "command_encoding", "command_json", "meeting_status_unsupported", "meeting_read",
         "config_limit", "config_read", "config_readback", "config_key", "record_operation", "service_identity",
-        "service_context", "service_arguments", "service_config", "service_environment", "choice_unavailable",
+        "service_context", "service_arguments", "service_config", "service_environment", "choice_unavailable", "write_in_flight",
         "record_queue_limit", "record_unconfirmed", "record_expired", "record_unavailable", "config_conflict",
         "activity_changed", "restart_unconfirmed", "snapshot_limit"];
     try {
@@ -156,7 +168,9 @@ function errorLabel(code) {
         return "Settings not confirmed. Choose again to retry.";
     if (code === "restart_unconfirmed")
         return "Dictation restart not confirmed yet.";
+    if (code === "choice_unavailable")
+        return "Choice unavailable. Choose again.";
     if (code === "write_in_flight")
-        return "";
+        return "Settings are being applied. Choose again when finished.";
     return "Settings not confirmed. Choose again to retry.";
 }

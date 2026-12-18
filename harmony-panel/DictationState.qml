@@ -17,10 +17,11 @@ Scope {
     property var held: ({})
     property var outstanding: ({})
     property bool lostRequest: false
+    property string admissionError: ""
     readonly property bool available: active && started && !failedGeneration && snapshot.available
     readonly property bool settingsAvailable: available && snapshot.settingsAvailable
     readonly property string feedback: Dictation.feedback(snapshot, interrupted)
-    readonly property string settingsFeedback: Dictation.settingsFeedback(snapshot, lostRequest)
+    readonly property string settingsFeedback: Dictation.settingsFeedback(snapshot, lostRequest) || Dictation.errorLabel(admissionError)
 
     function shownValue(key) {
         return Dictation.shownValue(snapshot, held, key);
@@ -54,10 +55,11 @@ Scope {
         return ["start", "stop", "toggle"].includes(operation) && send(operation, "", "");
     }
     function select(key, value) {
-        lostRequest = false;
         const decision = Dictation.selectDecision(snapshot, held, key, value);
         if (!decision.send || !send("set", key, value))
             return false;
+        lostRequest = false;
+        admissionError = "";
         if (decision.hold && !Object.prototype.hasOwnProperty.call(held, key))
             held = Object.assign({}, held, {
                 [key]: shownValue(key)
@@ -65,6 +67,7 @@ Scope {
         outstanding = Object.assign({}, outstanding, {
             [key]: {
                 id: requestId,
+                engine: snapshot.engine,
                 value: value
             }
         });
@@ -81,6 +84,7 @@ Scope {
             lostRequest = true;
         held = ({});
         outstanding = ({});
+        admissionError = "";
         if (["recording", "streaming", "transcribing"].includes(snapshot.state))
             interrupted = true;
         snapshot = Dictation.empty();
@@ -143,6 +147,8 @@ Scope {
                     else if (value.state === "idle" || value.state === "stopped")
                         root.interrupted = false;
                     const admitted = Dictation.reconcileAdmissions(Dictation.normalize(value), root.outstanding);
+                    if (admitted.rejection)
+                        root.admissionError = admitted.rejection;
                     root.outstanding = admitted.outstanding;
                     root.snapshot = admitted.snapshot;
                     root.held = Dictation.pruneHeld(root.snapshot, root.held);

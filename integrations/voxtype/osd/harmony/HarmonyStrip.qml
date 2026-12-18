@@ -5,6 +5,7 @@ Rectangle {
     id: root
 
     property string daemonState: "idle"
+    property var flash: null
     property var samples: []
     property real sizeScale: 1
     property bool roundedCorners: true
@@ -20,23 +21,22 @@ Rectangle {
     readonly property color darkenedSurface: Qt.color(Qt.darker(surfaceColor, osdSurfaceDarkening))
     readonly property bool capturing: daemonState === "recording" || daemonState === "streaming"
     readonly property bool transcribing: daemonState === "transcribing"
+    readonly property bool showingDots: transcribing || flash !== null
+    readonly property color dotColor: !flash ? "#e0e0e0"
+        : flash.kind === "ok" ? "#4dd973"
+        : flash.kind === "empty" || flash.kind === "no_speech" ? "#f2cc4d" : "#f2594d"
     readonly property real waveformFadeWidth: 20 * sizeScale
 
-    width: (transcribing ? 64 : 300) * sizeScale
-    height: (transcribing ? 32 : 44) * sizeScale
-    Behavior on width {
+    visible: capturing || showingDots
+    property real compactness: showingDots ? 1 : 0
+    Behavior on compactness {
         enabled: root.animationsEnabled
         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
     }
-    Behavior on height {
-        enabled: root.animationsEnabled
-        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-    }
+    readonly property real shift: animationsEnabled ? compactness : showingDots ? 1 : 0
+    width: (300 + (64 - 300) * shift) * sizeScale
+    height: (44 + (32 - 44) * shift) * sizeScale
     radius: height / 2
-    Behavior on radius {
-        enabled: root.animationsEnabled
-        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-    }
     color: Qt.rgba(darkenedSurface.r, darkenedSurface.g, darkenedSurface.b, osdSurfaceOpacity)
     border.width: osdBorderWidth
     border.color: Qt.rgba(edgeColor.r, edgeColor.g, edgeColor.b, launcherEdgeOpacity)
@@ -93,26 +93,52 @@ Rectangle {
         }
     }
 
+    property real glow: 0
+    onAnimationsEnabledChanged: if (!animationsEnabled) pulse.complete()
+    onFlashChanged: {
+        if (flash && animationsEnabled)
+            pulse.restart();
+        else
+            pulse.stop();
+    }
+    SequentialAnimation on glow {
+        id: pulse
+        running: false
+        NumberAnimation { from: 0; to: 1; duration: 140 }
+        NumberAnimation { to: 0; duration: 300 }
+    }
+
+    // Standalone copy of components/auth/StartupIndicator.qml's activity dots.
     Row {
         anchors.centerIn: parent
         spacing: 6 * root.sizeScale
-        visible: root.daemonState === "transcribing"
+        visible: root.showingDots
         Repeater {
             model: 3
             Rectangle {
                 id: dot
                 required property int index
-                width: 3 * root.sizeScale
+                property real phaseOpacity: 0.35
+                width: 6 * root.sizeScale
                 height: width
                 radius: width / 2
-                color: "#e0e0e0"
-                opacity: root.animationsEnabled ? 0.35 : [0.45, 1, 0.45][index]
-                SequentialAnimation on opacity {
-                    running: root.visible && root.animationsEnabled && root.daemonState === "transcribing"
+                color: root.dotColor
+                opacity: root.flash ? 1 : root.animationsEnabled ? phaseOpacity : index === 1 ? 1 : 0.45
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: dot.width * 2
+                    height: width
+                    radius: width / 2
+                    color: dot.color
+                    opacity: root.flash && root.animationsEnabled ? 0.25 * root.glow : 0
+                }
+                SequentialAnimation on phaseOpacity {
+                    running: dot.visible && root.animationsEnabled && !root.flash
+                    onStopped: dot.phaseOpacity = 0.35
                     loops: Animation.Infinite
                     PauseAnimation { duration: dot.index * 120 }
-                    NumberAnimation { to: 1; duration: 300 }
-                    NumberAnimation { to: 0.35; duration: 300 }
+                    NumberAnimation { to: 1; duration: 300; easing.type: Easing.Linear }
+                    NumberAnimation { to: 0.35; duration: 300; easing.type: Easing.Linear }
                     PauseAnimation { duration: (2 - dot.index) * 120 + 240 }
                 }
             }

@@ -30,7 +30,7 @@ required. See [Voxtype's configuration guide](https://github.com/peteonrails/vox
 
 Material values are synchronized copies of Harmony's `PanelStyle.js` and
 `PopupStyle.qml`: `Qt.darker(surfaceColor, 1.18)`, independent 75% fill alpha,
-1px border, and independent 10% edge alpha. No shadow, glow, or halo. Future
+1px border, and independent 10% edge alpha. The pill has no outer shadow or glow. Future
 panel token edits do not automatically propagate here. Surface and edge RGB
 do update from `appearance.popup.surface.color` and `appearance.popup.edge.color`
 in `$XDG_CONFIG_HOME/harmony/settings.json` (falling back to `~/.config`).
@@ -40,15 +40,17 @@ warnings. The fill darkens the popup RGB rather than lightening it again.
 
 Recording/streaming retain the 300×44 pill and 28px waveform envelope, capped
 `2 * sqrt(peak)` gain, and 20px edge fade. Transcription retains its 64×32 pill
-and three pulsing dots. Size changes animate for 140ms. Pills stay rounded
+and three pulsing dots matching the login and lock screens. When Voxtype shows
+a result, the dots turn green for success, amber for empty input or no speech,
+and red for failure. With motion enabled the dots glow briefly and size changes
+animate for 140ms. Pills stay rounded
 independently of the legacy `roundedCorners` property. No icon, clock, or label.
 
 The fullscreen custom host horizontally centers the strip at vertical center
 `38 + 8 + (48 + 22) * sizeScale`, clamped to available height. The DPR boost
 remains `clamp(sqrt(2 / DPR), 1, 1.25)`. Voxtype owns visibility, audio delivery,
 and input pass-through. Transparent space around the strip remains unpainted;
-the existing `voxtype-osd` compositor rule already matches regular OSD blur
-(`blur = true`, `ignore_alpha = 0`).
+blur depends on the compositor's rules for `voxtype-osd`.
 
 Verify QML with `/usr/lib/qt6/bin/qmllint -I /usr/lib/qt6/qml HarmonyOsd.qml HarmonyStrip.qml`.
 Offline QtQuick paint checks do not verify live compositor blur, file watching,

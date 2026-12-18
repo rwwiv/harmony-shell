@@ -5,10 +5,11 @@ import Quickshell.Io
 Item {
     id: root
 
-    // Voxtype 1.1.0's custom-package interface, supplied by OsdSurface.qml.
+    // Voxtype's custom-package interface, supplied by OsdSurface.qml.
     property string daemonState: "idle"
     property var audio: null
     property var theme: null
+    property bool animationsEnabled: true
     property var ring: []
     property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
     property bool roundedCorners: true
@@ -19,6 +20,26 @@ Item {
     readonly property real sizeScale: Number.isFinite(devicePixelRatio) && devicePixelRatio > 0
         ? Math.max(1, Math.min(1.25, Math.sqrt(2 / devicePixelRatio))) : 1
     readonly property bool capturing: daemonState === "recording" || daemonState === "streaming"
+    // Voxtype keeps the custom item loaded on inactive outputs and during exit.
+    readonly property bool mapped: visible && hostWindow !== null && hostWindow.visible
+    readonly property bool shown: mapped && (!("shown" in hostWindow) || hostWindow.shown)
+    readonly property bool listening: capturing && shown
+    // The raw outcome can be stale, suppressed or arrive before idle. Only
+    // OsdSurface's admitted flash owns result visibility and hold duration.
+    readonly property var flash: hostWindow && "flash" in hostWindow ? hostWindow.flash : null
+
+    // Keep the last presentation through the host's exit fade. Its flash
+    // can clear before shown changes, so idle alone isn't a new presentation.
+    readonly property var presentation: {
+        if (!mapped) return { state: "idle", flash: null };
+        if (!shown) return null;
+        if (capturing) return { state: daemonState, flash: null };
+        if (flash || daemonState === "transcribing") return { state: daemonState, flash: flash };
+        return null;
+    }
+    property var displayed: null
+    onPresentationChanged: if (presentation) displayed = presentation
+    Component.onCompleted: displayed = presentation
 
     // Project palette RGB only; material alpha is independent of popup opacity.
     // Keep the legacy corner property; the approved strip is always pill-shaped.
@@ -72,6 +93,7 @@ Item {
 
     onDaemonStateChanged: resetAudio()
     onAudioChanged: resetAudio()
+    onListeningChanged: resetAudio()
 
     // A stalled stream must not leave a frozen recording waveform behind.
     Timer {
@@ -81,9 +103,8 @@ Item {
     }
 
     Connections {
-        target: root.audio
+        target: root.listening ? root.audio : null
         function onFrameReceived(peak, rms, vad, tsMs) {
-            if (!root.capturing) return;
             const next = root.ring.slice(-299);
             next.push(Number.isFinite(peak) ? Math.max(0, Math.min(1, peak)) : 0);
             root.ring = next;
@@ -107,7 +128,9 @@ Item {
         roundedCorners: root.roundedCorners
         surfaceColor: root.surfaceColor
         edgeColor: root.edgeColor
-        daemonState: root.daemonState
+        daemonState: root.displayed ? root.displayed.state : "idle"
+        flash: root.displayed ? root.displayed.flash : null
+        animationsEnabled: root.animationsEnabled
         samples: root.ring
     }
 }

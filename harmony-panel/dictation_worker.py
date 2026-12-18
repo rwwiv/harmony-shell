@@ -346,7 +346,7 @@ class Worker:
             self.diagnostic(operation, code)
             self.last_diagnostic = marker
 
-    def publish(self):
+    def publish(self, admission_error=""):
         elapsed = None
         if self.state in ("recording", "streaming") and self.recording_since is not None:
             elapsed = max(0, int(self.clock() - self.recording_since))
@@ -366,33 +366,38 @@ class Worker:
                    "applied": self.applied, "choices": self.choices, "pending": self.pending,
                    "phase": self.phase, "error": self.error, "id": self.last_id,
                    "settingsError": self.settings_error, "waitingFor": waiting,
-                   "inFlight": list(self.in_flight)})
+                   "inFlight": list(self.in_flight), "admissionError": admission_error})
+
+    def reject(self, code):
+        self.fail("request", Failure(code))
+        self.publish(code)
 
     def accept(self, document):
         value = request(document)
         if value["id"] <= self.last_id:
             raise Failure("request_order")
         self.last_id = value["id"]
-        if not self.available:
-            return
         if value["op"] == "set":
             key, desired = value["key"], value["value"]
             if self.in_flight:
-                raise Failure("write_in_flight")
-            if (not self.settings or value["engine"] != self.engine
-                    or desired not in self.choices.get(key, [])):
-                raise Failure("choice_unavailable")
-            self.pending[key] = desired
-            if (desired == self.configured[key] and not self.needs_restart
-                    and not self.restart_guard):
-                self.pending.pop(key)
+                return self.reject("write_in_flight")
+            if not self.available or not self.settings or value["engine"] != self.engine:
+                return self.reject("choice_unavailable")
+            cancel = (desired == self.configured[key] and not self.needs_restart
+                      and not self.restart_guard)
+            if desired not in self.choices.get(key, []) and not (cancel and key in self.pending):
+                return self.reject("choice_unavailable")
+            if cancel:
+                self.pending.pop(key, None)
+            else:
+                self.pending[key] = desired
             self.error = self.settings_error = ""
             if not self.restart_guard:
                 self.phase = "queued" if self.pending else "idle"
             if not self.pending:
                 self.waiting_for = ""
             self.due = self.clock() + DEBOUNCE
-        else:
+        elif self.available:
             if len(self.records) >= 16:
                 raise Failure("record_queue_limit")
             remaining = min(5, value["expires"] / 1000 - self.wall())

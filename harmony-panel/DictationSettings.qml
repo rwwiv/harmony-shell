@@ -104,7 +104,7 @@ Column {
                 required property string modelData
                 readonly property string key: Dictation.fields(root.fieldEngine)[index]
                 readonly property string selected: root.available && key ? root.controller.shownValue(key) : ""
-                readonly property var values: root.snapshot.choices[key] || []
+                readonly property var values: Dictation.selectorValues(root.snapshot, key)
                 readonly property real groupInset: index === 0 ? Style.spaceRelated : index === 2 ? Style.popupGroupSpacing : Style.spaceRelated
                 property alias selector: choice
                 width: body.width
@@ -118,14 +118,17 @@ Column {
                     label: settingsField.modelData
                     labelItem.objectName: "dictationLabel" + settingsField.index
                     model: settingsField.values.map(value => ({
+                                value: value,
                                 label: Dictation.valueLabel(settingsField.key, value)
                             }))
+                    identityRole: "value"
                     currentIndex: settingsField.values.indexOf(settingsField.selected)
                     displayText: !root.available ? "Unknown" : settingsField.key ? Dictation.valueLabel(settingsField.key, settingsField.selected) : Dictation.languageLabel(root.snapshot, root.controller.held)
                     commit: "request"
                     ready: root.available
-                    reading: !settingsField.key || (root.available && settingsField.values.every(value => value === root.snapshot.configured[settingsField.key]))
+                    reading: !settingsField.key || (!pending && root.available && settingsField.values.every(value => value === root.snapshot.configured[settingsField.key]))
                     pending: root.available && !!settingsField.key && root.controller.pendingFor(settingsField.key)
+                    refusesWhilePending: (root.snapshot.inFlight || []).includes(settingsField.key)
                     inFlight: pending && (!(root.snapshot.inFlight || []).length || root.snapshot.inFlight.includes(settingsField.key))
                     blocked: root.workerAvailable && root.controller.blockedReason(settingsField.key).length > 0
                     blockedReason: blocked ? root.controller.blockedReason(settingsField.key) : ""
