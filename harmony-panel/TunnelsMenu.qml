@@ -63,8 +63,13 @@ Controls.Control {
             else if (previous !== index)
                 rowNames.move(previous, index, 1);
         }
-        if (adding && addForm.submittedName && names.includes(addForm.submittedName)) {
-            showList(false);
+    }
+    Connections {
+        target: root.controller
+        function onCreated(requestId: int) {
+            if (!root.adding || requestId !== addForm.submittedId)
+                return;
+            root.showList(false);
             addForm.reset();
         }
     }
@@ -118,7 +123,8 @@ Controls.Control {
             navigationAnimationsEnabled: root.animationsEnabled
             backName: qsTr("Back to tunnels")
             onBackRequested: {
-                root.showList(false);
+                if (!root.controller?.actionBusy)
+                    root.showList(false);
             }
             status: root.adding ? "" : Tunnels.summary(root.tunnels, root.controller?.available === true)
             iconComponent: Component {

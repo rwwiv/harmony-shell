@@ -15,14 +15,16 @@ Scope {
     property string actionError: ""
     property string actionName: ""
     property var inFlight: null
-    property bool actionReceived: false
-    property bool actionInvalid: false
+    property int serial: 0
+    property bool actionReady: false
+    property bool retiring: false
     property bool actionFinished: false
     property bool monitorFailed: false
+    signal created(int requestId)
     readonly property bool actionBusy: inFlight !== null
-    readonly property bool writable: active && available && !actionBusy
-    readonly property string errorText: statusError
-    readonly property bool attention: !!statusError || tunnels.some(tunnel => Tunnels.needsAttention(tunnel, available))
+    readonly property bool writable: active && available && actionReady && !actionBusy
+    readonly property string errorText: statusError || (active && !actionReady ? "Tunnel controls unavailable." : "")
+    readonly property bool attention: !!errorText || tunnels.some(tunnel => Tunnels.needsAttention(tunnel, available))
     function pending(name) {
         return !!inFlight && inFlight.name === name;
     }
@@ -52,41 +54,88 @@ Scope {
     function request(name, value) {
         if (!writable || typeof value !== "boolean" || !tunnels.some(tunnel => tunnel.name === name))
             return false;
-        return dispatch(name, value, value ? ["up", name, "--non-interactive", "--json"] : ["down", name, "--json"], false);
+        return dispatch({name: name, operation: value ? "up" : "down"});
     }
     function add(draft) {
         if (!writable)
-            return false;
+            return 0;
         const error = Tunnels.creationError(draft, tunnels);
         if (error) {
             actionError = error;
-            return false;
+            return 0;
         }
-        return dispatch(draft.name, true, ["up", draft.name, draft.host, draft.local, draft.remote, "--create", "--direction", draft.direction, "--non-interactive", "--json"], true);
+        dispatch({operation: "create", name: draft.name, host: draft.host, local: draft.local, remote: draft.remote, direction: draft.direction});
+        return serial;
     }
-    function dispatch(name, value, argv, creating) {
+    function dispatch(message) {
         actionError = "";
-        actionName = name;
+        actionName = message.name;
+        message.id = ++serial;
         inFlight = {
-            name: name,
-            value: value,
-            creating: creating
+            id: message.id,
+            name: message.name,
+            value: message.operation !== "down",
+            creation: message.operation === "create" ? message : null
         };
-        actionReceived = false;
-        actionInvalid = false;
         actionFinished = false;
-        action.command = toolCommand.concat(argv);
-        action.running = true;
         actionDeadline.restart();
+        action.write(JSON.stringify(message) + "\n");
         return true;
+    }
+    function failAction(reason) {
+        if (!inFlight)
+            return;
+        actionDeadline.stop();
+        readbackDeadline.stop();
+        actionError = reason;
+        console.warn("harmony-panel tunnels: action", inFlight.id, actionName, reason);
+        inFlight = null;
+    }
+    function retire(reason) {
+        retiring = true;
+        actionReady = false;
+        failAction(reason);
+        if (action.running)
+            action.signal(9);
+    }
+    function receive(line) {
+        if (!active || retiring)
+            return;
+        try {
+            const reply = JSON.parse(line);
+            if (!actionReady && reply.ready === true) {
+                actionReady = true;
+                actionDeadline.stop();
+                return;
+            }
+            if (!Number.isInteger(reply.id) || typeof reply.ok !== "boolean")
+                throw new Error("invalid reply");
+            if (!inFlight || reply.id !== inFlight.id || actionFinished)
+                return;
+            actionDeadline.stop();
+            if (!reply.ok) {
+                failAction("Could not change " + actionName + ". Check its current state and details.");
+                return;
+            }
+            actionFinished = true;
+            readbackDeadline.restart();
+            settleReadback();
+        } catch (_) {
+            retire("Invalid tunnel command response.");
+        }
     }
     function settleReadback() {
         if (!actionFinished || !inFlight || !available)
             return;
         const observed = tunnels.find(tunnel => tunnel.name === inFlight.name);
         if (observed && observed.enabled === inFlight.value && observed.state === (inFlight.value ? "up" : "stopped")) {
+            const draft = inFlight.creation;
+            if (draft && !Tunnels.matchesDraft(observed, draft))
+                return;
             readbackDeadline.stop();
             inFlight = null;
+            if (draft)
+                created(draft.id);
         }
     }
     function failMonitor(reason) {
@@ -97,18 +146,19 @@ Scope {
     }
     onActiveChanged: {
         retry.stop();
+        actionRetry.stop();
         monitor.running = active;
-        if (!active) {
+        if (active) {
+            action.running = true;
+        } else {
             available = false;
-            if (action.running) {
-                actionError = "Tunnel change interrupted; check state before retrying.";
-                action.signal(15);
-                actionKill.restart();
-            }
+            retire("Tunnel change interrupted; check state before retrying.");
         }
     }
-    Component.onCompleted: if (active)
-        monitor.running = true
+    Component.onCompleted: if (active) {
+        monitor.running = true;
+        action.running = true;
+    }
 
     Process {
         id: monitor
@@ -144,72 +194,44 @@ Scope {
     Process {
         id: action
         objectName: "tunnelsAction"
+        command: root.toolCommand.concat(["_listen"])
+        stdinEnabled: true
+        onStarted: {
+            root.retiring = false;
+            actionDeadline.restart();
+        }
         stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const value = JSON.parse(line);
-                    if (!Tunnels.valid(value))
-                        throw new Error("invalid snapshot");
-                    root.actionReceived = value.available;
-                } catch (_) {
-                    root.actionInvalid = true;
-                }
-            }
+            onRead: line => root.receive(line)
         }
         stderr: SplitParser {
             onRead: line => console.warn("harmony-panel tunnels: action", root.actionName, line.slice(0, 1024))
         }
-        onExited: (exitCode, exitStatus) => {
+        onRunningChanged: if (!running) {
             actionDeadline.stop();
-            actionKill.stop();
-            if (exitCode !== 0 || exitStatus !== 0 || !root.actionReceived || root.actionInvalid) {
-                if (!root.actionError)
-                    root.actionError = "Could not change " + root.actionName + ". Check its current state and details.";
-                console.warn("harmony-panel tunnels: action failed", root.actionName, exitCode, exitStatus);
-                root.inFlight = null;
-            } else {
-                // Command success is not a substitute for the shared observer.
-                root.actionFinished = true;
-                readbackDeadline.restart();
-                root.settleReadback();
+            root.retiring = true;
+            root.actionReady = false;
+            root.failAction("Tunnel controls stopped; check state before retrying.");
+            if (root.active) {
+                console.warn("harmony-panel tunnels: command listener stopped");
+                actionRetry.restart();
             }
-        }
-        onRunningChanged: if (!running && root.inFlight) {
-            // Failed-to-start has no exited signal. Defer so normal exit can
-            // provide its status first; never leave controls permanently busy.
-            Qt.callLater(() => {
-                if (!action.running && root.inFlight && !root.actionFinished) {
-                    actionDeadline.stop();
-                    root.actionError = "Could not start tunnelctl.";
-                    root.inFlight = null;
-                }
-            });
         }
     }
     Timer {
         id: readbackDeadline
         interval: 15000
-        onTriggered: {
-            root.actionError = "Tunnel change was not confirmed by the observer; check its current state.";
-            console.warn("harmony-panel tunnels: readback timed out", root.actionName);
-            root.inFlight = null;
-        }
+        onTriggered: root.failAction("Tunnel change was not confirmed by the observer; check its current state.")
     }
     Timer {
         id: actionDeadline
-        interval: 90000
-        onTriggered: {
-            root.actionError = "Tunnel change timed out; check its current state before retrying.";
-            console.warn("harmony-panel tunnels: action timed out", root.actionName);
-            action.signal(15);
-            actionKill.restart();
-        }
+        interval: root.actionReady ? 90000 : 5000
+        onTriggered: root.retire("Tunnel change timed out; check its current state before retrying.")
     }
     Timer {
-        id: actionKill
-        interval: 1000
-        onTriggered: if (action.running)
-            action.signal(9)
+        id: actionRetry
+        interval: 5000
+        onTriggered: if (root.active)
+            action.running = true
     }
     Timer {
         id: observerKill

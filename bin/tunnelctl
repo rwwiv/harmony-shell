@@ -752,11 +752,11 @@ def prompt(server):
         client.sendall(json.dumps(answer).encode() + b"\n")
 
 
-def up(p, args):
+def up(p, args, publish=show):
     name = valid_name(args.name)
     # Serialize terminal prompt ownership without blocking a concurrent down.
     with lock(p["runtime"] / f"{name}.up.lock", nonblocking=True):
-        return start_tunnel(p, args)
+        return start_tunnel(p, args, publish)
 
 
 def setup_input(label):
@@ -764,7 +764,7 @@ def setup_input(label):
     return input()
 
 
-def start_tunnel(p, args):
+def start_tunnel(p, args, publish):
     name = valid_name(args.name)
     if not p["unit"].exists():
         raise TunnelError("service template is not installed; run: tunnelctl install")
@@ -803,7 +803,7 @@ def start_tunnel(p, args):
             write_json(config_path, config)
             manager("enable", unit_name(name))
             if current and current["tunnels"][0]["state"] == "up" and old == config:
-                show(report(p, name), args.json)
+                publish(report(p, name), args.json)
                 return 0
             manager("stop", unit_name(name))
             # With the service fully stopped there is no competing state writer.
@@ -822,11 +822,11 @@ def start_tunnel(p, args):
             prompt(server)
             value = report(p, name)
             if not value["available"]:
-                show(value, args.json)
+                publish(value, args.json)
                 return 1
             item = value["tunnels"][0]
             if item["state"] == "stopped" and not item["enabled"]:
-                show(value, args.json)
+                publish(value, args.json)
                 return 1
             state = read_json(p["state"] / f"{name}.json", {})
             if state.get("workerPid") == item["workerPid"] and item["state"] in (
@@ -834,10 +834,10 @@ def start_tunnel(p, args):
                 "failed",
                 "dropped",
             ):
-                show(value, args.json)
+                publish(value, args.json)
                 return 0 if item["state"] == "up" else 1
             time.sleep(0.1)
-        show(report(p, name), args.json)
+        publish(report(p, name), args.json)
         raise TunnelError(
             "startup did not complete in time; tunnel remains enabled and may retry"
         )
@@ -857,6 +857,54 @@ def down(p, name):
             state="stopped", condition=None, retryAt=None, sessionConnected=False
         )
         write_json(path, saved)
+
+
+def panel_action(p, message):
+    name = valid_name(message["name"])
+    operation = message["operation"]
+    if operation == "down":
+        down(p, name)
+        return report(p, name)["available"]
+    if operation not in ("up", "create"):
+        raise TunnelError("unknown tunnel operation")
+    endpoints = []
+    direction = None
+    if operation == "create":
+        endpoints = [message[key] for key in ("host", "local", "remote")]
+        direction = message["direction"]
+        if direction not in ("local", "remote") or not all(
+            isinstance(value, str) and len(value) <= 1024 for value in endpoints
+        ):
+            raise TunnelError("invalid tunnel definition")
+    args = argparse.Namespace(
+        name=name, endpoints=endpoints, direction=direction, create=operation == "create",
+        interactive=False, non_interactive=True, json=True,
+    )
+    # The independent watch stream owns the inventory. Never mix a partial
+    # snapshot into the reply stream, even when startup times out after saving.
+    available = False
+
+    def observe(value, _json_output):
+        nonlocal available
+        available = value["available"]
+
+    return up(p, args, observe) == 0 and available
+
+
+def listen(p):
+    emit({"ready": True})
+    for line in sys.stdin:
+        message = json.loads(line)
+        request_id = message["id"]
+        if type(request_id) is not int:
+            raise TunnelError("invalid request id")
+        try:
+            ok = panel_action(p, message)
+        except (TunnelError, OSError, ValueError, KeyError, TypeError) as error:
+            diagnostic("panel action", error, id=request_id)
+            ok = False
+        emit({"id": request_id, "ok": ok})
+    return 0
 
 
 def install(p):
@@ -934,6 +982,7 @@ def parser():
         )
         sub.add_argument("name", nargs="?")
         sub.add_argument("--json", action="store_true")
+    commands.add_parser("_listen", help=argparse.SUPPRESS)
     hidden = commands.add_parser("_worker", help=argparse.SUPPRESS)
     hidden.add_argument("name")
     return root
@@ -986,6 +1035,8 @@ def main():
                 show(value, args.json)
                 previous = value
             STOP.wait(1)
+    elif args.command == "_listen":
+        return listen(p)
     elif args.command == "_worker":
         signal.signal(signal.SIGTERM, lambda *_: STOP.set())
         signal.signal(signal.SIGINT, lambda *_: STOP.set())

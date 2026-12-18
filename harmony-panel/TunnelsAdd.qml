@@ -12,7 +12,7 @@ Column {
     property bool animationsEnabled: true
     property string direction: ""
     property bool attempted: false
-    property string submittedName: ""
+    property int submittedId: 0
     readonly property bool busy: controller?.actionBusy === true
     readonly property string effectiveDirection: direction || (local.text.startsWith("/") && remote.text.startsWith("/") ? "remote" : "local")
     readonly property Item dropdownSurface: forwarding.dropdownSurface
@@ -34,7 +34,7 @@ Column {
         remote.text = "";
         direction = "";
         attempted = false;
-        submittedName = "";
+        submittedId = 0;
         forwarding.closeDropdown();
     }
     function focusName() {
@@ -53,9 +53,7 @@ Column {
         attempted = true;
         if (validation || busy || !controller?.writable)
             return;
-        submittedName = draft.name;
-        if (!controller.add(draft))
-            submittedName = "";
+        submittedId = controller.add(draft);
     }
 
     component Field: Column {
@@ -147,7 +145,7 @@ Column {
     }
     Controls.Label {
         width: parent.width
-        visible: root.attempted && !!root.validation
+        visible: root.attempted && !root.busy && !!root.validation
         text: root.validation
         textFormat: Text.PlainText
         font.pixelSize: Style.quietSize
@@ -175,7 +173,7 @@ Column {
             }
             PopupCommand {
                 text: qsTr("Add")
-                pending: root.busy && !!root.submittedName
+                pending: root.controller?.inFlight?.id === root.submittedId
                 enabled: root.controller?.writable === true
                 animationsEnabled: root.animationsEnabled
                 onClicked: root.submit()

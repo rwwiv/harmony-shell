@@ -50,6 +50,12 @@ function needsAttention(tunnel, current) {
     return tunnel.state === "connecting" && !!tunnel.lastFailure && (tunnel.connectedAt === null || tunnel.lastFailure.at > tunnel.connectedAt);
 }
 
+function matchesDraft(tunnel, draft) {
+    // tunnelctl saves port numbers in decimal without leading zeros.
+    const endpoint = value => value.startsWith("/") ? value : String(Number(value));
+    return tunnel.name === draft.name && tunnel.host === draft.host && tunnel.direction === draft.direction && tunnel.local === endpoint(draft.local) && tunnel.remote === endpoint(draft.remote);
+}
+
 function creationError(draft, tunnels) {
     if (!nameValid(draft.name))
         return "Name must start with a letter or digit and use at most 48 letters, digits, hyphens or underscores.";
