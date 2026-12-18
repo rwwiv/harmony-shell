@@ -15,6 +15,13 @@ early boot to the host's LUKS and Plymouth configuration; don't install
 password agents or modify TPM enrollment from the greeter installer.
 For greeter account discovery, do not keep a configured account list. Label
 the manual username entry action `Other...`.
+Apply the greeter's clipboard export restrictions to Polkit responses even
+when PAM requests visible input. Visibility does not permit copying.
+
+Selecting an exit node routes through it immediately. `None` stops routing;
+there is no separate enable switch. Preserve the shared mouse-wheel glide
+with per-surface travel distances. Voxtype processing should match the
+greeter and lock screen's animated dots and show success or failure.
 
 This checkout is the release source. Installed files under
 `~/.local/share/harmony` and `~/.local/lib/harmony` are deployment outputs,

@@ -606,6 +606,7 @@ Controls.Control {
                         height: Style.calendarHeadingHeight
                         // A tinted band sets each day apart from its events.
                         Rectangle {
+                            id: dayBand
                             objectName: "calendarAgendaDayBand"
                             anchors.left: parent.left
                             anchors.right: parent.right
@@ -646,6 +647,7 @@ Controls.Control {
                             visible: loadingMark.marked && dayHeading.section === Calendar.dateKey(root.selectedDate)
                         }
                         PopupFocusRing {
+                            parent: dayBand
                             active: !dayHeading.hasEvents && agenda.activeFocus && root.agendaRows[agenda.currentIndex]?.dayKey === dayHeading.section
                         }
                     }
@@ -671,6 +673,42 @@ Controls.Control {
                         onPressedChanged: if (pressed)
                             agendaTouchpad.stop()
                     }
+                    function activate(index, item) {
+                        const link = root.agendaRows[index]?.event?.url;
+                        if (!link || !item || !item.enabled || !item.visible || itemAtIndex(index) !== item)
+                            return;
+                        if (root.urlLauncher(link))
+                            root.closePopupRequested();
+                        else
+                            console.warn("harmony-panel: calendar event link launch failed");
+                    }
+                    function revealCurrent() {
+                        if (!currentItem)
+                            return;
+                        agendaTouchpad.stop();
+                        positionViewAtIndex(currentIndex, ListView.Contain);
+                        contentY = Math.max(originY, Math.min(contentY, currentItem.y - sectionHeaderHeight));
+                    }
+                    onActiveFocusChanged: if (activeFocus)
+                        revealCurrent()
+                    function rowVisible(row) {
+                        return row && row.y >= contentY + sectionHeaderHeight && row.y + Style.calendarEventHeight <= contentY + height;
+                    }
+                    function page(direction) {
+                        // Keep the current row as overlap, then focus the far edge of the page.
+                        let next = currentIndex + direction;
+                        if (next < 0 || next >= count)
+                            return;
+                        positionViewAtIndex(currentIndex, direction > 0 ? ListView.Beginning : ListView.End);
+                        if (direction > 0)
+                            revealCurrent();
+                        for (let i = next + direction; i >= 0 && i < count; i += direction) {
+                            if (!rowVisible(itemAtIndex(i)))
+                                break;
+                            next = i;
+                        }
+                        currentIndex = next;
+                    }
                     Keys.onPressed: event => {
                         agendaTouchpad.stop();
                         switch (event.key) {
@@ -687,27 +725,30 @@ Controls.Control {
                             currentIndex = count - 1;
                             break;
                         case Qt.Key_PageUp:
-                            agendaTouchpad.move(height);
-                            event.accepted = true;
-                            return;
+                            page(-1);
+                            break;
                         case Qt.Key_PageDown:
-                            agendaTouchpad.move(-height);
-                            event.accepted = true;
-                            return;
+                            page(1);
+                            break;
                         case Qt.Key_Left:
                         case Qt.Key_Right:
+                            event.accepted = true;
+                            return;
                         case Qt.Key_Return:
                         case Qt.Key_Enter:
                         case Qt.Key_Space:
                             event.accepted = true;
+                            if (!event.isAutoRepeat && currentItem) {
+                                if (!rowVisible(currentItem))
+                                    revealCurrent();
+                                else
+                                    activate(currentIndex, currentItem);
+                            }
                             return;
                         default:
                             return;
                         }
-                        positionViewAtIndex(currentIndex, ListView.Contain);
-                        const entry = itemAtIndex(currentIndex);
-                        if (entry)
-                            contentY = Math.max(originY, Math.min(contentY, entry.y - sectionHeaderHeight - Style.focusRingOffset - Style.focusRingWidth));
+                        revealCurrent();
                         event.accepted = true;
                     }
                     delegate: Item {
@@ -715,18 +756,21 @@ Controls.Control {
                         required property string record
                         required property int index
                         readonly property var modelData: JSON.parse(record)
+                        readonly property string link: modelData.event?.url ?? ""
                         readonly property date date: new Date(modelData.dayKey + "T12:00:00")
                         readonly property bool lastInDay: index === root.agendaRows.length - 1 || root.agendaRows[index + 1]?.dayKey !== modelData.dayKey
                         readonly property bool onScreen: y + Style.calendarEventHeight > agenda.contentY + agenda.sectionHeaderHeight && y < agenda.contentY + agenda.height
                         width: agenda.width
                         implicitHeight: (modelData.event ? Style.calendarEventHeight + Style.spaceRelated : 0) + (lastInDay && index < root.agendaRows.length - 1 ? Style.spaceGroup : 0)
-                        Accessible.role: Accessible.ListItem
+                        Accessible.role: link ? Accessible.Link : Accessible.ListItem
+                        Accessible.onPressAction: agenda.activate(index, entry)
                         Accessible.name: modelData.event ? modelData.event.title || "Untitled event" : date.toLocaleDateString(root.locale, "dddd, MMM d")
                         Accessible.description: modelData.event ? date.toLocaleDateString(root.locale, "dddd, MMM d") + ", " + root.eventTime(modelData.event, date) : modelData.status === "ready" ? "No events" : ""
                         Item {
                             id: entryClip
                             x: -Style.focusRingOffset - Style.focusRingWidth
-                            y: Math.min(entry.height, Math.max(-Style.focusRingOffset - Style.focusRingWidth, agenda.sectionHeaderHeight - (entry.y - agenda.contentY)))
+                            // The heading's bottom padding leaves room for the first row's ring.
+                            y: Math.min(entry.height, Math.max(-Style.focusRingOffset - Style.focusRingWidth, (agenda.sectionHeaderHeight + Style.calendarDayBandHeight) / 2 - (entry.y - agenda.contentY)))
                             width: entry.width - 2 * x
                             height: Math.max(0, entry.height - y)
                             clip: true
@@ -779,16 +823,11 @@ Controls.Control {
                                 }
                                 HoverHandler {
                                     id: eventHover
-                                    cursorShape: entry.modelData.event?.url ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    cursorShape: entry.link ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 }
                                 TapHandler {
-                                    enabled: !!entry.modelData.event?.url
-                                    onTapped: {
-                                        if (root.urlLauncher(entry.modelData.event.url))
-                                            root.closePopupRequested();
-                                        else
-                                            console.warn("harmony-panel: calendar event link launch failed");
-                                    }
+                                    enabled: !!entry.link
+                                    onTapped: agenda.activate(entry.index, entry)
                                 }
                                 PopupTooltip {
                                     objectName: "calendarEventTooltip"

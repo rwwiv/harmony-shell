@@ -23,30 +23,13 @@ Controls.Popup {
     PopupHostReservation {
         popup: root
         host: root.host
+        onRefreshPosition: root.updatePosition()
         bounds: Qt.rect(root.triggerPosition.x + root.requestedX, root.triggerPosition.y + root.requestedY, root.width, root.height)
     }
 
     function updatePosition() {
-        triggerPosition = trigger.mapToItem(host, 0, 0);
-    }
-
-    Connections {
-        target: root.host
-        function onWidthChanged() {
-            root.updatePosition();
-        }
-        function onHeightChanged() {
-            root.updatePosition();
-        }
-    }
-    Connections {
-        target: root.trigger
-        function onXChanged() {
-            root.updatePosition();
-        }
-        function onYChanged() {
-            root.updatePosition();
-        }
+        if (trigger && host)
+            triggerPosition = trigger.mapToItem(host, 0, 0);
     }
 
     parent: trigger

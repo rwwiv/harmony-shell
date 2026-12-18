@@ -13,7 +13,7 @@ PopupIconButton {
     property Item popupHost: Controls.Overlay.overlay
     readonly property Item dropdownSurface: dropdown.surface
     readonly property bool opened: dropdown.visible
-    readonly property Item menuContent: dropdown.contentItem
+    readonly property Item menuContent: commands
 
     function closeDropdown() {
         dropdown.close();
@@ -34,12 +34,13 @@ PopupIconButton {
     tooltipHost: popupHost
     tooltipSuppressed: opened
     onKeyboardActivated: keyboardOpen = true
+    onCanceled: keyboardOpen = false
     TapHandler {
         onPressedChanged: if (pressed)
             root.keyboardOpen = false
     }
     onClicked: {
-        dropdown.entranceFadeEnabled = !(keyboardOpen || visualFocus);
+        dropdown.openReason = keyboardOpen || visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
         dropdown.visible ? dropdown.close() : dropdown.open();
         keyboardOpen = false;
     }
@@ -48,27 +49,75 @@ PopupIconButton {
     FloatingDropdown {
         id: dropdown
 
+        property int openReason: Qt.MouseFocusReason
+        entranceFadeEnabled: openReason === Qt.MouseFocusReason
         trigger: root
         host: root.popupHost
         animationsEnabled: root.animationsEnabled
-        horizontalPadding: Style.outerInset
         implicitWidth: Math.min(240, root.popupHost ? root.popupHost.width : 240)
         width: Math.min(implicitWidth, host ? Math.max(0, host.width - Style.popupShadowPadding * 2) : implicitWidth)
         onOpened: {
-            const first = commands.children.find(item => {
-                return item.enabled && typeof item.forceActiveFocus === "function";
-            });
+            viewport.contentY = 0;
+            const first = commands.children.find(item => item instanceof PopupCommand && item.enabled);
             if (first)
-                first.forceActiveFocus(Qt.PopupFocusReason);
+                first.forceActiveFocus(openReason);
         }
         onClosed: {
+            scroll.stop();
             if (root.visible && root.enabled) {
-                root.forceActiveFocus(Qt.TabFocusReason);
+                root.forceActiveFocus(openReason);
             }
         }
 
-        contentItem: Column {
+        contentItem: Flickable {
+            id: viewport
+
+            implicitHeight: commands.implicitHeight
+            contentHeight: commands.implicitHeight
+            contentWidth: width
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                view: viewport
+            }
+            TouchpadScrollController {
+                id: scroll
+                flickable: viewport
+                enabled: dropdown.visible && viewport.contentHeight > viewport.height
+                wheelStep: Style.popupCommandHeight
+            }
+            PopupEdgeFade {
+                id: fade
+                view: viewport
+                enabled: dropdown.visible
+            }
+
+            function revealFocus() {
+                if (!dropdown.visible || height <= 0)
+                    return;
+                const item = commands.children.find(child => child.activeFocus);
+                if (!item)
+                    return;
+                scroll.stop();
+                const inset = Math.min(fade.revealInset, Math.max(0, (height - item.height) / 2));
+                const top = item.y - inset;
+                const bottom = item.y + item.height + inset;
+                if (top < contentY || item.height > height)
+                    contentY = Math.max(0, top);
+                else if (bottom > contentY + height)
+                    contentY = Math.min(contentHeight, bottom) - height;
+            }
+            onHeightChanged: Qt.callLater(revealFocus)
+            onContentHeightChanged: Qt.callLater(revealFocus)
+        }
+
+        Column {
             id: commands
+
+            parent: viewport.contentItem
+            x: Style.outerInset
+            width: Math.max(0, viewport.width - 2 * x)
 
             Repeater {
                 model: root.actions
@@ -82,7 +131,9 @@ PopupIconButton {
                     }
 
                     objectName: modelData.objectName || "overflowAction"
-                    width: dropdown.availableWidth
+                    width: commands.width
+                    onActiveFocusChanged: if (activeFocus)
+                        Qt.callLater(viewport.revealFocus)
                     text: field("text", "")
                     horizontalAlignment: Text.AlignLeft
                     flat: true

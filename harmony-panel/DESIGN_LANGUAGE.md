@@ -1319,13 +1319,13 @@ invent guarantees the API does not give.
   After release, momentum follows TouchpadScrollController's physics, outside
   the ladder and the opt-out. A gesture that would act commits only on release,
   when its projected end passes half the object; otherwise it returns on
-  `m.settle`. A destructive action never commits from a gesture. Popup wheel
-  steps and focus-reveal scrolling jump.
+  `m.settle`. A destructive action never commits from a gesture. Focus-reveal
+  scrolling jumps.
 - *Owner:* the component owns tracking, projection and release; the caller
   declares the action and how heavy it is.
 - *Example:* touchpad pixels move the list 1:1 times its speed setting, and
   slider values never animate.
-- *Counterexample:* the launcher wheel glides, which looks decorative, but
+- *Counterexample:* the wheel glides, which looks decorative, but
   notches add to one destination and a reversal restarts from where the list
   is, so it never lags input. It is physics. News swipes are `native`.
 
@@ -1640,7 +1640,7 @@ them, and the opt-out never touches them.
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | Notifications.js, NotificationState.qml | `native` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
-| `f.scroll` | touchpad 1:1 × speed with momentum; popup wheel steps of 48px, instant; launcher wheel 84px glide | TouchpadScrollController.qml | `native` |
+| `f.scroll` | touchpad 1:1 × speed with momentum; 220ms wheel glide, 48px in popups, 84px in the launcher, 240px in notification history | TouchpadScrollController.qml | `native` |
 | `f.swipe` | projected end = offset + 0.4s × velocity; commit past half the card | NotificationCard.qml | `native` |
 | `safety.captureHandoff` | unmap, wait 120ms, poll the compositor's layers; a 600s helper deadline | CaptureSurface.qml, capture_menu.py | `native` |
 

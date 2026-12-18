@@ -40,7 +40,6 @@ Controls.Control {
     readonly property alias choiceList: options
     readonly property Item dropdownSurface: selectorDropdown.surface
     property bool spacePressed: false
-    property bool spaceRefused: false
     property int returnReason: Qt.OtherFocusReason
     signal chosen(int index)
 
@@ -51,11 +50,34 @@ Controls.Control {
 
     function optionIdentity(index) {
         const row = model[index];
-        return index >= 0 && index < model.length ? (identityRole.length ? row[identityRole] : index) : null;
+        return index >= 0 && index < model.length ? (identityRole.length ? row?.[identityRole] ?? null : index) : null;
     }
 
     function optionEnabled(index) {
-        return index >= 0 && index < model.length && (!optionEnabledRole.length || model[index][optionEnabledRole] === true);
+        return optionIdentity(index) !== null && (!optionEnabledRole.length || model[index]?.[optionEnabledRole] === true);
+    }
+
+    function indexFor(identity) {
+        if (identity === null)
+            return -1;
+        return identityRole.length ? model.findIndex(row => row?.[identityRole] === identity) : identity;
+    }
+
+    function enabledFrom(index, step) {
+        for (; index >= 0 && index < model.length; index += step) {
+            if (optionEnabled(index))
+                return index;
+        }
+        return -1;
+    }
+
+    function highlight(index) {
+        options.currentIndex = index;
+        highlightedIdentity = optionIdentity(index);
+        if (index >= 0)
+            options.positionViewAtIndex(index, ListView.Contain);
+        else
+            spacePressed = false;
     }
 
     function replaceModel() {
@@ -63,33 +85,34 @@ Controls.Control {
         // arms an identity again after it disappears from the current model.
         const retained = highlightedIdentity;
         options.model = model;
-        if (identityRole.length) {
-            options.currentIndex = retained === null ? -1 : model.findIndex(row => row[identityRole] === retained);
-            if (options.currentIndex < 0)
-                highlightedIdentity = null;
+        if (selectorDropdown.visible) {
+            const index = indexFor(retained);
+            highlight(optionEnabled(index) ? index : -1);
         }
         if (!model.length)
             selectorDropdown.close();
     }
 
     function chooseHighlighted(reason) {
-        const index = identityRole.length ? (highlightedIdentity === null ? -1 : model.findIndex(row => row[identityRole] === highlightedIdentity)) : options.currentIndex;
-        choose(index, reason);
+        choose(indexFor(highlightedIdentity), reason);
     }
     onModelChanged: replaceModel()
     Component.onCompleted: replaceModel()
 
-    function openList() {
+    function openList(reason) {
         if (refusing || !enabled || !model.length)
             return;
+        returnReason = reason ?? (selectorField.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason);
         selectorDropdown.open();
     }
 
     function closeDropdown(reason) {
+        // The frame requests dismissal on every scroll, even while editing another field.
+        if (!selectorDropdown.visible)
+            return;
         spacePressed = false;
         returnReason = reason === undefined ? Qt.OtherFocusReason : reason;
         selectorDropdown.close();
-        restoreFocus();
     }
 
     function restoreFocus() {
@@ -109,33 +132,38 @@ Controls.Control {
     function choose(index, reason) {
         if (refusing || !enabled || !optionEnabled(index))
             return;
+        const identity = optionIdentity(index);
+        closeDropdown(reason);
+        index = indexFor(identity);
+        if (refusing || !enabled || !optionEnabled(index))
+            return;
         if (commit === "draft")
             currentIndex = index;
-        closeDropdown(reason);
         chosen(index);
     }
 
-    function navigate(index) {
-        if (!model.length)
-            return;
+    function navigate(step, fromEdge = false) {
+        const current = options.currentIndex;
+        const start = fromEdge || current < 0 ? (step > 0 ? 0 : model.length - 1) : current + step;
+        const index = enabledFrom(start, step);
         options.keyboardMode = true;
-        options.currentIndex = Math.max(0, Math.min(model.length - 1, index));
-        highlightedIdentity = optionIdentity(options.currentIndex);
-        options.positionViewAtIndex(options.currentIndex, ListView.Contain);
+        if (index >= 0)
+            highlight(index);
     }
 
-    // Both the field and the open list forward here. Space on the field retains
-    // Button's release activation; the list must see its own fresh press.
+    // Own both halves of Space so refusal can cancel a held key without
+    // leaving Button pressed. Each surface needs a fresh press.
     function handleKeyPress(event) {
         event.accepted = true;
-        if (event.key === Qt.Key_Space && !event.isAutoRepeat)
-            spaceRefused = refusing;
         if (!selectorDropdown.visible) {
             if (event.key === Qt.Key_Down || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 if (!event.isAutoRepeat)
-                    openList();
-            } else if (refusing && event.key === Qt.Key_Space) {
-                return;
+                    openList(Qt.TabFocusReason);
+            } else if (event.key === Qt.Key_Space) {
+                if (!event.isAutoRepeat && !refusing) {
+                    spacePressed = true;
+                    selectorField.down = true;
+                }
             } else {
                 event.accepted = false;
             }
@@ -144,19 +172,19 @@ Controls.Control {
         switch (event.key) {
         case Qt.Key_Up:
         case Qt.Key_Backtab:
-            navigate(options.currentIndex - 1);
+            navigate(-1);
             break;
         case Qt.Key_Tab:
-            navigate(options.currentIndex + (event.modifiers & Qt.ShiftModifier ? -1 : 1));
+            navigate(event.modifiers & Qt.ShiftModifier ? -1 : 1);
             break;
         case Qt.Key_Down:
-            navigate(options.currentIndex + 1);
+            navigate(1);
             break;
         case Qt.Key_Home:
-            navigate(0);
+            navigate(1, true);
             break;
         case Qt.Key_End:
-            navigate(model.length - 1);
+            navigate(-1, true);
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
@@ -175,25 +203,23 @@ Controls.Control {
         }
     }
     function handleKeyRelease(event) {
-        event.accepted = false;
-        if (event.key === Qt.Key_Space && (selectorDropdown.visible || refusing || spaceRefused)) {
-            event.accepted = true;
-            const chooseOnRelease = selectorDropdown.visible && spacePressed && !event.isAutoRepeat;
-            spacePressed = false;
-            spaceRefused = false;
-            selectorField.down = false;
-            if (chooseOnRelease)
-                chooseHighlighted(Qt.TabFocusReason);
-        }
+        event.accepted = event.key === Qt.Key_Space;
+        if (!event.accepted || event.isAutoRepeat || !spacePressed)
+            return;
+        cancelSpace();
+        if (selectorDropdown.visible)
+            chooseHighlighted(Qt.TabFocusReason);
+        else
+            openList(Qt.TabFocusReason);
+    }
+    function cancelSpace() {
+        spacePressed = false;
+        selectorField.down = undefined;
     }
     Keys.onPressed: event => handleKeyPress(event)
     Keys.onReleased: event => handleKeyRelease(event)
-    onPendingChanged: if (pending && refusesWhilePending && selectorDropdown.visible)
-        closeDropdown(Qt.OtherFocusReason)
     onRefusingChanged: if (refusing) {
-        spaceRefused = true;
-        spacePressed = false;
-        selectorField.down = false;
+        cancelSpace();
         if (selectorDropdown.visible)
             closeDropdown(Qt.OtherFocusReason);
     }
@@ -240,6 +266,8 @@ Controls.Control {
             Accessible.role: root.reading ? Accessible.StaticText : Accessible.ComboBox
             Accessible.name: root.accessibleName
             Accessible.description: root.blocked ? root.blockedReason : root.pendingDescription
+            onActiveFocusChanged: if (!activeFocus)
+                root.cancelSpace()
             onClicked: if (!root.refusing)
                 selectorDropdown.visible ? root.closeDropdown(Qt.MouseFocusReason) : root.openList()
             TapHandler {
@@ -332,11 +360,8 @@ Controls.Control {
         cornerScale: root.cornerScale
         onOpened: {
             root.spacePressed = false;
-            root.returnReason = selectorField.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
-            options.keyboardMode = selectorField.visualFocus;
-            options.currentIndex = Math.max(0, Math.min(root.model.length - 1, root.currentIndex));
-            root.highlightedIdentity = root.optionIdentity(options.currentIndex);
-            options.positionViewAtIndex(options.currentIndex, ListView.Contain);
+            options.keyboardMode = root.returnReason === Qt.TabFocusReason;
+            root.highlight(root.optionEnabled(root.currentIndex) ? root.currentIndex : root.enabledFrom(0, 1));
             options.forceActiveFocus(Qt.PopupFocusReason);
         }
         onClosed: root.spacePressed = false
@@ -360,6 +385,7 @@ Controls.Control {
             }
             delegate: PopupChoiceRow {
                 required property int index
+                required property var modelData
 
                 Keys.forwardTo: [root]
                 width: options.width
@@ -370,7 +396,8 @@ Controls.Control {
                 keyboardHighlighted: options.keyboardMode && index === options.currentIndex
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
-                onClicked: root.choose(index, Qt.MouseFocusReason)
+                onClicked: if (selectorDropdown.visible)
+                    root.choose(root.identityRole.length ? root.indexFor(modelData[root.identityRole]) : index, Qt.MouseFocusReason)
             }
         }
     }

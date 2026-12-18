@@ -63,12 +63,16 @@ Controls.Control {
     signal activated
 
     function activate() {
-        if (enabled && !inert && !blocked && !pending && validVariant) {
-            if (option)
-                activated();
-            else if (lone && action.visible && action.enabled)
-                action.clicked();
-        }
+        if (!visible || !enabled || inert || blocked || pending || !validVariant)
+            return;
+        if (option)
+            activated();
+        else if (lone)
+            activateCommand();
+    }
+    function activateCommand() {
+        if (action.visible && action.enabled && !inert && !blocked && !pending)
+            activated();
     }
     function openMenu(reason) {
         if (!more.visible || !more.enabled)
@@ -102,10 +106,11 @@ Controls.Control {
     implicitHeight: validVariant ? baseHeight + (!option && errorText ? failure.implicitHeight : 0) + (!option && !statusAtRest && statusText ? status.implicitHeight : 0) : 0
     visible: validVariant
     focusPolicy: option || lone ? Qt.StrongFocus : Qt.NoFocus
-    Accessible.role: option ? Accessible.RadioButton : lone ? Accessible.Button : Accessible.StaticText
+    Accessible.role: inert ? Accessible.StaticText : option ? Accessible.RadioButton : lone ? Accessible.Button : Accessible.StaticText
+    Accessible.onPressAction: activate()
     Accessible.name: lone && commandText ? commandText + " " + text : text
-    Accessible.checkable: option
-    Accessible.checked: option && current
+    Accessible.checkable: option && !inert
+    Accessible.checked: option && !inert && current
     Accessible.description: {
         const line = option ? status.text : [statusText, errorText].filter(Boolean).join(". ");
         return [line, readingText && !line.includes(readingText) ? readingText : "", blocked ? blockedReason : "", pending ? "Pending" : ""].filter(Boolean).join(" · ");
@@ -228,8 +233,7 @@ Controls.Control {
                 active: root.lone && root.visualFocus
                 targetRadius: action.paintRadius * root.cornerScale
             }
-            onClicked: if (!root.inert && !root.blocked && !root.pending)
-                root.activated()
+            onClicked: root.activateCommand()
         }
         PopupOverflow {
             id: more

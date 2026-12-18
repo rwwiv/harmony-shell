@@ -1,7 +1,7 @@
 import QtQuick
 import "PanelStyle.js" as Style
 
-// Compact local command; native Button retains focus, press and activation semantics.
+// Compact local command with the shared command's focus and activation policy.
 PopupCommand {
     minimumTargetHeight: quiet ? Style.popupDetailTargetHeight : Style.popupButtonHeight
     paintVerticalInset: quiet ? (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2 : 0

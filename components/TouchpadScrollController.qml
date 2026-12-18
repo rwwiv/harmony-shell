@@ -51,7 +51,7 @@ WheelHandler {
 
     function claimsWheel(event) {
         if (isWheelStep(event))
-            return true;
+            return wheelStep > 0;
         if (event.device.type !== PointerDevice.TouchPad)
             return false;
         if (!verticalOnly)
@@ -210,13 +210,16 @@ WheelHandler {
     }
 
     onWheel: event => {
-        if (verticalOnly && !consumeWheel) {
-            event.accepted = false;
+        if (isWheelStep(event)) {
+            if (wheelStep > 0)
+                stepWheel(event.angleDelta.y / 120 * wheelStep);
+            else
+                stopMomentum();
+            event.accepted = wheelStep > 0;
             return;
         }
-        if (isWheelStep(event)) {
-            stepWheel(event.angleDelta.y / 120 * wheelStep);
-            event.accepted = true;
+        if (verticalOnly && !consumeWheel) {
+            event.accepted = false;
             return;
         }
         stopWheel();

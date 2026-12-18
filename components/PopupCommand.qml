@@ -2,8 +2,17 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import "PanelStyle.js" as Style
 
-Controls.Button {
+Controls.Control {
     id: root
+    property string text: ""
+    property bool flat: false
+    property bool checked: false
+    readonly property bool down: pointer.down || spaceArmed
+    readonly property bool refusing: pending && refusesWhilePending
+    property bool spaceArmed: false
+    signal pressed
+    signal canceled
+    signal clicked
     property real cornerScale: PopupStyle.cornerScale
     property real minimumTargetHeight: quiet ? Style.popupCommandHeight : Style.popupButtonHeight
     property real paintVerticalInset: -1
@@ -43,45 +52,77 @@ Controls.Button {
     implicitWidth: pendingText.length ? Math.max(100, reservedLabelWidth + contents.leadingSpace + contents.trailingSpace + leftPadding + rightPadding) : 100
     implicitHeight: Math.max(minimumTargetHeight, contentItem.implicitHeight + topPadding + bottomPadding)
     hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
     font.pixelSize: Style.primarySize
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    Accessible.pressed: down
+    Accessible.onPressAction: click()
     Accessible.description: [secondaryText, pending ? pendingText || "Pending" : ""].filter(part => part.length > 0).join(". ")
     Accessible.checkable: disclosure
     Accessible.checked: disclosure ? expanded : checked
-    TapHandler {
-        // A click on an already-focused button must still change input modality.
-        // Passive grab observes the press without dispatching or delaying actions.
-        onPressedChanged: if (pressed && root.enabled)
-            root.focusReason = Qt.MouseFocusReason
+    function activate() {
+        if (enabled && visible && !refusing)
+            clicked();
     }
-    Keys.priority: Keys.BeforeItem
-    property var refusedKeys: new Set()
-    Keys.onPressed: event => {
-        const activationKey = event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
-        if (activationKey && (refusedKeys.has(event.key) || pending && refusesWhilePending && !event.isAutoRepeat)) {
-            refusedKeys.add(event.key);
-            event.accepted = true;
+    function click() {
+        if (!enabled || !visible || refusing)
             return;
-        }
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            event.accepted = true;
-            if (!event.isAutoRepeat && enabled) {
-                keyboardActivated();
-                clicked();
-            }
+        pressed();
+        activate();
+    }
+    function cancelSpace() {
+        if (!spaceArmed)
+            return;
+        spaceArmed = false;
+        canceled();
+    }
+    onActiveFocusChanged: if (!activeFocus)
+        cancelSpace()
+    onRefusingChanged: if (refusing)
+        cancelSpace()
+    Keys.priority: Keys.BeforeItem
+    Keys.onPressed: event => {
+        event.accepted = event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+        if (!event.accepted || event.isAutoRepeat || refusing || !enabled)
+            return;
+        keyboardActivated();
+        if (event.key === Qt.Key_Space) {
+            spaceArmed = true;
+            pressed();
         } else {
-            if (event.key === Qt.Key_Space && !event.isAutoRepeat && enabled)
-                keyboardActivated();
-            event.accepted = false;
+            activate();
         }
     }
     Keys.onReleased: event => {
-        event.accepted = refusedKeys.has(event.key);
-        if (!event.isAutoRepeat)
-            refusedKeys.delete(event.key);
+        event.accepted = event.key === Qt.Key_Space;
+        if (event.accepted && !event.isAutoRepeat && spaceArmed) {
+            spaceArmed = false;
+            activate();
+        }
+    }
+    // Keep native pointer grabs and cancellation, but don't let AbstractButton
+    // dispatch a click directly to consumers while the command is pending.
+    Controls.Button {
+        id: pointer
+        anchors.fill: parent
+        focusPolicy: Qt.NoFocus
+        Accessible.ignored: true
+        enabled: !root.refusing
+        background: null
+        contentItem: Item {}
+        onPressed: {
+            if (root.focusPolicy & Qt.ClickFocus)
+                root.forceActiveFocus(Qt.MouseFocusReason);
+            root.focusReason = Qt.MouseFocusReason;
+            root.pressed();
+        }
+        onCanceled: root.canceled()
+        onClicked: root.activate()
     }
     MouseArea {
         anchors.fill: parent
-        enabled: root.pending && root.refusesWhilePending
+        enabled: root.refusing
         acceptedButtons: Qt.AllButtons
     }
     PopupPending {

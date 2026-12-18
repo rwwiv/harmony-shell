@@ -456,6 +456,8 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   key does not re-arm it until fresh navigation. Empty role keeps index behavior.
   `optionEnabledRole` (empty) admits all rows by default; when configured, only
   rows whose role is exactly true can activate by pointer, keyboard or choose().
+  The frame calls `closeDropdown()` throughout scrolling. A closed selector
+  must leave focus alone: a focus transfer also stops the frame's scroll momentum.
   `blocked` (false) refuses from its first frame, keeps the field enabled and
   focusable, and dims value/caret ink after the pending delay; `blockedReason`
   supplies its accessible description immediately.
@@ -799,9 +801,8 @@ owner verification. The previous service-free fixture was removed with the old s
 - Popup frames and the launcher share `TouchpadScrollController.qml` for pixel
   gestures and release momentum. Keep mouse-wheel handling separate, stop momentum
   on close/reset, and never add a second tail after platform momentum.
-  `wheelStep` defaults to zero (native wheels), and `wheelAnimationDuration`
-  defaults to zero (immediate custom steps). The picker opts into 84px over
-  220ms and notification history into 240px over 220ms, both OutCubic for unphased notches,
+  `wheelStep` defaults to 48px. The picker uses 84px and notification history
+  uses 240px. All three glide over 220ms with OutCubic easing for unphased notches,
   including TouchPad-labelled wheels. Besides angle-only events, the captured
   120-angle/15-pixel signature counts as a notch (whole 120-unit multiples,
   no horizontal delta, no phase).

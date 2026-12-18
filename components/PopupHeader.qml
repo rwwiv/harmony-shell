@@ -37,7 +37,8 @@ Controls.Control {
     readonly property real trailingInkInset: lastInkItem && lastInkItem.inkInsetEnd !== undefined ? lastInkItem.inkInsetEnd : 0
     readonly property real trailingSpace: cluster.width > 0 ? Math.max(0, cluster.width - trailingInkInset) + Style.compactSpacing : 0
     readonly property var loadedIcon: iconLoader.item
-    readonly property Templates.Control backControl: navigationLoader.item ? (navigationLoader.item as Item).children[0] as Templates.Control : null
+    readonly property var loadedNavigation: navigationLoader.item
+    readonly property Templates.Control backControl: loadedNavigation?.backControl ?? null
     property real iconSlotSize: iconSize + 2 * Style.smallSpacing
     property real iconSlotHeight: iconSlotSize
     property real iconSize: 40
@@ -101,6 +102,8 @@ Controls.Control {
             active: root.navigation.length > 0
             sourceComponent: Component {
                 Row {
+                    readonly property alias backControl: previousButton
+
                     PopupIconButton {
                         id: previousButton
                         animationsEnabled: root.navigationAnimationsEnabled

@@ -21,14 +21,14 @@ Controls.Popup {
     property alias failureLabel: failureLabel
     property bool textElided: false
     property bool hovered: (target as Templates.Control)?.hovered ?? false
-    property bool pressed: (target as Templates.AbstractButton)?.down ?? false
+    property bool pressed: (target as Templates.AbstractButton)?.down ?? (target as PopupCommand)?.down ?? false
     property bool keyboardFocus: (target as Templates.Control)?.visualFocus ?? false
     property bool quietFocus: false
     property bool suppressed: false
     property bool animationsEnabled: true
     property string placement: "above"
     property alias label: label
-    readonly property string targetText: (target as Templates.AbstractButton)?.text ?? ""
+    readonly property string targetText: (target as Templates.AbstractButton)?.text ?? (target as PopupCommand)?.text ?? ""
     readonly property bool carriesText: targetText.length > 0
     readonly property bool eligible: text.length > 0 && (!carriesText || textElided)
     readonly property bool available: eligible && target.visible && target.enabled && !pressed && !suppressed
@@ -43,16 +43,15 @@ Controls.Popup {
     PopupHostReservation {
         popup: root
         host: root.host
+        onRefreshPosition: root.updatePosition()
         bounds: Qt.rect(root.x, root.y, root.width, root.height)
     }
 
     function updatePosition() {
         if (!host || !anchorItem || !clampItem)
             return;
-        const anchor = anchorItem.mapToItem(host, 0, 0);
-        const column = clampItem.mapToItem(host, 0, 0);
-        anchorRect = Qt.rect(anchor.x, anchor.y, anchorItem.width, anchorItem.height);
-        clampRect = Qt.rect(column.x, column.y, clampItem.width, clampItem.height);
+        anchorRect = anchorItem.mapToItem(host, Qt.rect(0, 0, anchorItem.width, anchorItem.height));
+        clampRect = clampItem.mapToItem(host, Qt.rect(0, 0, clampItem.width, clampItem.height));
     }
 
     onHoveredChanged: {
@@ -84,45 +83,6 @@ Controls.Popup {
                 if (root.warm && root.hovered)
                     root.dismissed = true;
             }
-        }
-    }
-    Connections {
-        target: root.anchorItem
-        function onXChanged() {
-            root.updatePosition();
-        }
-        function onYChanged() {
-            root.updatePosition();
-        }
-        function onWidthChanged() {
-            root.updatePosition();
-        }
-        function onHeightChanged() {
-            root.updatePosition();
-        }
-    }
-    Connections {
-        target: root.clampItem
-        function onXChanged() {
-            root.updatePosition();
-        }
-        function onYChanged() {
-            root.updatePosition();
-        }
-        function onWidthChanged() {
-            root.updatePosition();
-        }
-        function onHeightChanged() {
-            root.updatePosition();
-        }
-    }
-    Connections {
-        target: root.host
-        function onWidthChanged() {
-            root.updatePosition();
-        }
-        function onHeightChanged() {
-            root.updatePosition();
         }
     }
     Timer {
