@@ -30,8 +30,7 @@ Controls.Control {
     implicitWidth: 228
 
     function clearDraft() {
-        // TextInput.clear() is undoable. Assigning text also resets undo history.
-        response.text = "";
+        response.discardDraft();
         revision++;
     }
     function focusInput() {
@@ -114,7 +113,7 @@ Controls.Control {
     onFingerprintModeChanged: if (!fingerprintMode)
         clearFingerprintError()
     Component.onCompleted: reset()
-    Component.onDestruction: response.text = ""
+    Component.onDestruction: response.discardDraft()
     Keys.onEscapePressed: cancel("escape")
 
     Connections {
@@ -314,16 +313,13 @@ Controls.Control {
                 color: PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
-            Controls.TextField {
+            PopupCredentialInput {
                 id: response
                 objectName: "authResponse"
                 Layout.fillWidth: true
                 Layout.preferredHeight: Style.controlHeight
                 enabled: root.needsResponse
                 echoMode: root.flow?.responseVisible ? TextInput.Normal : TextInput.Password
-                passwordMaskDelay: 0
-                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                selectByMouse: true
                 font.pixelSize: Style.popupFieldTextSize
                 color: PopupStyle.foreground
                 selectionColor: PopupStyle.buttonFocus
@@ -331,13 +327,7 @@ Controls.Control {
                 leftPadding: Style.popupFieldInset
                 rightPadding: leftPadding
                 Accessible.name: root.flow?.inputPrompt || "Authentication response"
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        event.accepted = true;
-                        if (!event.isAutoRepeat)
-                            root.submit(root.revision);
-                    }
-                }
+                onCommitRequested: root.submit(root.revision)
                 background: Rectangle {
                     color: PopupStyle.buttonFill
                     radius: Style.popupButtonRadius * PopupStyle.cornerScale

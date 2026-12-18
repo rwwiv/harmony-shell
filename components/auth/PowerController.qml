@@ -15,6 +15,7 @@ Scope {
     readonly property bool shutdownAvailable: monitorReady && Policy.allowed(state.shutdown)
     readonly property bool suspendAvailable: monitorReady && Policy.allowed(state.suspend)
     readonly property bool pending: state.dispatchPending || Policy.held(state.lifecycle)
+    readonly property string actionFailure: state.actionFailure
     // Publish one state so consumers can't observe pending sleep as an
     // ordinary withdrawal while two separate bindings settle.
     readonly property string authenticationState: state.lifecycle.sleep ? "suspended"

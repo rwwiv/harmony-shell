@@ -19,8 +19,11 @@ Scope {
         id: appearance
         fieldWidth: root.unifiedPrompt ? 284 : 264
     }
-    // Only a freshly launched physical-output helper opts into mode changes.
-    // Existing/nested previews must not change mode on a source hot reload.
+    // A source reload would discard rejected targets for connected outputs.
+    Component.onCompleted: {
+        if (physicalPreview)
+            Quickshell.watchFiles = false;
+    }
     Login.OutputRefresh {
         id: outputs
         enabled: Quickshell.env("HARMONY_PREVIEW_REFRESH") === "maximum" || (root.physicalPreview && root.scalingPolicy?.owner === "compositor")

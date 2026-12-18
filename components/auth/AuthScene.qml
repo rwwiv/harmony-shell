@@ -17,7 +17,7 @@ FocusScope {
     property bool unifiedPrompt: false
     property bool usernameEntry: false
     property bool otherAccountAvailable: false
-    property bool keepCredentialWhilePending: false
+    readonly property bool keepCredentialWhilePending: controller.isGreeter && controller.showCredential
     property bool credentialSubmitReady: true
     property bool credentialDisplayOnly: false
     property bool motionReady: false
@@ -29,7 +29,11 @@ FocusScope {
     readonly property bool showMethodInstruction: controller.methodInstructionWaiting
     readonly property bool showPromptInstruction: unifiedPrompt && !showPromptProgress && showMethodInstruction
     readonly property string statusText: passiveStartup ? "Starting session…" : controller.pending ? "Verifying…" : ""
-    readonly property bool showRecovery: !controller.available && !controller.showCredential && controller.message.length > 0
+    readonly property bool powerHold: controller.isGreeter && controller.available && controller.powerPending && !controller.showCredential && !passiveStartup
+    readonly property bool showRecovery: powerHold || (!controller.available && !controller.showCredential && controller.message.length > 0)
+    // A denial can release the hold and bring back the prompt immediately.
+    // Keep permission probes in the menu and give authentication errors priority.
+    readonly property string powerFeedback: controller.isGreeter && !showRecovery && !passiveStartup && !controller.pending && !controller.error ? controller.powerActionFailure : ""
     function prepareStateMotion() {
         if (!motionReady || !visible || !style.motionEnabled)
             return;
@@ -63,11 +67,6 @@ FocusScope {
         accounts.closeMenu();
         sessions.closeMenu();
         power.closeMenu();
-    }
-    function resetView() {
-        clearDraft();
-        closeMenus();
-        Qt.callLater(focusInput);
     }
     onVisibleChanged: {
         if (!visible) {
@@ -119,7 +118,9 @@ FocusScope {
                 contentEntrance.restart();
         }
         function onRequestKeyChanged() {
-            root.resetView();
+            // CredentialField owns request changes; migration clears independently.
+            root.closeMenus();
+            Qt.callLater(root.focusInput);
         }
     }
     Shared.ContentEntrance {
@@ -238,7 +239,7 @@ FocusScope {
                         text: root.showMethodInstruction ? root.controller.message : ""
                         textFormat: Text.PlainText
                         font.pixelSize: root.style.quietSize
-                        color: root.style.secondary
+                        color: root.controller.error ? root.style.error : root.style.secondary
                         wrapMode: Text.Wrap
                         horizontalAlignment: Text.AlignHCenter
                         visible: root.showMethodInstruction && !root.showPromptInstruction && !root.showPromptProgress
@@ -249,10 +250,10 @@ FocusScope {
                         id: recovery
                         width: parent.width
                         visible: root.showRecovery
-                        text: root.showRecovery ? root.controller.message : ""
+                        text: root.powerHold ? root.controller.powerFailure || root.controller.powerStatus : root.showRecovery ? root.controller.message : ""
                         textFormat: Text.PlainText
                         font.pixelSize: root.style.quietSize
-                        color: root.controller.error ? root.style.error : root.style.secondary
+                        color: (root.powerHold ? root.controller.powerFailure.length > 0 : root.controller.error) ? root.style.error : root.style.secondary
                         wrapMode: Text.Wrap
                         horizontalAlignment: Text.AlignHCenter
                         Accessible.role: Accessible.StaticText
@@ -274,6 +275,7 @@ FocusScope {
                         anchors.verticalCenter: root.unifiedPrompt ? undefined : parent.verticalCenter
                         style: root.style
                         text: root.showPromptInstruction ? root.controller.message : root.statusText
+                        error: root.showPromptInstruction && root.controller.error
                         inlineActivity: root.passiveStartup
                         singleLine: root.showPromptProgress || (root.showPromptInstruction && root.controller.compactMethodInstruction)
                         visible: root.showPromptProgress || root.showPromptInstruction
@@ -314,11 +316,11 @@ FocusScope {
                     id: feedback
                     width: parent.width
                     height: Math.max(root.style.px(80), implicitHeight)
-                    text: root.controller.message
-                    visible: text.length > 0 && !root.showMethodInstruction && !root.showRecovery
+                    text: root.powerFeedback || (root.showMethodInstruction || root.showRecovery ? "" : root.controller.message)
+                    visible: text.length > 0
                     textFormat: Text.PlainText
                     font.pixelSize: root.style.quietSize
-                    color: root.controller.error ? root.style.error : root.style.secondary
+                    color: root.powerFeedback || root.controller.error ? root.style.error : root.style.secondary
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                     Accessible.role: Accessible.StaticText

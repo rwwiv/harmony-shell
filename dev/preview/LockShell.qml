@@ -80,6 +80,8 @@ Scope {
                     }
                     Auth.AuthButton {
                         selected: presentation.wallpaperEnabled
+                        Accessible.checkable: true
+                        Accessible.checked: selected
                         style: appearance
                         text: "Wallpaper"
 
@@ -87,6 +89,8 @@ Scope {
                     }
                     Auth.AuthButton {
                         selected: presentation.wallpaperDitherStrength > 0
+                        Accessible.checkable: true
+                        Accessible.checked: selected
                         style: appearance
                         text: "Dither"
 
@@ -94,6 +98,8 @@ Scope {
                     }
                     Auth.AuthButton {
                         selected: appearance.motionEnabled
+                        Accessible.checkable: true
+                        Accessible.checked: selected
                         style: appearance
                         text: "Motion"
 

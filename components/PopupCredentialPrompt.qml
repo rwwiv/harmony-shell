@@ -70,7 +70,7 @@ Controls.Control {
     function clearDraft() {
         maskPassword();
         if (inputField)
-            inputField.clear();
+            inputField.discardDraft();
         cleared();
     }
     function present() {
@@ -211,15 +211,6 @@ Controls.Control {
             depart(true, "commit");
         responseRequested(value, retrying);
         return true;
-    }
-    function handleFieldKey(event) {
-        if (![Qt.Key_Return, Qt.Key_Enter].includes(event.key)) {
-            event.accepted = false;
-            return;
-        }
-        event.accepted = true;
-        if (!event.isAutoRepeat)
-            submit();
     }
     function togglePasswordVisibility() {
         if (!showing || variant !== "passphrase")
@@ -371,7 +362,7 @@ Controls.Control {
             Column {
                 width: parent.width
                 spacing: root.validationGap
-                Controls.TextField {
+                PopupCredentialInput {
                     id: inputField
                     width: parent.width
                     height: root.fieldHeight
@@ -381,18 +372,17 @@ Controls.Control {
                     color: PopupStyle.foreground
                     placeholderText: ""
                     echoMode: root.variant === "passphrase" && root.passwordVisible ? TextInput.Normal : TextInput.Password
-                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | (root.variant === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNone)
-                    maximumLength: root.variant === "passkey" ? 6 : 32767
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | (root.variant === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNone)
+                    characterLimit: root.variant === "passkey" ? 6 : 32767
                     validator: root.variant === "passkey" ? passkeyValidator : root.variant === "pin" ? pinValidator : null
                     topPadding: Style.popupButtonVerticalInset
                     bottomPadding: topPadding
                     leftPadding: Style.popupFieldInset
                     rightPadding: root.variant === "passphrase" ? visibilityButton.width + Style.spaceAttached * 2 : Style.popupFieldInset
-                    selectByMouse: true
                     selectionColor: PopupStyle.buttonFocus
                     selectedTextColor: PopupStyle.foreground
                     Accessible.name: root.fieldLabel
-                    Keys.onPressed: event => root.handleFieldKey(event)
+                    onCommitRequested: root.submit()
                     KeyNavigation.priority: KeyNavigation.BeforeItem
                     KeyNavigation.tab: root.variant === "passphrase" ? visibilityButton : commit
                     PopupIconButton {

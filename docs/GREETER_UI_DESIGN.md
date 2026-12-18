@@ -164,8 +164,9 @@ field, without a generic three-dot mark or an inferred hardware-method icon.
 The dummy security-key scenario is sample text, not detected hardware.
 
 The preview's accounts, sessions and US/Colemak/German layouts are fixed specimens,
-not discovered choices. Production accounts and sessions come from system-owned
-allowlists; a single supported session has no picker. The production greeter
+not discovered choices. Production accounts come from AccountsService, with
+**Other...** for manual entry. Sessions come from a system-owned allowlist;
+a single supported session has no picker. The production greeter
 uses the compositor's configured keymap and hides the layout selector until it
 can observe and change the actual layout.
 

@@ -5,6 +5,7 @@ Item {
     id: root
     required property var style
     property string text: ""
+    property bool error: false
     property bool inlineActivity: false
     property bool singleLine: false
     readonly property bool trailingEllipsis: text.endsWith("…")
@@ -22,7 +23,7 @@ Item {
         text: root.useInlineDots ? root.text.slice(0, -1) : root.text
         textFormat: Text.PlainText
         font.pixelSize: root.style.statusSize
-        color: root.style.secondary
+        color: root.error ? root.style.error : root.style.secondary
         horizontalAlignment: Text.AlignHCenter
         wrapMode: root.singleLine ? Text.NoWrap : Text.Wrap
         Accessible.ignored: true

@@ -40,15 +40,17 @@ FocusScope {
             draftState.submittedLength = 0;
             draftState.submittedMaskX = 0;
         }
-        if (input !== null) {
-            // Reset history immediately, before Loader schedules destruction.
-            // This editor is discarded, so its maximum length need not recover.
-            input.maximumLength = 0;
-            input.clear();
-        }
+        // Withdrawal and request replacement can arrive in either order.
+        // A fresh editor has no history to discard a second time.
+        if (!input || (!draftState.edited && !input.inputMethodComposing && !input.preeditText))
+            return;
+        // Reset history immediately, before Loader schedules destruction.
+        input.maximumLength = 0;
+        input.clear();
         // Replacing the native editor discards both undo and redo, including
         // history left after the user has already deleted every character.
         editor.active = false;
+        draftState.edited = false;
         editor.active = true;
         if (restoreFocus)
             focusInput();
@@ -98,13 +100,11 @@ FocusScope {
     onRequestKeyChanged: {
         notReadyFlash.stop();
         draftState.submittedOnce = false;
-        draftState.revealRequested = false;
         clearDraft();
     }
     onAvailableChanged: {
         if (!available) {
             notReadyFlash.stop();
-            draftState.revealRequested = false;
             clearDraft();
         }
     }
@@ -126,6 +126,7 @@ FocusScope {
 
     QtObject {
         id: draftState
+        property bool edited: false
         property bool revealRequested: false
         property bool submittedOnce: false
         property int submittedLength: 0
@@ -182,6 +183,7 @@ FocusScope {
             Controls.TextField {
                 id: responseInput
                 objectName: "credentialInput"
+                onTextChanged: draftState.edited = true
                 enabled: root.accepting
                 focus: true
                 activeFocusOnTab: true

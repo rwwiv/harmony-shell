@@ -341,9 +341,9 @@ may report synthetic physical dimensions; use it for layout, not calibration.
 
 ### Footer data and actions
 
-Production accounts and sessions come from the validated, frozen login JSON,
-not from the preview's sample lists or automatic OS/session-file discovery.
-The account remains visible with one configured user; the session control hides
+AccountsService supplies the account list. Use **Other...** for an unlisted
+username. The validated login JSON supplies the session list.
+The account picker remains visible with one discovered user; the session control hides
 with one session. Selected labels are bounded and elided visually, retaining the
 full accessible name. Choosing an account cancels/replaces authentication;
 choosing a session selects only an allowlisted launch command.

@@ -42,7 +42,8 @@ AuthButton {
             root.closeMenu();
         }
     }
-    text: displayText || (selectedIndex() >= 0 ? options[selectedIndex()].label : accessibleLabel)
+    readonly property var selectedOption: options[selectedIndex()]
+    text: displayText || selectedOption?.selectedLabel || selectedOption?.label || accessibleLabel
     Accessible.name: accessibleLabel + ": " + text
     Accessible.expanded: opened
     rightPadding: style.px(24)

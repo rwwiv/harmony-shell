@@ -12,6 +12,7 @@ QtObject {
     property string account: "alex"
     property string session: "hyprland"
     property string powerFailure: ""
+    readonly property string powerActionFailure: powerFailure
     readonly property bool powerAvailable: true
     readonly property bool restartAvailable: true
     readonly property bool shutdownAvailable: true

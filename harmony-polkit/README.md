@@ -66,7 +66,9 @@ Fingerprint and security-key instructions are PAM messages; no input field is
 shown until `AuthFlow.isResponseRequired`. Input follows PAM's echo flag,
 accepts empty responses without imposing a password policy, and is cleared
 with its undo history on submission, cancellation, request replacement, and
-prompt changes. Responses are neither logged nor persisted. QML/Qt strings
+prompt changes. Even when PAM requests visible input, the field blocks copy,
+cut and export to the primary selection. Paste remains available.
+Responses are neither logged nor persisted. QML/Qt strings
 do not provide a guarantee of immediate memory zeroization.
 
 Escape, Cancel, and closing the window cancel the active request. The native

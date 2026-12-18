@@ -34,6 +34,7 @@ PopupChoiceList 1.0 PopupChoiceList.qml
 PopupChoiceRow 1.0 PopupChoiceRow.qml
 PopupListRow 1.0 PopupListRow.qml
 PopupCredentialPrompt 1.0 PopupCredentialPrompt.qml
+PopupCredentialInput 1.0 PopupCredentialInput.qml
 PopupTitle 1.0 PopupTitle.qml
 CompactPopupTitle 1.0 CompactPopupTitle.qml
 PopupOverflow 1.0 PopupOverflow.qml

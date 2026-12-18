@@ -30,7 +30,7 @@ QtObject {
     property bool methodInstructionWaiting: false
     readonly property string fingerprintPlacement: "Touch the fingerprint reader to log in"
     readonly property bool compactMethodInstruction: !error && message === fingerprintPlacement
-    readonly property var accounts: discoveredAccounts.map(option)
+    readonly property var accounts: accountOptions(discoveredAccounts)
     readonly property var sessions: internal.policy ? internal.policy.sessions.map(option) : []
     readonly property string account: internal.account
     readonly property bool usernameEntry: showCredential && internal.targetUsername === ""
@@ -50,6 +50,7 @@ QtObject {
     readonly property bool suspendAvailable: powerAllowed && powerController !== null && powerController.suspendAvailable
     readonly property bool powerPending: powerController !== null && powerController.pending
     readonly property string powerFailure: powerController !== null ? powerController.failure : ""
+    readonly property string powerActionFailure: powerController !== null ? powerController.actionFailure : ""
     readonly property string powerStatus: powerController !== null ? powerController.status : ""
 
     property QtObject privateState: QtObject {
@@ -144,6 +145,21 @@ QtObject {
             label: value.label,
             value: value.id
         };
+    }
+
+    function accountOptions(values) {
+        const counts = new Map();
+        for (const account of values)
+            counts.set(account.label, (counts.get(account.label) || 0) + 1);
+        return values.map(account => {
+            const entry = option(account);
+            if (counts.get(account.label) > 1) {
+                entry.detail = account.id;
+                // Keep the distinguishing username first if the footer elides.
+                entry.selectedLabel = account.id + " (" + account.label + ")";
+            }
+            return entry;
+        });
     }
 
     function find(values, id) {
