@@ -15,7 +15,7 @@ legacy default-color exports; adjustable popup fills bind to `PopupStyle`.
 Register new shared QML types in `qmldir`: Quickshell uses its explicit type
 list once a singleton manifest exists.
 
-`ActionCatalogue.js` supplies shared action definitions, search, availability,
+`ActionCatalogue.js` supplies the panel's action definitions, search, availability,
 and activation plans without running actions. See [ACTIONS.md](ACTIONS.md) for
 the consumer contract and execution boundary.
 

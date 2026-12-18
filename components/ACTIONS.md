@@ -1,9 +1,8 @@
-# Shared action catalogue
+# Panel action catalogue
 
-`ActionCatalogue.js` is the service-free registry for launcher, action palette,
-and bar actions. It does not launch processes, probe the desktop, read clipboard
-content, or change existing UI behavior. Import it through the consumer's shared
-`components` directory, like `PanelStyle.js`.
+`ActionCatalogue.js` is the panel's service-free action registry. Panel menus
+import it through `harmony-panel/components`. It describes actions without
+running them or probing the desktop.
 
 ## Definitions
 
@@ -57,7 +56,7 @@ const context = {
   their actions, including not-yet-built workflows.
 - `features`: observed capabilities. Missing is unknown, not available.
 - `state`: observed current state, never the last requested value. Boolean keys
-  are `dnd`, `inhibited`, `nightlight`, `screensaver`, `barVisible`, `gaps`,
+  are `dnd`, `inhibited`, `nightlight`, `barVisible`, `gaps`,
   `singleWindowRatio`, `touchpad`, `touchscreen`, and `recording`. True means
   enabled/active. `workspaceLayout` is a nonempty string. Missing, null, and
   incorrectly typed state disable actions that require it.

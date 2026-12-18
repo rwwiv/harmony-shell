@@ -55,9 +55,6 @@ var definitions = freeze([
     route("toggle.nightlight", "Toggle nightlight", "Controls", "warm blue light colour temperature", "control", "nightlight.toggle", {
         stateKey: "nightlight", stateRequired: true, activeLabel: "Turn off nightlight", inactiveLabel: "Turn on nightlight"
     }),
-    command("toggle.screensaver", "Toggle automatic screensaver", "Appearance", "idle animation", ["toggle-screensaver"], {
-        stateKey: "screensaver", stateRequired: true, activeLabel: "Disable automatic screensaver", inactiveLabel: "Enable automatic screensaver"
-    }),
     route("toggle.bar", "Toggle top bar", "Appearance", "panel visibility", "control", "bar.toggle", {
         stateKey: "barVisible", stateRequired: true,
         activeLabel: "Hide top bar", inactiveLabel: "Show top bar"
@@ -91,7 +88,7 @@ var definitions = freeze([
     route("settings.editor", "Default editor", "Settings", "neovim nvim code vim text", "workflow", "settings.editor"),
     route("settings.displays", "Display settings", "Settings", "monitors arrangement resolution", "workflow", "settings.displays"),
     route("settings.input", "Input settings", "Settings", "keyboard mouse layout shortcuts bindings", "workflow", "settings.input"),
-    route("settings.power-idle", "Power and idle settings", "Settings", "sleep suspend locking screensaver timeout", "workflow", "settings.power-idle", {
+    route("settings.power-idle", "Power and idle settings", "Settings", "sleep suspend locking timeout", "workflow", "settings.power-idle", {
         description: "Configure actual lock and sleep policy, not menu visibility."
     }),
     route("settings.config", "Advanced configuration", "Settings", "hyprland hypridle hyprlock hyprsunset swayosd walker waybar xcompose config edit", "workflow", "settings.config", {

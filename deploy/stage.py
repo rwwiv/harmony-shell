@@ -29,6 +29,9 @@ RESOURCE_SUFFIXES = {".qml", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp",
 def destination(path):
     """Classify only explicitly owned runtime roots; never scan the whole repo."""
     parts = path.parts
+    # Only the panel imports the catalogue, through its components alias.
+    if path == PurePosixPath("components/ActionCatalogue.js"):
+        return None
     if str(path) in RELEASE_DOCS:
         return PurePosixPath("share/harmony", path)
     if str(path) in LOCK_PAM_EXAMPLES:
