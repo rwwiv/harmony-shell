@@ -24,6 +24,12 @@ Scope {
         if (players.includes(player))
             pinned = player;
     }
+    function started(player) {
+        if (player.isPlaying) {
+            lastActive = player;
+            pinned = null;
+        }
+    }
     function label(player) {
         return player ? player.identity || player.desktopEntry || player.dbusName : "";
     }
@@ -34,13 +40,9 @@ Scope {
             required property var modelData
             target: modelData
             function onIsPlayingChanged() {
-                if (modelData.isPlaying) {
-                    root.lastActive = modelData;
-                    root.pinned = null;
-                }
+                root.started(modelData);
             }
-            Component.onCompleted: if (modelData.isPlaying && !root.lastActive)
-                root.lastActive = modelData
+            Component.onCompleted: root.started(modelData)
         }
     }
 }

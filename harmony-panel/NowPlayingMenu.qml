@@ -15,6 +15,7 @@ Controls.Control {
     property real cornerScale: PopupStyle.cornerScale
     property Item popupHost: Controls.Overlay.overlay
     readonly property var player: media ? media.player : null
+    readonly property bool canControl: player !== null && player.canControl
     readonly property var players: media ? media.players : []
     readonly property Item dropdownSurface: switcherDropdown.surface
     // Chromium publishes mpris:length INT64_MAX µs (its infinite duration) for
@@ -24,6 +25,7 @@ Controls.Control {
     // Keep the timeline's slot, not its reading, while timing is unknown.
     // The slot lasts until the next opening or player switch.
     property var timeline: null
+    onTimelineChanged: seek.followPlayback()
     property bool timelineReserved: false
     property bool changingTrack: false
     property bool awaitingPosition: false
@@ -32,6 +34,7 @@ Controls.Control {
     property bool artReserved: false
     property real artworkAspectRatio: 1
     onPlayerChanged: {
+        seek.cancelDrag();
         if (player && player !== layoutPlayer) {
             layoutPlayer = player;
             artReserved = player.trackArtUrl.toString().length > 0;
@@ -45,11 +48,7 @@ Controls.Control {
         }
     }
     onHasLengthChanged: updateTimeline()
-    onTimingValidChanged: {
-        if (!timingValid && seek.pressed)
-            seek.dragCancelled = true;
-        updateTimeline();
-    }
+    onTimingValidChanged: updateTimeline()
     Component.onCompleted: updateTimeline()
     implicitWidth: Style.nowPlayingWidth
     readonly property real popupWidth: implicitWidth + 2 * Style.outerInset
@@ -57,6 +56,7 @@ Controls.Control {
     padding: 0
 
     function reset() {
+        seek.cancelDrag();
         closeDropdown();
         layoutPlayer = player;
         artReserved = player !== null && player.trackArtUrl.toString().length > 0 && art.status !== Image.Error;
@@ -123,6 +123,7 @@ Controls.Control {
     Connections {
         target: root.player
         function onTrackChanged() {
+            seek.cancelDrag();
             root.changingTrack = true;
             root.awaitingPosition = true;
         }
@@ -148,11 +149,66 @@ Controls.Control {
         trigger: switcher
         host: root.popupHost
         animationsEnabled: root.animationsEnabled
-        horizontalPadding: Style.outerInset
         implicitWidth: Style.nowPlayingSwitcherWidth
         width: Math.min(implicitWidth, host ? Math.max(0, host.width - Style.popupShadowPadding * 2) : implicitWidth)
-        onOpened: sourceOptions.itemAt(Math.max(0, root.players.indexOf(root.player)))?.forceActiveFocus(Qt.PopupFocusReason)
-        contentItem: Column {
+        property int openReason: Qt.MouseFocusReason
+        entranceFadeEnabled: openReason === Qt.MouseFocusReason
+        onOpened: {
+            sourceOptions.itemAt(Math.max(0, root.players.indexOf(root.player)))?.forceActiveFocus(openReason);
+            viewport.revealFocus();
+        }
+        onClosed: {
+            scroll.stop();
+            if (switcher.visible && switcher.enabled)
+                switcher.forceActiveFocus(openReason);
+        }
+        contentItem: Flickable {
+            id: viewport
+            implicitHeight: sources.implicitHeight
+            contentHeight: sources.implicitHeight
+            contentWidth: width
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                view: viewport
+            }
+            TouchpadScrollController {
+                id: scroll
+                flickable: viewport
+                enabled: switcherDropdown.visible && viewport.contentHeight > viewport.height
+                wheelStep: Style.popupCommandHeight
+            }
+            function revealFocus() {
+                if (!switcherDropdown.visible || height <= 0)
+                    return;
+                const row = sources.children.find(item => item.activeFocus);
+                if (!row)
+                    return;
+                scroll.stop();
+                if (row.y < contentY || row.height > height)
+                    contentY = row.y;
+                else if (row.y + row.height > contentY + height)
+                    contentY = row.y + row.height - height;
+            }
+            onHeightChanged: Qt.callLater(revealFocus)
+            onContentHeightChanged: Qt.callLater(revealFocus)
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Home)
+                    sourceOptions.itemAt(0)?.forceActiveFocus(Qt.BacktabFocusReason);
+                else if (event.key === Qt.Key_End)
+                    sourceOptions.itemAt(sourceOptions.count - 1)?.forceActiveFocus(Qt.TabFocusReason);
+                else
+                    return;
+                event.accepted = true;
+                revealFocus();
+            }
+        }
+        Column {
+            id: sources
+            parent: viewport.contentItem
+            x: Style.outerInset
+            width: Math.max(0, viewport.width - 2 * x)
             Repeater {
                 id: sourceOptions
                 model: root.players
@@ -160,7 +216,11 @@ Controls.Control {
                     required property var modelData
                     required property int index
                     objectName: "nowPlayingSourceOption" + index
-                    width: switcherDropdown.availableWidth
+                    width: sources.width
+                    onActiveFocusChanged: if (activeFocus)
+                        viewport.revealFocus()
+                    Keys.onUpPressed: sourceOptions.itemAt(index - 1)?.forceActiveFocus(Qt.BacktabFocusReason)
+                    Keys.onDownPressed: sourceOptions.itemAt(index + 1)?.forceActiveFocus(Qt.TabFocusReason)
                     text: root.media.label(modelData) + (modelData.isPlaying ? " · Playing" : "")
                     horizontalAlignment: Text.AlignLeft
                     flat: true
@@ -267,7 +327,14 @@ Controls.Control {
                         Accessible.name: "Player: " + text
                         onVisibleChanged: if (!visible)
                             switcherDropdown.close()
-                        onClicked: switcherDropdown.visible ? switcherDropdown.close() : switcherDropdown.open()
+                        onClicked: {
+                            if (switcherDropdown.visible) {
+                                switcherDropdown.close();
+                                return;
+                            }
+                            switcherDropdown.openReason = visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason;
+                            switcherDropdown.open();
+                        }
                         PopupTooltip {
                             target: switcher
                             host: root.popupHost
@@ -318,29 +385,52 @@ Controls.Control {
                 width: parent.width
                 appearance: "rounded"
                 animationsEnabled: root.animationsEnabled
-                enabled: root.timingValid && root.player.canSeek
+                enabled: root.canControl && root.timingValid && root.player.canSeek
                 known: root.timingValid && root.timeline !== null
                 from: 0
-                to: root.timeline ? root.timeline.length : 1
+                to: 1
                 stepSize: 0
+                // Native Slider previews position, changing value only on
+                // pointer release or a keyboard step, never on grab loss.
+                live: false
                 Accessible.name: "Position"
                 property var dragPlayer: null
-                property int dragTrack: -1
-                property bool dragCancelled: false
+                property double dragTrack: -1
+                property real dragLength: 0
+                readonly property bool dragging: dragPlayer !== null
+                function cancelDrag() {
+                    dragPlayer = null;
+                }
+                function followPlayback() {
+                    if (pressed)
+                        return;
+                    // Set the range first so a returning position isn't clamped
+                    // to the unknown-duration placeholder.
+                    to = root.timeline ? root.timeline.length : 1;
+                    value = root.timeline ? root.timeline.position : 0;
+                }
+                onEnabledChanged: if (!enabled)
+                    cancelDrag()
+                onVisibleChanged: if (!visible)
+                    cancelDrag()
                 onPressedChanged: {
-                    if (pressed) {
+                    if (pressed && enabled && visible) {
+                        dragTrack = root.player.uniqueId;
+                        dragLength = root.player.length;
                         dragPlayer = root.player;
-                        dragTrack = root.player ? root.player.uniqueId : -1;
+                    } else {
+                        cancelDrag();
+                        // Grab loss leaves position at the preview. Reconcile
+                        // it even when the playback value hasn't changed.
+                        value = valueAt(position);
+                        followPlayback();
                     }
-                    dragCancelled = false;
                 }
-                // Follow playback except while the user drags.
-                Binding on value {
-                    when: !seek.pressed || !seek.enabled || seek.dragCancelled
-                    value: root.timeline ? root.timeline.position : 0
+                onValueChanged: {
+                    if (!pressed || !dragging || !enabled || !visible || dragPlayer !== root.player || dragTrack !== dragPlayer.uniqueId || dragLength !== dragPlayer.length || root.readTiming() === null)
+                        return;
+                    dragPlayer.position = value;
                 }
-                onMoved: if (enabled && root.readTiming() !== null && root.player.canSeek && !dragCancelled && (!pressed || (dragPlayer === root.player && dragTrack === root.player.uniqueId)))
-                    root.player.position = value
             }
             Item {
                 x: seek.background.x + Style.spaceAttached / 2
@@ -349,7 +439,7 @@ Controls.Control {
                 Text {
                     id: elapsed
                     objectName: "nowPlayingElapsed"
-                    text: root.time(root.timingValid ? seek.value : -1)
+                    text: root.time(root.timingValid ? seek.valueAt(seek.position) : -1)
                     font.pixelSize: Style.quietSize
                     font.features: {
                         "tnum": 1
@@ -383,16 +473,18 @@ Controls.Control {
                 kind: "shuffle"
                 name: "Shuffle"
                 visible: true
-                enabled: root.player !== null && root.player.shuffleSupported
-                checked: root.player !== null && root.player.shuffle
-                onClicked: root.player.shuffle = !root.player.shuffle
+                enabled: root.canControl && root.player.shuffleSupported
+                checked: root.player !== null && root.player.shuffleSupported && root.player.shuffle
+                onClicked: if (enabled)
+                    root.player.shuffle = !root.player.shuffle
             }
             TransportButton {
                 width: parent.slot
                 kind: "previous"
                 name: "Previous"
-                enabled: root.player !== null && root.player.canGoPrevious
-                onClicked: root.player.previous()
+                enabled: root.canControl && root.player.canGoPrevious
+                onClicked: if (enabled)
+                    root.player.previous()
             }
             TransportButton {
                 id: playButton
@@ -400,24 +492,37 @@ Controls.Control {
                 kind: root.player && root.player.isPlaying ? "pause" : "play"
                 name: root.player && root.player.isPlaying ? "Pause" : "Play"
                 primary: true
-                enabled: root.player !== null && root.player.canTogglePlaying
-                onClicked: root.player.togglePlaying()
+                enabled: root.canControl && root.player.canTogglePlaying
+                onClicked: if (enabled)
+                    root.player.togglePlaying()
             }
             TransportButton {
                 width: parent.slot
                 kind: "next"
                 name: "Next"
-                enabled: root.player !== null && root.player.canGoNext
-                onClicked: root.player.next()
+                enabled: root.canControl && root.player.canGoNext
+                onClicked: if (enabled)
+                    root.player.next()
             }
             TransportButton {
+                id: repeatButton
                 width: parent.slot
-                kind: root.player && root.player.loopState === MprisLoopState.Track ? "repeat-one" : "repeat"
-                name: "Repeat"
-                enabled: root.player !== null && root.player.loopSupported
-                checked: root.player !== null && root.player.loopState !== MprisLoopState.None
+                readonly property bool supported: root.player !== null && root.player.loopSupported
+                readonly property int mode: supported ? root.player.loopState : MprisLoopState.None
+                kind: mode === MprisLoopState.Track ? "repeat-one" : "repeat"
+                name: !supported ? "Repeat unavailable" : mode === MprisLoopState.Track ? "Repeat track" : mode === MprisLoopState.Playlist ? "Repeat playlist" : "Repeat off"
+                enabled: root.canControl && supported
+                checked: mode !== MprisLoopState.None
                 // None → Playlist → Track → None, as most players cycle.
-                onClicked: root.player.loopState = root.player.loopState === MprisLoopState.None ? MprisLoopState.Playlist : root.player.loopState === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None
+                onClicked: if (enabled)
+                    root.player.loopState = mode === MprisLoopState.None ? MprisLoopState.Playlist : mode === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None
+                PopupTooltip {
+                    target: repeatButton
+                    host: root.popupHost
+                    text: repeatButton.name
+                    suppressed: switcherDropdown.visible
+                    animationsEnabled: root.animationsEnabled
+                }
             }
         }
     }

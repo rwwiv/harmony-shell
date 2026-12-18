@@ -7,8 +7,11 @@ ModuleButton {
     id: root
     property var media: null
     readonly property var player: media ? media.player : null
-    readonly property string title: player ? player.trackTitle || media.label(player) : ""
-    readonly property string artist: player ? player.trackArtist : ""
+    readonly property string title: player ? singleLine(player.trackTitle) || singleLine(media.label(player)) : ""
+    readonly property string artist: player ? singleLine(player.trackArtist) : ""
+    function singleLine(text) {
+        return text.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, " ").trim();
+    }
     signal closePopupRequested
     hint: title + (artist ? " · " + artist : "")
     activeFocusOnTab: true
