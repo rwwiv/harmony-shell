@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../components/auth" as Auth
+import "../components/motion"
 
 Scope {
     id: root
@@ -23,6 +24,13 @@ Scope {
     property var views: []
     property int wallpaperGeneration: 0
     property url wallpaperSource
+    Connections {
+        target: MotionPreference
+        function onAnimationsEnabledChanged() {
+            if (!MotionPreference.animationsEnabled && root.preparingWallpaper)
+                root.skipEntrance("reduced-motion");
+        }
+    }
 
     function diagnostic(operation, result) {
         console.info("harmony-lock " + JSON.stringify({
@@ -31,6 +39,7 @@ Scope {
         }));
     }
     function lock(immediate = false) {
+        immediate = immediate || !MotionPreference.animationsEnabled;
         if (!startupComplete || requested || sessionLock.locked || releasing || retiring)
             return false;
         if (preparingWallpaper) {
@@ -289,6 +298,7 @@ Scope {
 
             Auth.AuthStyle {
                 id: appearance
+                motionEnabled: MotionPreference.animationsEnabled
 
                 overWallpaper: true
             }

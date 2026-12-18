@@ -57,8 +57,10 @@ After that minimum, feedback follows the latest native state; an error still
 reported upstream remains visible. Another error restarts the hold. Password
 fallback, completion, cancellation, and request or identity changes clear the
 retained feedback immediately. This hold is independent of decorative motion.
-Errors sit in the icon group with a 4px gap below the icon box, separate from
-the request section's spacing and insets. Success closes the prompt immediately;
+The icon group reserves one status line for errors and verification. The lock
+uses a shorter slot than the fingerprint to make room for typed input. While
+verifying, the cleared input and Authenticate button stay in place, disabled.
+Success closes the prompt immediately;
 there is no success-color animation or visual hold.
 
 The window sizes to its contents, with a screen-height cap and scrolling.

@@ -10,7 +10,8 @@ Scope {
     signal failed(string reason)
     Auth.AuthStyle {
         id: appearance
-        motionEnabled: true
+        // The greeter runs before the user's portal exists.
+        motionEnabled: Quickshell.env("HARMONY_REDUCED_MOTION") !== "1"
         fieldWidth: 284
     }
     Auth.PowerController {

@@ -6,6 +6,7 @@ import Quickshell.Services.Polkit
 import "../harmony-panel" as Panel
 import "../harmony-panel/components"
 import "../harmony-panel/components/scheme"
+import "../harmony-panel/components/motion"
 import "../harmony-panel/components/PopupPalette.js" as PopupPalette
 
 Scope {
@@ -63,6 +64,7 @@ Scope {
         active: agent.isActive
         sourceComponent: PolkitWindow {
             flow: root.authFlow
+            animationsEnabled: MotionPreference.animationsEnabled
         }
     }
     // Read-only diagnostics. Never expose messages, identities or responses.

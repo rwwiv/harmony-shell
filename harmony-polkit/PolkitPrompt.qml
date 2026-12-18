@@ -19,6 +19,8 @@ Controls.Control {
     property string retainedFingerprintError: ""
     readonly property bool active: !!flow && !flow.isCompleted && !flow.isCancelled && !cancelled
     readonly property bool needsResponse: active && flow.isResponseRequired && !submitted
+    // Keep the field and action footprint through verification, not the draft.
+    readonly property bool responseLayout: needsResponse || submitted
     readonly property string identityName: flow?.selectedIdentity?.displayName || flow?.selectedIdentity?.string || "Administrator"
     readonly property var commandRequest: Presentation.request(flow?.actionId, flow?.message)
     readonly property bool fingerprintCue: Presentation.isFingerprintInstruction(flow?.supplementaryMessage)
@@ -169,7 +171,7 @@ Controls.Control {
             Item {
                 objectName: "authIcon"
                 Layout.fillWidth: true
-                implicitHeight: fingerprintGlyph.height + Style.spaceRelated + (authStatus.visible && root.fingerprintMode ? 0 : Style.spaceRelated)
+                implicitHeight: (root.responseLayout ? lockGlyph.height : fingerprintGlyph.height) + 2 * Style.spaceRelated
                 Accessible.role: Accessible.StaticText
                 Accessible.name: root.fingerprintMode ? root.flow.supplementaryMessage || "Authentication" : "Authentication"
                 FingerprintIcon {
@@ -190,6 +192,7 @@ Controls.Control {
                     }
                 }
                 CustomIcon {
+                    id: lockGlyph
                     objectName: "lockGlyph"
                     anchors.centerIn: parent
                     kind: "lock"
@@ -220,7 +223,13 @@ Controls.Control {
                 id: authStatus
                 objectName: "authStatus"
                 Layout.fillWidth: true
-                visible: root.statusText.length > 0
+                // A short retry or verification message shouldn't move the request.
+                Layout.minimumHeight: statusMetrics.height
+                FontMetrics {
+                    id: statusMetrics
+                    font: authStatus.font
+                }
+                Accessible.ignored: !text.length
                 text: root.statusText
                 textFormat: Text.PlainText
                 font.pixelSize: Style.contentSize
@@ -303,7 +312,7 @@ Controls.Control {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            visible: root.needsResponse
+            visible: root.responseLayout
             spacing: Style.popupFieldLabelGap
             Controls.Label {
                 Layout.fillWidth: true
@@ -342,8 +351,8 @@ Controls.Control {
         }
         ColumnLayout {
             objectName: "authActions"
-            Layout.fillWidth: root.needsResponse
-            Layout.preferredWidth: root.needsResponse ? root.availableWidth : Math.round(root.availableWidth * 0.6)
+            Layout.fillWidth: root.responseLayout
+            Layout.preferredWidth: root.responseLayout ? root.availableWidth : Math.round(root.availableWidth * 0.6)
             Layout.alignment: Qt.AlignHCenter
             spacing: Style.spaceRelated
             uniformCellSizes: true
@@ -355,7 +364,7 @@ Controls.Control {
                 tier: "priority"
                 Layout.fillWidth: true
                 minimumTargetHeight: Style.controlHeight
-                visible: root.needsResponse
+                visible: root.responseLayout
                 enabled: root.needsResponse
                 animationsEnabled: root.animationsEnabled
                 onPressed: pressRevision = root.revision

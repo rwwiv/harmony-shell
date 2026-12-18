@@ -17,7 +17,7 @@ FocusScope {
     property bool unifiedPrompt: false
     property bool usernameEntry: false
     property bool otherAccountAvailable: false
-    readonly property bool keepCredentialWhilePending: controller.isGreeter && controller.showCredential
+    readonly property bool keepCredentialWhilePending: controller.showCredential && !passiveStartup
     property bool credentialSubmitReady: true
     property bool credentialDisplayOnly: false
     property bool motionReady: false
@@ -217,14 +217,6 @@ FocusScope {
                         canSubmit: root.credentialSubmitReady
                         displayOnly: root.credentialDisplayOnly
                         pending: root.controller.pending
-                        opacity: root.keepCredentialWhilePending && pending ? 0.65 : 1
-                        Behavior on opacity {
-                            enabled: root.keepCredentialWhilePending && root.style.motionEnabled
-                            NumberAnimation {
-                                duration: 80
-                                easing.type: Easing.OutQuad
-                            }
-                        }
                         capsLock: root.controller.capsLock
                         echoResponse: root.controller.echoResponse
                         usernameEntry: root.usernameEntry
@@ -271,12 +263,11 @@ FocusScope {
                         id: inlineStatus
                         width: parent.width
                         anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: root.unifiedPrompt ? parent.top : undefined
-                        anchors.verticalCenter: root.unifiedPrompt ? undefined : parent.verticalCenter
+                        anchors.verticalCenter: parent.verticalCenter
                         style: root.style
                         text: root.showPromptInstruction ? root.controller.message : root.statusText
                         error: root.showPromptInstruction && root.controller.error
-                        inlineActivity: root.passiveStartup
+                        inlineActivity: root.showPromptProgress
                         singleLine: root.showPromptProgress || (root.showPromptInstruction && root.controller.compactMethodInstruction)
                         visible: root.showPromptProgress || root.showPromptInstruction
                     }
@@ -285,7 +276,7 @@ FocusScope {
                     width: root.style.px(1)
                     height: secondaryAction.visible
                         ? Math.max(0, root.style.spaceRelated - (credentialSlot.height - composition.challengeInkBottom) - secondaryAction.labelInkTop)
-                        : fingerprint.visible ? 0 : root.style.spaceRelated
+                        : 0
                 }
                 AuthButton {
                     id: secondaryAction
@@ -310,7 +301,7 @@ FocusScope {
                 }
                 Item {
                     width: root.style.px(1)
-                    height: !feedback.visible ? 0 : fingerprint.visible ? root.style.spaceRelated : root.style.spaceAttached
+                    height: feedback.visible ? root.style.spaceRelated : 0
                 }
                 Text {
                     id: feedback
