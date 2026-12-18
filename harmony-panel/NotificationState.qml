@@ -23,6 +23,7 @@ Scope {
     // The next stages supply drawn identities. No backend admission claims pixels.
     property var drawnIds: []
     property bool listOpen: false
+    property bool historyMapped: false
     property bool frozen: false
     property bool yielded: false
     property var fullscreen: null
@@ -35,8 +36,11 @@ Scope {
     property bool shuttingDown: false
     // Paint consumers capture the exit cause before the live entry disappears.
     signal entryEnded(var key, bool expired)
-    onListOpenChanged: if (listOpen)
-        dismissPopups()
+    onListOpenChanged: {
+        historyMapped = false;
+        if (listOpen)
+            dismissPopups();
+    }
     onRetainActionsChanged: if (!retainActions && memoryRestored) {
         // Rollback closes retained objects, never replays their old popups.
         for (const entry of entries.slice()) {
@@ -96,6 +100,9 @@ Scope {
                 Qt.callLater(() => { if (member && member.tracked) member.expire(); });
         // Reload memory contains no service objects or stale action authority.
         memory.snapshotsJson = JSON.stringify(entries.filter(entry => !entry.members.length));
+        saveLive();
+    }
+    function saveLive() {
         const live = {};
         for (const entry of entries.filter(value => value.members.length)) {
             for (const member of entry.members)
@@ -166,7 +173,7 @@ Scope {
         if (!previous)
             entry.popupHidden = false;
         entry.clock = holdClock.elapsedMs();
-        entry.missed = entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled));
+        entry.missed = !historyMapped && (entry.missed || Rules.missed(entry, entry.wasDrawn, Rules.held(entry, dndState.enabled)));
         publish();
         // Arrivals while the list is visible belong there, never in a deferred
         // popup queue that resurfaces when the list closes.
@@ -176,12 +183,15 @@ Scope {
         } else if (listOpen || (!retainActions && entry.popupHidden))
             // The server finishes registering the native object after its
             // notification signal returns, so close it on the next turn.
-            Qt.callLater(() => root.dismissEntry(entry));
+            deferDismiss(entry);
     }
     function update(notification) {
         const entry = entries.find(candidate => candidate.members.includes(notification));
         if (!entry)
             return;
+        // The last member owns both the paint snapshot and action dispatch.
+        // Keep the remaining members in presentation order for owner departure.
+        entry.members = entry.members.filter(member => member !== notification).concat([notification]);
         Object.assign(entry, snapshot(notification));
         refreshTraits(entry);
         entry.remaining = Rules.lifetime(entry.urgency, entry.expireTimeout);
@@ -190,7 +200,7 @@ Scope {
         if (retainActions && listOpen && !entry.transient)
             hidePopup(entry);
         else if (retainActions && listOpen && entry.transient)
-            Qt.callLater(() => root.dismissEntry(entry));
+            deferDismiss(entry);
         publish();
     }
     function closed(notification, reason) {
@@ -199,12 +209,14 @@ Scope {
         if (shuttingDown)
             return;
         const entry = entries.find(candidate => candidate.members.includes(notification));
+        const watcher = observers[notification.id];
         if (entry) {
             entry.members = entry.members.filter(member => member !== notification);
             if (!entry.members.length)
                 entryEnded(entry.key, reason === NotificationCloseReason.Expired);
-            if (!notification.transient && reason !== NotificationCloseReason.CloseRequested && !entry.removeOnClose) {
+            if (!notification.transient && reason !== NotificationCloseReason.CloseRequested && !entry.removeOnClose && !watcher.generation.cleared) {
                 entry.keepSnapshot = true;
+                entry.historyGeneration = watcher.generation;
                 entry.closedSnapshot = snapshot(notification);
             }
             if (entry.members.length) {
@@ -226,7 +238,6 @@ Scope {
                 entry.image = entry.image.startsWith("file:") ? entry.image : "";
             }
         }
-        const watcher = observers[notification.id];
         delete observers[notification.id];
         if (watcher)
             watcher.destroy();
@@ -236,6 +247,8 @@ Scope {
     function tick() {
         restoreMemory();
         const now = holdClock.elapsedMs();
+        let presentationChanged = false;
+        let remainingChanged = false;
         for (const entry of entries.slice()) {
             if (entry.popupHidden || !entry.members.length)
                 continue;
@@ -243,24 +256,28 @@ Scope {
             entry.clock = now;
             const drawn = drawnIds.includes(entry.key);
             const hidden = Rules.held(entry, dndState.enabled);
-            if (drawn) {
+            if ((drawn || historyMapped) && (!entry.wasDrawn || entry.missed)) {
                 entry.wasDrawn = true;
                 entry.missed = false;
-            } else if (Rules.missed(entry, entry.wasDrawn, hidden)) {
+                presentationChanged = true;
+            } else if (!entry.missed && Rules.missed(entry, entry.wasDrawn, hidden)) {
                 entry.missed = true;
+                presentationChanged = true;
             }
             const counting = Rules.countsHold(entry, listOpen, drawn, frozen, yielded, hidden);
             if (entry.remaining > 0) {
                 if (counting && !entry.counting && entry.paused)
                     entry.remaining = Rules.resume(entry.remaining);
-                if (counting)
+                if (counting) {
                     entry.remaining = Math.max(0, entry.remaining - elapsed);
-                else if (entry.counting)
+                    remainingChanged = true;
+                } else if (entry.counting)
                     entry.paused = true;
                 if (counting && entry.remaining === 0) {
-                    if (retainActions && !entry.transient)
+                    if (retainActions && !entry.transient) {
                         hidePopup(entry, true);
-                    else
+                        presentationChanged = true;
+                    } else
                         for (const member of entry.members.slice())
                             member.expire();
                 }
@@ -275,7 +292,10 @@ Scope {
             }
         }
         restoredClock = now;
-        publish();
+        if (presentationChanged)
+            publish();
+        else if (remainingChanged && !shuttingDown)
+            saveLive();
     }
     function drawnLive() {
         return entries.filter(entry => !entry.popupHidden && entry.members.length && drawnIds.includes(entry.key));
@@ -311,6 +331,53 @@ Scope {
         }
         publish();
     }
+    function captureClear(entry) {
+        return {
+            entry: entry,
+            history: entry.historyGeneration,
+            members: entry.members.map(member => ({
+                notification: member,
+                generation: observers[member.id].generation
+            }))
+        };
+    }
+    function currentMember(entry, target) {
+        return target.notification && entry.members.includes(target.notification) && observers[target.notification.id]?.generation === target.generation;
+    }
+    function capturedHistory(target) {
+        // A live member may have become history during the slide.
+        const generation = target.entry.historyGeneration;
+        return generation === target.history || target.members.some(member => member.generation === generation);
+    }
+    function clearPending(target) {
+        const entry = target.entry;
+        return entries.includes(entry) && (entry.members.length ? target.members.some(member => currentMember(entry, member)) : capturedHistory(target));
+    }
+    function deferDismiss(entry, fromList = false) {
+        const target = captureClear(entry);
+        const removeHistory = fromList || retainActions;
+        Qt.callLater(() => root.dismissCaptured(target, removeHistory));
+    }
+    function dismissCaptured(target, removeHistory = true) {
+        const entry = target.entry;
+        if (!entries.includes(entry))
+            return;
+        if (removeHistory && capturedHistory(target)) {
+            if (!entry.members.length) {
+                dismissEntry(entry, true);
+                return;
+            }
+            entry.keepSnapshot = false;
+            entry.closedSnapshot = null;
+        }
+        for (const member of target.members) {
+            if (currentMember(entry, member)) {
+                if (removeHistory)
+                    member.generation.cleared = true;
+                member.notification.dismiss();
+            }
+        }
+    }
     function dismissEntry(entry, fromList = false) {
         if (!entry || !entries.includes(entry))
             return false;
@@ -324,10 +391,12 @@ Scope {
         }
         return true;
     }
-    function invokeEntry(entry, identifier = "default") {
-        if (!entry || !entries.includes(entry) || !entry.members.length)
+    function invokeEntry(entry, identifier = "default", presented = entry?.actions) {
+        if (!entry || !entries.includes(entry) || !entry.members.length || presented !== entry.actions || !presented.some(action => action.identifier === identifier))
             return false;
         const notification = entry.members[entry.members.length - 1];
+        if (!notification.tracked || observers[notification.id]?.pending)
+            return false;
         const action = notification.actions.find(candidate => candidate.identifier === identifier);
         if (!action)
             return false;
@@ -362,6 +431,7 @@ Scope {
         return true;
     }
     function listMapped() {
+        historyMapped = true;
         for (const entry of entries) {
             entry.missed = false;
             entry.wasDrawn = true;
@@ -401,10 +471,15 @@ Scope {
         Scope {
             id: watch
             required property Notification notification
+            property bool pending: false
+            property var generation: ({})
             function changed() {
+                generation = {};
+                pending = true;
                 Qt.callLater(refresh);
             }
             function refresh() {
+                pending = false;
                 if (notification && notification.tracked)
                     root.update(notification);
             }

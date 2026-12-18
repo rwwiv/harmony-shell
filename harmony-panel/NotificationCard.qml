@@ -66,14 +66,15 @@ Item {
     readonly property bool hovered: hover.hovered && interactive && visible
     readonly property bool menuOpen: overflow.opened
     readonly property bool untilDismissed: entry.urgency === 2 || entry.expireTimeout === 0
+    property var presentedActions: entry.actions
     property var actions: []
     readonly property bool hasDefault: (entry.actions || []).some(action => action.identifier === "default") && !readOnly
     readonly property bool readOnly: !snapshotPaint && !(entry.members || []).length
     readonly property string originalSummary: String(entry.summary || "")
     readonly property var lifted: /^([\uE000-\uF8FF]|[\uDB80-\uDBBF][\uDC00-\uDFFF]) {4}(.*)$/.exec(originalSummary)
     readonly property string summary: lifted ? lifted[2] : originalSummary
-    readonly property string body: String(entry.plainBody || entry.body || "").replace(/^ {6}/gm, "")
-    readonly property string bodyMarkup: String(entry.safeBody || body).replace(/^ {6}/gm, "")
+    readonly property string body: String(entry.plainBody ?? entry.body ?? "").replace(/^ {6}/gm, "")
+    readonly property string bodyMarkup: String(entry.safeBody ?? body).replace(/^ {6}/gm, "")
     property var resolveIcon: name => name
     property var electronApps: []
     readonly property string notificationIcon: Rules.notificationIcon(entry, electronApps)
@@ -106,9 +107,13 @@ Item {
     Accessible.description: summary + (body ? "\n" + body : "")
 
     function syncActions() {
-        const next = (entry.actions || []).filter(action => String(action.text || "").trim().length > 0 && (action.identifier !== "default" || action.text !== "default"));
-        if (JSON.stringify(next) !== JSON.stringify(actions))
-            actions = next;
+        if (menuOpen)
+            closeDropdown();
+        actions = (presentedActions || []).filter(action => String(action.text || "").trim().length > 0 && (action.identifier !== "default" || action.text !== "default"));
+    }
+    function invokeAction(action) {
+        if (interactive && !readOnly && actions.includes(action))
+            invoked(action.identifier);
     }
     function nonBodyHeight() {
         let extra = 0;
@@ -161,7 +166,7 @@ Item {
             bodyView.contentY = 0;
         animateBodyDisclosure();
     }
-    onEntryChanged: syncActions()
+    onPresentedActionsChanged: syncActions()
     Component.onCompleted: {
         syncActions();
         bodyRevealAmount = bodyExpanded ? 1 : 0;
@@ -436,7 +441,7 @@ Item {
                         y: -extraBody.y
                         width: bodyView.width
                         text: root.bodyMarkup
-                        textFormat: Text.StyledText
+                        textFormat: root.entry.safeBody == null ? Text.PlainText : Text.StyledText
                         wrapMode: Text.Wrap
                         maximumLineCount: root.bodyDisclosureActive ? 2147483647 : 2
                         elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
@@ -449,7 +454,7 @@ Item {
                     objectName: "notificationBodyPreview"
                     width: bodyView.width
                     text: root.bodyMarkup
-                    textFormat: Text.StyledText
+                    textFormat: root.entry.safeBody == null ? Text.PlainText : Text.StyledText
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
@@ -504,6 +509,9 @@ Item {
                     delegate: PopupDetailCommand {
                         id: commandControl
                         required property var modelData
+                        required property int index
+                        property var presentedAction
+                        Component.onCompleted: presentedAction = root.actions[index]
                         objectName: "notificationAction"
                         flat: true
                         tier: "quiet"
@@ -521,7 +529,7 @@ Item {
                         label.elide: Text.ElideRight
                         enabled: root.interactive && !root.readOnly
                         animationsEnabled: root.animationsEnabled
-                        onClicked: root.invoked(modelData.identifier)
+                        onClicked: root.invokeAction(presentedAction)
                         PopupTooltip {
                             target: commandControl
                             host: root.popupHost
@@ -543,7 +551,7 @@ Item {
                     actions: root.actions.slice(1).map(action => ({
                                 objectName: "notificationAction-" + action.identifier,
                                 text: action.text,
-                                action: () => root.invoked(action.identifier)
+                                action: () => root.invokeAction(action)
                             }))
                 }
             }
@@ -608,7 +616,11 @@ Item {
             z: -0.5
             enabled: root.interactive
             acceptedButtons: Qt.LeftButton
+            property var pressedActions
+            onPressed: pressedActions = root.presentedActions
             onClicked: {
+                if (pressedActions !== root.presentedActions)
+                    return;
                 if (root.disclosureOnClick)
                     root.disclosureRequested();
                 else if (root.hasDefault)

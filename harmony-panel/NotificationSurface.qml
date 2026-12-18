@@ -120,6 +120,14 @@ PanelWindow {
         popupHost: popupPlacementHost
         resolveIcon: root.resolveIcon
         invokeAction: root.invokeEntry
+        // BandRegistry compares paint by value. A new owner can supply identical
+        // captions, but its commands must still replace any pressed/open ones.
+        onChanged: {
+            for (const slot of registry.slots) {
+                if (slot.card)
+                    slot.card.presentedActions = registry.live.find(entry => entry.key === slot.key)?.actions;
+            }
+        }
     }
     // Each input slot includes its trailing gap; exit snapshots have no region.
     mask: Region {

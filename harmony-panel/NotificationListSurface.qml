@@ -109,7 +109,6 @@ Scope {
         Content {
             id: content
             parent: popupPlacementHost
-            enabled: !exiting
             controller: root.controller
             animationsEnabled: root.animationsEnabled
             sizeBoost: Placement.sizeBoost(host.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
@@ -180,6 +179,53 @@ Scope {
         delegate: Host {}
     }
 
+    component ClearTransaction: Timer {
+        required property var controller
+        property var batch: []
+        property bool active: false
+        signal settled
+
+        function capture(sourceKey) {
+            batch = controller.entries.filter(value => !sourceKey || Rules.sourceKey(value) === sourceKey).map(value => controller.captureClear(value));
+            active = true;
+        }
+        function includes(key) {
+            return batch.some(target => target.entry.key === key);
+        }
+        function submit() {
+            if (!active || running)
+                return;
+            // Only reconcile after dispatch: a dismissal can close synchronously.
+            for (const target of batch)
+                controller.dismissCaptured(target);
+            start();
+            reconcile();
+        }
+        function reconcile() {
+            if (!running)
+                return;
+            batch = batch.filter(target => controller.clearPending(target));
+            if (!batch.length) {
+                reset();
+                settled();
+            }
+        }
+        function reset() {
+            stop();
+            batch = [];
+            active = false;
+        }
+        interval: 2000
+        onTriggered: {
+            console.warn("harmony-panel notifications: clear acknowledgement timed out keys=" + batch.map(target => target.entry.key).join(","));
+            for (const target of batch)
+                for (const member of target.members)
+                    member.generation.cleared = false;
+            reset();
+            settled();
+        }
+    }
+
     component Content: FocusScope {
         id: view
         required property var controller
@@ -201,24 +247,18 @@ Scope {
         property var groups: []
         property string clearSourceKey: ""
         property Item clearOrigin: null
-        readonly property var clearEntries: controller ? controller.entries.filter(value => !clearSourceKey || Rules.sourceKey(value) === clearSourceKey) : []
         property bool confirming: false
-        property bool clearing: false
+        readonly property bool clearing: transaction.active
         property real clearAmount: 1
         readonly property real clearSlideDistance: width + swipeRunway + 2 * frameClearance
         readonly property int clearEntryDuration: 320
         readonly property int clearEntryDelay: 55
         property var clearTargets: []
         readonly property int clearDuration: clearEntryDuration + Math.max(0, clearTargets.length - 1) * clearEntryDelay
-        property var clearKeys: []
-        property var clearPendingKeys: []
-        property bool clearSubmitted: false
-        property bool clearDispatching: false
         readonly property bool groupClearArmed: clearSourceKey !== "" && !confirming
         readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + PopupStyle.foreground + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
         property var slots: []
         property var missedKeys: []
-        property var initialKeys: []
         property var failedImages: []
         property var focusedKey: null
         property int focusRevision: 0
@@ -274,7 +314,7 @@ Scope {
         signal closeRequested
         width: 300 * s
         visible: shown
-        enabled: shown && !clearing
+        enabled: shown && !clearing && !exiting
         onFrozenChanged: if (shown && !frozen)
             thaw.start()
         onGroupSourcesChanged: if (shown) {
@@ -355,7 +395,7 @@ Scope {
             list.contentY = Math.max(list.originY, Math.min(list.contentY, maximum));
         }
         function reconcileGroups(next, preserveOrder) {
-            const definitions = Rules.sourceGroups(next.filter(slot => slot.card).map(slot => entry(slot.key)));
+            const definitions = Rules.sourceGroups(next.filter(slot => slot.card).map(slot => slot.card.entry));
             const order = preserveOrder ? groups.map(group => group.sourceKey).concat(definitions.map(value => value.key).filter(key => !groups.some(group => group.sourceKey === key))) : definitions.map(value => value.key);
             const arranged = [];
             for (const key of order) {
@@ -409,6 +449,8 @@ Scope {
             return arranged.reduce((all, group) => all.concat(group.slots), []);
         }
         function toggleSource(key) {
+            if (!enabled)
+                return;
             const group = groups.find(value => value.sourceKey === key);
             if (!group)
                 return;
@@ -433,7 +475,6 @@ Scope {
             keyboardInput = keyboard;
             keyboardNavigated = false;
             missedKeys = controller.entries.filter(entry => entry.missed && !entry.transient).map(entry => entry.key);
-            initialKeys = controller.entries.map(entry => entry.key);
             entranceAmount = animationsEnabled ? 0 : 1;
             slideAmount = animationsEnabled ? 0 : 1;
             shown = true;
@@ -441,9 +482,12 @@ Scope {
             focusedKey = slots[0]?.key ?? null;
         }
         function close(animate = false) {
+            // A committed swipe must outlive its slide, even on immediate teardown.
+            for (const slot of slots.slice())
+                slot.card?.finishSwipe();
             if (clearing) {
                 clearMotion.stop();
-                finishClear();
+                transaction.submit();
                 animate = false;
             }
             if (animate && animationsEnabled && shown && mapped) {
@@ -477,7 +521,6 @@ Scope {
             list.contentY = list.originY;
             focusedKey = null;
             missedKeys = [];
-            initialKeys = [];
             failedImages = [];
             clearSourceKey = "";
             clearOrigin = null;
@@ -502,8 +545,22 @@ Scope {
         function entry(key) {
             return controller.entries.find(value => value.key === key);
         }
+        function measureDisclosure(slot) {
+            const card = slot.card;
+            if (!card.bodyAnimating && !slot.bodyAnimating && slot.expanded === card.bodyExpanded)
+                return;
+            // Wait for the Column's final polish before releasing the hold.
+            if (!card.bodyAnimating && card.body) {
+                const height = Math.max(44 * card.sizeBoost, card.nonBodyHeight() + card.bodyViewport.height);
+                if (Math.abs(card.naturalHeight - height) >= 0.01)
+                    return;
+            }
+            slot.height = card.naturalHeight;
+            slot.expanded = card.bodyExpanded;
+            slot.bodyAnimating = card.bodyAnimating;
+        }
         function refresh(measureExpansion = false) {
-            if (!shown || refreshing)
+            if (!shown || refreshing || clearing)
                 return;
             const focusTarget = view.Window.window?.activeFocusItem;
             const focusCard = focusedCard;
@@ -513,33 +570,27 @@ Scope {
             const anchorOffset = anchor ? anchor.y - (list.contentY - list.originY) : 0;
             const away = list.contentY > list.originY + 0.5;
             let next = old.slice();
+            const byKey = new Map(controller.entries.map(value => [value.key, value]));
             for (const slot of next) {
-                const value = entry(slot.key);
+                const value = byKey.get(slot.key);
                 if (!value && slot.card) {
                     retireSlot(slot);
                 } else if (value && slot.card) {
-                    slot.card.entry = cardValue(value);
-                    if (measureExpansion) {
-                        // Wait for the Column's final polish before releasing the
-                        // disclosure hold; unrelated frozen resizes still wait.
-                        const disclosurePending = slot.card.bodyAnimating || slot.bodyAnimating || slot.expanded !== slot.card.bodyExpanded;
-                        const disclosureHeight = Math.max(44 * slot.card.sizeBoost, slot.card.nonBodyHeight() + slot.card.bodyViewport.height);
-                        const disclosureMeasured = !slot.card.body || Math.abs(slot.card.naturalHeight - disclosureHeight) < 0.01;
-                        if (disclosurePending && (slot.card.bodyAnimating || disclosureMeasured)) {
-                            slot.height = slot.card.naturalHeight;
-                            slot.expanded = slot.card.bodyExpanded;
-                            slot.bodyAnimating = slot.card.bodyAnimating;
-                        }
-                        slot.naturalHeight = slot.card.naturalHeight;
-                    }
+                    // Every new paint snapshot owns a fresh action array, even
+                    // for read-only entries. Layout-only passes keep the copy.
+                    if (!slot.card.swipingAway && slot.card.entry.actions !== value.actions)
+                        slot.card.entry = cardValue(value);
+                    if (measureExpansion)
+                        measureDisclosure(slot);
                     if (!frozen)
                         slot.height = slot.card.naturalHeight;
                 }
             }
             if (!frozen) {
                 next = next.filter(slot => slot.card);
+                const existing = new Set(next.map(slot => slot.key));
                 for (const value of controller.entries) {
-                    if (!next.some(slot => slot.key === value.key)) {
+                    if (!existing.has(value.key)) {
                         const card = cards.createObject(list.contentItem, {
                             entry: cardValue(value),
                             listOwner: view,
@@ -553,14 +604,13 @@ Scope {
                             key: value.key,
                             card: card,
                             height: card.naturalHeight,
-                            naturalHeight: card.naturalHeight,
                             expanded: card.bodyExpanded,
                             bodyAnimating: card.bodyAnimating,
                             y: 0
                         });
                     }
                 }
-                next.sort((a, b) => entry(b.key).received - entry(a.key).received || Number(b.key) - Number(a.key));
+                next.sort((a, b) => byKey.get(b.key).received - byKey.get(a.key).received || Number(b.key) - Number(a.key));
             }
             let y = 0;
             for (const slot of next) {
@@ -587,12 +637,7 @@ Scope {
                 if (mapped && !confirming && !groupClearArmed)
                     focusEntry(focusedKey, keyboardInput);
             }
-            // Waiting for a layout freeze is not DND/fullscreen suppression.
             if (mapped) {
-                for (const value of controller.entries) {
-                    if (!initialKeys.includes(value.key))
-                        value.missed = false;
-                }
                 controller.drawnIds = visibleSlots().map(slot => slot.key);
                 if (next.some(slot => !old.some(previous => previous.key === slot.key)) && animationsEnabled && !entrance.running) {
                     entranceAmount = 0;
@@ -709,7 +754,7 @@ Scope {
             // A paint copy never retains native action objects; activation resolves fresh.
             return Object.assign({}, value, {
                 members: value.members.length ? [true] : [],
-                actions: value.members.length ? value.actions : [],
+                actions: value.actions,
                 hints: value.members.length ? value.hints : {},
                 image: !failedImages.includes(value.image) && (value.members.length || String(value.image || "").startsWith("file:")) ? value.image : ""
             });
@@ -735,10 +780,14 @@ Scope {
                 list.contentY = list.originY + Math.min(Math.max(0, list.contentHeight - list.height), slot.y + card.height - list.height + inset);
         }
         function dismiss(key) {
+            if (!enabled)
+                return;
             controller.dismissEntry(entry(key), true);
             refresh();
         }
         function invoke(key, identifier = "default") {
+            if (!enabled)
+                return;
             const value = entry(key);
             if (!value)
                 return;
@@ -751,6 +800,8 @@ Scope {
                 closeRequested();
         }
         function beginClear(sourceKey = "") {
+            if (!enabled)
+                return;
             cancelFocusReturn();
             clearSourceKey = sourceKey;
             const group = groups.find(value => value.sourceKey === sourceKey);
@@ -774,7 +825,7 @@ Scope {
         function visibleClearTargets() {
             const targets = [];
             for (const slot of visibleSlots()) {
-                if (!clearKeys.includes(slot.key))
+                if (!transaction.includes(slot.key))
                     continue;
                 const target = slot.group && !slot.group.expanded ? slot.group : slot.card;
                 if (!target || !target.visible || targets.includes(target))
@@ -797,60 +848,31 @@ Scope {
             return eased * clearSlideDistance;
         }
         function clearAll() {
-            if (clearing)
+            if (!enabled)
                 return;
-            clearKeys = clearEntries.map(value => value.key);
+            const source = clearSourceKey;
+            for (const slot of slots.slice())
+                slot.card?.finishSwipe();
+            transaction.capture(source);
             clearTargets = visibleClearTargets();
-            clearing = true;
             scrollController.stop();
             if (animationsEnabled && clearTargets.length)
                 clearMotion.start();
             else {
                 clearAmount = 0;
-                finishClear();
+                transaction.submit();
             }
-        }
-        function finishClear() {
-            if (!clearing || clearSubmitted)
-                return;
-            clearSubmitted = true;
-            clearDispatching = true;
-            clearPendingKeys = clearKeys.slice();
-            for (const key of clearKeys) {
-                const value = entry(key);
-                if (value && !controller.dismissEntry(value, true)) {
-                    console.warn("harmony-panel notifications: clear failed key=" + key);
-                    clearPendingKeys = clearPendingKeys.filter(pending => pending !== key);
-                }
-            }
-            clearDispatching = false;
-            reconcileClear();
-            if (clearing)
-                clearAck.start();
-        }
-        function reconcileClear() {
-            if (!clearing || !clearSubmitted || clearDispatching)
-                return;
-            clearPendingKeys = clearPendingKeys.filter(key => !!entry(key));
-            if (!clearPendingKeys.length)
-                completeClear();
         }
         function resetClear() {
-            clearAck.stop();
-            clearKeys = [];
+            transaction.reset();
             clearTargets = [];
-            clearPendingKeys = [];
-            clearSubmitted = false;
-            clearDispatching = false;
             confirming = false;
             clearOrigin = null;
             clearSourceKey = "";
             clearAmount = 1;
-            clearing = false;
         }
         function completeClear() {
             // Retire old cards/groups offscreen before resetting their position.
-            clearing = false;
             refresh();
             resetClear();
             focusEntry(visibleSlots()[0]?.key ?? null);
@@ -868,6 +890,10 @@ Scope {
             stops[(index + (backwards ? -1 : 1) + stops.length) % stops.length].forceActiveFocus(Qt.TabFocusReason);
         }
         function handleKey(event) {
+            if (!enabled) {
+                event.accepted = true;
+                return;
+            }
             cancelFocusReturn();
             keyboardInput = true;
             keyboardNavigated = true;
@@ -1015,8 +1041,10 @@ Scope {
         Connections {
             target: view.controller
             function onEntriesChanged() {
-                view.refresh();
-                view.reconcileClear();
+                if (view.clearing)
+                    transaction.reconcile();
+                else
+                    view.refresh();
             }
         }
         Timer {
@@ -1074,13 +1102,10 @@ Scope {
             easing.type: Easing.OutCubic
             onFinished: view.close()
         }
-        Timer {
-            id: clearAck
-            interval: 2000
-            onTriggered: {
-                console.warn("harmony-panel notifications: clear acknowledgement timed out keys=" + view.clearPendingKeys.join(","));
-                view.completeClear();
-            }
+        ClearTransaction {
+            id: transaction
+            controller: view.controller
+            onSettled: view.completeClear()
         }
         NumberAnimation {
             id: clearMotion
@@ -1090,13 +1115,13 @@ Scope {
             to: 0
             duration: view.clearDuration
             easing.type: Easing.Linear
-            onFinished: view.finishClear()
+            onFinished: transaction.submit()
         }
         onAnimationsEnabledChanged: if (!animationsEnabled) {
             if (clearing) {
                 clearMotion.stop();
                 clearAmount = 0;
-                finishClear();
+                transaction.submit();
             }
             if (exiting)
                 close();
@@ -1327,11 +1352,31 @@ Scope {
         Accessible.name: [entry.appName || "", summary].filter(Boolean).join(". ")
         Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", disclosureOnClick ? "Enter to expand source" : hasDefault ? "Enter to open" : "Enter to dismiss"].filter(Boolean).join(". ")
         onDisclosureRequested: listOwner.toggleSource(sourceGroup.sourceKey)
-        onSwipeCommitted: swipingAway = true
+        property var pendingSwipe: null
+        function finishSwipe() {
+            if (!pendingSwipe)
+                return;
+            const target = pendingSwipe;
+            pendingSwipe = null;
+            exitSlide.stop();
+            listOwner.controller.dismissCaptured(target);
+            swipingAway = false;
+            swipeOffset = 0;
+            listOwner.scheduleLayout();
+        }
+        onSwipeCommitted: {
+            const value = listOwner.entry(entry.key);
+            if (listOwner.enabled && value) {
+                pendingSwipe = listOwner.controller.captureClear(value);
+                swipingAway = true;
+            }
+        }
         onDismissed: {
             if (swipingAway && animationsEnabled) {
                 exitSlide.to = Math.max(swipeOffset, width + (listOwner?.swipeRunway || 0) + (listOwner?.frameClearance || 0));
                 exitSlide.start();
+            } else if (swipingAway) {
+                finishSwipe();
             } else {
                 listOwner.dismiss(entry.key);
             }
@@ -1342,11 +1387,10 @@ Scope {
             property: "swipeOffset"
             duration: Style.notificationExitDuration
             easing.type: Easing.OutCubic
-            onFinished: card.listOwner?.dismiss(card.entry.key)
+            onFinished: card.finishSwipe()
         }
         onAnimationsEnabledChanged: if (!animationsEnabled && exitSlide.running) {
-            exitSlide.stop();
-            listOwner?.dismiss(entry.key);
+            finishSwipe();
         }
         onInvoked: identifier => listOwner.invoke(entry.key, identifier)
         onBodyExpandedChanged: listOwner?.scheduleLayout()

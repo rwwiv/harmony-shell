@@ -43,8 +43,7 @@ Scope {
         const entry = controller.drawnLive()[0];
         if (!entry)
             return false;
-        const fromList = controller.listOpen;
-        Qt.callLater(() => controller.dismissEntry(entry, fromList));
+        controller.deferDismiss(entry, controller.listOpen);
         return true;
     }
     function dismissAll(): bool {
@@ -52,14 +51,15 @@ Scope {
         if (!entries.length)
             return false;
         const fromList = controller.listOpen;
-        Qt.callLater(() => entries.forEach(entry => controller.dismissEntry(entry, fromList)));
+        entries.forEach(entry => controller.deferDismiss(entry, fromList));
         return true;
     }
     function invoke(): bool {
         const entry = controller.drawnLive()[0];
         if (!entry || !entry.actions.some(action => action.identifier === "default"))
             return false;
-        Qt.callLater(() => controller.invokeEntry(entry));
+        const presented = entry.actions;
+        Qt.callLater(() => controller.invokeEntry(entry, "default", presented));
         return true;
     }
     function restore(): bool {
