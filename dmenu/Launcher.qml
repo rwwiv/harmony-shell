@@ -337,7 +337,7 @@ Scope {
             request: launcherState.request
             lightScheme: Scheme.ColorScheme.light
             applications: root.applications
-            fileResults: SearchResults.combinedFiles(fileSearch, contentSearch, surface.card.effectiveQuery, root.fileIcon)
+            fileResults: SearchResults.combinedFiles(fileSearch, contentSearch, surface.card.effectiveQuery, root.fileIcon, name => iconCache.resolveBadge(name), Quickshell.env("HOME"))
             fileResultQuery: surface.card.effectiveQuery
             fileSearchStatus: SearchResults.fileStatus(fileSearch.status, contentSearch.status)
             selectedMode: launcherState.mode

@@ -253,13 +253,14 @@ in `QueryProvider.qml`; mode selection activates only the needed provider.
 
 Typing at least two characters searches indexed filenames after a **75ms**
 debounce. App results remain immediate and always precede file results. File rows
-show a filename and path; Enter opens the selected path with its desktop handler.
+show the filename above its parent folder, with `~` for your home directory.
+Matching text in filenames is brighter. Enter opens the original path with its desktop handler.
 Filename search uses literal, case-insensitive substrings. Exact/prefix filename
 matches sort ahead of other substring matches, with at most 20 filename results.
 
 After **600ms** without typing, Auto/Files modes also search indexed document
-contents. Up to 20 content matches follow filename results, labelled **File
-contents**, with duplicate file URIs removed. Apps remain first, and late results
+contents. Up to 20 content matches follow filename results, showing the same
+parent-folder detail, with duplicate file URIs removed. Apps remain first, and late results
 preserve the selected app or file and the scrolled viewport. Content responses arriving before filename
 search finishes wait for it to settle. No prefix is needed. Apps-only and
 Calculator modes do not run content search. Set `contentSearchEnabled: false` in
@@ -271,6 +272,10 @@ letters/numbers form literal tokens; punctuation, quotes, and underscores are
 separators. All tokens must match, in any order. `OR`, `NOT`, and other operators
 are searched as words, never executed as query syntax. The installed engine
 applies prefix matching to the final token, along with its own case folding,
+File rows keep their document icon. A corner badge shows the shortcut's
+declared theme icon or, for other files, the default app's theme icon when
+known. Missing icons leave the row unbadged; opening behavior is unchanged.
+
 stemming and stop-word behavior. Filename/path display is plain text; extracted
 text and snippets are not returned to the UI.
 

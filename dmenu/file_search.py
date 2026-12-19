@@ -5,12 +5,15 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 
 TIMEOUT = 2
 MAX_LIMIT = 20
+MAX_SHORTCUT_BYTES = 64 * 1024
+ICON_NAME = re.compile(r"[A-Za-z0-9_.+-]{1,128}")
 # Editable launcher scope; these are literal home locations, not XDG aliases.
 SEARCH_ROOTS = tuple(Path.home() / directory for directory in (
     "Documents", "Downloads", "Desktop", "Pictures", "Developer/memory",
@@ -143,12 +146,14 @@ def _response(text, limit):
     if response["status"] != "ok" and rows:
         raise ValueError("unexpected rows")
     for row in rows:
-        if not isinstance(row, dict) or set(row) != {"name", "path", "uri"}:
+        if not isinstance(row, dict) or set(row) != {"name", "path", "uri", "badge"}:
             raise ValueError("invalid row")
         if not isinstance(row["name"], str) or not row["name"] or "\0" in row["name"]:
             raise ValueError("invalid filename")
         if row["path"] != _local_path(row["uri"]):
             raise ValueError("invalid path")
+        if not isinstance(row["badge"], str) or (row["badge"] and not ICON_NAME.fullmatch(row["badge"])):
+            raise ValueError("invalid badge")
     # Do not propagate arbitrary worker messages to the UI.
     return _result(response["status"], rows)
 
@@ -203,7 +208,40 @@ def _load_gi():
     return tuple(importlib.import_module(f"gi.repository.{name}") for name in ("Gio", "GLib", "Tsparql"))
 
 
-def _query(connection, GLib, query, limit, *, content=False):
+def _shortcut_badge(GLib, path):
+    # Treat search results as data, never launch them or follow their icon paths.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as source:
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            return ""
+        data = source.read(MAX_SHORTCUT_BYTES + 1)
+    if len(data) > MAX_SHORTCUT_BYTES:
+        return ""
+    entry = GLib.KeyFile()
+    entry.load_from_data(data.decode("utf-8"), len(data), GLib.KeyFileFlags.NONE)
+    icon = entry.get_string("Desktop Entry", "Icon")
+    return icon if ICON_NAME.fullmatch(icon) else ""
+
+
+def _file_badge(Gio, GLib, path, handlers):
+    try:
+        if path.endswith(".desktop"):
+            return _shortcut_badge(GLib, path)
+        content_type, uncertain = Gio.content_type_guess(path, None)
+        if uncertain:
+            return ""
+        if content_type not in handlers:
+            app = Gio.AppInfo.get_default_for_type(content_type, False)
+            icon = app.get_icon() if app else None
+            names = icon.get_names() if isinstance(icon, Gio.ThemedIcon) else []
+            handlers[content_type] = next((name for name in names if ICON_NAME.fullmatch(name)), "")
+        return handlers[content_type]
+    except (OSError, UnicodeError, GLib.Error):
+        # A missing file, association or icon never makes the result unusable.
+        return ""
+
+
+def _query(connection, Gio, GLib, query, limit, *, content=False):
     # Only parameter names enter the query text; URI values are always bound.
     roots = [root.as_uri().rstrip("/") + "/" for root in SEARCH_ROOTS]
     root_filter = " || ".join(
@@ -237,9 +275,12 @@ def _query(connection, GLib, query, limit, *, content=False):
                 _diagnostic("decode-row", error)
                 continue
             rows.append({"name": name, "path": path, "uri": uri})
-        return rows
     finally:
         cursor.close()
+    handlers = {}
+    for row in rows:
+        row["badge"] = _file_badge(Gio, GLib, row["path"], handlers)
+    return rows
 
 
 def _worker_search(query, limit, *, content=False):
@@ -283,7 +324,7 @@ def _worker_search(query, limit, *, content=False):
         operation = "connect-sparql"
         connection = Tsparql.SparqlConnection.bus_new(owner, "/org/freedesktop/Tracker3/Endpoint", bus)
         operation = "query"
-        result = _result("ok", _query(connection, GLib, query, limit, content=content))
+        result = _result("ok", _query(connection, Gio, GLib, query, limit, content=content))
     except Exception as error:
         _diagnostic(operation, error)
         matches = getattr(error, "matches", lambda domain, code: False)

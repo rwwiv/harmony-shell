@@ -24,6 +24,14 @@ Scope {
     property bool timedOut: false
     property var requestedNames: []
 
+    function resolveBadge(name) {
+        if (!name)
+            return "";
+        const loose = snapshot ? snapshot.loose : initialLooseIcons;
+        const themed = snapshot?.themed[name] || Quickshell.iconPath(name, true);
+        return themed || (Object.prototype.hasOwnProperty.call(loose, name) ? loose[name] : "");
+    }
+
     function resolve(icon) {
         return Icons.resolve(icon, name => {
             if (snapshot && Object.prototype.hasOwnProperty.call(snapshot.themed, name))

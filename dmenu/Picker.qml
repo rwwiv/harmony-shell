@@ -612,7 +612,7 @@ Rectangle {
                     radius: pickerStyle.innerRadius
                     Accessible.role: Accessible.ListItem
                     Accessible.name: modelData.text
-                    Accessible.description: modelData.detail || ""
+                    Accessible.description: modelData.contentMatch ? qsTr("File contents · %1").arg(modelData.detail) : modelData.detail || ""
                     Accessible.selectable: true
                     Accessible.selected: selected
                     Accessible.onPressAction: root.activateResult(index)
@@ -670,8 +670,8 @@ Rectangle {
                             objectName: "resultLabel"
                             Accessible.ignored: true
                             width: parent.width
-                            text: row.modelData.text
-                            textFormat: Text.PlainText
+                            text: highlight ? SearchResults.highlightedFilename(row.modelData.text, root.effectiveQuery, pickerStyle.inkForMatch) : row.modelData.text
+                            textFormat: highlight ? Text.StyledText : Text.PlainText
                             font.family: row.modelData.kind === "calculation" ? pickerStyle.technicalFontFamily : pickerStyle.fontFamily
                             font.pixelSize: pickerStyle.primarySize
                             font.bold: pickerStyle.primaryBold
@@ -819,6 +819,29 @@ Rectangle {
                 height: 1
                 color: root.borderColor
                 opacity: root.appsMode ? 0.13 : 0.3
+                    Rectangle {
+                        objectName: "fileIconBadge"
+                        anchors.right: appIcon.right
+                        anchors.bottom: appIcon.bottom
+                        anchors.rightMargin: -2
+                        anchors.bottomMargin: -2
+                        width: pickerStyle.badgeSize
+                        height: width
+                        radius: 3
+                        color: pickerStyle.base
+                        visible: appIcon.visible && badgeImage.status === Image.Ready
+                        Accessible.ignored: true
+                        Image {
+                            id: badgeImage
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            source: row.modelData.badgeSource || ""
+                            sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectFit
+                        }
+                    }
+
             }
             Text {
                 objectName: "providerStatus"
@@ -841,6 +864,7 @@ Rectangle {
                 text: root.suggestingModes ? "space activate · tab/enter select" : root.request.inputOnly ? "enter accept" : root.hasEmojiVariants ? "shift+enter variants · enter copy" : root.calculationEnabled || root.clipboardEnabled || root.emojiEnabled ? "enter copy" : root.appsMode ? (root.results[root.selectedIndex] && root.results[root.selectedIndex].kind === "file" ? "enter open" : "enter launch") : "enter select"
                 font.family: pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.hintSize
+                            readonly property bool highlight: row.modelData.kind === "file" && !row.modelData.contentMatch && !(row.selected && root.invertSelection)
                 color: pickerStyle.secondary
             }
         }

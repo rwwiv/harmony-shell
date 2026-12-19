@@ -26,29 +26,54 @@ function calculationRows(rows, expression, iconSource) {
     }));
 }
 
-function fileRows(rows, iconSource, content) {
+function parentFolder(path, home) {
+    const folder = path.slice(0, path.lastIndexOf("/")) || "/";
+    const display = home && (folder === home || folder.startsWith(home + "/")) ? "~" + folder.slice(home.length) : folder;
+    return display.replace(/[\r\n\t]/g, " ");
+}
+
+// Only the tags we supply may become markup. Never interpret a filename or
+// search expression as styled text or a regular expression.
+function highlightedFilename(name, query, ink) {
+    const escape = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    if (!query)
+        return escape(name);
+    const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    let output = "";
+    let start = 0;
+    let match;
+    while ((match = pattern.exec(name)) !== null) {
+        output += escape(name.slice(start, match.index)) + '<font color="' + ink + '">' + escape(match[0]) + '</font>';
+        start = pattern.lastIndex;
+    }
+    return output + escape(name.slice(start));
+}
+
+function fileRows(rows, iconSource, resolveBadge, content, home) {
     return rows.map(row => ({
         kind: "file",
         text: row.name.replace(/[\r\n\t]/g, " "),
-        detail: (content ? "File contents · " : "File · ") + row.path.replace(/[\r\n\t]/g, " "),
+        detail: parentFolder(row.path, home),
+        contentMatch: content,
         path: row.path,
         uri: row.uri,
-        iconSource: iconSource
+        iconSource: iconSource,
+        badgeSource: resolveBadge(row.badge)
     }));
 }
 
-function combinedFiles(filenameProvider, contentProvider, query, iconSource) {
+function combinedFiles(filenameProvider, contentProvider, query, iconSource, resolveBadge, home) {
     const filenames = filenameProvider.resultQuery === query ? filenameProvider.rows : [];
     // Hold out-of-order content until filenames settle. Failures still allow
     // content results, and each provider retains its own stale-response gate.
     const contents = filenameProvider.status !== "searching" && contentProvider.resultQuery === query ? contentProvider.rows : [];
     const seen = new Set(filenames.map(row => row.uri));
-    return fileRows(filenames, iconSource).concat(fileRows(contents.filter(row => {
+    return fileRows(filenames, iconSource, resolveBadge, false, home).concat(fileRows(contents.filter(row => {
         if (seen.has(row.uri))
             return false;
         seen.add(row.uri);
         return true;
-    }), iconSource, true));
+    }), iconSource, resolveBadge, true, home));
 }
 
 function hasCurrentFile(provider, query, path) {

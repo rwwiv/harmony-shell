@@ -39,6 +39,7 @@ QtObject {
     readonly property int detailSpacing: launcher ? 2 : 4
     readonly property int textInset: 20
     readonly property int iconSize: launcher ? 20 : 24
+    readonly property int badgeSize: 12
     readonly property int thumbnailWidth: 96
     readonly property int thumbnailHeight: 40
     readonly property string emojiFontFamily: "Noto Color Emoji"
@@ -53,6 +54,7 @@ QtObject {
     readonly property color muted: colors.text
     readonly property color foreground: colors["selected-text"]
     readonly property color primaryInk: launcher ? Qt.tint(muted, Qt.rgba(foreground.r, foreground.g, foreground.b, 0.36)) : muted
+    readonly property color inkForMatch: light ? "#000000" : "#ffffff"
     readonly property color secondary: colors.text
     // Harmony's existing critical-battery/dictation red.
     readonly property color error: light ? "#A8334C" : "#de6e7c"
