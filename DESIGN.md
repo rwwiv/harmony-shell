@@ -43,19 +43,17 @@ values. Extend that hierarchy rather than copying another desktop's skin.
 
 | Role | Treatment |
 | --- | --- |
-| Launcher search query | Adwaita Sans, 20px, medium |
+| Launcher search query | Adwaita Sans, 23px, medium |
 | Launcher result name | Adwaita Sans, 16px, regular; calculations use Hack Nerd Font Mono |
-| Launcher result detail | Adwaita Sans, 13px for descriptions; Hack Nerd Font Mono, 12px for paths, expressions and file sizes |
-| Launcher footer and keyboard hints | Hack Nerd Font Mono, 11px, regular |
+| Launcher result detail | Adwaita Sans, 13px, regular, including paths |
+| Launcher inline status and stdin picker hints | Hack Nerd Font Mono, 11px, regular |
 | Existing panel popups | Keep their shared-controls typography unchanged |
 
-The stdin and input-only pickers retain their bold monospace text. Query and selected
-labels use `selected-text`; launcher names mix 36% of that ink into `text`
-while metadata stays muted. The placeholder uses 50% opacity and the launcher
-search icon 85%. Launcher hints use 55% opacity, stdin hints 25%;
-errors use 50% with muted red (`#de6e7c`) status text.
+Query and selected labels use `selected-text`; launcher names mix 90% of that ink into `text`
+while metadata uses muted ink at 88% opacity. The placeholder uses 50% opacity and the launcher
+search icon 85%. Errors use muted red (`#de6e7c`).
 These are intentional muted treatments,
-not disabled states to brighten automatically. Keep text plain, elide long
+not disabled states to brighten automatically. Keep user text literal, elide long
 labels and paths, and retain the full value for activation. Test both selection
 variants. Translucency makes final contrast dependent on the wallpaper and
 compositor; do not claim a universal ratio.
@@ -66,25 +64,32 @@ An empty launcher is a single integrated search surface: persistent magnifier,
 `Search…`, and nothing else. No mode tabs, idle footer, branding, settings button,
 or capability sentence. The query receives focus immediately.
 
-- Retain the existing 644px default width; compact height is 56px at normal font
+- Default width is 528px; compact height is 56px at normal font
   metrics. Width remains configurable and screen-clamped.
-- The icon's 20px slot starts 20px from the frame. Query and result names share
-  a 52px left edge (20 + 20 + 12). Stdin rows without icons use the 20px edge.
+- The icon's 28px slot starts 20px from the frame. Query and result names share
+  a 64px left edge (20 + 28 + 16).
 - Results appear below the same search row, separated by a quiet rule. Their
-  viewport has an 8px inset; each row adds 12px before its icon or text.
-- Launcher rows are at least 46px high, with primary and optional secondary text arranged
-  as a vertically centered group, 2px between name and metadata, and at least
+  viewport has an 8px horizontal inset; each row adds 12px before its icon or text.
+- A quiet rule separates applications from files. Highlight literal filename
+  matches only, since apps may match invisible metadata.
+- Keep app names on a single line without subtitles. Desktop descriptions and
+  generic names are optional, so using them would make the rows inconsistent.
+  Elide file paths in the middle so the final folder remains visible.
+- Launcher rows are at least 52px high, with primary and optional secondary text arranged
+  as a vertically centered group, 1px between name and metadata, and at least
   4px above and below that group. Do not stretch single-line labels into a fake
   two-line hierarchy. Preserve app artwork; the search icon is a simple outline.
-- Fit the list to results up to the requested maximum. Keep the search position stable. A 32px
-  footer appears only with results or an input-only prompt; it shows provider
-  status and the action actually available. No Enter hint for an empty result set.
-- Fade list contents over 20px at an edge only while more content exists beyond
-  that edge. Use an alpha mask, never a painted background gradient. The first
+- Fit the list to results up to the requested maximum, with no launcher footer.
+  Keep the search position stable. Show provider failures in the empty list or
+  beside the query when other results remain usable.
+- Fade list contents over 20px from the search divider and bottom edge only
+  while more content exists beyond that edge. The 8px end padding scrolls with
+  the results. Use an alpha mask, never a painted background gradient. The first
   and last rows remain unfaded at their respective scroll limits. Short lists
   need no fade. A shaderless renderer falls back to ordinary clipping.
 - The surface uses the unlightened theme base at 75% opacity, with a
-  fine low-opacity theme edge. Selection retains the original 7% muted-text tint.
+  fine low-opacity theme edge. List selection uses a faint neutral fill and a
+  1px outline. The emoji grid uses a 16% muted-text tint.
   The shadow stays below the compositor's blur-alpha cutoff.
 
 ### Selection experiment
@@ -213,6 +218,9 @@ styling. Preserve the native fallback toggle. Styling must not introduce startup
 I/O, another service, or new result providers.
 
 Pointer-selected row fill uses shared 80ms hover/release and 40ms press feedback.
+In the launcher list, the keyboard highlight slides between adjacent rows over
+80ms. Any scroll needed to clear the edge fade uses the same motion.
+Page jumps, wrapping, result changes and reduced motion snap.
 Logical selection, keyboard takeover, text, and activation remain immediate.
 Inverse selection changes both colors immediately to preserve contrast. The
 hosts' `animationsEnabled` disables and settles QML expansion and pointer paint;
@@ -242,7 +250,7 @@ to reproduce any of these native menus.
 ## Review checklist
 
 Check empty search, mixed results, calculation, no matches, provider failure,
-stdin and input-only prompts, narrow widths, long paths, and both selection
+narrow widths, long paths, and both selection
 variants. There is no automated suite; its rewrite is deferred. Follow the static
 and manual checks in the [root README](README.md).
 Finish on the actual desktop: compositor blur, display scaling, font rendering,

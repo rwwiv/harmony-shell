@@ -78,7 +78,7 @@ def read_loose_icons(*, strict=False):
 
 def add_display_options(parser, prompt):
     parser.add_argument("-p", "--prompt", default=prompt)
-    parser.add_argument("--width", type=int, default=644, help="panel width in logical pixels")
+    parser.add_argument("--width", type=int, default=528, help="panel width in logical pixels")
     parser.add_argument("--minheight", type=int, help="minimum list height (set equal to --maxheight for fixed sizing)")
     parser.add_argument("--maxheight", type=int, default=350, help="maximum list height")
 

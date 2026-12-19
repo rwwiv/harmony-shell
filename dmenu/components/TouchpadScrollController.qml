@@ -18,8 +18,8 @@ WheelHandler {
     property real wheelTarget: 0
     property real wheelDirection: 0
     readonly property bool momentumActive: momentum.running
-    readonly property real minimumY: flickable.originY
-    readonly property real maximumY: Math.max(minimumY, minimumY + flickable.contentHeight - flickable.height)
+    readonly property real minimumY: flickable.originY - flickable.topMargin
+    readonly property real maximumY: Math.max(minimumY, flickable.originY + flickable.contentHeight + flickable.bottomMargin - flickable.height)
     readonly property int sampleWindow: 100
     readonly property real maximumVelocity: 2500
     readonly property real minimumVelocity: 50
@@ -82,6 +82,8 @@ WheelHandler {
         wheelAnimation.stop();
         wheelDirection = 0;
     }
+
+    signal scrollInput
 
     function stepWheel(delta) {
         const current = flickable.contentY;
@@ -210,6 +212,7 @@ WheelHandler {
     }
 
     onWheel: event => {
+        scrollInput();
         if (isWheelStep(event)) {
             if (wheelStep > 0)
                 stepWheel(event.angleDelta.y / 120 * wheelStep);

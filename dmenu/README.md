@@ -145,9 +145,6 @@ systemctl --user daemon-reload
 systemctl --user restart harmony-launcher.service
 ```
 
-One-shot stdin pickers also accept `QS_SCROLL_TRACE=1`; they report picker/list
-boundaries to stderr and their own Quickshell log.
-
 ### Launcher service
 
 ```sh
@@ -272,12 +269,12 @@ letters/numbers form literal tokens; punctuation, quotes, and underscores are
 separators. All tokens must match, in any order. `OR`, `NOT`, and other operators
 are searched as words, never executed as query syntax. The installed engine
 applies prefix matching to the final token, along with its own case folding,
+stemming and stop-word behavior. Filename/path display is plain text; extracted
+text and snippets are not returned to the UI.
+
 File rows keep their document icon. A corner badge shows the shortcut's
 declared theme icon or, for other files, the default app's theme icon when
 known. Missing icons leave the row unbadged; opening behavior is unchanged.
-
-stemming and stop-word behavior. Filename/path display is plain text; extracted
-text and snippets are not returned to the UI.
 
 File results are restricted to `~/Documents`, `~/Downloads`, `~/Desktop`,
 `~/Pictures`, and `~/Developer/memory`. Edit `SEARCH_ROOTS` in `file_search.py`
@@ -291,7 +288,8 @@ index rebuild is needed.
 The search helper uses LocalSearch's existing graphs. It
 does not walk home or activate the indexer. A non-activating D-Bus owner lookup
 pins the existing service before querying. Unavailable service, timeout, and
-errors appear in the footer while app results remain usable.
+errors appear beside the query while app results remain usable, or in the
+empty list when there are no results.
 
 Each provider runs at most one query at a time; filename and content helpers can
 overlap. New input cancels both predecessors and pending debounce timers; generation
@@ -316,42 +314,41 @@ cause directories to be indexed.
 
 ## Appearance
 
-- 644px default width. Empty Auto search shows only the search field and padding,
+- 528px default width. Empty Auto search shows only the search field and padding,
   with no results or footer. The launcher fits results up to 350px by default.
   Set `--minheight 350 --maxheight 350` for a fixed list.
 - Integrated 56px search row with persistent magnifier and `Search…` placeholder.
   One quiet outer edge replaces the nested input border.
-- The launcher uses Adwaita Sans for its 20px medium query, 16px results and
-  13px descriptions. Calculations, 12px technical details and 11px hints use
+- The launcher uses Adwaita Sans for its 23px medium query, 16px results and
+  13px subtitles, including paths. Calculation results and 11px inline status use
   Hack Nerd Font Mono.
-  The launcher placeholder uses 50% opacity, the magnifier 85%, and footer
-  hints 55%. Errors use 50%
-   with Harmony's muted red (`#de6e7c`) for the status text.
+  The launcher placeholder uses 50% opacity and the magnifier 85%.
+  Errors use Harmony's muted red (`#de6e7c`).
 - The panel uses the unlightened theme base (default `#1c1917`)
   at 75% opacity and the original muted text palette.
 - Faint ambient shadow on every edge: 24px blur, zero offset, 10% opacity. The
   transparent 24px margin is excluded from mouse input; `--width` still sets
   the visible panel width. Set `shadowEnabled: false` in `PickerSurface.qml`
   to disable it.
-- The launcher-specific Hyprland `ignore_alpha = 0.5` blurs the 75%-opaque
+- The launcher-specific Hyprland `ignore_alpha = 0.3` blurs the 75%-opaque
   panel but excludes the shadow, preventing a blurred halo. Global dimming
   and other layer rules are unchanged. Reload Hyprland after changing this rule.
-- Query and app labels share a 52px left edge; 20px icons sit at 20px.
-  Launcher rows have a 46px minimum height and an 8px viewport inset.
-- Original 7%-opacity selected-row tint is the default. Optional inversion is
+- Query and result labels share a 64px left edge. The 28px icons sit at 20px,
+  with a 16px gap before the label. File badges are 12px.
+  Rows have a 52px minimum height, 1px between lines and an 8px horizontal viewport inset.
+- The selected list row uses a faint neutral fill and a 1px outline. Optional inversion is
   controlled by `invertSelection` in `PickerStyle.qml`; leave it `false` for
   the muted appearance. See [the design guide](../DESIGN.md).
-- The launcher uses an 8px frame and 6px selection corners. Stdin pickers
-  retain square selection. Both ignore the panel's `appearance.roundedCorners` setting.
-  Each process root fixes its engine-local `PopupStyle.roundedCorners` to `true`
-  for shared controls; `PickerStyle.cornerScale` is independently fixed at 1.
-  These roots own no panel settings watcher and do not write settings.
+- The launcher uses an 8px frame and 6px selection corners. It ignores the
+  panel's `appearance.roundedCorners` setting and fixes its engine-local
+  `PopupStyle.roundedCorners` to `true`; `PickerStyle.cornerScale` is fixed at 1.
   Shadows follow the same frame radius. The 1px outer edge uses theme border RGB
   at 10% opacity, shared with the OSD's edge treatment.
-  Launcher names and metadata form a centered block with a 2px gap and at least
+  Launcher names and metadata form a centered block with at least
   4px vertical padding. Single-line labels stay centered in the same row height.
-- Overflowing list edges fade over 20px through an alpha mask, leaving the
-  translucent surface unchanged. At the start/end, the corresponding edge stays
+- Overflowing results fade over 20px from the search divider and bottom edge
+  through an alpha mask. The 8px end padding scrolls with the results.
+  At the start/end, the corresponding edge stays
   unfaded. Set `listEdgeFade: false` in `Picker.qml` to disable it; software-only
   rendering falls back to clipping. Fade size lives in `PickerStyle.qml`.
   The mask lives in `components/ListEdgeFade.qml`.
@@ -410,11 +407,10 @@ to the compact bar, and rapidly toggle closed/open. Search should keep focus
 and its vertical position. With enough matches to scroll, check slow and fast
 touchpad gestures, reverse direction, and use an arrow key to return to keyboard
 navigation. Check any platform-provided momentum stops when typing. Click
-outside on the same monitor and another monitor, then reopen. Check
-stdin cancellation returns exit 1. Focus grabs and end-to-end opening latency
+outside on the same monitor and another monitor, then reopen. Focus grabs and end-to-end opening latency
 require these desktop checks.
 
-With Orca running, check both stdin and application search: Up/Down, Tab/Shift+Tab,
+With Orca running, check application search: Up/Down, Tab/Shift+Tab,
 and page navigation should announce the selected name and visible metadata while
 typing stays in search. Check accessible result activation, single Enter
 activation, filtering to no results, and late file-result arrival without repeated
