@@ -29,6 +29,7 @@ runtime changes, preserving unrelated differences between source and installatio
 Keep Python off interactive paths. User input, focus, popup opening and rendering
 must not wait for a Python helper; existing asynchronous backend workers are not
 permission to add Python to those paths.
+Use [the backend contract](BACKEND.md) when moving a resident capability.
 
 Before handing off a popup's presentation changes, check mapped label/background
 bounds, not padding properties alone, and have the user inspect it at native scale.

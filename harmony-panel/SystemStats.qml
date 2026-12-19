@@ -6,8 +6,10 @@ import Quickshell.Io
 Scope {
     id: root
     required property string helperPath
+    property BackendHost backend: null
     property bool active: false
-    property var snapshot: null
+    property var legacySnapshot: null
+    readonly property var snapshot: backend ? backend.stats : legacySnapshot
     readonly property real cpu: snapshot?.cpu ?? NaN
     readonly property real memory: snapshot?.memory ?? NaN
     readonly property real temperature: snapshot?.temperature ?? NaN
@@ -24,7 +26,7 @@ Scope {
                 if (value[key] !== null && !Number.isFinite(value[key]))
                     throw new Error("invalid " + key);
             }
-            snapshot = value;
+            legacySnapshot = value;
             watchdog.restart();
         } catch (error) {
             console.warn("harmony-panel: operation=system_snapshot error=" + error);
@@ -38,7 +40,7 @@ Scope {
         id: worker
         command: ["python3", "-B", root.helperPath]
         stdinEnabled: true
-        running: true
+        running: !root.backend
         onStarted: {
             watchdog.restart();
             if (root.active)
@@ -50,9 +52,9 @@ Scope {
         stderr: SplitParser {
             onRead: line => console.warn("harmony-panel system:", line.slice(0, 256))
         }
-        onRunningChanged: if (!running) {
+        onRunningChanged: if (!running && !root.backend) {
             watchdog.stop();
-            root.snapshot = null;
+            root.legacySnapshot = null;
             console.warn("harmony-panel: operation=system_monitor reason=stopped");
             retry.restart();
         }
@@ -63,13 +65,14 @@ Scope {
         interval: 35000
         onTriggered: {
             console.warn("harmony-panel: operation=system_monitor reason=timeout");
-            root.snapshot = null;
+            root.legacySnapshot = null;
             worker.signal(9);
         }
     }
     Timer {
         id: retry
         interval: 5000
-        onTriggered: worker.running = true
+        onTriggered: if (!root.backend)
+            worker.running = true
     }
 }

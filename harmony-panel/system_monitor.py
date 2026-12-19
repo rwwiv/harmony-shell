@@ -101,64 +101,75 @@ class Temperature:
         return {"temperature": degrees, "temperatureHigh": high}
 
 
-def main():
-    # Reader, hidden seconds, expanded seconds.
-    sources = {
-        "cpu": (Cpu(), 15, 2),
-        "memory": (memory, 15, 2),
-        "temperature": (Temperature(), 15, 2),
-        "disk": (disk, 300, 30),
-        "uptimeSeconds": (uptime, 300, 60),
-    }
-    active = False
-    due = dict.fromkeys(sources, 0)
-    failed = set()
-    snapshot = {"version": 1}
-    while True:
-        now = time.monotonic()
+class Sampler:
+    def __init__(self):
+        # Reader, hidden seconds, expanded seconds.
+        self.sources = {
+            "cpu": (Cpu(), 15, 2),
+            "memory": (memory, 15, 2),
+            "temperature": (Temperature(), 15, 2),
+            "disk": (disk, 300, 30),
+            "uptimeSeconds": (uptime, 300, 60),
+        }
+        self.active = False
+        self.due = dict.fromkeys(self.sources, 0)
+        self.failed = set()
+        self.snapshot = {}
+
+    def sample(self, now):
         sampled = False
-        for name, (read, hidden, expanded) in sources.items():
-            if due[name] > now:
+        for name, (read, hidden, expanded) in self.sources.items():
+            if self.due[name] > now:
                 continue
             sampled = True
-            due[name] = now + (expanded if active else hidden)
+            self.due[name] = now + (expanded if self.active else hidden)
             try:
-                snapshot.update(read())
-                failed.discard(name)
+                self.snapshot.update(read())
+                self.failed.discard(name)
             except (OSError, ValueError, KeyError, IndexError) as error:
-                if name not in failed:
+                if name not in self.failed:
                     print(f"operation=sample field={name} error={error}", file=sys.stderr, flush=True)
-                failed.add(name)
-                snapshot[name] = None
+                self.failed.add(name)
+                self.snapshot[name] = None
                 if name == "temperature":
-                    snapshot["temperatureHigh"] = None
-            if name == "cpu" and name not in failed:
-                if snapshot[name] is None:
-                    due[name] = now + 0.12
-                elif due["memory"] > now:
+                    self.snapshot["temperatureHigh"] = None
+            if name == "cpu" and name not in self.failed:
+                if self.snapshot[name] is None:
+                    self.due[name] = now + 0.12
+                elif self.due["memory"] > now:
                     # Rejoin the shared tick after the startup delta.
-                    due[name] = due["memory"]
-        if sampled:
-            print(json.dumps(snapshot, allow_nan=False, separators=(",", ":")), flush=True)
+                    self.due[name] = self.due["memory"]
+        return self.snapshot.copy() if sampled else None
 
-        wait = max(0, min(due.values()) - time.monotonic())
-        if not select.select([sys.stdin], [], [], wait)[0]:
+    def delay(self, now):
+        return max(0, min(self.due.values()) - now)
+
+    def set_active(self, active, now):
+        if active == self.active:
+            return
+        self.active = active
+        for name, (_, hidden, _) in self.sources.items():
+            # Never postpone the startup delta.
+            if name == "cpu" and self.snapshot.get(name) is None and name not in self.failed:
+                continue
+            self.due[name] = now + (EXPANSION_REFRESH_SECONDS if active else hidden)
+
+
+def main():
+    sampler = Sampler()
+    while True:
+        snapshot = sampler.sample(time.monotonic())
+        if snapshot is not None:
+            print(json.dumps({"version": 1, **snapshot}, allow_nan=False, separators=(",", ":")), flush=True)
+
+        if not select.select([sys.stdin], [], [], sampler.delay(time.monotonic()))[0]:
             continue
         command = os.read(sys.stdin.fileno(), 4096)
         if not command:
             return
         if command.strip(b"01"):
             raise ValueError("invalid visibility command")
-        requested = command.endswith(b"1")
-        if active == requested:
-            continue
-        active = requested
-        now = time.monotonic()
-        for name, (_, hidden, _) in sources.items():
-            # Never postpone the startup delta.
-            if name == "cpu" and snapshot[name] is None and name not in failed:
-                continue
-            due[name] = now + (EXPANSION_REFRESH_SECONDS if active else hidden)
+        sampler.set_active(command.endswith(b"1"), time.monotonic())
 
 
 if __name__ == "__main__":

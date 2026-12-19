@@ -173,9 +173,17 @@ Scope {
     BrightnessState {
         id: brightness
     }
+    BackendHost {
+        id: shellBackend
+        // Keep the existing worker available during staged rollout.
+        enabled: root.primaryPanel && Quickshell.env("HARMONY_SHELL_BACKEND") === "1"
+        helperPath: root.helperDirectory + "/shell_backend.py"
+        statsActive: systemStats.active
+    }
     SystemStats {
         id: systemStats
         helperPath: root.helperDirectory + "/system_monitor.py"
+        backend: shellBackend.enabled ? shellBackend : null
     }
     EasyEffectsState {
         id: easyEffects
