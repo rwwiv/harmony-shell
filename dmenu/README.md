@@ -68,6 +68,13 @@ and clamped to the screen.
 which excludes Hidden/NoDisplay entries. It does not read stdin. Names and icons
 are shown, with desktop IDs appended to duplicate names. Search covers names,
 generic names, keywords, and desktop IDs, preferring name matches over metadata.
+Exact names come first. Among equally good matches, frequently launched apps
+rank higher the next time you open the launcher. Successful app handoffs update
+local counts in `$XDG_STATE_HOME/harmony/launcher-usage.json` (default
+`~/.local/state/harmony/launcher-usage.json`). Counts halve when their total
+reaches 128. No queries, paths or timestamps are stored. Set
+`HARMONY_LAUNCHER_USAGE=0` in the launcher service environment to disable
+reading and writing counts.
 
 Hide individual apps with `~/.config/harmony/launcher-exclusions.txt` (under
 `$XDG_CONFIG_HOME` when set). List one case-sensitive desktop filename per line,

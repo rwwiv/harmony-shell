@@ -30,8 +30,9 @@ function matching(options, query) {
     return rows;
 }
 
-function matchingApplications(applications, query) {
+function matchingApplications(applications, query, usage = null) {
     const matches = [];
+    const needle = query.trim().toLowerCase();
     for (const application of applications) {
         let best = null;
         for (let field = 0; field < application.searchFields.length; field++) {
@@ -40,9 +41,17 @@ function matchingApplications(applications, query) {
                 best = {field: field, kind: rank.kind, value: rank.value};
         }
         if (best !== null)
-            matches.push({application: application, rank: best});
+            matches.push({
+                application: application,
+                rank: best,
+                exactName: application.searchFields[0].toLowerCase() === needle,
+                launches: usage?.get(application.desktopId) || 0
+            });
     }
-    // Prefer name matches over metadata, then contiguous over fuzzy matches.
-    matches.sort((a, b) => a.rank.field - b.rank.field || a.rank.kind - b.rank.kind || a.rank.value - b.rank.value || a.application.text.localeCompare(b.application.text) || a.application.desktopId.localeCompare(b.application.desktopId));
+    // Usage breaks ties, never promoting a weaker match over a better one.
+    matches.sort((a, b) => b.exactName - a.exactName || a.rank.field - b.rank.field || a.rank.kind - b.rank.kind
+        || a.rank.value - b.rank.value
+        || b.launches - a.launches
+        || a.application.text.localeCompare(b.application.text) || a.application.desktopId.localeCompare(b.application.desktopId));
     return matches.map(match => match.application);
 }

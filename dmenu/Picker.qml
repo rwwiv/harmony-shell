@@ -14,6 +14,7 @@ Rectangle {
     property var applications: []
     property var fileResults: []
     property string fileResultQuery: ""
+    property var applicationUsage: null
     property string fileSearchStatus: "idle"
     property string selectedMode: "auto"
     property string activatedMode: ""
@@ -52,7 +53,7 @@ Rectangle {
             return [];
         if (emojiEnabled)
             return Emoji.matching(emojiRows, effectiveQuery);
-        const apps = route.apps ? Filter.matchingApplications(applications, effectiveQuery) : [];
+        const apps = route.apps ? Filter.matchingApplications(applications, effectiveQuery, applicationUsage) : [];
         const files = route.files && fileResultQuery === effectiveQuery ? fileResults : [];
         const calculations = route.calculator && calculationQuery === effectiveQuery ? calculationResults : [];
         const clipboard = route.clipboard && clipboardQuery === effectiveQuery ? clipboardResults : [];

@@ -33,6 +33,11 @@ Scope {
     LauncherExclusions {
         id: exclusions
     }
+    ApplicationUsage {
+        id: usage
+        onBusyChanged: if (!busy && root.stopping)
+            root.maybeQuit()
+    }
     EmojiCatalogue {
         id: emojiCatalogue
     }
@@ -105,7 +110,11 @@ Scope {
     LauncherState {
         id: launcherState
         initialRequest: root.initialRequest
-        onOpening: surface.card.resetForOpen()
+        onOpening: {
+            // A slow handoff or a late state load must not move an open list.
+            surface.card.applicationUsage = usage.counts;
+            surface.card.resetForOpen();
+        }
         onOpenedChanged: {
             if (!opened)
                 surface.card.stopScrolling();
@@ -246,7 +255,7 @@ Scope {
     }
 
     function quitIfReady() {
-        if (stopping && stopDepth === 0 && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !clipboard.busy && !emojiPreferences.busy && !iconCache.busy && !launchError.running)
+        if (stopping && stopDepth === 0 && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !clipboard.busy && !emojiPreferences.busy && !usage.busy && !iconCache.busy && !launchError.running)
             Qt.quit();
     }
 
@@ -274,7 +283,8 @@ Scope {
             if (exitCode !== 0 || exitStatus !== 0) {
                 console.error("harmony-launcher: launch handoff not confirmed:", desktopId, "exitCode:", exitCode, "exitStatus:", exitStatus);
                 root.notifyLaunchError(false);
-            }
+            } else if (targetKind === "app")
+                usage.record(desktopId);
         }
         // qmllint enable signal-handler-parameters
     }
