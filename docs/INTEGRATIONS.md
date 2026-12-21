@@ -20,6 +20,99 @@ baseline is 0.57.2. After your configuration change, run the ordinary reload
 yourself and inspect `hyprctl configerrors`. Do not restart the compositor to
 test setup.
 
+## Desktop wallpaper
+
+`harmony-shell.service` launches the panel, wallpaper, idle, notifications,
+and launcher as independent residents. It restarts each independently.
+Setup no longer installs the old panel, launcher, and notification units.
+Disable those units if they are still enabled. Polkit and the locker remain
+outside the coordinator.
+
+For a panel-only restart, run
+`systemctl --user kill --kill-whom=main --signal=SIGUSR1 harmony-shell.service`.
+`SIGUSR2` restarts only wallpaper. The journal logs each resident's PID and
+outcome.
+
+Stop the external wallpaper daemon and hotplug helper so Harmony is the only
+wallpaper renderer.
+
+In `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.json`, set
+`"wallpaper": {"image": "/path/to/image.jpg"}` or
+`"wallpaper": {"folder": "/path/to/wallpapers"}`.
+In folder mode Harmony shuffles every 15 minutes without repeating until it
+has shown every image. Set `intervalMinutes` in the `wallpaper` object to
+change the cadence (1–1440 minutes) or to `0` for manual shuffle only. Bind
+`quickshell ipc --path ~/.local/share/harmony/wallpaper.qml call -- wallpaper next`
+to pick another image. The wallpaper process saves the current selection and shuffle history in
+`${XDG_STATE_HOME:-$HOME/.local/state}/harmony/wallpaper.json` so
+they survive panel restarts and the locker can read the selection independently.
+If the wallpaper setting is omitted, Harmony doesn't draw a desktop wallpaper.
+
+Harmony maps one non-interactive background surface per output, retains the
+previous image when a replacement can't be decoded, and skips fades when
+reduced motion is enabled. During testing, the panel journal logs selection
+wait, image load, and first frame submission. Check native rendering, hotplug, and reduced motion before
+uninstalling the old backend.
+
+## Idle handling
+
+Harmony supervises an idle resident independently of the panel. Idle handling
+is off by default. Stop `hypridle.service` before adding this section to
+`~/.config/harmony/settings.json`; the idle bridge refuses to start alongside
+it. Leave the old unit installed while validating lock, sleep and wake.
+
+```json
+{
+  "idle": {
+    "enabled": true,
+    "lockSeconds": 300,
+    "suspendSeconds": 600
+  }
+}
+```
+
+Both timeouts are measured from last activity. Suspend must be later than
+lock. Keep awake, Wayland inhibitors, D-Bus screensaver inhibitors, and
+logind idle inhibitors suppress idle actions, not lid-close or manual sleep.
+For any sleep request, the resident uses a logind delay inhibitor, which
+it releases when the Wayland lock is confirmed or its three-second
+deadline expires. Logind caps the delay independently; a failed lock
+doesn't veto sleep. The resume hook
+uses `system-wake` from your session's PATH. The locker is started by
+Hyprland, not in the coordinator's service.
+
+The panel-only restart leaves idle running. To roll back, set `idle.enabled`
+to `false` and start `hypridle.service` again.
+Replace any shortcut that stops or starts Hypridle with Harmony's Keep awake
+action: `quickshell ipc --path ~/.local/share/harmony/panel.qml call -- idle toggleKeepAwake`.
+
+## Low-battery power profile
+
+To replace `powermon.service`, stop it and add this section to
+`~/.config/harmony/settings.json`:
+
+```json
+{
+  "power": {
+    "lowBattery": {
+      "enabled": true,
+      "lowPercent": 20,
+      "recoverPercent": 25
+    }
+  }
+}
+```
+
+The policy is off by default. At or below the low threshold on battery, it
+switches to Power Saver. On AC or above the recovery threshold it restores
+the previous profile, unless the profile changed manually in the meantime.
+It listens to UPower and the power-profiles daemon over D-Bus and confirms
+its writes by reading the active profile back. Session restarts preserve
+the episode in `$XDG_STATE_HOME/harmony/power.json` (normally under
+`~/.local/state`). An interrupted, unconfirmed switch never causes a later
+restore. Finish any active episode under the old service before switching;
+Harmony does not import the old service's state.
+
 ## Keyboard shortcuts
 
 `harmony-menu keybinds` toggles the resident shortcut sheet through bounded

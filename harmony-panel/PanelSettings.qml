@@ -27,6 +27,7 @@ Scope {
     FileView {
         id: file
         path: root.path
+        preload: true
         watchChanges: true
         printErrors: false
         onFileChanged: debounce.restart()

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import "../components" as Components
 import "../components/auth" as Auth
 import "../components/motion"
 
@@ -24,6 +25,9 @@ Scope {
     property var views: []
     property int wallpaperGeneration: 0
     property url wallpaperSource
+    Components.WallpaperSetting {
+        id: wallpaperSetting
+    }
     Connections {
         target: MotionPreference
         function onAnimationsEnabledChanged() {
@@ -52,8 +56,8 @@ Scope {
         auth.reset();
         entranceCovered = false;
         selectOutput();
-        wallpaperSource = Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper").toString() + "?lock=" + (++wallpaperGeneration);
-        if (!immediate) {
+        wallpaperSource = wallpaperSetting.image ? wallpaperSetting.fileUrl(wallpaperSetting.image) + "?lock=" + (++wallpaperGeneration) : "";
+        if (!immediate && wallpaperSetting.image) {
             preparingWallpaper = true;
             wallpaperDeadline.restart();
             wallpaperPreload.source = wallpaperSource;
@@ -224,6 +228,9 @@ Scope {
         }
         function lockImmediately(): bool {
             return root.lock(true);
+        }
+        function secure(): bool {
+            return sessionLock.secure && root.requested && !root.releasing;
         }
         function retire(): bool {
             // A lost lock is not proof that the compositor is unlocked.

@@ -13,7 +13,7 @@ Item {
     property real wallpaperDitherStrength: 1.25
     property bool wallpaperEnabled: true
     property bool wallpaperTiming: false
-    property url wallpaperSource: Qt.resolvedUrl("file:" + Quickshell.env("HOME") + "/.config/wallpaper")
+    property url wallpaperSource
     property date clockDate: new Date(NaN)
 
     function clearDraft() {

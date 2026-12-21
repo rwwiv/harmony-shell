@@ -71,7 +71,8 @@ table only after defining their typed data and testing failure and readback
 with fake dependencies. During rollout select either the old helper or its
 backend capability at startup, never both. Do not log payloads.
 
-The app launcher and notifications ultimately share the primary shell's
-Quickshell process. Restarting that process drops live cards and in-memory
-notification history. Hiding the bar only unmaps bar surfaces. The backend is
-not its own systemd unit, and Polkit is not part of the primary shell unit.
+The app launcher and notifications have their own Quickshell processes under
+the shell coordinator. A panel-only restart preserves them. Restarting the
+whole unit drops live cards and in-memory notification history. Hiding the bar
+only unmaps bar surfaces. The backend is not its own systemd unit, and Polkit
+is not part of the shell unit.

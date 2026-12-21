@@ -13,16 +13,16 @@ There is no automated suite; its rewrite is deferred. Follow the static and manu
 checks in the [root README](../README.md). Do not exercise real session,
 connectivity, power, recording, or idle actions. Native checks are user-run.
 
-The process entrypoints are `../panel.qml` and `../notifications.qml`, under one
+The process entrypoints include `../panel.qml`, `../notifications.qml`, and `../wallpaper.qml`, under one
 common Quickshell config root. `PanelShell.qml` holds the shell implementation.
 Keep IPC selectors separate from helper directories, and inject helper paths
 from the entrypoints.
 Any future startup smoke checks must exercise the real entrypoint imports, not absolute
 `file:` imports that bypass Quickshell's config-root scanner.
 
-Before changing the live panel, inspect `systemctl --user cat harmony-panel.service`
-for its actual entrypoint. The installed service runs
-`~/.local/share/harmony/panel.qml`, not the old `~/.config/quickshell` checkout.
+Before changing the live panel, inspect `systemctl --user cat harmony-shell.service`
+for its coordinator. It runs the installed `~/.local/share/harmony/panel.qml`,
+not the old `~/.config/quickshell` checkout.
 Source edits alone do not update that installation. Deploy only the intended
 runtime changes, preserving unrelated differences between source and installation.
 

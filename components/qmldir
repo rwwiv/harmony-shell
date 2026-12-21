@@ -52,3 +52,4 @@ SelectableLabel 1.0 SelectableLabel.qml
 TextContextMenu 1.0 TextContextMenu.qml
 VolumeSlider 1.0 VolumeSlider.qml
 TouchpadScrollController 1.0 TouchpadScrollController.qml
+WallpaperSetting 1.0 WallpaperSetting.qml

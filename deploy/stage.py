@@ -12,7 +12,7 @@ class StageError(Exception):
 
 
 RUNTIME_ROOTS = ("components", "dmenu", "harmony-panel", "harmony-polkit", "lock")
-ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml", "lock.qml")
+ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml", "lock.qml", "wallpaper.qml", "idle.qml")
 LOCK_PAM_EXAMPLES = ("integrations/pam/harmony-lock", "integrations/pam/harmony-lock-fingerprint")
 LOCK_WALLPAPER_ASSETS = ("lock/shaders/kawase-down.frag.qsb", "lock/shaders/kawase-up.frag.qsb",
                          "lock/shaders/finish.frag.qsb",

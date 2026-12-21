@@ -1,6 +1,7 @@
 .pragma library
 .import "components/PanelStyle.js" as Style
 .import "components/PopupPalette.js" as Palette
+.import "components/WallpaperConfig.js" as Wallpaper
 
 // Official Zenbones dark bright palette; orange is its yellow terminal slot.
 // https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/alacritty/zenbones_dark.toml
@@ -10,14 +11,12 @@ function defaults() {
     return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false, reorderModules: true, activeUnderline: true, hintDelayMs: 1500, popupContinuity: true, notificationButton: true}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), notifications: Object.freeze({retainActions: false, includeInScreenshots: true, catchUp: true}), network: Object.freeze({captivePortalCheck: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
+    }), power: Object.freeze({lowBattery: Object.freeze({enabled: false, lowPercent: 20, recoverPercent: 25})}), idle: Object.freeze({enabled: false, lockSeconds: 300, suspendSeconds: 600}), wallpaper: Object.freeze(Wallpaper.parse(undefined)), notifications: Object.freeze({retainActions: false, includeInScreenshots: true, catchUp: true}), network: Object.freeze({captivePortalCheck: false}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
 }
 
-function keys(value, allowed, field) {
+function objectError(value, field) {
     if (!value || typeof value !== "object" || Array.isArray(value))
         return field + ": expected object";
-    if (Object.keys(value).some(key => !allowed.includes(key)))
-        return field + ": unknown key (allowed: " + allowed.join(", ") + ")";
     return "";
 }
 
@@ -34,13 +33,54 @@ function parse(text) {
         // Parser exception messages can include the input. Never log them.
         return {error: "$: invalid JSON syntax"};
     }
-    let error = keys(value, ["panel", "workspaces", "appearance", "dictation", "interaction", "network", "notifications"], "$");
+    let error = objectError(value, "$");
     if (error)
         return {error: error};
+    const wallpaper = Wallpaper.parse(value.wallpaper);
+    if (!wallpaper)
+        return {error: "$.wallpaper: expected one absolute image or folder path; folder intervalMinutes must be an integer from 0 to 1440"};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const power = has(value, "power") ? value.power : {};
+    error = objectError(power, "$.power");
+    if (error)
+        return {error: error};
+    const lowBattery = has(power, "lowBattery") ? power.lowBattery : {};
+    error = objectError(lowBattery, "$.power.lowBattery");
+    if (error)
+        return {error: error};
+    if (has(lowBattery, "enabled") && typeof lowBattery.enabled !== "boolean")
+        return {error: "$.power.lowBattery.enabled: expected boolean"};
+    for (const key of ["lowPercent", "recoverPercent"]) {
+        if (has(lowBattery, key) && !integer(lowBattery[key], 99))
+            return {error: "$.power.lowBattery." + key + ": expected integer 0..99"};
+    }
+    const lowBatteryConfig = Object.freeze({
+        enabled: lowBattery.enabled ?? fallback.power.lowBattery.enabled,
+        lowPercent: lowBattery.lowPercent ?? fallback.power.lowBattery.lowPercent,
+        recoverPercent: lowBattery.recoverPercent ?? fallback.power.lowBattery.recoverPercent
+    });
+    if (lowBatteryConfig.recoverPercent <= lowBatteryConfig.lowPercent)
+        return {error: "$.power.lowBattery.recoverPercent: must exceed lowPercent"};
+    const idle = has(value, "idle") ? value.idle : {};
+    error = objectError(idle, "$.idle");
+    if (error)
+        return {error: error};
+    if (has(idle, "enabled") && typeof idle.enabled !== "boolean")
+        return {error: "$.idle.enabled: expected boolean"};
+    for (const key of ["lockSeconds", "suspendSeconds"]) {
+        if (has(idle, key) && (!integer(idle[key], 86400) || idle[key] === 0))
+            return {error: "$.idle." + key + ": expected integer 1..86400"};
+    }
+    const idleConfig = Object.freeze({
+        enabled: idle.enabled ?? fallback.idle.enabled,
+        lockSeconds: idle.lockSeconds ?? fallback.idle.lockSeconds,
+        suspendSeconds: idle.suspendSeconds ?? fallback.idle.suspendSeconds
+    });
+    if (idleConfig.suspendSeconds <= idleConfig.lockSeconds)
+        return {error: "$.idle.suspendSeconds: must exceed lockSeconds"};
     const notifications = has(value, "notifications") ? value.notifications : {};
-    error = keys(notifications, ["retainActions", "includeInScreenshots", "attachedHistory", "catchUp"], "$.notifications");
+    error = objectError(notifications, "$.notifications");
     if (error)
         return {error: error};
     if (has(notifications, "retainActions") && typeof notifications.retainActions !== "boolean")
@@ -49,42 +89,29 @@ function parse(text) {
     if (has(notifications, "includeInScreenshots") && typeof notifications.includeInScreenshots !== "boolean")
         return {error: "$.notifications.includeInScreenshots: expected boolean"};
     const includeInScreenshots = has(notifications, "includeInScreenshots") ? notifications.includeInScreenshots : fallback.notifications.includeInScreenshots;
-    // Accept configurations from the separate history host without reviving it.
-    if (has(notifications, "attachedHistory") && typeof notifications.attachedHistory !== "boolean")
-        return {error: "$.notifications.attachedHistory: expected boolean"};
     if (has(notifications, "catchUp") && typeof notifications.catchUp !== "boolean")
         return {error: "$.notifications.catchUp: expected boolean"};
     const catchUp = has(notifications, "catchUp") ? notifications.catchUp : fallback.notifications.catchUp;
     const network = has(value, "network") ? value.network : {};
-    error = keys(network, ["captivePortalCheck"], "$.network");
+    error = objectError(network, "$.network");
     if (error)
         return {error: error};
     if (has(network, "captivePortalCheck") && typeof network.captivePortalCheck !== "boolean")
         return {error: "$.network.captivePortalCheck: expected boolean"};
     const captivePortalCheck = has(network, "captivePortalCheck") ? network.captivePortalCheck : fallback.network.captivePortalCheck;
-    // Accept retired booleans so older settings still load. Neither is
-    // published: pointer focus and the current panel layout are unconditional.
-    const interaction = has(value, "interaction") ? value.interaction : {};
-    error = keys(interaction, ["focusFollowsPointer"], "$.interaction");
-    if (error)
-        return {error: error};
-    if (has(interaction, "focusFollowsPointer") && typeof interaction.focusFollowsPointer !== "boolean")
-        return {error: "$.interaction.focusFollowsPointer: expected boolean"};
     const dictation = has(value, "dictation") ? value.dictation : {};
-    error = keys(dictation, ["enabled"], "$.dictation");
+    error = objectError(dictation, "$.dictation");
     if (error)
         return {error: error};
     if (has(dictation, "enabled") && typeof dictation.enabled !== "boolean")
         return {error: "$.dictation.enabled: expected boolean"};
     const dictationEnabled = has(dictation, "enabled") ? dictation.enabled : fallback.dictation.enabled;
     const panel = has(value, "panel") ? value.panel : {};
-    error = keys(panel, ["edgeInset", "studyLayout", "launcherButton", "nowPlaying", "trayInline", "tunnels", "reorderModules", "activeUnderline", "hintDelayMs", "popupContinuity", "notificationButton"], "$.panel");
+    error = objectError(panel, "$.panel");
     if (error)
         return {error: error};
     if (has(panel, "edgeInset") && !integer(panel.edgeInset, 256))
         return {error: "$.panel.edgeInset: expected integer 0..256"};
-    if (has(panel, "studyLayout") && typeof panel.studyLayout !== "boolean")
-        return {error: "$.panel.studyLayout: expected boolean"};
     if (has(panel, "launcherButton") && typeof panel.launcherButton !== "boolean")
         return {error: "$.panel.launcherButton: expected boolean"};
     if (has(panel, "nowPlaying") && typeof panel.nowPlaying !== "boolean")
@@ -104,7 +131,7 @@ function parse(text) {
     if (has(panel, "hintDelayMs") && !integer(panel.hintDelayMs, 10000))
         return {error: "$.panel.hintDelayMs: expected integer 0..10000"};
     const workspace = has(value, "workspaces") ? value.workspaces : {};
-    error = keys(workspace, ["animation", "durationMs"], "$.workspaces");
+    error = objectError(workspace, "$.workspaces");
     if (error)
         return {error: error};
     const own = key => Object.prototype.hasOwnProperty.call(workspace, key);
@@ -123,7 +150,7 @@ function parse(text) {
     const notificationButton = has(panel, "notificationButton") ? panel.notificationButton : fallback.panel.notificationButton;
     const hintDelayMs = has(panel, "hintDelayMs") ? panel.hintDelayMs : fallback.panel.hintDelayMs;
     const appearance = has(value, "appearance") ? value.appearance : {};
-    error = keys(appearance, ["roundedCorners", "sliderTrackHeight", "sliderHoverThumb", "heavy", "trayGlyph", "trayBacking", "notificationDismissAnimation", "notificationGrouping", "calendarMonthFadeTogether", "popup"], "$.appearance");
+    error = objectError(appearance, "$.appearance");
     if (error)
         return {error: error};
     if (has(appearance, "roundedCorners") && typeof appearance.roundedCorners !== "boolean")
@@ -155,14 +182,14 @@ function parse(text) {
     const heavy = has(appearance, "heavy") ? appearance.heavy : fallback.appearance.heavy;
     const popup = has(appearance, "popup") ? appearance.popup : {};
     const popupDefaults = fallback.appearance.popup;
-    error = keys(popup, Object.keys(popupDefaults), "$.appearance.popup");
+    error = objectError(popup, "$.appearance.popup");
     if (error)
         return {error: error};
     const palette = {};
     for (const group of Object.keys(popupDefaults)) {
         const field = "$.appearance.popup." + group;
         const input = has(popup, group) ? popup[group] : {};
-        error = keys(input, Object.keys(popupDefaults[group]), field);
+        error = objectError(input, field);
         if (error)
             return {error: error};
         const result = {};
@@ -194,5 +221,5 @@ function parse(text) {
     return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels, reorderModules: reorderModules, activeUnderline: activeUnderline, hintDelayMs: hintDelayMs, popupContinuity: popupContinuity, notificationButton: notificationButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), notifications: Object.freeze({retainActions: retainActions, includeInScreenshots: includeInScreenshots, catchUp: catchUp}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
+    }), power: Object.freeze({lowBattery: lowBatteryConfig}), idle: idleConfig, wallpaper: Object.freeze(wallpaper), notifications: Object.freeze({retainActions: retainActions, includeInScreenshots: includeInScreenshots, catchUp: catchUp}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};
 }

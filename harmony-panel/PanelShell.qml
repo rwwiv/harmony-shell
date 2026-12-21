@@ -49,6 +49,9 @@ Scope {
     readonly property alias recordingState: recordingService
     readonly property bool nativeScreenshot: Quickshell.env("HARMONY_NATIVE_SCREENSHOT") !== "0"
     readonly property bool primaryPanel: Quickshell.env("HARMONY_PANEL_PRIMARY") === "1"
+    readonly property bool externalWallpaper: primaryPanel && Quickshell.env("HARMONY_WALLPAPER_EXTERNAL") === "1"
+    readonly property bool nativeWallpaper: primaryPanel && !externalWallpaper && Quickshell.env("HARMONY_NATIVE_WALLPAPER") === "1"
+    readonly property bool harmonyWallpaper: nativeWallpaper || externalWallpaper
     readonly property alias clock: clock
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
@@ -85,15 +88,35 @@ Scope {
     readonly property bool dynamicAccent: panelSettings.snapshot.appearance.popup.accent.color === "dynamic"
     Binding {
         target: DynamicAccent
+        property: "startupImage"
+        value: wallpaperSetting.image
+        when: root.harmonyWallpaper
+    }
+    Binding {
+        target: DynamicAccent
         property: "helper"
         value: root.helperDirectory + "/dynamic_accent.py"
-        when: root.dynamicAccent
+        when: root.dynamicAccent && (!root.harmonyWallpaper || wallpaperSetting.image !== "")
     }
-    // awww-rand: qs ipc --path ~/.local/share/harmony/panel.qml call wallpaper changed <image>
+    WallpaperSetting {
+        id: wallpaperSetting
+        config: panelSettings.snapshot.wallpaper
+        rotate: root.nativeWallpaper
+    }
+    DesktopWallpaper {
+        id: desktopWallpaper
+        enabled: root.nativeWallpaper
+        imagePath: wallpaperSetting.image
+        animate: root.animationsEnabled
+    }
+    // Legacy awww tools can still refresh the accent during migration.
     IpcHandler {
         target: "wallpaper"
+        function next(): string {
+            return root.externalWallpaper ? "external" : wallpaperSetting.next();
+        }
         function changed(image: string): void {
-            if (root.dynamicAccent)
+            if (!root.harmonyWallpaper && root.dynamicAccent)
                 DynamicAccent.refresh(image);
         }
     }
@@ -155,6 +178,12 @@ Scope {
     }
     PanelSettings {
         id: panelSettings
+        onLoadedChanged: {
+            if (loaded && root.harmonyWallpaper) {
+                const wallpaper = snapshot.wallpaper;
+                console.info("harmony wallpaper: settings ready mode=" + (wallpaper.folder ? "folder" : wallpaper.image ? "image" : "unset"));
+            }
+        }
     }
     ModuleOrder {
         id: moduleOrder
@@ -206,6 +235,14 @@ Scope {
     }
     PowerProfileState {
         id: powerProfiles
+    }
+    Loader {
+        active: root.primaryPanel && panelSettings.snapshot.power.lowBattery.enabled
+        sourceComponent: LowBatteryPolicy {
+            helperPath: root.helperDirectory + "/power_policy.py"
+            lowPercent: panelSettings.snapshot.power.lowBattery.lowPercent
+            recoverPercent: panelSettings.snapshot.power.lowBattery.recoverPercent
+        }
     }
     BatteryState {
         id: batteryState
@@ -282,6 +319,7 @@ Scope {
     IdleState {
         id: idleState
         helperDirectory: root.helperDirectory
+        nativeIdle: panelSettings.snapshot.idle.enabled
     }
     RecordingState {
         id: recordingService
@@ -480,6 +518,7 @@ Scope {
         model: Quickshell.screens
         delegate: PanelInstance {
             animationsEnabled: root.animationsEnabled
+            wallpaperTrace: root.harmonyWallpaper
             required property var modelData
             screen: modelData
             services: root

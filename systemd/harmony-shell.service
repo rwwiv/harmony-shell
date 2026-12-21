@@ -1,0 +1,21 @@
+[Unit]
+Description=Harmony shell resident coordinator
+PartOf=graphical-session.target
+After=graphical-session.target harmony-panel.service harmony-launcher.service harmony-notifications.service
+Requisite=graphical-session.target
+Conflicts=harmony-panel.service harmony-launcher.service harmony-notifications.service
+Before=xdg-desktop-autostart.target
+
+[Service]
+Type=exec
+RuntimeDirectory=harmony-shell
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B %h/.local/lib/harmony/harmony-panel/shell_coordinator.py %h/.local/share/harmony %h/.local/lib/harmony/dmenu/launcher_entry.py
+ExecStartPost=-/usr/bin/gdbus wait --session --timeout 10 org.kde.StatusNotifierWatcher
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=25
+
+[Install]
+WantedBy=graphical-session.target

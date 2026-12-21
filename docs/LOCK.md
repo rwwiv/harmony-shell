@@ -65,9 +65,10 @@ support.
 
 ## Wallpaper and displays
 
-The locker reads `~/.config/wallpaper` as an image path, including symlinks.
-It reloads the image on each lock and uses a dark background if the image is
-missing or slow. Wallpaper preload has a two-second budget before the
+The locker reads the [Harmony wallpaper setting](INTEGRATIONS.md#desktop-wallpaper)
+or saved folder selection. It reloads the image on each lock and uses a dark
+background if no image is configured or the image is missing or slow.
+Wallpaper preload has a two-second budget before the
 compositor is asked to lock. `harmony-lock --immediate` skips that wait and
 any entrance animation, including when it starts a fresh locker.
 

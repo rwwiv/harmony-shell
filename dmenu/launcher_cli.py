@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import select
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -14,7 +15,7 @@ import time
 SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony")
 CONFIG = Path(os.environ.get("HARMONY_DMENU_CONFIG") or SHARE / "dmenu")
 LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.qml")
-LAUNCHER_UNIT = "harmony-launcher.service"
+SHELL_UNIT = "harmony-shell.service"
 THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
 ICON_THEME = THEME.parent / "icons.theme"
 PALETTE = {
@@ -252,9 +253,7 @@ def run_launcher_service(args):
     os.execve(command[0], command, env)
 
 
-def wait_for_launcher(pid):
-    if not pid:
-        raise ValueError("launcher process exited before IPC startup")
+def wait_for_launcher(pid=None):
     deadline = time.monotonic() + 8
     while True:
         response = launcher_ipc("ping", pid=pid)
@@ -286,20 +285,41 @@ def stop_launcher_service(pid):
 
 
 def control_launcher_service(command):
-    response = subprocess.run(
-        ["systemctl", "--user", command, LAUNCHER_UNIT],
-        capture_output=True, text=True, timeout=15 if command == "start" else 45, check=False,
-    )
-    if response.returncode:
-        raise ValueError(f"cannot {command} {LAUNCHER_UNIT}: {ipc_detail(response)}")
-    return 0
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        raise ValueError("XDG_RUNTIME_DIR is unavailable")
+    path = Path(runtime) / "harmony-shell/control.sock"
+
+    def request():
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(25 if command == "stop" else 3)
+            client.connect(str(path))
+            client.sendall(f"launcher {command}\n".encode())
+            with client.makefile("rb") as reply:
+                if reply.readline(64) != b"ok\n":
+                    raise ValueError(f"launcher {command} was not acknowledged by {SHELL_UNIT}")
+
+    try:
+        request()
+    except (FileNotFoundError, ConnectionRefusedError):
+        if command == "stop":
+            return 0
+        response = subprocess.run(["systemctl", "--user", "start", SHELL_UNIT],
+                                  capture_output=True, text=True, timeout=15, check=False)
+        if response.returncode:
+            raise ValueError(f"cannot start {SHELL_UNIT}: {ipc_detail(response)}") from None
+        request()
+    return wait_for_launcher() if command == "start" else 0
 
 
 def toggle_launcher(args):
     if args.service_action == "run":
         return run_launcher_service(args)
     if args.service_action == "ready":
-        return wait_for_launcher(int(os.environ.get("MAINPID") or 0))
+        pid = int(os.environ.get("MAINPID") or 0)
+        if not pid:
+            raise ValueError("launcher process exited before IPC startup")
+        return wait_for_launcher(pid)
     if args.service_action == "stop":
         return stop_launcher_service(int(os.environ.get("MAINPID") or 0))
     if args.command != "toggle":
@@ -312,7 +332,7 @@ def toggle_launcher(args):
     if response.returncode not in (1, 255):
         raise ValueError(f"launcher toggle failed: {ipc_detail(response)}")
 
-    # systemd coalesces concurrent starts and waits for ExecStartPost's IPC probe.
+    # Start the same supervised launcher and wait for its IPC before toggling.
     control_launcher_service("start")
     response = launcher_ipc("toggle", argument)
     if not ipc_acknowledged(response, "toggle"):

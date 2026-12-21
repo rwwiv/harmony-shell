@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import "../../components" as Components
 import "../../components/auth" as Auth
 import "../../lock" as Lock
 
@@ -12,6 +13,9 @@ Scope {
     }
     LockController {
         id: preview
+    }
+    Components.WallpaperSetting {
+        id: wallpaper
     }
     FloatingWindow {
         id: window
@@ -120,6 +124,7 @@ Scope {
                 id: presentation
 
                 wallpaperTiming: Quickshell.env("HARMONY_LOCK_WALLPAPER_TIMING") === "1"
+                wallpaperSource: wallpaper.image ? wallpaper.fileUrl(wallpaper.image) : ""
 
                 Layout.fillHeight: true
                 Layout.fillWidth: true

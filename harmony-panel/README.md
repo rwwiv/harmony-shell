@@ -99,24 +99,23 @@ not independent semantic status dots or launcher/OSD silhouettes.
 
 ### Systemd cutover
 
-`~/.config/systemd/user/harmony-panel.service` follows the existing Waybar unit's
-graphical-session lifecycle. It sets `HARMONY_PANEL_PRIMARY=1`, reserving 36px
-instead of the manual comparison mode's zero reservation. It restarts on failure
-after three seconds. No service activation is performed by editing these files.
-The existing UWSM session environment export remains in place.
+`harmony-shell.service` follows the graphical-session lifecycle. Its
+coordinator starts the primary panel and wallpaper in parallel and restarts
+failed residents independently. The primary panel reserves bar space; manual
+comparison mode does not. The UWSM session environment export stays in place.
 
 Run these commands yourself, in order. Stop the existing comparison instance
 before enabling the service so `--no-duplicate` cannot leave it unsupervised.
 If no comparison instance is running, skip the `quickshell kill` command.
 
 ```sh
-systemd-analyze --user verify ~/.config/systemd/user/harmony-panel.service
+systemd-analyze --user verify ~/.config/systemd/user/harmony-shell.service
 systemctl --user daemon-reload
 quickshell kill --path ~/.local/share/harmony/panel.qml
 systemctl --user disable --now waybar.service
-systemctl --user enable --now harmony-panel.service
-systemctl --user status harmony-panel.service --no-pager
-journalctl --user -u harmony-panel.service -b -n 50 --no-pager
+systemctl --user enable --now harmony-shell.service
+systemctl --user status harmony-shell.service --no-pager
+journalctl --user -u harmony-shell.service -b -n 50 --no-pager
 ```
 
 Check one top row, 36px reserved space on every monitor, popup alignment, and
@@ -124,13 +123,14 @@ the recording indicator with a recording you start and stop yourself.
 Rollback:
 
 ```sh
-systemctl --user disable --now harmony-panel.service
+systemctl --user disable --now harmony-shell.service
 systemctl --user enable --now waybar.service
 ```
 
 Existing `restart-waybar` directly launches Waybar, bypassing its disabled unit;
 avoid that helper after cutover. Waybar reload/output keybindings still target Waybar.
-For Harmony restart use `systemctl --user restart harmony-panel.service`.
+For a panel-only restart, send
+`systemctl --user kill --kill-whom=main --signal=SIGUSR1 harmony-shell.service`.
 
 ### Calendar events
 
@@ -196,7 +196,7 @@ the bars. Explicit hiding releases the primary mode's 38px reservation;
 showing restores it. Fullscreen visibility changes keep it intact. Services stay
 alive; showing does not reopen a popup or request focus. Repeated show/hide calls
 are harmless. Visibility is transient and starts shown on process startup.
-If IPC cannot find an instance, inspect `systemctl --user status harmony-panel.service`
+If IPC cannot find an instance, inspect `systemctl --user status harmony-shell.service`
 and `quickshell ipc --path ~/.local/share/harmony/panel.qml show`; the keybind
 does not launch another instance.
 
@@ -317,7 +317,7 @@ ownership, unmapping, stationary content and live palette changes. Both were
 removed with the suite; their results do not verify the current source. User verification
 must check fractional scaling, click-through, unchanged application geometry and
 fullscreen handoff. Activate this placement change yourself with
-`systemctl --user restart harmony-panel.service`.
+`systemctl --user kill --kill-whom=main --signal=SIGUSR1 harmony-shell.service`.
 No new environment setting is required.
 
 Disabling `animationsEnabled` selects the `harmony-osd-static` namespace
@@ -419,7 +419,7 @@ changing visibility and acknowledges with `true`. The client has a two-second
 deadline plus a one-second kill grace; cancellation terminates and reaps it.
 Only Quickshell's unavailable-instance exit status 255 enters the existing Python
 recovery path: check `session ready`, request a nonblocking start of
-`harmony-panel.service` if needed, wait up to five seconds for readiness, then
+`harmony-shell.service` if needed, wait up to five seconds for readiness, then
 send one `session toggle`. Recovery IPC calls have two-second deadlines and the
 service start request has a three-second deadline. Unacknowledged replies,
 timeouts, and other client failures report to stderr without replaying a toggle,
@@ -1131,8 +1131,9 @@ popover hosts. Keep this file outside the Quickshell configuration directory:
 QML edits use Quickshell's ordinary code reload; JavaScript dependency changes
 are not a reliable live-styling trigger. Use this JSON file for palette and corner tuning.
 
-The whole document must validate before any option changes. Unknown keys, invalid
-JSON, wrong types, and out-of-range values reject the entire update. Missing or
+The whole document must validate before any option changes. Unknown fields are
+ignored. Invalid JSON, wrong types for recognized fields, and out-of-range
+values reject the entire update. Missing or
 invalid startup data uses defaults; later errors or deletion retain the last valid
 snapshot. Logs report the path, field, and error without dumping input. Fixing the
 file clears the error; atomic-save editors and deletion/recreation are supported.
@@ -1181,7 +1182,8 @@ the system font. No actual audio operation is part of verification.
 
 Review output, microphone/mute, applications, and local failure feedback.
 Native focus, compositor appearance, device selection, and audio hardware remain
-user-run checks. Load changes yourself with `systemctl --user restart harmony-panel.service`.
+user-run checks. Restart just the panel with
+`systemctl --user kill --kill-whom=main --signal=SIGUSR1 harmony-shell.service`.
 
 Battery uses a status-led shared header: percentage/state is the subject and an
 available estimate sits inline when it fits, otherwise at the title-text edge

@@ -106,7 +106,7 @@ headless checks compared the same wheel sequences with tracing on and off;
 that suite has been removed pending a rewrite.
 
 Set these variables in a service drop-in with
-`systemctl --user edit --drop-in=wheel-trace.conf harmony-launcher.service`:
+`systemctl --user edit --drop-in=wheel-trace.conf harmony-shell.service`:
 
 ```ini
 [Service]
@@ -116,7 +116,7 @@ Environment=QS_SCROLL_TRACE=1 QT_LOGGING_RULES=qt.quick.flickable.wheel.debug=tr
 Restart the resident yourself, then toggle it open:
 
 ```sh
-systemctl --user restart harmony-launcher.service
+systemctl --user restart harmony-shell.service
 harmony-launcher
 ```
 
@@ -124,7 +124,7 @@ Confirm `harmony-scroll enabled`, enter a query with overflowing results, wait
 for results to settle, then scroll over the list. Close with Escape and read:
 
 ```sh
-journalctl --user -u harmony-launcher.service
+journalctl --user -u harmony-shell.service --since '5 minutes ago' -o cat | grep 'harmony-scroll'
 ```
 
 Qt 6.11.2's `qquickflickable.cpp` defines that exact category and logs the native
@@ -140,9 +140,9 @@ Disable tracing by removing the diagnostic drop-in, then reloading and
 restarting the service:
 
 ```sh
-rm ~/.config/systemd/user/harmony-launcher.service.d/wheel-trace.conf
+rm ~/.config/systemd/user/harmony-shell.service.d/wheel-trace.conf
 systemctl --user daemon-reload
-systemctl --user restart harmony-launcher.service
+systemctl --user restart harmony-shell.service
 ```
 
 ### Launcher service
@@ -150,23 +150,17 @@ systemctl --user restart harmony-launcher.service
 ```sh
 harmony-launcher start  # start hidden, without taking keyboard focus
 harmony-launcher stop   # hide and stop; active launch handoff finishes first
-journalctl --user -u harmony-launcher.service
+journalctl --user -u harmony-shell.service
 ```
 
-`start` and `stop` control `harmony-launcher.service`; starting an already running
-launcher leaves it as it is. A cold toggle starts the same service, waits for its
-IPC readiness check, then toggles. The service runs independently of the panel
-and stops with `graphical-session.target`.
+`start` and `stop` control only the launcher resident inside
+`harmony-shell.service`. Starting an already running launcher leaves it as it
+is. A cold toggle starts or resumes the supervised launcher, waits for its
+IPC, then toggles. A full shell restart preloads the launcher again.
 
-On upgrade, remove the old `harmony-launcher start` entry from Hyprland's
-autostart (for example, `~/.config/hypr/autostart.lua`) and stop the old
-resident using the previous `harmony-launcher stop` before installing. If the new
-CLI is already installed, use
-`quickshell ipc --path ~/.local/share/harmony/dmenu/Launcher.qml call launcher quit`
-to stop the old resident and wait for it to exit. After installation, run
-`systemctl --user daemon-reload`. To preload at login, run
-`systemctl --user enable --now harmony-launcher.service` from the graphical
-session. Enablement is optional for on-demand launch.
+On upgrade, disable the old `harmony-launcher.service` and remove any
+`harmony-launcher start` entry from Hyprland autostart. The shell coordinator
+now preloads the launcher at login.
 
 Enter or a click hides the picker and launches the selected desktop ID through
 `uwsm-app -t scope -- systemd-cat --identifier=harmony-launcher -- gtk-launch -- ID`,

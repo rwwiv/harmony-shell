@@ -66,27 +66,27 @@ menus are retired.
 The footer explains the Hyper and Meh modifier aliases; expanded names still
 work in the filter.
 
-After reviewing the installed files, stop any competing notification server and
-start the panel yourself:
+After reviewing the installed files, stop any competing notification server.
+If upgrading, disable any old `harmony-panel`, `harmony-launcher`, and
+`harmony-notifications` units. Setup does not remove or disable installed units.
 
 ```sh
 systemctl --user daemon-reload
-systemctl --user enable --now harmony-panel.service
+systemctl --user enable --now harmony-shell.service
 ```
 
-The panel's systemd unit pulls in Harmony's standalone notification service.
+The shell unit supervises the panel, wallpaper, idle, launcher, and notification
+residents independently.
 Do not run two notification servers or two Polkit agents. Polkit activation is separate,
 because registering an agent can present pending authentication requests.
 See the [Polkit guide](harmony-polkit/README.md) before switching agents.
 
-The launcher has its own user service. The shortcut starts it on demand;
-run `systemctl --user enable --now harmony-launcher.service` after `daemon-reload`
-to preload it at login. On upgrade, remove the old Hyprland
-`harmony-launcher start` autostart entry and run the previous
-`harmony-launcher stop` before replacing the launcher files.
+The coordinator preloads the launcher at login. Remove any old
+`harmony-launcher start` Hyprland autostart entry; it is no longer needed.
 
-The native session locker shares the greeter presentation and reads
-`~/.config/wallpaper`. Add `--with-lock` to `./setup.sh --install` to install
+The native session locker shares the greeter presentation and reads the
+[Harmony wallpaper setting](docs/INTEGRATIONS.md#desktop-wallpaper).
+Add `--with-lock` to `./setup.sh --install` to install
 its PAM profiles alongside the normal Harmony files. Run it as your desktop
 user; it uses sudo only if a locker PAM profile is missing. It does not change
 idle or key bindings. Review [lock setup and owner validation](docs/LOCK.md)

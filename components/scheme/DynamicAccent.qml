@@ -16,8 +16,9 @@ QtObject {
     // dynamic_accent.py; set only in the process that should run matugen,
     // which then regenerates from the current wallpaper.
     property string helper: ""
-    onHelperChanged: if (helper)
-        refresh("")
+    property string startupImage: ""
+    onHelperChanged: Qt.callLater(refreshStartup)
+    onStartupImageChanged: Qt.callLater(refreshStartup)
     readonly property string cachePath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/harmony/dynamic-accent.json"
 
     function parse(text) {
@@ -34,6 +35,10 @@ QtObject {
     // Regenerate from imagePath, or from awww's current wallpaper when empty.
     property bool refreshPending: false
     property string pendingImage: ""
+    function refreshStartup() {
+        refresh(startupImage);
+    }
+
     function refresh(imagePath) {
         if (!helper)
             return;

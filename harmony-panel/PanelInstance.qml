@@ -17,6 +17,7 @@ Scope {
     required property var screen
     property bool presentationVisible: true
     property bool animationsEnabled: true
+    property bool wallpaperTrace: false
     readonly property int barHeight: 34
     property bool osdFullscreen: OsdPlacement.fullscreen(screen ? screen.name : "", services.monitors || [], services.toplevels || [], Hyprland.activeToplevel)
     readonly property bool barVisible: presentationVisible
@@ -236,6 +237,13 @@ Scope {
         color: "transparent"
         mask: Region {
             item: frame
+        }
+        Connections {
+            target: root.wallpaperTrace ? panel.contentItem.Window.window : null
+            function onFrameSwapped() {
+                console.info("harmony wallpaper: bar first frame output=" + root.screen?.name);
+                root.wallpaperTrace = false;
+            }
         }
         Rectangle {
             id: frame

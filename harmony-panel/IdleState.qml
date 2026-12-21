@@ -14,10 +14,11 @@ Scope {
     property int requestId: 0
     property var queuedDesired: null
     property string persistenceError: ""
+    property bool nativeIdle: false
     readonly property var enabled: persisted.initialized ? persisted.enabled : null
     readonly property bool actionBusy: !loaded || !persisted.initialized
-    readonly property bool daemonStopped: daemon.enabled === true
-    readonly property string errorText: persistenceError || inhibition.errorText || daemon.errorText
+    readonly property bool daemonStopped: legacyDaemon.item?.enabled === true
+    readonly property string errorText: persistenceError || inhibition.errorText || (legacyDaemon.item?.errorText ?? "")
     onDaemonStoppedChanged: if (daemonStopped)
         console.warn("harmony-panel: idle inhibition", "hypridle is stopped; lock and sleep won't run")
     onErrorTextChanged: if (errorText)
@@ -114,6 +115,15 @@ Scope {
         else if (toggle && !actionBusy)
             setEnabled(!enabled);
     }
+    IpcHandler {
+        target: "idle"
+        function toggleKeepAwake(): bool {
+            if (root.actionBusy || !root.listenerReady)
+                return false;
+            root.refresh(true);
+            return true;
+        }
+    }
     Component.onCompleted: startListener()
 
     PersistentProperties {
@@ -154,11 +164,14 @@ Scope {
     }
 
     // Observe only. Never stop/start hypridle or infer saved intent from its state.
-    ToggleState {
-        id: daemon
-        helperDirectory: root.helperDirectory
-        kind: "idle"
-        operation: "Idle daemon"
+    Loader {
+        id: legacyDaemon
+        active: !root.nativeIdle
+        sourceComponent: ToggleState {
+            helperDirectory: root.helperDirectory
+            kind: "idle"
+            operation: "Idle daemon"
+        }
     }
     IdleInhibition {
         id: inhibition

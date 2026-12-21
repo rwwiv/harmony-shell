@@ -66,8 +66,10 @@ verify native screen placement, history focus, module switching and
 capture suppression. Offline fixtures do not prove compositor
 focus, blur or frame delivery.
 
-The panel's systemd drop-in starts and orders the notification service without
-propagating panel restarts to it. No marker or separate enable command is required.
+The shell coordinator starts the notification resident independently of the
+panel. A panel-only restart preserves live notifications and in-memory
+history; restarting the entire shell does not. No separate enable command is
+required. Disable the old `harmony-notifications.service` if it was enabled.
 The root `setup.sh` installs the current units from `systemd/`, backing up changed
 files without enabling anything. Review the installed definitions before activation.
 
@@ -76,7 +78,7 @@ Harmony. Then start the panel and check that the notification service is ready:
 
 ```sh
 systemctl --user daemon-reload
-systemctl --user start harmony-panel.service
+systemctl --user start harmony-shell.service
 timeout --foreground --kill-after=1s 2s quickshell ipc \
   --path ~/.local/share/harmony/notifications.qml call notifications ready
 ```

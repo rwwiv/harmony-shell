@@ -149,12 +149,12 @@ def open_menu(target="session", method="toggle"):
         return result.returncode == 0 and result.stdout.strip() == "true"
 
     if not ready():
-        subprocess.run(["systemctl", "--user", "start", "--no-block", "harmony-panel.service"],
+        subprocess.run(["systemctl", "--user", "start", "--no-block", "harmony-shell.service"],
                        check=True, capture_output=True, text=True, timeout=3)
         deadline = time.monotonic() + 5
         while not ready():
             if time.monotonic() >= deadline:
-                raise RuntimeError("Harmony panel not ready; inspect harmony-panel.service logs")
+                raise RuntimeError("Harmony panel not ready; inspect harmony-shell.service logs")
             time.sleep(0.1)
     result = call(method)
     if result.returncode or result.stdout.strip() != "true":

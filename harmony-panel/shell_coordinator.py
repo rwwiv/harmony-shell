@@ -1,0 +1,215 @@
+"""Supervise Harmony's Quickshell residents."""
+
+import argparse
+import asyncio
+import logging
+import os
+from pathlib import Path
+import shutil
+import signal
+import sys
+
+
+RETRY_SECONDS = 3
+STOP_SECONDS = 3
+LOG = logging.getLogger("harmony-shell")
+
+
+class Resident:
+    def __init__(self, name, command, *, env, umask=-1, shutdown=None):
+        self.name = name
+        self.command = command
+        self.env = {**os.environ, "QS_DISABLE_CRASH_HANDLER": "1", **env}
+        self.umask = umask
+        self.shutdown = shutdown
+        self.wake = asyncio.Event()
+        self.quiescent = asyncio.Event()
+        self.quiescent.set()
+        self.enabled = True
+        self.stopping = False
+
+    def stop(self):
+        self.stopping = True
+        self.wake.set()
+
+    def restart(self):
+        if not self.stopping:
+            self.wake.set()
+
+    def set_enabled(self, enabled):
+        if not self.stopping and enabled != self.enabled:
+            self.enabled = enabled
+            self.wake.set()
+
+    async def graceful_stop(self, process):
+        try:
+            helper = await asyncio.create_subprocess_exec(
+                *self.shutdown, env={**self.env, "MAINPID": str(process.pid)})
+            try:
+                status = await asyncio.wait_for(helper.wait(), 19)
+                if status:
+                    LOG.warning("resident=%s graceful stop failed status=%d", self.name, status)
+            finally:
+                if helper.returncode is None:
+                    try:
+                        helper.kill()
+                    except ProcessLookupError:
+                        pass
+                    await helper.wait()
+        except (OSError, TimeoutError) as error:
+            LOG.warning("resident=%s graceful stop failed: %s", self.name, error)
+
+    async def stop_process(self, process):
+        if process.returncode is not None:
+            return
+        if self.shutdown:
+            await self.graceful_stop(process)
+        if process.returncode is not None:
+            return
+        try:
+            process.terminate()
+        except ProcessLookupError:
+            pass
+        try:
+            await asyncio.wait_for(process.wait(), STOP_SECONDS)
+        except TimeoutError:
+            LOG.warning("resident=%s pid=%d stop timed out; killing", self.name, process.pid)
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+            await process.wait()
+
+    async def backoff(self):
+        try:
+            await asyncio.wait_for(self.wake.wait(), RETRY_SECONDS)
+        except TimeoutError:
+            pass
+
+    async def run(self):
+        while not self.stopping:
+            self.wake.clear()
+            if not self.enabled:
+                await self.wake.wait()
+                continue
+            self.quiescent.clear()
+            try:
+                process = await asyncio.create_subprocess_exec(*self.command, env=self.env, umask=self.umask)
+            except OSError as error:
+                self.quiescent.set()
+                LOG.error("resident=%s launch failed: %s", self.name, error)
+                await self.backoff()
+                continue
+
+            LOG.info("resident=%s pid=%d started", self.name, process.pid)
+            exited = asyncio.create_task(process.wait())
+            requested = asyncio.create_task(self.wake.wait())
+            try:
+                await asyncio.wait((exited, requested), return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                requested.cancel()
+                await self.stop_process(process)
+                await asyncio.gather(exited, requested, return_exceptions=True)
+                self.quiescent.set()
+
+            if self.stopping:
+                LOG.info("resident=%s pid=%d stopped", self.name, process.pid)
+            elif not self.enabled:
+                LOG.info("resident=%s pid=%d paused", self.name, process.pid)
+            elif self.wake.is_set():
+                LOG.info("resident=%s pid=%d restarting by request", self.name, process.pid)
+            else:
+                LOG.warning("resident=%s pid=%d exited status=%s; retrying in %ss",
+                            self.name, process.pid, process.returncode, RETRY_SECONDS)
+                await self.backoff()
+
+
+async def launcher_control(launcher, reader, writer):
+    try:
+        request = await asyncio.wait_for(reader.readline(), 2)
+        if request == b"launcher start\n" and not launcher.stopping:
+            launcher.set_enabled(True)
+            reply = b"ok\n"
+        elif request == b"launcher stop\n" and not launcher.stopping:
+            launcher.set_enabled(False)
+            await asyncio.wait_for(launcher.quiescent.wait(), 23)
+            reply = b"ok\n" if not launcher.enabled else b"superseded\n"
+        else:
+            reply = b"unsupported\n"
+        writer.write(reply)
+        await asyncio.wait_for(writer.drain(), 2)
+    except (OSError, ValueError, TimeoutError) as error:
+        LOG.warning("launcher control request failed: %s", error)
+    finally:
+        writer.close()
+
+
+async def supervise(quickshell, setpriv, root, launcher_helper, socket_path):
+    def qs(name):
+        return (quickshell, "--no-duplicate", "--path", str(root / (name + ".qml")))
+
+    panel = Resident("panel", qs("panel"), env={"HARMONY_PANEL_PRIMARY": "1", "HARMONY_WALLPAPER_EXTERNAL": "1"})
+    wallpaper = Resident("wallpaper", qs("wallpaper"), env={})
+    # The existing shell drop-in is for panel icons, not launcher icons.
+    launcher = Resident("launcher", (sys.executable, "-B", str(launcher_helper), "--service-action", "run"),
+                        env={"QS_ICON_THEME": "", "HARMONY_SHARE_ROOT": str(root)},
+                        shutdown=(sys.executable, "-B", str(launcher_helper), "--service-action", "stop"))
+    notifications = Resident("notifications", (setpriv, "--no-new-privs", "--", *qs("notifications")),
+                             env={"QS_ICON_THEME": ""}, umask=0o077)
+    residents = [
+        wallpaper, panel,
+        Resident("idle", qs("idle"), env={}), launcher, notifications,
+    ]
+    loop = asyncio.get_running_loop()
+
+    def stop():
+        for resident in residents:
+            resident.stop()
+
+    loop.add_signal_handler(signal.SIGTERM, stop)
+    loop.add_signal_handler(signal.SIGINT, stop)
+    loop.add_signal_handler(signal.SIGUSR1, panel.restart)
+    loop.add_signal_handler(signal.SIGUSR2, wallpaper.restart)
+
+    server = await asyncio.start_unix_server(
+        lambda reader, writer: launcher_control(launcher, reader, writer),
+        path=socket_path, limit=64)
+    async with server:
+        async with asyncio.TaskGroup() as tasks:
+            for resident in residents:
+                tasks.create_task(resident.run())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("config_root", type=Path)
+    parser.add_argument("launcher_helper", type=Path)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(name)s: %(levelname)s %(message)s")
+    quickshell = shutil.which("quickshell")
+    setpriv = shutil.which("setpriv")
+    runtime = os.environ.get("RUNTIME_DIRECTORY")
+    if not quickshell or not setpriv or not runtime or not os.environ.get("WAYLAND_DISPLAY"):
+        LOG.error("quickshell, setpriv, a systemd runtime directory and a Wayland session are required")
+        return 1
+    if not args.launcher_helper.is_file() or not (args.config_root / "dmenu/Launcher.qml").is_file():
+        LOG.error("launcher entrypoint missing")
+        return 1
+    for filename in ("panel.qml", "wallpaper.qml", "idle.qml", "notifications.qml"):
+        if not (args.config_root / filename).is_file():
+            LOG.error("resident config missing: %s", args.config_root / filename)
+            return 1
+    # Start watchers against an existing parent directory even on a fresh login.
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    try:
+        (state_home / "harmony").mkdir(parents=True, exist_ok=True)
+        asyncio.run(supervise(quickshell, setpriv, args.config_root, args.launcher_helper,
+                              Path(runtime) / "control.sock"))
+    except OSError as error:
+        LOG.error("coordinator failed: %s", error)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

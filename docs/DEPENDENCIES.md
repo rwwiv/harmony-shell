@@ -15,6 +15,8 @@ below are Arch names, not a claim of support for every distribution.
   Do not assume legacy `hyprland.conf` syntax is interchangeable with Lua.
 - Python 3.11+, Bash, coreutils, findutils, systemd, a session D-Bus, GLib/GIO,
   iproute2, libnotify, and the freedesktop XDG utilities.
+- `setpriv` (`util-linux`) preserves the notification resident's
+  no-new-privileges restriction under the shell coordinator.
 - `gdbus` (GLib) reads and watches the desktop portal's optional
   `org.freedesktop.appearance` `reduced-motion` preference. Without portal
   support, `HARMONY_REDUCED_MOTION=1` selects reduced motion.
@@ -76,7 +78,8 @@ for queries, app names and descriptions. Qt substitutes a local font if absent.
   watcher feeding cliphist. Setup does not register a watcher or capture history.
 - **Weather/location:** GeoClue and its authorization agent at
   `/usr/lib/geoclue-2.0/demos/agent`; weather uses the network when requested.
-- **Dynamic wallpaper accents:** `matugen` and `awww`.
+- **Dynamic wallpaper accents:** `matugen`. Sessions using the legacy wallpaper
+  backend also need `awww` for wallpaper discovery.
 - **VPN/tunnels:** Tailscale; the optional `tunnelctl` helper uses OpenSSH and
   systemd user services. No SSH hosts, keys, tunnel definitions, or VPN state are
   copied into a release.
