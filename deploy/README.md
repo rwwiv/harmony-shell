@@ -67,7 +67,7 @@ The optional native locker includes `lock.qml`, `lock/`, its shared presentation
 and power-observation dependencies, and `harmony-lock`. PAM examples go
 under `~/.local/share/harmony/examples/pam/`, never into `/etc/pam.d`. Installation
 does not launch a locker or replace existing lock/idle bindings. Source-only lock
-previews and greetd authentication are excluded. See [the lock guide](../docs/LOCK.md).
+previews and the system login theme are excluded. See [the lock guide](../docs/LOCK.md).
 
 Per-user installs preserve existing Harmony settings, persistent state, and
 unrelated files. They do not prune files no longer shipped. Preflight rejects
@@ -116,38 +116,17 @@ sudo. An isolated `--destdir` receives the home files and a simulated `etc/pam.d
 under the same root, without sudo.
 
 PAM changes are journaled separately under
-`/var/lib/harmony/lock-pam-backups/`. This mode never configures greetd, key
+`/var/lib/harmony/lock-pam-backups/`. This mode never configures the display manager, key
 bindings, or hypridle. See [lock setup](../docs/LOCK.md) before first use.
 
-## Optional system-login files
+## Optional SDDM theme
 
-`setup.sh --system-login` selects the separate system-root installer documented
-in `docs/LOGIN.md`. Its `--destdir` is a system root, not a home-like directory.
-Live installs and restores request sudo when run as a regular user. Checks,
-dry runs, and isolated installs never request sudo.
+`setup.sh --system-login --install` stages the Qt 6 theme under
+`/usr/share/sddm/themes/harmony/`, without selecting it or changing PAM,
+compositor configuration, or services. Its `--destdir` is a system root, not
+a home-like directory.
 
-The mode defaults to `/usr/bin/quickshell`, does not replace it or change desktop
-PATH, and uses root-owned backups under `/var/lib/harmony/login-backups/`.
-It never installs dependencies or activates services. Only `--configure-greetd`
-writes greetd's configuration, with backups; display-manager selection remains a
-separate owner action. Existing login JSON and greeter Sway settings are defaults
-only and remain untouched on upgrades.
-
-`--compositor-scaling` / `--content-scaling` explicitly migrate the scaling owner
-in login JSON while deploying the matching runtime. Both original JSON and
-changed runtime files share the guarded backup/restore journal. Legacy content
-overrides are never silently reinterpreted as output scales. These flags are
-not PAM-only operations; the normal system-login PAM policy also applies.
-
-`--gnome-keyring` separately opts into two optional keyring hooks.
-The full system-login install defaults to `--no-fingerprint`, using the system
-auth include without Harmony's greetd fingerprint policy. `--password-first`
-opts in to fingerprint after the first local password login per user per boot.
-`--fingerprint` enables
-the recognized greetd-only Arch auth profile with three
-fingerprint attempts and no idle timeout; `--no-fingerprint` restores the system
-auth include from that managed profile. These options have guarded backups and
-refuse unsupported custom stacks. `--pam-only` applies explicit PAM options
-without deploying unrelated runtime files or other configuration. No
-system-login option changes SDDM, sudo, lock-screen PAM, enrollment or keyring
-contents; see `docs/LOGIN.md` for policy and cancellation limitations.
+Live installs and restores request sudo; checks, dry runs, and isolated installs
+do not. `--restore BACKUP` accepts SDDM theme journals directly under
+`/var/lib/harmony/login-backups/`. Use the installer that created older
+non-theme journals to restore them.

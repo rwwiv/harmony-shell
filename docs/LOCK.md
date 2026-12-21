@@ -29,7 +29,7 @@ Review `integrations/pam/harmony-lock` and
 `integrations/pam/harmony-lock-fingerprint` before installing. Setup also
 ships inactive copies under `~/.local/share/harmony/examples/pam/`. The password
 stack must not claim the fingerprint reader. Setup does not change the host’s
-login, sudo, or greetd PAM policies.
+login, sudo, or display-manager PAM policies.
 The locker password profile delays each failed attempt (two seconds nominal)
 instead of counting failures toward a password lockout. Existing login
 lockout counters are neither used nor reset by the locker.

@@ -1,9 +1,0 @@
-# Harmony greeter configuration. Installing this file does not activate greetd.
-[terminal]
-vt = 1
-
-[default_session]
-user = "greeter"
-command = "/usr/lib/harmony/login/run-greeter /usr/bin/quickshell"
-
-# Do not add an initial_session: disk unlock does not sign a user in.

@@ -119,18 +119,13 @@ the source tree. [References](docs/INTEGRATIONS.md#installation-precedents).
 
 ## Development and release status
 
-Source checkouts include fake-backed greeter and
-[locker](docs/LOCK.md#preview-without-locking) previews for owner-run
-checks. See `docs/LOGIN.md` in the source tree for the greeter preview. Neither
-preview is installed or authenticates.
+Source checkouts include fake-backed [greeter](docs/GREETER_UI_DESIGN.md#native-preview)
+and [locker](docs/LOCK.md#preview-without-locking) previews. Neither preview is
+installed or authenticates.
 
-The experimental `greeter.qml` integration installs separately with
-`./setup.sh --system-login --install --configure-greetd`, which requests sudo.
-`./setup.sh -h` shows both installer modes. See `docs/LOGIN.md` in the source tree.
-It uses the distribution's `/usr/bin/quickshell` and is not activated by setup.
-Unpatched Quickshell 0.3.2 can mishandle delayed greetd cancellation replies,
-breaking retries or account switching. The [upstream fix](https://github.com/quickshell-mirror/quickshell/commit/5c4f4c71484f84e12d45c3c988db3c80d3029670)
-does not require any Harmony changes once it ships in the distribution package.
+Install the optional Qt 6 SDDM theme with `./setup.sh --system-login --install`.
+It requests sudo to install the theme files but does not select the theme,
+configure a compositor, change PAM, or activate services.
 
 `make check` checks Python, shell, QML, and Lua syntax without starting the shell.
 `make package` archives the committed source at `HEAD` under `dist/`. It does

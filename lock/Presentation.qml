@@ -65,7 +65,7 @@ Item {
             style: root.style
         }
     }
-    LockClock {
+    Auth.AuthClock {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         now: root.clockDate

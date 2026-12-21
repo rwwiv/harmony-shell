@@ -27,9 +27,6 @@ AuthButton {
     implicitHeight: style.px(32)
     Accessible.name: "Power"
     Accessible.expanded: opened
-    Controls.ToolTip.visible: hovered
-    Controls.ToolTip.text: "Power"
-    Controls.ToolTip.delay: root.style.tooltipDelay
     onPressed: menuWasVisibleOnPress = menu.visible
     onCanceled: menuWasVisibleOnPress = false
     onClicked: {

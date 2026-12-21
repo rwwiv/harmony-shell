@@ -17,6 +17,8 @@ FocusScope {
     property bool unifiedPrompt: false
     property bool usernameEntry: false
     property bool otherAccountAvailable: false
+    property bool accountPickerVisible: true
+    property bool accountChoiceEnabled: true
     readonly property bool keepCredentialWhilePending: controller.showCredential && !passiveStartup
     property bool credentialSubmitReady: true
     property bool credentialDisplayOnly: false
@@ -89,12 +91,6 @@ FocusScope {
         function onMotionEnabledChanged() {
             if (!root.style.motionEnabled)
                 root.settlePositionMotion();
-        }
-        function onCredentialGapChanged() {
-            root.settlePositionMotion();
-        }
-        function onCompositionOffsetChanged() {
-            root.settlePositionMotion();
         }
         function onMarkSizeChanged() {
             root.settlePositionMotion();
@@ -190,7 +186,6 @@ FocusScope {
             }
             Column {
                 id: group
-                opacity: contentEntrance.amount
                 width: identityGroup.width
                 x: identityGroup.x
                 // Pixel gap is independent of canvas size and the overall center.
@@ -227,6 +222,7 @@ FocusScope {
                     }
                     Text {
                         id: methodInstruction
+                        opacity: contentEntrance.amount
                         width: parent.width
                         text: root.showMethodInstruction ? root.controller.message : ""
                         textFormat: Text.PlainText
@@ -240,6 +236,7 @@ FocusScope {
                     }
                     Text {
                         id: recovery
+                        opacity: contentEntrance.amount
                         width: parent.width
                         visible: root.showRecovery
                         text: root.powerHold ? root.controller.powerFailure || root.controller.powerStatus : root.showRecovery ? root.controller.message : ""
@@ -253,6 +250,7 @@ FocusScope {
                     }
                     StartupIndicator {
                         id: activityIndicator
+                        opacity: contentEntrance.amount
                         style: root.style
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.top
@@ -261,6 +259,7 @@ FocusScope {
                     }
                     StatusLabel {
                         id: inlineStatus
+                        opacity: contentEntrance.amount
                         width: parent.width
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
@@ -305,6 +304,7 @@ FocusScope {
                 }
                 Text {
                     id: feedback
+                    opacity: contentEntrance.amount
                     width: parent.width
                     height: Math.max(root.style.px(80), implicitHeight)
                     text: root.powerFeedback || (root.showMethodInstruction || root.showRecovery ? "" : root.controller.message)
@@ -347,11 +347,11 @@ FocusScope {
             id: accounts
             style: footerStyle
             alignMenuLeft: true
-            visible: root.controller.isGreeter && options.length > 0
+            visible: root.controller.isGreeter && root.accountPickerVisible && options.length > 0
             options: root.controller.accounts
             selectedValue: root.controller.account
             accessibleLabel: "Account"
-            enabled: !root.controller.startup && !root.controller.powerPending
+            enabled: root.accountChoiceEnabled && !root.controller.startup && !root.controller.powerPending
             onChosen: value => root.controller.chooseAccount(value)
         }
         AuthButton {

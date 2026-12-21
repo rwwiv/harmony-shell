@@ -14,7 +14,6 @@ import sys
 import tempfile
 import uuid
 
-import login_files
 import stage
 
 
@@ -31,6 +30,24 @@ LEGACY_LOCK_PASSWORD_PAM = (
     b"# Quickshell invokes pam_authenticate, not account/session management.\n"
     b"auth include login\n"
 )
+ARCH_LOGIN_AUTH = {
+    "login": ("auth requisite pam_nologin.so", "auth include system-local-login"),
+    "system-local-login": ("auth include system-login",),
+    "system-login": (
+        "auth required pam_shells.so",
+        "auth requisite pam_nologin.so",
+        "auth include system-auth",
+    ),
+    "system-auth": (
+        "auth required pam_faillock.so preauth",
+        "-auth [success=2 default=ignore] pam_systemd_home.so",
+        "auth [success=1 default=bad] pam_unix.so try_first_pass nullok",
+        "auth [default=die] pam_faillock.so authfail",
+        "auth optional pam_permit.so",
+        "auth required pam_env.so",
+        "auth required pam_faillock.so authsucc",
+    ),
+}
 SYSTEM_PYTHON = "/usr/bin/python3"
 CORE_COMMANDS = {
     SYSTEM_PYTHON: "python", "/usr/bin/quickshell": "quickshell",
@@ -268,7 +285,7 @@ def lock_pam_safe(root, target, *, directory=False):
 
 
 def check_lock_password_base(root):
-    for name, expected in login_files.ARCH_LOGIN_AUTH.items():
+    for name, expected in ARCH_LOGIN_AUTH.items():
         path = root / "etc/pam.d" / name
         lock_pam_safe(root, path)
         data, _ = read_file(path)

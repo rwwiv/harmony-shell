@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
 
-// Reauthentication only. No greetd connection, account picker or session launch.
+// Reauthentication only. No account picker or session launch.
 Scope {
     id: root
 

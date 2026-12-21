@@ -57,7 +57,7 @@ PanelWindow {
             style: appearance
         }
     }
-    LockClock {
+    Auth.AuthClock {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: root.amount

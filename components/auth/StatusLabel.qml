@@ -10,6 +10,8 @@ Item {
     property bool singleLine: false
     readonly property bool trailingEllipsis: text.endsWith("…")
     readonly property bool useInlineDots: inlineActivity && trailingEllipsis
+    readonly property real inlineDotInset: style.inlineDotGap * 1.5
+    readonly property real inlineSuffixWidth: inlineDotInset + inlineDots.implicitWidth
     readonly property real inkTop: statusText.y + statusText.baselineOffset + inkMetrics.tightBoundingRect.y
     implicitWidth: style.scaledFieldWidth
     implicitHeight: statusText.implicitHeight
@@ -18,8 +20,8 @@ Item {
     Text {
         id: statusText
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: root.useInlineDots ? -inlineDots.implicitWidth * (0.5 - root.style.statusEllipsisOffsetRatio) : root.trailingEllipsis ? ellipsisMetrics.advanceWidth * root.style.statusEllipsisOffsetRatio : 0
-        width: root.singleLine ? implicitWidth : Math.min(implicitWidth, parent.width - (root.useInlineDots ? inlineDots.implicitWidth : 0))
+        anchors.horizontalCenterOffset: root.useInlineDots ? -root.inlineSuffixWidth * (0.5 - root.style.statusEllipsisOffsetRatio) : root.trailingEllipsis ? ellipsisMetrics.advanceWidth * root.style.statusEllipsisOffsetRatio : 0
+        width: root.singleLine ? implicitWidth : Math.min(implicitWidth, parent.width - (root.useInlineDots ? root.inlineSuffixWidth : 0))
         text: root.useInlineDots ? root.text.slice(0, -1) : root.text
         textFormat: Text.PlainText
         font.pixelSize: root.style.statusSize
@@ -33,6 +35,7 @@ Item {
         style: root.style
         variant: "inline"
         anchors.left: statusText.right
+        anchors.leftMargin: root.inlineDotInset
         anchors.baseline: statusText.baseline
         visible: root.useInlineDots
     }

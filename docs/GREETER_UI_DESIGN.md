@@ -1,7 +1,6 @@
 # Greeter UI design
 
-Status: the approved UI applies to the native greeter documented in
-[LOGIN.md](LOGIN.md).
+The Harmony SDDM theme uses the same authentication presentation as the locker.
 
 The owner selected the open-canvas study on November 30, 2026: warm neutral
 background, existing Harmony 和 artwork, one compact credential group and quiet
@@ -16,8 +15,8 @@ main screen.
 The greeter handles account login at startup and after logout. There is no
 automatic login.
 
-Use the fake-backed nested preview for design work. It does not connect to
-greetd, launch login sessions or execute power actions.
+Use the fake-backed SDDM preview for design work. It does not authenticate,
+launch login sessions or execute power actions.
 
 The UI is original Harmony work. Do not copy or adapt Omarchy implementations.
 Keep the existing Polkit UI, launcher and OSD unchanged.
@@ -57,37 +56,32 @@ Keep the existing Polkit UI, launcher and OSD unchanged.
   This is halfway to centering the words alone, not a fully hanging ellipsis.
   Accessibility receives the complete phrase as one label.
 - Startup uses pulsing dots or inline activity punctuation. Pulse dots are 6px
-  with 6px gaps and inline dots are 3px with 4px gaps. The
+  with 6px gaps and inline dots are 3px with 4px gaps, inset 6px from the text. The
   standalone progress indicator begins 12px below the status line (8px spacing
   plus a 4px inset), rather than sitting at the bottom of an empty password slot.
   The smaller in-field dots use the same pulse at their original dimensions,
   with a static treatment when motion is disabled.
-- No oversized clock, wallpaper dependency, decorative progress percentage or
-  timed success screen in the initial design. These are proposal boundaries, not
-  permanent exclusions from future owner-directed design.
+- Share the locker's top-centered clock. The clock does not affect the
+  credential group's position. No wallpaper dependency, decorative progress
+  percentage or timed success screen.
 - Dark and light use Harmony's semantic palette. No dependency on live desktop
   settings, gsettings or wallpaper-accent generation is allowed before login.
 - In the greeter, put the session picker first at the bottom left when there are
-  multiple sessions, followed by the account picker. Always show the selected account
-  name, not an icon-only trigger. These menus open upward and align with their
+  multiple sessions, followed by the account picker when there are multiple
+  accounts. Show the selected names, not icon-only triggers. These menus open upward and align with their
   trigger's left edge, clamped to the viewport. Keyboard layout and power stay at
   the bottom right. Account/session controls do not affect main-block centering.
 
 ## Native scale
 
-The production greeter now applies a per-output physical-density content
-multiplier by default; see `LOGIN.md` for its formula, bounds and overrides.
-Controls are laid out at that size, not enlarged as a rendered image. All sizes
-below remain authored baseline units, including the 16px gap.
-
-The nested preview uses QML logical pixels with Qt's normal display scaling,
-without a fitted screenshot canvas or automatic whole-scene zoom. Its measurements
-do not establish physical size on a real output.
+The SDDM theme and preview use Qt's normal display scaling. Controls use
+logical pixels, without a fitted screenshot canvas or automatic whole-scene zoom.
+Preview measurements do not establish physical size on a real output.
 
 The displays observed during planning were 3072×1920 at 2× (1536×960 logical) and
 3840×2160 at approximately 4/3× (2880×1620 logical). Use these as review targets.
 
-The selected defaults are 64px artwork height and a 264×40px field, with a 17px
+The selected defaults are 64px artwork height and a 284px-wide field, with a 17px
 status and Harmony's 15px content/13px quiet text. Use the existing 4/8/16px
 spacing relationships and neutral focus treatment. The bottom-row controls and
 their menus use a further 1.2× size preference, applied to native geometry, text,
@@ -112,34 +106,24 @@ switching away never commits a power action.
 
 ## Multiple displays
 
-Show one interactive credential group on the configured primary/preferred display,
+Show one interactive credential group on the display SDDM marks primary,
 not a mirrored prompt or a canvas spanning the combined desktop. Other connected
-outputs show only the same neutral background. Use the selected output's own logical
+outputs show the same neutral background and clock. Use the selected output's own logical
 bounds and DPR for horizontal centering and vertical anchors, so differently scaled
 displays do not enlarge the controls or shift the group between screens.
 
-The greeter host preference is external by default and can be set to internal.
-Keep this preference in system-owned login settings rather than inferring it
-from desktop focus.
-
-Choose a connected output of the preferred type when available. Keep the current
-output within the same preference tier; otherwise break ties by connector name.
-If the active output disappears, move the single prompt to another available
-output. A preferred type displaces a fallback on hotplug, but an equally
-preferred new output does not.
-Each move clears its draft and restores input focus without cancelling
-authentication already in progress. If all outputs disappear, retain the request in its
-controller and show it when an output becomes available. Pointer movement alone
-never moves it.
-
 ## Native preview
 
-For the real per-output layer-shell host inside a nested Sway window, see
-[Nested interface development](LOGIN.md#nested-interface-development). That
-source-only harness uses a dummy greeter controller with function-key scenario
-controls. Use dummy credentials only. The system-login payload uses the shared
-`components/auth/` presentation with the real greetd controller and logind power
-provider; see [LOGIN.md](LOGIN.md). The home installer does not deploy greetd.
+To preview the shared scene in SDDM's Qt 6 greeter:
+
+```sh
+sddm-greeter-qt6 --test-mode --theme "$PWD/dev/preview/sddm"
+```
+
+Run from the checkout. Use dummy credentials: every submission shows a simulated
+retry. F2 resets the prompt; F3 shows session startup. The sample doesn't call
+SDDM's login or power APIs and is not installed. Test mode exercises the theme
+host, not SDDM's compositor, output modes or VT handoff.
 
 ## Component designs to review
 
@@ -159,19 +143,10 @@ provider; see [LOGIN.md](LOGIN.md). The home installer does not deploy greetd.
 | Backend unavailable | Explanation replaces the password field | Include the explanation in main-block centering |
 
 Review controls in context, including their open menus and confirmation states.
-The production greeter displays fingerprint, security-key and other PAM
-instructions only in response to backend requests.
-
-Instruction-only challenges show the backend's text instead of the credential
-field, without a generic three-dot mark or an inferred hardware-method icon.
-The dummy security-key scenario is sample text, not detected hardware.
-
-The preview's accounts, sessions and US/Colemak/German layouts are fixed specimens,
-not discovered choices. Production accounts come from AccountsService, with
-**Other...** for manual entry. Sessions come from a system-owned allowlist;
-a single supported session has no picker. The production greeter
-uses the compositor's configured keymap and hides the layout selector until it
-can observe and change the actual layout.
+SDDM provides the account and session models and the password login result;
+the theme does not handle interactive PAM prompts. **Other...** is opt-in
+when there are listed accounts. If there are none, show the username field.
+The production theme uses the compositor's configured keymap.
 
 During password verification, retain the submitted bullet count in disabled grey
 instead of reverting to the Password placeholder. Clear the actual response and
@@ -196,7 +171,7 @@ Keep sensitive responses off generic diagnostics and event-history models.
 
 The design review covers initial prompt, typing/reveal, Caps Lock, submission,
 wrong-password retry, long error, withdrawn/expired request, session startup,
-alternate PAM prompts and backend failure.
+and backend failure.
 
 Focus starts on the requested credential when available. Tab follows visible
 interactive controls. Opening a menu moves focus into it; Escape returns focus
@@ -211,10 +186,10 @@ State-driven position changes use `m.shift` (140ms, OutCubic). Layout and state
 settle immediately; separate paint translations ease the composition and input
 anchor to their new positions without feeding animated coordinates back into
 centering. Interrupted changes retarget from the current painted position.
-Incoming authentication content uses the shared `ContentEntrance` fade on
-`m.content`; outgoing content is dropped immediately, never retained with a
-credential for animation. Method switching and backend replies arm motion before
-changing presentation state.
+Incoming status and feedback use the shared `ContentEntrance` fade on
+`m.content`. The credential field stays opaque through submission and retry;
+credential text is never retained for animation. Method switching and backend
+replies arm motion before changing presentation state.
 Initial layout, window resizing and unavailable/withdrawn requests stay
 immediate. The greeter does not query desktop settings before login.
 

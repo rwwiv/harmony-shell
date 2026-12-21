@@ -1,0 +1,5 @@
+[SddmGreeterTheme]
+Name=Harmony Preview
+Type=sddm-theme
+MainScript=Main.qml
+QtVersion=6
