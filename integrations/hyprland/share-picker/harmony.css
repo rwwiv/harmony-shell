@@ -1,0 +1,166 @@
+/* Harmony's dark popup palette, scoped to the picker’s default CSS classes. */
+window.window {
+    --harmony-surface: rgba(33, 30, 27, 0.96);
+    --harmony-text: #d1d4d1;
+    --harmony-muted: #b0b4ae;
+    --harmony-edge: rgba(180, 189, 195, 0.14);
+    --harmony-fill: #34312e;
+    --harmony-hover: #3e3b37;
+    --harmony-selected: #413d39;
+    --harmony-focus: #a8a49c;
+    --harmony-accent: #777570;
+    background: var(--harmony-surface);
+    color: var(--harmony-text);
+    border: 1px solid var(--harmony-edge);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 15px;
+}
+
+.window .notebook,
+.window .notebook > header,
+.window .notebook > stack {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.window .notebook > header {
+    padding: 0;
+    border-bottom: 1px solid var(--harmony-edge);
+}
+
+.window .notebook > header tabs > tab {
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    box-shadow: none;
+    margin: 0;
+    min-width: 72px;
+    min-height: 40px;
+    padding: 0 12px;
+}
+
+/* GTK focuses the notebook and paints the ring on its checked tab. */
+.window .notebook:focus:focus-visible > header > tabs > tab:checked {
+    outline: none;
+}
+
+/* Like Harmony's PopupTab: a quiet strip, with an inset selection line. */
+.window .notebook > header tab > .tab-label {
+    color: var(--harmony-muted);
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+    padding: 2px 0 4px;
+}
+
+.window .notebook > header tab:checked > .tab-label {
+    color: var(--harmony-text);
+    border-bottom-color: var(--harmony-text);
+}
+
+.window .notebook > header tab:hover > .tab-label,
+.window .notebook:focus:focus-visible > header > tabs > tab:checked > .tab-label {
+    color: #eef1ee;
+}
+
+.window .notebook:focus:focus-visible > header > tabs > tab:checked > .tab-label {
+    border-top-color: var(--harmony-accent);
+}
+
+.window .page {
+    padding: 8px 0;
+}
+
+.window flowboxchild,
+.window flowboxchild:selected,
+/* GtkFixed does not expose a `fixed` CSS node. */
+.window .page button:not(.region-button) {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+.window .page button:not(.region-button):focus-visible {
+    outline: none;
+}
+
+.window .card {
+    background: transparent;
+    color: var(--harmony-text);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+.window .card-loading {
+    background: var(--harmony-fill);
+}
+
+.window flowboxchild:hover > .card,
+.window button:hover > .card {
+    background: var(--harmony-hover);
+}
+
+.window flowboxchild:selected > .card,
+.window flowboxchild:focus-visible > .card,
+.window button:active > .card,
+.window button:focus-visible > .card {
+    background: var(--harmony-selected);
+    border-color: var(--harmony-focus);
+}
+
+.window .image {
+    border-radius: 4px;
+}
+
+.window .image-label {
+    padding-top: 4px;
+    font-size: 13px;
+}
+
+.window .region-button {
+    background: var(--harmony-fill);
+    color: var(--harmony-text);
+    border: 1px solid var(--harmony-edge);
+    border-radius: 4px;
+    box-shadow: none;
+    padding: 4px 12px;
+}
+
+.window .region-button:hover {
+    background: var(--harmony-hover);
+}
+
+.window .region-button:focus-visible {
+    border-color: var(--harmony-focus);
+}
+
+.window .restore-button {
+    color: var(--harmony-muted);
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.window .restore-button check {
+    background: var(--harmony-fill);
+    border-color: var(--harmony-edge);
+    border-radius: 4px;
+    box-shadow: none;
+}
+
+.window .restore-button check:checked {
+    background: var(--harmony-text);
+    color: #211e1b;
+}
+
+.window .restore-button:focus:focus-visible {
+    color: #eef1ee;
+    outline: none;
+}
+
+.window .restore-button:focus:focus-visible > check {
+    outline: 2px solid var(--harmony-accent);
+    outline-offset: 1px;
+}

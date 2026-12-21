@@ -123,6 +123,13 @@ Source checkouts include fake-backed [greeter](docs/GREETER_UI_DESIGN.md#native-
 and [locker](docs/LOCK.md#preview-without-locking) previews. Neither preview is
 installed or authenticates.
 
+Try the source-only screen-share picker in Hyprland with
+`qs -p ./share-picker-preview.qml`. Choose a local window or monitor directly
+from its thumbnail. The preview never starts a share or changes portal
+settings. Use Ctrl+1/Ctrl+2 to switch source types, the arrow keys to select
+a thumbnail, Enter to confirm, and Esc to close.
+Set `HARMONY_SHARE_PICKER_MOCK=1` to use sample sources without screen capture.
+
 Install the optional Qt 6 SDDM theme with `./setup.sh --system-login --install`.
 It requests sudo to install the theme files but does not select the theme,
 configure a compositor, change PAM, or activate services.
