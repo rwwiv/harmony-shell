@@ -28,6 +28,9 @@ Scope {
     readonly property alias weather: weather
     readonly property alias brightness: brightness
     readonly property alias systemStats: systemStats
+    readonly property alias sessionController: sessionState
+    readonly property bool screenshotBusy: screenshotSurface.busy
+    readonly property bool sessionActionsAvailable: primaryPanel && !screenshotBusy
     readonly property alias controlsIdentity: controlsIdentity
     readonly property var colorSchemeService: ColorScheme
     readonly property alias audioInput: audioInput
@@ -136,18 +139,6 @@ Scope {
             return;
         }
         workspace.activate();
-    }
-    function requestSession(screen, keyboard = false) {
-        if (screenshotSurface.busy)
-            return false;
-        if (!Quickshell.screens.includes(screen)) {
-            console.warn("harmony-panel: Session handoff skipped, screen unavailable", screen ? screen.name : "");
-            return false;
-        }
-        popovers.dismiss();
-        keybindsHost.close();
-        sessionHost.open(screen, keyboard);
-        return true;
     }
     readonly property alias batteryActions: batteryActions
     readonly property alias onlineAccountsActions: onlineAccountsActions

@@ -75,6 +75,11 @@ on the bar's screen in Screenshot mode, with Record blocked; busy or pending
 capture launches refuse the opening (`native`). Rules 3a and 3b
 on the bar's glyphs are `native`.
 
+The filled notification bell matches the bar's 14px ink height in both its
+normal and Do Not Disturb states. The unread dot is independent of that height.
+Between Volume and Battery, the artwork sits 3px left of its slot center to
+balance the visible gaps. The slot itself does not move.
+
 ## Composition rules
 
 ### 1. Header `native`
@@ -1997,9 +2002,11 @@ keeps the frame in motion. Start with brightness and a reserved percentage
 when available. Keep awake and Dark style use labelled switch rows with
 one Tab stop each. Keep awake
 shows your requested value; logind lock acquisition is confirmed separately
-and failure is reported without rolling back intent. The footer's account
-and host disclose weather and System readings. Its trailing power icon
-opens Session. The bar bell opens history and its Do not disturb switch.
+and failure is reported without rolling back intent. CPU and memory readings
+on the left disclose weather and system details. The power icon on the right
+opens a dropdown with the account and host above the session actions. A
+divider separates Lock and Sleep from Log out, Restart and Shut down.
+The bar bell opens history and its Do not disturb switch.
 
 **The tray** `native`.
 A bar module at the right group's leading end by default, present only while an

@@ -15,7 +15,7 @@ Scope {
     property string errorText: ""
 
     function refresh() {
-        if (device)
+        if (device && pending < 0 && writing < 0)
             current.reload();
     }
     // Coalesces slider drags: the latest value is applied when the last write finishes.
@@ -62,15 +62,28 @@ Scope {
     }
     FileView {
         id: current
+        property bool readFailed: false
+
+        function reportReadFailure(error) {
+            if (!readFailed)
+                console.warn("harmony-panel brightness: read failed", root.device, error);
+            readFailed = true;
+        }
+
         path: root.device ? "/sys/class/backlight/" + root.device + "/brightness" : ""
         printErrors: false
-        // sysfs doesn't notify; the menu refreshes on open.
         watchChanges: false
-        onLoaded: if (root.pending < 0 && root.writing < 0) {
+        onLoaded: {
             const value = text().trim();
-            root.level = /^\d+$/.test(value) ? Number(value) : NaN;
+            if (!/^\d+$/.test(value)) {
+                reportReadFailure("invalid value");
+                return;
+            }
+            readFailed = false;
+            if (root.pending < 0 && root.writing < 0)
+                root.level = Number(value);
         }
-        onLoadFailed: error => console.warn("harmony-panel brightness: read failed", root.device, error)
+        onLoadFailed: error => reportReadFailure(error)
     }
     CommandRunner {
         id: writer

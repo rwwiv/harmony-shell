@@ -827,7 +827,7 @@ FocusScope {
         function syncEntries() {
             // The controller also resets its entries when leaving history.
             // Keep committed gestures intact until closed() can flush them.
-            if (!view.shown || view.controller.loading)
+            if (!view.shown || view.controller.active === false || view.controller.loading)
                 return;
             if (view.clearing)
                 transaction.reconcile();

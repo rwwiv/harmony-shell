@@ -11,6 +11,9 @@ Controls.Control {
     property Item popupHost: null
     property var brightness: null
     property var stats: null
+    property var sessionController: null
+    property bool sessionAvailable: true
+    readonly property Item dropdownSurface: sessionDropdown.surface
     property bool popupOpen: true
     property bool systemExpanded: false
     readonly property real frameBottomPadding: Style.popupFooterInset
@@ -29,8 +32,10 @@ Controls.Control {
     property var colorSchemeService: null
     readonly property string colorScheme: colorSchemeService ? colorSchemeService.shown ?? colorSchemeService.scheme : ""
     readonly property bool darkScheme: colorScheme === "prefer-dark"
-    readonly property string identity: [userName, hostName].filter(Boolean).join(" · ") || qsTr("System")
-    signal sessionRequested(bool keyboard)
+    readonly property string identity: [userName, hostName].filter(Boolean).join(" · ")
+    readonly property string statsSummary: stats
+        ? qsTr("CPU %1 · Mem %2").arg(percent(stats.cpu)).arg(percent(stats.memory))
+        : qsTr("System")
     signal notificationsRequested(bool keyboard)
     signal dndToggleRequested
     signal idleToggleRequested
@@ -39,19 +44,147 @@ Controls.Control {
     implicitHeight: contents.implicitHeight
     padding: 0
 
+    function percent(value) {
+        return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) + "%" : "—";
+    }
+
     function reset() {
+        closeDropdown();
         resetting = true;
         systemExpanded = false;
         resetting = false;
         forceActiveFocus();
-        brightness?.refresh();
     }
+    function closeDropdown() {
+        sessionDropdown.close();
+    }
+    onPopupOpenChanged: if (!popupOpen) closeDropdown()
+
     function handleEscape() {
+        if (sessionDropdown.visible) {
+            if (sessionMenu.pendingId)
+                sessionMenu.cancel(Qt.TabFocusReason);
+            else
+                closeDropdown();
+            return true;
+        }
         if (!systemExpanded)
             return false;
         systemExpanded = false;
         systemEntry.forceActiveFocus(Qt.TabFocusReason);
         return true;
+    }
+
+    Binding {
+        target: root.sessionController
+        property: "dropdownOpen"
+        value: true
+        when: root.sessionController !== null && sessionDropdown.visible
+    }
+    Connections {
+        target: root.sessionController
+        function onActionFinished(success) {
+            if (success && sessionDropdown.visible)
+                root.closeDropdown();
+        }
+    }
+
+    FloatingDropdown {
+        id: sessionDropdown
+        objectName: "sessionDropdown"
+        property bool keyboardOpening: false
+        trigger: session
+        host: root.popupHost ?? session.Controls.Overlay.overlay
+        animationsEnabled: root.animationsEnabled
+        entranceFadeEnabled: !keyboardOpening
+        implicitWidth: 240
+        width: Math.min(implicitWidth, host ? Math.max(0, host.width - 2 * Style.popupShadowPadding) : implicitWidth)
+        alignEnd: true
+        onOpened: {
+            viewport.contentY = 0;
+            sessionMenu.reset();
+            sessionMenu.keyboardInput = keyboardOpening;
+            sessionMenu.actionButtons().find(button => button.enabled)?.forceActiveFocus(keyboardOpening ? Qt.TabFocusReason : Qt.MouseFocusReason);
+        }
+        onClosed: {
+            scroll.stop();
+            if (session.visible && session.enabled && root.popupOpen)
+                session.forceActiveFocus(keyboardOpening ? Qt.TabFocusReason : Qt.MouseFocusReason);
+        }
+
+        contentItem: Flickable {
+            id: viewport
+            implicitHeight: commands.implicitHeight
+            contentHeight: commands.implicitHeight
+            contentWidth: width
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            Controls.ScrollBar.vertical: PopupScrollIndicator { view: viewport }
+            TouchpadScrollController {
+                id: scroll
+                flickable: viewport
+                enabled: sessionDropdown.visible && viewport.contentHeight > viewport.height
+                wheelStep: Style.popupCommandHeight
+            }
+            PopupEdgeFade {
+                id: fade
+                view: viewport
+                enabled: sessionDropdown.visible
+            }
+            Connections {
+                target: viewport.Window.window
+                enabled: sessionDropdown.visible
+                function onActiveFocusItemChanged() { Qt.callLater(viewport.revealFocus); }
+            }
+            onHeightChanged: Qt.callLater(revealFocus)
+            onContentHeightChanged: Qt.callLater(revealFocus)
+            function revealFocus() {
+                const item = viewport.Window.window?.activeFocusItem;
+                if (!sessionDropdown.visible || height <= 0 || !item || item === sessionMenu)
+                    return;
+                let ancestor = item.parent;
+                while (ancestor && ancestor !== sessionMenu)
+                    ancestor = ancestor.parent;
+                if (!ancestor)
+                    return;
+                scroll.stop();
+                const inset = Math.min(fade.revealInset, Math.max(0, (height - item.height) / 2));
+                const top = item.mapToItem(commands, 0, 0).y - inset;
+                const bottom = top + item.height + 2 * inset;
+                if (top < contentY || item.height > height)
+                    contentY = Math.max(0, top);
+                else if (bottom > contentY + height)
+                    contentY = Math.min(contentHeight, bottom) - height;
+            }
+            Column {
+                id: commands
+                x: Style.outerInset
+                width: Math.max(0, viewport.width - 2 * x)
+                spacing: Style.spaceRelated
+                Text {
+                    objectName: "sessionIdentity"
+                    width: parent.width
+                    visible: text.length > 0
+                    text: root.identity
+                    textFormat: Text.PlainText
+                    color: PopupStyle.secondary
+                    font.pixelSize: Style.secondarySize
+                    elide: Text.ElideRight
+                }
+                SessionMenu {
+                    id: sessionMenu
+                    width: parent.width
+                    visible: !!root.sessionController && sessionDropdown.visible
+                    enabled: visible
+                    actionsAvailable: root.sessionAvailable
+                    compact: true
+                    controller: root.sessionController ?? ({ rows: [], busy: false, errorText: "" })
+                    animationsEnabled: root.animationsEnabled
+                    onConfirmationAccepted: root.closeDropdown()
+                }
+            }
+        }
     }
 
     TextMetrics {
@@ -82,6 +215,15 @@ Controls.Control {
     contentItem: Column {
         id: contents
         spacing: Style.spaceRelated
+        Timer {
+            // Backlight sysfs files don't reliably notify FileView of key changes.
+            interval: 200
+            repeat: true
+            triggeredOnStart: true
+            running: root.popupOpen && root.visible && !!root.brightness?.device && !brightnessSlider.pressed
+            onTriggered: root.brightness?.refresh()
+        }
+
         Column {
             id: display
             objectName: "controlsBrightness"
@@ -170,7 +312,7 @@ Controls.Control {
                 tier: "quiet"
                 horizontalAlignment: Text.AlignLeft
                 font.pixelSize: Style.secondarySize
-                text: root.identity
+                text: root.statsSummary
                 label.wrapMode: Text.NoWrap
                 label.elide: Text.ElideRight
                 label.color: hovered || visualFocus ? textColor : PopupStyle.secondary
@@ -184,13 +326,6 @@ Controls.Control {
                 animationsEnabled: root.animationsEnabled
                 Accessible.description: root.systemExpanded ? qsTr("Collapse system readings") : qsTr("Expand system readings")
                 onClicked: root.systemExpanded = !root.systemExpanded
-            }
-            PopupTooltip {
-                target: systemEntry
-                host: root.popupHost ?? systemEntry.Controls.Overlay.overlay
-                text: root.identity
-                textElided: systemEntry.label.truncated
-                animationsEnabled: root.animationsEnabled
             }
             Row {
                 id: actions
@@ -209,9 +344,10 @@ Controls.Control {
                     iconComponent: BarAttentionDot {
                         implicitWidth: 16
                         implicitHeight: 16
-                        inkBox: Qt.rect(1.25, 2 * 16 / 24 - 0.75, 13.5, 20 * 16 / 24 + 1.5)
+                        inkBox: historyBell.bellInkBounds
                         active: root.missedNotifications > 0
                         CustomIcon {
+                            id: historyBell
                             anchors.fill: parent
                             kind: root.dndEnabled === true ? "bell-off" : "bell"
                             color: notifications.textColor
@@ -229,9 +365,11 @@ Controls.Control {
                     id: session
                     objectName: "sessionEntry"
                     name: qsTr("Session")
-                    description: qsTr("Opens a dialog")
+                    description: qsTr("Opens session actions")
+                    enabled: root.sessionAvailable && !!root.sessionController
                     animationsEnabled: root.animationsEnabled
                     tooltipHost: root.popupHost
+                    tooltipSuppressed: sessionDropdown.visible
                     iconInkInsetEnd: 1.25
                     iconComponent: CustomIcon {
                         objectName: "sessionEntryGlyph"
@@ -240,7 +378,10 @@ Controls.Control {
                         transform: Translate { y: 0.75 }
                     }
                     onKeyboardActivated: focusReason = Qt.TabFocusReason
-                    onClicked: root.sessionRequested(visualFocus)
+                    onClicked: {
+                        sessionDropdown.keyboardOpening = visualFocus;
+                        sessionDropdown.visible ? sessionDropdown.close() : sessionDropdown.open();
+                    }
                 }
             }
         }

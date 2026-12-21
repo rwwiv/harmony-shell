@@ -7,7 +7,13 @@ Item {
     property bool muted: false
     property color color: "#e0e0e0"
     property real strokeWidth: kind === "microphone" || kind === "unknown" ? 1.25 : 1.5
-    readonly property real box: kind === "bell" || kind === "bell-off" ? 24 : kind === "unknown" ? 18 : 16
+    readonly property bool isBell: kind === "bell" || kind === "bell-off"
+    readonly property real box: isBell ? 24 : kind === "unknown" ? 18 : 16
+    readonly property rect bellArtBounds: Qt.rect(4, 2.5, 16, 19.1)
+    readonly property real artScale: Math.min(width, height) / box
+    readonly property rect bellInkBounds: Qt.rect(width / 2 + (bellArtBounds.x - box / 2) * artScale,
+        height / 2 + (bellArtBounds.y - box / 2) * artScale,
+        bellArtBounds.width * artScale, bellArtBounds.height * artScale)
     // Session glyphs follow the bar artwork: flat ends and mitred corners.
     readonly property bool sharp: kind === "lock" || kind === "sleep" || kind === "logout" || kind === "restart" || kind === "shutdown"
     implicitWidth: 16
@@ -15,9 +21,6 @@ Item {
     Accessible.ignored: true
 
     readonly property var sessionPaths: ({
-            bell: "M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
-            // Lucide bell-off, matching the bell above (24px box).
-            "bell-off": "M10.268 21a2 2 0 0 0 3.464 0 M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742 M2 2 L22 22 M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05",
             lock: "M5 7.25 V4.75 A3 3 0 0 1 11 4.75 V7.25 M3.5 7.25 H12.5 V14.25 H3.5 Z",
             // Pause: two outlined bars, sharp corners.
             sleep: "M3.5 1.75 H6.5 V14.25 H3.5 Z M9.5 1.75 H12.5 V14.25 H9.5 Z",
@@ -35,8 +38,28 @@ Item {
         anchors.verticalCenterOffset: root.kind === "microphone" ? 1 : 0
         width: root.box
         height: root.box
-        scale: Math.min(root.width, root.height) / root.box
+        scale: root.artScale
         preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillColor: root.isBell ? root.color : "transparent"
+            PathSvg {
+                // The muted silhouette has a clear gap around its slash.
+                path: root.kind === "bell-off"
+                    ? "M6.9 4.7C8 3.3 9.8 2.5 12 2.5c3.8 0 6.2 2.6 6.2 6.1v2.5c0 1.6.7 2.9 1.8 4.3.5.6.1 1.6-.8 1.6Z M5.85 8.05c-.03.18-.05.36-.05.55v2.5c0 1.6-.7 2.9-1.8 4.3-.5.6-.1 1.6.8 1.6h10Z M9.4 19h5.2a2.6 2.6 0 0 1-5.2 0Z"
+                    : root.kind === "bell"
+                    ? "M12 2.5c-3.8 0-6.2 2.6-6.2 6.1v2.5c0 1.6-.7 2.9-1.8 4.3-.5.6-.1 1.6.8 1.6h14.4c.9 0 1.3-1 .8-1.6-1.1-1.4-1.8-2.7-1.8-4.3V8.6c0-3.5-2.4-6.1-6.2-6.1Z M9.4 19h5.2a2.6 2.6 0 0 1-5.2 0Z"
+                    : ""
+            }
+        }
+        ShapePath {
+            strokeColor: root.kind === "bell-off" ? root.color : "transparent"
+            strokeWidth: 1.55
+            capStyle: ShapePath.RoundCap
+            fillColor: "transparent"
+            PathSvg { path: "M3.5 3.5L20.6 20.6" }
+        }
         ShapePath {
             strokeColor: "transparent"
             strokeWidth: 0
@@ -50,7 +73,7 @@ Item {
         ShapePath {
             objectName: "customIconStroke"
             strokeColor: root.color
-            strokeWidth: root.kind === "bell" || root.kind === "bell-off" ? root.strokeWidth / (Math.min(root.width, root.height) / root.box || 1) : root.strokeWidth
+            strokeWidth: root.strokeWidth
             capStyle: root.sharp ? ShapePath.FlatCap : ShapePath.RoundCap
             joinStyle: root.sharp ? ShapePath.MiterJoin : ShapePath.RoundJoin
             miterLimit: 8

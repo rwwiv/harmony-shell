@@ -55,9 +55,12 @@ grow without resizing it. Its input mask covers only the card and menus.
 
 ### Controls and bar layout
 
-Controls starts with display brightness when available, followed by Keep awake
-and Dark style. Select the account and host in the footer for weather and
-system readings. The power icon opens Session. Do not disturb lives in history.
+Controls starts with display brightness when available. While Controls is open,
+the slider follows changes to the internal backlight, including keyboard changes.
+Below it are Keep awake and Dark style. Select the CPU and memory summary in
+the footer for weather and system readings. The power icon opens a session
+dropdown with the account and host inside. It uses the same action groups and
+confirmations as the Session overlay. Do not disturb lives in history.
 By default the right group reads Tray (when registered) · Tailscale · Launcher (opt-in) ·
 Tunnels (when available) · Bluetooth · Network · Microphone · Volume · Notifications · Battery ·
 和. Bluetooth and Tailscale open from their own bar modules.

@@ -16,6 +16,7 @@ Scope {
     property int requestId: 0
     property int workerTimeoutMs: 17000
     property bool surfaceOpen: false
+    property bool dropdownOpen: false
     property bool unsupportedSleep: false
     property bool omitSleep: false
     property string actionId: ""
@@ -50,7 +51,7 @@ Scope {
 
     function failed(code, detail) {
         unsupportedSleep = Session.learnUnsupported(unsupportedSleep, actionId, code);
-        if (surfaceOpen && (actionId === "session.lock" || actionId === "session.suspend")) {
+        if ((surfaceOpen || dropdownOpen) && (actionId === "session.lock" || actionId === "session.suspend")) {
             actionError = Session.failure(actionId, code, detail);
         } else {
             notices = notices.concat([Session.notice(actionLabel, code, detail)]);

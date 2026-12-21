@@ -22,11 +22,17 @@ Scope {
     onActiveChanged: {
         generation++;
         mapped = false;
-        loading = true;
-        errorText = "";
+        retry.stop();
+        // The exiting view still paints the last status, even after we
+        // discard its data and invalidate any in-flight reads.
+        if (active) {
+            loading = true;
+            errorText = "";
+        }
         entries = [];
         revision = -1;
-        Qt.callLater(refresh);
+        if (active)
+            Qt.callLater(refresh);
     }
     Connections {
         target: root.bridge

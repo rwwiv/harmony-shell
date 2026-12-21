@@ -10,6 +10,7 @@ Controls.Popup {
     property Item host: Controls.Overlay.overlay
     property bool animationsEnabled: true
     property bool shadowEnabled: true
+    property bool alignEnd: false
     // Directional choice reveals already animate paint through clipping.
     property bool entranceFadeEnabled: !((trigger as Templates.Control)?.visualFocus ?? false)
     property Item inputSurface: background
@@ -18,7 +19,10 @@ Controls.Popup {
     readonly property real below: Math.max(0, (host ? host.height : 0) - triggerPosition.y - trigger.height - Style.smallSpacing - Style.popupShadowPadding)
     readonly property real above: Math.max(0, triggerPosition.y - Style.smallSpacing - Style.popupShadowPadding)
     readonly property bool flipped: below < implicitHeight && above > below
-    readonly property real requestedX: Math.max(Style.popupShadowPadding, Math.min(triggerPosition.x, (host ? host.width : width) - width - Style.popupShadowPadding)) - triggerPosition.x
+    readonly property real requestedX: {
+        const alignedX = triggerPosition.x + (alignEnd ? trigger.width - width : 0);
+        return Math.max(Style.popupShadowPadding, Math.min(alignedX, (host ? host.width : width) - width - Style.popupShadowPadding)) - triggerPosition.x;
+    }
     readonly property real requestedY: flipped ? -height - Style.smallSpacing : trigger.height + Style.smallSpacing
 
     PopupHostReservation {

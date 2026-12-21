@@ -87,7 +87,7 @@ Scope {
     PanelPopover {
         id: sharedPopup
         continuityEnabled: root.services.settings?.snapshot.panel.popupContinuity !== false
-        screenshotBusy: root.services.notificationCaptureActive === true
+        screenshotBusy: root.services.screenshotBusy === true
         animationsEnabled: root.animationsEnabled
         panelWindow: panel
         panelHeight: root.barHeight
@@ -262,7 +262,7 @@ Scope {
             height: 2
             radius: 1
             // Network's fixed layout bounds are half a pixel left of its artwork.
-            x: (owner?.iconCenterX ?? 0) + (owner === root.networkControl ? 0.5 : 0) - width / 2
+            x: (owner?.iconCenterX ?? 0) + (owner?.glyphOffsetX ?? 0) + (owner === root.networkControl ? 0.5 : 0) - width / 2
             // The control is vertically centered in the bar, not bar-height.
             y: parent ? parent.mapFromItem(frame, 0, frame.height - height).y : 0
             z: 2
@@ -609,6 +609,8 @@ Scope {
                 visible: !!controller && root.services.settings?.snapshot.panel.notificationButton !== false
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
+                // The battery's wider artwork leaves less visible space on this side.
+                glyphOffsetX: systemButtons.visibleAfter(outputButton) === bell && systemButtons.visibleAfter(bell) === batteryButton ? -3 : 0
                 readonly property Item popupAnchor: visible ? bell : controlsButton
                 popupActive: root.ownsPopup && root.coordinator.current === bell && sharedPopup.opened
                 menuComponent: NotificationMenu {
@@ -628,7 +630,8 @@ Scope {
                 objectName: "panelControls"
                 notificationController: root.services.notificationState || null
                 onNotificationsRequested: keyboard => root.openHistory(keyboard)
-                onSessionRequested: keyboard => root.services.requestSession(root.screen, keyboard)
+                sessionController: root.services.sessionController ?? null
+                sessionAvailable: root.services.sessionActionsAvailable === true
                 weather: root.services.weather || null
                 brightness: root.services.brightness || null
                 stats: root.services.systemStats || null

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Layouts
 import QtQml.Models
 import "components"
 import "components/PanelStyle.js" as Style
@@ -8,6 +9,9 @@ import "components/PanelStyle.js" as Style
 Controls.Control {
     id: root
     property bool animationsEnabled: true
+    property bool compact: false
+    // Keep the current view painted while screenshot selection owns input.
+    property bool actionsAvailable: true
     required property var controller
     property string pendingId: ""
     property string confirmation: ""
@@ -31,13 +35,13 @@ Controls.Control {
     }
     signal actionAccepted
     signal confirmationAccepted
-    implicitWidth: Math.max(Style.contentWidth, restContents.implicitWidth)
+    implicitWidth: compact ? 216 : Math.max(Style.contentWidth, restContents.implicitWidth)
     implicitHeight: contents.implicitHeight + topPadding + bottomPadding
     Accessible.name: "Session"
     Accessible.role: Accessible.Dialog
     padding: 0
     // The frame clips scrolling at the content edge; reserve the ring's outset.
-    topPadding: Style.focusRingOffset + Style.focusRingWidth
+    topPadding: compact && !pendingId ? 0 : Style.focusRingOffset + Style.focusRingWidth
     bottomPadding: topPadding
 
     function reset() {
@@ -77,7 +81,7 @@ Controls.Control {
         forceActiveFocus(reason);
     }
     function choose(row, reason = Qt.OtherFocusReason) {
-        if (!row.available || controller.busy)
+        if (!actionsAvailable || !row.available || controller.busy)
             return;
         if (row.confirmation) {
             confirmationTriggers = actionButtons().filter(button => button.modelData.confirmation).map(button => button.mapToItem(null, Qt.rect(0, 0, button.width, button.height)));
@@ -144,7 +148,7 @@ Controls.Control {
             event.accepted = true;
             return;
         }
-        if (activationKey && (confirmationGuarded || !pendingId && controller.busy)) {
+        if (activationKey && (!actionsAvailable || confirmationGuarded || !pendingId && controller.busy)) {
             event.accepted = true;
             return;
         }
@@ -216,12 +220,12 @@ Controls.Control {
         id: restFocus
         objectName: "sessionFocusGroup"
         members: root.pendingId ? [] : root.actionButtons()
-        axis: "horizontal"
+        axis: root.compact ? "vertical" : "horizontal"
         wrap: true
         onlyStop: true
         onNavigationKey: {
             root.keyboardInput = true;
-            const current = currentMember as SessionActionRow;
+            const current = currentMember as PopupCommand;
             if (current && current.activeFocus)
                 current.focusReason = Qt.TabFocusReason;
         }
@@ -249,11 +253,14 @@ Controls.Control {
             color: PopupStyle.foreground
             wrapMode: Text.Wrap
         }
-        Row {
+        GridLayout {
             id: restContents
             visible: !root.pendingId
             enabled: visible
-            spacing: 0
+            width: root.compact ? parent.width : implicitWidth
+            columns: root.compact ? 1 : 2
+            rowSpacing: 0
+            columnSpacing: 0
             Repeater {
                 id: groups
                 model: [["session.lock", "session.suspend"], ["session.logout", "session.restart", "session.shutdown"]]
@@ -262,25 +269,24 @@ Controls.Control {
                     required property var modelData
                     required property int index
                     rows: rowRepeater
-                    // A divider with 16px either side separates the groups.
-                    readonly property real lead: index > 0 ? 4 * Style.compactSpacing + 1 : 0
-                    implicitWidth: lead + groupRows.implicitWidth
-                    implicitHeight: groupRows.implicitHeight
-                    width: implicitWidth
-                    height: implicitHeight
+                    // Leave 8px either side of the menu divider, 16px between tiles and divider.
+                    readonly property real lead: index > 0 ? (root.compact ? 2 : 4) * Style.compactSpacing + 1 : 0
+                    implicitWidth: (root.compact ? 0 : lead) + groupRows.implicitWidth
+                    implicitHeight: (root.compact ? lead : 0) + groupRows.implicitHeight
+                    Layout.fillWidth: root.compact
                     Rectangle {
                         objectName: group.index > 0 ? "sessionGroupSeparator" : ""
                         visible: group.index > 0
-                        x: (group.lead - width) / 2
-                        y: 0
-                        width: 1
-                        height: parent.height
+                        x: root.compact ? 0 : (group.lead - width) / 2
+                        y: root.compact ? (group.lead - height) / 2 : 0
+                        width: root.compact ? parent.width : 1
+                        height: root.compact ? 1 : parent.height
                         color: PopupStyle.popupEdge
                     }
-                    Row {
+                    GridLayout {
                         id: groupRows
                         readonly property real commandHeight: {
-                            let height = Style.sessionTileHeight;
+                            let height = root.compact ? Style.popupCommandHeight : Style.sessionTileHeight;
                             for (let i = 0; i < rowRepeater.count; i++) {
                                 const row = rowRepeater.itemAt(i);
                                 if (row)
@@ -288,18 +294,47 @@ Controls.Control {
                             }
                             return height;
                         }
-                        x: group.lead
-                        spacing: Style.sessionTileGap
+                        x: root.compact ? 0 : group.lead
+                        y: root.compact ? group.lead : 0
+                        width: root.compact ? group.width : implicitWidth
+                        columns: root.compact ? 1 : Math.max(1, rowRepeater.count)
+                        rowSpacing: 0
+                        columnSpacing: Style.sessionTileGap
                         Repeater {
                             id: rowRepeater
                             model: group.modelData.map(id => root.controller.rows.find(row => row.id === id)).filter(Boolean)
+                            delegate: root.compact ? menuCommand : tileCommand
+                        }
+                        Component {
+                            id: menuCommand
+                            PopupCommand {
+                                required property var modelData
+                                objectName: modelData.id
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: groupRows.commandHeight
+                                animationsEnabled: root.animationsEnabled
+                                horizontalAlignment: Text.AlignLeft
+                                flat: true
+                                paintRadius: 0
+                                ringInset: true
+                                text: modelData.text
+                                pending: !root.actionsAvailable || !modelData.available || root.controller.busy
+                                pendingText: root.controller.busy && root.activeId === modelData.id ? root.progressiveVerb : ""
+                                label.color: !modelData.available || root.controller.busy && busyPaint.marked && !pendingText ? PopupStyle.disabledText : textColor
+                                Accessible.description: pendingText || modelData.unavailableReason || (modelData.confirmation ? "Asks to confirm" : "")
+                                onClicked: root.choose(modelData, root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason)
+                                Keys.forwardTo: [root]
+                            }
+                        }
+                        Component {
+                            id: tileCommand
                             SessionActionRow {
                                 id: actionButton
                                 animationsEnabled: root.animationsEnabled
                                 required property var modelData
                                 tile: true
                                 destructive: actionId === "session.shutdown"
-                                height: groupRows.commandHeight
+                                Layout.preferredHeight: groupRows.commandHeight
                                 actionId: modelData.id
                                 objectName: modelData.id
                                 // A pending tile reads only an ellipsis; the verb stays in its description.
@@ -331,8 +366,9 @@ Controls.Control {
                 width: (parent.width - parent.spacing) / 2
                 height: Math.max(Style.popupButtonHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
                 text: "Cancel"
+                pending: !root.actionsAvailable
                 refusesPresses: root.confirmationGuarded
-                onClicked: if (!root.confirmationGuarded)
+                onClicked: if (root.actionsAvailable && !root.confirmationGuarded)
                     root.cancel(root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason)
                 Keys.forwardTo: [root]
             }
@@ -344,11 +380,12 @@ Controls.Control {
                 height: Math.max(Style.popupButtonHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
                 text: root.controller.rows.find(row => row.id === root.pendingId)?.text || "Confirm"
                 enabled: !root.controller.busy
+                pending: !root.actionsAvailable
                 refusesPresses: root.confirmationGuarded
                 Keys.forwardTo: [root]
                 onClicked: {
                     const id = root.pendingId;
-                    if (!id || root.controller.busy || root.confirmationGuarded)
+                    if (!root.actionsAvailable || !id || root.controller.busy || root.confirmationGuarded)
                         return;
                     root.cancel(root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
                     if (root.controller.activate(id, true)) {

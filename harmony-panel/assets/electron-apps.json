@@ -1,14 +1,18 @@
 [
-    {
-        "desktopEntries": ["discord", "com.discordapp.Discord"],
-        "appNames": ["Discord"]
-    },
-    {
-        "desktopEntries": ["vesktop"],
-        "appNames": ["Vesktop"]
-    },
-    {
-        "desktopEntries": ["dev.lizardbyte.app.Sunshine"],
-        "appNames": ["Sunshine"]
-    }
+  {
+    "desktopEntries": ["discord", "com.discordapp.Discord"],
+    "appNames": ["Discord"]
+  },
+  {
+    "desktopEntries": ["vesktop"],
+    "appNames": ["Vesktop"]
+  },
+  {
+    "desktopEntries": ["dev.lizardbyte.app.Sunshine"],
+    "appNames": ["Sunshine"]
+  },
+  {
+    "desktopEntries": ["AndroidMessages", "pw.kmr.amd", "io.github.OrangeDrangon.android-messages-desktop"],
+    "appNames": ["Android Messages", "Android Messages Desktop"]
+  }
 ]
