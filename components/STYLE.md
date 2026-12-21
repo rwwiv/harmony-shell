@@ -804,13 +804,18 @@ owner verification. The previous service-free fixture was removed with the old s
 - Popup frames and the launcher share `TouchpadScrollController.qml` for pixel
   gestures and release momentum. Keep mouse-wheel handling separate, stop momentum
   on close/reset, and never add a second tail after platform momentum.
-  `wheelStep` defaults to 48px. The picker uses 84px and notification history
-  uses 240px. All three glide over 220ms with OutCubic easing for unphased notches,
+  `wheelStep` defaults to 48px. The launcher uses 96px, the stdin picker 84px
+  and notification history 240px. All glide over 220ms with OutCubic easing for unphased notches,
   including TouchPad-labelled wheels. Besides angle-only events, the captured
   120-angle/15-pixel signature counts as a notch (whole 120-unit multiples,
   no horizontal delta, no phase).
   Other pixel input and phased gestures retain the continuous touchpad path.
-  The picker and notification history both use 3.5× continuous touchpad gain.
+  Containers tune travel: the stdin picker and notification history use the
+  default 3.5× touchpad gain, and the launcher uses 4×. Release tuning is
+  shared: no coast below 500px/s, full uncapped launch speed from 1,500px/s,
+  and decay retaining 87.2%–90.5% of speed per 16ms. Tune this in
+  `TouchpadScrollController.qml`, not in individual surfaces.
+  Both picker modes include viewport margins in their scroll bounds.
   Repeated notches accumulate against the pending destination; reversals start
   from the current position. `stop()` cancels all motion; `stopWheel()` cancels
   only custom wheel travel, including before a consumer replaces its model.

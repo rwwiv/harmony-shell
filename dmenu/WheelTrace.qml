@@ -34,6 +34,7 @@ WheelHandler {
         console.warn("harmony-scroll " + JSON.stringify({
             boundary: boundary,
             sequence: serial,
+            timeMs: Date.now(),
             phase: event.phase,
             deviceType: event.device.type,
             pointerType: event.device.pointerType,

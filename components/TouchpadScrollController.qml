@@ -11,19 +11,27 @@ WheelHandler {
     property real speed: 3.5
     // Opt-in for surfaces whose children own horizontal gestures.
     property bool verticalOnly: false
-    // Consumers tune travel, never gesture classification or motion physics.
+    // Picker views include their margins in the scrollable extent.
+    property bool includeMargins: false
     property real wheelStep: 48
+    property string traceContext: ""
+    property var tracedCoast: null
     readonly property int wheelAnimationDuration: 220
     property real wheelPosition: 0
     property real wheelTarget: 0
     property real wheelDirection: 0
     readonly property bool momentumActive: momentum.running
-    readonly property real minimumY: flickable.originY
-    readonly property real maximumY: Math.max(minimumY, minimumY + flickable.contentHeight - flickable.height)
+    readonly property real minimumY: flickable.originY - (includeMargins ? flickable.topMargin : 0)
+    readonly property real maximumY: Math.max(minimumY, flickable.originY + flickable.contentHeight + (includeMargins ? flickable.bottomMargin : 0) - flickable.height)
     readonly property int sampleWindow: 100
-    readonly property real maximumVelocity: 2500
-    readonly property real minimumVelocity: 50
-    readonly property real friction: 0.96
+    // Release physics are shared; consumers only tune gesture travel.
+    readonly property real releaseDeadZone: 500
+    readonly property real releaseFullSpeed: 1500
+    readonly property real friction: 0.872
+    readonly property real fastReleaseFriction: 0.905
+    readonly property real releaseRampStart: 2500
+    readonly property real releaseRampEnd: 12000
+    property real coastFriction: friction
     readonly property real stopVelocity: 5
     property var samples: []
     property real velocity: 0
@@ -79,8 +87,36 @@ WheelHandler {
     }
 
     function stopWheel() {
+        if (traceContext && wheelAnimation.running)
+            trace("wheel-interrupted", {position: flickable.contentY, target: wheelTarget});
         wheelAnimation.stop();
         wheelDirection = 0;
+    }
+
+    signal scrollInput
+
+    function trace(kind, fields) {
+        console.warn("harmony-scroll " + JSON.stringify(Object.assign({
+            boundary: "controller", view: traceContext, event: kind, timeMs: Date.now()
+        }, fields)));
+    }
+
+    function traceInput(event, route, before, appliedDelta) {
+        if (!traceContext)
+            return;
+        trace("input", {route: route, phase: event.phase, deviceType: event.device.type,
+            pixelY: event.pixelDelta.y, angleY: event.angleDelta.y, gain: speed,
+            requestedDelta: appliedDelta, before: before, after: flickable.contentY,
+            minimum: minimumY, maximum: maximumY});
+    }
+
+    function finishTracedCoast(reason) {
+        if (!tracedCoast)
+            return;
+        if (traceContext)
+            trace("coast-end", {reason: reason, durationMs: Date.now() - tracedCoast.time,
+                travel: flickable.contentY - tracedCoast.position, exitVelocity: velocity});
+        tracedCoast = null;
     }
 
     function stepWheel(delta) {
@@ -94,6 +130,8 @@ WheelHandler {
         wheelPosition = current;
         wheelAnimation.from = current;
         wheelAnimation.to = wheelTarget;
+        if (traceContext)
+            trace("wheel-glide", {from: current, target: wheelTarget, delta: delta, durationMs: wheelAnimationDuration});
         wheelAnimation.start();
     }
 
@@ -141,9 +179,12 @@ WheelHandler {
         property: "wheelPosition"
         duration: root.wheelAnimationDuration
         easing.type: Easing.OutCubic
+        onFinished: if (root.traceContext)
+            root.trace("wheel-end", {position: root.flickable.contentY, target: root.wheelTarget})
     }
 
     function stopMomentum() {
+        finishTracedCoast("interrupted");
         momentum.running = false;
         velocity = 0;
         samples = [];
@@ -189,7 +230,7 @@ WheelHandler {
         const elapsed = now - samples[0].time;
         if (elapsed > 0) {
             const distance = samples.slice(1).reduce((sum, entry) => sum + entry.delta, 0);
-            velocity = Math.max(-maximumVelocity, Math.min(maximumVelocity, distance * 1000 / elapsed));
+            velocity = distance * 1000 / elapsed;
         }
     }
 
@@ -199,7 +240,23 @@ WheelHandler {
         // Unphased devices release through WheelHandler's inactivity timeout.
         const allowedAge = phased ? sampleWindow : sampleWindow + activeTimeout * 1000;
         const fresh = samples.length > 1 && Date.now() - samples[samples.length - 1].time <= allowedAge;
-        const launch = !platformMomentum && fresh && Math.abs(velocity) >= minimumVelocity;
+        const sampledVelocity = velocity;
+        const launchVelocity = velocityForRelease(sampledVelocity);
+        const launch = !platformMomentum && fresh && Math.abs(launchVelocity) > stopVelocity;
+        if (launch) {
+            velocity = launchVelocity;
+            coastFriction = frictionForRelease(velocity);
+        }
+        if (traceContext) {
+            trace("release", {reason: platformMomentum ? "platform-momentum" : !fresh ? "stale-or-insufficient"
+                : launch ? "coast" : "dead-zone",
+                phased: phased, sampleCount: samples.length,
+                sampleAgeMs: samples.length ? Date.now() - samples[samples.length - 1].time : null,
+                rawVelocity: sampledVelocity, sampledVelocity: sampledVelocity, velocity: launch ? velocity : 0,
+                speedCap: null, friction: launch ? coastFriction : friction});
+            if (launch)
+                tracedCoast = {time: Date.now(), position: flickable.contentY};
+        }
         samples = [];
         pixelSession = false;
         platformMomentum = false;
@@ -209,32 +266,59 @@ WheelHandler {
             velocity = 0;
     }
 
+    function velocityForRelease(sampledVelocity) {
+        if (releaseFullSpeed <= releaseDeadZone)
+            return sampledVelocity;
+        const speed = Math.abs(sampledVelocity);
+        const t = Math.max(0, Math.min(1, (speed - releaseDeadZone) / (releaseFullSpeed - releaseDeadZone)));
+        // Ease through the threshold at both ends instead of jumping from
+        // no coast to the full sampled velocity.
+        return sampledVelocity * t * t * (3 - 2 * t);
+    }
+
+    function frictionForRelease(releaseVelocity) {
+        if (fastReleaseFriction === friction || releaseRampStart <= 0 || releaseRampEnd <= releaseRampStart)
+            return friction;
+        // Choose decay once at release. Log speed gives equal weight to
+        // proportional increases without further changing the initial velocity.
+        const speed = Math.max(releaseRampStart, Math.min(releaseRampEnd, Math.abs(releaseVelocity)));
+        const fraction = Math.log(speed / releaseRampStart) / Math.log(releaseRampEnd / releaseRampStart);
+        return friction + (fastReleaseFriction - friction) * fraction;
+    }
+
     onWheel: event => {
+        scrollInput();
+        const before = traceContext ? flickable.contentY : 0;
         if (isWheelStep(event)) {
             if (wheelStep > 0)
                 stepWheel(event.angleDelta.y / 120 * wheelStep);
             else
                 stopMomentum();
             event.accepted = wheelStep > 0;
+            traceInput(event, wheelStep > 0 ? "wheel-glide" : "native-wheel", before, wheelStep > 0 ? event.angleDelta.y / 120 * wheelStep : 0);
             return;
         }
         if (verticalOnly && !consumeWheel) {
             event.accepted = false;
+            traceInput(event, "pass-through", before, 0);
             return;
         }
         stopWheel();
         if (event.device.type === PointerDevice.Mouse) {
             event.accepted = false;
+            traceInput(event, "native-wheel", before, 0);
             return;
         }
         if (event.phase === Qt.ScrollBegin)
             stop();
         if (event.phase === Qt.ScrollEnd) {
+            traceInput(event, "touchpad-end", before, 0);
             release();
             event.accepted = true;
             return;
         }
         if (event.phase === Qt.ScrollMomentum) {
+            finishTracedCoast("platform-momentum");
             momentum.running = false;
             platformMomentum = true;
             samples = [];
@@ -246,9 +330,11 @@ WheelHandler {
             // Own the whole phased gesture, including its zero-delta begin.
             // Otherwise native Flickable sees a begin without its updates/end.
             event.accepted = event.phase !== Qt.NoScrollPhase;
+            traceInput(event, "no-pixel-delta", before, 0);
             return;
         }
 
+        finishTracedCoast("new-input");
         momentum.running = false;
         flickable.cancelFlick();
         pixelSession = true;
@@ -262,6 +348,7 @@ WheelHandler {
             velocity = 0;
         }
         event.accepted = true;
+        traceInput(event, event.phase === Qt.ScrollMomentum ? "platform-momentum" : "touchpad-pixels", before, delta);
     }
 
     onActiveChanged: {
@@ -278,12 +365,15 @@ WheelHandler {
         onTriggered: {
             const dt = Math.min(frameTime, 0.05);
             if (!root.move(root.velocity * dt)) {
+                root.finishTracedCoast("list-limit");
                 root.stop();
                 return;
             }
-            root.velocity *= Math.pow(root.friction, dt / 0.016);
-            if (Math.abs(root.velocity) < root.stopVelocity)
+            root.velocity *= Math.pow(root.coastFriction, dt / 0.016);
+            if (Math.abs(root.velocity) < root.stopVelocity) {
+                root.finishTracedCoast("decayed");
                 root.stop();
+            }
         }
     }
 }

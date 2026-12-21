@@ -43,9 +43,9 @@ values. Extend that hierarchy rather than copying another desktop's skin.
 
 | Role | Treatment |
 | --- | --- |
-| Launcher search query | Adwaita Sans, 23px, medium |
-| Launcher result name | Adwaita Sans, 16px, regular; calculations use Hack Nerd Font Mono |
-| Launcher result detail | Adwaita Sans, 13px, regular, including paths |
+| Launcher search query | Nimbus Sans, 25px, regular |
+| Launcher result name | Hack Nerd Font Mono, 18px, bold |
+| Launcher result detail | Hack Nerd Font Mono, 12px, regular, including paths |
 | Launcher inline status and stdin picker hints | Hack Nerd Font Mono, 11px, regular |
 | Existing panel popups | Keep their shared-controls typography unchanged |
 
@@ -60,36 +60,39 @@ compositor; do not claim a universal ratio.
 
 ## Launcher composition
 
-An empty launcher is a single integrated search surface: persistent magnifier,
+An empty launcher is a floating search surface: persistent magnifier,
 `Search…`, and nothing else. No mode tabs, idle footer, branding, settings button,
 or capability sentence. The query receives focus immediately.
 
-- Default width is 528px; compact height is 56px at normal font
+- Default width is 528px; search height is 58px at normal font
   metrics. Width remains configurable and screen-clamped.
-- The icon's 28px slot starts 20px from the frame. Query and result names share
-  a 64px left edge (20 + 28 + 16).
-- Results appear below the same search row, separated by a quiet rule. Their
-  viewport has an 8px horizontal inset; each row adds 12px before its icon or text.
+- The magnifier's 22px slot starts 14px from the frame, with 9px before the query.
+- Results appear in a separate pane 7px below search, inset 10px on both sides.
+  The highlight floats 6px inside the pane. Icon and label positions don't change
+  with selection.
 - A quiet rule separates applications from files. Highlight literal filename
   matches only, since apps may match invisible metadata.
 - Keep app names on a single line without subtitles. Desktop descriptions and
   generic names are optional, so using them would make the rows inconsistent.
   Elide file paths in the middle so the final folder remains visible.
-- Launcher rows are at least 52px high, with primary and optional secondary text arranged
-  as a vertically centered group, 1px between name and metadata, and at least
-  4px above and below that group. Do not stretch single-line labels into a fake
+- Launcher rows are at least 48px high, growing as needed for the measured
+  fonts, with primary and optional secondary text arranged
+  as a vertically centered group, 4px between name and metadata, and at least
+  2px above and below that group. Do not stretch single-line labels into a fake
   two-line hierarchy. Preserve app artwork; the search icon is a simple outline.
 - Fit the list to results up to the requested maximum, with no launcher footer.
   Keep the search position stable. Show provider failures in the empty list or
   beside the query when other results remain usable.
-- Fade list contents over 20px from the search divider and bottom edge only
-  while more content exists beyond that edge. The 8px end padding scrolls with
-  the results. Use an alpha mask, never a painted background gradient. The first
+- Fade list contents over 20px from the inset viewport's top and bottom edges
+  only while more content exists beyond that edge. Fixed 6px end insets keep
+  selection paint clear of the pane border. Use an alpha mask, never a painted
+  background gradient. The first
   and last rows remain unfaded at their respective scroll limits. Short lists
   need no fade. A shaderless renderer falls back to ordinary clipping.
 - The surface uses the unlightened theme base at 75% opacity, with a
-  fine low-opacity theme edge. List selection uses a faint neutral fill and a
-  1px outline. The emoji grid uses a 16% muted-text tint.
+  fine low-opacity theme edge. Dark list selection brightens the glass base
+  without changing its opacity. List selection has no outline or edge lighting.
+  The emoji grid uses a 16% muted-text tint.
   The shadow stays below the compositor's blur-alpha cutoff.
 
 ### Selection experiment
@@ -210,17 +213,23 @@ acceptance check is the user's desktop, on representative backgrounds.
 Hyprland owns the opening and closing fade. Do not add a QML opacity animation,
 slide, or scale on top. Internal result expansion remains 140ms OutCubic, with
 search position fixed. Preserve immediate focus, Escape and click-out dismissal,
-selection stability, and touchpad release momentum. Mouse-wheel input remains
-native; the reusable touchpad controller adapts DMS's sampled velocity and
-frame-based friction, without its extra in-gesture acceleration. Local pixel
-scaling starts at DMS's upstream 3.5; it is independent of
-styling. Preserve the native fallback toggle. Styling must not introduce startup
+selection stability, and touchpad release momentum. Unphased wheel notches
+travel 96px, or two standard result rows, with the shared 220ms glide. The
+touchpad controller adapts DMS's sampled velocity and frame-based friction
+without its extra in-gesture acceleration; local pixel travel uses a 4×
+multiplier. Preserve the native fallback toggle. Styling must not introduce startup
 I/O, another service, or new result providers.
 
 Pointer-selected row fill uses shared 80ms hover/release and 40ms press feedback.
-In the launcher list, the keyboard highlight slides between adjacent rows over
-80ms. Any scroll needed to clear the edge fade uses the same motion.
-Page jumps, wrapping, result changes and reduced motion snap.
+The launcher shows a Return hint at the trailing edge of the selected row,
+immediately for keyboard input or with an 80ms fade after 200ms of pointer
+stillness. Reduced motion skips the fade. Apps and
+files label it Open in 13px query type when space allows. The keyboard
+highlight snaps by default.
+The optional slide mode moves it between adjacent rows over 80ms,
+including any scroll needed to clear the edge fade.
+Keyboard navigation stops at the first and last list rows. Page jumps,
+result changes and reduced motion always snap.
 Logical selection, keyboard takeover, text, and activation remain immediate.
 Inverse selection changes both colors immediately to preserve contrast. The
 hosts' `animationsEnabled` disables and settles QML expansion and pointer paint;

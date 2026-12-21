@@ -18,29 +18,37 @@ QtObject {
     // Launcher geometry remains independent of panel appearance settings.
     readonly property real cornerScale: 1
     readonly property real outerRadius: 8 * cornerScale
-    readonly property real innerRadius: launcher ? 6 : 0
+    readonly property real innerRadius: launcher ? 7 : 0
+    readonly property int searchRadius: 17
+    readonly property int resultsRadius: 13
+    readonly property int resultsGap: launcher ? 7 : 0
+    readonly property int paneInset: launcher ? 10 : 0
+    readonly property int selectionInset: launcher ? 6 : 0
 
     required property bool launcher
     readonly property string technicalFontFamily: "Hack Nerd Font Mono"
-    readonly property string fontFamily: launcher ? "Adwaita Sans" : technicalFontFamily
-    readonly property int querySize: launcher ? 23 : 20
-    readonly property int primarySize: launcher ? 16 : 18
+    readonly property string queryFontFamily: launcher ? launcherFontFamily : technicalFontFamily
+    readonly property string launcherFontFamily: Qt.fontFamilies().some(family => family === "Nimbus Sans"
+        || family.startsWith("Nimbus Sans [")) ? "Nimbus Sans" : "Adwaita Sans"
+    readonly property int querySize: launcher ? 25 : 20
+    readonly property int primarySize: 18
     readonly property int glyphSize: 18
-    readonly property int descriptionSize: 13
     readonly property int secondarySize: 12
     readonly property int hintSize: 11
-    readonly property bool primaryBold: !launcher
-    readonly property int searchHeight: 56
-    readonly property int rowHeight: launcher ? 52 : 48
+    readonly property int searchHeight: launcher ? 58 : 56
+    readonly property int rowHeight: 48
     readonly property int footerHeight: launcher ? 0 : 32
-    readonly property int resultInset: 8
+    readonly property int resultInset: launcher ? 6 : 8
     readonly property int fileBoundaryPadding: 4
-    readonly property int rowInset: 12
-    readonly property int rowVerticalInset: launcher ? 4 : 6
-    readonly property int detailSpacing: launcher ? 1 : 4
+    readonly property int rowInset: launcher ? 16 : 12
+    readonly property int rowVerticalInset: launcher ? 2 : 6
+    readonly property int detailSpacing: 4
     readonly property int textInset: 20
-    readonly property int iconSize: launcher ? 28 : 24
-    readonly property int iconGap: launcher ? 16 : rowInset
+    readonly property int iconSize: 24
+    readonly property int iconGap: launcher ? 12 : rowInset
+    readonly property int searchIconInset: launcher ? 14 : textInset
+    readonly property int searchIconSize: launcher ? 22 : iconSize
+    readonly property int searchIconGap: launcher ? 9 : iconGap
     readonly property int badgeSize: 12
     readonly property int modeGlyphSize: launcher ? 20 : 24
     readonly property int thumbnailWidth: 96
@@ -50,8 +58,9 @@ QtObject {
     readonly property int emojiCellSize: 60
     readonly property int emojiCellInset: 4
     readonly property int listFadeSize: 20
-    readonly property int mouseWheelStep: 84
-    readonly property int labelInset: textInset + iconSize + iconGap
+    readonly property int mouseWheelStep: launcher ? 96 : 84
+    readonly property real touchpadScrollScale: launcher ? 4 : 3.5
+    readonly property int labelInset: searchIconInset + searchIconSize + searchIconGap
     readonly property color base: colors.base
     readonly property color surfaceBase: base
     readonly property color muted: colors.text
@@ -68,10 +77,13 @@ QtObject {
     // Light: a faint ink hairline; the surface's FloatShadow does the separating.
     readonly property color edge: light ? Qt.rgba(foreground.r, foreground.g, foreground.b, SharedStyle.lightHairlineOpacity) : Qt.rgba(outline.r, outline.g, outline.b, SharedStyle.launcherEdgeOpacity)
     readonly property color separator: Qt.rgba(outline.r, outline.g, outline.b, 0.10)
-    readonly property color selectionInk: light ? "#000000" : "#ffffff"
-    readonly property color listSelection: launcher ? Qt.rgba(selectionInk.r, selectionInk.g, selectionInk.b, 0.045) : selection
-    readonly property color listPressedSelection: launcher ? Qt.rgba(selectionInk.r, selectionInk.g, selectionInk.b, 0.095) : pressedSelection
-    readonly property color listSelectionOutline: Qt.rgba(selectionInk.r, selectionInk.g, selectionInk.b, 0.12)
+    property bool selectionGlass: true
+    readonly property color glassSelectionTint: Qt.rgba(1, 1, 1, 0.085)
+    readonly property color glassPressedTint: Qt.rgba(1, 1, 1, 0.135)
+    readonly property color listSelectionInk: light ? "#000000" : "#ffffff"
+    readonly property real listSelectionOpacity: 0.045
+    readonly property color listSelection: launcher ? Qt.rgba(listSelectionInk.r, listSelectionInk.g, listSelectionInk.b, listSelectionOpacity) : selection
+    readonly property color listPressedSelection: launcher ? Qt.rgba(listSelectionInk.r, listSelectionInk.g, listSelectionInk.b, listSelectionOpacity + 0.05) : pressedSelection
     readonly property color selection: invertSelection ? foreground : Qt.rgba(muted.r, muted.g, muted.b, launcher ? 0.16 : 0.07)
     readonly property color pressedSelection: Qt.rgba(muted.r, muted.g, muted.b, launcher ? 0.21 : 0.12)
     readonly property color selectionText: invertSelection ? base : foreground

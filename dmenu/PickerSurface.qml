@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import "components" as Shared
@@ -28,6 +30,7 @@ Item {
     // Desktop light preference, from the runtime root.
     property bool lightScheme: false
     property bool animationsEnabled: true
+    property bool slideSelection: false
     property bool scrollTrace: false
     readonly property int shadowPadding: shadowEnabled ? 24 : 0
     readonly property alias card: picker
@@ -44,26 +47,40 @@ Item {
     implicitWidth: Math.min(request.width + shadowPadding * 2, availableWidth - 32)
     implicitHeight: picker.implicitHeight + shadowPadding * 2
 
-    // Keep opacity below the launcher's Hyprland ignore_alpha threshold:
-    // the shadow darkens the backdrop but must not blur it into a halo.
-    RectangularShadow {
-        objectName: "panelShadow"
-        anchors.fill: picker
-        visible: root.shadowEnabled && !root.lightScheme
-        radius: picker.radius
-        blur: 24
-        spread: 0
-        offset.x: 0
-        offset.y: 0
-        color: Qt.rgba(0, 0, 0, 0.10)
+    component SurfaceShadow: Item {
+        id: shadow
+        required property real radius
+        // Stay below Hyprland's blur-alpha cutoff.
+        RectangularShadow {
+            anchors.fill: parent
+            visible: !root.lightScheme
+            radius: shadow.radius
+            blur: 24
+            color: Qt.rgba(0, 0, 0, 0.10)
+        }
+        Shared.FloatShadow {
+            anchors.fill: parent
+            visible: root.lightScheme
+            radius: shadow.radius
+        }
     }
 
-    // Light: the shared ink lip instead.
-    Shared.FloatShadow {
-        objectName: "panelLightShadow"
-        anchors.fill: picker
-        visible: root.shadowEnabled && root.lightScheme
-        radius: picker.radius
+    SurfaceShadow {
+        readonly property Item target: picker.appsMode ? picker.searchSurface : picker
+        x: picker.x + (picker.appsMode ? target.x : 0)
+        y: picker.y
+        width: target.width
+        height: target.height
+        radius: picker.appsMode ? picker.searchSurface.radius : picker.radius
+        visible: root.shadowEnabled
+    }
+    SurfaceShadow {
+        x: picker.x + picker.resultsSurface.x
+        y: picker.y + picker.resultsSurface.y
+        width: picker.resultsSurface.width
+        height: picker.resultsSurface.height
+        radius: picker.resultsSurface.radius
+        visible: root.shadowEnabled && picker.appsMode && picker.resultsSurface.visible
     }
 
     Picker {
@@ -75,6 +92,7 @@ Item {
         request: root.request
         lightScheme: root.lightScheme
         animationsEnabled: root.animationsEnabled
+        slideSelection: root.slideSelection
         scrollTrace: root.scrollTrace
         applications: root.applications
         fileResults: root.fileResults

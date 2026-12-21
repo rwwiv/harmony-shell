@@ -1,5 +1,11 @@
 # Harmony launcher
 
+`components/` is a standalone module. Individual file links share the scroll
+controller, edge fade, shadow, pointer motion, color mixing and `PopupStyle`
+source with the panel. The local `qmldir` registers the launcher's own singleton;
+its style tokens, palette and scheme stay local. Setup materializes the links
+as regular files under `dmenu/`.
+
 Quickshell resident search launcher. Super+Space opens a compact
 search bar; results appear after typing. The previous Walker binding remains commented out in Hyprland.
 Other Walker/Elephant menus are unchanged.
@@ -17,14 +23,14 @@ Run these yourself: the menu takes keyboard focus until Enter or Escape.
 harmony-launcher
 ```
 
-Type to filter, use Up/Down or Tab/Shift+Tab to move (wrapping), Enter to select,
+Type to filter, use Up/Down or Tab/Shift+Tab to move (stopping at either end), Enter to select,
 Escape or a click outside to cancel, or click a row to select. Outside-click
 dismissal uses Hyprland's focus-grab protocol. Actual pointer movement highlights the hovered
 row; typing selects the first filter match, and navigation keys take priority
 until the pointer moves again. List reflow and scrolling beneath a stationary
 pointer do not change selection. Geometry changes reset the pointer baseline
 to avoid treating a recentered window as mouse movement. Page Up/Page Down move by the visible row count,
-clamping at either end. Unphased wheel notches move 84px over 220ms
+clamping at either end. Unphased wheel notches move 96px over 220ms
 with OutCubic easing, including events labelled as touchpad input by Wayland.
 These local tokens live in `PickerStyle.qml`. Rapid notches accumulate their
 distance; reversing starts from the current position without a jump. The captured
@@ -38,12 +44,17 @@ pixels use `components/TouchpadScrollController.qml`, with release momentum adap
 [DankListView](https://github.com/AvengeMedia/dank-qml-common/blob/660b04470bb7937b970c862024bcadd7000e6a89/DankCommon/Widgets/DankListView.qml)
 (MIT notice in `LICENSE.dank-scroll`). Finger movement is immediate, without
 upstream's extra in-gesture acceleration. Recent velocity drives frame-based
-friction after release; platform-supplied momentum does not get a second tail.
+friction after release. Harmony's shared controller doesn't coast below 500px/s, blends in
+the sampled speed through 1,500px/s, then starts the coast at the full speed
+without a cap. It retains 87.2% of its speed per 16ms at coast launch speeds up
+to 2,500px/s, rising logarithmically to 90.5% at 12,000px/s. `components/TouchpadScrollController.qml`
+owns the release thresholds and decay curve; higher retention means a longer
+coast. Platform-supplied momentum does not get a second tail.
 Pausing before release clears stale velocity. Typing, keyboard navigation,
 clicking a row, and reopening cancel motion.
 
-`touchpadScrollScale: 3.5` in `Picker.qml` starts with DankListView's upstream
-speed. It is local tuning, not runtime auto-detection of compositor scaling. Set
+The launcher uses a `touchpadScrollScale` of 4, up from DankListView's upstream
+3.5. It is local tuning, not runtime auto-detection of compositor scaling. Set
 `touchpadMomentum: false` to restore fully native scrolling. Devices without
 scroll phases release via WheelHandler's inactivity timeout. Matching is
 case-insensitive, with contiguous matches ahead of fuzzy subsequence matches.
@@ -98,9 +109,11 @@ Set `searchFirst: false` in `Launcher.qml` to restore the empty-query app list.
 ### Wheel diagnostics
 
 `QS_SCROLL_TRACE=1` enables warning-level `harmony-scroll` records at the host,
-picker, and list boundaries. Records contain wheel deltas, device type, phase,
+picker, list and scroll controller. Boundary records contain wheel deltas, device type, phase,
 pointer coordinates, and viewport state before delivery and 120ms after the last
-event. They omit query text, keyboard input, and result identities. Tracing is
+event. Controller records add the selected input path, requested and actual
+travel, wheel glide targets, raw and adjusted release velocity, and coast duration,
+distance and stop reason. They omit query text, keyboard input, and result identities. Tracing is
 off by default. `blocking: false` leaves native delivery intact. Historical
 headless checks compared the same wheel sequences with tracing on and off;
 that suite has been removed pending a rewrite.
@@ -309,13 +322,15 @@ cause directories to be indexed.
 ## Appearance
 
 - 528px default width. Empty Auto search shows only the search field and padding,
-  with no results or footer. The launcher fits results up to 350px by default.
-  Set `--minheight 350 --maxheight 350` for a fixed list.
-- Integrated 56px search row with persistent magnifier and `Search…` placeholder.
-  One quiet outer edge replaces the nested input border.
-- The launcher uses Adwaita Sans for its 23px medium query, 16px results and
-  13px subtitles, including paths. Calculation results and 11px inline status use
-  Hack Nerd Font Mono.
+  with no results or footer. The launcher fits results up to 366px by default,
+  leaving a visible preview of the next row when the list overflows.
+  Set `--minheight 366 --maxheight 366` for a fixed list.
+- Floating 58px search field with a persistent magnifier and `Search…` placeholder.
+  The results pane opens 7px below it with a 10px side inset.
+- The 25px regular query and 13px Open hint use upright Nimbus Sans, with
+  Adwaita Sans as a fallback.
+  Results use Hack Nerd Font Mono: 18px bold names, 12px subtitles and 11px
+  inline status.
   The launcher placeholder uses 50% opacity and the magnifier 85%.
   Errors use Harmony's muted red (`#de6e7c`).
 - The panel uses the unlightened theme base (default `#1c1917`)
@@ -327,21 +342,24 @@ cause directories to be indexed.
 - The launcher-specific Hyprland `ignore_alpha = 0.3` blurs the 75%-opaque
   panel but excludes the shadow, preventing a blurred halo. Global dimming
   and other layer rules are unchanged. Reload Hyprland after changing this rule.
-- Query and result labels share a 64px left edge. The 28px icons sit at 20px,
-  with a 16px gap before the label. File badges are 12px.
-  Rows have a 52px minimum height, 1px between lines and an 8px horizontal viewport inset.
-- The selected list row uses a faint neutral fill and a 1px outline. Optional inversion is
+- The search icon sits 14px from the frame with a 9px gap to the query.
+  Result icons are 24px with a 12px gap to the label. File badges are 12px.
+  Rows start at 48px and grow to fit the measured fonts.
+- Dark list selection lightens the glass without raising its opacity. Light
+  mode uses a 4.5% black fill. Neither has an outline. Optional inversion is
   controlled by `invertSelection` in `PickerStyle.qml`; leave it `false` for
   the muted appearance. See [the design guide](../DESIGN.md).
-- The launcher uses an 8px frame and 6px selection corners. It ignores the
+- Search, results and selection have 17px, 13px and 7px corners respectively.
+  Selection sits 6px inside the results pane. The launcher ignores the
   panel's `appearance.roundedCorners` setting and fixes its engine-local
   `PopupStyle.roundedCorners` to `true`; `PickerStyle.cornerScale` is fixed at 1.
-  Shadows follow the same frame radius. The 1px outer edge uses theme border RGB
+  Shadows follow each surface's radius. The 1px outer edge uses theme border RGB
   at 10% opacity, shared with the OSD's edge treatment.
   Launcher names and metadata form a centered block with at least
-  4px vertical padding. Single-line labels stay centered in the same row height.
-- Overflowing results fade over 20px from the search divider and bottom edge
-  through an alpha mask. The 8px end padding scrolls with the results.
+  2px vertical padding. Single-line labels stay centered in the same row height.
+- Overflowing results fade over 20px from the list viewport's top and bottom
+  edges through an alpha mask. Fixed 6px end insets keep highlights clear of
+  the pane border.
   At the start/end, the corresponding edge stays
   unfaded. Set `listEdgeFade: false` in `Picker.qml` to disable it; software-only
   rendering falls back to clipping. Fade size lives in `PickerStyle.qml`.
@@ -366,6 +384,13 @@ mask are released immediately on close; Hyprland handles the visual fade.
 Pointer-selected row fills use the shared 80ms hover/release and 40ms press
 feedback. Selection targets, text, keyboard feedback, and activation stay
 immediate. Inverse selection switches colors immediately to preserve contrast.
+The selected row shows a Return hint immediately for keyboard input and after
+the pointer rests for 200ms, with a short fade unless reduced motion is on.
+Apps and files show Open text when space allows.
+Keyboard selection snaps by default. Use `harmony-launcher --selection-motion
+slide` to try the adjacent-row slide, or `harmony-launcher --selection-motion
+snap` to switch back.
+This changes the running launcher without opening it and resets on restart.
 The launcher follows the desktop portal's reduced-motion
 preference. Set `HARMONY_REDUCED_MOTION=1` in its environment to skip QML
 decorative motion even without portal support. Selection and wheel/touchpad

@@ -40,8 +40,9 @@ not a pip-only virtual environment.
 
 Harmony does not bundle fonts. Install `JetBrainsMono Nerd Font` for the panel
 and shared controls' icon glyphs and `Hack Nerd Font Mono` for the launcher's
-monospace text. The launcher uses `Adwaita Sans` (`adwaita-fonts` on Arch)
-for queries, app names and descriptions. Qt substitutes a local font if absent.
+monospace results and status text. The launcher prefers `Nimbus Sans` (`gsfonts`
+on Arch) for the query, then `Adwaita Sans` (`adwaita-fonts` on
+Arch). Qt substitutes a local font if neither is installed.
 
 ## Feature dependencies
 

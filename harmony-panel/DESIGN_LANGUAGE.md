@@ -54,7 +54,7 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 
 | Surface | Native contract | Rules that produce it |
 | --- | --- | --- |
-| Launcher | compositor fade (179ms in, 139ms out) over still, opaque content; card height on `m.disclosure` while open; keyboard selection instant, pointer selection on `m.hover`; 84px wheel glide | M4, M8, M10, M3, M12 |
+| Launcher | compositor fade (179ms in, 139ms out) over still, opaque content; card height on `m.disclosure` while open; keyboard selection instant, pointer selection on `m.hover`; 96px wheel glide | M4, M8, M10, M3, M12 |
 | Regular OSD | compositor fade; level, waves and text jump; 1200ms hold restarted per event; reversible mute morph on `m.morph` from the form last shown; a static namespace for the opt-out | M2, M4, M6, M8, M13, O6, O7, M14 |
 | Voxtype theme | the layer fade; strip-to-pill change on `m.shift` either way; a dot loop with a static form; 250ms stale clear | M4, M8, M11, O6, O7 |
 | Bar | default right group Tray · Tailscale · Launcher · Tunnels · Bluetooth · Network · Microphone · Volume · Battery · 和 (where present); clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; delayed hints; never moves for status feedback | M2, M9, O5, rule 7 |
@@ -1662,7 +1662,7 @@ them, and the opt-out never touches them.
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | Notifications.js, NotificationState.qml | `native` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
-| `f.scroll` | touchpad 1:1 × speed with momentum; 220ms wheel glide, 48px in popups, 84px in the launcher, 240px in notification history | TouchpadScrollController.qml | `native` |
+| `f.scroll` | touchpad 1:1 × speed with momentum; 220ms wheel glide, 48px in popups, 96px in the launcher, 84px in the stdin picker, 240px in notification history | TouchpadScrollController.qml | `native` |
 | `f.swipe` | projected end = offset + 0.4s × velocity; commit past half the card | NotificationCard.qml | `native` |
 | `safety.captureHandoff` | unmap, wait 120ms, poll the compositor's layers; a 600s helper deadline | CaptureSurface.qml, capture_menu.py | `native` |
 

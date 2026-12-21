@@ -56,6 +56,7 @@ Scope {
     property int stopDepth: 0
     property bool searchFirst: true
     property bool animationsEnabled: MotionPreference.animationsEnabled
+    property bool slideSelection: false
     property bool contentSearchEnabled: true
     readonly property bool scrollTrace: Quickshell.env("QS_SCROLL_TRACE") === "1"
     Component.onCompleted: {
@@ -128,6 +129,14 @@ Scope {
         }
         function isOpen(): bool {
             return launcherState.opened;
+        }
+        function setSelectionMotion(mode: string): string {
+            if (root.stopping)
+                return "stopping";
+            if (mode !== "snap" && mode !== "slide")
+                return "invalid selection motion";
+            root.slideSelection = mode === "slide";
+            return mode;
         }
         function toggle(options: string): string {
             if (root.stopping)
@@ -320,7 +329,10 @@ Scope {
         implicitWidth: surface.implicitWidth
         implicitHeight: surface.windowHeight
         mask: Region {
-            item: launcherState.opened ? surface.card : null
+            item: launcherState.opened ? surface.card.searchSurface : null
+            Region {
+                item: launcherState.opened && surface.card.resultsSurface.visible ? surface.card.resultsSurface : null
+            }
         }
 
         HyprlandFocusGrab {
@@ -333,6 +345,7 @@ Scope {
             id: surface
             opened: launcherState.opened
             animationsEnabled: root.animationsEnabled
+            slideSelection: root.slideSelection
             scrollTrace: root.scrollTrace
             request: launcherState.request
             lightScheme: Scheme.ColorScheme.light

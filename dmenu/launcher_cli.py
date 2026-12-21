@@ -81,7 +81,7 @@ def add_display_options(parser, prompt):
     parser.add_argument("-p", "--prompt", default=prompt)
     parser.add_argument("--width", type=int, default=528, help="panel width in logical pixels")
     parser.add_argument("--minheight", type=int, help="minimum list height (set equal to --maxheight for fixed sizing)")
-    parser.add_argument("--maxheight", type=int, default=350, help="maximum list height")
+    parser.add_argument("--maxheight", type=int, default=366, help="maximum list height")
 
 
 def parse_display_args(parser, argv):
@@ -107,12 +107,15 @@ def parse_launcher_args(argv):
     action.add_argument("--preview-clipboard", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--copy-clipboard", metavar="ID", help=argparse.SUPPRESS)
     parser.add_argument("--mode", choices=("auto", "clipboard", "emoji"), default="auto")
+    action.add_argument("--selection-motion", choices=("snap", "slide"), help="change selection motion in the running launcher")
     action.add_argument("--refresh-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--service-action", choices=("run", "ready", "stop"), help=argparse.SUPPRESS)
     add_display_options(parser, "Search…")
     parser.set_defaults(program="harmony-launcher", minheight=0)
     args = parse_display_args(parser, argv)
+    if args.selection_motion is not None and args.command != "toggle":
+        parser.error("--selection-motion cannot be combined with start or stop")
     if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons or args.service_action) and args.command != "toggle":
         parser.error("private helper actions cannot be combined with start or stop")
     return args
@@ -379,6 +382,12 @@ def run_args(args):
             return search_files(content=True)
         if getattr(args, "open_file", None) is not None:
             open_file(args.open_file)
+            return 0
+        if args.selection_motion is not None:
+            response = launcher_ipc("setSelectionMotion", args.selection_motion)
+            if response.returncode or response.stdout.strip() != args.selection_motion:
+                raise ValueError(f"launcher selection motion was not acknowledged: {ipc_detail(response)}")
+            print(args.selection_motion)
             return 0
         if args.launch_app is not None:
             launch_application(args.launch_app)

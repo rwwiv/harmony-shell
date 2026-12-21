@@ -1558,7 +1558,7 @@ back to the first remaining adapter without scanning. Details and the picker use
 this target; the Wi-Fi power action applies to all adapters.
 
 Popover scrolling shares `components/TouchpadScrollController.qml` with the
-launcher: the same pixel scaling and release momentum, without doubling platform
+launcher: each surface sets its own gain and release settings, without doubling platform
 momentum. Mouse wheels scroll by discrete steps; closing or resetting stops momentum.
 Every popup scroll region except a select also uses the shared 16px edge fade;
 indicators stay outside the layer and use the shared 450ms activity hold. A select
