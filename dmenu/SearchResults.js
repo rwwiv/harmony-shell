@@ -32,23 +32,6 @@ function parentFolder(path, home) {
     return display.replace(/[\r\n\t]/g, " ");
 }
 
-// Only the tags we supply may become markup. Never interpret a filename or
-// search expression as styled text or a regular expression.
-function highlightedFilename(name, query, ink) {
-    const escape = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    if (!query)
-        return escape(name);
-    const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-    let output = "";
-    let start = 0;
-    let match;
-    while ((match = pattern.exec(name)) !== null) {
-        output += escape(name.slice(start, match.index)) + '<font color="' + ink + '">' + escape(match[0]) + '</font>';
-        start = pattern.lastIndex;
-    }
-    return output + escape(name.slice(start));
-}
-
 function fileRows(rows, iconSource, resolveBadge, content, home) {
     return rows.map(row => ({
         kind: "file",

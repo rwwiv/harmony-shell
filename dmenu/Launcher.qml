@@ -19,6 +19,14 @@ Scope {
     }
     readonly property var initialRequest: JSON.parse(Quickshell.env("QS_LAUNCHER_REQUEST"))
     readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => iconCache.resolve(icon), exclusions.ids)
+    // DesktopEntries has no ready flag. The initial empty model is ambiguous.
+    property bool catalogueChanged: false
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() {
+            root.catalogueChanged = true;
+        }
+    }
     IconCache {
         id: iconCache
         active: !root.stopping
@@ -32,6 +40,9 @@ Scope {
     }
     LauncherExclusions {
         id: exclusions
+    }
+    LauncherSettings {
+        id: settings
     }
     ApplicationUsage {
         id: usage
@@ -112,6 +123,11 @@ Scope {
         id: launcherState
         initialRequest: root.initialRequest
         onOpening: {
+            // Switching modes can also emit opening while the window is visible.
+            if (!launcherState.opened) {
+                surface.joined = settings.style === "joined";
+                surface.boldQuery = settings.boldQuery;
+            }
             // A slow handoff or a late state load must not move an open list.
             surface.card.applicationUsage = usage.counts;
             surface.card.resetForOpen();
@@ -350,9 +366,11 @@ Scope {
             request: launcherState.request
             lightScheme: Scheme.ColorScheme.light
             applications: root.applications
+            applicationsObserved: root.catalogueChanged || DesktopEntries.applications.values.length > 0
             fileResults: SearchResults.combinedFiles(fileSearch, contentSearch, surface.card.effectiveQuery, root.fileIcon, name => iconCache.resolveBadge(name), Quickshell.env("HOME"))
             fileResultQuery: surface.card.effectiveQuery
             fileSearchStatus: SearchResults.fileStatus(fileSearch.status, contentSearch.status)
+            fileSearchPending: fileSearch.status === "searching" || contentSearch.status === "searching"
             selectedMode: launcherState.mode
             searchFirst: root.searchFirst
             calculationResults: SearchResults.calculationRows(calculator.rows, calculator.resultQuery, root.calculatorIcon)

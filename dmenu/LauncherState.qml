@@ -17,13 +17,12 @@ QtObject {
             opened = false;
             return "closed";
         }
-        if (!parsed || typeof parsed.prompt !== "string" || !Number.isFinite(parsed.width) || parsed.width < 160 || parsed.width > 4096 || !Number.isFinite(parsed.minHeight) || !Number.isFinite(parsed.maxHeight) || parsed.minHeight < 0 || parsed.minHeight > parsed.maxHeight || parsed.maxHeight > 2160)
+        if (!parsed || !Number.isFinite(parsed.width) || parsed.width < 160 || parsed.width > 4096 || !Number.isFinite(parsed.minHeight) || !Number.isFinite(parsed.maxHeight) || parsed.minHeight < 0 || parsed.minHeight > parsed.maxHeight || parsed.maxHeight > 2160)
             throw new Error("Invalid launcher display options");
         request = Object.assign({}, initialRequest, {
             width: parsed.width,
             minHeight: parsed.minHeight,
-            maxHeight: parsed.maxHeight,
-            prompt: parsed.prompt
+            maxHeight: parsed.maxHeight
         });
         mode = nextMode;
         // Clear the previous query before mapping the window or animating it.

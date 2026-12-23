@@ -46,7 +46,7 @@ function rows(entries, resolveIcon, excluded = []) {
     return visible.map(entry => ({
         text: counts.get(entry.name) > 1 ? entry.name + "  (" + entry.id + ")" : entry.name,
         desktopId: entry.id,
-        searchFields: [entry.name, entry.genericName || "", ...(entry.keywords || []), entry.id],
+        searchFields: [entry.name, ...(entry.keywords || []), entry.id],
         iconSource: resolveIcon(entry.icon || "application-x-executable")
     })).sort((a, b) => a.text.localeCompare(b.text) || a.desktopId.localeCompare(b.desktopId));
 }

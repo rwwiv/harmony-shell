@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 import "components" as Shared
 import "components/PanelStyle.js" as SharedStyle
@@ -14,10 +15,12 @@ Rectangle {
     required property var request
     property real listHeightLimit: request.maxHeight
     property var applications: []
+    property bool applicationsObserved: true
     property var applicationUsage: null
     property var fileResults: []
     property string fileResultQuery: ""
     property string fileSearchStatus: "idle"
+    property bool fileSearchPending: fileSearchStatus === "searching"
     property string selectedMode: "auto"
     property string activatedMode: ""
     onSelectedModeChanged: activatedMode = ""
@@ -33,6 +36,7 @@ Rectangle {
     property var emojiChoices: ({})
     property string emojiPreferenceError: ""
     readonly property bool appsMode: request.apps === true
+    readonly property string prompt: appsMode ? qsTr("Search") : (request.prompt ?? "")
     property bool searchFirst: false
     readonly property var modeSuggestions: appsMode ? SearchMode.suggestions(search.text) : []
     readonly property bool suggestingModes: modeSuggestions.length > 0
@@ -46,17 +50,61 @@ Rectangle {
     readonly property var modeInfo: SearchMode.modes().find(row => row.mode === (activatedMode || selectedMode))
     readonly property string providerStatus: emojiEnabled ? emojiStatus : clipboardEnabled ? clipboardStatus : calculationEnabled ? calculationStatus : fileSearchEnabled ? fileSearchStatus : "idle"
     readonly property bool providerError: ["unavailable", "timeout", "error"].includes(providerStatus) || (emojiEnabled && emojiPreferenceError.length > 0)
+    readonly property bool searchingFiles: fileSearchEnabled && providerStatus === "searching"
     readonly property string providerMessage: {
         if (emojiEnabled)
             return emojiStatus === "error" ? "Emoji catalogue unavailable" : emojiPreferenceError;
-        if (providerStatus === "searching")
-            return calculationEnabled ? "Calculating…" : clipboardEnabled ? "Searching clipboard…" : "Searching files…";
         if (!providerError)
             return "";
         if (providerStatus === "unavailable")
             return calculationEnabled ? "Calculator unavailable · check Numbat" : clipboardEnabled ? "Clipboard unavailable" : "File search unavailable · start LocalSearch";
         const operation = calculationEnabled ? "Calculation" : clipboardEnabled ? "Clipboard search" : "File search";
         return operation + (providerStatus === "timeout" ? " timed out" : " failed");
+    }
+    readonly property bool contentPending: {
+        if (!appsMode || searchIdle || suggestingModes)
+            return false;
+        if (route.apps && !applicationsObserved)
+            return true;
+        if (fileSearchEnabled)
+            return fileSearchPending || (fileSearchStatus === "idle" && effectiveQuery.length >= 2);
+        if (emojiEnabled || clipboardEnabled || (calculationEnabled && effectiveQuery.length))
+            return providerStatus === "idle" || providerStatus === "searching";
+        return false;
+    }
+    // A replacement query can stay pending throughout both providers' debounces.
+    // Key the delay to the search, not each individual provider transition.
+    readonly property string waitingFor: visible && enabled && contentPending && !results.length && !providerError && !searchingFiles
+        ? route.mode + ":" + effectiveQuery : ""
+    property bool waitingMarked: false
+    onWaitingForChanged: {
+        waitingMarked = false;
+        if (waitingFor)
+            waitingDelay.restart();
+        else
+            waitingDelay.stop();
+    }
+    Timer {
+        id: waitingDelay
+        interval: 1000
+        onTriggered: root.waitingMarked = true
+    }
+    readonly property string emptyMessage: {
+        if (searchIdle || results.length)
+            return "";
+        if (providerError)
+            return providerMessage;
+        if (searchingFiles)
+            return qsTr("Searching files…");
+        if (contentPending)
+            return "";
+        if (calculationEnabled && calculationStatus !== "ok")
+            return calculationStatus === "invalid" ? "Enter a valid expression" : "Enter an expression";
+        if (fileSearchEnabled && fileSearchStatus === "idle")
+            return "Type at least two characters to search files";
+        if (appsMode && route.mode === "apps" && !applications.length)
+            return "No applications";
+        return "No results";
     }
     readonly property var results: {
         if (!appsMode)
@@ -81,7 +129,9 @@ Rectangle {
             return "";
         const selected = results[selectedIndex];
         const result = selected && selected.kind === "emoji" ? Emoji.preferred(selected, emojiChoices) : selected;
-        return result ? "Selected: " + result.text + (result.detail ? ". " + result.detail : "") : "No results";
+        if (!result)
+            return waitingMarked ? "Loading results" : emptyMessage;
+        return "Selected: " + result.text + (result.contentMatch ? ". File contents" : "") + (result.detail ? ". " + result.detail : "");
     }
     property string announcedSelection: ""
     property string resultsQuery: ""
@@ -106,6 +156,8 @@ Rectangle {
     property alias invertSelection: pickerStyle.invertSelection
     property alias cornerScale: pickerStyle.cornerScale
     property bool lightScheme: false
+    property bool joined: false
+    property bool boldQuery: true
     readonly property bool useSelectionGlass: pickerStyle.selectionGlass && appsMode && !lightScheme
     readonly property color baseColor: pickerStyle.base
     readonly property color textColor: pickerStyle.muted
@@ -123,10 +175,18 @@ Rectangle {
         (clipboardEnabled ? pickerStyle.thumbnailHeight : 0) + pickerStyle.rowVerticalInset * 2,
         Math.ceil(labelHeight) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
     readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + 20)
-    readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultsGap + pickerStyle.resultInset * 2)
+    readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultInset * 2)
     readonly property int fileBoundaryIndex: results[0]?.desktopId ? results.findIndex(row => row.kind === "file") : -1
     readonly property int fileBoundaryHeight: fileBoundaryIndex >= 0 ? 2 * pickerStyle.fileBoundaryPadding + 1 : 0
-    readonly property real requestedListHeight: request.inputOnly || searchIdle ? 0 : Math.min(listHeightLimit, Math.max(request.minHeight, emojiEnabled ? Math.max(1, Math.ceil(results.length / emojiColumns)) * pickerStyle.emojiCellSize : Math.max(1, results.length) * rowHeight + fileBoundaryHeight))
+    readonly property real requestedListHeight: {
+        if (request.inputOnly || searchIdle)
+            return 0;
+        const rowsHeight = emojiEnabled ? Math.max(1, Math.ceil(results.length / emojiColumns)) * pickerStyle.emojiCellSize
+                                        : Math.max(1, results.length) * rowHeight + fileBoundaryHeight;
+        // Recovery instructions can wrap beyond one row on narrow launchers.
+        const messageHeight = appsMode && emptyMessage ? emptyLabel.implicitHeight : 0;
+        return Math.min(listHeightLimit, Math.max(request.minHeight, rowsHeight, messageHeight));
+    }
     readonly property int fixedHeight: searchIdle ? searchHeight : expandedFixedHeight
     readonly property alias searchSurface: searchContainer
     readonly property alias resultsSurface: resultsPane
@@ -142,9 +202,9 @@ Rectangle {
 
     implicitWidth: request.width
     implicitHeight: fixedHeight + requestedListHeight
-    color: appsMode ? "transparent" : pickerStyle.surface
+    color: useSelectionGlass ? "transparent" : pickerStyle.surface
     radius: pickerStyle.outerRadius
-    border.width: appsMode ? 0 : 1
+    border.width: 1
     border.color: pickerStyle.edge
     // Clip results while the card expands.
     clip: true
@@ -152,6 +212,7 @@ Rectangle {
     PickerStyle {
         id: pickerStyle
         launcher: root.appsMode
+        joined: root.joined
         palette: root.request.palette
         light: root.lightScheme
     }
@@ -529,39 +590,34 @@ Rectangle {
         font.pixelSize: pickerStyle.secondarySize
     }
     TextMetrics {
-        id: openHintMetrics
-        text: qsTr("Open")
-        font.family: pickerStyle.queryFontFamily
+        id: actionMetrics
+        text: root.clipboardEnabled || root.calculationEnabled ? qsTr("Copy") : root.suggestingModes ? qsTr("Select") : qsTr("Open")
+        font.family: pickerStyle.actionFontFamily
         font.pixelSize: 13
     }
     Item {
         id: contents
         anchors.fill: parent
 
-        Rectangle {
+        Item {
             id: searchContainer
             objectName: "searchContainer"
             width: parent.width
             height: root.searchHeight
-            color: root.appsMode ? pickerStyle.surface : "transparent"
-            radius: pickerStyle.searchRadius
-            border.width: root.appsMode ? 1 : 0
-            border.color: pickerStyle.edge
 
             Item {
                 objectName: "searchIcon"
-                opacity: root.appsMode ? 0.85 : 0.5
+                opacity: root.joined ? 0.85 : root.appsMode ? 1 : 0.5
                 x: pickerStyle.searchIconInset
                 anchors.verticalCenter: parent.verticalCenter
                 width: pickerStyle.searchIconSize
                 height: pickerStyle.searchIconSize
 
                 Shape {
-                    visible: !modeIcon.visible && !root.emojiEnabled && !root.clipboardEnabled
+                    visible: !modeIcon.visible
                     anchors.centerIn: parent
                     width: 20
                     height: 20
-                    scale: root.appsMode ? 1.25 : 1
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeColor: root.appsMode ? "transparent" : pickerStyle.secondary
@@ -576,7 +632,7 @@ Rectangle {
                         fillColor: root.appsMode ? pickerStyle.secondary : "transparent"
                         fillRule: ShapePath.OddEvenFill
                         PathSvg {
-                            // One outline joins a 2.4px handle to a 1.8px ring at painted scale.
+                            // One outline joins the handle and ring without a seam.
                             path: "M13.382 12.024 L18.679 17.321 A.96 .96 0 0 1 17.321 18.679 L12.024 13.382 A6.72 6.72 0 1 1 13.382 12.024 Z M13.28 8 A5.28 5.28 0 1 1 2.72 8 A5.28 5.28 0 1 1 13.28 8 Z"
                         }
                     }
@@ -584,30 +640,25 @@ Rectangle {
                 Text {
                     id: modeIcon
                     objectName: "activeModeIcon"
-                    anchors.centerIn: parent
-                    visible: root.appsMode && !root.suggestingModes && !root.emojiEnabled && !root.clipboardEnabled && root.modeInfo && root.modeInfo.mode !== "auto"
-                    text: root.modeInfo ? root.modeInfo.iconGlyph : ""
+                    readonly property rect ink: modeInk.tightBoundingRect
+                    readonly property real inkExtent: Math.max(ink.width, ink.height)
+                    // A font's line box is not the visible outline of its glyph.
+                    transformOrigin: Item.TopLeft
+                    scale: inkExtent > 0 ? pickerStyle.searchIconInkSize / inkExtent : 1
+                    x: parent.width / 2 - (ink.x + ink.width / 2) * scale
+                    y: parent.height / 2 - (baselineOffset + ink.y + ink.height / 2) * scale
+                    visible: text.length > 0
+                    text: !root.appsMode ? "" : root.emojiEnabled ? "󰞅" : root.clipboardEnabled ? "󰅌"
+                        : !root.suggestingModes && root.modeInfo?.mode !== "auto" ? root.modeInfo?.iconGlyph ?? "" : ""
+                    textFormat: Text.PlainText
                     font.family: pickerStyle.technicalFontFamily
-                    font.pixelSize: pickerStyle.modeGlyphSize
+                    font.pixelSize: pickerStyle.searchIconSize
                     color: pickerStyle.secondary
                 }
-                Text {
-                    objectName: "emojiModeIcon"
-                    anchors.centerIn: parent
-                    visible: root.emojiEnabled
-                    text: "󰞅"
-                    font.family: pickerStyle.technicalFontFamily
-                    font.pixelSize: pickerStyle.modeGlyphSize
-                    color: pickerStyle.secondary
-                }
-                Text {
-                    objectName: "clipboardModeIcon"
-                    anchors.centerIn: parent
-                    visible: root.clipboardEnabled
-                    text: "󰅌"
-                    font.family: pickerStyle.technicalFontFamily
-                    font.pixelSize: pickerStyle.modeGlyphSize
-                    color: pickerStyle.secondary
+                TextMetrics {
+                    id: modeInk
+                    font: modeIcon.font
+                    text: modeIcon.text
                 }
             }
 
@@ -621,16 +672,16 @@ Rectangle {
                 anchors.rightMargin: pickerStyle.textInset + (providerNotice.visible ? providerNotice.width + pickerStyle.rowInset : 0)
                 height: Math.ceil(queryMetrics.height) + 4
                 verticalAlignment: TextInput.AlignVCenter
-                font.family: pickerStyle.queryFontFamily
+                font.family: pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.querySize
-                font.weight: root.appsMode ? Font.Normal : Font.Bold
+                font.weight: !root.appsMode || root.boldQuery ? Font.Bold : Font.Normal
                 color: pickerStyle.foreground
                 selectionColor: root.borderColor
                 selectedTextColor: root.baseColor
                 clip: true
                 focus: true
                 selectByMouse: true
-                Accessible.name: root.emojiEnabled ? "Emoji" : root.clipboardEnabled ? "Clipboard history" : root.request.prompt
+                Accessible.name: root.emojiEnabled ? "Emoji" : root.clipboardEnabled ? "Clipboard history" : root.prompt
                 Accessible.searchEdit: !root.request.inputOnly
                 Accessible.description: root.request.inputOnly ? "Enter accepts typed text. Escape cancels." : (root.emojiEnabled ? "Arrow keys select an emoji. Enter copies. Shift+Enter opens available skin tone variants. " : "Up and Down or Tab and Shift+Tab select a result. Enter activates. ") + "Page Up and Page Down move by a page. Escape cancels." + (root.selectionDescription ? " " + root.selectionDescription : "")
                 onAccepted: root.acceptSelection()
@@ -674,11 +725,11 @@ Rectangle {
                     anchors.fill: parent
                     verticalAlignment: Text.AlignVCenter
                     visible: search.text.length === 0
-                    text: root.appsMode && root.modeInfo && root.modeInfo.mode !== "auto" ? root.modeInfo.detail + "…" : root.request.prompt
+                    text: root.appsMode && root.modeInfo && root.modeInfo.mode !== "auto" ? root.modeInfo.detail : root.prompt
                     textFormat: Text.PlainText
                     font: search.font
                     color: pickerStyle.secondary
-                    opacity: 0.5
+                    opacity: root.appsMode ? 1 : 0.5
                     elide: Text.ElideRight
                     Accessible.ignored: true
                 }
@@ -713,33 +764,32 @@ Rectangle {
         Item {
             id: resultsPane
             objectName: "resultsPane"
-            // Position even while hidden: the native input mask and shadow
-            // can observe the pane before a positioner's next polish pass.
+            // Keep the native input region and the list on the same inset.
             anchors.top: searchContainer.bottom
-            anchors.topMargin: pickerStyle.resultsGap
             x: pickerStyle.paneInset
             width: Math.max(0, parent.width - 2 * x)
             // Lay out against the animated card size, not the requested
             // size, so content and border shrink in the same rendered frame.
-            height: root.request.inputOnly ? 0 : Math.max(0, root.height - root.searchHeight - pickerStyle.resultsGap - pickerStyle.footerHeight)
+            height: root.request.inputOnly ? 0 : Math.max(0, root.height - root.searchHeight - pickerStyle.footerHeight)
             visible: height > 0
-            readonly property real radius: pickerStyle.resultsRadius
 
-            // Tint the opaque backing before applying glass opacity. The
-            // results count never switches the pane's rendering path.
+            // One backing for the whole card, including the idle query. Tint
+            // selection before applying opacity, clipped to the list viewport.
             Rectangle {
                 objectName: "selectionGlass"
+                parent: root
+                z: -1
                 anchors.fill: parent
                 visible: root.useSelectionGlass
-                radius: resultsPane.radius
+                radius: root.radius
                 color: pickerStyle.surfaceBase
                 opacity: pickerStyle.surface.a
                 layer.enabled: root.useSelectionGlass
 
                 Item {
                     id: selectionGlassViewport
-                    x: linearList.x
-                    y: linearList.y
+                    x: resultsPane.x + linearList.x
+                    y: resultsPane.y + linearList.y
                     width: linearList.width
                     height: linearList.height
                     visible: linearList.visible && !root.invertSelection
@@ -753,24 +803,17 @@ Rectangle {
 
                     Rectangle {
                         objectName: "keyboardGlassTint"
-                        x: pickerStyle.selectionInset
+                        x: keyboardHighlight.x
                         y: keyboardHighlight.y - linearList.contentY
-                        width: Math.max(0, parent.width - 2 * x)
+                        width: keyboardHighlight.width
                         height: keyboardHighlight.height
                         radius: pickerStyle.innerRadius
                         color: pickerStyle.glassSelectionTint
+                        border.width: 1
+                        border.color: pickerStyle.selectionRim
                         visible: keyboardHighlight.visible
                     }
                 }
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                visible: root.appsMode
-                radius: resultsPane.radius
-                color: root.useSelectionGlass ? "transparent" : pickerStyle.surface
-                border.width: 1
-                border.color: pickerStyle.edge
             }
 
             ListView {
@@ -778,12 +821,11 @@ Rectangle {
                 objectName: "results"
                 anchors.left: parent.left
                 anchors.right: parent.right
-                // Keep the pane's rounded ends outside the paint clip even
-                // when ListView adjusts its origin during model replacement.
                 anchors.leftMargin: root.appsMode ? 0 : pickerStyle.resultInset
                 anchors.rightMargin: anchors.leftMargin
+                // Split the insets so the viewport fade stays close to the frame.
                 y: pickerStyle.resultInset
-                height: Math.max(0, parent.height - 2 * y)
+                height: Math.max(0, parent.height - 2 * pickerStyle.resultInset)
                 clip: true
                 visible: !root.emojiEnabled
                 model: root.emojiEnabled ? [] : root.results
@@ -795,12 +837,17 @@ Rectangle {
                     id: keyboardHighlight
                     objectName: "keyboardHighlight"
                     parent: linearList.contentItem
-                    // The model is replaced on typing. Locate the glass highlight
-                    // from row geometry rather than waiting for a new delegate.
-                    readonly property real targetY: root.useSelectionGlass
-                        ? linearList.originY + root.selectedIndex * height
-                            + (root.fileBoundaryIndex >= 0 && root.selectedIndex >= root.fileBoundaryIndex ? root.fileBoundaryHeight : 0)
-                        : linearList.currentItem ? linearList.currentItem.y + linearList.currentItem.height - height : 0
+                    // ListView estimates originY when delegates have different
+                    // heights. Use the actual row and its bottom-aligned paint
+                    // once the matching delegate exists.
+                    property Item presentedRow: null
+                    readonly property real targetY: {
+                        if (presentedRow?.index === root.selectedIndex)
+                            return presentedRow.y + presentedRow.height - height;
+                        // A model reset can briefly leave the selected row unbuilt.
+                        return root.useSelectionGlass ? linearList.originY + root.selectedIndex * height
+                            + (root.fileBoundaryIndex >= 0 && root.selectedIndex >= root.fileBoundaryIndex ? root.fileBoundaryHeight : 0) : 0;
+                    }
                     property real startOffset: 0
                     property real progress: 1
                     property bool followScroll: false
@@ -813,8 +860,8 @@ Rectangle {
                             followScroll = false;
                     }
                     y: targetY + startOffset * (1 - progress)
-                    x: pickerStyle.selectionInset
                     z: -1
+                    x: pickerStyle.selectionInset
                     width: Math.max(0, linearList.width - 2 * x)
                     height: root.rowHeight
                     visible: root.appsMode && root.keyboardSelection && !root.invertSelection
@@ -822,6 +869,8 @@ Rectangle {
                     opacity: progress < 1 ? 1 : 0
                     radius: pickerStyle.innerRadius
                     color: root.useSelectionGlass ? "transparent" : pickerStyle.listSelection
+                    border.width: root.useSelectionGlass ? 0 : 1
+                    border.color: pickerStyle.selectionRim
                     Accessible.ignored: true
                     readonly property bool motionEnabled: root.animationsEnabled && root.slideSelection
                     onMotionEnabledChanged: if (!motionEnabled)
@@ -880,8 +929,8 @@ Rectangle {
                     required property int index
                     objectName: "resultRow" + index
                     readonly property bool selected: index === root.selectedIndex
-                    readonly property bool showOpenHint: width >= 360
-                    readonly property bool opensResult: !!modelData.desktopId || modelData.kind === "file"
+                    readonly property bool showActionHint: width >= 360
+                    readonly property bool imageEntry: modelData.kind === "clipboard" && !!modelData.image
                     readonly property string thumbnailSource: modelData.kind === "clipboard" ? root.clipboardPreviews[modelData.clipboardId] || modelData.thumbnailSource || "" : ""
                     readonly property bool hasThumbnail: thumbnailSource.length > 0
                     width: linearList.width
@@ -893,12 +942,20 @@ Rectangle {
                     Accessible.selected: selected
                     Accessible.onPressAction: root.activateResult(index)
 
+                    Binding {
+                        target: keyboardHighlight
+                        property: "presentedRow"
+                        value: row
+                        when: row.selected
+                        restoreMode: Binding.RestoreNone
+                    }
+
                     Rectangle {
                         objectName: "fileBoundary"
                         visible: row.index === root.fileBoundaryIndex
                         y: pickerStyle.fileBoundaryPadding
-                        x: pickerStyle.rowInset
-                        width: parent.width - 2 * x
+                        x: root.joined ? pickerStyle.rowInset : pickerStyle.labelInset - pickerStyle.paneInset
+                        width: parent.width - x - pickerStyle.rowInset
                         height: 1
                         color: pickerStyle.separator
                     }
@@ -912,6 +969,9 @@ Rectangle {
                         height: root.rowHeight
                         color: root.invertSelection ? (row.selected ? pickerStyle.selection : "transparent") : root.useSelectionGlass ? "transparent" : pointerMotion.mix("transparent", pickerStyle.listSelection, pickerStyle.listPressedSelection)
                         radius: pickerStyle.innerRadius
+                        border.width: root.appsMode && !root.useSelectionGlass && !root.invertSelection ? 1 : 0
+                        border.color: root.keyboardSelection ? (row.selected ? pickerStyle.selectionRim : "transparent")
+                            : pointerMotion.mix("transparent", pickerStyle.selectionRim, pickerStyle.selectionRim)
                     }
 
                     Rectangle {
@@ -924,6 +984,8 @@ Rectangle {
                         visible: root.useSelectionGlass && !root.keyboardSelection && rowBackground.visible
                             && (pointerMotion.hoverAmount > 0 || pointerMotion.pressAmount > 0)
                         color: pointerMotion.mix("transparent", pickerStyle.glassSelectionTint, pickerStyle.glassPressedTint)
+                        border.width: 1
+                        border.color: pointerMotion.mix("transparent", pickerStyle.selectionRim, pickerStyle.selectionRim)
                     }
 
                     Shared.PointerMotion {
@@ -944,8 +1006,9 @@ Rectangle {
                         anchors.left: parent.left
                         anchors.leftMargin: pickerStyle.rowInset
                         anchors.verticalCenter: rowBackground.verticalCenter
-                        width: row.hasThumbnail ? pickerStyle.thumbnailWidth : pickerStyle.iconSize
-                        height: row.hasThumbnail ? pickerStyle.thumbnailHeight : pickerStyle.iconSize
+                        // Reserve from listing metadata, not asynchronous preview arrival.
+                        width: row.imageEntry ? Math.min(pickerStyle.thumbnailWidth, Math.floor(row.width / 4)) : pickerStyle.iconSize
+                        height: row.imageEntry ? pickerStyle.thumbnailHeight : pickerStyle.iconSize
                         sourceSize.width: width * Screen.devicePixelRatio
                         sourceSize.height: height * Screen.devicePixelRatio
                         fillMode: Image.PreserveAspectFit
@@ -981,83 +1044,136 @@ Rectangle {
                     Text {
                         objectName: "resultGlyph"
                         anchors.centerIn: appIcon
-                        visible: root.appsMode && (!!row.modelData.iconGlyph || appIcon.status !== Image.Ready)
+                        visible: root.appsMode && (!!row.modelData.iconGlyph || appIcon.status === Image.Null || appIcon.status === Image.Error)
                         Accessible.ignored: true
-                        text: row.modelData.iconGlyph || "◇"
+                        text: row.modelData.iconGlyph || (row.modelData.kind === "clipboard" ? "󰅌" : "◇")
                         font.family: pickerStyle.technicalFontFamily
                         font.pixelSize: pickerStyle.glyphSize
                         font.bold: true
                         color: row.selected && root.invertSelection ? pickerStyle.selectionText : pickerStyle.secondary
                     }
 
-                    Column {
+                    Item {
+                        id: labelLane
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.leftMargin: root.appsMode ? pickerStyle.rowInset + appIcon.width + pickerStyle.iconGap : pickerStyle.rowInset
-                        anchors.rightMargin: pickerStyle.rowInset + (root.appsMode
-                            ? returnHint.width + 8 + (row.showOpenHint ? Math.ceil(openHintMetrics.advanceWidth) + 6 : 0)
-                            : 0)
+                        anchors.rightMargin: pickerStyle.rowInset
                         anchors.verticalCenter: rowBackground.verticalCenter
-                        spacing: pickerStyle.detailSpacing
+                        height: labels.implicitHeight
+                        readonly property bool hintShown: returnHint.visible && returnHint.opacity > 0
+                        readonly property bool canMask: GraphicsInfo.api !== GraphicsInfo.Software
+                        readonly property real hintEdge: Math.min(width, Math.max(0, (openHint.visible ? openHint.x : returnHint.x) - x - 6))
+                        readonly property real fadeEdge: Math.max(0, hintEdge - 28)
 
-                        Text {
-                            objectName: "resultLabel"
-                            readonly property bool highlight: row.modelData.kind === "file" && !row.modelData.contentMatch && !(row.selected && root.invertSelection)
-                            Accessible.ignored: true
-                            width: parent.width
-                            text: highlight ? SearchResults.highlightedFilename(row.modelData.text, root.effectiveQuery, pickerStyle.inkForMatch) : row.modelData.text
-                            textFormat: highlight ? Text.StyledText : Text.PlainText
-                            font: root.textFont
-                            color: row.selected ? pickerStyle.selectionText : pickerStyle.primaryInk
-                            elide: Text.ElideRight
-                        }
+                        Item {
+                            // The hint only masks paint. Keep elision and label
+                            // geometry stable as this row gains or loses selection.
+                            width: labelLane.hintShown && !labelLane.canMask ? labelLane.hintEdge : labelLane.width
+                            height: parent.height
+                            clip: labelLane.hintShown && !labelLane.canMask
+                            layer.enabled: labelLane.hintShown && labelLane.canMask
+                            layer.effect: MultiEffect {
+                                id: labelMask
+                                autoPaddingEnabled: false
+                                maskEnabled: true
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1
+                                maskSource: Rectangle {
+                                    parent: labelMask
+                                    width: labelMask.width
+                                    height: labelMask.height
+                                    visible: false
+                                    layer.enabled: true
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop {
+                                            position: labelLane.fadeEdge / Math.max(1, labelLane.width)
+                                            color: "white"
+                                        }
+                                        GradientStop {
+                                            position: labelLane.hintEdge / Math.max(1, labelLane.width)
+                                            color: Qt.rgba(1, 1, 1, 1 - returnHint.opacity)
+                                        }
+                                    }
+                                }
+                            }
 
-                        Text {
-                            objectName: "resultDetail"
-                            Accessible.ignored: true
-                            width: parent.width
-                            visible: !!row.modelData.detail
-                            text: row.modelData.detail || ""
-                            textFormat: Text.PlainText
-                            font: detailMetrics.font
-                            opacity: pickerStyle.detailOpacity
-                            color: row.selected ? pickerStyle.selectionSecondary : pickerStyle.secondary
-                            elide: Text.ElideMiddle
+                            Column {
+                                id: labels
+                                width: labelLane.width
+                                spacing: pickerStyle.detailSpacing
+
+                                Text {
+                                    objectName: "resultLabel"
+                                    Accessible.ignored: true
+                                    width: parent.width
+                                    text: row.modelData.text
+                                    textFormat: Text.PlainText
+                                    font: root.textFont
+                                    color: row.selected ? pickerStyle.selectionText : pickerStyle.primaryInk
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    objectName: "resultDetail"
+                                    Accessible.ignored: true
+                                    width: parent.width
+                                    visible: !!row.modelData.detail
+                                    text: row.modelData.contentMatch ? qsTr("File contents · %1").arg(row.modelData.detail) : row.modelData.detail || ""
+                                    textFormat: Text.PlainText
+                                    font: detailMetrics.font
+                                    opacity: root.joined ? 0.88 : 1
+                                    color: row.selected ? pickerStyle.selectionSecondary : pickerStyle.secondary
+                                    elide: Text.ElideMiddle
+                                }
+                            }
                         }
                     }
 
                     Text {
+                        id: openHint
                         objectName: "resultOpenHint"
                         anchors.right: returnHint.left
                         anchors.rightMargin: 6
                         anchors.verticalCenter: returnHint.verticalCenter
-                        text: openHintMetrics.text
-                        font: openHintMetrics.font
-                        color: root.invertSelection ? pickerStyle.selectionText : pickerStyle.secondary
-                        visible: returnHint.visible && row.showOpenHint && row.opensResult
+                        anchors.alignWhenCentered: false
+                        text: actionMetrics.text
+                        font: actionMetrics.font
+                        color: pickerStyle.actionInk
+                        visible: returnHint.visible && row.showActionHint
                         opacity: returnHint.opacity
                         Accessible.ignored: true
                     }
 
-                    Shape {
+                    Rectangle {
                         id: returnHint
                         objectName: "resultReturnHint"
                         anchors.right: parent.right
                         anchors.rightMargin: pickerStyle.rowInset
                         anchors.verticalCenter: rowBackground.verticalCenter
-                        width: 16
-                        height: 16
+                        width: 30
+                        height: 24
+                        radius: 5
+                        color: pickerStyle.keycapFill
+                        border.width: 1
+                        border.color: pickerStyle.keycapEdge
                         visible: root.appsMode && row.selected && (root.keyboardSelection || root.pointerHintVisible)
                         opacity: root.keyboardSelection ? 1 : root.pointerHintOpacity
                         Accessible.ignored: true
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            strokeColor: root.invertSelection ? pickerStyle.selectionText : pickerStyle.secondary
-                            strokeWidth: 1.5
-                            capStyle: ShapePath.RoundCap
-                            joinStyle: ShapePath.RoundJoin
-                            fillColor: "transparent"
-                            PathSvg { path: "M13 3.5v4a2 2 0 0 1-2 2H1.5m4-4-4 4 4 4" }
+                        Shape {
+                            anchors.centerIn: parent
+                            width: 16
+                            height: 16
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeColor: pickerStyle.actionInk
+                                strokeWidth: 1.5
+                                capStyle: ShapePath.RoundCap
+                                joinStyle: ShapePath.RoundJoin
+                                fillColor: "transparent"
+                                PathSvg { path: "M13 3.5v4a2 2 0 0 1-2 2H1.5m4-4-4 4 4 4" }
+                            }
                         }
                     }
 
@@ -1172,15 +1288,34 @@ Rectangle {
                 }
             }
 
-            Text {
+            Shared.PopupWaitingMark {
                 anchors.centerIn: parent
+                visible: root.waitingMarked
+                color: pickerStyle.secondary
+                Accessible.ignored: true
+            }
+
+            Text {
+                id: emptyLabel
+                objectName: "emptyStatus"
+                anchors.centerIn: parent
+                // Center between the query and the card edge without lifting
+                // wrapped recovery text into the search header.
+                anchors.verticalCenterOffset: root.appsMode
+                    ? -Math.min(root.searchHeight / 4, Math.max(0, (parent.height - height) / 2)) : 0
                 width: Math.max(0, parent.width - pickerStyle.textInset * 2)
+                height: root.appsMode ? Math.min(implicitHeight, parent.height) : implicitHeight
+                clip: root.appsMode && height < implicitHeight
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                visible: !root.searchIdle && root.results.length === 0
-                text: root.providerMessage || (root.calculationEnabled ? "Enter a valid expression" : root.appsMode && root.route.apps && !root.route.files && root.applications.length === 0 ? "No applications" : "No results")
+                visible: text.length > 0
+                text: root.emptyMessage
                 textFormat: Text.PlainText
-                font: root.textFont
+                font: root.appsMode ? Qt.font({
+                    family: pickerStyle.technicalFontFamily,
+                    pixelSize: pickerStyle.emptyStatusSize
+                }) : root.textFont
+                Accessible.ignored: root.appsMode
                 color: root.providerError ? pickerStyle.error : pickerStyle.secondary
             }
         }

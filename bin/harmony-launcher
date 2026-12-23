@@ -22,7 +22,7 @@ if [ "$#" -eq 0 ]; then
     trap cleanup 0
     trap cancel HUP INT TERM
     # Keep these defaults in sync with launcher_cli.parse_launcher_args.
-    options='{"width":528,"minHeight":0,"maxHeight":366,"prompt":"Search…"}'
+    options='{"width":528,"minHeight":0,"maxHeight":366}'
     timeout --foreground --kill-after=1s 2s quickshell ipc --path "$launcher" call launcher toggle "$options" >"$reply" &
     client=$!
     if wait "$client"; then

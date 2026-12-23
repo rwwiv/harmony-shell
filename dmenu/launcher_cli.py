@@ -77,8 +77,7 @@ def read_loose_icons(*, strict=False):
     return icons
 
 
-def add_display_options(parser, prompt):
-    parser.add_argument("-p", "--prompt", default=prompt)
+def add_display_options(parser):
     parser.add_argument("--width", type=int, default=528, help="panel width in logical pixels")
     parser.add_argument("--minheight", type=int, help="minimum list height (set equal to --maxheight for fixed sizing)")
     parser.add_argument("--maxheight", type=int, default=366, help="maximum list height")
@@ -111,7 +110,7 @@ def parse_launcher_args(argv):
     action.add_argument("--refresh-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--service-action", choices=("run", "ready", "stop"), help=argparse.SUPPRESS)
-    add_display_options(parser, "Search…")
+    add_display_options(parser)
     parser.set_defaults(program="harmony-launcher", minheight=0)
     args = parse_display_args(parser, argv)
     if args.selection_motion is not None and args.command != "toggle":
@@ -237,7 +236,7 @@ def ipc_acknowledged(response, method):
 
 
 def launcher_options(args):
-    options = {"width": args.width, "minHeight": args.minheight, "maxHeight": args.maxheight, "prompt": args.prompt}
+    options = {"width": args.width, "minHeight": args.minheight, "maxHeight": args.maxheight}
     if args.mode != "auto":
         options["mode"] = args.mode
     return options
