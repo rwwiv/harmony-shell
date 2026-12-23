@@ -7,7 +7,7 @@ Item {
     property bool shadowEnabled: false
     // Opt-in; other consumers retain optical edge-gap layout.
     property real centerPitch: 0
-    // Gives back trailing space to the next module, e.g. after attached text.
+    // Content can give back trailing padding without changing its artwork.
     property real trailingTrim: 0
     readonly property var loadedContent: content.item
     // Content owns the largest-state rectangle in its native coordinates.

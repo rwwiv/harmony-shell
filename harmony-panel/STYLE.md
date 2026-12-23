@@ -1104,15 +1104,21 @@ the existing capture admission gate; busy or launch-pending requests do not open
 Confirmed recording still stops, while confirmed idle or an absent controller
 does nothing. Activation keys use ModuleButton's autorepeat refusal.
 
-Current trial places the 和 Controls button first in the right-aligned system
-icon group, before network, with **38px fixed center-to-center pitch** from
-`PanelStyle.barIconCenterPitch` (the previous 22px gap plus typical 16px ink).
-`PanelInstance` opts only its right-hand modules into `BarIconSlot.centerPitch`.
-Ordinary buttons are 38px wide. Centers use the fixed maximum-state optical
-silhouette, not current-state ink. Battery uses the center of its 26px artwork
-canvas explicitly, with percentage attached after it; its 78px group is not centered
-as a whole. The longest `100%` label remains reserved. If battery is reordered
-before another module, its attached text adds 40px to that next center interval.
+The right-hand modules use a **38px nominal center pitch**. Each slot's width
+is independent of its position and neighbors. Battery uses the center of its
+26px artwork rather than the center of the icon-plus-label group. It reserves
+the `100%` label and always trims 10px of trailing padding.
+
+New modules should use `ModuleButton` and describe their reserved canvas with
+`layoutBounds` and their stable silhouette with `opticalBounds` in content
+coordinates. Set `iconCenterX` if attached content should not define the icon
+center. Don't change slot width or glyph placement based on neighbors or
+transient state. Check reorder with narrow and wide slots: peers outside the
+reordered span should hold position, and release should keep the preview layout.
+
+This contract covers the reorderable right-hand group. Expanded tray apps,
+the clock, workspaces, and corner indicators keep their own layout.
+
 The speaker body and mute backgrounds never move with volume; mute tiles stay 28px.
 The clock remains independently screen-centered and hides on collisions;
 Controls stays available. Controls owns

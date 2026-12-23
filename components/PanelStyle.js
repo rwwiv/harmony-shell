@@ -22,8 +22,7 @@ var nowPlayingSwitcherWidth = 220;
 var nowPlayingTransportHeight = 44;
 // Ink gap between the now playing text and the clock.
 var barNowPlayingClockGap = 16;
-// Bring the next visible module closer to the battery's attached percentage.
-// Even, so the glyph stays on whole logical pixels.
+// Attached battery text needs less trailing padding than a glyph.
 var barAfterBatteryTrim = 10;
 // A trailing 和 sits this much closer to the corner dot than its slot implies.
 var barControlsCornerTrim = 2;

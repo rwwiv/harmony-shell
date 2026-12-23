@@ -6,6 +6,8 @@ import "components/PanelStyle.js" as Style
 
 ModuleButton {
     id: root
+    // Keep the same footprint at every position, including the end of the row.
+    trailingTrim: Style.barAfterBatteryTrim
     property var snapshot: null
     property var profiles: []
     property string activeProfile: ""

@@ -5,7 +5,6 @@ import "components/PanelStyle.js" as Style
 ModuleButton {
     id: root
     required property var controller
-    property real glyphOffsetX: 0
     readonly property bool ready: controller?.historyAvailable === true
     readonly property int missed: ready ? controller.unseen : 0
     readonly property bool quiet: ready && controller.dndState?.enabled === true
@@ -24,7 +23,6 @@ ModuleButton {
         CustomIcon {
             id: bellIcon
             anchors.centerIn: parent
-            anchors.horizontalCenterOffset: root.glyphOffsetX
             width: height
             height: Style.barHarmonyInkHeight * box / bellArtBounds.height
             kind: root.quiet ? "bell-off" : "bell"

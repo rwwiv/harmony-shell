@@ -412,7 +412,7 @@ Scope {
             height: 2
             radius: 1
             // Network's fixed layout bounds are half a pixel left of its artwork.
-            x: (owner?.iconCenterX ?? 0) + (owner?.glyphOffsetX ?? 0) + (owner === root.networkControl ? 0.5 : 0) - width / 2
+            x: (owner?.iconCenterX ?? 0) + (owner === root.networkControl ? 0.5 : 0) - width / 2
             // The control is vertically centered in the bar, not bar-height.
             y: parent ? parent.mapFromItem(frame, 0, frame.height - height).y : 0
             z: 2
@@ -749,7 +749,6 @@ Scope {
             BatteryButton {
                 id: batteryButton
                 objectName: "battery"
-                trailingTrim: systemButtons.visibleAfter(batteryButton) ? Style.barAfterBatteryTrim : 0
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 snapshot: root.services.batteryState.snapshot
@@ -773,8 +772,6 @@ Scope {
                 visible: !!controller && root.services.settings?.snapshot.panel.notificationButton !== false
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
-                // The battery's wider artwork leaves less visible space on this side.
-                glyphOffsetX: systemButtons.visibleAfter(outputButton) === bell && systemButtons.visibleAfter(bell) === batteryButton ? -3 : 0
                 readonly property Item popupAnchor: visible ? bell : controlsButton
                 popupActive: root.ownsPopup && root.coordinator.current === bell && sharedPopup.opened
                 menuComponent: NotificationMenu {

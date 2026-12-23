@@ -24,9 +24,18 @@ Item {
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
 
-    function visibleAfter(item) {
-        const index = shown.findIndex(key => modules[key] === item);
-        return index >= 0 && index + 1 < shown.length ? modules[shown[index + 1]] : null;
+    function insertionTargets(held) {
+        // Every destination is where the held artwork would land after placing
+        // its own slot after this prefix of peers, regardless of their widths.
+        let x = modules[held].iconCenterX + (held === "tray" ? drawer.width : 0);
+        const targets = [x];
+        for (const key of shown) {
+            if (key === held)
+                continue;
+            x += modules[key].width + (key === "tray" ? drawer.width : 0);
+            targets.push(x);
+        }
+        return targets;
     }
 
     // Move existing slots, not the controls: popup anchors, tab order and the
@@ -138,7 +147,9 @@ Item {
         property string pressedKey: ""
         property real origin: 0
         property real grip: 0
-        property var centers: []
+        property real artworkOffset: 0
+        property int previewIndex: -1
+        property var targets: []
         readonly property var platformHints: Qt.styleHints
         onActiveChanged: {
             if (!active)
@@ -146,7 +157,6 @@ Item {
             origin = point.pressPosition.x;
             armed = point.modifiers === Qt.ControlModifier || (observed.running && Math.abs(observed.x - origin) <= 2);
             observed.stop();
-            const points = [];
             for (let i = 0; i < entries.count; ++i) {
                 const slot = entries.itemAt(i);
                 const key = slots.get(i).key;
@@ -154,38 +164,42 @@ Item {
                 if (!control.visible)
                     continue;
                 const left = slot.x + slot.width - control.width;
-                points.push(left + control.width / 2);
                 if (origin >= left && origin < slot.x + slot.width) {
                     pressedKey = key;
                     grip = origin - slot.x;
+                    artworkOffset = control.x + control.iconCenterX;
+                    break;
                 }
             }
-            centers = points;
         }
         onPointChanged: if (active) move()
         function move() {
             if (!armed || !pressedKey)
                 return;
-            const distance = point.position.x - origin;
             if (!root.dragging) {
-                if (Math.abs(distance) < platformHints.startDragDistance)
+                if (Math.abs(point.position.x - origin) < platformHints.startDragDistance)
                     return;
+                targets = root.insertionTargets(pressedKey);
+                previewIndex = root.shown.indexOf(pressedKey);
                 root.moving = pressedKey;
                 root.dragStarted();
             }
-            // Hit-test the original centers, never the moving animation.
-            const from = root.shown.indexOf(pressedKey);
-            const center = centers[from] + distance;
-            let to = 0;
-            while (to + 1 < centers.length && center > (centers[to] + centers[to + 1]) / 2)
-                ++to;
-            if (root.preview.indexOf(pressedKey) === root.order.indexOf(root.shown[to]))
+            // Use final insertion positions. Tiny reversals at a boundary
+            // shouldn't keep swapping the two previews.
+            const x = point.position.x - grip + artworkOffset;
+            let nearest = previewIndex;
+            for (let i = 0; i < targets.length; ++i) {
+                if (Math.abs(targets[i] - x) < Math.abs(targets[nearest] - x))
+                    nearest = i;
+            }
+            // A 4px distance advantage puts the pointer 2px past the midpoint.
+            if (nearest === previewIndex || Math.abs(targets[nearest] - x) + 4 >= Math.abs(targets[previewIndex] - x))
                 return;
-            const visibleKeys = root.shown.slice();
-            visibleKeys.splice(from, 1);
-            visibleKeys.splice(to, 0, pressedKey);
+            previewIndex = nearest;
+            const keys = root.shown.filter(key => key !== pressedKey);
+            keys.splice(nearest, 0, pressedKey);
             // Hidden modules keep their original slots even across displays.
-            root.preview = root.order.map(key => root.modules[key].visible ? visibleKeys.shift() : key);
+            root.preview = root.order.map(key => root.modules[key].visible ? keys.shift() : key);
             root.arrange(root.preview);
         }
         onGrabChanged: (transition, eventPoint) => {

@@ -59,11 +59,12 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 | Voxtype theme | the layer fade; strip-to-pill change on `m.shift` either way; a dot loop with a static form; 250ms stale clear | M4, M8, M11, O6, O7 |
 | Bar | default right group Tray · Tailscale · Launcher · Tunnels · Bluetooth · Network · Microphone · Volume · Battery · 和 (where present); clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; delayed hints; never moves for status feedback | M2, M9, O5, rule 7 |
 
-Ctrl+drag reorders the right group at uniform pitch. Only visible peers move
-aside during the drag. Release commits the order across screens; Escape restores
-it. The inline tray moves as a unit. Status changes never initiate a reorder.
-Trim 10px after the battery when another visible module follows it. Reserve the
-full `100%` label width so charge changes don't move neighboring modules.
+Ctrl+drag reorders the right group using each module's fixed footprint. Only
+the visible peers crossed by the held module move aside. Release commits the
+preview across screens; Escape restores the order. The inline tray moves as a
+unit. Status changes never initiate a reorder.
+The row uses a 38px nominal icon pitch. The battery reserves its full `100%`
+label and keeps its tighter trailing padding in every position.
 Underline the open popup's owner at its optical centre without dimming peers
 or moving controls. Keyboard focus, hover and attention remain independent.
 Bluetooth and Tailscale open from their
@@ -79,8 +80,6 @@ on the bar's glyphs are `native`.
 
 The filled notification bell matches the bar's 14px ink height in both its
 normal and Do Not Disturb states. The unread dot is independent of that height.
-Between Volume and Battery, the artwork sits 3px left of its slot center to
-balance the visible gaps. The slot itself does not move.
 
 ## Composition rules
 
