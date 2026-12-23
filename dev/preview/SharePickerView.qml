@@ -13,6 +13,13 @@ Shared.PopupSurface {
     property bool showMonitors: false
     property var selectedKey: null
     readonly property var rows: showMonitors ? monitors : windows
+    // Native lists can start empty before the first toplevel/screen arrives.
+    property bool sawWindows: false
+    property bool sawMonitors: false
+    onWindowsChanged: if (windows.length)
+        sawWindows = true
+    onMonitorsChanged: if (monitors.length)
+        sawMonitors = true
     readonly property int selectedIndex: rows.findIndex(row => (row.source ?? row) === selectedKey)
 
     signal cancelled
@@ -186,6 +193,11 @@ Shared.PopupSurface {
                             onSourceChanged: {
                                 aspect = modelData.aspect ?? 1.6;
                                 previewFailed = false;
+                                if (frame.active && !frame.visible) {
+                                    previewWait.elapsed = false;
+                                    previewWait.delay.restart();
+                                    previewDeadline.restart();
+                                }
                             }
 
                             background: Rectangle {
@@ -210,7 +222,7 @@ Shared.PopupSurface {
                                         id: frame
                                         anchors.centerIn: parent
                                         active: tile.inViewport && tile.source !== null && !tile.previewFailed
-                                        visible: active && (item?.hasContent ?? false)
+                                        visible: active && ((item as ScreencopyView)?.hasContent ?? false)
                                         sourceComponent: ScreencopyView {
                                             constraintSize: Qt.size(thumbnail.width, thumbnail.height)
                                             width: implicitWidth
@@ -227,9 +239,20 @@ Shared.PopupSurface {
                                     }
 
                                     Timer {
+                                        id: previewDeadline
                                         interval: 1800
                                         running: frame.active && !frame.visible
                                         onTriggered: tile.previewFailed = true
+                                    }
+                                    Shared.PopupPending {
+                                        id: previewWait
+                                        pending: previewDeadline.running
+                                        delay.interval: 1000
+                                    }
+                                    Shared.PopupWaitingMark {
+                                        anchors.centerIn: parent
+                                        visible: previewWait.marked
+                                        color: Shared.PopupStyle.secondary
                                     }
 
                                     Text {
@@ -237,8 +260,8 @@ Shared.PopupSurface {
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
                                         elide: Text.ElideRight
-                                        visible: !frame.visible
-                                        text: root.mock ? "Sample preview" : tile.previewFailed ? "Preview unavailable" : "Loading preview…"
+                                        visible: !frame.visible && (root.mock || tile.previewFailed)
+                                        text: root.mock ? "Sample preview" : "Preview unavailable"
                                         color: Shared.PopupStyle.secondary
                                     }
                                 }
@@ -259,7 +282,7 @@ Shared.PopupSurface {
                 Text {
                     x: (viewport.width - width) / 2
                     y: (viewport.height - height) / 2
-                    visible: tiles.count === 0
+                    visible: !root.rows.length && (root.mock || (root.showMonitors ? root.sawMonitors : root.sawWindows))
                     text: root.showMonitors ? "No monitors found" : "No windows found"
                     color: Shared.PopupStyle.secondary
                 }
