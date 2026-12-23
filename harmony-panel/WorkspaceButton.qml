@@ -92,8 +92,8 @@ AbstractButton {
         width: Style.barWorkspaceHighlightWidth
         height: Style.barHighlightSize
         color: "transparent"
-        border.width: root.visualFocus || root.urgent ? 1 : 0
-        border.color: root.urgent ? "#e4c49e" : root.current ? Shared.PopupStyle.barActiveForeground : root.foregroundColor
+        border.width: root.visualFocus ? 1 : 0
+        border.color: root.current ? Shared.PopupStyle.barActiveForeground : root.foregroundColor
     }
     contentItem: Item {
         id: content
@@ -138,5 +138,20 @@ AbstractButton {
                 color: Shared.PopupStyle.barActiveForeground
             }
         }
+    }
+    // Keep the bar's 5px badge above both ink passes. Inverse ink
+    // separates it from the moving selection fill in either palette.
+    Rectangle {
+        anchors.top: workspaceBackground.top
+        anchors.right: workspaceBackground.right
+        anchors.margins: 1
+        width: 7
+        height: width
+        radius: width / 2
+        color: Shared.PopupStyle.attention
+        border.width: 1
+        border.color: Shared.PopupStyle.barActiveForeground
+        visible: root.urgent
+        Accessible.ignored: true
     }
 }

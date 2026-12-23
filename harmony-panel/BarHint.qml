@@ -12,6 +12,8 @@ import "PopupPlacement.js" as Placement
 PanelWindow {
     id: root
     required property var bar
+    required property int barHeight
+    required property int reservedHeight
     required property var control
     required property int delay
     readonly property point cursor: control?.hintPoint ?? Qt.point(0, 0)
@@ -46,7 +48,7 @@ PanelWindow {
     anchors.left: true
     // Quickshell omits the native margin members from its exported metadata.
     // qmllint disable missing-property
-    margins.top: Placement.unreservedOffset(bar.height, bar.exclusiveZone) + Style.tooltipGap
+    margins.top: Placement.unreservedOffset(barHeight, reservedHeight) + Style.tooltipGap
     margins.left: Math.max(Style.spaceRelated, Math.min(bar.width - implicitWidth - Style.spaceRelated, Math.round(center - implicitWidth / 2)))
     // qmllint enable missing-property
     exclusionMode: ExclusionMode.Normal

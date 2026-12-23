@@ -161,16 +161,16 @@ FocusScope {
         topEnabled: false
         fadeSize: 18 * root.sizeScale
     }
-    Timer {
+    Shared.PopupPending {
         id: waiting
-        interval: Style.pendingDelay
-        running: root.controller.loading
+        delay.interval: 1000
+        pending: root.controller.loading
     }
     Shared.PopupWaitingMark {
         x: root.inset
         y: root.inset
         color: Shared.PopupStyle.secondary
-        visible: root.controller.loading && !waiting.running
+        visible: waiting.marked
     }
     Column {
         x: root.inset

@@ -10,6 +10,10 @@ ModuleButton {
     property var profiles: []
     property string activeProfile: ""
     readonly property var view: Battery.view(snapshot)
+    property bool observed: false
+    readonly property bool firstRead: !observed && snapshot?.ready !== true
+    onSnapshotChanged: if (snapshot?.ready)
+        observed = true
     // Current label ink, not its fixed 100% reservation or the button padding.
     readonly property var contentView: loadedContent
     readonly property real visibleContentRight: errorText ? errorContentRight : contentView ? layoutBounds.x - contentView.layoutBounds.x + contentView.visibleContentRight : 0
@@ -23,9 +27,9 @@ ModuleButton {
     }
 
     visible: view.visible
-    hint: view.lines[0].indexOf(view.percentageText) === 0 ? view.lines[0] : view.percentageText + " · " + view.lines[0]
-    accessibleName: view.available ? "Battery, " + view.lines[0] : "Battery unavailable"
-    onSecondaryRequested: notifyRequested(view.summary)
+    hint: firstRead ? "Battery" : view.lines[0].indexOf(view.percentageText) === 0 ? view.lines[0] : view.percentageText + " · " + view.lines[0]
+    accessibleName: firstRead ? "Battery" : view.available ? "Battery, " + view.lines[0] : "Battery unavailable"
+    onSecondaryRequested: notifyRequested(firstRead ? "Battery status unknown" : view.summary)
 
     contentComponent: Item {
         readonly property real visibleContentRight: percentageLabel.x + currentPercentageInk.tightBoundingRect.x + currentPercentageInk.tightBoundingRect.width
@@ -83,6 +87,7 @@ ModuleButton {
     menuComponent: BatteryMenu {
         animationsEnabled: root.animationsEnabled
         batteryState: root.view
+        firstRead: root.firstRead
         lines: root.view.lines
         profiles: root.profiles
         activeProfile: root.activeProfile

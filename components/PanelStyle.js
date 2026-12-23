@@ -102,6 +102,7 @@ var popupMotionOffset = 4; // m.travel, paint only
 var popupBarGap = 0;
 var popupSlideInDuration = 200;
 var popupSlideOutDuration = 150;
+var barSlideDuration = 150; // Fullscreen edge reveal, both directions.
 // Opacity reaches 1 after 1/rate of the slide.
 var popupSlideFadeRate = 2.5;
 var disclosureMotionDuration = 180; // m.disclosure

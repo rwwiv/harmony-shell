@@ -9,6 +9,7 @@ Item {
     property var menu: null
     property var selectedEntry: null
     readonly property var nested: child.item
+    readonly property bool awaitingModel: !!menu && !opener.children
     readonly property var baseEntries: opener.children ? opener.children.values : []
     readonly property bool selectionValid: selectedEntry !== null && baseEntries.indexOf(selectedEntry) >= 0 && selectedEntry.enabled && selectedEntry.hasChildren
     readonly property var rows: {

@@ -11,6 +11,12 @@ Controls.Control {
 
     property var lines: []
     property var batteryState: null
+    property bool firstRead: false
+    PopupPending {
+        id: observation
+        pending: root.visible && root.firstRead
+        delay.interval: 1000
+    }
     property var profiles: []
     property string activeProfile: ""
     property bool animationsEnabled: true
@@ -44,7 +50,15 @@ Controls.Control {
             objectName: "popupHeader"
             width: parent.width
             title: known ? root.presentation.title + (root.presentation.subtitle ? " · " + root.presentation.subtitle : "") : "Battery"
-            status: known ? root.presentation.estimate : "Unknown"
+            status: root.firstRead ? "" : known ? root.presentation.estimate : "Unknown"
+            trailingComponent: root.firstRead ? waiting : null
+            Component {
+                id: waiting
+                PopupWaitingMark {
+                    visible: observation.marked
+                    color: PopupStyle.secondary
+                }
+            }
             iconComponent: Component {
                 BatteryIcon {
                     implicitWidth: 26

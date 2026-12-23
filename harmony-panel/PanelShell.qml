@@ -132,6 +132,26 @@ Scope {
     readonly property var workspaces: Hyprland.workspaces.values
     readonly property var monitors: Hyprland.monitors.values
     readonly property var toplevels: Hyprland.toplevels.values
+    readonly property bool fullscreenEdgeReveal: primaryPanel && panelSettings.snapshot.panel.fullscreenEdgeReveal
+    // Quickshell refreshes workspaces on fullscreen events, but the internal
+    // mode lives in j/clients. Coalesce event bursts once for all outputs.
+    Timer {
+        id: refreshFullscreen
+        interval: 50
+        running: root.fullscreenEdgeReveal
+        onTriggered: {
+            Hyprland.refreshMonitors();
+            Hyprland.refreshToplevels();
+        }
+    }
+    Connections {
+        target: Hyprland
+        enabled: root.fullscreenEdgeReveal
+        function onRawEvent(event) {
+            if (["fullscreen", "openwindow", "workspacev2", "movewindowv2", "moveworkspacev2", "activespecial", "monitoraddedv2", "monitorremoved"].includes(event.name))
+                refreshFullscreen.restart();
+        }
+    }
     function activateWorkspace(workspace) {
         // A stale delegate must not target a workspace that has disappeared.
         if (!workspace || !root.workspaces.includes(workspace)) {
@@ -258,6 +278,7 @@ Scope {
     WirelessController {
         id: bluetoothWirelessService
         helperPath: root.helperDirectory + "/wireless_control.py"
+        popupAgentEnabled: root.primaryPanel && panelSettings.snapshot.bluetooth.popupAgent
     }
     NetworkManagerController {
         id: networkManagerController
@@ -274,8 +295,46 @@ Scope {
         id: notificationsLoader
         active: root.primaryPanel
         sourceComponent: NotificationStatus {
+            id: notificationStatus
             servicePath: root.notificationServicePath
             historyOpen: popovers.visible && popovers.activeKind === "notifications"
+            property var pendingHost: null
+            property bool pendingKeyboard: false
+            function deferHistory(host, keyboard) {
+                pendingKeyboard = keyboard;
+                pendingHost = pendingHost === host ? null : host;
+                if (pendingHost)
+                    history.refresh();
+            }
+            function resumeHistory() {
+                const host = pendingHost;
+                if (!host || !history.presentable)
+                    return;
+                pendingHost = null;
+                if (popovers.hosts.includes(host))
+                    host.openHistory(pendingKeyboard);
+            }
+            Timer {
+                interval: 3000
+                running: !!notificationStatus.pendingHost
+                onTriggered: {
+                    if (!notificationStatus.history.presentable)
+                        notificationStatus.history.failed();
+                    notificationStatus.resumeHistory();
+                }
+            }
+            Connections {
+                target: notificationStatus.history
+                function onPresentableChanged() { Qt.callLater(notificationStatus.resumeHistory); }
+            }
+            Connections {
+                target: popovers
+                function onCurrentChanged() { notificationStatus.pendingHost = null; }
+            }
+            Connections {
+                target: root
+                function onModuleDragBlockedChanged() { notificationStatus.pendingHost = null; }
+            }
             onHistoryRequested: (screenName, keyboard) => {
                 if (root.moduleDragBlocked)
                     return;
@@ -288,8 +347,11 @@ Scope {
                 if (host)
                     host.openHistory(keyboard);
             }
-            onHistoryAvailableChanged: if (!historyAvailable && historyOpen)
-                popovers.dismiss()
+            onHistoryAvailableChanged: if (!historyAvailable) {
+                pendingHost = null;
+                if (historyOpen)
+                    popovers.dismiss();
+            }
             contextJson: JSON.stringify({
                 hosts: popovers.hosts.filter(host => host.screen).map(host => ({
                     screenName: host.screen.name,

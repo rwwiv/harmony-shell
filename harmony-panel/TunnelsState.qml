@@ -17,13 +17,15 @@ Scope {
     property var inFlight: null
     property int serial: 0
     property bool actionReady: false
+    property bool listenerFailed: false
     property bool retiring: false
     property bool actionFinished: false
     property bool monitorFailed: false
     signal created(int requestId)
     readonly property bool actionBusy: inFlight !== null
     readonly property bool writable: active && available && actionReady && !actionBusy
-    readonly property string errorText: statusError || (active && !actionReady ? "Tunnel controls unavailable." : "")
+    readonly property bool firstRead: active && !received && !statusError
+    readonly property string errorText: statusError || (active && listenerFailed ? "Tunnel controls unavailable." : "")
     readonly property bool attention: !!errorText || tunnels.some(tunnel => Tunnels.needsAttention(tunnel, available))
     function pending(name) {
         return !!inFlight && inFlight.name === name;
@@ -93,6 +95,7 @@ Scope {
     }
     function retire(reason) {
         retiring = true;
+        listenerFailed = active;
         actionReady = false;
         failAction(reason);
         if (action.running)
@@ -104,6 +107,7 @@ Scope {
         try {
             const reply = JSON.parse(line);
             if (!actionReady && reply.ready === true) {
+                listenerFailed = false;
                 actionReady = true;
                 actionDeadline.stop();
                 return;
@@ -152,6 +156,8 @@ Scope {
             action.running = true;
         } else {
             available = false;
+            received = false;
+            statusError = "";
             retire("Tunnel change interrupted; check state before retrying.");
         }
     }
@@ -212,6 +218,7 @@ Scope {
             root.actionReady = false;
             root.failAction("Tunnel controls stopped; check state before retrying.");
             if (root.active) {
+                root.listenerFailed = true;
                 console.warn("harmony-panel tunnels: command listener stopped");
                 actionRetry.restart();
             }

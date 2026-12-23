@@ -17,8 +17,10 @@ Scope {
     }
     readonly property string statusPayload: JSON.stringify({
         ready: controller.ready,
+        ownerObserved: controller.ownerObserved,
         unseen: controller.unseen,
-        historyRevision: controller.listOpen ? store.revision : 0,
+        historyRevision: store.revision,
+        historyMapped: controller.historyMapped,
         dnd: {
             enabled: dndState.enabled, shown: dndState.shown,
             loaded: dndState.loaded === true, busy: dndState.busy === true,
@@ -99,7 +101,7 @@ Scope {
             return root.status();
         }
         function context(value: string): bool {
-            return root.shellContext !== null && root.shellContext.update(value, root.epoch);
+            return root.shellContext !== null && root.shellContext.update(value, root.epoch, store.revision);
         }
         function ready(): bool {
             return root.controller.ready;
@@ -130,6 +132,9 @@ Scope {
         }
         function historySnapshot(): string {
             return store.snapshot();
+        }
+        function historyPaint(): string {
+            return store.snapshot(true);
         }
         function historyDismiss(epoch: string, tokens: string): bool {
             return store.dismiss(epoch, tokens);

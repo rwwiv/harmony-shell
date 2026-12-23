@@ -11,16 +11,17 @@ ModuleButton {
     property var vpnState: null
     signal closePopupRequested
     readonly property var view: Network.view(snapshot)
+    readonly property bool unresolved: snapshot?.firstRead === true || view.kind === "wifi" && controller?.unobserved === true
     hint: hintMetrics.elidedText
-    barHint: "Network · " + view.summary
-    accessibleName: "Network, " + (view.available ? view.title + ", " + view.status : "status unavailable")
-    Accessible.description: view.summary
+    barHint: unresolved ? "Network" : "Network · " + view.summary
+    accessibleName: unresolved ? "Network" : "Network, " + (view.available ? view.title + ", " + view.status : "status unavailable")
+    Accessible.description: unresolved ? "" : view.summary
 
     TextMetrics {
         id: hintMetrics
         font.family: "Dank Mono"
         font.pixelSize: 15
-        text: root.view.summary
+        text: root.unresolved ? "Network" : root.view.summary
         elide: Text.ElideRight
         elideWidth: 338
     }
@@ -30,6 +31,7 @@ ModuleButton {
         color: root.foregroundColor
     }
     menuComponent: NetworkMenu {
+        firstRead: root.snapshot?.firstRead === true
         animationsEnabled: root.animationsEnabled
         controller: root.controller
         portalProbe: root.portalProbe

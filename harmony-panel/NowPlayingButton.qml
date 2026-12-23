@@ -31,8 +31,7 @@ ModuleButton {
     property bool compact: screenWidth < Style.barNowPlayingExtendedMinWidth
     property bool preserveArtwork: Style.nowPlayingPreserveArtwork
     property real artworkAspectRatio: 1
-    // Keep an open compact trigger's slot while the next cover loads, otherwise
-    // PanelInstance's missing-content gate would dismiss its popup mid-skip.
+    // Reserve the lane for the requested cover, never the previous image.
     property bool hasArt: false
     readonly property bool hasContent: popupActive || (compact ? hasArt : title.length > 0)
     readonly property bool available: popupActive || (player !== null && hasContent && media.anyPlaying)
@@ -46,11 +45,12 @@ ModuleButton {
         readonly property real titleWidth: Math.ceil(Math.min(titleMetrics.advanceWidth, showArtist ? budget - artistMetrics.advanceWidth : budget))
         readonly property real textWidth: titleWidth + (showArtist ? Math.ceil(artistMetrics.advanceWidth) : 0)
         readonly property bool artReady: artwork.status === Image.Ready && artwork.source.toString().length > 0
-        readonly property real artSpan: artReady || root.compact && root.popupActive ? art.width + (root.compact ? 0 : Style.barNowPlayingArtGap) : 0
+        readonly property bool artRequested: artwork.source.toString().length > 0 && artwork.status !== Image.Error
+        readonly property real artSpan: artRequested || root.compact && root.popupActive ? art.width + (root.compact ? 0 : Style.barNowPlayingArtGap) : 0
         Binding {
             target: root
             property: "hasArt"
-            value: content.artReady
+            value: content.artRequested
         }
         implicitWidth: artSpan + (root.compact ? 0 : textWidth)
         implicitHeight: art.height

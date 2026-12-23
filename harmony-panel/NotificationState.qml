@@ -14,6 +14,7 @@ Scope {
     property bool retainActions: false
     property bool catchUpEnabled: true
     property bool ready: false
+    property bool ownerObserved: false
     property var entries: []
     readonly property var electronApps: electronRegistry.apps
     ElectronApps {
@@ -609,10 +610,14 @@ Scope {
             onRead: line => console.warn("harmony-panel notifications: owner probe", line.slice(0, 1024))
         }
         // qmllint disable signal-handler-parameters
-        onExited: (code, status) => root.ready = code === 0 && status === 0 && matched
+        onExited: (code, status) => {
+            root.ready = code === 0 && status === 0 && matched;
+            root.ownerObserved = true;
+        }
         // qmllint enable signal-handler-parameters
         onRunningChanged: if (!running && !matched) {
             root.ready = false;
+            root.ownerObserved = true;
             console.warn("harmony-panel notifications: owner probe did not confirm this process");
         }
     }

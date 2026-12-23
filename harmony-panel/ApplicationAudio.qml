@@ -12,12 +12,51 @@ Column {
     property bool framed: true
     property real cornerScale: PopupStyle.cornerScale
     property var rows: []
+    property bool inventoryReady: false
+    property Item popupHost: Overlay.overlay
+    property Item focusFallback: null
     property string sliderStyle: "square"
     property color foreground: PopupStyle.foreground
     property font labelFont: defaultFont.font
     property int contentInset: 0
     signal volumeRequested(int streamId, real volume)
     spacing: Style.smallSpacing
+
+    // Keep the focused slider alive when another stream appears or disappears.
+    // PipeWire can reuse numeric IDs, so match the live node as well.
+    ListModel {
+        id: streamModel
+    }
+    onRowsChanged: {
+        for (let i = 0; i < rows.length; ++i) {
+            const row = rows[i];
+            let index = i;
+            while (index < streamModel.count) {
+                const current = streamModel.get(index);
+                if (current.streamId === row.id && current.node === row.node)
+                    break;
+                ++index;
+            }
+            if (index === streamModel.count) {
+                streamModel.insert(i, { streamId: row.id, label: row.label, node: row.node });
+            } else {
+                if (index !== i)
+                    streamModel.move(index, i, 1);
+                streamModel.setProperty(i, "label", row.label);
+            }
+        }
+        if (streamModel.count > rows.length) {
+            if (focusFallback && streams.activeFocus && !rows.some(row => row.node === streams.focusedNode))
+                focusFallback.forceActiveFocus(Qt.TabFocusReason);
+            streamModel.remove(rows.length, streamModel.count - rows.length);
+        }
+    }
+
+    Timer {
+        id: streamDelay
+        interval: 1000
+        running: root.visible && !root.inventoryReady && !root.rows.length
+    }
 
     Control {
         id: defaultFont
@@ -37,17 +76,26 @@ Column {
         objectName: "applicationEmptyState"
         width: parent.width
         visible: root.rows.length === 0
+        implicitHeight: Math.max(Style.appRowHeight, contentItem.implicitHeight + topPadding + bottomPadding)
         leftPadding: root.contentInset
         rightPadding: root.contentInset
         topPadding: root.framed ? 0 : Style.compactSpacing
         bottomPadding: topPadding
         contentItem: Label {
             objectName: "applicationEmptyLabel"
-            text: "No application streams"
+            text: root.inventoryReady ? qsTr("No application streams") : ""
             textFormat: Text.PlainText
+            verticalAlignment: Text.AlignVCenter
             font.pixelSize: Style.secondarySize
             color: PopupStyle.secondary
             wrapMode: Text.Wrap
+        }
+        PopupWaitingMark {
+            anchors.left: parent.left
+            anchors.leftMargin: root.contentInset
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !root.inventoryReady && !streamDelay.running
+            color: PopupStyle.secondary
         }
     }
 
@@ -58,6 +106,7 @@ Column {
         visible: root.rows.length > 0
         contentItem: ListView {
             id: streams
+            property var focusedNode: null
             objectName: "applicationList"
             width: parent.width
             implicitHeight: Math.min(count, 2) * Style.appRowHeight
@@ -67,7 +116,10 @@ Column {
                 view: streams
             }
             boundsBehavior: Flickable.StopAtBounds
-            model: root.rows
+            model: streamModel
+            // Sliders own keyboard focus, not the ListView's current delegate.
+            currentIndex: -1
+            keyNavigationEnabled: false
             // Reserve a gutter only for scrolling lists so the thumb cannot cover values.
             ScrollBar.vertical: PopupScrollIndicator {
                 view: streams
@@ -75,23 +127,36 @@ Column {
             }
             delegate: Column {
                 id: row
-                required property var modelData
-                readonly property var node: modelData.node
-                readonly property bool available: !!node && node.ready && !!node.audio
+                required property int streamId
+                required property string label
+                required property var node
+                readonly property bool available: !!node && node.ready && !!node.audio && node.id === streamId
                 readonly property real volume: available ? node.audio.volume : 0
                 readonly property bool muted: available && node.audio.muted
                 width: streams.width - (streams.count > 2 ? Style.scrollBarWidth : 0)
                 height: Style.appRowHeight
                 Label {
+                    id: streamName
                     x: root.contentInset
                     width: parent.width - root.contentInset * 2
                     height: Style.appLabelHeight
-                    text: row.modelData.label
+                    text: row.label
                     textFormat: Text.PlainText
                     font: root.labelFont
                     color: root.foreground
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
+                    HoverHandler {
+                        id: nameHover
+                    }
+                    PopupTooltip {
+                        target: streamName
+                        host: root.popupHost
+                        text: streamName.truncated ? row.label : ""
+                        hovered: nameHover.hovered
+                        suppressed: streams.moving
+                        animationsEnabled: root.animationsEnabled
+                    }
                 }
                 RowLayout {
                     x: root.contentInset
@@ -100,7 +165,7 @@ Column {
                     spacing: root.sliderStyle === "rounded" ? 0 : Style.smallSpacing
                     VolumeSlider {
                         animationsEnabled: root.animationsEnabled
-                        objectName: "stream-volume-" + row.modelData.id
+                        objectName: "stream-volume-" + row.streamId
                         Layout.fillWidth: true
                         Layout.preferredHeight: Style.controlHeight
                         enabled: row.available
@@ -108,11 +173,14 @@ Column {
                         muted: row.muted
                         appearance: root.sliderStyle
                         foreground: root.foreground
-                        Accessible.name: row.modelData.label + " volume"
-                        onMoved: root.volumeRequested(row.modelData.id, value)
+                        Accessible.name: row.label + " volume"
+                        onActiveFocusChanged: if (activeFocus)
+                            streams.focusedNode = row.node
+                        onMoved: if (row.available && root.rows.some(entry => entry.node === row.node && entry.id === row.streamId))
+                            root.volumeRequested(row.streamId, value)
                     }
                     Label {
-                        objectName: "stream-volume-label-" + row.modelData.id
+                        objectName: "stream-volume-label-" + row.streamId
                         Layout.preferredWidth: Math.ceil(percentageMetrics.advanceWidth)
                         text: row.available ? Math.round(row.volume * 100) + "%" : "—"
                         font: percentageMetrics.font

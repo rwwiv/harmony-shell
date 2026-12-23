@@ -97,7 +97,11 @@ Controls.Control {
         host: root.popupHost ?? session.Controls.Overlay.overlay
         animationsEnabled: root.animationsEnabled
         entranceFadeEnabled: !keyboardOpening
-        implicitWidth: 240
+        readonly property bool confirming: !!sessionMenu.pendingId
+        readonly property real contentInset: confirming ? Style.sessionOuterInset : Style.outerInset
+        // Keep the same label width and count SessionMenu's focus clearance once.
+        implicitWidth: 240 + 2 * (contentInset - Style.outerInset)
+        verticalPadding: confirming ? contentInset - sessionMenu.topPadding : Style.compactSpacing
         width: Math.min(implicitWidth, host ? Math.max(0, host.width - 2 * Style.popupShadowPadding) : implicitWidth)
         alignEnd: true
         onOpened: {
@@ -159,13 +163,13 @@ Controls.Control {
             }
             Column {
                 id: commands
-                x: Style.outerInset
+                x: sessionDropdown.contentInset
                 width: Math.max(0, viewport.width - 2 * x)
                 spacing: Style.spaceRelated
                 Text {
                     objectName: "sessionIdentity"
                     width: parent.width
-                    visible: text.length > 0
+                    visible: !sessionDropdown.confirming && text.length > 0
                     text: root.identity
                     textFormat: Text.PlainText
                     color: PopupStyle.secondary
@@ -338,7 +342,7 @@ Controls.Control {
                     visible: root.showNotifications
                     objectName: "notificationsEntry"
                     name: "Notifications" + (root.missedNotifications > 0 ? ", " + root.missedNotifications + " missed" : "")
-                    description: "Right-click: Do not disturb " + (root.dndEnabled === true ? "on" : "off")
+                    description: typeof root.dndEnabled === "boolean" ? "Right-click: Do not disturb " + (root.dndEnabled ? "on" : "off") : "Do not disturb status unknown"
                     animationsEnabled: root.animationsEnabled
                     tooltipHost: root.popupHost
                     iconComponent: BarAttentionDot {

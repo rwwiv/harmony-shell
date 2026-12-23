@@ -121,8 +121,7 @@ balance the visible gaps. The slot itself does not move.
 - *Owner:* PopupHeader's navigator variant owns the slot, the pair's order and
   the derived title-text edge. The caller owns the subject and whether it shows
   Back or previous and next.
-- *Example:* Calendar's [‹][›] October 2026 with nothing trailing; Bluetooth's
-  [Back] Pair device.
+- *Example:* Calendar's [‹][›] October 2026 with nothing trailing.
 - *Counterexample:* tray submenus expand beneath their parent row; they have no
   header or separate Back row.
 
@@ -300,7 +299,7 @@ balance the visible gaps. The slot itself does not move.
     commands of which you run one: Session, Capture), a confirmed success closes
     it, as the launcher does. Failure or ambiguity keeps it open with the draft
     intact.
-  - When a sub-view's whole purpose is one decision (Pair device), its
+  - When a sub-view's whole purpose is one decision, its
     confirmed success returns to the view that opened it with
     Back's travel (M5), focus on the command that opened it with the same
     modality, and the result shown there and announced ("Connected to <name>").
@@ -316,8 +315,7 @@ balance the visible gaps. The slot itself does not move.
     class (O9), never by reopening the surface.
 - *Owner:* the surface or sub-view owns closing and returning; its controller
   says whether the request confirmed, failed or partly succeeded.
-- *Example:* a confirmed Bluetooth pair and connect returns to Devices, with
-  focus back on Pair device for keyboard navigation.
+- *Example:* a confirmed command closes the floating Session menu.
 - *Counterexample:* surfaces with ongoing controls (Audio, Bluetooth) stay open
   after a command; Connect flips to Disconnect, so a second press is a different
   action.
@@ -521,9 +519,6 @@ invent guarantees the API does not give.
   read and never sends a stop.
 - *Owner:* the controller holds the deferred read and drops it when you leave;
   the view says whether you are still in it.
-- *Example:* entering Pair device while a Connect runs: the list heading reads
-  "Connecting…", Refresh and the rows dim as Blocked, and the search starts on
-  the frame the Connect settles.
 - *Counterexample:* Refresh pressed while a Pair runs is refused, Blocked with
   "Pairing…": a press on a read's own command is not a navigation, and a command
   never queues.
@@ -1197,8 +1192,8 @@ invent guarantees the API does not give.
   card so it never covers undrawn space.
 - *Owner:* one ContentEntrance that takes a direction owns the paint; the
   caller owns the revision key and its kind: deeper, back or replace.
-- *Example:* Network's picker and Bluetooth's Pair device enter from the right
-  and Back from the left. Tray submenus instead expand inline.
+- *Example:* Network's picker enters from the right and Back from the left.
+  Tray submenus expand inline.
 - *Counterexample:* Session's confirmation and Calendar's month grid and agenda
   fade in place on `m.content`, because they replace a view at the same level.
   Month navigation fades grid and agenda together by default; the comparison
@@ -1635,6 +1630,7 @@ compositions name the role, never the number (M7).
 | `m.press` | 40ms, OutCubic | `pressMotionDuration` | `native` |
 | `m.hover` | 80ms, OutCubic: hover, press release, a tooltip's fade | `hoverMotionDuration` | `native` |
 | `m.enter` | 100ms, OutCubic: QML-owned fades and depth travel, including the manual notification fade option | `popupMotionDuration` | `native` |
+| `m.barSlide` | 150ms each way: the fullscreen bar slides down from the top edge (OutCubic) and back up (InCubic). Input follows the visible height on entry and returns to the top pixel immediately on exit. | `barSlideDuration` | `native` |
 | `m.newsEnter` | 250ms, OutQuad: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
 | `m.newsExit` | 200ms, OutCubic: timeout/default dismiss snapshots slide to the right edge; manual fade remains selectable | `notificationExitDuration` | `native` |
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
@@ -1812,8 +1808,8 @@ secondary, failure is the error ink).
   centres its name on the lane, and a failure line fits one line. The pill takes
   the press; the row is not a pointer target. While a prompt from the row's
   request is open, the lane empties and the prompt is its peers' reason. An
-  inert row has no lane. *Example:* Bluetooth's main view, [Disconnect][⋮] on
-  every row, and Pair device, [Pair] alone. *Counterexample:* the Wi-Fi
+  inert row has no lane. *Example:* Bluetooth's connected rows have
+  [Disconnect][⋮], while nearby devices have [Pair] alone. *Counterexample:* the Wi-Fi
   picker's rows are options.
 - **Keys for a single lane command** `native`: when a list's rows are
   one focus group and a row's lane holds exactly one command, Enter or Space on
@@ -1952,29 +1948,31 @@ While a write that restarts Voxtype is in flight, the other fields are Blocked
 with "Restarting dictation…". Voxtype stays a standalone package: the group
 talks to it only through dictation_worker.py and the voxtype CLI.
 
-**Bluetooth** `native`. Connected rows come first, with status, available
-battery, Disconnect and ⋮. Pair device sits beside the Saved devices disclosure
-or the empty state. Only the saved rows scroll. Turn off Bluetooth stays
-below the list. The row ⋮ holds Trust and Forget, and
+**Bluetooth** `native`. One scrolling inventory puts connected devices first,
+then Saved devices and Nearby devices. Connected rows show status, available battery,
+Disconnect and ⋮. Turn off Bluetooth stays outside the list. The row ⋮ holds Trust and Forget, and
 Forget confirms inline under its row. Failures take the row's own line in the
 error ink, on one line. Long names cut off with a tooltip. A device BlueZ blocks
 stays, inert, with "Blocked · Unblock with bluetoothctl". Confirmed Off keeps
 only the off state and Turn on; On restores the inventory without scanning.
 It opens from its own bar module.
 
-**Bluetooth's Pair device** `native`. A sub-view, [Back] Pair
-device, entered with depth travel. "Nearby devices" heads the list with
-Refresh, which reads "Searching…" and refuses presses while BlueZ discovers;
-leaving the view ends Harmony's search, and a search otherwise ends by itself.
-Rows are the action variant's lone lane, [Pair] alone, with the device type
-from a closed allowlist. Pair also connects, and a confirmed pair and connect
-returns to the main view with the device under Devices; a partial success holds
-its row with "Paired. Could not connect." and Connect until you leave. The
-prompts are PopupCredentialPrompt's `pin`, `passkey`, `confirm-code` and
-`display` variants. "No devices found" shows once a search has ended.
+An unpaired input device's connection request appears at the top of the open
+Bluetooth popup, with its name and address. Decline takes initial focus;
+Trust & connect is the priority command. The prompt leaves on response,
+expiry or popup close. A paired device is trusted and authorized without a prompt.
 
-**Tailscale** `native`. Start with Tailscale account. Place the status and
-dot beside Connect or Disconnect directly beneath the selector. At most
+**Bluetooth discovery** `native`. Refresh on the Nearby devices heading
+starts a search without changing views. It reads "Searching…" while discovery
+runs; closing the popup ends Harmony's search. Nearby rows have [Pair] alone,
+with device type from a closed allowlist. Pair trusts and connects. A confirmed
+connection moves the device into the connected group; a partial success retains the
+row with its outcome and Connect. The inline prompts use PopupCredentialPrompt's
+`pin`, `passkey`, `confirm-code` and `display` variants.
+
+**Tailscale** `native`. Start with the status and dot beside Connect or
+Disconnect. Place the account selector before the choices scoped to that account,
+including the exit node. At most
 one explanation line, only while Signed out, Not running, Needs approval or
 In use by another user, pointing outside Harmony without repeating the status.
 The account selector is absent for Not running and Unknown. If another user

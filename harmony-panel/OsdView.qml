@@ -50,12 +50,12 @@ Rectangle {
 
     function syncShape(allowMotion) {
         const isMuted = audio && snapshot.muted === true;
-        const compact = isMuted || keyboardAuto;
+        const compact = isMuted;
         const target = compact || media ? 1 : 0;
         const changed = previousKind === snapshot.kind && previousCompact !== compact;
         // Repeated readings must not restart a running transition.
         if (!allowMotion || !initialized || !presented || !animationsEnabled
-                || (!audio && !keyboard) || (isMuted && !hasLevel)) {
+                || !audio || (isMuted && !hasLevel)) {
             morph.stop();
             compactAmount = target;
         } else if (compact && (!wasPresented || previousKind !== snapshot.kind)) {
@@ -116,16 +116,8 @@ Rectangle {
         easing.type: Easing.InOutCubic
     }
 
-    TextMetrics {
-        id: autoLabel
-        font: message.font
-        text: "Auto"
-    }
-
     readonly property real stripWidth: Style.osdWidth * sizeScale
-    readonly property real compactWidth: keyboard
-        ? track.x + Math.ceil(autoLabel.advanceWidth) + track.rightInset
-        : Style.osdMutedWidth * sizeScale
+    readonly property real compactWidth: Style.osdMutedWidth * sizeScale
     width: stripWidth + (compactWidth - stripWidth) * compactAmount
     height: (Style.osdHeight + (Style.osdMutedHeight - Style.osdHeight) * compactAmount) * sizeScale
     radius: cornerRadius
@@ -242,16 +234,52 @@ Rectangle {
             }
         }
 
+        Item {
+            objectName: "osdAutoTrack"
+            x: track.x
+            y: 0
+            width: track.width
+            height: parent.height
+            visible: root.keyboardAuto
+            readonly property real segmentWidth: Math.max(0, (width - autoLabel.implicitWidth) / 2 - 8 * root.contentScale)
+
+            Rectangle {
+                objectName: "osdAutoLeft"
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.segmentWidth
+                height: track.height
+                radius: track.radius
+                color: root.foreground
+            }
+            Text {
+                id: autoLabel
+                objectName: "osdAutoLabel"
+                anchors.centerIn: parent
+                text: qsTr("Auto")
+                color: root.foreground
+                font.pixelSize: Math.max(1, Math.round(14 * root.sizeScale))
+                font.weight: Font.Medium
+            }
+            Rectangle {
+                objectName: "osdAutoRight"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.segmentWidth
+                height: track.height
+                radius: track.radius
+                color: root.foreground
+            }
+        }
+
         Text {
             id: message
             objectName: "osdMessage"
             x: track.x
             width: track.width
             height: parent.height
-            // Reveal Auto after the pill is already contracting, not on the wide strip.
-            visible: !root.hasLevel && !root.media
-                && (!root.keyboardAuto || !root.animationsEnabled || root.compactAmount >= 0.5)
-            opacity: root.keyboardAuto ? 1 : 1 - root.compactAmount
+            visible: !root.hasLevel && !root.media && !root.keyboardAuto
+            opacity: 1 - root.compactAmount
             text: root.hasLevel || root.media ? "" : root.snapshot.text || "—"
             color: root.foreground
             font.pixelSize: Math.max(1, Math.round(Style.primarySize * root.contentScale))

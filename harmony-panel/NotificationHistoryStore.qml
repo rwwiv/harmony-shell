@@ -25,27 +25,35 @@ QtObject {
         }
     }
 
-    function snapshot() {
-        if (!controller.ready || !controller.listOpen)
+    function snapshot(paintOnly = false) {
+        if (!controller.ready || (!paintOnly && !controller.listOpen))
             return "";
         const previous = new Map();
-        for (const record of records.values())
-            previous.set(record.target.entry, record);
+        if (!paintOnly) {
+            for (const record of records.values())
+                previous.set(record.target.entry, record);
+        }
         const rows = [];
         const next = new Map();
         for (const entry of controller.entries) {
             if (entry.transient)
                 continue;
-            const target = controller.captureClear(entry);
-            let record = previous.get(entry);
-            if (!record || record.actions !== entry.actions || record.target.history !== target.history
-                    || record.target.members.length !== target.members.length
-                    || !target.members.every((member, i) => member.generation === record.target.members[i].generation))
-                record = {token: ++nextToken, target: target, actions: entry.actions};
-            next.set(record.token, record);
+            // Negative paint IDs never resolve to native targets, even if a
+            // background read races an opening or a committed dismissal.
+            let token = -1 - rows.length;
+            if (!paintOnly) {
+                const target = controller.captureClear(entry);
+                let record = previous.get(entry);
+                if (!record || record.actions !== entry.actions || record.target.history !== target.history
+                        || record.target.members.length !== target.members.length
+                        || !target.members.every((member, i) => member.generation === record.target.members[i].generation))
+                    record = {token: ++nextToken, target: target, actions: entry.actions};
+                next.set(record.token, record);
+                token = record.token;
+            }
             const live = entry.members.length > 0;
             rows.push({
-                token: record.token, key: entry.key, received: entry.received,
+                token: token, key: entry.key, received: entry.received,
                 appName: entry.appName, desktopEntry: entry.desktopEntry,
                 appIcon: entry.appIcon, summary: entry.summary, body: entry.body,
                 safeBody: entry.safeBody, plainBody: entry.plainBody,
@@ -56,7 +64,8 @@ QtObject {
                 hints: live && Number.isFinite(entry.hints?.value) ? {value: entry.hints.value} : {}
             });
         }
-        records = next;
+        if (!paintOnly)
+            records = next;
         return JSON.stringify({epoch: epoch, revision: revision, entries: rows});
     }
 

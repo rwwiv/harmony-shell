@@ -1,1 +1,9 @@
-{}
+{
+  "launcher": {
+    "style": "sea-glass",
+    "boldQuery": true
+  },
+  "panel": {
+    "disabledModules": []
+  }
+}

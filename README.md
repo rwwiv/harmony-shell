@@ -110,12 +110,9 @@ installing its theme alone does not change Voxtype.
 ~/.config/voxtype/osd/harmony/   Voxtype OSD theme
 ```
 
-Quickshell supports this explicit `--path` deployment. Conventional dotfile
-shells often use `~/.config/quickshell/<name>` (Caelestia and Quickshell-era
-Noctalia); packaged shells may use `/etc/xdg/quickshell/<name>`, while current
-DMS embeds its shell in a wrapper binary. Harmony retains its existing split
-between runtime, helpers, settings, and state instead of moving user data into
-the source tree. [References](docs/INTEGRATIONS.md#installation-precedents).
+See the [panel](harmony-panel/README.md), [launcher](dmenu/README.md), and
+[notification service](harmony-notifications/README.md) guides for usage and
+settings.
 
 ## Development and release status
 

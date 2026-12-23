@@ -32,6 +32,8 @@ Rectangle {
         effectsController: root.effectsController
         available: root.available
         hasDefaultDevice: root.node !== null
+        inventoryReady: root.controller.inventoryReady
+        discovering: root.controller.discovering
         muted: root.muted
         ownFlip: root.controller.ownFlip ?? false
         volume: root.available ? root.node.audio.volume : 0
@@ -56,9 +58,21 @@ Rectangle {
     readonly property real iconCenterX: presentation.iconCenterX
     readonly property string deviceName: controller.deviceName
     readonly property var deviceRows: controller.deviceRows
-    readonly property string description: !available ? (microphone ? "Microphone unavailable" : "Output unavailable") : (microphone ? deviceName : volume + "% | " + deviceName)
+    readonly property string deviceLabel: microphone ? "Microphone" : "Audio output"
+    readonly property string deviceStatus: {
+        if (controller.discovering)
+            return "";
+        if (available)
+            return muted ? "Muted" : volume + "%";
+        if (!controller.inventoryReady || node)
+            return "Unavailable";
+        if (deviceRows.length)
+            return microphone ? "No default input" : "No default output";
+        return microphone ? "No input device" : "No output device";
+    }
+    readonly property string description: available ? (microphone ? deviceName : volume + "% | " + deviceName) : deviceStatus
     readonly property string actionError: controller.actionError
-    readonly property string barHint: (microphone ? "Microphone" : "Volume") + " · " + (!available ? "Unavailable" : muted ? "Muted" : volume + "%")
+    readonly property string barHint: [microphone ? "Microphone" : "Volume", deviceStatus].filter(Boolean).join(" · ")
     readonly property bool hintHovered: mouse.containsMouse && !mouse.pressed
     readonly property point hintPoint: Qt.point(mouse.mouseX, mouse.mouseY)
 
@@ -67,7 +81,7 @@ Rectangle {
     color: "transparent"
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
-    Accessible.name: (microphone ? "Microphone" : "Audio output") + (available ? ", " + (muted ? "muted" : volume + "%") : ", unavailable")
+    Accessible.name: [deviceLabel, deviceStatus].filter(Boolean).join(", ")
     Accessible.description: actionError || description
     Accessible.onPressAction: activate()
     Keys.onReturnPressed: event => activateKey(event)

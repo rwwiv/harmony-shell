@@ -39,6 +39,8 @@ Control {
     readonly property Item dropdownSurface: openRowMenu ? openRowMenu.dropdownSurface : null
     readonly property bool picking: networkActions.page === "nearby"
     readonly property var connections: networkState.connections || []
+    property bool firstRead: false
+    readonly property bool waitingForAdapter: controller?.unobserved === true
     readonly property bool observationsCurrent: networkState.available !== false
     readonly property bool wirelessCurrent: !!controller && controller.ready
     readonly property bool controlsUnavailable: !controller || controller.unavailable === true
@@ -939,6 +941,11 @@ Control {
         font.pixelSize: Style.contentSize
     }
     PopupPending {
+        id: observation
+        pending: root.visible && root.firstRead
+        delay.interval: 1000
+    }
+    PopupPending {
         id: writeMark
         pending: root.writePending
         animationsEnabled: root.animationsEnabled
@@ -1291,9 +1298,19 @@ Control {
     }
     contentItem: ColumnLayout {
         spacing: Style.spaceRelated
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: Style.popupDeviceHeight
+            visible: root.firstRead && !root.wifiSsid
+            PopupWaitingMark {
+                anchors.verticalCenter: parent.verticalCenter
+                color: PopupStyle.secondary
+                visible: observation.marked
+            }
+        }
         Copy {
             objectName: "networkStatus"
-            visible: !root.observationsCurrent
+            visible: !root.firstRead && !root.observationsCurrent
             text: qsTr("Network status unknown")
         }
         ColumnLayout {
@@ -1420,6 +1437,8 @@ Control {
             objectName: "wifiState"
             visible: text.length > 0
             text: {
+                if (root.waitingForAdapter)
+                    return !root.firstRead && root.observationsCurrent && !root.connections.length ? qsTr("Wi-Fi status unknown") : "";
                 if (root.noAdapter)
                     return qsTr("No Wi-Fi adapter");
                 if (root.powerBlocked)
@@ -1535,7 +1554,7 @@ Control {
                         Copy {
                             objectName: "nearbyEmptyState"
                             visible: text.length > 0
-                            text: nearbyModel.count === 0 && !root.scanFailure ? qsTr("No other networks listed") : ""
+                            text: nearbyModel.count === 0 && !root.scanFailure && !root.scanOnEntry && !root.ownScan && !networkActions.scanning ? qsTr("No other networks listed") : ""
                         }
                         Column {
                             id: nearbyContent

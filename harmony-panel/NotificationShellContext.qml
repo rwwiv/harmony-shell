@@ -10,6 +10,7 @@ QtObject {
     property bool screenshotActive: false
     property bool exclusiveActive: false
     property bool historyOpen: false
+    property int historyOpening: -1
     property bool historyMapped: false
     property int leaseMs: 6000
     property string token: ""
@@ -27,12 +28,13 @@ QtObject {
         // Popup ownership expires, but an active capture hold fails closed.
         exclusiveActive = false;
         historyOpen = false;
+        historyOpening = -1;
         historyMapped = false;
         screenshotActive = false;
         token = "";
         serial = -1;
     }
-    function update(text, epoch) {
+    function update(text, epoch, historyRevision) {
         if (text.length > 16384)
             return false;
         let value;
@@ -57,6 +59,13 @@ QtObject {
             retiredTokens = retiredTokens.concat([lastToken]).slice(-16);
         lastToken = value.token;
         lastSerial = value.serial;
+        // A quick reopen can coalesce away the intervening closed context.
+        const opening = Number.isInteger(value.historyOpening) ? value.historyOpening : -1;
+        if (token !== value.token || opening !== historyOpening) {
+            historyOpen = false;
+            historyMapped = false;
+        }
+        historyOpening = opening;
         token = value.token;
         serial = value.serial;
         hosts = value.hosts;
@@ -64,7 +73,10 @@ QtObject {
         captureActive = value.captureActive;
         exclusiveActive = value.exclusiveActive;
         historyOpen = value.historyOpen === true && !exclusiveActive && !captureActive;
-        historyMapped = historyOpen && value.historyMapped === true;
+        // A newer arrival can win the race between frame swap and IPC.
+        // Once mapped, the open list already observes subsequent arrivals.
+        historyMapped = historyOpen && (historyMapped || value.historyMapped === true
+            && Number.isInteger(value.historyMappedRevision) && value.historyMappedRevision === historyRevision);
         lease.restart();
         return true;
     }

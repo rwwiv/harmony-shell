@@ -20,6 +20,11 @@ Controls.Control {
     readonly property Item dropdownSurface: adding ? addForm.dropdownSurface : null
     readonly property real popupRadius: Style.popupOuterRadius * PopupStyle.cornerScale
     readonly property var tunnels: controller?.tunnels || []
+    PopupPending {
+        id: observation
+        pending: root.visible && !root.adding && root.controller?.firstRead === true && !root.tunnels.length
+        delay.interval: 1000
+    }
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
     padding: 0
@@ -160,9 +165,19 @@ Controls.Control {
                 animationsEnabled: root.animationsEnabled
             }
         }
+        Item {
+            width: parent.width
+            implicitHeight: Style.popupDeviceHeight
+            visible: observation.pending
+            PopupWaitingMark {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: observation.marked
+                color: PopupStyle.secondary
+            }
+        }
         SelectableLabel {
             width: parent.width
-            visible: !root.adding && !root.tunnels.length && !root.controller?.errorText
+            visible: !root.adding && !root.tunnels.length && !root.controller?.firstRead && !root.controller?.statusError
             text: root.controller?.available ? qsTr("No saved tunnels") : qsTr("Tunnel status unavailable")
             font.pixelSize: Style.secondarySize
             color: PopupStyle.secondary

@@ -44,9 +44,9 @@ Column {
     function reset() {
         closeDropdown();
         expanded = false;
+        // Optional discovery must not insert a new target into an open menu.
         present = available;
-        if (available)
-            fieldEngine = snapshot.engine;
+        fieldEngine = available ? snapshot.engine : "";
     }
     function handleEscape() {
         if (!expanded || !body.activeFocus || dropdownSurface)
@@ -63,8 +63,12 @@ Column {
                 disclosure.focusControl.forceActiveFocus(Qt.TabFocusReason);
         }
     }
-    onAvailableChanged: if (available)
-        fieldEngine = snapshot.engine
+    onAvailableChanged: {
+        if (available)
+            fieldEngine = snapshot.engine;
+        else
+            closeDropdown();
+    }
     onObservedEngineChanged: if (available)
         fieldEngine = snapshot.engine
     onExpandedChanged: if (!expanded)
@@ -104,8 +108,8 @@ Column {
                 required property string modelData
                 readonly property string key: Dictation.fields(root.fieldEngine)[index]
                 readonly property string selected: root.available && key ? root.controller.shownValue(key) : ""
-                readonly property var values: Dictation.selectorValues(root.snapshot, key)
-                readonly property real groupInset: index === 0 ? Style.spaceRelated : index === 2 ? Style.popupGroupSpacing : Style.spaceRelated
+                readonly property var values: root.available ? Dictation.selectorValues(root.snapshot, key) : []
+                readonly property real groupInset: index === 2 ? Style.popupGroupSpacing : Style.spaceRelated
                 property alias selector: choice
                 width: body.width
                 visible: root.workerAvailable

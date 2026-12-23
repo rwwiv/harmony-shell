@@ -12,9 +12,9 @@ Controls.Control {
     required property var entry
     readonly property string entryPath: entry.path
     readonly property bool flatBluetooth: controls.flatBluetooth
-    readonly property bool nearby: flatBluetooth && controls.showAvailable
+    readonly property bool nearby: flatBluetooth && entry.nearby === true
     readonly property bool hasDeviceActions: !nearby && (entry.saved || entry.connected)
-    readonly property bool partialPair: nearby && "partialEntries" in controls && controls.partialEntries.some(item => item.path === entry.path)
+    readonly property bool partialPair: flatBluetooth && entry.saved && !entry.connected && controls.partialEntries.some(item => item.path === entry.path)
     readonly property string nearbyName: entry.named === false ? "Unnamed device" : entry.name
     readonly property bool connectedReading: flatBluetooth && entry.connected && !entry.blocked && !!controls.controller && controls.controller.ready && controls.observedPower === true
     readonly property bool hasDeviceBattery: connectedReading && typeof entry.battery === "number" && Number.isFinite(entry.battery) && entry.battery >= 0 && entry.battery <= 100
@@ -92,7 +92,7 @@ Controls.Control {
                 closeCredential("withdraw");
                 return;
             }
-            if (controls.controller.phase === "connecting") {
+            if (["trusting", "connecting"].includes(controls.controller.phase)) {
                 closeCredential("success");
                 return;
             }
@@ -190,7 +190,8 @@ Controls.Control {
     }
     readonly property real cornerRadius: controls.cornerRadius
     objectName: "wirelessCard-" + entry.path
-    opacity: nearby && entry.departed ? 0 : 1
+    opacity: entry.departed ? 0 : 1
+    enabled: !entry.departed
     focusPolicy: nearby ? Qt.StrongFocus : Qt.NoFocus
     Accessible.ignored: !nearby || !!entry.departed
     readonly property bool nearbyAction: nearby && !entry.departed && !bluetoothRow.inert && bluetoothPrimary.visible
@@ -213,14 +214,21 @@ Controls.Control {
     readonly property bool confirming: !!controls.confirmation && controls.confirmation.target === entry.path
     readonly property var prompt: controls.operationTarget === entry.path ? controls.prompt : null
     readonly property bool working: !!controls.controller && controls.controller.busy && controls.operationTarget === entry.path
-    readonly property bool rowPending: flatBluetooth && !!controls.controller && (controls.controller.busy || controls.controller.pending || nearby && controls.hasCredential)
+    readonly property bool rowPending: flatBluetooth && !!controls.controller && (controls.controller.busy || controls.controller.pending || controls.hasCredential)
     readonly property bool primaryPending: working && ["connect", "disconnect", "pair"].includes(controls.operationAction)
     readonly property bool trustPending: working && controls.operationAction === "trust"
-    readonly property string failureText: nearby ? controls.pairingFailure(entry) : partialPair && !working ? "Paired. Could not connect." : flatBluetooth && controls.operationTarget === entry.path && controls.actionError ? ({
-            connect: "Could not connect.",
-            disconnect: "Could not disconnect.",
-            trust: "Could not change trust."
-        }[controls.operationAction] || controls.actionError) : ""
+    readonly property string failureText: {
+        const target = controls.operationTarget === entry.path;
+        if (nearby || partialPair && !working && (!target || ["pair", "connect"].includes(controls.operationAction)))
+            return controls.pairingFailure(entry);
+        if (!flatBluetooth || !target || !controls.actionError)
+            return "";
+        return ({
+                connect: "Could not connect.",
+                disconnect: "Could not disconnect.",
+                trust: "Could not change trust."
+            }[controls.operationAction] || controls.actionError);
+    }
     readonly property string primaryText: working && !flatBluetooth ? "Working…" : entry.blocked && !flatBluetooth ? "Blocked" : entry.connected ? "Disconnect" : !entry.saved ? "Pair" : "Connect"
     readonly property string primaryAccessibleName: (entry.connected ? "Disconnect" : !entry.saved ? "Pair" : "Connect") + " " + entry.name
     readonly property string primaryAccessibleDescription: controls.powerChanging ? "Waiting: " + controls.powerStatus : rowPending ? controls.waitingReason : working ? primaryText + " Operation pending" : connectedReading ? connectedDescription : entry.blocked ? "Blocked" : ""
@@ -291,7 +299,7 @@ Controls.Control {
         controls.operationAnchor = flatBluetooth ? (anchor || bluetoothPrimary) : nameButton;
         credentialFocusReason = visualFocus || controls.operationAnchor.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
         if (flatBluetooth) {
-            const fresh = controls.entries.find(item => item.path === entry.path) || (partialPair ? entry : null);
+            const fresh = controls.entries.find(item => item.path === entry.path);
             if (!fresh || fresh.adapter !== entry.adapter || fresh.available === false || fresh.blocked)
                 return;
             controls.request(fresh.connected ? "disconnect" : !fresh.saved ? "pair" : "connect", fresh.path, null);

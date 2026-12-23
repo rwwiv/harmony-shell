@@ -24,6 +24,7 @@ Scope {
     property string service: ""
     property bool readyThisStart: false
     property bool failed: false
+    readonly property bool unobserved: active && observation.available && !ready && !readyThisStart && !failed
     property bool busy: false
     property bool pending: false
     property bool scanPending: false

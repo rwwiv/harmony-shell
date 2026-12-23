@@ -11,11 +11,15 @@ QtObject {
     readonly property bool writable: available && !!snapshot && snapshot.canToggle && snapshot.tailscale === "connected" && !blocked
     signal requested(string address, string identity)
     // Selector-with-None: choosing a node routes through it; None stops routing.
-    function use(address, identity) {
+    function use(address, identity, pending) {
         if (!writable)
             return;
         const row = snapshot.exits.find(row => row.id === identity && row.address === address && row.online);
         if (!row)
+            return;
+        // Re-selecting the confirmed node can supersede a different queued route.
+        if (pending ? pending.value === address && pending.identity === identity
+                    && pending.profile === snapshot.profile && pending.tailnet === snapshot.tailnet : selected === row)
             return;
         requested(row.address, row.id);
     }

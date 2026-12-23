@@ -10,8 +10,8 @@ ModuleButton {
     readonly property int missed: ready ? controller.unseen : 0
     readonly property bool quiet: ready && controller.dndState?.enabled === true
     accessibleName: "Notifications"
-    hint: !ready ? "Notifications unavailable" : ["Notifications", missed ? missed + " missed" : "", quiet ? "Do not disturb" : ""].filter(Boolean).join(" · ")
-    Accessible.description: hint + (ready ? ". Right-click: toggle Do not disturb" : "")
+    hint: !ready && (!controller || controller.disconnected) ? "Notifications unavailable" : ["Notifications", missed ? missed + " missed" : "", quiet ? "Do not disturb" : ""].filter(Boolean).join(" · ")
+    Accessible.description: hint + (ready && typeof controller.dndState?.shown === "boolean" ? ". Right-click: toggle Do not disturb" : "")
     Keys.onMenuPressed: if (ready) secondaryRequested()
 
     contentComponent: BarAttentionDot {

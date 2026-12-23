@@ -7,11 +7,17 @@ Scope {
     required property var pipewire
     required property var node
     property bool microphone: false
-    readonly property bool available: pipewire.ready && node !== null && node.ready && node.audio !== null
+    property bool observedInventory: false
+    readonly property bool inventoryReady: pipewire.ready
+    readonly property bool discovering: inventoryReady ? !!node && !node.ready : !observedInventory
+    onInventoryReadyChanged: if (inventoryReady)
+        observedInventory = true
+    Component.onCompleted: observedInventory = inventoryReady
+    readonly property bool available: inventoryReady && node !== null && node.ready && node.audio !== null
     readonly property bool muted: available && node.audio.muted
     readonly property real volume: available ? node.audio.volume : 0
     readonly property string deviceName: available ? AudioDevices.name(node) : (microphone ? "Input unavailable" : "Output unavailable")
-    readonly property var deviceRows: pipewire.ready ? AudioDevices.rows(pipewire.nodes.values, microphone, node ? node.id : -1) : []
+    readonly property var deviceRows: inventoryReady ? AudioDevices.rows(pipewire.nodes.values, microphone, node ? node.id : -1) : []
     property string deviceError: ""
     property string muteError: ""
     readonly property string actionError: deviceError || muteError

@@ -2,16 +2,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The service owns notification state and native actions. Only an open
-// history menu requests a copy of the rows to paint.
+// The panel keeps paint warm. Only an open history requests action tokens.
 Scope {
     id: root
     property bool active: true
     property string servicePath: Quickshell.shellPath("notifications.qml")
     property bool ready: false
+    property bool disconnected: false
     property int unseen: 0
     property bool historyOpen: false
     property int historyRevision: -1
+    property bool historyAcknowledged: false
     readonly property bool historyAvailable: ready && historyRevision >= 0
     readonly property alias history: historyModel
     signal historyRequested(string screenName, bool keyboard)
@@ -30,7 +31,9 @@ Scope {
     property int serial: 0
     property string pendingContext: ""
     property string acknowledgedContext: ""
+    property int acknowledgedOpening: -1
     readonly property bool contextSynced: ready && acknowledgedContext === contextJson
+        && (!historyOpen || acknowledgedOpening === historyModel.generation)
     property var queued: []
     property var current: null
     property string commandReply: ""
@@ -71,7 +74,10 @@ Scope {
             syncDeadline.stop();
         }
         ready = subscribed && value.ready;
+        if (subscribed)
+            disconnected = !ready && value.ownerObserved !== false;
         unseen = ready ? value.unseen : 0;
+        historyAcknowledged = ready && value.historyMapped === true;
         historyRevision = Number.isInteger(value.historyRevision) ? value.historyRevision : -1;
         dnd.serviceError = value.dnd.errorText || "";
         for (const key of ["enabled", "shown", "loaded", "busy", "actionError", "soundSyncFailed"])
@@ -83,9 +89,11 @@ Scope {
         return true;
     }
     function unavailable() {
+        disconnected = true;
         if (queued.length)
             console.warn("harmony-shell notifications: discarded queued commands after service disconnect count=" + queued.length);
         ready = false;
+        historyAcknowledged = false;
         unseen = 0;
         historyRevision = -1;
         subscribed = false;
@@ -123,14 +131,18 @@ Scope {
         if (pendingContext) {
             const facts = JSON.parse(pendingContext);
             const text = pendingContext;
+            const opening = facts.historyOpen ? historyModel.generation : -1;
             pendingContext = "";
             serial++;
             current = {
                 target: "notifications",
                 method: "context",
                 context: text,
+                opening: opening,
                 epoch: epoch,
                 args: [JSON.stringify(Object.assign({}, facts, {
+                        historyOpening: opening,
+                        historyMappedRevision: facts.historyMapped ? historyModel.mappedRevision : -1,
                         epoch: epoch,
                         token: token,
                         serial: serial
@@ -171,6 +183,7 @@ Scope {
         current = null;
         const success = code === 0 && status === 0 && commandReply === "true";
         if (operation?.context !== undefined) {
+            acknowledgedOpening = operation.opening;
             acknowledgedContext = success && ready && operation.epoch === epoch ? operation.context : "";
         }
         if (operation?.target === "dnd")
@@ -208,7 +221,7 @@ Scope {
         property bool ownChange: false
         property bool soundSyncFailed: false
         property string actionError: ""
-        property string serviceError: "Notification service unavailable."
+        property string serviceError: ""
         property string commandError: ""
         readonly property string errorText: serviceError || commandError
         function setEnabled(value) {

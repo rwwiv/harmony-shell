@@ -227,8 +227,14 @@ Controls.Control {
     }
     PopupPending {
         id: loadingMark
+        readonly property string rangeStart: root.calendarState?.first ?? ""
+        onRangeStartChanged: if (pending) {
+            elapsed = false;
+            delay.restart();
+        }
         animationsEnabled: root.animationsEnabled
-        pending: root.calendarState !== null && root.presentation.loading
+        pending: root.visible && root.calendarState !== null && root.presentation.loading
+        delay.interval: 1000
     }
     ListModel {
         id: agendaModel
@@ -589,7 +595,7 @@ Controls.Control {
                     boundsBehavior: Flickable.StopAtBounds
                     spacing: 0
                     Accessible.name: "Agenda, " + root.selectedDate.toLocaleDateString(root.locale, "dddd, MMM d") + " to " + Calendar.addDays(root.selectedDate, root.agendaDays - 1).toLocaleDateString(root.locale, "dddd, MMM d")
-                    Accessible.description: root.presentation.loading ? "Loading" : root.presentation.listVisible ? "" : "Events unavailable"
+                    Accessible.description: loadingMark.marked ? "Loading" : root.presentation.loading || root.presentation.listVisible ? "" : "Events unavailable"
                     readonly property real sectionHeaderHeight: Style.calendarHeadingHeight
                     section.property: "dayKey"
                     section.criteria: ViewSection.FullString

@@ -7,12 +7,12 @@ Scope {
     id: root
     property string helperPath: Quickshell.shellPath("network_monitor.py")
     required property NetworkManagerController wirelessController
-    readonly property var snapshot: NetworkManagerSnapshot.merge(kernelSnapshot, wirelessController)
-    property var kernelSnapshot: ({
-            available: false,
-            connected: false,
-            kind: "none"
-        })
+    // A stopped monitor or invalid reply publishes an explicit unavailable
+    // observation. Only startup has no kernel observation at all.
+    property var kernelSnapshot: null
+    readonly property var snapshot: Object.assign(NetworkManagerSnapshot.merge(kernelSnapshot, wirelessController), {
+        firstRead: kernelSnapshot === null
+    })
     Process {
         id: monitor
         command: ["python3", "-B", root.helperPath]

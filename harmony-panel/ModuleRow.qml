@@ -9,6 +9,8 @@ Item {
     required property Item drawer
     required property var preference
     required property bool animationsEnabled
+    property var disabledModules: []
+    signal moduleHidden(Item control)
     property bool blocked: false
     signal dragStarted
     readonly property bool dragging: moving !== ""
@@ -94,6 +96,12 @@ Item {
                 required property string key
                 readonly property Item control: root.modules[key]
                 readonly property bool held: root.moving === key
+                // Hide the parent so each control keeps its own availability binding.
+                readonly property string settingKey: key === "microphone" || key === "volume" ? "audio" : key
+                readonly property bool hiddenBySetting: root.disabledModules.includes(settingKey)
+                visible: !hiddenBySetting
+                enabled: !hiddenBySetting
+                onHiddenBySettingChanged: if (hiddenBySetting) root.moduleHidden(control)
                 width: control.visible ? group.implicitWidth : 0
                 height: group.implicitHeight
                 z: held ? 1 : 0

@@ -27,9 +27,9 @@ Controls.Control {
     readonly property bool confirmationGuarded: {
         // Ancestor movement includes the frame's asynchronous focus reveal.
         const revision = clearanceRevision;
-        const geometry = confirmationPair.y + confirmButton.height;
         if (!pendingId || !confirmationGuard.running)
             return false;
+        const confirmButton = decision.confirmButton;
         const verb = confirmButton.mapToItem(null, Qt.rect(0, 0, confirmButton.width, confirmButton.height));
         return confirmationTriggers.some(rect => verb.x < rect.x + rect.width && verb.x + verb.width > rect.x && verb.y < rect.y + rect.height && verb.y + verb.height > rect.y);
     }
@@ -86,7 +86,7 @@ Controls.Control {
         if (row.confirmation) {
             confirmationTriggers = actionButtons().filter(button => button.modelData.confirmation).map(button => button.mapToItem(null, Qt.rect(0, 0, button.width, button.height)));
             const ancestors = [];
-            for (let item = root; item; item = item.parent)
+            for (let item = decision.confirmButton; item; item = item.parent)
                 ancestors.push(item);
             confirmationAncestors = ancestors;
             keyboardConfirmationFocus = reason === Qt.TabFocusReason;
@@ -94,7 +94,7 @@ Controls.Control {
             pendingId = row.id;
             confirmation = row.confirmation;
             confirmationGuard.restart();
-            cancelButton.forceActiveFocus(reason);
+            decision.cancelButton.forceActiveFocus(reason);
         } else {
             activeId = row.id;
             if (controller.activate(row.id, false))
@@ -119,7 +119,7 @@ Controls.Control {
         if (!backwards && ![Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Home, Qt.Key_End].includes(event.key))
             return false;
         keyboardInput = true;
-        const buttons = (pendingId ? [cancelButton, confirmButton] : actionButtons()).filter(button => button.visible && button.enabled);
+        const buttons = decision.buttons.filter(button => button.visible && button.enabled);
         if (buttons.length) {
             const current = buttons.findIndex(button => button.activeFocus);
             let index;
@@ -140,7 +140,7 @@ Controls.Control {
         const activationKey = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
         if (activationKey) {
             keyboardInput = true;
-            const focused = (pendingId ? [cancelButton, confirmButton] : actionButtons()).find(button => button.activeFocus);
+            const focused = (pendingId ? decision.buttons : actionButtons()).find(button => button.activeFocus);
             if (focused)
                 focused.focusReason = Qt.TabFocusReason;
         }
@@ -156,7 +156,7 @@ Controls.Control {
             return;
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             event.accepted = true;
-            const buttons = pendingId ? [cancelButton, confirmButton] : actionButtons();
+            const buttons = pendingId ? decision.buttons : actionButtons();
             const button = buttons.find(button => button.activeFocus);
             if (!event.isAutoRepeat && button && button.enabled) {
                 button.clicked();
@@ -240,19 +240,7 @@ Controls.Control {
     contentItem: Column {
         id: contents
         opacity: taskEntrance.amount
-        // Label descent adds roughly 4px to the visible ink-to-command gap.
-        spacing: 8
-        Controls.Label {
-            objectName: "sessionHeader"
-            width: parent.width
-            visible: !!root.pendingId
-            text: root.confirmation
-            textFormat: Text.PlainText
-            font.pixelSize: Style.popupTitleSize
-            font.bold: true
-            color: PopupStyle.foreground
-            wrapMode: Text.Wrap
-        }
+        spacing: Style.spaceRelated
         GridLayout {
             id: restContents
             visible: !root.pendingId
@@ -353,18 +341,48 @@ Controls.Control {
                 }
             }
         }
-        Row {
-            id: confirmationPair
+        SessionConfirmation {
+            id: decision
             width: parent.width
             visible: !!root.pendingId
             enabled: visible
-            spacing: 8
+        }
+        SelectableLabel {
+            objectName: "sessionFailure"
+            width: parent.width
+            visible: !!root.controller.errorText
+            text: root.controller.errorText
+            textFormat: Text.PlainText
+            color: PopupStyle.error
+            font.pixelSize: Style.secondarySize
+            wrapMode: Text.Wrap
+        }
+    }
+    component SessionConfirmation: Column {
+        readonly property alias cancelButton: cancelAction
+        readonly property alias confirmButton: confirmAction
+        readonly property list<Item> buttons: [cancelButton, confirmButton]
+        spacing: Style.spaceGroup
+        Controls.Label {
+            objectName: "sessionHeader"
+            width: parent.width
+            text: root.confirmation
+            textFormat: Text.PlainText
+            font.pixelSize: Style.popupTitleSize
+            font.bold: true
+            color: PopupStyle.foreground
+            wrapMode: Text.Wrap
+        }
+        Row {
+            width: parent.width
+            spacing: Style.spaceRelated
+            readonly property real buttonHeight: Math.max(Style.popupCommandHeight, cancelAction.implicitHeight, confirmAction.implicitHeight)
             SessionActionRow {
-                id: cancelButton
+                id: cancelAction
                 animationsEnabled: root.animationsEnabled
                 objectName: "sessionCancel"
                 width: (parent.width - parent.spacing) / 2
-                height: Math.max(Style.popupButtonHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
+                height: parent.buttonHeight
                 text: "Cancel"
                 pending: !root.actionsAvailable
                 refusesPresses: root.confirmationGuarded
@@ -373,11 +391,11 @@ Controls.Control {
                 Keys.forwardTo: [root]
             }
             SessionActionRow {
-                id: confirmButton
+                id: confirmAction
                 animationsEnabled: root.animationsEnabled
                 objectName: "sessionConfirm"
                 width: (parent.width - parent.spacing) / 2
-                height: Math.max(Style.popupButtonHeight, cancelButton.implicitHeight, confirmButton.implicitHeight)
+                height: parent.buttonHeight
                 text: root.controller.rows.find(row => row.id === root.pendingId)?.text || "Confirm"
                 enabled: !root.controller.busy
                 pending: !root.actionsAvailable
@@ -394,16 +412,6 @@ Controls.Control {
                     }
                 }
             }
-        }
-        SelectableLabel {
-            objectName: "sessionFailure"
-            width: parent.width
-            visible: !!root.controller.errorText
-            text: root.controller.errorText
-            textFormat: Text.PlainText
-            color: PopupStyle.error
-            font.pixelSize: Style.secondarySize
-            wrapMode: Text.Wrap
         }
     }
 }

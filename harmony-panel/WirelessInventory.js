@@ -1,40 +1,34 @@
 .pragma library
 
-function displayed(entries, available, nearby, grouped, retained, partial) {
-    let rows = entries.filter(item => available ? !item.saved && !item.connected : item.connected || item.saved);
-    if (nearby)
-        rows.sort((a, b) => Number(a.named === false) - Number(b.named === false) || a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()) || (a.address || "").localeCompare(b.address || ""));
-    if (grouped)
-        rows = rows.filter(item => item.connected).concat(rows.filter(item => !item.connected));
-    for (const held of retained ? [retained].concat(partial) : partial)
-        if (!rows.some(item => item.path === held.path))
-            rows.push(entries.find(item => item.path === held.path) || held);
-    return rows;
+function bluetooth(entries, retained, pairing) {
+    const connected = [], saved = [], nearby = [];
+    const devices = new Map(entries.map(item => [item.path, item]));
+    if (retained && !devices.has(retained.path))
+        devices.set(retained.path, Object.assign({}, retained, {available: false}));
+    for (const item of devices.values()) {
+        // A Pair can report Paired before its agent and connection settle.
+        if (item.path === pairing || (!item.saved && !item.connected))
+            nearby.push(Object.assign({}, item, {nearby: true}));
+        else if (item.connected)
+            connected.push(item);
+        else
+            saved.push(item);
+    }
+    nearby.sort((a, b) => Number(a.named === false) - Number(b.named === false) || a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()) || (a.address || "").localeCompare(b.address || ""));
+    if (saved.length)
+        saved[0] = Object.assign({}, saved[0], {firstSaved: true});
+    return connected.concat(saved, nearby);
 }
 
 function frozenEntry(old, desired, target) {
     const fresh = desired.find(item => item.path === old.path);
     return fresh ? Object.assign({}, fresh, {
         name: old.name,
-        named: old.named
+        named: old.named,
+        firstSaved: old.firstSaved,
+        nearby: old.nearby
     }) : Object.assign({}, old, {
         available: false,
         departed: old.path !== target
     });
-}
-
-function pinRows(displayed, previousPaths, target, partial) {
-    const desired = displayed.slice();
-    const paths = partial.map(item => item.path);
-    if (target)
-        paths.unshift(target);
-    for (const path of paths) {
-        const oldIndex = previousPaths.indexOf(path);
-        const index = desired.findIndex(item => item.path === path);
-        if (oldIndex >= 0 && index >= 0) {
-            const [item] = desired.splice(index, 1);
-            desired.splice(oldIndex, 0, item);
-        }
-    }
-    return desired;
 }

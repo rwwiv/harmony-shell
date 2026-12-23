@@ -11,6 +11,12 @@ Controls.Control {
     id: root
     property var controller: null
     readonly property var snapshot: controller && controller.available ? controller.snapshot : null
+    readonly property bool firstRead: !!controller && !controller.snapshot && !controller.statusCode && !controller.statusError && !controller.failed
+    PopupPending {
+        id: observation
+        pending: root.visible && root.firstRead
+        delay.interval: 1000
+    }
     property var vpnState: Vpn.view(snapshot)
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
@@ -36,12 +42,26 @@ Controls.Control {
     readonly property string statusWord: controller && controller.statusWord !== undefined ? controller.statusWord : Vpn.statusWord(snapshot, controller ? controller.statusCode || "" : "")
     readonly property bool disconnecting: !!controller && !!controller.disconnecting
     readonly property var exitSelection: controller ? controller.exitSelection : null
-    readonly property bool clientOff: !!snapshot && snapshot.canToggle && snapshot.tailscale === "disconnected"
     readonly property bool otherUser: statusWord === "In use by another user"
     readonly property bool identityKnown: !!snapshot && !otherUser && !["Not running", "Unknown"].includes(statusWord)
     readonly property var selectedAccount: snapshot ? snapshot.accounts.find(row => row.selected) || null : null
     readonly property bool routing: !!snapshot && !!snapshot.exitNode
-    readonly property string exitDisplay: !snapshot ? qsTr("Unknown") : activeExit ? activeExit.label : snapshot.exitNode || qsTr("None")
+    readonly property string exitDisplay: !snapshot ? "" : activeExit ? activeExit.label : snapshot.exitNode || qsTr("None")
+    readonly property string statusText: {
+        if (firstRead)
+            return "";
+        if (statusWord === "Unknown" && controller?.statusError)
+            return controller.statusError;
+        if (!identityKnown)
+            return qsTr("Tailscale · %1").arg(statusWord);
+        if (vpnState.exitNode) {
+            if (vpnState.exitOffline || activeExit?.online === false)
+                return qsTr("%1 · Exit node offline").arg(statusWord);
+            if (!activeExit)
+                return qsTr("%1 · Exit node unavailable").arg(statusWord);
+        }
+        return statusWord;
+    }
     signal copyRequested(string value)
     signal closePopupRequested
     property var urlLauncher: url => Qt.openUrlExternally(url)
@@ -55,6 +75,7 @@ Controls.Control {
     readonly property string routeOwner: snapshot ? JSON.stringify([snapshot.profile, snapshot.tailnet]) : ""
     onRouteOwnerChanged: {
         mullvadDraft = false;
+        addressCopied = false;
         closeDropdown();
     }
     readonly property bool exitWritable: !!exitSelection && exitSelection.writable
@@ -63,8 +84,19 @@ Controls.Control {
     readonly property var activeExit: routing && exitSelection ? exitSelection.selected : null
     readonly property var activeCountry: activeExit && activeExit.location ? mullvadCountries.find(c => c.code === activeExit.location.countryCode) || null : null
     readonly property bool mullvadShown: mullvadCountries.length > 0 && (!!activeCountry || mullvadDraft)
-    onSnapshotChanged: if (!snapshot || !mullvadCountries.length)
+    onSnapshotChanged: if (!vpnState.connected || !mullvadCountries.length)
         mullvadDraft = false
+    function pendingIntent(action) {
+        return controller.queued?.[action] || (controller.inFlight?.action === action ? controller.inFlight : null);
+    }
+    function chooseExit(row) {
+        if (!exitWritable || !row?.enabled)
+            return;
+        if (row.value)
+            exitSelection.use(row.value, row.id, pendingIntent("exit-node"));
+        else
+            exitSelection.stop();
+    }
     function exitRow(row, label, extra) {
         return Object.assign({
             identity: JSON.stringify(["exit", row.id, row.address]),
@@ -126,6 +158,7 @@ Controls.Control {
     }
     function reset() {
         closeDropdown();
+        mullvadDraft = false;
         browserError = "";
         advanced = false;
         detailsExpanded = false;
@@ -167,42 +200,26 @@ Controls.Control {
     contentItem: Column {
         id: contents
         spacing: Style.popupSectionSpacing
-        PopupSelector {
-            id: accountChoice
-            objectName: "accountChooser"
+        // Reserve the ordinary connected layout without exposing unobserved controls.
+        Item {
+            visible: root.firstRead
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            visible: root.identityKnown
-            label: qsTr("Tailscale account")
-            commit: "request"
-            identityRole: "identity"
-            optionEnabledRole: "enabled"
-            refusesWhilePending: false
-            popupHost: root.popupHost
-            animationsEnabled: root.animationsEnabled
-            cornerScale: root.cornerScale
-            pending: !!root.controller && root.controller.pending("switch")
-            inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "switch"
-            displayText: !root.snapshot ? qsTr("Unknown") : root.selectedAccount ? root.selectedAccount.tailnet || root.selectedAccount.label : qsTr("None")
-            accessibleName: qsTr("Saved account: ") + displayText
-            enabled: model.length > 0
-            currentIndex: model.findIndex(row => row.selected)
-            field.Accessible.description: qsTr("Switching accounts changes this device's network connection")
-            labelItem.objectName: "accountLabel"
-            model: !root.snapshot ? [] : root.snapshot.accounts.map(row => ({
-                        identity: JSON.stringify(["account", row.id]),
-                        label: row.tailnet || row.label,
-                        value: row.id,
-                        selected: row.selected,
-                        enabled: root.accountWritable && (!row.selected || root.controller.pending("switch"))
-                    }))
-            onChosen: index => root.controller.request("switch", model[index].value)
-            onVisibleChanged: if (!visible)
-                dropdown.close()
+            implicitHeight: accountChoice.implicitHeight + exitChoice.implicitHeight + 2 * Style.popupFieldLabelGap
+                            + Style.popupDetailTargetHeight + 3 * contents.spacing
+                            + 1 + deviceRow.implicitHeight + preferencesRow.implicitHeight + moreSettings.implicitHeight
+            PopupWaitingMark {
+                objectName: "vpnReadMark"
+                visible: observation.marked
+                y: (Style.popupDetailTargetHeight - height) / 2
+                color: PopupStyle.secondary
+                Accessible.role: Accessible.StaticText
+                Accessible.name: visible ? qsTr("Waiting for Tailscale") : ""
+            }
         }
         RowLayout {
             objectName: "vpnConnectionGroup"
-            visible: !root.otherUser
+            visible: !root.firstRead && !root.otherUser
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             spacing: Style.spaceRelated
@@ -217,7 +234,7 @@ Controls.Control {
                 objectName: "vpnStatus"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: root.identityKnown ? root.statusWord : qsTr("Tailscale · %1").arg(root.statusWord)
+                text: root.statusText
                 textFormat: Text.PlainText
                 font.pixelSize: Style.secondarySize
                 color: PopupStyle.secondary
@@ -253,12 +270,49 @@ Controls.Control {
             color: PopupStyle.secondary
             wrapMode: Text.Wrap
         }
+        PopupSelector {
+            id: accountChoice
+            objectName: "accountChooser"
+            x: root.frameFeedbackGutter
+            width: parent.width - 2 * x
+            visible: root.identityKnown
+            label: qsTr("Tailscale account")
+            commit: "request"
+            identityRole: "identity"
+            optionEnabledRole: "enabled"
+            refusesWhilePending: false
+            popupHost: root.popupHost
+            animationsEnabled: root.animationsEnabled
+            cornerScale: root.cornerScale
+            pending: !!root.controller && root.controller.pending("switch")
+            inFlight: !!root.controller && !!root.controller.inFlight && root.controller.inFlight.action === "switch"
+            displayText: !root.snapshot ? qsTr("Unknown") : root.selectedAccount ? root.selectedAccount.tailnet || root.selectedAccount.label : qsTr("None")
+            accessibleName: qsTr("Saved account: ") + displayText
+            enabled: model.length > 0
+            currentIndex: model.findIndex(row => row.selected)
+            field.Accessible.description: qsTr("Switching accounts changes this device's network connection")
+            labelItem.objectName: "accountLabel"
+            model: !root.snapshot ? [] : root.snapshot.accounts.map(row => ({
+                        identity: JSON.stringify(["account", row.id]),
+                        label: row.tailnet || row.label,
+                        value: row.id,
+                        selected: row.selected,
+                        enabled: root.accountWritable && (!row.selected || root.controller.pending("switch"))
+                    }))
+            onChosen: index => {
+                const account = model[index].value;
+                if (root.pendingIntent("switch")?.value !== account)
+                    root.controller.request("switch", account);
+            }
+            onVisibleChanged: if (!visible)
+                dropdown.close()
+        }
         Column {
             objectName: "vpnRoutingGroup"
             visible: root.vpnState.connected
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            spacing: Style.popupSectionSpacing
+            spacing: Style.spaceRelated
             // One selector with None, as in Tailscale's own clients: no separate switch.
             PopupSelector {
                 id: exitChoice
@@ -289,10 +343,7 @@ Controls.Control {
                         return;
                     }
                     root.mullvadDraft = false;
-                    if (index === 0)
-                        root.exitSelection.stop();
-                    else
-                        root.exitSelection.use(row.value, row.id);
+                    root.chooseExit(row);
                 }
                 onVisibleChanged: if (!visible)
                     dropdown.close()
@@ -317,7 +368,7 @@ Controls.Control {
                 model: root.mullvadCountries.map(c => root.exitRow(c.best, (c.flag + " " + c.name).trim(), {identity: c.code, selected: root.activeCountry === c}))
                 currentIndex: model.findIndex(row => row.selected)
                 displayText: root.activeCountry ? (root.activeCountry.flag + " " + root.activeCountry.name).trim() : qsTr("Choose a country")
-                onChosen: index => root.exitSelection.use(model[index].value, model[index].id)
+                onChosen: index => root.chooseExit(model[index])
                 onVisibleChanged: if (!visible)
                     dropdown.close()
             }
@@ -348,14 +399,14 @@ Controls.Control {
                     })))
                 currentIndex: model.findIndex(row => row.selected)
                 displayText: currentIndex >= 0 ? model[currentIndex].label : qsTr("Best available")
-                onChosen: index => root.exitSelection.use(model[index].value, model[index].id)
+                onChosen: index => root.chooseExit(model[index])
                 onVisibleChanged: if (!visible)
                     dropdown.close()
             }
         }
         Column {
             objectName: "vpnOptionsGroup"
-            visible: !root.otherUser
+            visible: !root.firstRead && !root.otherUser
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
             spacing: 0
@@ -391,7 +442,7 @@ Controls.Control {
                     width: parent.width
                     topPadding: Style.spaceRelated
                     bottomPadding: Style.spaceRelated
-                    spacing: Style.spaceRelated
+                    spacing: Style.spaceAttached
                     RowLayout {
                         objectName: "vpnDeviceRow"
                         width: parent.width
@@ -400,7 +451,6 @@ Controls.Control {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                             horizontalPadding: 0
-                            stacked: false
                             label: qsTr("This device")
                             value: root.snapshot && root.snapshot.hostName ? root.snapshot.hostName : qsTr("Unknown")
                             valueItem.objectName: "vpnHostName"
@@ -515,6 +565,7 @@ Controls.Control {
             }
             // A peer of the section rows, sharing their band highlight; it leaves for the browser.
             PopupDisclosureRow {
+                id: moreSettings
                 objectName: "vpnMoreSettings"
                 width: parent.width
                 text: qsTr("More settings")

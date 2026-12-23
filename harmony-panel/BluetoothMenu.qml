@@ -9,8 +9,7 @@ Controls.Control {
     id: root
     property bool animationsEnabled: true
     readonly property real frameBottomPadding: powerRow.visible && powerRow.powered && !controller?.powerError ? Style.popupFooterInset : Style.outerInset
-    readonly property string contentTransitionKey: wireless.showAvailable ? "discovery" : wireless.showSaved ? "saved" : "overview"
-    property string contentTransitionDirection: "replace"
+    readonly property string contentTransitionKey: "bluetooth"
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     readonly property alias actions: wireless
@@ -22,12 +21,25 @@ Controls.Control {
     readonly property bool controlsUnavailable: !controller || controller.unavailable === true
     readonly property bool serviceAbsent: !!controller && controller.service === "absent"
     readonly property bool controllerBody: controllerCurrent && !!wireless.adapter && !wireless.confirmedOff
+    readonly property var authorization: presentationActive && controllerCurrent && wireless.ownsLease ? controller.authorization : null
+    readonly property string authorizationId: authorization?.id ?? ""
+    onAuthorizationIdChanged: if (authorizationId)
+        Qt.callLater(() => {
+            if (root.authorizationId && declineAuthorization.visible)
+                declineAuthorization.forceActiveFocus(Qt.TabFocusReason);
+        })
     onControllerBodyChanged: if (!controllerBody && presentationActive)
         Qt.callLater(focusBodyFallback)
-    onControlsUnavailableChanged: if (controlsUnavailable)
-        abandonUnavailableView()
-    onServiceAbsentChanged: if (serviceAbsent)
-        abandonUnavailableView()
+    readonly property bool readFailed: !controllerCurrent && !!controller?.errorText
+    readonly property bool waiting: presentationActive && !controllerCurrent && !controlsUnavailable && !serviceAbsent && !readFailed && !fallbackHeading.visible
+    onWaitingChanged: coldRead.elapsed = false
+    Timer {
+        id: coldRead
+        property bool elapsed: false
+        interval: 1000
+        running: root.waiting && !elapsed
+        onTriggered: elapsed = true
+    }
     readonly property Item dropdownSurface: wireless.rowMenuSurface
     signal viewChanged
     implicitWidth: Style.contentWidth
@@ -47,6 +59,11 @@ Controls.Control {
         wireless.closed();
     }
     function handleEscape() {
+        if (authorization) {
+            controller.authorizeService(authorization.id, false);
+            root.forceActiveFocus();
+            return true;
+        }
         return wireless.handleEscape();
     }
     function closeDropdown() {
@@ -57,28 +74,12 @@ Controls.Control {
     function focusBodyFallback(reason = Qt.OtherFocusReason) {
         if (!presentationActive || controllerBody)
             return;
-        if (wireless.showAvailable) {
-            wireless.focusBack(reason);
-            return;
-        }
         if (powerRow.visible && powerRow.enabled && wireless.observedPower === false)
             powerRow.action.forceActiveFocus(reason);
         else
             root.forceActiveFocus(reason);
     }
-    function abandonUnavailableView() {
-        if (!wireless)
-            return;
-        if (!wireless.overview) {
-            wireless.clearTarget();
-            wireless.showAvailable = false;
-            wireless.showSaved = false;
-        }
-        if (presentationActive)
-            Qt.callLater(focusBodyFallback);
-    }
-
-    // A confirmed change may move a device between the fixed and scrolling rows.
+    // A confirmed change may move a device between groups.
     MouseArea {
         id: regroupShield
         anchors.fill: parent
@@ -90,20 +91,78 @@ Controls.Control {
     contentItem: Column {
         id: contents
         spacing: Style.spaceRelated
-        CompactPopupTitle {
-            id: header
-            visible: wireless.showAvailable
-            objectName: "popupHeader"
+        Item {
+            visible: root.waiting
             width: parent.width
-            title: "Pair device"
-            navigation: wireless.showAvailable ? "back" : ""
-            backName: "Back to Bluetooth"
-            onBackRequested: wireless.leaveDiscovery(backControl && backControl.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
-            Binding {
-                target: header.backControl
-                property: "objectName"
-                value: "wirelessDiscoveryBack"
-                when: header.backControl !== null
+            height: 2 * Style.popupDeviceHeight
+            PopupWaitingMark {
+                objectName: "bluetoothWaiting"
+                anchors.centerIn: parent
+                visible: root.waiting && coldRead.elapsed
+                color: PopupStyle.secondary
+                Accessible.role: Accessible.StaticText
+                Accessible.name: "Waiting for Bluetooth"
+            }
+        }
+        Column {
+            width: parent.width
+            spacing: Style.spaceAttached
+            visible: !!root.authorization
+            SelectableLabel {
+                width: parent.width
+                text: "Trust this Bluetooth input device?"
+                font.pixelSize: Style.primarySize
+                color: PopupStyle.foreground
+            }
+            Text {
+                width: parent.width
+                text: root.authorization?.name ?? ""
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: PopupStyle.secondary
+                font.pixelSize: Style.secondarySize
+            }
+            SelectableLabel {
+                width: parent.width
+                text: root.authorization ? root.authorization.address + " · Input device" : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: PopupStyle.secondary
+                font.pixelSize: Style.secondarySize
+            }
+            Row {
+                width: parent.width
+                layoutDirection: Qt.RightToLeft
+                spacing: Style.spaceGroup
+                PopupFocusGroup {
+                    members: [declineAuthorization, allowAuthorization]
+                    axis: "horizontal"
+                    tabWalk: true
+                }
+                PopupDetailCommand {
+                    id: allowAuthorization
+                    text: "Trust & connect"
+                    tier: "priority"
+                    cornerScale: root.cornerScale
+                    animationsEnabled: root.animationsEnabled
+                    onClicked: {
+                        if (root.authorization)
+                            root.controller.authorizeService(root.authorization.id, true);
+                        root.forceActiveFocus();
+                    }
+                }
+                PopupDetailCommand {
+                    id: declineAuthorization
+                    text: "Decline"
+                    tier: "quiet"
+                    cornerScale: root.cornerScale
+                    animationsEnabled: root.animationsEnabled
+                    onClicked: {
+                        if (root.authorization)
+                            root.controller.authorizeService(root.authorization.id, false);
+                        root.forceActiveFocus();
+                    }
+                }
             }
         }
         WirelessControls {
@@ -112,7 +171,7 @@ Controls.Control {
             animationsEnabled: root.animationsEnabled
             width: parent.width
             controller: root.controller
-            visible: root.controllerCurrent && !confirmedOff || (!!root.controller && !root.controlsUnavailable && !root.serviceAbsent && showAvailable)
+            visible: root.controllerCurrent && (!confirmedOff || adapters.length > 1)
             flatPresentation: true
             detailCornerScale: root.cornerScale
             cornerRadius: Style.popupInnerRadius * root.cornerScale
@@ -126,53 +185,22 @@ Controls.Control {
                     });
                 root.viewChanged();
             }
-            onBackFocusRequested: reason => {
-                if (header.backControl)
-                    header.backControl.forceActiveFocus(reason);
-            }
-            onReturnFocusRequested: reason => {
-                if (!root.presentationActive)
-                    return;
-                if (fallbackAction.visible)
-                    fallbackAction.forceActiveFocus(reason);
-                else
-                    root.focusBodyFallback(reason);
-            }
-            onNavigationStarting: direction => {
-                if (root)
-                    root.contentTransitionDirection = direction;
-            }
         }
         Item {
             id: fallbackHeading
             objectName: "bluetoothFallbackHeading"
             width: parent.width
-            implicitHeight: Math.max(32, fallbackLabel.implicitHeight, fallbackAction.visible ? fallbackAction.implicitHeight : 0)
-            visible: !root.controllerCurrent && !root.serviceAbsent && wireless.overview && root.bluetoothState.available
+            implicitHeight: Math.max(32, fallbackLabel.implicitHeight)
+            visible: !root.controllerCurrent && !root.serviceAbsent && root.bluetoothState.available && root.bluetoothState.devices.length > 0
             SelectableLabel {
                 id: fallbackLabel
                 objectName: "bluetoothFallbackDevicesHeading"
-                width: parent.width - (fallbackAction.visible ? fallbackAction.width + Style.spaceRelated : 0)
+                width: parent.width
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Devices" + (root.bluetoothState.available ? " · " + (root.bluetoothState.devices || []).filter(device => device.state === "connected").length + " connected" : "")
                 font.pixelSize: Style.groupHeadingSize
                 font.weight: Style.groupHeadingWeight
                 color: PopupStyle.foreground
-            }
-            PopupDetailCommand {
-                id: fallbackAction
-                objectName: "bluetoothFallbackAction"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !root.controlsUnavailable
-                text: "Pair device"
-                tier: "quiet"
-                animationsEnabled: root.animationsEnabled
-                cornerScale: root.cornerScale
-                onClicked: {
-                    wireless.discoveryFocusReason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
-                    wireless.showAvailable = true;
-                }
             }
         }
         Column {
@@ -248,7 +276,9 @@ Controls.Control {
                         return "Bluetooth is blocked by software.";
                     return "Bluetooth is blocked.";
                 }
-                if (root.controllerCurrent ? wireless.adapter && wireless.observedPower === null : !root.bluetoothState.available)
+                if (root.readFailed)
+                    return root.controller.errorText;
+                if (root.controllerCurrent && wireless.adapter && wireless.observedPower === null)
                     return "Bluetooth status unknown";
                 return "";
             }
@@ -266,7 +296,7 @@ Controls.Control {
         RadioPower {
             id: powerRow
             width: parent.width
-            visible: wireless.overview && !root.controlsUnavailable && !root.serviceAbsent && wireless.powerReady
+            visible: !root.controlsUnavailable && !root.serviceAbsent && wireless.powerReady
             action.objectName: "wirelessPower"
             radio: "Bluetooth"
             adapterName: wireless.adapter?.name ?? ""
@@ -284,6 +314,14 @@ Controls.Control {
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
             color: PopupStyle.error
+            wrapMode: Text.Wrap
+        }
+        SelectableLabel {
+            width: parent.width
+            visible: root.presentationActive && wireless.ownsLease && root.controller?.defaultAgent === "unavailable"
+            text: "Incoming Bluetooth authorization unavailable."
+            color: PopupStyle.secondary
+            font.pixelSize: Style.secondarySize
             wrapMode: Text.Wrap
         }
     }

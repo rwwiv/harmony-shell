@@ -12,6 +12,7 @@ import signal
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 
 from gi.repository import Gio, GLib
@@ -25,6 +26,10 @@ AGENT_MANAGER = BLUEZ + ".AgentManager1"
 AGENT_PATH = "/org/harmony/WirelessAgent"
 ADAPTER = BLUEZ + ".Adapter1"
 DEVICE = BLUEZ + ".Device1"
+HID_SERVICES = frozenset({
+    "00001124-0000-1000-8000-00805f9b34fb",  # Classic HID
+    "00001812-0000-1000-8000-00805f9b34fb",  # HID over GATT
+})
 CALL_MS = 2000
 OP_MS = 90000
 
@@ -145,6 +150,199 @@ def pairing_connection():
         deadline.join()
 
 
+class PopupAgent:
+    """Default agent for a visible Bluetooth popup, separate from Pair's sender.
+
+    All mutations run on the GLib thread. Output uses a replacement snapshot so
+    the UI never has to reconstruct an outstanding authorization from events.
+    """
+
+    def __init__(self, controller):
+        self.controller = controller
+        self.bus = controller.bus
+        self.lease = ""
+        self.owner = ""
+        self.registration = None
+        self.status = ""
+        self.prompt = None
+        self.target = ""
+        self.invocation = None
+        self.expiry = 0
+
+    def manager_call(self, owner, method, signature, args, completed):
+        self.bus.call(
+            owner, "/org/bluez", AGENT_MANAGER, method, GLib.Variant(signature, args),
+            None, Gio.DBusCallFlags.NO_AUTO_START, CALL_MS, None, completed, None,
+        )
+
+    def set_scope(self, lease, owner):
+        if (lease, owner) == (self.lease, self.owner):
+            return
+        self.release()
+        self.lease, self.owner = lease, owner
+        if not lease or not owner:
+            self.controller.publish()
+            return
+        path = AGENT_PATH + "/popup" + uuid.uuid4().hex
+        info = Gio.DBusNodeInfo.new_for_xml(agent_xml())
+        self.status = "starting"
+
+        def completed(connection, result, _unused, step="register"):
+            try:
+                connection.call_finish(result)
+            except GLib.Error as error:
+                if self.registration == registration:
+                    self.controller.failure("default-agent-" + step, error)
+                    self.release()
+                    self.status = "unavailable"
+                    self.controller.publish()
+                return
+            if self.registration != registration:
+                return
+            if step == "register":
+                self.manager_call(
+                    owner, "RequestDefaultAgent", "(o)", (path,),
+                    lambda conn, reply, unused: completed(conn, reply, unused, "claim"),
+                )
+            else:
+                self.status = "ready"
+                self.controller.publish()
+
+        try:
+            export_id = self.bus.register_object(
+                path, info.interfaces[0], self.call, None, None,
+            )
+        except GLib.Error as error:
+            self.controller.failure("default-agent-export", error)
+            self.status = "unavailable"
+        else:
+            registration = self.registration = (owner, path, export_id)
+            self.manager_call(owner, "RegisterAgent", "(os)", (path, "KeyboardDisplay"), completed)
+        self.controller.publish()
+
+    def release(self, already_released=False):
+        self.finish(False)
+        registration, self.registration = self.registration, None
+        self.status = ""
+        if not registration:
+            return
+        owner, path, export_id = registration
+        self.bus.unregister_object(export_id)
+        if already_released or self.bus.is_closed():
+            return
+
+        def completed(connection, result, _unused):
+            try:
+                connection.call_finish(result)
+            except GLib.Error as error:
+                if Gio.DBusError.get_remote_error(error) not in (
+                    BLUEZ + ".Error.DoesNotExist", DBUS + ".Error.NameHasNoOwner",
+                    DBUS + ".Error.ServiceUnknown",
+                ):
+                    self.controller.failure("default-agent-unregister", error)
+
+        self.manager_call(owner, "UnregisterAgent", "(o)", (path,), completed)
+
+    def finish(self, allow):
+        if self.expiry:
+            GLib.source_remove(self.expiry)
+            self.expiry = 0
+        invocation, self.invocation = self.invocation, None
+        self.prompt = None
+        self.target = ""
+        if invocation:
+            if allow:
+                invocation.return_value(GLib.Variant("()", ()))
+            else:
+                invocation.return_dbus_error(BLUEZ + ".Error.Rejected", "Authorization declined")
+
+    def expire(self):
+        self.expiry = 0
+        self.finish(False)
+        self.controller.publish()
+        return False
+
+    def respond(self, value):
+        if (not self.prompt or value.get("lease") != self.lease
+                or value.get("promptId") != self.prompt["id"]):
+            return
+        allow = False
+        if value.get("value") is True:
+            try:
+                if self.controller.verified_owner() == self.owner:
+                    props = self.device(self.owner, self.target)
+                    if props["Address"] == self.prompt["address"]:
+                        self.trust(self.owner, self.target, props)
+                        allow = True
+            except (GLib.Error, PermissionError) as error:
+                self.controller.failure("default-agent-response", error)
+        self.finish(allow)
+        self.controller.publish()
+
+    def device(self, owner, target):
+        props = self.controller.call(owner, target, PROPS, "GetAll", "(s)", (DEVICE,))[0]
+        if props.get("Blocked") or not props.get("Address"):
+            raise PermissionError("Not an eligible device")
+        return props
+
+    def trust(self, owner, target, props):
+        if not props.get("Trusted"):
+            self.controller.call(
+                owner, target, PROPS, "Set", "(ssv)",
+                (DEVICE, "Trusted", GLib.Variant("b", True)),
+            )
+
+    def call(self, connection, sender, path, interface, method, parameters, invocation):
+        try:
+            if (not self.registration or connection != self.bus
+                    or (sender, path) != self.registration[:2]
+                    or self.controller.verified_owner() != sender):
+                raise PermissionError("Default agent sender")
+            if method in ("Release", "Cancel"):
+                if method == "Release":
+                    self.release(already_released=True)
+                    self.status = "unavailable"
+                else:
+                    self.finish(False)
+                invocation.return_value(GLib.Variant("()", ()))
+                self.controller.publish()
+                return
+            if self.status != "ready" or method != "AuthorizeService":
+                raise PermissionError("No authorization slot")
+            target, service = parameters.unpack()
+            service = str(uuid.UUID(service))
+            props = self.device(sender, target)
+            # Pairing is consent. A controller can connect its profile before
+            # the Pair caller has had time to set Trusted itself.
+            if props.get("Paired"):
+                self.trust(sender, target, props)
+                invocation.return_value(GLib.Variant("()", ()))
+                return
+            if service not in HID_SERVICES:
+                raise PermissionError("Unpaired non-HID device")
+            if props.get("Trusted"):
+                invocation.return_value(GLib.Variant("()", ()))
+                return
+            if self.invocation:
+                raise PermissionError("Overlapping authorization prompt")
+            # Device names are remote-controlled; don't let a control or bidi
+            # format character alter the address or the approval text.
+            name = "".join(ch for ch in props.get("Alias", "")[:128]
+                           if not unicodedata.category(ch).startswith("C")).strip()
+            self.prompt = {
+                "id": uuid.uuid4().hex, "lease": self.lease,
+                "name": name or "Unnamed device",
+                "address": props["Address"],
+            }
+            self.target = target
+            self.invocation = invocation
+            self.expiry = GLib.timeout_add_seconds(25, self.expire)
+            self.controller.publish()
+        except (GLib.Error, PermissionError, ValueError) as error:
+            self.controller.failure("default-agent-rejected", error)
+            invocation.return_dbus_error(BLUEZ + ".Error.Rejected", "Authorization unavailable")
+
+
 def bluetooth_rfkill(adapter, sysfs=Path("/sys")):
     """Read this adapter's radio and platform Bluetooth switches only."""
     soft, hard = False, False
@@ -239,12 +437,13 @@ class Controller:
         self.pairing_bus = None
         self.discovery = ""
         self.discovery_lease = ""
-        self.discovery_until = 0
+        self.discovery_stop_requested = False
         self.pending_discovery = None
         self.discovery_start = None
         self.request_id = 0
         self.last_accepted_id = 0
         self.cancellable = None
+        self.popup_agent = PopupAgent(self)
 
     def publish(self, outcome=None):
         with self.lock:
@@ -261,6 +460,9 @@ class Controller:
                     "busy": self.active is not None,
                     "requestId": self.request_id,
                     "prompt": self.prompt,
+                    "authorization": self.popup_agent.prompt,
+                    "defaultAgent": self.popup_agent.status,
+                    "defaultAgentLease": self.popup_agent.lease,
                     "discovering": bool(self.discovery),
                     **(outcome or {}),
                 }
@@ -327,23 +529,29 @@ class Controller:
             request = self.pending_discovery
             if not request or self.active or not self.ready:
                 return
-            self.pending_discovery = None
             self.request_id = request["requestId"]
             adapter = next((item for item in self.snapshot["adapters"]
                             if item["path"] == request["target"]), None)
             if not adapter or not adapter["powered"]:
+                self.pending_discovery = None
                 self.failure("scan", ControllerError("Gone"))
                 self.publish({"requestId": request["requestId"], "code": "Gone"})
                 return
+            if self.discovery and self.discovery != request["target"]:
+                # Keep the new request queued until the worker releases the
+                # previous adapter's reference.
+                self.discovery_stop_requested = True
+                return
+            self.pending_discovery = None
             if self.discovery == request["target"]:
                 self.discovery_lease = request["lease"]
-                self.discovery_until = time.monotonic() + 45
+                self.discovery_stop_requested = False
                 if self.discovery_start:
                     self.discovery_start.update(request)
                 self.publish()
                 return
             self.discovery, self.discovery_lease = request["target"], request["lease"]
-            self.discovery_until = time.monotonic() + 45
+            self.discovery_stop_requested = False
             self.discovery_start = request
 
             def completed(connection, result, unused):
@@ -355,8 +563,8 @@ class Controller:
                             return
                         code = error_code(error)
                         if code != "InProgress":
-                            wanted = self.discovery_until > 0
-                            self.discovery_until = 0
+                            wanted = not self.discovery_stop_requested
+                            self.discovery_stop_requested = True
                             remote = Gio.DBusError.get_remote_error(error) if isinstance(error, GLib.Error) else ""
                             if remote and code not in ("Timeout", "NoReply"):
                                 self.discovery, self.discovery_lease = "", ""
@@ -446,11 +654,26 @@ class Controller:
                 rfkill_failed = True
         self.rfkill_failed = rfkill_failed
         with self.lock:
+            owner_changed = not self.ready or self.owner != owner
             self.owner, self.snapshot = owner, snapshot
+            if self.discovery and not any(
+                item["path"] == self.discovery and item["powered"]
+                for item in snapshot["adapters"]
+            ):
+                # BlueZ drops discovery when an adapter powers off or vanishes.
+                self.discovery = self.discovery_lease = ""
+                self.discovery_start = None
+                self.discovery_stop_requested = False
             self.ready = True
             self.read_error = ""
             self.read_code = ""
+        if owner_changed:
+            GLib.idle_add(self.sync_popup_agent)
         self.pump_discovery()
+
+    def sync_popup_agent(self):
+        self.popup_agent.set_scope(self.popup_agent.lease, self.owner if self.ready else "")
+        return False
 
     def owner_changed(
         self, connection, sender, path, interface, signal_name, parameters
@@ -460,6 +683,7 @@ class Controller:
             return
         with self.lock:
             self.ready = False
+            self.popup_agent.set_scope(self.popup_agent.lease, "")
             self.reject_prompt()
             self.registered = False
             self.discovery = ""
@@ -624,6 +848,14 @@ class Controller:
         if not isinstance(value, dict):
             return
         action = value.get("action")
+        if action == "popupAgent":
+            lease = value.get("lease")
+            if isinstance(lease, str) and len(lease) <= 128:
+                self.popup_agent.set_scope(lease, self.owner if self.ready else "")
+            return
+        if action == "authorizeService":
+            self.popup_agent.respond(value)
+            return
         if action == "respond":
             self.response(value)
             return
@@ -695,7 +927,7 @@ class Controller:
                 self.reject_prompt()
                 self.cancellable.cancel()
             if self.discovery and self.discovery_lease == lease:
-                self.discovery_until = 0
+                self.discovery_stop_requested = True
             self.publish()
 
     def register_agent(self):
@@ -778,9 +1010,9 @@ class Controller:
             deadline.cancel()
             deadline.join()
 
-    def stop_discovery(self, expired_only=False):
+    def stop_discovery(self, requested_only=False):
         with self.lock:
-            if expired_only and time.monotonic() < self.discovery_until:
+            if requested_only and not self.discovery_stop_requested:
                 return
             if self.discovery:
                 path = self.discovery
@@ -788,12 +1020,14 @@ class Controller:
                 self.discovery = ""
                 self.discovery_lease = ""
                 self.discovery_start = None
+                self.discovery_stop_requested = False
 
     def run_action(self, op, phase_action=None):
         self.refresh()
         if op.get("cancelled") or op.get("ownerLost"):
             return
         target, action = op["target"], phase_action or op["action"]
+        value = True if phase_action == "trust" else op["value"]
         adapters = {item["path"]: item for item in self.snapshot["adapters"]}
         entries = {item["path"]: item for item in self.snapshot["entries"]}
         item = entries.get(target)
@@ -842,10 +1076,12 @@ class Controller:
                 self.register_agent()
                 method, timeout = "Pair", OP_MS
             elif action == "trust":
-                if not item["saved"] or type(op["value"]) is not bool:
+                if not item["saved"] or type(value) is not bool:
                     raise ValueError("Trust value")
+                if item["trusted"] == value:
+                    return
                 interface, method, signature = PROPS, "Set", "(ssv)"
-                args = (DEVICE, "Trusted", GLib.Variant("b", op["value"]))
+                args = (DEVICE, "Trusted", GLib.Variant("b", value))
             elif action == "forget" and item["saved"]:
                 target, interface, method, signature = (
                     item["adapter"],
@@ -893,13 +1129,17 @@ class Controller:
         while True:
             self.refresh()
             self.publish()
-            confirmed_op = dict(op, action=action) if phase_action else op
+            confirmed_op = dict(op, action=action, value=value) if phase_action else op
             if self.confirmed(confirmed_op):
                 if action == "pair" and not op.get("cancelled") and not op.get("ownerLost"):
-                    self.phase = "connecting"
+                    self.phase = "trusting"
                     self.reject_prompt()
                     self.publish()
-                    self.run_action(op, "connect")
+                    self.run_action(op, "trust")
+                    if not op.get("cancelled") and not op.get("ownerLost"):
+                        self.phase = "connecting"
+                        self.publish()
+                        self.run_action(op, "connect")
                 return
             if op.get("cancelled"):
                 return
@@ -967,9 +1207,9 @@ class Controller:
                             self.unregister_agent()
                 else:
                     self.refresh()
-                if self.discovery and time.monotonic() >= self.discovery_until:
+                if self.discovery and self.discovery_stop_requested:
                     try:
-                        self.stop_discovery(expired_only=True)
+                        self.stop_discovery(requested_only=True)
                     except Exception as error:
                         self.failure("stop-discovery", error)
             except Exception as error:  # noqa: BLE001 - worker reports sanitized failures and retains state
@@ -1071,6 +1311,7 @@ def main():
     heartbeat_id = GLib.timeout_add(1000, heartbeat)
 
     def shutdown():
+        controller.popup_agent.set_scope("", "")
         controller.shutdown()
         loop.quit()
         return False

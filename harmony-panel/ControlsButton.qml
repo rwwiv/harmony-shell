@@ -26,10 +26,10 @@ ModuleButton {
     signal dndToggleRequested
     signal idleToggleRequested
     signal notificationsRequested(bool keyboard)
-    function status(value) {
-        return value === null ? "unavailable" : value ? "on" : "off";
+    function status(value, fallback = "unavailable") {
+        return typeof value !== "boolean" ? fallback : value ? "on" : "off";
     }
-    hint: "Controls · Do not disturb " + status(dndEnabled) + " · Keep awake " + status(inhibited) + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (missedNotifications > 0 ? " · " + missedNotifications + " missed notifications" : "")
+    hint: "Controls · Do not disturb " + status(dndEnabled, "unknown") + " · Keep awake " + status(inhibited) + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (missedNotifications > 0 ? " · " + missedNotifications + " missed notifications" : "")
     // The symbol's ink edge, so the corner's recording hit area can start right after it.
     readonly property var contentView: loadedContent
     readonly property real visibleContentRight: contentView ? layoutBounds.x - contentView.layoutBounds.x + contentView.inkRight : width

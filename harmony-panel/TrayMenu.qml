@@ -33,7 +33,7 @@ Controls.Control {
     signal dismissRequested
     font.pixelSize: Style.primarySize
     // Expanded descendants wrap within the width established by the root items.
-    implicitWidth: Math.min(398, Math.max(minimumPopupWidth - 2 * frameContentPadding, ...rows.filter(row => row.level === 0 && !row.entry.isSeparator).map(row => Math.ceil(metrics.advanceWidth(Tray.label(row.entry.text))) + (row.entry.buttonType !== 0 || !!row.entry.icon ? 20 : 0) + (row.entry.hasChildren ? 24 : 6) + 6), actionError.visible ? 200 : 0, entries.length ? 0 : metrics.advanceWidth("No menu items") + 4))
+    implicitWidth: Math.min(398, Math.max(minimumPopupWidth - 2 * frameContentPadding, ...rows.filter(row => row.level === 0 && !row.entry.isSeparator).map(row => Math.ceil(metrics.advanceWidth(Tray.label(row.entry.text))) + (row.entry.buttonType !== 0 || !!row.entry.icon ? 20 : 0) + (row.entry.hasChildren ? 24 : 6) + 6), actionError.visible ? 200 : 0))
     implicitHeight: contents.implicitHeight
     padding: 0
 
@@ -206,19 +206,60 @@ Controls.Control {
         id: sourceLoader
         active: root.sourceEnabled && root.selectedItem !== null
         sourceComponent: root.menuSourceComponent
+        onStatusChanged: if (status === Loader.Error)
+            root.errorText = qsTr("Application menu unavailable")
         onLoaded: root.menuSource.menu = Qt.binding(() => root.selectedItem && root.selectedItem.hasMenu ? root.selectedItem.menu : null)
     }
     contentItem: Column {
         id: contents
         spacing: 0
-        Controls.Label {
+        // A published empty model is distinct from a handle that hasn't published children.
+        Item {
             width: parent.width
-            padding: 2
-            visible: root.entries.length === 0
-            text: "No menu items"
-            wrapMode: Text.Wrap
-            color: PopupStyle.secondary
-            font.pixelSize: Style.secondarySize
+            implicitHeight: Style.popupDeviceHeight
+            visible: root.entries.length === 0 && !actionError.visible
+            PopupPending {
+                id: opening
+                pending: root.sourceEnabled && (sourceLoader.status === Loader.Loading || root.menuSource?.awaitingModel === true)
+                readonly property var handle: root.menuSource?.menu
+                onHandleChanged: if (pending) {
+                    elapsed = false;
+                    delay.restart();
+                    menuDeadline.expired = false;
+                    menuDeadline.restart();
+                }
+                delay.interval: 1000
+            }
+            Connections {
+                target: opening
+                function onPendingChanged() {
+                    menuDeadline.expired = false;
+                }
+            }
+            Timer {
+                id: menuDeadline
+                property bool expired: false
+                interval: 5000
+                running: opening.pending && !expired
+                onTriggered: {
+                    expired = true;
+                    console.warn("Tray menu snapshot timed out", root.selectedItem?.id || "");
+                }
+            }
+            PopupWaitingMark {
+                anchors.centerIn: parent
+                visible: opening.marked && !menuDeadline.expired
+                color: PopupStyle.secondary
+            }
+            Controls.Label {
+                anchors.fill: parent
+                verticalAlignment: Text.AlignVCenter
+                visible: menuDeadline.expired || (!!opening.handle && !opening.pending)
+                text: menuDeadline.expired ? qsTr("Application menu did not respond") : qsTr("No menu items")
+                wrapMode: Text.Wrap
+                color: PopupStyle.secondary
+                font.pixelSize: Style.secondarySize
+            }
         }
         // The view and its indicator are siblings, never positioned Column children.
         Item {

@@ -3,13 +3,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
+import Quickshell.Services.Pipewire
 import "components"
 import "components/PanelStyle.js" as Style
+import "AudioStreams.js" as AudioStreams
 
 Controls.Control {
     id: root
     property real frameFeedbackGutter: 0
-    readonly property real frameBottomPadding: (devices.length || dictationSettings.present) && !streamError ? Style.popupFooterInset : Style.outerInset
+    readonly property real frameBottomPadding: (showDeviceRegion || showApplications || dictationSettings.present) && !streamError ? Style.popupFooterInset : Style.outerInset
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -29,6 +31,17 @@ Controls.Control {
     property bool inputLevelKnown: false
     property var devices: []
     property var streamRows: []
+    // The row models collapse both an unobserved inventory and an empty one to [].
+    required property bool inventoryReady
+    required property bool discovering
+    readonly property bool hasDevices: inventoryReady && devices.length > 0
+    readonly property bool waitingForDefault: inventoryReady && hasDefaultDevice && !available && discovering
+    readonly property bool waitingForDevices: discovering && !hasDevices
+    readonly property bool showDeviceRegion: discovering || hasDevices
+    readonly property bool showVolume: hasDevices && available
+    readonly property bool showApplications: hasDevices || streamRows.length > 0
+    readonly property bool streamsReady: inventoryReady && AudioStreams.streams(Pipewire.nodes.values,
+        microphone ? PwNodeType.AudioInStream : PwNodeType.AudioOutStream).every(node => node.ready)
     property int pendingDevice: -1
     property string deviceError: ""
     property string muteError: ""
@@ -53,6 +66,11 @@ Controls.Control {
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
     padding: 0
+    Timer {
+        id: inventoryDelay
+        interval: 1000
+        running: root.visible && root.discovering
+    }
     onDevicesChanged: {
         if (!devices.length)
             deviceSelector.dropdown.close();
@@ -102,8 +120,9 @@ Controls.Control {
             objectName: "audioUnavailable"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            visible: !root.devices.length
-            text: root.microphone ? qsTr("No input device") : qsTr("No output device")
+            visible: !root.showDeviceRegion
+            text: !root.inventoryReady || root.hasDefaultDevice ? qsTr("Audio unavailable")
+                : root.microphone ? qsTr("No input device") : qsTr("No output device")
             font.pixelSize: Style.primarySize
             color: PopupStyle.secondary
             wrapMode: Text.Wrap
@@ -113,25 +132,28 @@ Controls.Control {
             objectName: "audioDeviceControls"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            visible: root.devices.length > 0
+            visible: root.showDeviceRegion || root.deviceError.length > 0
             spacing: Style.spaceAttached
             PopupSelector {
                 id: deviceSelector
                 objectName: "deviceSelector"
+                visible: root.showDeviceRegion
                 width: parent.width
                 label: root.microphone ? "Input device" : "Output device"
                 model: root.devices
                 textRole: "name"
                 identityRole: "id"
                 currentIndex: root.available ? root.devices.findIndex(device => device.selected) : -1
-                displayText: root.available ? root.deviceName : root.hasDefaultDevice ? "Unknown" : "None"
+                displayText: root.discovering ? "" : root.available ? root.deviceName : root.hasDefaultDevice ? "Unknown" : "None"
+                accessibleName: root.discovering ? label : label + ": " + displayText
+                reading: root.waitingForDevices
                 commit: "request"
                 pending: root.pendingDevice !== -1
                 popupHost: root.popupHost
                 font.family: root.font.family
                 cornerScale: root.cornerScale
                 animationsEnabled: root.animationsEnabled
-                enabled: root.devices.length > 0
+                enabled: root.hasDevices
                 field.objectName: "deviceButton"
                 valueLabel.objectName: "deviceNameLabel"
                 labelItem.objectName: "deviceLabel"
@@ -139,6 +161,12 @@ Controls.Control {
                 choiceList.objectName: "deviceList"
                 caretSlot.objectName: "deviceChevron"
                 onChosen: index => root.deviceRequested(root.devices[index].id)
+                PopupWaitingMark {
+                    parent: deviceSelector.caretSlot
+                    anchors.fill: parent
+                    visible: root.waitingForDevices && !inventoryDelay.running
+                    color: PopupStyle.secondary
+                }
             }
             Connections {
                 target: deviceSelector.dropdown
@@ -164,10 +192,22 @@ Controls.Control {
             objectName: "audioVolumeControls"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            visible: root.devices.length > 0 && root.available
+            visible: root.discovering || root.waitingForDefault || root.showVolume || root.muteError.length > 0
             spacing: Style.spaceAttached
+            Item {
+                width: parent.width
+                height: volumeRow.height
+                visible: root.discovering || root.waitingForDefault
+                PopupWaitingMark {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.waitingForDefault && !root.waitingForDevices && !inventoryDelay.running
+                    color: PopupStyle.secondary
+                }
+            }
             RowLayout {
+                id: volumeRow
                 objectName: "volumeRow"
+                visible: root.showVolume
                 width: parent.width
                 height: root.microphone && volumeSlider.rounded ? Math.max(Style.popupTrailingActionWidth, volumeSlider.handle.height + 8) : Style.popupTrailingActionWidth
                 // Track starts half a thumb inside the slider bounds.
@@ -273,7 +313,9 @@ Controls.Control {
                 displayText: root.effectsActive || "\u2014"
                 commit: "request"
                 pending: root.effectsController !== null && root.effectsController.pendingKind === root.effectsKind
-                blocked: root.effectsController?.busy === true && !pending
+                // A status refresh cannot accept a write, but isn't a competing command.
+                ready: !root.effectsController?.busy || !!root.effectsController.pendingKind
+                blocked: !!root.effectsController?.pendingKind && !pending
                 blockedReason: qsTr("EasyEffects is busy.")
                 popupHost: root.popupHost
                 font.family: root.font.family
@@ -301,12 +343,17 @@ Controls.Control {
                 width: parent.width
                 height: 1
                 color: PopupStyle.popupEdge
-                visible: root.devices.length > 0 || dictationSettings.present
+                visible: root.showDeviceRegion || root.showApplications || dictationSettings.present
+            }
+            Item {
+                width: parent.width
+                height: advancedButton.implicitHeight
+                visible: root.waitingForDevices && !root.showApplications
             }
             Column {
                 objectName: "audioTasks"
                 width: parent.width
-                visible: root.devices.length > 0
+                visible: root.showApplications
                 spacing: 0
                 PopupDisclosureRow {
                     id: advancedButton
@@ -336,6 +383,9 @@ Controls.Control {
                         cornerScale: root.cornerScale
                         framed: false
                         rows: root.streamRows
+                        inventoryReady: root.streamsReady
+                        popupHost: root.popupHost
+                        focusFallback: advancedButton.focusControl
                         sliderStyle: root.sliderStyle
                         labelFont: root.labelFont
                         foreground: root.foreground
@@ -347,17 +397,17 @@ Controls.Control {
                         height: Style.spaceRelated
                     }
                 }
-                SelectableLabel {
-                    objectName: "streamErrorMessage"
-                    width: parent.width
-                    topPadding: Style.spaceAttached
-                    visible: root.streamError.length > 0
-                    text: root.streamError
-                    textFormat: Text.PlainText
-                    font.pixelSize: Style.secondarySize
-                    color: PopupStyle.error
-                    wrapMode: Text.Wrap
-                }
+            }
+            SelectableLabel {
+                objectName: "streamErrorMessage"
+                width: parent.width
+                topPadding: Style.spaceAttached
+                visible: root.streamError.length > 0
+                text: root.streamError
+                textFormat: Text.PlainText
+                font.pixelSize: Style.secondarySize
+                color: PopupStyle.error
+                wrapMode: Text.Wrap
             }
             DictationSettings {
                 id: dictationSettings

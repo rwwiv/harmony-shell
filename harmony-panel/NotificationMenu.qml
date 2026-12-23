@@ -56,8 +56,9 @@ FocusScope {
     readonly property alias listView: list
     property bool mapped: false
     property var submittedEntries: null
-    readonly property bool historyReadyToMark: shown && visible && !mapped && !controller.loading && !controller.errorText
-        && (controller.entries.length ? slots.length > 0 && list.height > 0 : empty.visible && height > empty.y)
+    readonly property bool historyReadyToMark: shown && visible && !controller.mapped && controller.current && !controller.errorText
+        && (controller.entries.length ? list.height > 0 && controller.entries.every(entry => slots.some(slot => slot.card && slot.paintValue === entry))
+                                      : empty.visible && height > empty.y)
     property var missedKeys: []
     property var now: new Date()
     property var pendingFocusReturn: null
@@ -128,7 +129,7 @@ FocusScope {
         list.contentY = Math.max(list.originY, Math.min(list.contentY, maximum));
     }
     function beginClear(sourceKey = "") {
-        if (!enabled)
+        if (!enabled || !controller.actionable)
             return;
         cancelFocusReturn();
         clearSourceKey = sourceKey;
@@ -171,7 +172,7 @@ FocusScope {
         });
     }
     function clearAll() {
-        if (!enabled)
+        if (!enabled || !controller.actionable)
             return;
         const source = clearSourceKey;
         for (const slot of slots.slice())
@@ -327,6 +328,10 @@ FocusScope {
         event.accepted = true;
         if (event.key === Qt.Key_Escape) {
             event.accepted = handleEscape();
+            return;
+        }
+        if (!controller.actionable) {
+            event.accepted = false;
             return;
         }
         if (confirming || groupClearArmed) {
@@ -825,9 +830,7 @@ FocusScope {
     }
     Connections {
         function syncEntries() {
-            // The controller also resets its entries when leaving history.
-            // Keep committed gestures intact until closed() can flush them.
-            if (!view.shown || view.controller.active === false || view.controller.loading)
+            if (!view.shown || view.controller.loading)
                 return;
             if (view.clearing)
                 transaction.reconcile();
@@ -836,6 +839,12 @@ FocusScope {
         }
         function onEntriesChanged() { syncEntries(); }
         function onLoadingChanged() { syncEntries(); }
+        function onActionableChanged() {
+            if (view.shown && !view.controller.actionable) {
+                view.closeDropdown();
+                view.cancelClear(false);
+            }
+        }
         function onInvoked() {
             if (view.shown)
                 view.closeRequested();
@@ -844,7 +853,7 @@ FocusScope {
         target: view.controller
     }
     Connections {
-        target: view.shown && !view.mapped ? view.Window.window : null
+        target: view.shown && !view.controller.mapped ? view.Window.window : null
 
         function onAfterAnimating() {
             view.submittedEntries = view.historyReadyToMark ? view.controller.entries : null;
@@ -979,6 +988,7 @@ FocusScope {
     Item {
         id: viewport
 
+        enabled: view.controller.actionable
         clip: true
         height: Frame.pixelExtent(list.height + 2 * view.frameClearance, view.frameDevicePixelRatio)
         layer.textureSize: view.frameDevicePixelRatio > 0 ? Qt.size(Math.round(width * view.frameDevicePixelRatio), Math.round(height * view.frameDevicePixelRatio)) : Qt.size(0, 0)
@@ -1054,6 +1064,7 @@ FocusScope {
     NotificationClearButton {
         id: clearTrigger
 
+        enabled: view.controller.actionable
         animationsEnabled: view.animationsEnabled
         armed: view.confirming
         background.objectName: "notificationClearSurface"
@@ -1091,7 +1102,7 @@ FocusScope {
 
         embedded: true
         entry: ({
-                summary: view.controller.loading ? qsTr("Loading notifications…") : qsTr("No notifications"),
+                summary: qsTr("No notifications"),
                 members: [],
                 actions: [],
                 appIcon: view.bellArtwork
@@ -1101,7 +1112,8 @@ FocusScope {
         interactive: false
         objectName: "notificationListEmpty"
         trailingLaneWidth: 0
-        visible: !view.clearing && !view.controller.errorText && !view.slots.some(slot => slot.card)
+        visible: !view.clearing && !view.controller.loading && !view.controller.errorText
+            && !view.controller.entries.length && !view.slots.some(slot => slot.card)
         width: Math.min(view.width, Math.ceil(readingLeft + emptyTitleMetrics.advanceWidth + readingRight))
         x: (view.width - width) / 2
         y: view.listTop
@@ -1248,7 +1260,7 @@ FocusScope {
             listOwner.scheduleLayout();
         }
 
-        Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", disclosureOnClick ? "Enter to expand source" : hasDefault ? "Enter to open" : dismissOnClick ? "Enter to dismiss" : "Delete to dismiss"].filter(Boolean).join(". ")
+        Accessible.description: [body, "received " + timeLabel, listOwner?.missedKeys.includes(entry.key) ? "Missed" : "", !listOwner?.controller.actionable ? "" : disclosureOnClick ? "Enter to expand source" : hasDefault ? "Enter to open" : dismissOnClick ? "Enter to dismiss" : "Delete to dismiss"].filter(Boolean).join(". ")
         Accessible.name: [entry.appName || "", summary].filter(Boolean).join(". ")
         Keys.forwardTo: listOwner ? [listOwner] : []
         animationsEnabled: listOwner?.animationsEnabled !== false
@@ -1313,7 +1325,7 @@ FocusScope {
         }
         onNaturalHeightChanged: listOwner?.scheduleLayout()
         onSwipeCommitted: {
-            if (listOwner.enabled) {
+            if (listOwner.enabled && listOwner.controller.actionable) {
                 pendingSwipe = listOwner.controller.captureClear(entry);
                 swipingAway = true;
             }

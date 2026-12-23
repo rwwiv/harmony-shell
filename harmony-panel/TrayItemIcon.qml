@@ -5,7 +5,7 @@ Item {
 
     property string source: ""
     readonly property rect layoutBounds: Qt.rect(0, 0, 12, 12)
-    readonly property bool fallback: image.status !== Image.Ready
+    readonly property bool fallback: image.status === Image.Null || image.status === Image.Error
 
     implicitWidth: 12
     implicitHeight: 12
@@ -20,7 +20,7 @@ Item {
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: true
-        visible: !root.fallback
+        visible: status === Image.Ready
     }
 
 }

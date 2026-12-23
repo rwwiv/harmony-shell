@@ -26,6 +26,10 @@ Scope {
     property string requestAction: ""
     property string requestOwner: ""
     property var prompt: null
+    property bool popupAgentEnabled: false
+    property var authorization: null
+    property string answeredAuthorization: ""
+    property string defaultAgent: ""
     property int requestId: 0
     property int leaseId: 0
     property string lease: ""
@@ -37,6 +41,23 @@ Scope {
     property int powerRequestId: -1
     property bool powerRequestValue: false
     property string powerError: ""
+
+    onLeaseChanged: syncPopupAgent()
+    onPopupAgentEnabledChanged: syncPopupAgent()
+
+    function syncPopupAgent() {
+        authorization = null;
+        answeredAuthorization = "";
+        defaultAgent = "";
+        send({action: "popupAgent", lease: popupAgentEnabled ? lease : ""});
+    }
+    function authorizeService(id, allow) {
+        if (!authorization || !popupAgentEnabled || authorization.lease !== lease || authorization.id !== id)
+            return;
+        answeredAuthorization = id;
+        authorization = null;
+        send({action: "authorizeService", lease: lease, promptId: id, value: allow});
+    }
 
     function requestPower(target, value, owner) {
         const adapter = snapshot.adapters.find(item => item.path === target);
@@ -145,6 +166,8 @@ Scope {
         scanPending = false;
         ready = false;
         prompt = null;
+        authorization = null;
+        defaultAgent = "";
         errorText = "Wireless controller interrupted; state not confirmed.";
         if (process.running) {
             process.signal(15);
@@ -160,6 +183,7 @@ Scope {
             root.failed = false;
             root.readyThisStart = false;
             healthDeadline.restart();
+            root.syncPopupAgent();
         }
         onRunningChanged: {
             if (!running) {
@@ -173,6 +197,8 @@ Scope {
                 root.busy = false;
                 root.pending = false;
                 root.prompt = null;
+                root.authorization = null;
+                root.defaultAgent = "";
                 root.discovering = false;
                 root.scanPending = false;
                 deadline.stop();
@@ -214,6 +240,10 @@ Scope {
                             deadline.stop();
                     }
                     root.prompt = value.prompt && value.prompt.lease === root.lease && root.lease ? value.prompt : null;
+                    const canAuthorize = root.popupAgentEnabled && !!root.lease && value.defaultAgentLease === root.lease;
+                    root.defaultAgent = canAuthorize && typeof value.defaultAgent === "string" ? value.defaultAgent : "";
+                    root.authorization = canAuthorize && value.authorization?.lease === root.lease
+                            && value.authorization.id !== root.answeredAuthorization ? value.authorization : null;
                     if (value.requestId === root.requestId && !value.busy) {
                         if (value.requestId === root.powerRequestId && value.error) {
                             root.powerError = "Could not turn Bluetooth " + (root.powerRequestValue ? "on." : "off.");

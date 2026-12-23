@@ -283,26 +283,19 @@ immediately. Trust stays in its menu until confirmation; Escape or an outside
 press closes only the menu. Forget confirms inline with focused Quiet Cancel
 and compact filled Forget, clear of the just-closed menu item's rectangle.
 Failures take one name-column line, preserving the identity and pill positions.
-Connected devices appear first; disconnected saved
-devices share one Heading-style Saved devices disclosure and single-line rows
-with 4px between them. Quiet Pair device stays beside the disclosure or empty state.
-An empty current adapter shows No paired devices without a count or Saved section.
-Do not repeat Saved under each name. Battery, blocked, pending, and unknown
-status remains visible when relevant. Unsaved discovery entries retain inline
-Pair. Pair device opens a navigator header
-with Back, no power switch. Nearby devices and a Quiet Refresh sit
-above the 352px region. Searching… reserves its width and refuses another read;
-no Stop command is drawn. Rows abut, use one roving list stop and a lone Pair
-lane, and keep arrivals and reorders frozen under the pointer or an open prompt.
-Pair device opens discovery rather than scanning on overview open;
-pairing prompts and confirmations remain attached to their device. Secondary device
-actions retain confirmed Forget/Trust.
+One scrolling inventory puts connected devices first, then Saved devices and
+Nearby devices. Keep power outside the scrolling region. A Quiet Refresh on the Nearby
+devices heading starts discovery; opening the popup does not start a scan.
+Searching… reserves its width and refuses another read. Nearby rows share a
+roving list stop and a lone Pair lane. Freeze arrivals and reorders under the
+pointer or an open prompt. Pairing prompts and confirmations stay attached to
+their device. Secondary device actions retain confirmed Forget/Trust.
 Bluetooth's asking row uses PopupCredentialPrompt's PIN, passkey, confirm-code
 and display variants. The PIN remains read-only after a response, selects after
 authentication failure and answers only an explicitly authorized matching retry.
 A passkey clears and departs on commit. Prompt departures keep inert space under
 the pointer; validation room and the command pair are revealed within the list.
-Back cancels a pending pair, with no separate pending Cancel row. Outcome copy
+Escape cancels a pending pair, with no separate pending Cancel row. Outcome copy
 comes from the correlated error code, phase and codeSent flag, not backend prose.
 Connected device rows put BatteryIcon after Connected on the Quiet status line,
 not a percentage beside the name. Its 19.5 by 13.5 box scales the case to 9px
@@ -310,9 +303,9 @@ high, with its bottom on the text baseline; case and fill share secondary ink.
 The percentage lives in the row's accessible description. Fractional artwork
 centering keeps that small case on the baseline.
 
-Tailscale starts with the account selector, then a status dot and phrase
-opposite Connect or Disconnect. Exit node is a labelled filled
-field with a None option to stop routing. Connection details uses PopupDisclosure and
+Tailscale starts with a status dot and phrase opposite Connect or Disconnect.
+The account selector precedes its exit-node choices. Exit node is a labelled
+filled field with a None option to stop routing. Connection details uses PopupDisclosure and
 holds selectable tailnet/addresses without Copy. Local network access is a
 labelled switch shown only with an exit node. Preferences reveals DNS and
 subnet-route switches, never the account selector. Selector lists use the existing
@@ -578,10 +571,9 @@ the current confirmed snapshot or artwork. Expansion restores the current level
 proportionally with the morph, without a hold. Both directions use the same 240ms
 InOutCubic curve, with gentle early motion rather than a pause. Animation opt-out
 settles the final shape immediately.
-Keyboard Auto uses the same reversible morph, but fits the keyboard glyph and
-`Auto` label instead of centering an icon alone. The label appears halfway
-through contraction, or immediately when animations are disabled. Manual
-brightness restores the strip; Auto never paints a level track.
+Keyboard Auto keeps the manual strip's size and glyph position. A centered
+14px `Auto` label splits the line into two full-strength halves. The line
+indicates that backlighting is on, not a measured level.
 The transparent native host reserves the largest width and height plus 24px on
 every side, throughout the morph; only painted geometry changes. Both shapes
 retain the same screen-relative center.
@@ -598,11 +590,23 @@ Content stays fully painted; logical close unmaps immediately so the compositor
 can fade its retained image. Its global animation opt-out applies. The shell's
 local opt-out selects `harmony-osd-static` with `no_anim = true`; changing that
 flag recreates the passive host because namespace is immutable after connection.
-The bar stays on Top with a fixed 38px native surface, input region and primary
+The bar stays on Top with a fixed native surface, input region and primary
 reservation. Hyprland owns fullscreen visibility and compositor fades; QS does
 not switch the bar's layer, opacity or mapping in response to fullscreen state.
 Hyprland's `layers:allow_new_top_layers_over_existing_fullscreen` controls whether
 newly mapped Top surfaces may appear above an existing fullscreen window.
+The optional `panel.fullscreenEdgeReveal` Overlay ignores reservations and
+shares the `harmony-panel` namespace for the compositor's press observer.
+After dwell the frame slides down from the top edge on `barSlideDuration`.
+The input region grows with the visible height. At rest it includes a
+4px hover margin below the clipped bar. Only the Overlay host includes
+that extra height; hints and popovers use the painted bar height.
+Opening a popover or
+starting a drag settles the bar before interaction. The return slide takes
+the same time, with input immediately restricted to the top pixel. Reduced
+motion, workspace changes and loss of eligibility settle without travel.
+The same control tree moves between hosts; hints and popovers map their
+anchors in the current host and count the Top reservation exactly once.
 One independent Overlay hosts all feedback per screen. The OSD's fullscreen
 fallback ignores other ordinary workspaces during workspace switches; only the
 current workspace or an active special workspace can use it.

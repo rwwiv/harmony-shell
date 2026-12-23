@@ -6,7 +6,6 @@ QtObject {
     required property string adapterPath
     required property var adapters
     required property var entries
-    required property var partialEntries
     required property bool flatBluetooth
     required property var observedPower
     required property bool backendActionable
@@ -23,33 +22,41 @@ QtObject {
     property var retainedEntry: null
     property bool ownSearch: false
     property bool showAvailable: false
-    property bool navigationScanRequested: false
+    property bool entryScanRequested: false
+    readonly property bool scanReady: actionable && !!adapterPath && observedPower === true
     signal preparing(string target, bool credentialRetry)
 
     onSearchObservedChanged: if (!searchObserved && controller && !controller.scanPending)
         ownSearch = false
-    onActionableChanged: if (actionable && navigationScanRequested)
+    onScanReadyChanged: if (scanReady && entryScanRequested)
         Qt.callLater(flushDiscovery)
 
-    function navigationChanged() {
-        navigationScanRequested = showAvailable;
-        if (navigationScanRequested)
-            flushDiscovery();
+    function queueDiscovery(active) {
+        entryScanRequested = active;
+        if (active && scanReady)
+            Qt.callLater(flushDiscovery);
     }
     function flushDiscovery() {
-        if (!navigationScanRequested || !showAvailable || !actionable || observedPower !== true)
+        if (!entryScanRequested || !scanReady)
             return;
-        navigationScanRequested = false;
-        request("scan", adapterPath, null);
+        entryScanRequested = false;
+        // A scan would replace the controller's pairing error and its row.
+        if (operationAction === "pair" && controller.requestId === operationRequestId && controller.errorText)
+            return;
+        // The observed scan may belong to the previous popup or another
+        // BlueZ client. Acquire a reference for this opening either way.
+        request("scan", adapterPath, null, false, true);
     }
 
-    function request(action, target, value, credentialRetry = false) {
-        const heldConnect = flatBluetooth && showAvailable && action === "connect" && partialEntries.some(item => item.path === target);
+    function request(action, target, value, credentialRetry = false, entryScan = false) {
         const ownedRetry = credentialRetry && backendActionable && credentialEntry && credentialEntry.path === target && credentialEntry.adapter === adapterPath && action === "pair";
         if (!actionable && !ownedRetry)
             return;
         const entry = entries.find(item => item.path === target);
-        if (!entry && !heldConnect && !ownedRetry && !adapters.some(item => item.path === target))
+        if (!entry && !ownedRetry && !adapters.some(item => item.path === target))
+            return;
+        if (flatBluetooth && action === "scan" && (observedPower !== true || target !== adapterPath
+                || controller.scanPending || (!entryScan && (searchObserved || controller.discovering))))
             return;
         preparing(target, credentialRetry);
         cancelRequested = false;
@@ -58,8 +65,12 @@ QtObject {
         operationAction = action;
         controller.request(action, target, value, lease);
         operationRequestId = controller.requestId;
-        if (flatBluetooth && showAvailable && action === "scan")
+        if (flatBluetooth && action === "scan")
             ownSearch = !searchObserved;
+        // BlueZ pairing releases our discovery reference. Resume once the
+        // pairing write finishes, unless this popup has closed.
+        if (flatBluetooth && action === "pair")
+            queueDiscovery(true);
     }
     function togglePower() {
         if (powerReady)

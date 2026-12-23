@@ -17,6 +17,8 @@ Scope {
     required property var screen
     property bool presentationVisible: true
     property bool animationsEnabled: true
+    onAnimationsEnabledChanged: if (!animationsEnabled)
+        edge?.setRevealed(edge.revealed, false)
     property bool wallpaperTrace: false
     readonly property int barHeight: 34
     property bool osdFullscreen: OsdPlacement.fullscreen(screen ? screen.name : "", services.monitors || [], services.toplevels || [], Hyprland.activeToplevel)
@@ -30,6 +32,7 @@ Scope {
         }
     }
     onScreenChanged: {
+        edge?.resetReveal();
         if (coordinator && sharedPopup) {
             coordinator.dismiss(root);
             sharedPopup.cancelMapping();
@@ -40,7 +43,8 @@ Scope {
     // Substitute service-free content in hidden geometry tests, using the real host.
     property Component contentComponent: buttons
     property Component leftContentComponent: workspaces
-    readonly property alias bar: panel
+    // Admit the sensor to the existing native grab even before dwell.
+    readonly property var bar: edge.visible ? edge : panel
     readonly property alias popup: sharedPopup
     readonly property Item trayControl: content.loadedContent?.trayControl ?? null
     readonly property alias calendarControl: clockButton
@@ -50,10 +54,14 @@ Scope {
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
     readonly property bool ownsPopup: coordinator.owner === root
-    readonly property var activeWorkspace: (services.monitors || []).find(monitor => monitor.name === root.screen?.name)?.activeWorkspace || null
+    readonly property var monitor: (services.monitors || []).find(monitor => monitor.name === root.screen?.name) ?? null
+    readonly property var activeWorkspace: monitor?.activeWorkspace ?? null
     readonly property bool activeWorkspaceFullscreen: activeWorkspace?.hasFullscreen === true
     property var popupWorkspace: null
-    onActiveWorkspaceChanged: dismissOnFullscreenWorkspace()
+    onActiveWorkspaceChanged: {
+        edge.resetReveal();
+        dismissOnFullscreenWorkspace();
+    }
     onActiveWorkspaceFullscreenChanged: dismissOnFullscreenWorkspace()
 
     function dismissOnFullscreenWorkspace() {
@@ -70,7 +78,9 @@ Scope {
 
     BarHint {
         screen: root.screen
-        bar: panel
+        bar: edge.presenting ? edge : panel
+        barHeight: root.barHeight
+        reservedHeight: panel.exclusiveZone
         delay: root.services.settings?.snapshot.panel.hintDelayMs ?? 1500
         control: {
             if (!root.barVisible || root.coordinator.visible || root.services.moduleDragBlocked
@@ -89,7 +99,8 @@ Scope {
         continuityEnabled: root.services.settings?.snapshot.panel.popupContinuity !== false
         screenshotBusy: root.services.screenshotBusy === true
         animationsEnabled: root.animationsEnabled
-        panelWindow: panel
+        panelWindow: edge.presenting ? edge : panel
+        reservedHeight: panel.exclusiveZone
         panelHeight: root.barHeight
         placement: "top"
         horizontalAlignment: PopupPlacement.alignmentFor(triggerItem)
@@ -99,7 +110,11 @@ Scope {
             ? null : root.selectedControl?.menuComponent ?? null
         onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspace : null
         onDismissed: root.coordinator.dismiss(root)
-        onOpeningFocusRequested: keyboard => popupGrab.beginOpening(keyboard && !sharedPopup.modalGrab, sharedPopup)
+        onOpeningFocusRequested: keyboard => {
+            // PanelPopover measures its anchor immediately after this signal.
+            edge.settleForInteraction();
+            popupGrab.beginOpening(keyboard && !sharedPopup.modalGrab, sharedPopup);
+        }
         onKeyboardFocusRequested: explicitRequest => root.focusPopup(explicitRequest)
     }
 
@@ -107,9 +122,17 @@ Scope {
         const control = historyControl;
         if (!control || !root.services.notificationState?.historyAvailable || root.services.moduleDragBlocked)
             return;
+        if (!closeOnly && !(coordinator.owner === root && coordinator.current === control && coordinator.visible)
+                && !root.services.notificationState.history.presentable) {
+            root.services.notificationState.deferHistory(root, keyboard);
+            return;
+        }
         sharedPopup.keyboardOpening = keyboard;
         coordinator.toggle(root, control, "notifications", closeOnly);
-        if (!sharedPopup.opened)
+        // Build the cards before a retained frame can paint the empty layout.
+        if (sharedPopup.opened && coordinator.current === control && sharedPopup.menu)
+            sharedPopup.resetVisibleContent();
+        else if (!sharedPopup.opened)
             sharedPopup.keyboardOpening = false;
     }
 
@@ -207,6 +230,128 @@ Scope {
     // Platform panel and grouped margins are absent from exported metadata.
     // qmllint disable uncreatable-type unqualified unresolved-type
     PanelWindow {
+        id: edge
+        // Hyprland's workspace flag includes maximized windows. Only internal
+        // FSMODE_FULLSCREEN covers Top; fullscreenClient can differ independently.
+        readonly property var fullscreenWindow: {
+            if (!root.services.fullscreenEdgeReveal || !root.monitor || !root.barVisible || root.services.moduleDragBlocked)
+                return null;
+            const special = root.monitor.lastIpcObject?.specialWorkspace?.address;
+            return root.services.toplevels.find(window => {
+                const client = window.lastIpcObject;
+                if (client?.fullscreen !== 2 || !client.mapped || client.hidden || client.monitor !== root.monitor.id)
+                    return false;
+                return special ? client.workspace?.address === special
+                    : !!root.activeWorkspace && window.workspace === root.activeWorkspace;
+            }) ?? null;
+        }
+        property bool revealed: false
+        readonly property int hoverGrace: 4
+        property real slideProgress: 0
+        readonly property bool graceActive: revealed && slideProgress === 1
+        readonly property bool presenting: revealed || slideProgress > 0
+        readonly property int exposedHeight: Math.round(root.barHeight * slideProgress)
+        NumberAnimation {
+            id: slide
+            target: edge
+            property: "slideProgress"
+            duration: Style.barSlideDuration
+        }
+        function settleForInteraction() {
+            if (presenting && (!revealed || slideProgress !== 1))
+                setRevealed(true, false);
+        }
+        function setRevealed(show, animate = true) {
+            slide.stop();
+            revealed = show;
+            const target = show ? 1 : 0;
+            if (!animate || !root.animationsEnabled) {
+                slideProgress = target;
+                return;
+            }
+            slide.from = slideProgress;
+            slide.to = target;
+            slide.easing.type = show ? Easing.OutCubic : Easing.InCubic;
+            slide.start();
+        }
+        onFullscreenWindowChanged: resetReveal()
+        function resetReveal() {
+            dwell.stop();
+            if (revealed) {
+                root.coordinator.dismiss(root);
+                sharedPopup.cancelMapping();
+            }
+            setRevealed(false, false);
+            if (fullscreenWindow && pointer.hovered && pointer.point.position.y < 1)
+                dwell.restart();
+        }
+
+        screen: root.screen
+        visible: !!fullscreenWindow
+        WlrLayershell.namespace: "harmony-panel"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Ignore
+        anchors.top: true
+        anchors.left: true
+        anchors.right: true
+        implicitWidth: root.screen?.width ?? 0
+        implicitHeight: root.barHeight + hoverGrace
+        color: "transparent"
+        // Expand the input region in place. Mapping another window under a
+        // stationary pointer would depend on a new Wayland enter event.
+        mask: Region {
+            item: edgeInput
+        }
+        Item {
+            id: edgeInput
+            width: parent.width
+            // Only the settled bar gets a hover margin. Exit releases it at once.
+            height: !edge.revealed ? 1 : edge.graceActive
+                ? root.barHeight + edge.hoverGrace : Math.max(1, edge.exposedHeight)
+            // Some button hit areas extend past the clipped artwork.
+            MouseArea {
+                visible: edge.graceActive
+                z: 1
+                y: root.barHeight
+                width: parent.width
+                height: edge.hoverGrace
+                hoverEnabled: true
+                acceptedButtons: Qt.AllButtons
+                onWheel: wheel => wheel.accepted = true
+            }
+            HoverHandler {
+                id: pointer
+                enabled: edge.visible
+                onHoveredChanged: {
+                    if (hovered && !edge.revealed && edge.presenting)
+                        edge.setRevealed(true);
+                    else if (hovered && !edge.revealed)
+                        dwell.restart();
+                    else
+                        dwell.stop();
+                }
+            }
+            PointHandler {
+                id: held
+                acceptedButtons: Qt.AllButtons
+            }
+        }
+        Timer {
+            id: dwell
+            interval: 180
+            onTriggered: {
+                if (edge.visible && pointer.hovered && pointer.point.position.y < 1)
+                    edge.setRevealed(true, !sharedPopup.retained);
+            }
+        }
+        Timer {
+            interval: 120
+            running: edge.revealed && !pointer.hovered && !held.active && !sharedPopup.retained && !content.loadedContent?.dragging
+            onTriggered: edge.setRevealed(false)
+        }
+    }
+    PanelWindow {
         id: panel
         screen: root.screen
         visible: root.barVisible
@@ -236,7 +381,8 @@ Scope {
         exclusiveZone: root.services.primaryPanel === true ? root.barHeight : 0
         color: "transparent"
         mask: Region {
-            item: frame
+            width: panel.width
+            height: root.barHeight
         }
         Connections {
             target: root.wallpaperTrace ? panel.contentItem.Window.window : null
@@ -247,8 +393,12 @@ Scope {
         }
         Rectangle {
             id: frame
+            // Move one visual tree, including the live tray and popup anchors.
+            parent: edge.presenting ? edgeInput : panel.contentItem
+            y: edge.presenting ? edge.exposedHeight - height : 0
+            clip: edge.presenting
+            enabled: !edge.presenting || edge.revealed
             objectName: "panelFrame"
-            anchors.top: parent.top
             width: parent.width
             height: root.barHeight
             color: Shared.PopupStyle.barSurface
@@ -270,6 +420,7 @@ Scope {
         }
         Item {
             // Even an oversized workspace strip must yield the stop target.
+            parent: frame
             width: Math.max(0, frame.width - content.anchors.rightMargin)
             height: frame.height
             clip: cornerIndicators.atEdge && leftContent.x + leftContent.width > width
@@ -285,6 +436,7 @@ Scope {
         }
         Loader {
             id: content
+            parent: frame
             objectName: "panelRightContent"
             readonly property var loadedContent: item
             anchors.right: parent.right
@@ -295,6 +447,7 @@ Scope {
         }
         ClockButton {
             id: clockButton
+            parent: frame
             animationsEnabled: root.animationsEnabled
             objectName: "panelClock"
             readonly property string popupAlignment: "center"
@@ -318,6 +471,7 @@ Scope {
         }
         NowPlayingButton {
             id: nowPlayingButton
+            parent: frame
             objectName: "panelNowPlaying"
             readonly property string popupAlignment: "center"
             animationsEnabled: root.animationsEnabled
@@ -341,6 +495,7 @@ Scope {
         }
         CornerIndicators {
             id: cornerIndicators
+            parent: frame
             animationsEnabled: root.animationsEnabled
             objectName: "panelCornerIndicators"
             controller: root.services.recordingState || null
@@ -379,9 +534,19 @@ Scope {
         ModuleRow {
             id: systemButtons
             preference: root.services.moduleOrder
+            disabledModules: root.services.settings?.snapshot.panel.disabledModules ?? []
+            onModuleHidden: control => {
+                if (control && root.selectedControl === control) {
+                    root.coordinator.dismiss(root);
+                    sharedPopup.cancelMapping();
+                }
+            }
             animationsEnabled: root.animationsEnabled
             blocked: root.services.moduleDragBlocked
-            onDragStarted: root.coordinator.dismiss()
+            onDragStarted: {
+                edge.settleForInteraction();
+                root.coordinator.dismiss();
+            }
             Connections {
                 target: Hyprland
                 function onRawEvent(event) {

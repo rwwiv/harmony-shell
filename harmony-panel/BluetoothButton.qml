@@ -8,13 +8,15 @@ ModuleButton {
     property var snapshot: null
     property var controller: null
     readonly property var view: BluetoothView.view(snapshot)
+    readonly property bool unresolved: !view.available && !!controller && !controller.unavailable && controller.service !== "absent"
+        && !controller.errorText && (!controller.ready || controller.snapshot.adapters.length > 0)
     hint: hintMetrics.elidedText
 
     TextMetrics {
         id: hintMetrics
         font.family: "Dank Mono"
         font.pixelSize: 15
-        text: root.view.summary
+        text: root.unresolved ? "Bluetooth" : root.view.summary
         elide: Text.ElideRight
         elideWidth: 338
     }
