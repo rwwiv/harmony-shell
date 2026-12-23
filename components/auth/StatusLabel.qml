@@ -13,6 +13,8 @@ Item {
     readonly property real inlineDotInset: style.inlineDotGap * 1.5
     readonly property real inlineSuffixWidth: inlineDotInset + inlineDots.implicitWidth
     readonly property real inkTop: statusText.y + statusText.baselineOffset + inkMetrics.tightBoundingRect.y
+    readonly property real inkBottom: inkTop + inkMetrics.tightBoundingRect.height
+        + (statusText.lineCount > 1 ? Math.max(0, statusText.contentHeight - fontMetrics.height) : 0)
     implicitWidth: style.scaledFieldWidth
     implicitHeight: statusText.implicitHeight
     Accessible.role: Accessible.StaticText
@@ -43,6 +45,10 @@ Item {
         id: inkMetrics
         font: statusText.font
         text: statusText.text
+    }
+    FontMetrics {
+        id: fontMetrics
+        font: statusText.font
     }
     TextMetrics {
         id: ellipsisMetrics

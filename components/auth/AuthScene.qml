@@ -146,20 +146,33 @@ FocusScope {
             x: Math.round((viewport.width - width) / 2)
             // Center on the canvas, reserving feedback space at large scales
             // without moving the field when a message appears.
+            // Leave room for the lock's fingerprint hint and one retry line
+            // even before either appears on a short output.
+            readonly property real feedbackReserve: root.showCredentialField && !root.controller.isGreeter
+                ? root.style.fingerprintGap + root.style.px(48) : root.style.px(32)
             y: Math.max(root.style.px(24), Math.min(
                 Math.round((root.height - height) / 2),
-                viewport.height - height - root.style.px(32)))
+                viewport.height - height - feedbackReserve))
             transform: PositionShift {
                 id: compositionShift
                 style: root.style
                 targetY: composition.y
                 animate: root.animatePositions
             }
-            readonly property real slotVisualBottom: root.showCredentialField || root.showPromptProgress || root.showPromptInstruction ? credentialSlot.height : root.showRecovery ? recovery.height : root.passiveStartup ? activityIndicator.y + activityIndicator.height : root.showMethodInstruction ? methodInstruction.y + methodInstruction.height : 0
+            // Center the same painted bounds that set the gap below the mark.
+            readonly property real slotVisualTop: root.showCredentialField ? 0
+                : root.showPromptProgress || root.showPromptInstruction ? inlineStatus.y + inlineStatus.inkTop
+                : root.passiveStartup ? activityIndicator.y
+                : root.showRecovery || root.showMethodInstruction ? challengeInkTop : 0
+            readonly property real slotVisualBottom: root.showCredentialField ? credentialSlot.height
+                : root.showPromptProgress || root.showPromptInstruction ? inlineStatus.y + inlineStatus.inkBottom
+                : root.passiveStartup ? activityIndicator.y + activityIndicator.height
+                : root.showRecovery || root.showMethodInstruction ? challengeInkBottom : 0
             // Measure challenge ink, not the label's line box.
             readonly property var challengeText: root.showRecovery ? recovery : methodInstruction
+            readonly property real challengeInkTop: challengeText.y + challengeText.baselineOffset + challengeInkMetrics.tightBoundingRect.y
             readonly property real challengeInkBottom: root.showRecovery || root.showMethodInstruction
-                ? challengeText.y + challengeText.baselineOffset + challengeInkMetrics.tightBoundingRect.y + challengeInkMetrics.tightBoundingRect.height
+                ? challengeInkTop + challengeInkMetrics.tightBoundingRect.height
                     + (challengeText.lineCount > 1 ? Math.max(0, challengeText.contentHeight - challengeFontMetrics.height) : 0)
                 : credentialSlot.height
             // Feedback and fingerprint availability must not move the password field.
@@ -188,8 +201,7 @@ FocusScope {
                 id: group
                 width: identityGroup.width
                 x: identityGroup.x
-                // Pixel gap is independent of canvas size and the overall center.
-                y: identityGroup.height + root.style.spaceGroup
+                y: identityGroup.height + root.style.markContentGap - composition.slotVisualTop
                 transform: PositionShift {
                     id: groupShift
                     style: root.style
@@ -290,7 +302,7 @@ FocusScope {
                 }
                 Item {
                     width: root.style.px(1)
-                    height: fingerprint.visible ? root.style.spaceRelated : 0
+                    height: fingerprint.visible ? root.style.fingerprintGap : 0
                 }
                 Loader {
                     id: fingerprint

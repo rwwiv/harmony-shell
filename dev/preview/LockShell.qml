@@ -7,6 +7,9 @@ import "../../components/auth" as Auth
 import "../../lock" as Lock
 
 Scope {
+    id: root
+    readonly property bool screenshotMode: Quickshell.env("HARMONY_LOCK_PREVIEW_SCREENSHOT") === "1"
+
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -39,6 +42,7 @@ Scope {
             spacing: 0
 
             Rectangle {
+                visible: !root.screenshotMode
                 Layout.fillWidth: true
                 color: appearance.surface
                 implicitHeight: controls.implicitHeight + 16
@@ -112,6 +116,7 @@ Scope {
                 }
             }
             Text {
+                visible: !root.screenshotMode
                 Layout.fillWidth: true
                 color: appearance.secondary
                 font.pixelSize: appearance.quietSize

@@ -49,6 +49,10 @@ For appearance testing from the source checkout:
 The preview is source-only and never authenticates. Use dummy text. Start the
 real locker through `harmony-lock`, which supplies its initial request.
 
+For screenshots, set `HARMONY_LOCK_PREVIEW_SCREENSHOT=1` when running the
+preview. This hides the controls and banner while keeping the default
+fingerprint scenario.
+
 ## Use with keybindings and hypridle
 
 Point your lock shortcut and idle lock command at `harmony-lock`. For Hypridle,
