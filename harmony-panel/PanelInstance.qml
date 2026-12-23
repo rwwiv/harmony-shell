@@ -749,8 +749,7 @@ Scope {
             BatteryButton {
                 id: batteryButton
                 objectName: "battery"
-                // Light percentage text before narrow 和 reads as a hole at the full pitch.
-                trailingTrim: systemButtons.visibleAfter(batteryButton) === controlsButton ? Style.barControlsAfterBatteryTrim : 0
+                trailingTrim: systemButtons.visibleAfter(batteryButton) ? Style.barAfterBatteryTrim : 0
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 snapshot: root.services.batteryState.snapshot

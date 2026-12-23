@@ -62,6 +62,8 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 Ctrl+drag reorders the right group at uniform pitch. Only visible peers move
 aside during the drag. Release commits the order across screens; Escape restores
 it. The inline tray moves as a unit. Status changes never initiate a reorder.
+Trim 10px after the battery when another visible module follows it. Reserve the
+full `100%` label width so charge changes don't move neighboring modules.
 Underline the open popup's owner at its optical centre without dimming peers
 or moving controls. Keyboard focus, hover and attention remain independent.
 Bluetooth and Tailscale open from their
