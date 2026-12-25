@@ -6,6 +6,7 @@ import "PanelStyle.js" as Style
 // Item-only popup: shares the parent's native window and its keyboard focus.
 Controls.Popup {
     id: root
+    font.family: PopupStyle.fontFamily
     required property Item trigger
     property Item host: Controls.Overlay.overlay
     property bool animationsEnabled: true

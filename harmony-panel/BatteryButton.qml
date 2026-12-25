@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "components" as Shared
 import "Battery.js" as Battery
 import "components/PanelStyle.js" as Style
 
@@ -23,12 +24,6 @@ ModuleButton {
     signal notifyRequested(string message)
     signal profileRequested(string profile)
 
-    FontMetrics {
-        id: percentageMetrics
-        font.family: "Dank Mono"
-        font.pixelSize: 13
-    }
-
     visible: view.visible
     hint: firstRead ? "Battery" : view.lines[0].indexOf(view.percentageText) === 0 ? view.lines[0] : view.percentageText + " · " + view.lines[0]
     accessibleName: firstRead ? "Battery" : view.available ? "Battery, " + view.lines[0] : "Battery unavailable"
@@ -47,6 +42,10 @@ ModuleButton {
             font: percentageLabel.font
             renderType: Text.NativeRendering
             text: "100%"
+        }
+        FontMetrics {
+            id: percentageMetrics
+            font: percentageLabel.font
         }
         TextMetrics {
             id: currentPercentageInk
@@ -78,7 +77,7 @@ ModuleButton {
             y: parent.height / 2 - baselineOffset - (percentageInk.tightBoundingRect.y + percentageInk.tightBoundingRect.height / 2)
             text: root.view.percentageText
             textFormat: Text.PlainText
-            font.family: "Dank Mono"
+            font.family: Shared.PopupStyle.monospaceFontFamily
             font.pixelSize: 13
             renderType: Text.NativeRendering
             width: Math.ceil(percentageMetrics.advanceWidth("100%"))

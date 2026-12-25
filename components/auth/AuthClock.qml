@@ -1,4 +1,5 @@
 import QtQuick
+import "../PanelStyle.js" as Tokens
 
 Text {
     id: root
@@ -10,7 +11,7 @@ Text {
     height: 34
     text: isNaN(now.getTime()) ? "" : Qt.formatTime(now, "hh:mm AP")
     textFormat: Text.PlainText
-    font.family: "Dank Mono"
+    font.family: Tokens.monospaceFontFamily
     font.pixelSize: 16
     font.bold: true
     horizontalAlignment: Text.AlignHCenter

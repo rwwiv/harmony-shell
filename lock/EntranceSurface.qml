@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../components/auth" as Auth
+import "../harmony-panel/components" as PanelStyle
 
 // Platform PanelWindow metadata is not exported by Quickshell.
 // qmllint disable uncreatable-type unqualified unresolved-type
@@ -35,6 +36,8 @@ PanelWindow {
 
     Auth.AuthStyle {
         id: appearance
+        fontFamily: PanelStyle.PopupStyle.fontFamily
+        monospaceFontFamily: PanelStyle.PopupStyle.monospaceFontFamily
         overWallpaper: true
     }
 
@@ -62,6 +65,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: root.amount
         now: root.clockDate
+        font.family: appearance.monospaceFontFamily
         color: appearance.foreground
         Accessible.ignored: true
     }

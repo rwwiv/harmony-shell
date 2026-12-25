@@ -126,6 +126,7 @@ Column {
     }
     TextMetrics {
         id: pillMetrics
+        font.family: PopupStyle.fontFamily
         font.pixelSize: Style.popupDetailTextSize
         text: "Disconnecting…"
     }
@@ -295,6 +296,7 @@ Column {
     }
     FontMetrics {
         id: nearbyMetrics
+        font.family: PopupStyle.fontFamily
         font.pixelSize: Style.contentSize
     }
     readonly property var deviceTypes: ({
@@ -338,6 +340,7 @@ Column {
     }
     TextMetrics {
         id: batteryColumnMetrics
+        font.family: PopupStyle.fontFamily
         font.pixelSize: Style.quietSize
         font.features: {
             "tnum": 1

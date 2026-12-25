@@ -8,6 +8,7 @@ import "components/PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     readonly property bool vertical: compact || !!adwaita
     property bool animationsEnabled: true

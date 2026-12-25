@@ -9,6 +9,7 @@ import "components/PanelStyle.js" as Style
 // at the top right when more than one player is open.
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset
     readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
@@ -448,6 +449,7 @@ Controls.Control {
                 height: elapsed.implicitHeight
                 Text {
                     id: elapsed
+                    font.family: root.font.family
                     objectName: "nowPlayingElapsed"
                     text: root.time(root.timingValid ? seek.valueAt(seek.position) : -1)
                     font.pixelSize: Style.quietSize
@@ -460,6 +462,7 @@ Controls.Control {
                     objectName: "nowPlayingDuration"
                     anchors.right: parent.right
                     text: root.time(root.timingValid ? root.player.length : -1)
+                    font.family: root.font.family
                     font.pixelSize: Style.quietSize
                     font.features: {
                         "tnum": 1

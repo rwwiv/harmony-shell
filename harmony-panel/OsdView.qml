@@ -254,6 +254,7 @@ Rectangle {
             }
             Text {
                 id: autoLabel
+                font.family: Shared.PopupStyle.fontFamily
                 objectName: "osdAutoLabel"
                 anchors.centerIn: parent
                 text: qsTr("Auto")
@@ -274,6 +275,7 @@ Rectangle {
 
         Text {
             id: message
+            font.family: Shared.PopupStyle.fontFamily
             objectName: "osdMessage"
             x: track.x
             width: track.width

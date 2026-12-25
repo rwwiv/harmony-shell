@@ -51,6 +51,7 @@ AbstractButton {
     }
     implicitWidth: Math.ceil(Math.max(normalMetrics.width, boldMetrics.width, 8)) + 16
     implicitHeight: 28
+    font.family: Shared.PopupStyle.monospaceFontFamily
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.Button
@@ -76,13 +77,13 @@ AbstractButton {
     TextMetrics {
         id: normalMetrics
         text: root.label
-        font.family: "Dank Mono"
+        font.family: root.font.family
         font.pixelSize: 15
     }
     TextMetrics {
         id: boldMetrics
         text: root.label
-        font.family: "Dank Mono"
+        font.family: root.font.family
         font.pixelSize: 15
         font.bold: true
     }
@@ -113,7 +114,7 @@ AbstractButton {
             width: Math.ceil(Math.max(normalMetrics.width, boldMetrics.width, 8))
             horizontalAlignment: Text.AlignHCenter
             text: root.label
-            font.family: "Dank Mono"
+            font.family: root.font.family
             font.pixelSize: 15
             font.bold: root.current
             color: Shared.PopupStyle.barForeground

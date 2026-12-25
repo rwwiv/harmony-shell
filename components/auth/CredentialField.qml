@@ -195,6 +195,7 @@ FocusScope {
                 persistentSelection: false
                 Controls.ContextMenu.menu: null
                 onPressAndHold: event => event.accepted = true
+                font.family: root.style.fontFamily
                 font.pixelSize: root.style.contentSize
                 color: enabled ? root.style.foreground : root.style.disabled
                 selectionColor: root.style.palette.button.focus
@@ -255,6 +256,7 @@ FocusScope {
         anchors.leftMargin: root.promptInset
         visible: !root.pending && !root.input?.length && !root.input?.preeditText
         text: root.prompt
+        font.family: root.style.fontFamily
         textFormat: Text.PlainText
         font.pixelSize: root.style.contentSize
         color: root.style.secondary
@@ -280,6 +282,7 @@ FocusScope {
             autoScroll: false
             enabled: false
             readOnly: true
+            font.family: root.style.fontFamily
             font.pixelSize: root.style.contentSize
             color: root.style.disabled
             verticalAlignment: TextInput.AlignVCenter

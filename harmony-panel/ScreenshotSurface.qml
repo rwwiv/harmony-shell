@@ -561,6 +561,7 @@ Scope {
                     border.color: PopupStyle.osdEdge
                     Text {
                         id: reading
+                        font.family: PopupStyle.fontFamily
                         x: readout.horizontalInset
                         width: Math.max(1, readout.width - 2 * readout.horizontalInset)
                         height: readout.height

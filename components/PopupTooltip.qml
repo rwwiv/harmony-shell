@@ -6,6 +6,7 @@ import "PanelStyle.js" as Style
 // Item-only tooltip. Never takes focus or returns it to its target.
 Controls.Popup {
     id: root
+    font.family: PopupStyle.fontFamily
 
     required property Item target
     property var adwaita: null

@@ -21,6 +21,7 @@ PopupIconButton {
     name: text
     implicitWidth: restWidth + (confirmWidth - restWidth) * reveal
     font.pixelSize: Style.quietSize
+    font.family: PopupStyle.fontFamily
     topPadding: iconOnly ? 0 : Style.spaceAttached
     bottomPadding: topPadding
     tooltipSuppressed: armed || !iconOnly

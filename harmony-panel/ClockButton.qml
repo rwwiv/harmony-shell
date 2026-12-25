@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "components" as Shared
 
 ModuleButton {
     id: root
@@ -34,7 +35,7 @@ ModuleButton {
         width: Math.ceil(metrics.width / 2) * 2
         height: Math.ceil(metrics.height)
         text: root.timeText
-        font.family: "Dank Mono"
+        font.family: Shared.PopupStyle.monospaceFontFamily
         font.pixelSize: 16
         font.bold: true
         color: root.foregroundColor

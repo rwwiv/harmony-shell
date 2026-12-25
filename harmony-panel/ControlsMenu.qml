@@ -7,6 +7,7 @@ import "components/PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property bool animationsEnabled: true
     property Item popupHost: null
@@ -177,6 +178,7 @@ Controls.Control {
                     width: parent.width
                     visible: !sessionDropdown.confirming && text.length > 0
                     text: root.identity
+                    font.family: root.font.family
                     textFormat: Text.PlainText
                     color: root.adwaita?.secondary ?? PopupStyle.secondary
                     font.pixelSize: Style.secondarySize
@@ -200,6 +202,7 @@ Controls.Control {
 
     TextMetrics {
         id: valueMetrics
+        font.family: root.font.family
         font.pixelSize: Style.primarySize
         text: "100%"
     }
@@ -419,6 +422,7 @@ Controls.Control {
                 width: parent.width
                 visible: root.weather?.available === true
                 text: visible ? Math.round(root.weather.temperature) + "° " + root.weather.condition : ""
+                font.family: root.font.family
                 textFormat: Text.PlainText
                 font.pixelSize: Style.secondarySize
                 color: root.adwaita?.secondary ?? PopupStyle.secondary

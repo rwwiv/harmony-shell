@@ -7,6 +7,7 @@ import "components/PanelStyle.js" as Style
 // Read-only body of Controls' System disclosure.
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property bool animationsEnabled: true
     property Item popupHost: null

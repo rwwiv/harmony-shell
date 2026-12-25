@@ -237,6 +237,7 @@ FocusScope {
                         opacity: contentEntrance.amount
                         width: parent.width
                         text: root.showMethodInstruction ? root.controller.message : ""
+                        font.family: root.style.fontFamily
                         textFormat: Text.PlainText
                         font.pixelSize: root.style.quietSize
                         color: root.controller.error ? root.style.error : root.style.secondary
@@ -252,6 +253,7 @@ FocusScope {
                         width: parent.width
                         visible: root.showRecovery
                         text: root.powerHold ? root.controller.powerFailure || root.controller.powerStatus : root.showRecovery ? root.controller.message : ""
+                        font.family: root.style.fontFamily
                         textFormat: Text.PlainText
                         font.pixelSize: root.style.quietSize
                         color: (root.powerHold ? root.controller.powerFailure.length > 0 : root.controller.error) ? root.style.error : root.style.secondary
@@ -320,6 +322,7 @@ FocusScope {
                     width: parent.width
                     height: Math.max(root.style.px(80), implicitHeight)
                     text: root.powerFeedback || (root.showMethodInstruction || root.showRecovery ? "" : root.controller.message)
+                    font.family: root.style.fontFamily
                     visible: text.length > 0
                     textFormat: Text.PlainText
                     font.pixelSize: root.style.quietSize

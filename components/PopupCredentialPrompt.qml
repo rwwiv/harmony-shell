@@ -6,6 +6,7 @@ import "PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property string variant: "passphrase"
     property string lease: ""
@@ -330,6 +331,7 @@ Controls.Control {
     }
     Text {
         id: validationMeasure
+        font.family: root.font.family
         width: root.availableWidth
         text: "Use 8 to 63 characters."
         font.pixelSize: Style.quietSize
@@ -357,6 +359,7 @@ Controls.Control {
                 x: root.hasField ? Style.popupFieldLabelInset : 0
                 width: Math.max(0, parent.width - x)
                 text: root.hasField ? root.fieldLabel : root.variant === "confirm-code" ? "Pair if the device shows this code." : root.displayText
+                font.family: root.font.family
                 textFormat: Text.PlainText
                 font.pixelSize: root.hasField ? Style.quietSize : Style.contentSize
                 color: root.hasField ? root.adwaita?.secondary ?? PopupStyle.secondary : root.adwaita?.foreground ?? PopupStyle.foreground
@@ -466,6 +469,7 @@ Controls.Control {
                     width: parent.width
                     visible: root.errorText.length > 0
                     text: root.errorText
+                    font.family: root.font.family
                     textFormat: Text.PlainText
                     font.pixelSize: Style.quietSize
                     color: root.adwaita?.error ?? PopupStyle.error
@@ -476,6 +480,7 @@ Controls.Control {
                     width: parent.width
                     visible: !root.hasField
                     text: root.shownCode
+                    font.family: PopupStyle.monospaceFontFamily
                     textFormat: Text.PlainText
                     font.pixelSize: Style.identitySize
                     font.features: ({

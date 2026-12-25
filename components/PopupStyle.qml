@@ -8,6 +8,9 @@ QtObject {
     property bool roundedCorners: true
     property int sliderTrackHeight: Style.popupSliderTrackHeight
     property bool sliderHoverThumb: true
+    readonly property FontMetrics systemFont: FontMetrics {}
+    property string fontFamily: systemFont.font.family
+    property string monospaceFontFamily: Style.monospaceFontFamily
     readonly property real cornerScale: roundedCorners ? Style.popupCornerScale : 0
     // Container rounding must not change the approved slider/switch silhouettes.
     readonly property real continuousCornerScale: 0

@@ -181,6 +181,7 @@ FocusScope {
         Text {
             width: parent.width
             text: root.controller.errorText || (filter.text.trim() ? "No matching shortcuts" : "No described shortcuts")
+            font.family: Shared.PopupStyle.fontFamily
             color: root.controller.errorText ? Shared.PopupStyle.error : Shared.PopupStyle.secondary
             font.pixelSize: Style.contentSize * root.sizeScale
             textFormat: Text.PlainText
@@ -196,6 +197,7 @@ FocusScope {
             }
             contentItem: Text {
                 text: retryAction.text
+                font.family: Shared.PopupStyle.fontFamily
                 color: Shared.PopupStyle.foreground
                 font.pixelSize: Style.contentSize * root.sizeScale
             }
@@ -233,7 +235,7 @@ FocusScope {
             placeholderTextColor: Shared.PopupStyle.translucent(Shared.PopupStyle.secondary, 0.25)
             selectionColor: Shared.PopupStyle.selectedFill
             selectedTextColor: Shared.PopupStyle.foreground
-            font.family: "Hack Nerd Font Mono"
+            font.family: Shared.PopupStyle.monospaceFontFamily
             font.pixelSize: 11 * root.sizeScale
             background: null
             Accessible.name: "Filter keyboard shortcuts"
@@ -264,7 +266,7 @@ FocusScope {
             text: compact ? Model.modifierAliases.map(alias => alias.name).concat(["Esc to close"]).join("  ·  ") : fullText
             color: Shared.PopupStyle.secondary
             // Match dmenu's technical footer hints, not the input's text styling.
-            font.family: "Hack Nerd Font Mono"
+            font.family: Shared.PopupStyle.monospaceFontFamily
             font.pixelSize: 11 * root.sizeScale
             opacity: 0.25
             textFormat: Text.PlainText

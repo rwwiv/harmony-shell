@@ -8,6 +8,7 @@ import "Presentation.js" as Presentation
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     required property var flow
     property bool animationsEnabled: true
     property bool cancelled: false
@@ -271,7 +272,7 @@ Controls.Control {
                 objectName: "commandText"
                 text: root.commandRequest ? "$ " + root.commandRequest.command : ""
                 textFormat: Text.PlainText
-                font.family: "monospace"
+                font.family: PopupStyle.monospaceFontFamily
                 font.pixelSize: Style.quietSize
                 color: PopupStyle.foreground
                 wrapMode: Text.Wrap

@@ -9,6 +9,7 @@ import "Vpn.js" as Vpn
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset
     readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary

@@ -858,7 +858,7 @@ Controls.Control {
                 objectName: root.nearby ? "wirelessLegacyCode" : "wirelessCode"
                 text: root.prompt ? root.prompt.code || "" : ""
                 color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
-                font.family: root.flatBluetooth ? root.font.family : Style.monospaceFontFamily
+                font.family: root.flatBluetooth ? root.font.family : PopupStyle.monospaceFontFamily
                 font.pixelSize: Style.headingSize
             }
             Controls.TextField {

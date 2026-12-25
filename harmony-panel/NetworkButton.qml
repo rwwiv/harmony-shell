@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "components" as Shared
 import "Network.js" as Network
 
 ModuleButton {
@@ -20,7 +21,7 @@ ModuleButton {
 
     TextMetrics {
         id: hintMetrics
-        font.family: "Dank Mono"
+        font.family: Shared.PopupStyle.monospaceFontFamily
         font.pixelSize: 15
         text: root.unresolved ? "Network" : root.view.summary
         elide: Text.ElideRight

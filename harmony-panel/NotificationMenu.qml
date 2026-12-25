@@ -962,6 +962,7 @@ FocusScope {
                 color: view.foreground
                 font.pixelSize: Style.primarySize
                 text: qsTr("Do not disturb")
+                font.family: PopupStyle.fontFamily
             }
             PopupSwitch {
                 id: quiet
@@ -982,6 +983,7 @@ FocusScope {
             color: view.errorColor
             font.pixelSize: Style.quietSize
             text: view.dnd?.errorText || view.dnd?.actionError || ""
+            font.family: PopupStyle.fontFamily
             textFormat: Text.PlainText
             visible: text.length > 0
             width: parent.width
@@ -996,6 +998,7 @@ FocusScope {
             color: view.errorColor
             font.pixelSize: Style.quietSize
             text: view.controller.errorText
+            font.family: PopupStyle.fontFamily
             textFormat: Text.PlainText
             topPadding: Style.spaceRelated
             visible: text.length > 0
@@ -1074,6 +1077,7 @@ FocusScope {
     }
     Text {
         objectName: "notificationCount"
+        font.family: PopupStyle.fontFamily
         anchors.verticalCenter: clearTrigger.verticalCenter
         width: Math.max(0, clearTrigger.x - Style.spaceRelated)
         visible: clearTrigger.visible

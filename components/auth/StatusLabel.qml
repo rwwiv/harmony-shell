@@ -25,6 +25,7 @@ Item {
         anchors.horizontalCenterOffset: root.useInlineDots ? -root.inlineSuffixWidth * (0.5 - root.style.statusEllipsisOffsetRatio) : root.trailingEllipsis ? ellipsisMetrics.advanceWidth * root.style.statusEllipsisOffsetRatio : 0
         width: root.singleLine ? implicitWidth : Math.min(implicitWidth, parent.width - (root.useInlineDots ? root.inlineSuffixWidth : 0))
         text: root.useInlineDots ? root.text.slice(0, -1) : root.text
+        font.family: root.style.fontFamily
         textFormat: Text.PlainText
         font.pixelSize: root.style.statusSize
         color: root.error ? root.style.error : root.style.secondary

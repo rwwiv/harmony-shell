@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "components" as Shared
 import "components/PanelStyle.js" as Style
 
 // Bar item: album art, then "Title · Artist" with the artist in secondary text.
@@ -92,6 +93,7 @@ ModuleButton {
             visible: !root.compact
             Text {
                 id: titleLabel
+                font.family: Shared.PopupStyle.fontFamily
                 width: content.titleWidth
                 elide: Text.ElideRight
                 textFormat: Text.PlainText

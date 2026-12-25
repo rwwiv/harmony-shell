@@ -364,7 +364,7 @@ Item {
             height: artwork.height
             text: root.lifted ? root.lifted[1] : ""
             color: root.foreground
-            font.family: Style.monospaceFontFamily
+            font.family: PopupStyle.monospaceFontFamily
             font.pixelSize: artwork.width / 1.1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -383,6 +383,7 @@ Item {
         }
         Text {
             id: summaryLabel
+            font.family: PopupStyle.fontFamily
             objectName: "notificationSummary"
             x: root.readingLeft
             y: (44 * root.sizeBoost - height) / 2
@@ -404,6 +405,7 @@ Item {
         }
         Text {
             id: repeatLabel
+            font.family: PopupStyle.fontFamily
             objectName: "notificationRepeat"
             x: summaryLabel.x + summaryLabel.width
             y: summaryLabel.y
@@ -484,6 +486,7 @@ Item {
                     opacity: root.bodyRevealAmount
                     Text {
                         id: bodyLabel
+                        font.family: PopupStyle.fontFamily
                         objectName: "notificationBody"
                         y: -extraBody.y
                         width: bodyView.width

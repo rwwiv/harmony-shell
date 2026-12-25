@@ -174,6 +174,7 @@ Controls.Control {
             }
             Text {
                 id: name
+                font.family: root.font.family
                 width: (nameTrailing.item as Item)?.visible ? Math.min(Math.ceil(Math.max(nameMetrics.width, nameMetrics.advanceWidth)), Math.max(0, parent.width - nameTrailing.width - Style.spaceAttached)) : parent.width
                 height: implicitHeight
                 text: root.text
@@ -194,6 +195,7 @@ Controls.Control {
         }
         Text {
             id: status
+            font.family: root.font.family
             x: root.textX
             width: root.nameWidth
             y: root.option || root.statusAtRest ? nameRow.y + nameRow.height + root.titleGap : root.baseHeight
@@ -209,6 +211,7 @@ Controls.Control {
         }
         Text {
             id: failure
+            font.family: root.font.family
             x: root.textX
             width: root.nameWidth
             y: root.baseHeight + (!root.statusAtRest && root.statusText ? status.implicitHeight : 0)

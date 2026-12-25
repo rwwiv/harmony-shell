@@ -29,6 +29,7 @@ PopupSwitch {
             objectName: "toggleLabel"
             width: parent.width
             text: root.text
+            font.family: root.font.family
             textFormat: Text.PlainText
             font.pixelSize: Style.primarySize
             color: root.textColor
@@ -39,6 +40,7 @@ PopupSwitch {
             visible: !!root.adwaita && root.description.length > 0
             width: parent.width
             text: root.description
+            font.family: root.font.family
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
             color: root.adwaita?.secondary ?? PopupStyle.secondary

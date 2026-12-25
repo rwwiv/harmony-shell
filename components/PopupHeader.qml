@@ -6,6 +6,7 @@ import QtQuick.Templates as Templates
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
 
     property alias title: headerTitleLabel.text
@@ -221,7 +222,7 @@ Controls.Control {
                     y: Math.round(Math.ceil(titleInkMetrics.boundingRect.height) / 2 - headerTitleLabel.baselineOffset - titleInkMetrics.tightBoundingRect.y - titleInkMetrics.tightBoundingRect.height / 2)
                 }
                 textFormat: Text.PlainText
-                font.family: root.titleMonospace ? Style.monospaceFontFamily : root.font.family
+                font.family: root.titleMonospace ? PopupStyle.monospaceFontFamily : root.font.family
                 font.pixelSize: Style.headingSize
                 color: root.adwaita?.foreground ?? PopupStyle.foreground
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere

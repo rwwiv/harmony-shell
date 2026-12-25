@@ -42,6 +42,7 @@ Controls.Button {
             id: buttonLabel
             visible: root.text !== ""
             text: root.text
+            font.family: root.style.fontFamily
             textFormat: Text.PlainText
             color: root.enabled ? root.contentColor : root.disabledContentColor
             font.pixelSize: root.style.quietSize

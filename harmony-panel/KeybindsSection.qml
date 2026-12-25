@@ -22,6 +22,7 @@ Item {
 
     Text {
         id: heading
+        font.family: Shared.PopupStyle.fontFamily
         objectName: "keybindSectionHeading"
         y: root.stickyOffset
         z: 2
@@ -92,7 +93,7 @@ Item {
                                 objectName: "keybindChordPart"
                                 width: Math.min(implicitWidth, chord.width)
                                 text: modelData
-                                font.family: Style.monospaceFontFamily
+                                font.family: Shared.PopupStyle.monospaceFontFamily
                                 font.pixelSize: 13 * root.sizeScale
                                 fontSizeMode: Text.HorizontalFit
                                 minimumPixelSize: Math.max(1, Math.round(10 * root.sizeScale))
@@ -107,6 +108,7 @@ Item {
                     }
                     Text {
                         id: action
+                        font.family: Shared.PopupStyle.fontFamily
                         x: line.stacked ? 0 : line.chordLaneWidth + 14 * root.sizeScale
                         width: Math.max(0, line.width - x)
                         y: line.stacked ? chord.y + chord.height + 4 * root.sizeScale : (line.height - height) / 2

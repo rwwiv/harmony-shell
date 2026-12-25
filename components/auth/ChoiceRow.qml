@@ -25,6 +25,7 @@ Controls.ItemDelegate {
             Layout.fillWidth: true
             Text {
                 text: root.label
+                font.family: root.style.fontFamily
                 textFormat: Text.PlainText
                 font.pixelSize: root.style.contentSize
                 color: root.style.foreground
@@ -34,6 +35,7 @@ Controls.ItemDelegate {
             Text {
                 visible: root.detail !== ""
                 text: root.detail
+                font.family: root.style.fontFamily
                 textFormat: Text.PlainText
                 font.pixelSize: root.style.quietSize
                 color: root.style.secondary

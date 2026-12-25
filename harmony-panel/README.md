@@ -96,6 +96,11 @@ check the journal for the field that failed.
   (`tile` or `well`). Set `notificationGrouping` to `false` for flat history,
   `notificationDismissAnimation` to `fade` instead of `slide`, or
   `calendarMonthFadeTogether` to `false` to keep the agenda opaque.
+- `appearance.fontFamily` and `appearance.monospaceFontFamily` set the shared
+  text families for the panel, popups, notifications, OSD, launcher, and
+  in-session authentication. If omitted, Harmony uses the Qt system font
+  and `"JetBrainsMono Nerd Font"`, respectively. Icon and emoji fonts stay
+  separate. The system greeter does not read a user's session settings.
 - `appearance.adwaitaPopups` defaults to `false`. Set it to `true` to try the
   Adwaita-styled Controls, Audio (output and microphone), Session, Network,
   Bluetooth, Battery, Calendar, Tailscale, Tunnels, Notification History, and

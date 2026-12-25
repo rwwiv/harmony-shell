@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../components" as Components
+import "../harmony-panel/components" as PanelStyle
 import "../components/auth" as Auth
 import "../components/motion"
 
@@ -305,6 +306,8 @@ Scope {
 
             Auth.AuthStyle {
                 id: appearance
+                fontFamily: PanelStyle.PopupStyle.fontFamily
+                monospaceFontFamily: PanelStyle.PopupStyle.monospaceFontFamily
                 motionEnabled: MotionPreference.animationsEnabled
 
                 overWallpaper: true

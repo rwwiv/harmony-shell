@@ -19,9 +19,9 @@ QtObject {
     readonly property int selectionInset: launcher ? 6 : 0
 
     required property bool launcher
-    readonly property string technicalFontFamily: "Hack Nerd Font Mono"
+    required property string technicalFontFamily
     readonly property string actionFontFamily: launcher ? launcherFontFamily : technicalFontFamily
-    readonly property string launcherFontFamily: "Adwaita Sans"
+    required property string launcherFontFamily
     readonly property int querySize: 20
     readonly property int primarySize: launcher ? 16 : 18
     readonly property int glyphSize: 18

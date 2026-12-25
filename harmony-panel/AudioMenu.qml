@@ -10,6 +10,7 @@ import "AudioStreams.js" as AudioStreams
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property real frameFeedbackGutter: 0
     readonly property real frameBottomPadding: (showApplications || dictationSettings.present) && !streamError

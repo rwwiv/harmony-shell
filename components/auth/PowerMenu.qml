@@ -236,6 +236,7 @@ AuthButton {
                     visible: root._confirmation.length > 0
                     textFormat: Text.PlainText
                     text: root._confirmation === "restart" ? "Restart this computer?" : root._confirmation === "suspend" ? "Put this computer to sleep?" : "Shut down this computer?"
+                    font.family: root.style.fontFamily
                     font.pixelSize: root.style.contentSize
                     color: root.style.foreground
                     wrapMode: Text.Wrap
@@ -287,6 +288,7 @@ AuthButton {
                     visible: root.pending || root._sent
                     textFormat: Text.PlainText
                     text: root.pending ? "Waiting for the system…" : "Requested…"
+                    font.family: root.style.fontFamily
                     font.pixelSize: root.style.quietSize
                     color: root.style.secondary
                     wrapMode: Text.Wrap
@@ -298,6 +300,7 @@ AuthButton {
                     visible: root.status.length > 0 && !root.pending && !root._sent
                     textFormat: Text.PlainText
                     text: root.status
+                    font.family: root.style.fontFamily
                     font.pixelSize: root.style.quietSize
                     color: root.style.secondary
                     wrapMode: Text.Wrap
@@ -308,6 +311,7 @@ AuthButton {
                     visible: root.failure.length > 0
                     textFormat: Text.PlainText
                     text: root.failure
+                    font.family: root.style.fontFamily
                     font.pixelSize: root.style.quietSize
                     color: root.style.error
                     wrapMode: Text.Wrap

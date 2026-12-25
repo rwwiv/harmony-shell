@@ -126,7 +126,7 @@ Rectangle {
         anchors.centerIn: content
         visible: !!root.errorText
         text: "!"
-        font.family: "Dank Mono"
+        font.family: Shared.PopupStyle.monospaceFontFamily
         font.pixelSize: 16
         color: root.foregroundColor
     }

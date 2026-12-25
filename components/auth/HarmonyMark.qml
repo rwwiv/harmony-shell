@@ -45,6 +45,7 @@ Item {
         anchors.centerIn: parent
         visible: root.missing
         text: "Harmony"
+        font.family: root.style.fontFamily
         textFormat: Text.PlainText
         font.pixelSize: root.style.subjectSize
         color: root.style.secondary

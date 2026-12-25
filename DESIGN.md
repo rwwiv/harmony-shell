@@ -43,11 +43,11 @@ values. Extend that hierarchy rather than copying another desktop's skin.
 
 | Role | Treatment |
 | --- | --- |
-| Launcher search query | Adwaita Sans, 20px, medium by default |
-| Launcher result name | Adwaita Sans, 16px, regular |
-| Launcher result detail | Hack Nerd Font Mono, 12px, regular, including paths |
-| Launcher inline status and stdin picker hints | Hack Nerd Font Mono, 11px, regular |
-| Existing panel popups | Keep their shared-controls typography unchanged |
+| Launcher search query | Shared general family, 20px, medium by default |
+| Launcher result name | Shared general family, 16px, regular |
+| Launcher result detail | Shared monospace family, 12px, regular, including paths |
+| Launcher inline status and stdin picker hints | Shared monospace family, 11px, regular |
+| Panel popups | Shared families; retain existing type sizes and weights |
 
 Query and selected labels use `selected-text`; launcher names mix 90% of that ink into `text`
 while metadata uses muted ink at 88% opacity. The placeholder uses 50% opacity and the launcher

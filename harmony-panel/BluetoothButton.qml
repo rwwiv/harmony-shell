@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "components" as Shared
 import "Bluetooth.js" as BluetoothView
 
 ModuleButton {
@@ -15,7 +16,7 @@ ModuleButton {
 
     TextMetrics {
         id: hintMetrics
-        font.family: "Dank Mono"
+        font.family: Shared.PopupStyle.monospaceFontFamily
         font.pixelSize: 15
         text: root.unresolved ? "Bluetooth" : root.view.summary
         elide: Text.ElideRight

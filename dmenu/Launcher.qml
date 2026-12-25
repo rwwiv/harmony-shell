@@ -124,8 +124,11 @@ Scope {
         initialRequest: root.initialRequest
         onOpening: {
             // Switching modes can also emit opening while the window is visible.
-            if (!launcherState.opened)
+            if (!launcherState.opened) {
                 surface.boldQuery = settings.boldQuery;
+                surface.fontFamily = settings.fontFamily;
+                surface.monospaceFontFamily = settings.monospaceFontFamily;
+            }
             // A slow handoff or a late state load must not move an open list.
             surface.card.applicationUsage = usage.counts;
             surface.card.resetForOpen();

@@ -84,7 +84,7 @@ Shared.BarIconSlot {
             anchors.centerIn: parent
             visible: !Icons.IconStyle.heavy && !!root.actionError
             text: "!"
-            font.family: "Dank Mono"
+            font.family: Shared.PopupStyle.monospaceFontFamily
             font.pixelSize: 16
             color: !root.available ? Shared.PopupStyle.barDisabledForeground : root.muted ? Shared.PopupStyle.barActiveForeground : root.hovered ? Shared.PopupStyle.barHoverForeground : Shared.PopupStyle.barForeground
         }

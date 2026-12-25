@@ -6,6 +6,7 @@ import "PanelStyle.js" as Style
 // A section row owns the whole pointer band; its caret is the single keyboard stop.
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property string text: ""
     property bool expanded: false

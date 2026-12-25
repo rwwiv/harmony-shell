@@ -3,6 +3,9 @@ import "../PopupPalette.js" as AuthPalette
 import QtQuick
 
 QtObject {
+    readonly property FontMetrics systemFont: FontMetrics {}
+    property string fontFamily: systemFont.font.family
+    property string monospaceFontFamily: Tokens.monospaceFontFamily
     // Content geometry, independent of Qt's render DPR. Supplied per output.
     property real sizeScale: 1
     readonly property real footerSizeBoost: 1.2

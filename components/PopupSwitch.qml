@@ -4,6 +4,7 @@ import "PanelStyle.js" as Style
 
 PopupCommand {
     id: root
+    font.family: PopupStyle.fontFamily
     property string size: "regular"
     readonly property real trackWidth: adwaita?.switchWidth ?? (size === "inline" ? 36 : size === "compact" ? 42 : Style.popupSwitchTrackWidth)
     readonly property real trackHeight: adwaita?.switchHeight ?? (size === "inline" ? 20 : size === "compact" ? 24 : Style.popupSwitchTrackHeight)

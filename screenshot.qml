@@ -4,6 +4,7 @@ import "harmony-panel" as Panel
 import "harmony-panel/components" as Shared
 
 ShellRoot {
+    Panel.PanelSettings {}
     Panel.ScreenshotSurface {
         id: capture
         helperPath: String(Quickshell.env("HARMONY_SCREENSHOT_HELPER") || "")

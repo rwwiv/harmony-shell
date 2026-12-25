@@ -157,6 +157,8 @@ Rectangle {
     property alias cornerScale: pickerStyle.cornerScale
     property bool lightScheme: false
     property bool boldQuery: false
+    property string fontFamily: ""
+    property string monospaceFontFamily: ""
     readonly property bool useSelectionGlass: pickerStyle.selectionGlass && appsMode && !lightScheme
     readonly property color baseColor: pickerStyle.base
     readonly property color textColor: pickerStyle.muted
@@ -208,8 +210,11 @@ Rectangle {
     // Clip results while the card expands.
     clip: true
 
+    FontMetrics { id: systemFont }
     PickerStyle {
         id: pickerStyle
+        launcherFontFamily: root.fontFamily || systemFont.font.family
+        technicalFontFamily: root.monospaceFontFamily || "JetBrainsMono Nerd Font"
         launcher: root.appsMode
         palette: root.request.palette
         light: root.lightScheme

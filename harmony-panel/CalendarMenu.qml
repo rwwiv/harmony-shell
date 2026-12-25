@@ -9,6 +9,7 @@ import "components/ActionCatalogue.js" as Catalogue
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset
     readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
@@ -852,7 +853,7 @@ Controls.Control {
                                         text: entry.modelData.event ? root.eventTime(entry.modelData.event, entry.date) : ""
                                         textFormat: Text.PlainText
                                         font.pixelSize: Style.secondarySize
-                                        font.family: root.adwaita ? root.font.family : Style.monospaceFontFamily
+                                        font.family: root.adwaita ? root.font.family : PopupStyle.monospaceFontFamily
                                         font.styleName: "Regular"
                                         color: root.secondary
                                         elide: Text.ElideRight

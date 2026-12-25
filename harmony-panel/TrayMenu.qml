@@ -7,6 +7,7 @@ import "Tray.js" as Tray
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var selectedItem: null
     property Component menuSourceComponent
     property bool sourceEnabled: false
@@ -478,6 +479,7 @@ Controls.Control {
                     color: PopupStyle.popupEdge
                 }
                 Text {
+                    font.family: root.font.family
                     x: 6 + entryRow.indent
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!entryRow.entry && !entryRow.entry.isSeparator && entryRow.entry.buttonType !== 0
@@ -486,6 +488,7 @@ Controls.Control {
                     color: entryRow.textColor
                 }
                 Text {
+                    font.family: root.font.family
                     objectName: "traySelectionMark"
                     x: 6 + entryRow.indent
                     anchors.verticalCenter: parent.verticalCenter

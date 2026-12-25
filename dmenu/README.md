@@ -48,7 +48,9 @@ close and reopen the launcher:
 Joined is the only launcher style. Legacy `launcher.style` entries are
 ignored; no settings migration is required. The frame defaults to 480 px wide,
 with a 48 px search header and 46 px result rows. The query and result names
-use Adwaita Sans; paths, calculator results, and technical hints stay monospace.
+use `appearance.fontFamily`; paths, calculator results, and technical hints
+use `appearance.monospaceFontFamily`, shared with the panel. Font changes
+take effect the next time the launcher opens.
 The query is medium unless `boldQuery` is set to `true`. The selected row’s
 Return hint fades the text behind it without changing the row’s layout.
 

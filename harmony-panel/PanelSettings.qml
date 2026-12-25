@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Settings.js" as Settings
+import "components" as Shared
 
 Scope {
     id: root
@@ -9,6 +10,17 @@ Scope {
     readonly property var snapshot: state.snapshot
     readonly property string errorText: state.errorText
     readonly property bool loaded: state.loaded
+
+    Binding {
+        target: Shared.PopupStyle
+        property: "fontFamily"
+        value: root.snapshot.appearance.fontFamily || Shared.PopupStyle.systemFont.font.family
+    }
+    Binding {
+        target: Shared.PopupStyle
+        property: "monospaceFontFamily"
+        value: root.snapshot.appearance.monospaceFontFamily
+    }
 
     function reject(reason) {
         const message = "Harmony settings path=" + path + " " + reason;

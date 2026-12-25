@@ -9,6 +9,7 @@ import "Network.js" as Network
 
 Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
     readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
@@ -948,6 +949,7 @@ Control {
     }
     FontMetrics {
         id: nameMetrics
+        font.family: root.font.family
         font.pixelSize: Style.contentSize
     }
     PopupPending {

@@ -69,6 +69,7 @@ Item {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         now: root.clockDate
+        font.family: root.style.monospaceFontFamily
         color: root.style.foreground
     }
     Component {

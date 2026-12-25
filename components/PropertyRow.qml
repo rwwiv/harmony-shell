@@ -40,7 +40,7 @@ Controls.Control {
             width: Math.max(0, parent.width - x)
             text: root.value
             textFormat: Text.PlainText
-            font.family: root.monospace ? Style.monospaceFontFamily : root.font.family
+            font.family: root.monospace ? PopupStyle.monospaceFontFamily : root.font.family
             font.pixelSize: Style.contentSize
             color: root.adwaita?.foreground ?? PopupStyle.foreground
             horizontalAlignment: Text.AlignRight

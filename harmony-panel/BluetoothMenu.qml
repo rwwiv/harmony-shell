@@ -7,6 +7,7 @@ import "Bluetooth.js" as BluetoothView
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
     readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary

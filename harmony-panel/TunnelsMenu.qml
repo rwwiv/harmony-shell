@@ -7,6 +7,7 @@ import "components/PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property real maximumHeight: Infinity
     readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset

@@ -68,6 +68,7 @@ PanelWindow {
         radius: Style.popupInnerRadius * PopupStyle.cornerScale
         Text {
             id: label
+            font.family: PopupStyle.fontFamily
             anchors.centerIn: parent
             width: Math.max(1, root.implicitWidth - 2 * Style.spaceRelated)
             text: (root.control?.barHint ?? "").replace(/\s+/g, " ").trim()

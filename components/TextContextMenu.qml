@@ -5,6 +5,7 @@ import "PanelStyle.js" as Style
 // Item-only, like FloatingDropdown: no independent native window or focus grab.
 Controls.Popup {
     id: root
+    font.family: PopupStyle.fontFamily
     property var adwaita: null
     property bool animationsEnabled: true
     property var target: null

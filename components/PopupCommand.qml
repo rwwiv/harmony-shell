@@ -4,6 +4,7 @@ import "PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    font.family: PopupStyle.fontFamily
     property string text: ""
     property var adwaita: null
     property bool flat: false
