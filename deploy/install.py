@@ -30,24 +30,6 @@ LEGACY_LOCK_PASSWORD_PAM = (
     b"# Quickshell invokes pam_authenticate, not account/session management.\n"
     b"auth include login\n"
 )
-ARCH_LOGIN_AUTH = {
-    "login": ("auth requisite pam_nologin.so", "auth include system-local-login"),
-    "system-local-login": ("auth include system-login",),
-    "system-login": (
-        "auth required pam_shells.so",
-        "auth requisite pam_nologin.so",
-        "auth include system-auth",
-    ),
-    "system-auth": (
-        "auth required pam_faillock.so preauth",
-        "-auth [success=2 default=ignore] pam_systemd_home.so",
-        "auth [success=1 default=bad] pam_unix.so try_first_pass nullok",
-        "auth [default=die] pam_faillock.so authfail",
-        "auth optional pam_permit.so",
-        "auth required pam_env.so",
-        "auth required pam_faillock.so authsucc",
-    ),
-}
 SYSTEM_PYTHON = "/usr/bin/python3"
 CORE_COMMANDS = {
     SYSTEM_PYTHON: "python", "/usr/bin/quickshell": "quickshell",
@@ -284,17 +266,6 @@ def lock_pam_safe(root, target, *, directory=False):
               f"unexpected owner or writable PAM path: {path}")
 
 
-def check_lock_password_base(root):
-    for name, expected in ARCH_LOGIN_AUTH.items():
-        path = root / "etc/pam.d" / name
-        lock_pam_safe(root, path)
-        data, _ = read_file(path)
-        rows = [line.partition(b"#")[0].split() for line in data.splitlines()]
-        auth = [row for row in rows if row[:1] in ([b"auth"], [b"-auth"], [b"@include"])]
-        check(auth == [row.encode().split() for row in expected],
-              f"unrecognized password auth stack: {path}; review and manage locker PAM manually")
-
-
 def lock_pam_changes(root, source):
     lock_pam_safe(root, root / LOCK_PAM_BACKUPS, directory=True)
     changes = []
@@ -310,8 +281,6 @@ def lock_pam_changes(root, source):
         is_password = name.name == "harmony-lock"
         legacy = is_password and before == metadata(LEGACY_LOCK_PASSWORD_PAM, 0o644)
         check(before is None or legacy, f"existing PAM policy differs; review and manage it manually: {target}")
-        if is_password and (root == Path("/") or legacy):
-            check_lock_password_base(root)
         changes.append({"path": str(name), "source": origin,
                         "before": before, "after": after, "data": data})
     return changes

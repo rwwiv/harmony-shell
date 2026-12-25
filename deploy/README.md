@@ -109,8 +109,8 @@ not symlinks.
 the two locker PAM profiles. The build uses the system C compiler and PAM and
 libsystemd development headers, without sudo. Later plain installs rebuild the
 worker if present. Setup invokes sudo only to add a missing profile or migrate
-the exact previous Harmony password profile on the stock Arch login stack.
-Matching profiles are left alone and custom profiles are refused.
+the exact previous Harmony password profile. It does not inspect the host login
+stack. Matching profiles are left alone and custom profiles are refused.
 `--dry-run --with-lock` lists changes without writing or invoking
 sudo. An isolated `--destdir` receives the home files and a simulated `etc/pam.d/`
 under the same root, without sudo.

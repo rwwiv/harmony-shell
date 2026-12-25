@@ -19,17 +19,19 @@ headers. Fingerprint unlock requires `fprintd` and an enrolled finger.
 
 Setup uses sudo only for the two locker PAM profiles under `/etc/pam.d/`.
 It adds missing profiles and backs up and replaces the exact older Harmony
-password profile on the stock Arch login stack. It leaves matching profiles
-alone and refuses to overwrite custom ones. A plain `--install`
+password profile. It leaves matching profiles alone and refuses to overwrite
+custom ones. A plain `--install`
 leaves system PAM alone and rebuilds the fingerprint worker only if it is
 already installed. Without the worker, password unlock still works as long as
 the password PAM profile is installed.
 
 Review `integrations/pam/harmony-lock` and
-`integrations/pam/harmony-lock-fingerprint` before installing. Setup also
-ships inactive copies under `~/.local/share/harmony/examples/pam/`. The password
-stack must not claim the fingerprint reader. Setup does not change the host’s
-login, sudo, or display-manager PAM policies.
+`integrations/pam/harmony-lock-fingerprint` before installing. The shipped
+password profile is based on stock Arch and does not inherit local login rules.
+Check that it fits your system. Setup also ships inactive copies under
+`~/.local/share/harmony/examples/pam/`. The password stack must not claim the
+fingerprint reader. Setup does not change the host’s login, sudo, or
+display-manager PAM policies.
 The locker password profile delays each failed attempt (two seconds nominal)
 instead of counting failures toward a password lockout. Existing login
 lockout counters are neither used nor reset by the locker.
