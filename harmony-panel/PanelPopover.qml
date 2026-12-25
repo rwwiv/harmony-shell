@@ -378,7 +378,7 @@ PanelWindow {
         focusFollowsPointer: root.opened && !root.screenshotBusy
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
-        attachedTop: root.placement === "top" && root.panelGap <= 0
+        attachedTop: !frame.adwaita && root.placement === "top" && root.panelGap <= 0
 
         opacity: root.visualOpacity
         x: root.shadowPadding + (root.horizontalAlignment === "right" ? parent.width - root.shadowPadding * 2 - width : root.horizontalAlignment === "center" ? (parent.width - root.shadowPadding * 2 - width) / 2 : 0)

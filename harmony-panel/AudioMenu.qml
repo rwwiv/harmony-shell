@@ -10,8 +10,10 @@ import "AudioStreams.js" as AudioStreams
 
 Controls.Control {
     id: root
+    property var adwaita: null
     property real frameFeedbackGutter: 0
-    readonly property real frameBottomPadding: (showDeviceRegion || showApplications || dictationSettings.present) && !streamError ? Style.popupFooterInset : Style.outerInset
+    readonly property real frameBottomPadding: (showApplications || dictationSettings.present) && !streamError
+        ? Style.popupFooterInset : Style.outerInset
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -56,7 +58,10 @@ Controls.Control {
     // "square" and "filled" retain the previous slider treatments.
     property string sliderStyle: "rounded"
     readonly property int contentInset: Style.innerInset
-    readonly property color foreground: PopupStyle.foreground
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
+    readonly property color disabled: adwaita?.disabled ?? PopupStyle.disabledText
+    readonly property color error: adwaita?.error ?? PopupStyle.error
     readonly property font labelFont: valueMetrics.font
     signal muteRequested
     signal volumeRequested(real volume)
@@ -114,7 +119,7 @@ Controls.Control {
 
     contentItem: Column {
         id: contents
-        spacing: Style.popupGroupSpacing
+        spacing: Style.spaceRelated
 
         SelectableLabel {
             objectName: "audioUnavailable"
@@ -124,7 +129,7 @@ Controls.Control {
             text: !root.inventoryReady || root.hasDefaultDevice ? qsTr("Audio unavailable")
                 : root.microphone ? qsTr("No input device") : qsTr("No output device")
             font.pixelSize: Style.primarySize
-            color: PopupStyle.secondary
+            color: root.secondary
             wrapMode: Text.Wrap
         }
 
@@ -136,6 +141,8 @@ Controls.Control {
             spacing: Style.spaceAttached
             PopupSelector {
                 id: deviceSelector
+                adwaita: root.adwaita
+                preferInlineLabel: true
                 objectName: "deviceSelector"
                 visible: root.showDeviceRegion
                 width: parent.width
@@ -165,7 +172,7 @@ Controls.Control {
                     parent: deviceSelector.caretSlot
                     anchors.fill: parent
                     visible: root.waitingForDevices && !inventoryDelay.running
-                    color: PopupStyle.secondary
+                    color: root.secondary
                 }
             }
             Connections {
@@ -183,7 +190,7 @@ Controls.Control {
                 text: root.deviceError
                 textFormat: Text.PlainText
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.error
+                color: root.error
                 wrapMode: Text.Wrap
             }
         }
@@ -201,7 +208,7 @@ Controls.Control {
                 PopupWaitingMark {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.waitingForDefault && !root.waitingForDevices && !inventoryDelay.running
-                    color: PopupStyle.secondary
+                    color: root.secondary
                 }
             }
             RowLayout {
@@ -215,10 +222,11 @@ Controls.Control {
 
                 PopupActionRow {
                     id: muteButton
+                    adwaita: root.adwaita
                     animationsEnabled: root.animationsEnabled
                     objectName: "muteButton"
                     grouped: true
-                    cornerRadius: Style.popupInnerRadius * root.cornerScale
+                    cornerRadius: root.adwaita?.controlRadius ?? (Style.popupInnerRadius * root.cornerScale)
                     Layout.minimumWidth: Style.popupTrailingActionWidth
                     Layout.maximumWidth: Style.popupTrailingActionWidth
                     Layout.preferredWidth: Style.popupTrailingActionWidth
@@ -243,12 +251,13 @@ Controls.Control {
                             microphone: root.microphone
                             muted: root.muted
                             volume: root.volume
-                            color: root.available ? root.foreground : PopupStyle.disabledText
+                            color: root.available ? root.foreground : root.disabled
                         }
                     }
                 }
                 VolumeSlider {
                     id: volumeSlider
+                    adwaita: root.adwaita
                     animationsEnabled: root.animationsEnabled
                     objectName: "volumeSlider"
                     Layout.fillWidth: true
@@ -256,7 +265,7 @@ Controls.Control {
                     enabled: root.available
                     value: root.volume
                     appearance: root.sliderStyle
-                    foreground: root.muted ? PopupStyle.disabledText : root.foreground
+                    foreground: root.muted ? root.disabled : root.foreground
                     muted: root.muted
                     animateMuted: root.ownFlip
                     Accessible.name: root.microphone ? "Microphone volume" : "Output volume"
@@ -268,7 +277,7 @@ Controls.Control {
                         width: volumeSlider.background.width * Math.max(0, Math.min(1, root.inputLevel))
                         height: 2
                         radius: height / 2
-                        color: PopupStyle.secondary
+                        color: root.secondary
                         visible: root.microphone && root.available && !root.muted && root.inputLevelKnown
                         Accessible.role: Accessible.Indicator
                         Accessible.name: "Input level"
@@ -290,7 +299,7 @@ Controls.Control {
                 text: root.muteError
                 textFormat: Text.PlainText
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.error
+                color: root.error
                 wrapMode: Text.Wrap
             }
         }
@@ -303,6 +312,7 @@ Controls.Control {
             spacing: Style.spaceAttached
             PopupSelector {
                 id: effectsSelector
+                adwaita: root.adwaita
                 objectName: "effectsSelector"
                 visible: root.effectsPresets.length > 0
                 width: parent.width
@@ -330,7 +340,7 @@ Controls.Control {
                 text: root.effectsController ? root.effectsController.errorText : ""
                 textFormat: Text.PlainText
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.error
+                color: root.error
                 wrapMode: Text.Wrap
             }
         }
@@ -338,11 +348,13 @@ Controls.Control {
             objectName: "audioOptionsGroup"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
+            visible: root.showApplications || dictationSettings.present || !!root.streamError
             spacing: 0
             Rectangle {
+                objectName: "audioOptionsDivider"
                 width: parent.width
                 height: 1
-                color: PopupStyle.popupEdge
+                color: root.adwaita?.separator ?? PopupStyle.popupEdge
                 visible: root.showDeviceRegion || root.showApplications || dictationSettings.present
             }
             Item {
@@ -357,6 +369,7 @@ Controls.Control {
                 spacing: 0
                 PopupDisclosureRow {
                     id: advancedButton
+                    adwaita: root.adwaita
                     animationsEnabled: root.animationsEnabled
                     objectName: "advancedButton"
                     width: parent.width
@@ -377,6 +390,7 @@ Controls.Control {
                         height: Style.spaceRelated
                     }
                     ApplicationAudio {
+                        adwaita: root.adwaita
                         objectName: "audioApplications"
                         animationsEnabled: root.animationsEnabled
                         width: parent.width
@@ -406,11 +420,12 @@ Controls.Control {
                 text: root.streamError
                 textFormat: Text.PlainText
                 font.pixelSize: Style.secondarySize
-                color: PopupStyle.error
+                color: root.error
                 wrapMode: Text.Wrap
             }
             DictationSettings {
                 id: dictationSettings
+                adwaita: root.adwaita
                 objectName: "dictationSettings"
                 width: parent.width
                 controller: root.microphone ? root.dictationController : null

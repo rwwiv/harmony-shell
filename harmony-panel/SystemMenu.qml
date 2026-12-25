@@ -7,6 +7,7 @@ import "components/PanelStyle.js" as Style
 // Read-only body of Controls' System disclosure.
 Controls.Control {
     id: root
+    property var adwaita: null
     property bool animationsEnabled: true
     property Item popupHost: null
     property var stats: null
@@ -81,7 +82,7 @@ Controls.Control {
                     required property int index
                     readonly property var modelData: root.readings[index]
                     objectName: "systemMeter_" + modelData.key
-                    readonly property color meterColor: modelData.warning === 2 ? (PopupStyle.light ? "#A8334C" : "#DE6E7C") : modelData.warning === 1 ? (PopupStyle.light ? "#944927" : "#D68C67") : PopupStyle.foreground
+                    readonly property color meterColor: modelData.warning === 2 ? (root.adwaita?.error ?? (PopupStyle.light ? "#A8334C" : "#DE6E7C")) : modelData.warning === 1 ? (PopupStyle.light ? "#944927" : "#D68C67") : root.adwaita?.accent ?? PopupStyle.foreground
                     width: parent.width
                     spacing: Style.spaceAttached
                     PropertyRow {
@@ -100,7 +101,7 @@ Controls.Control {
                         width: parent.width
                         // Passive meters keep their thickness independently of sliders.
                         height: 4
-                        color: PopupStyle.controlTrackColor(false, false, false)
+                        color: root.adwaita?.track ?? PopupStyle.controlTrackColor(false, false, false)
                         Rectangle {
                             objectName: "systemMeterFill"
                             visible: meter.modelData.key === "temperature" ? Number.isFinite(meter.modelData.fraction) : root.known(meter.modelData.fraction)
@@ -110,6 +111,7 @@ Controls.Control {
                         }
                     }
                     PopupTooltip {
+                        adwaita: root.adwaita
                         target: reading
                         host: root.popupHost ?? reading.Controls.Overlay.overlay
                         text: meter.modelData.key === "temperature" ? root.temperatureScaleDescription : ""
@@ -125,7 +127,7 @@ Controls.Control {
             visible: text.length > 0
             text: root.uptimeText(root.uptimeSeconds)
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.secondary
+            color: root.adwaita?.secondary ?? PopupStyle.secondary
             horizontalAlignment: Text.AlignHCenter
         }
     }

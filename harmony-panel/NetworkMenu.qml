@@ -9,8 +9,17 @@ import "Network.js" as Network
 
 Control {
     id: root
+    property var adwaita: null
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
+    readonly property color errorColor: adwaita?.error ?? PopupStyle.error
+    readonly property color disabledInk: adwaita?.disabled ?? PopupStyle.disabledText
+    readonly property color separator: adwaita?.separator ?? PopupStyle.popupEdge
     property bool animationsEnabled: true
-    readonly property real frameBottomPadding: powerRow.visible && powerRow.powered && !powerFailure ? Style.popupFooterInset : Style.outerInset
+    readonly property int frameContentPadding: adwaita ? Style.wirelessFrameInset : Style.outerInset
+    readonly property real frameBottomPadding: !adwaita && powerRow.visible && powerRow.powered && !powerFailure ? Style.popupFooterInset : frameContentPadding
+    readonly property bool showingWifi: wifiSsid.length > 0 || summaryMotion && summarySlot.implicitHeight > 0
+    readonly property bool showingWired: observationsCurrent && connectionModel.count > 0
     // Networks are listed inline, so the content has no depth to travel.
     readonly property string contentTransitionKey: "network"
     property string contentTransitionDirection: "replace"
@@ -222,8 +231,9 @@ Control {
     readonly property var platformHints: Qt.styleHints
     property var nearbyEntries: ({})
     property var listedNames: []
-    // Every option reserves the same reading and overflow lanes.
-    readonly property real optionNameWidth: eligibleRows[0]?.command.nameWidth ?? 0
+    // Use the narrowest label so extra actions on one row don't hide a possible collision.
+    readonly property real optionNameWidth: eligibleRows.length
+        ? Math.min(...eligibleRows.map(row => row.command.nameWidth)) : 0
     readonly property var collisions: Network.nameCollisions(listedNames, optionNameWidth, elidedName)
     property var signalBands: ({})
     property bool pointerInInventory: inventoryHover.hovered
@@ -973,10 +983,11 @@ Control {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        color: PopupStyle.secondary
+        color: root.secondary
         font.pixelSize: Style.secondarySize
     }
     component Action: NetworkAction {
+        adwaita: root.adwaita
         Layout.fillWidth: true
         cornerScale: root.cornerScale
         animationsEnabled: root.animationsEnabled
@@ -1030,20 +1041,24 @@ Control {
         readonly property bool prompting: credentials.showing && root.credentialHost === entryCredentials
         PopupListRow {
             id: command
+            adwaita: root.adwaita
+            wirelessSpacing: true
             objectName: "nearbyEntry"
             Layout.fillWidth: true
             variant: "option"
-            implicitHeight: Math.max(53.2, baseHeight)
+            implicitHeight: baseHeight
             // While its prompt is open, the row and prompt share one card the width of the row highlight.
             Rectangle {
                 objectName: "credentialCard"
                 z: -2
-                x: -Style.popupQuietPaintInsetX
-                width: command.width + 2 * Style.popupQuietPaintInsetX
+                x: -command.feedbackInset
+                width: command.width + 2 * command.feedbackInset
                 height: row.height
-                radius: Style.popupInnerRadius * command.cornerScale
+                radius: root.adwaita?.groupRadius ?? (Style.popupInnerRadius * command.cornerScale)
                 // A quiet tone, so hover and focus paint inside the card stay legible.
-                color: PopupStyle.translucent(PopupStyle.foreground, 0.04)
+                color: root.adwaita?.group ?? PopupStyle.translucent(PopupStyle.foreground, 0.04)
+                border.width: root.adwaita?.light ? 1 : 0
+                border.color: root.adwaita?.light ? root.adwaita.ink(0.12) : "transparent"
                 visible: row.prompting || entryCredentials.implicitHeight > 0 || root.forgetTarget === row.identity
             }
             animationsEnabled: root.animationsEnabled
@@ -1076,12 +1091,6 @@ Control {
             tooltip.anchorItem: command.nameArea
             statusText: root.statusText(row.entry)
             current: root.currentEntry(row.entry)
-            commandText: !current && networkActions.canConnect(row.entry) ? qsTr("Connect") : ""
-            commandPendingText: ""
-            commandWidth: Math.max(100, command.implicitWidth)
-            command.minimumTargetHeight: Style.popupDetailTargetHeight
-            command.paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
-            command.paintRadius: Style.popupDetailRadius
             opacity: row.entry && row.entry.available === false ? 0 : 1
             enabled: !!row.entry && row.entry.available !== false
             Accessible.ignored: !row.entry || row.entry.available === false
@@ -1141,7 +1150,7 @@ Control {
                     NetworkIcon {
                         anchors.centerIn: parent
                         scale: 0.943
-                        color: PopupStyle.secondary
+                        color: root.secondary
                         networkState: ({
                                 available: true,
                                 connected: true,
@@ -1181,8 +1190,8 @@ Control {
             Layout.fillWidth: true
             // The prompt belongs to its row: it starts in the row's text column.
             // The prompt's own ring room keeps its field on the text column and 8px off the card edge.
-            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap - Style.focusRingWidth - Style.focusRingOffset
-            Layout.rightMargin: Style.spaceRelated - Style.focusRingWidth - Style.focusRingOffset
+            Layout.leftMargin: command.textX - Style.focusRingWidth - Style.focusRingOffset
+            Layout.rightMargin: command.trailingInset - Style.focusRingWidth - Style.focusRingOffset
             // Grows and collapses with the prompt instead of drawing over the next row.
             clip: true
             property real heldHeight: 0
@@ -1207,8 +1216,8 @@ Control {
             objectName: "forgetDisclosure"
             Layout.fillWidth: true
             // Like the password prompt: on the row's text column, 8px off the card edge.
-            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap
-            Layout.rightMargin: Style.spaceRelated
+            Layout.leftMargin: command.textX
+            Layout.rightMargin: command.trailingInset
             expanded: root.forgetTarget === row.identity
             animationsEnabled: root.animationsEnabled && root.inventoryCurrent && networkActions.ownsLease
             focusTarget: command
@@ -1242,7 +1251,7 @@ Control {
                             maximumLineCount: 1
                             elide: forgetNameScroll.scrolling ? Text.ElideNone : Text.ElideRight
                             Accessible.name: forgetNameScroll.text
-                            color: PopupStyle.foreground
+                            color: root.foreground
                             font.pixelSize: Style.contentSize
                         }
                     }
@@ -1252,7 +1261,7 @@ Control {
                         text: row.entry ? root.forgetCopy(row.entry).slice(qsTr("Forget %1? ").arg(row.entry.name).length) : ""
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
-                        color: PopupStyle.secondary
+                        color: root.secondary
                         font.pixelSize: Style.quietSize
                     }
                 }
@@ -1263,6 +1272,7 @@ Control {
                     layoutDirection: Qt.RightToLeft
                     PopupDetailCommand {
                         id: forgetCommand
+                        adwaita: root.adwaita
                         objectName: "forgetNetwork"
                         text: qsTr("Forget")
                         pendingText: qsTr("Forgetting…")
@@ -1278,11 +1288,12 @@ Control {
                     }
                     PopupDetailCommand {
                         id: cancelForget
+                        adwaita: root.adwaita
                         objectName: "cancelForget"
                         text: qsTr("Cancel")
                         tier: "quiet"
                         pending: root.forgetPending
-                        label.color: root.forgetPending && writeMark.marked ? PopupStyle.disabledText : textColor
+                        label.color: root.forgetPending && writeMark.marked ? root.disabledInk : textColor
                         Accessible.description: root.forgetPending ? qsTr("Forgetting…") : ""
                         animationsEnabled: root.animationsEnabled
                         onClicked: root.finishForget()
@@ -1297,14 +1308,14 @@ Control {
         }
     }
     contentItem: ColumnLayout {
-        spacing: Style.spaceRelated
+        spacing: root.adwaita ? 0 : Style.spaceRelated
         Item {
             Layout.fillWidth: true
             implicitHeight: Style.popupDeviceHeight
             visible: root.firstRead && !root.wifiSsid
             PopupWaitingMark {
                 anchors.verticalCenter: parent.verticalCenter
-                color: PopupStyle.secondary
+                color: root.secondary
                 visible: observation.marked
             }
         }
@@ -1313,10 +1324,36 @@ Control {
             visible: !root.firstRead && !root.observationsCurrent
             text: qsTr("Network status unknown")
         }
-        ColumnLayout {
+        AdwaitaGroup {
+            id: activeLinks
+            objectName: "networkActiveLinks"
+            visible: root.showingWifi || root.showingWired
+            adwaita: root.adwaita
+            outline: adwaita?.light ? adwaita.ink(0.12) : "transparent"
             Layout.fillWidth: true
-            visible: root.wifiSsid.length > 0 || root.summaryMotion && summarySlot.implicitHeight > 0
-            spacing: Style.spaceRelated
+            padding: 0
+            contentItem: Column {
+                spacing: 0
+                Item {
+                    id: wifiSlot
+                    width: parent.width
+                    height: wifiSummary.implicitHeight
+                    visible: root.showingWifi
+                }
+                Item {
+                    id: wiredSlot
+                    width: parent.width
+                    height: otherLinks.implicitHeight
+                    visible: root.showingWired
+                }
+            }
+        }
+        ColumnLayout {
+            id: wifiSummary
+            parent: wifiSlot
+            width: parent.width
+            visible: root.showingWifi
+            spacing: root.adwaita ? Style.wirelessHeadingGap : Style.spaceRelated
             Accessible.role: Accessible.Grouping
             Accessible.name: qsTr("Wi-Fi") + (root.wifiPhase ? ", " + root.wifiPhase : "")
             Item {
@@ -1340,6 +1377,7 @@ Control {
                 }
                 NetworkConnection {
                     id: wifiDetails
+                    adwaita: root.adwaita
                     objectName: "wifiConnection"
                     width: parent.width
                     visible: summarySlot.visible
@@ -1377,6 +1415,7 @@ Control {
                 objectName: "openSignInPage"
                 Layout.fillWidth: false
                 Layout.maximumWidth: parent.width
+                Layout.leftMargin: root.adwaita ? Style.wirelessRowInset : 0
                 implicitWidth: label.implicitWidth + leftPadding + rightPadding
                 minimumTargetHeight: Style.popupDetailTargetHeight
                 flat: true
@@ -1393,28 +1432,37 @@ Control {
                 objectName: "portalExitNodePointer"
                 Layout.fillWidth: true
                 Layout.minimumHeight: Style.popupDetailTargetHeight
+                Layout.leftMargin: root.adwaita ? Style.wirelessRowInset : 0
+                Layout.rightMargin: root.adwaita ? Style.wirelessActionInset : 0
                 visible: root.portalRequired && root.exitNodeActive
                 text: qsTr("Turn off Tailscale's exit node to sign in.")
             }
             Copy {
                 objectName: "portalLaunchError"
                 Layout.fillWidth: true
+                Layout.leftMargin: root.adwaita ? Style.wirelessRowInset : 0
+                Layout.rightMargin: root.adwaita ? Style.wirelessActionInset : 0
+                Layout.bottomMargin: root.adwaita ? Style.wirelessHeadingGap : 0
                 visible: root.portalRequired && !root.exitNodeActive && root.signInFailed
                 text: qsTr("Could not open the sign-in page.")
-                color: PopupStyle.error
+                color: root.errorColor
             }
         }
         ColumnLayout {
             id: otherLinks
+            parent: wiredSlot
             objectName: "connectionSummaries"
-            Layout.fillWidth: true
-            visible: root.observationsCurrent && connectionModel.count > 0
-            spacing: Style.spaceRelated
+            width: parent.width
+            visible: root.showingWired
+            spacing: 0
             Repeater {
                 id: connectionCards
                 model: connectionModel
                 NetworkConnection {
                     required property string identityKey
+                    required property int index
+                    adwaita: root.adwaita
+                    showSeparator: index > 0 || root.showingWifi
                     readonly property var identity: JSON.parse(identityKey)
                     objectName: "connectionCard"
                     Layout.fillWidth: true
@@ -1430,11 +1478,13 @@ Control {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1
-            visible: summarySlot.visible || otherLinks.visible
-            color: PopupStyle.popupEdge
+            visible: !root.adwaita && (summarySlot.visible || otherLinks.visible)
+            color: root.separator
         }
         Copy {
+            id: wifiStatus
             objectName: "wifiState"
+            Layout.topMargin: root.adwaita && activeLinks.visible ? Style.wirelessFooterGap : 0
             visible: text.length > 0
             text: {
                 if (root.waitingForAdapter)
@@ -1455,16 +1505,18 @@ Control {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             visible: root.picking && root.inventoryCurrent
-            spacing: Style.spaceRelated
+            Layout.topMargin: root.adwaita && (activeLinks.visible || wifiStatus.visible) ? Style.wirelessSectionGap : 0
+            spacing: root.adwaita ? Style.wirelessHeadingGap : Style.spaceRelated
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Style.spaceRelated
+                Layout.rightMargin: root.adwaita ? Style.wirelessActionInset : 0
+                spacing: root.adwaita ? Style.wirelessHeadingGap : Style.spaceRelated
                 Label {
                     Layout.minimumWidth: 0
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: root.wifiSsid ? qsTr("Other Wi-Fi networks") : qsTr("Wi-Fi networks")
-                    color: PopupStyle.foreground
+                    color: root.foreground
                     font.pixelSize: Style.groupHeadingSize
                     font.weight: Style.groupHeadingWeight
                 }
@@ -1472,7 +1524,7 @@ Control {
                     objectName: "scanFailure"
                     text: root.scanFailure || (root.writePending && writeMark.marked && !networkActions.connectionContext && !root.forgetPending ? root.waitingVerb + "…" : "")
                     visible: text.length > 0
-                    color: root.scanFailure ? PopupStyle.error : PopupStyle.secondary
+                    color: root.scanFailure ? root.errorColor : root.secondary
                     font.pixelSize: Style.quietSize
                 }
                 Item {
@@ -1485,11 +1537,12 @@ Control {
                     Layout.minimumHeight: refresh.implicitHeight
                     verticalAlignment: Text.AlignVCenter
                     text: qsTr("Scanning…")
-                    color: PopupStyle.secondary
+                    color: root.secondary
                     font.pixelSize: Style.quietSize
                 }
                 PopupDetailCommand {
                     id: refresh
+                    adwaita: root.adwaita
                     objectName: "refreshAction"
                     text: scanMark.marked ? qsTr("Starting…") : qsTr("Refresh")
                     implicitWidth: refreshMetrics.advanceWidth
@@ -1497,7 +1550,7 @@ Control {
                     visible: !networkActions.scanning
                     enabled: root.wirelessCurrent
                     pending: root.writePending || root.ownScan
-                    label.color: root.writePending && writeMark.marked ? PopupStyle.disabledText : textColor
+                    label.color: root.writePending && writeMark.marked ? root.disabledInk : textColor
                     Accessible.name: qsTr("Refresh")
                     Accessible.description: root.writePending ? root.waitingReason : qsTr("Scan for networks")
                     animationsEnabled: root.animationsEnabled
@@ -1517,10 +1570,10 @@ Control {
                 Flickable {
                     id: inventory
                     objectName: "networkInventory"
-                    x: Style.popupFeedbackClearance - Style.outerInset
+                    x: Style.popupFeedbackClearance - root.frameContentPadding
                     width: parent.width - 2 * x
                     height: implicitHeight
-                    implicitHeight: Math.min(contentHeight, Style.popupListMaximumHeight)
+                    implicitHeight: Math.min(contentHeight, root.adwaita ? Style.wirelessInventoryHeight : Style.popupListMaximumHeight)
                     contentHeight: inventoryRows.implicitHeight
                     contentWidth: width
                     clip: true
@@ -1532,6 +1585,7 @@ Control {
                         id: edgeFade
                         objectName: "networkEdgeFade"
                         view: inventory
+                        boundSoftwareLayer: !!root.adwaita
                     }
                     HoverHandler {
                         id: inventoryHover
@@ -1542,6 +1596,7 @@ Control {
                         enabled: inventory.interactive
                     }
                     ScrollBar.vertical: PopupScrollIndicator {
+                        adwaita: root.adwaita
                         view: inventory
                         objectName: "networkInventoryScrollbar"
                         width: Style.spaceRelated
@@ -1581,18 +1636,20 @@ Control {
                 objectName: "networkFeedback"
                 visible: text.length > 0 && !networkActions.displayedEntries.some(e => e.available !== false && JSON.stringify(e.path) === root.lastEntryKey)
                 text: networkActions.localError ? qsTr("This network changed. Choose it again.") : ""
-                color: PopupStyle.error
+                color: root.errorColor
             }
         }
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1
-            visible: pickerContent.visible && powerRow.visible
-            color: PopupStyle.popupEdge
+            visible: !root.adwaita && pickerContent.visible && powerRow.visible
+            color: root.separator
         }
         RadioPower {
             id: powerRow
+            adwaita: root.adwaita
             Layout.fillWidth: true
+            Layout.topMargin: root.adwaita && (pickerContent.visible || activeLinks.visible || wifiStatus.visible) ? Style.wirelessFooterGap : 0
             visible: !root.controlsUnavailable && !root.powerBlocked && networkActions.ready && typeof networkActions.adapter.powered === "boolean"
             radio: networkActions.adapters.length > 1 ? qsTr("Wi-Fi · %1").arg(adapterName) : qsTr("Wi-Fi")
             adapterName: networkActions.adapter?.name ?? ""
@@ -1608,8 +1665,9 @@ Control {
         }
         Copy {
             objectName: "overviewFeedback"
+            Layout.topMargin: root.adwaita ? Style.wirelessHeadingGap : 0
             text: root.powerFailure
-            color: PopupStyle.error
+            color: root.errorColor
             visible: text.length > 0
         }
     }
@@ -1627,7 +1685,7 @@ Control {
                 visible: root.stationConnected || root.disconnectPending || root.retainingJoinPresentation && root.joinPresentation.shown
                 enabled: !root.powerOffPending && (root.disconnectPending || root.canDisconnectDisplayed)
                 minimumTargetHeight: Style.popupTrailingActionWidth
-                paintVerticalInset: 2
+                paintVerticalInset: root.adwaita ? 0 : 2
                 paintRadius: 14
                 leftPadding: Style.spaceAttached
                 rightPadding: Style.spaceAttached
@@ -1650,6 +1708,7 @@ Control {
     }
     PopupCredentialPrompt {
         id: credentials
+        adwaita: root.adwaita
         objectName: "credentials"
         parent: root.credentialHost || root
         width: parent.width

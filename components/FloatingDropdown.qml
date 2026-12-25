@@ -11,6 +11,7 @@ Controls.Popup {
     property bool animationsEnabled: true
     property bool shadowEnabled: true
     property bool alignEnd: false
+    property var adwaita: null
     // Directional choice reveals already animate paint through clipping.
     property bool entranceFadeEnabled: !((trigger as Templates.Control)?.visualFocus ?? false)
     property Item inputSurface: background
@@ -52,7 +53,8 @@ Controls.Popup {
     dim: false
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
     background: PopupSurface {
-        color: PopupStyle.smallPopupSurface
+        adwaita: root.adwaita
+        nestedMenu: true
         shadowEnabled: root.shadowEnabled
     }
     // Animate paint independently of Popup's focus/open lifecycle.

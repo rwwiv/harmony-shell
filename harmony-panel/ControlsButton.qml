@@ -21,6 +21,7 @@ ModuleButton {
     property string userName: ""
     property string hostName: ""
     property var colorSchemeService: null
+    property var adwaita: null
     readonly property bool modesActive: dndEnabled === true || inhibited === true
     barHint: ["Controls", dndEnabled ? "Do not disturb" : "", inhibited ? "Keep awake" : "", missedNotifications ? missedNotifications + " missed" : ""].filter(Boolean).join(" · ")
     signal dndToggleRequested
@@ -64,6 +65,7 @@ ModuleButton {
     }
     menuComponent: Component {
         ControlsMenu {
+            adwaita: root.adwaita
             userName: root.userName
             hostName: root.hostName
             colorSchemeService: root.colorSchemeService

@@ -9,6 +9,9 @@ import "Vpn.js" as Vpn
 
 Controls.Control {
     id: root
+    property var adwaita: null
+    readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
     property var controller: null
     readonly property var snapshot: controller && controller.available ? controller.snapshot : null
     readonly property bool firstRead: !!controller && !controller.snapshot && !controller.statusCode && !controller.statusError && !controller.failed
@@ -47,6 +50,9 @@ Controls.Control {
     readonly property var selectedAccount: snapshot ? snapshot.accounts.find(row => row.selected) || null : null
     readonly property bool routing: !!snapshot && !!snapshot.exitNode
     readonly property string exitDisplay: !snapshot ? "" : activeExit ? activeExit.label : snapshot.exitNode || qsTr("None")
+    readonly property string exitWarning: !vpnState.exitNode ? ""
+        : vpnState.exitOffline || activeExit?.online === false ? qsTr("Exit node offline")
+        : !activeExit ? qsTr("Exit node unavailable") : ""
     readonly property string statusText: {
         if (firstRead)
             return "";
@@ -54,12 +60,8 @@ Controls.Control {
             return controller.statusError;
         if (!identityKnown)
             return qsTr("Tailscale · %1").arg(statusWord);
-        if (vpnState.exitNode) {
-            if (vpnState.exitOffline || activeExit?.online === false)
-                return qsTr("%1 · Exit node offline").arg(statusWord);
-            if (!activeExit)
-                return qsTr("%1 · Exit node unavailable").arg(statusWord);
-        }
+        if (exitWarning && !adwaita)
+            return qsTr("%1 · %2").arg(statusWord).arg(exitWarning);
         return statusWord;
     }
     signal copyRequested(string value)
@@ -147,7 +149,7 @@ Controls.Control {
     padding: 0
     // The frame supplies real ancestor bounds for native targets in its gutter.
     property real frameFeedbackGutter: 0
-    readonly property real frameBottomPadding: otherUser || actionError || browserError ? Style.outerInset : Style.popupFooterInset
+    readonly property real frameBottomPadding: adwaita || otherUser || actionError || browserError ? frameContentPadding : Style.popupFooterInset
     onHealthWarningChanged: {
         if (healthWarning)
             console.warn("harmony-panel: Tailscale reports a health warning; check Tailscale diagnostics");
@@ -181,11 +183,12 @@ Controls.Control {
             Layout.fillWidth: true
             Layout.leftMargin: 0
             text: preference.title
-            color: PopupStyle.foreground
+            color: root.adwaita?.foreground ?? PopupStyle.foreground
             wrapMode: Text.Wrap
             font.pixelSize: Style.primarySize
         }
         PopupSwitch {
+            adwaita: root.adwaita
             objectName: preference.field
             size: "compact"
             Layout.rightMargin: -inkInsetEnd
@@ -199,7 +202,7 @@ Controls.Control {
     }
     contentItem: Column {
         id: contents
-        spacing: Style.popupSectionSpacing
+        spacing: root.adwaita ? 12 : Style.popupSectionSpacing
         // Reserve the ordinary connected layout without exposing unobserved controls.
         Item {
             visible: root.firstRead
@@ -212,7 +215,7 @@ Controls.Control {
                 objectName: "vpnReadMark"
                 visible: observation.marked
                 y: (Style.popupDetailTargetHeight - height) / 2
-                color: PopupStyle.secondary
+                color: root.secondary
                 Accessible.role: Accessible.StaticText
                 Accessible.name: visible ? qsTr("Waiting for Tailscale") : ""
             }
@@ -220,7 +223,7 @@ Controls.Control {
         RowLayout {
             objectName: "vpnConnectionGroup"
             visible: !root.firstRead && !root.otherUser
-            x: root.frameFeedbackGutter
+            x: root.frameFeedbackGutter + (root.adwaita ? 6 : 0)
             width: parent.width - 2 * x
             spacing: Style.spaceRelated
             Rectangle {
@@ -228,7 +231,7 @@ Controls.Control {
                 implicitWidth: 5
                 implicitHeight: 5
                 radius: width / 2
-                color: root.statusWord === "Connected" ? PopupStyle.activeBackground : PopupStyle.secondary
+                color: root.statusWord === "Connected" ? root.adwaita?.accent ?? PopupStyle.activeBackground : root.secondary
             }
             Controls.Label {
                 objectName: "vpnStatus"
@@ -236,11 +239,13 @@ Controls.Control {
                 Layout.minimumWidth: 0
                 text: root.statusText
                 textFormat: Text.PlainText
-                font.pixelSize: Style.secondarySize
-                color: PopupStyle.secondary
+                font.pixelSize: root.adwaita ? Style.contentSize : Style.secondarySize
+                font.weight: root.adwaita ? Font.DemiBold : Font.Normal
+                color: root.adwaita?.foreground ?? PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
             PopupCommand {
+                adwaita: root.adwaita
                 objectName: "tailscaleConnect"
                 visible: root.writable && ["Connected", "Disconnected", "Connecting…", "Disconnecting…"].includes(root.statusWord)
                 animationsEnabled: root.animationsEnabled
@@ -249,7 +254,7 @@ Controls.Control {
                 text: root.controller?.shownValue("enabled") ? qsTr("Disconnect") : qsTr("Connect")
                 Accessible.name: qsTr("%1 Tailscale").arg(text)
                 minimumTargetHeight: Style.popupDetailTargetHeight
-                paintVerticalInset: (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
+                paintVerticalInset: root.adwaita ? 0 : (Style.popupDetailTargetHeight - Style.popupDetailPaintHeight) / 2
                 paintRadius: Style.popupDetailRadius
                 font.pixelSize: Style.quietSize
                 onClicked: root.controller.toggle()
@@ -267,16 +272,26 @@ Controls.Control {
                     "In use by another user": "Another user on this computer is signed in to Tailscale."
                 })[root.statusWord] || ""
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.secondary
+            color: root.secondary
             wrapMode: Text.Wrap
         }
+        AdwaitaGroup {
+            adwaita: root.adwaita
+            visible: root.identityKnown || root.vpnState.connected
+            x: root.frameFeedbackGutter
+            width: contents.width - 2 * x
+            padding: 0
+            spacing: root.adwaita ? 0 : contents.spacing
+            outline: adwaita?.light ? adwaita.ink(0.12) : "transparent"
         PopupSelector {
             id: accountChoice
+            adwaita: root.adwaita
+            fullWidthRow: true
+            groupedRow: true
             objectName: "accountChooser"
-            x: root.frameFeedbackGutter
-            width: parent.width - 2 * x
+            width: parent.width
             visible: root.identityKnown
-            label: qsTr("Tailscale account")
+            label: root.adwaita ? qsTr("Account") : qsTr("Tailscale account")
             commit: "request"
             identityRole: "identity"
             optionEnabledRole: "enabled"
@@ -310,12 +325,20 @@ Controls.Control {
         Column {
             objectName: "vpnRoutingGroup"
             visible: root.vpnState.connected
-            x: root.frameFeedbackGutter
-            width: parent.width - 2 * x
-            spacing: Style.spaceRelated
+            width: parent.width
+            spacing: root.adwaita ? 0 : Style.spaceRelated
+            Rectangle {
+                visible: !!root.adwaita && accountChoice.visible
+                width: parent.width
+                height: 1
+                color: root.adwaita?.separator ?? PopupStyle.popupEdge
+            }
             // One selector with None, as in Tailscale's own clients: no separate switch.
             PopupSelector {
                 id: exitChoice
+                adwaita: root.adwaita
+                fullWidthRow: true
+                groupedRow: true
                 objectName: "exitNodeChooser"
                 width: parent.width
                 label: qsTr("Exit node")
@@ -348,8 +371,30 @@ Controls.Control {
                 onVisibleChanged: if (!visible)
                     dropdown.close()
             }
+            SelectableLabel {
+                objectName: "vpnExitWarning"
+                visible: !!root.adwaita && !!text
+                width: parent.width
+                leftPadding: Style.wirelessRowInset
+                rightPadding: leftPadding
+                bottomPadding: visible ? 9 : 0
+                text: root.exitWarning
+                textFormat: Text.PlainText
+                font.pixelSize: Style.secondarySize
+                color: root.adwaita?.error ?? PopupStyle.error
+                wrapMode: Text.Wrap
+            }
+            Rectangle {
+                visible: !!root.adwaita && countryChoice.visible
+                width: parent.width
+                height: 1
+                color: root.adwaita?.separator ?? PopupStyle.popupEdge
+            }
             PopupSelector {
                 id: countryChoice
+                adwaita: root.adwaita
+                fullWidthRow: true
+                groupedRow: true
                 objectName: "mullvadCountryChooser"
                 width: parent.width
                 visible: root.mullvadShown
@@ -372,8 +417,17 @@ Controls.Control {
                 onVisibleChanged: if (!visible)
                     dropdown.close()
             }
+            Rectangle {
+                visible: !!root.adwaita && cityChoice.visible
+                width: parent.width
+                height: 1
+                color: root.adwaita?.separator ?? PopupStyle.popupEdge
+            }
             PopupSelector {
                 id: cityChoice
+                adwaita: root.adwaita
+                fullWidthRow: true
+                groupedRow: true
                 objectName: "mullvadCityChooser"
                 width: parent.width
                 // Single-city countries have no city choice, as in the systray.
@@ -404,6 +458,7 @@ Controls.Control {
                     dropdown.close()
             }
         }
+        }
         Column {
             objectName: "vpnOptionsGroup"
             visible: !root.firstRead && !root.otherUser
@@ -414,10 +469,11 @@ Controls.Control {
                 width: parent.width
                 height: 1
                 color: PopupStyle.popupEdge
-                visible: root.identityKnown
+                visible: !root.adwaita && root.identityKnown
             }
             PopupDisclosureRow {
                 id: deviceRow
+                adwaita: root.adwaita
                 objectName: "vpnDetailsRow"
                 width: parent.width
                 visible: root.identityKnown
@@ -448,6 +504,7 @@ Controls.Control {
                         width: parent.width
                         spacing: Style.compactSpacing
                         PropertyRow {
+                            adwaita: root.adwaita
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                             horizontalPadding: 0
@@ -460,6 +517,7 @@ Controls.Control {
                         // which the clipping details section requires.
                         PopupIconButton {
                             id: copyAddress
+                            adwaita: root.adwaita
                             objectName: "vpnCopyAddress"
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 24
@@ -502,6 +560,7 @@ Controls.Control {
                         }
                     }
                     PropertyRow {
+                        adwaita: root.adwaita
                         objectName: "vpnTailnetRow"
                         width: parent.width
                         horizontalPadding: 0
@@ -513,6 +572,7 @@ Controls.Control {
                     Repeater {
                         model: ["IPv4", "IPv6"]
                         PropertyRow {
+                            adwaita: root.adwaita
                             required property string modelData
                             objectName: modelData === "IPv4" ? "vpnIPv4Row" : "vpnIPv6Row"
                             width: parent.width
@@ -528,6 +588,7 @@ Controls.Control {
             }
             PopupDisclosureRow {
                 id: preferencesRow
+                adwaita: root.adwaita
                 objectName: "vpnPreferencesRow"
                 width: parent.width
                 text: qsTr("Preferences")
@@ -566,6 +627,7 @@ Controls.Control {
             // A peer of the section rows, sharing their band highlight; it leaves for the browser.
             PopupDisclosureRow {
                 id: moreSettings
+                adwaita: root.adwaita
                 objectName: "vpnMoreSettings"
                 width: parent.width
                 text: qsTr("More settings")
@@ -586,7 +648,7 @@ Controls.Control {
             text: [root.actionError, root.browserError].filter(Boolean).join("\n")
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.foreground
+            color: root.adwaita?.error ?? PopupStyle.foreground
             wrapMode: Text.Wrap
         }
     }

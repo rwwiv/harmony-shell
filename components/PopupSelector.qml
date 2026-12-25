@@ -1,12 +1,18 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Shapes
 import "PanelStyle.js" as Style
 
 Controls.Control {
     id: root
 
     property string label: ""
+    property var adwaita: null
+    property bool preferInlineLabel: !!adwaita
+    property bool fullWidthRow: false
+    property bool groupedRow: false
+    readonly property bool rowLabel: !!adwaita && fullWidthRow && label.length > 0
     property var model: []
     property string textRole: "label"
     // Empty roles preserve index-based highlighting and admit every option.
@@ -226,35 +232,39 @@ Controls.Control {
     onEnabledChanged: if (!enabled)
         selectorDropdown.close()
 
-    implicitWidth: Math.max(selectorLabel.implicitWidth, selectorField.implicitWidth)
+    implicitWidth: contents.inlineLabel ? selectorLabel.implicitWidth + selectorField.implicitWidth + contents.columnSpacing
+        : Math.max(selectorLabel.implicitWidth - selectorLabel.leftPadding, selectorField.implicitWidth)
     implicitHeight: contents.implicitHeight
     padding: 0
     focusPolicy: Qt.NoFocus
     font.pixelSize: Style.popupFieldTextSize
     Accessible.ignored: true
-    contentItem: Column {
+    contentItem: Grid {
         id: contents
-
-        spacing: selectorLabel.visible ? Style.popupFieldLabelGap : 0
+        readonly property bool inlineLabel: root.preferInlineLabel && selectorLabel.visible && width >= 200
+        columns: inlineLabel ? 2 : 1
+        rowSpacing: selectorLabel.visible ? Style.popupFieldLabelGap : 0
+        columnSpacing: Style.spaceRelated
+        verticalItemAlignment: Grid.AlignVCenter
         Text {
             id: selectorLabel
 
-            x: Style.popupFieldLabelInset
-            width: Math.max(0, parent.width - x)
-            visible: root.label.length > 0
+            leftPadding: contents.inlineLabel || root.adwaita ? 0 : Style.popupFieldLabelInset
+            width: contents.inlineLabel ? Math.min(implicitWidth, parent.width * 0.45) : parent.width
+            visible: root.label.length > 0 && !root.rowLabel
             text: root.label
             textFormat: Text.PlainText
             font.family: root.font.family
             font.pixelSize: Style.quietSize
-            color: PopupStyle.secondary
+            color: root.adwaita?.foreground ?? PopupStyle.secondary
             wrapMode: Text.NoWrap
-            elide: Text.ElideNone
+            elide: contents.inlineLabel || root.adwaita ? Text.ElideRight : Text.ElideNone
         }
         Controls.Button {
             id: selectorField
 
-            width: parent.width
-            implicitHeight: Math.max(Style.popupButtonHeight, contentItem.implicitHeight + topPadding + bottomPadding)
+            width: Math.max(0, parent.width - (contents.inlineLabel ? selectorLabel.width + contents.columnSpacing : 0))
+            implicitHeight: Math.max(root.rowLabel ? 50 : Style.popupButtonHeight, contentItem.implicitHeight + topPadding + bottomPadding)
             topPadding: Style.popupButtonVerticalInset
             bottomPadding: topPadding
             implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
@@ -289,23 +299,49 @@ Controls.Control {
                 pressed: selectorField.down
             }
             background: Rectangle {
-                radius: Style.popupButtonRadius * root.cornerScale
-                border.width: 1
+                id: fieldPaint
+                radius: root.adwaita?.controlRadius ?? (Style.popupButtonRadius * root.cornerScale)
+                border.width: root.adwaita ? 0 : 1
                 border.color: Qt.tint(color, PopupStyle.buttonEdge)
-                color: !selectorField.enabled ? PopupStyle.buttonColor(false, false, false, false, PopupStyle.buttonFillOpacity) : root.pending ? PopupStyle.buttonFill : selectorField.visualFocus ? PopupStyle.buttonFocus : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+                color: root.adwaita ? (selectorDropdown.visible ? root.adwaita.buttonHover
+                    : pointerMotion.mix(root.groupedRow ? "transparent" : root.adwaita.button, root.adwaita.buttonHover, root.adwaita.buttonPressed))
+                    : !selectorField.enabled ? PopupStyle.buttonColor(false, false, false, false, PopupStyle.buttonFillOpacity) : root.pending ? PopupStyle.buttonFill : selectorField.visualFocus ? PopupStyle.buttonFocus : pointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+                PopupFocusRing {
+                    active: !!root.adwaita && selectorField.enabled && selectorField.visualFocus
+                    inset: true
+                    targetRadius: fieldPaint.radius
+                    ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
+                }
             }
             contentItem: Item {
-                implicitWidth: valueLabel.implicitWidth + Style.compactSpacing + caretSlot.width
+                implicitWidth: (root.rowLabel ? fieldLabel.implicitWidth + Style.spaceRelated : 0)
+                    + valueLabel.implicitWidth + Style.compactSpacing + caretSlot.width
                 implicitHeight: Math.max(valueLabel.implicitHeight, caretSlot.height)
+                Text {
+                    id: fieldLabel
+                    visible: root.rowLabel
+                    width: Math.min(implicitWidth, parent.width * 0.45)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.label
+                    textFormat: Text.PlainText
+                    font: selectorField.font
+                    color: selectorField.enabled && !root.refusing ? root.adwaita?.foreground ?? PopupStyle.foreground : valueLabel.color
+                    elide: Text.ElideRight
+                }
                 Text {
                     id: valueLabel
 
-                    width: Math.max(0, parent.width - Style.compactSpacing - caretSlot.width)
+                    x: root.rowLabel ? fieldLabel.width + Style.spaceRelated : 0
+                    width: Math.max(0, parent.width - x - Style.compactSpacing - caretSlot.width)
                     anchors.verticalCenter: parent.verticalCenter
+                    Binding on horizontalAlignment {
+                        when: root.rowLabel
+                        value: Text.AlignRight
+                    }
                     text: root.displayText
                     textFormat: Text.PlainText
                     font: selectorField.font
-                    color: selectorField.enabled && !(root.blockedPaintDelayed ? blockedHelper.marked : root.blocked) ? PopupStyle.foreground : PopupStyle.disabledText
+                    color: selectorField.enabled && !(root.blockedPaintDelayed ? blockedHelper.marked : root.blocked) ? (root.rowLabel ? root.adwaita.secondary : root.adwaita?.foreground ?? PopupStyle.foreground) : root.adwaita?.disabled ?? PopupStyle.disabledText
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -318,9 +354,23 @@ Controls.Control {
                     anchors.verticalCenter: parent.verticalCenter
                     UtilityIcon {
                         anchors.fill: parent
-                        visible: !root.reading && !pendingHelper.marked
+                        visible: !root.adwaita && !root.reading && !pendingHelper.marked
                         kind: selectorDropdown.visible ? "up" : "down"
                         color: valueLabel.color
+                    }
+                    Shape {
+                        visible: !!root.adwaita && !root.reading && !pendingHelper.marked
+                        anchors.centerIn: parent
+                        width: 10
+                        height: 5
+                        ShapePath {
+                            strokeWidth: -1
+                            fillColor: valueLabel.color
+                            startX: 0; startY: 0
+                            PathLine { x: 10; y: 0 }
+                            PathLine { x: 5; y: 5 }
+                            PathLine { x: 0; y: 0 }
+                        }
                     }
                     PopupWaitingMark {
                         id: waitingMark
@@ -353,6 +403,7 @@ Controls.Control {
     }
     ChoiceDropdown {
         id: selectorDropdown
+        adwaita: root.adwaita
 
         trigger: selectorField
         host: root.popupHost
@@ -377,6 +428,7 @@ Controls.Control {
                     options.keyboardMode = false
             }
             Controls.ScrollBar.vertical: PopupScrollIndicator {
+                adwaita: root.adwaita
                 view: options
                 TapHandler {
                     onPressedChanged: if (pressed)
@@ -384,6 +436,7 @@ Controls.Control {
                 }
             }
             delegate: PopupChoiceRow {
+                adwaita: root.adwaita
                 required property int index
                 required property var modelData
 

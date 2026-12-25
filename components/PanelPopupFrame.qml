@@ -52,9 +52,10 @@ PopupSurface {
     ] : []
     readonly property Item loadedContent: content.item as Item
     readonly property var menu: content.item
+    adwaita: menu?.adwaita ?? null
     readonly property real feedbackGutter: menu && "frameFeedbackGutter" in menu ? Math.min(Style.popupQuietFeedbackOutset, Math.max(0, contentPadding - Style.popupFeedbackClearance)) : 0
     variant: menu && "frameVariant" in menu ? menu.frameVariant : "popup"
-    radius: variant === "osd" ? 0 : menu && "popupRadius" in menu ? menu.popupRadius : Style.popupOuterRadius * PopupStyle.cornerScale
+    radius: adwaita ? adwaita.frameRadius : variant === "osd" ? 0 : menu && "popupRadius" in menu ? menu.popupRadius : Style.popupOuterRadius * PopupStyle.cornerScale
     signal contentLoaded
     implicitWidth: variant === "osd" && loadedContent ? loadedContent.implicitWidth : Style.popupWidth
     implicitHeight: (loadedContent ? loadedContent.implicitHeight : 0) + topInset + bottomInset
@@ -221,6 +222,7 @@ PopupSurface {
 
     TextContextMenu {
         id: textMenu
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled !== false
         objectName: "textContextMenu"
     }
@@ -263,6 +265,7 @@ PopupSurface {
         // Keep the clipped viewport and its action labels unobstructed.
         ScrollBar.vertical: PopupScrollIndicator {
             id: scrollBar
+            adwaita: root.adwaita
             objectName: "popupScrollBar"
             view: viewport
             anchors.top: viewport.top

@@ -4,6 +4,51 @@
 Apply this [shell-wide principle](../DESIGN.md#quiet-utility) before choosing
 a popup, an OSD, or an inline control.
 
+The opt-in `appearance.adwaitaPopups` pilot varies the presentation of Controls,
+Audio, both Session hosts, Network, Bluetooth, Battery, Calendar, Tailscale,
+Tunnels, Notification History, live notifications, and Now Playing. The QML paint maps the
+default light and dark
+[libadwaita 1.10 stylesheet](https://gitlab.gnome.org/GNOME/libadwaita/-/tree/1.10.0/src/stylesheet)
+to Harmony's controls. It does not load GTK, the system accent, or user CSS.
+Controls groups related switches on one card.
+Nested menus use a darker fill and a distinct edge so they remain visible
+against a parent popup even without shadows.
+Audio keeps device and level controls on one surface, separated from its
+disclosures. Session uses a compact command list with a divider between action
+groups, and an explicit destructive confirmation button.
+Network and Bluetooth use an 18px frame inset. Box active links and known
+devices together in their respective panels; keep changing inventories flat.
+Boxed action rows have a 50px minimum height and a 3px title-to-status gap.
+Flat rows use 9px vertical padding. Leave the same 12px on either side of the
+leading icon slot. Trailing chevron and overflow targets use a 6px inset,
+independent of the text-button lane. Details and prompts start at the row's
+text edge.
+Bluetooth keeps discovery inline, with short known-device lists and the Nearby
+heading above the scrolling inventory. Longer lists share a bounded viewport;
+power stays outside it. Neither theme changes scan or power admission.
+Battery keeps the charge, state and estimate in one reading that wraps when
+needed. Power mode is one full-width selector, not a button inside a card.
+Its floating choices do not change the frame height.
+Calendar centers the month between fixed pager targets, with a 14px gap before
+the weekdays. A filled circle marks today; a separate selection follows
+the agenda. The date-only panel uses one pane. The agenda keeps its own viewport
+and the Go to today action sits below the panes.
+Tailscale leads with the connection action and groups the full-row account and
+exit-node selectors. Exit-node warnings stay with routing. Tunnels groups
+saved connections in a bounded list with Retry on the failed row and Add tunnel
+outside the scroll area. Add replaces the list with a form. Neither popup changes
+connection admission or what its switches and selectors request.
+Adwaita History uses the rounded pilot frame and the same card paint for
+grouped and standalone notifications. Leave 18px between a group and the next
+standalone card, without changing its inner padding. Now Playing keeps Previous
+and Next 6px from Play/Pause while Shuffle and Repeat stay at the edges.
+Live notifications keep their compact icon, summary, and body, with 15px
+corners at reference scale, stronger summary ink, and filled action buttons.
+Overflow uses the same card paint. The notification service still owns
+admission, expiry, actions, and stack motion.
+The default compositions below still apply outside the pilot. Focus, dispatch,
+and confirmation safeguards apply in both styles.
+
 ## Authority and scope
 
 The generic Capture strip is retired. Examples below that name that strip are
@@ -1793,10 +1838,10 @@ secondary, failure is the error ink).
 - **The placement test:** rule 2, then rule 15.
 - **PopupListRow's option variant** `native`: when picking a row makes
   it the one current item, the whole row is the option: name over one status
-  line, a reading slot, then a 32 lane reserved on every row that holds only the
-  row's ⋮ where rows carry rare verbs. The current item says so on its line in
-  the caller's word ("Connected") and is the checked option to assistive
-  technology. Rows whose names read alike are told apart on their lines by
+  line, a reading slot, and a trailing 32px lane only on rows with a ⋮ for rare
+  verbs. The current item says so on its line in the caller's word ("Connected")
+  and is the checked option to assistive technology. Rows whose names read
+  alike are told apart on their lines by
   security and signal band, and their accessible names gain ", open" or
   ", secured". The reading slot draws the subject's own glyph under rules 3a and
   3b. *Example:* the Wi-Fi picker. *Counterexample:* Bluetooth's rows carry a
@@ -1925,7 +1970,8 @@ Each example is the decided composition, tagged with how much of it is native.
 
 **Audio** `native`. Keep the accepted composition: a flat
 information and control body with no redundant subheading or inner card.
-The output selector is a filled field labelled "Output device", a request bound to
+The output selector is a filled field with "Output device" beside it, or above
+it when space is tight. It's a request bound to
 readback that shows the waiting mark in its caret slot, with its failure
 directly under it. Then, a group below, [mute | track | value]: the track takes
 a neutral fill to the level, mute uses the native no-confirmation case and is named "Mute" with
@@ -1937,7 +1983,7 @@ and no usable default, the field stays and says "None".
 
 **Microphone and Dictation**
 `native`. The same AudioMenu in
-its input variant: "Input device" over its field, and the volume
+its input variant: "Input device" beside its field when space allows, and the volume
 row a group below. A thin neutral live input
 level sits 2 below the thumb and is 2 tall, inside the row, so nothing moves;
 Harmony's own capture stream is filtered out of Applications. Dictation is the
@@ -1987,9 +2033,10 @@ switch rows (Local network access only while routing is on), never Account.
 A setting pressed during a write queues as your latest intent. Observed routing
 and account selection stay authoritative. Do not modify the external vpn-picker.
 
-**Tunnels** `native`. Start with the saved tunnels, each with its state,
-enable switch and details. Failed or dropped enabled tunnels offer Retry.
-Add tunnel follows the list and opens a form with Back.
+**Tunnels** `native`. Start with a bounded, flat list of saved tunnels, each
+with its state, enable switch and details. Failed or dropped enabled tunnels
+offer Retry. Add tunnel stays outside the scrolling list and opens a form with
+Back.
 
 **Battery** `native`. A status-led header: the charge reading, its state
 and the available estimate together. The power mode is a Quiet label over a
@@ -2023,20 +2070,20 @@ but no tooltip until focus moves. A second call closes it on any screen. With no
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
 
-**Session** `native`. Headerless, opaque, centred at rest, 20px
-margins. One column of ordinary Direct commands at full width: Lock, Sleep, a
-divider spanning the column, Log out, Restart, Shut down, with outlined glyphs
-in one column and leading-aligned labels. The commands are one focus group, and
-focus opens on Lock. Log out, Restart and Shut down confirm by replacing the
-surface ("Restart?", Cancel focused, equal filled targets), shrinking toward the
-rest card's top edge so the verb clears Log out; there is no consequence line.
+**Session** `native`. Headerless, opaque, centred at rest, with horizontal
+icon tiles in two groups: Lock and Sleep, then Log out, Restart and Shut down.
+The tiles are neutral, form one focus group, and focus opens on Lock. Log out,
+Restart and Shut down replace the tiles with a centred question and equal filled
+targets. Cancel takes focus and only the confirming action gets destructive
+color. The confirmation stays anchored to the rest card's top edge.
 A pending command reads "Locking…" after the delay with its peers Blocked; a
 failure line, mapped from a reason code, grows the card downward and clears on
 dismissal. A fresh opening has no stale error. Confirming closes Session at admission. The compositor alone
 fades it.
 
 **Calendar** `native`. The approved composition stays: header, six-week
-grid, five-day agenda, footer. The header is the navigator variant, [‹][›]
+grid, five-day agenda, footer. A filled circle marks today independently of the
+selected agenda date. The header is the navigator variant, [‹][›]
 October 2026 [status], with no state control and no ⋮. The card is a fixed 712
 in events mode, so the footer never moves; the agenda region takes what is
 left and scrolls. Day headings start "Today ·" and "Tomorrow ·", and the event
@@ -2069,9 +2116,10 @@ controller.
 **Other Wi-Fi networks** `native`. An inline list, scanning on open, with Refresh on
 the list heading above one capped scroll
 region. Rows are the option variant: name over one line, the signal ripple, and
-Connect on eligible rows and ⋮ on saved rows holding Forget network, confirmed inline.
-Turn off Wi-Fi follows the list and never controls Ethernet. Pressing a row joins at
-once; a newer choice goes first; the chosen row's line reads "Joining…" while the
+⋮ on saved rows holding Forget network, confirmed inline. In both styles,
+clicking a joinable row or pressing Enter or Space on it joins without a
+separate Connect button. Turn off Wi-Fi follows the list and never controls
+Ethernet. A newer choice goes first; the chosen row's line reads "Joining…" while the
 current row keeps "Connected". The passphrase prompt sits in the row and keeps
 its draft through the join. A confirmed join updates the current connection in
 place. Arrivals and re-sorts freeze while the pointer is in the

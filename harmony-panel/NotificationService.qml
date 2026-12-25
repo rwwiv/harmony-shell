@@ -13,6 +13,7 @@ Scope {
     property bool animationsEnabled: MotionPreference.animationsEnabled
     property string dndHelperPath: Quickshell.shellPath("toggle_monitor.py")
     property var settings: panelSettings
+    readonly property var adwaitaPopupTheme: settings.snapshot.appearance.adwaitaPopups ? adwaitaPalette : null
     readonly property alias notificationState: state
     readonly property alias dndState: dnd
     readonly property alias shellContext: context
@@ -26,6 +27,10 @@ Scope {
 
     PanelSettings {
         id: panelSettings
+    }
+    AdwaitaPopupPalette {
+        id: adwaitaPalette
+        light: ColorScheme.light
     }
     Binding {
         target: Icons.IconStyle

@@ -8,6 +8,8 @@ import "components/PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    property var adwaita: null
+    readonly property bool vertical: compact || !!adwaita
     property bool animationsEnabled: true
     property bool compact: false
     // Keep the current view painted while screenshot selection owns input.
@@ -35,7 +37,7 @@ Controls.Control {
     }
     signal actionAccepted
     signal confirmationAccepted
-    implicitWidth: compact ? 216 : Math.max(Style.contentWidth, restContents.implicitWidth)
+    implicitWidth: compact ? 216 : adwaita ? 248 : Math.max(Style.contentWidth, restContents.implicitWidth)
     implicitHeight: contents.implicitHeight + topPadding + bottomPadding
     Accessible.name: "Session"
     Accessible.role: Accessible.Dialog
@@ -220,7 +222,7 @@ Controls.Control {
         id: restFocus
         objectName: "sessionFocusGroup"
         members: root.pendingId ? [] : root.actionButtons()
-        axis: root.compact ? "vertical" : "horizontal"
+        axis: root.vertical ? "vertical" : "horizontal"
         wrap: true
         onlyStop: true
         onNavigationKey: {
@@ -245,8 +247,8 @@ Controls.Control {
             id: restContents
             visible: !root.pendingId
             enabled: visible
-            width: root.compact ? parent.width : implicitWidth
-            columns: root.compact ? 1 : 2
+            width: root.vertical ? parent.width : implicitWidth
+            columns: root.vertical ? 1 : 2
             rowSpacing: 0
             columnSpacing: 0
             Repeater {
@@ -257,24 +259,23 @@ Controls.Control {
                     required property var modelData
                     required property int index
                     rows: rowRepeater
-                    // Leave 8px either side of the menu divider, 16px between tiles and divider.
-                    readonly property real lead: index > 0 ? (root.compact ? 2 : 4) * Style.compactSpacing + 1 : 0
-                    implicitWidth: (root.compact ? 0 : lead) + groupRows.implicitWidth
-                    implicitHeight: (root.compact ? lead : 0) + groupRows.implicitHeight
-                    Layout.fillWidth: root.compact
+                    readonly property real lead: index > 0 ? ((root.adwaita || root.compact ? 2 : 4) * Style.compactSpacing + 1) : 0
+                    implicitWidth: (root.vertical ? 0 : lead) + groupRows.implicitWidth
+                    implicitHeight: (root.vertical ? lead : 0) + groupRows.implicitHeight
+                    Layout.fillWidth: root.vertical
                     Rectangle {
                         objectName: group.index > 0 ? "sessionGroupSeparator" : ""
                         visible: group.index > 0
-                        x: root.compact ? 0 : (group.lead - width) / 2
-                        y: root.compact ? (group.lead - height) / 2 : 0
-                        width: root.compact ? parent.width : 1
-                        height: root.compact ? 1 : parent.height
-                        color: PopupStyle.popupEdge
+                        x: root.adwaita ? Style.spaceRelated : root.compact ? 0 : (group.lead - width) / 2
+                        y: root.vertical ? (group.lead - height) / 2 : 0
+                        width: root.vertical ? parent.width - 2 * x : 1
+                        height: root.vertical ? 1 : parent.height
+                        color: root.adwaita?.separator ?? PopupStyle.popupEdge
                     }
                     GridLayout {
                         id: groupRows
                         readonly property real commandHeight: {
-                            let height = root.compact ? Style.popupCommandHeight : Style.sessionTileHeight;
+                            let height = root.compact ? Style.popupCommandHeight : root.adwaita ? 44 : Style.sessionTileHeight;
                             for (let i = 0; i < rowRepeater.count; i++) {
                                 const row = rowRepeater.itemAt(i);
                                 if (row)
@@ -282,51 +283,57 @@ Controls.Control {
                             }
                             return height;
                         }
-                        x: root.compact ? 0 : group.lead
-                        y: root.compact ? group.lead : 0
-                        width: root.compact ? group.width : implicitWidth
-                        columns: root.compact ? 1 : Math.max(1, rowRepeater.count)
+                        x: root.vertical ? 0 : group.lead
+                        y: root.vertical ? group.lead : 0
+                        width: root.vertical ? group.width : implicitWidth
+                        columns: root.vertical ? 1 : Math.max(1, rowRepeater.count)
                         rowSpacing: 0
                         columnSpacing: Style.sessionTileGap
                         Repeater {
                             id: rowRepeater
                             model: group.modelData.map(id => root.controller.rows.find(row => row.id === id)).filter(Boolean)
-                            delegate: root.compact ? menuCommand : tileCommand
+                            delegate: root.compact ? menuCommand : standaloneCommand
                         }
                         Component {
                             id: menuCommand
                             PopupCommand {
                                 required property var modelData
+                                adwaita: root.adwaita
                                 objectName: modelData.id
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: groupRows.commandHeight
                                 animationsEnabled: root.animationsEnabled
                                 horizontalAlignment: Text.AlignLeft
                                 flat: true
+                                leftPadding: root.adwaita ? 12 : 0
+                                rightPadding: leftPadding
                                 paintRadius: 0
                                 ringInset: true
                                 text: modelData.text
                                 pending: !root.actionsAvailable || !modelData.available || root.controller.busy
                                 pendingText: root.controller.busy && root.activeId === modelData.id ? root.progressiveVerb : ""
-                                label.color: !modelData.available || root.controller.busy && busyPaint.marked && !pendingText ? PopupStyle.disabledText : textColor
+                                label.color: !modelData.available || root.controller.busy && busyPaint.marked && !pendingText ? root.adwaita?.disabled ?? PopupStyle.disabledText : textColor
                                 Accessible.description: pendingText || modelData.unavailableReason || (modelData.confirmation ? "Asks to confirm" : "")
                                 onClicked: root.choose(modelData, root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason)
                                 Keys.forwardTo: [root]
                             }
                         }
                         Component {
-                            id: tileCommand
+                            id: standaloneCommand
                             SessionActionRow {
                                 id: actionButton
+                                adwaita: root.adwaita
                                 animationsEnabled: root.animationsEnabled
                                 required property var modelData
-                                tile: true
-                                destructive: actionId === "session.shutdown"
+                                tile: !adwaita
+                                flat: !!adwaita
+                                ringInset: !!adwaita
+                                Layout.fillWidth: !!adwaita
                                 Layout.preferredHeight: groupRows.commandHeight
                                 actionId: modelData.id
                                 objectName: modelData.id
-                                // A pending tile reads only an ellipsis; the verb stays in its description.
-                                text: pending && busyPaint.marked ? "…" : modelData.text
+                                // Tiles reserve the verb for the accessible description.
+                                text: pending && busyPaint.marked ? (adwaita ? root.progressiveVerb : "…") : modelData.text
                                 Accessible.name: modelData.text
                                 pending: root.controller.busy && root.activeId === actionId
                                 blocked: !modelData.available || root.controller.busy && busyPaint.marked && !pending
@@ -343,7 +350,8 @@ Controls.Control {
         }
         SessionConfirmation {
             id: decision
-            width: parent.width
+            x: root.adwaita ? 0 : Style.compactSpacing
+            width: parent.width - 2 * x
             visible: !!root.pendingId
             enabled: visible
         }
@@ -353,7 +361,7 @@ Controls.Control {
             visible: !!root.controller.errorText
             text: root.controller.errorText
             textFormat: Text.PlainText
-            color: PopupStyle.error
+            color: root.adwaita?.error ?? PopupStyle.error
             font.pixelSize: Style.secondarySize
             wrapMode: Text.Wrap
         }
@@ -362,7 +370,7 @@ Controls.Control {
         readonly property alias cancelButton: cancelAction
         readonly property alias confirmButton: confirmAction
         readonly property list<Item> buttons: [cancelButton, confirmButton]
-        spacing: Style.spaceGroup
+        spacing: Style.spaceGroup + (root.adwaita ? 0 : Style.compactSpacing)
         Controls.Label {
             objectName: "sessionHeader"
             width: parent.width
@@ -370,20 +378,23 @@ Controls.Control {
             textFormat: Text.PlainText
             font.pixelSize: Style.popupTitleSize
             font.bold: true
-            color: PopupStyle.foreground
+            color: root.adwaita?.foreground ?? PopupStyle.foreground
+            horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
         }
         Row {
             width: parent.width
-            spacing: Style.spaceRelated
-            readonly property real buttonHeight: Math.max(Style.popupCommandHeight, cancelAction.implicitHeight, confirmAction.implicitHeight)
+            spacing: 12
+            readonly property real buttonHeight: Math.max(root.compact ? Style.popupCommandHeight : 44, cancelAction.implicitHeight, confirmAction.implicitHeight)
             SessionActionRow {
                 id: cancelAction
+                adwaita: root.adwaita
                 animationsEnabled: root.animationsEnabled
                 objectName: "sessionCancel"
                 width: (parent.width - parent.spacing) / 2
                 height: parent.buttonHeight
                 text: "Cancel"
+                font.bold: true
                 pending: !root.actionsAvailable
                 refusesPresses: root.confirmationGuarded
                 onClicked: if (root.actionsAvailable && !root.confirmationGuarded)
@@ -392,11 +403,14 @@ Controls.Control {
             }
             SessionActionRow {
                 id: confirmAction
+                adwaita: root.adwaita
+                destructive: true
                 animationsEnabled: root.animationsEnabled
                 objectName: "sessionConfirm"
                 width: (parent.width - parent.spacing) / 2
                 height: parent.buttonHeight
                 text: root.controller.rows.find(row => row.id === root.pendingId)?.text || "Confirm"
+                font.bold: true
                 enabled: !root.controller.busy
                 pending: !root.actionsAvailable
                 refusesPresses: root.confirmationGuarded

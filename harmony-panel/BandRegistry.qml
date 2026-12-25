@@ -8,6 +8,7 @@ import "components/PanelStyle.js" as Style
 Item {
     id: root
     property var controller: null
+    property var adwaita: null
     property var route: null
     property var screen: null
     property var screens: []
@@ -222,9 +223,9 @@ Item {
                     width: parent.width
                     height: 2 * radius + parent.height
                     radius: cue.edgeCard?.frameRadius ?? 0
-                    color: PopupStyle.osdSurface
+                    color: cue.edgeCard?.frameFill ?? PopupStyle.osdSurface
                     border.width: Style.osdBorderWidth
-                    border.color: PopupStyle.osdEdge
+                    border.color: cue.edgeCard?.frameEdge ?? PopupStyle.osdEdge
                 }
             }
         }
@@ -673,6 +674,7 @@ Item {
     }
     component LiveCard: NotificationCard {
         id: card
+        adwaita: root.adwaita
         property bool entering: false
         property bool exiting: false
         property bool swipingAway: false

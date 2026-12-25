@@ -9,10 +9,17 @@ import "WirelessInventory.js" as Inventory
 
 Column {
     id: root
+    property var adwaita: null
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
+    readonly property color errorColor: adwaita?.error ?? PopupStyle.error
     property bool animationsEnabled: true
     property bool flatPresentation: false
     property real detailCornerScale: PopupStyle.cornerScale
-    property real maximumInventoryHeight: Style.popupListMaximumHeight
+    property real maximumInventoryHeight: adwaita ? Style.wirelessInventoryHeight : Style.popupListMaximumHeight
+    // Keep the nearby heading and short known-device group above the scroll
+    // viewport. Longer known lists share the same bounded inventory.
+    readonly property bool fixedInventoryChrome: !!adwaita && nearbyView && knownRows.count <= 2
     // Row menus open inside the popup's own surface so every command stays clickable.
     property Item popupHost: Controls.Overlay.overlay
     readonly property bool flatBluetooth: flatPresentation
@@ -575,7 +582,7 @@ Column {
         flatBluetooth: root.flatBluetooth
         observedPower: root.observedPower
         backendActionable: root.backendActionable
-        credentialEntry: root.hasCredential ? root.credentialOwner.entry : null
+        credentialEntry: root.hasCredential ? root.credentialOwner?.entry ?? null : null
         powerReady: root.powerReady
         shownPower: root.shownPower
         searchObserved: root.searchObserved
@@ -695,6 +702,7 @@ Column {
         visible: !root.overview && !root.flatBluetooth
         spacing: Style.compactSpacing
         PopupActionRow {
+            adwaita: root.adwaita
             id: backButton
             cornerRadius: root.cornerRadius
             animationsEnabled: root.animationsEnabled
@@ -713,7 +721,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: "Pair device"
             font.pixelSize: Style.headingSize
-            color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
+            color: root.foreground
         }
     }
     PopupListSurface {
@@ -725,6 +733,7 @@ Column {
             Repeater {
                 model: root.adapters
                 delegate: PopupActionRow {
+                    adwaita: root.adwaita
                     cornerRadius: root.cornerRadius
                     animationsEnabled: root.animationsEnabled
                     required property var modelData
@@ -752,8 +761,14 @@ Column {
         width: parent.width - 2 * x
         visible: !!root.controller && root.controller.ready && !root.adapter
         text: !root.controller || !root.controller.ready ? "Unavailable" : root.adapters.length ? "Select interface" : root.flatBluetooth ? "No Bluetooth adapter" : "No wireless adapter"
-        color: root.flatBluetooth ? PopupStyle.secondary : PopupStyle.secondary
+        color: root.secondary
         font.pixelSize: Style.secondarySize
+    }
+    Item {
+        id: pinnedInventory
+        width: root.width
+        implicitHeight: inventoryChrome.implicitHeight
+        visible: root.fixedInventoryChrome
     }
     // Only this unanchored wrapper participates in the Column's layout.
     Item {
@@ -772,7 +787,7 @@ Column {
         }
         objectName: "bluetoothInventory"
         // Reserve both feedback margins without moving the device content lanes.
-        x: root.flatBluetooth ? Style.popupFeedbackClearance - Style.outerInset : 0
+        x: root.flatBluetooth ? Style.popupFeedbackClearance - (root.adwaita ? Style.wirelessFrameInset : Style.outerInset) : 0
         width: root.width - 2 * x
         implicitHeight: root.flatBluetooth ? Math.min(contentHeight, root.maximumInventoryHeight) : contentHeight
         contentHeight: inventoryRows.implicitHeight
@@ -789,6 +804,7 @@ Column {
             enabled: inventory.interactive
         }
         Controls.ScrollBar.vertical: PopupScrollIndicator {
+            adwaita: root.adwaita
             id: inventoryScrollbar
             view: inventory
             objectName: "bluetoothInventoryScrollbar"
@@ -803,64 +819,92 @@ Column {
             x: -inventory.x
             width: root.flatBluetooth ? root.width : inventory.width - (inventory.interactive ? inventoryScrollbar.width + Style.compactSpacing : 0)
             spacing: root.nearbyView ? 0 : root.flatBluetooth ? Style.smallSpacing : root.spacing
-            Column {
-                width: parent.width
-                spacing: Style.smallSpacing
-                HoverHandler {
-                    id: knownHover
-                    enabled: root.nearbyView && knownRows.count > 0
-                    margin: 16
-                }
-                Repeater {
-                    id: knownRepeater
-                    model: knownRows
-                    delegate: EntryRow {}
-                }
-            }
             Item {
+                id: inventoryChromeSlot
                 width: parent.width
-                implicitHeight: Math.max(availableHeading.implicitHeight, refreshCommand.visible ? refreshCommand.implicitHeight : 0)
-                visible: root.nearbyView || root.showAvailable
-                SelectableLabel {
-                    id: availableHeading
-                    objectName: "wirelessSection-Available"
-                    x: root.flatBluetooth ? 0 : Style.innerInset
-                    width: parent.width - 2 * x - (refreshCommand.visible ? refreshCommand.width + Style.compactSpacing : 0)
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.flatBluetooth ? "Nearby devices" : !root.controller || !root.controller.ready ? "Unavailable" : root.adapter && root.adapter.scanning ? "Searching for devices…" : "Available"
-                    color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.secondary
-                    font.pixelSize: root.flatBluetooth ? Style.groupHeadingSize : Style.secondarySize
-                    font.weight: root.flatBluetooth ? Style.groupHeadingWeight : Font.Normal
-                }
-                PopupDetailCommand {
-                    id: refreshCommand
-                    objectName: "bluetoothRefresh"
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    tier: "quiet"
-                    visible: root.flatBluetooth
-                    width: Math.min(implicitWidth, parent.width * 0.55)
-                    cornerScale: root.detailCornerScale
-                    animationsEnabled: root.animationsEnabled
-                    text: "Refresh"
-                    pending: root.searching || root.rowWritePending
-                    pendingText: "Searching…"
-                    label.text: searchPending.marked || root.searchObserved && !root.ownSearch ? "Searching…" : "Refresh"
-                    Accessible.name: "Refresh"
-                    enabled: root.ownsLease && root.powered
-                    Accessible.description: root.rowWritePending ? root.waitingReason : root.searching ? "Searching…" : "Search for devices"
-                    label.color: root.rowWritePending && root.operationMarked ? PopupStyle.disabledText : textColor
-                    onClicked: if (root.actionable && !root.searching && root.powered)
-                        root.request("scan", root.adapterPath, null)
-                }
+                implicitHeight: inventoryChrome.implicitHeight
+                visible: !root.fixedInventoryChrome
             }
-            SelectableLabel {
-                objectName: "bluetoothSearchStatus"
-                visible: root.nearbyView && !!text
-                text: root.searchStatus
-                width: parent.width
-                font.pixelSize: Style.quietSize
-                color: root.searchError ? PopupStyle.error : PopupStyle.secondary
+            Column {
+                id: inventoryChrome
+                parent: root.fixedInventoryChrome ? pinnedInventory : inventoryChromeSlot
+                width: root.flatBluetooth ? root.width : inventoryRows.width
+                spacing: root.nearbyView ? 0 : inventoryRows.spacing
+                AdwaitaGroup {
+                    adwaita: root.adwaita
+                    outline: adwaita?.light ? adwaita.ink(0.12) : "transparent"
+                    padding: 0
+                    visible: knownRows.count > 0
+                    width: parent.width
+                    spacing: 0
+                    HoverHandler {
+                        id: knownHover
+                        enabled: root.nearbyView && knownRows.count > 0
+                        margin: 16
+                    }
+                    Repeater {
+                        id: knownRepeater
+                        model: knownRows
+                        delegate: EntryRow {}
+                    }
+                }
+                Item {
+                    width: parent.width
+                    height: Style.wirelessSectionGap
+                    visible: root.nearbyView && knownRows.count > 0
+                }
+                Item {
+                    width: parent.width
+                    implicitHeight: Math.max(availableHeading.implicitHeight, refreshCommand.visible ? refreshCommand.implicitHeight : 0)
+                    visible: root.nearbyView || root.showAvailable
+                    SelectableLabel {
+                        id: availableHeading
+                        objectName: "wirelessSection-Available"
+                        x: root.flatBluetooth ? 0 : Style.innerInset
+                        width: parent.width - 2 * x - (refreshCommand.visible ? refreshCommand.width + refreshCommand.anchors.rightMargin + Style.compactSpacing : 0)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.flatBluetooth ? "Nearby devices" : !root.controller || !root.controller.ready ? "Unavailable" : root.adapter && root.adapter.scanning ? "Searching for devices…" : "Available"
+                        color: root.flatBluetooth ? root.foreground : root.secondary
+                        font.pixelSize: root.flatBluetooth ? Style.groupHeadingSize : Style.secondarySize
+                        font.weight: root.flatBluetooth ? Style.groupHeadingWeight : Font.Normal
+                    }
+                    PopupDetailCommand {
+                        id: refreshCommand
+                        adwaita: root.adwaita
+                        objectName: "bluetoothRefresh"
+                        anchors.right: parent.right
+                        anchors.rightMargin: root.adwaita ? Style.wirelessActionInset : 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        tier: "quiet"
+                        visible: root.flatBluetooth
+                        width: Math.min(implicitWidth, parent.width * 0.55)
+                        cornerScale: root.detailCornerScale
+                        animationsEnabled: root.animationsEnabled
+                        text: "Refresh"
+                        pending: root.searching || root.rowWritePending
+                        pendingText: "Searching…"
+                        label.text: searchPending.marked || root.searchObserved && !root.ownSearch ? "Searching…" : "Refresh"
+                        Accessible.name: "Refresh"
+                        enabled: root.ownsLease && root.powered
+                        Accessible.description: root.rowWritePending ? root.waitingReason : root.searching ? "Searching…" : "Search for devices"
+                        label.color: root.rowWritePending && root.operationMarked ? root.adwaita?.disabled ?? PopupStyle.disabledText : textColor
+                        onClicked: if (root.actionable && !root.searching && root.powered)
+                            root.request("scan", root.adapterPath, null)
+                    }
+                }
+                SelectableLabel {
+                    objectName: "bluetoothSearchStatus"
+                    visible: root.nearbyView && !!text
+                    text: root.searchStatus
+                    width: parent.width
+                    font.pixelSize: Style.quietSize
+                    color: root.searchError ? root.errorColor : root.secondary
+                }
+                Item {
+                    width: parent.width
+                    height: Style.wirelessHeadingGap
+                    visible: !!root.adwaita && root.nearbyView
+                }
             }
             Item {
                 x: root.flatBluetooth ? 0 : Style.innerInset
@@ -873,7 +917,7 @@ Column {
                     visible: root.inventoryEmpty
                     width: parent.width
                     text: root.flatBluetooth ? "No nearby devices listed" : "No devices found"
-                    color: PopupStyle.secondary
+                    color: root.secondary
                     font.pixelSize: Style.quietSize
                     activeFocusOnTab: false
                 }
@@ -901,18 +945,25 @@ Column {
         id: entryRow
         required property var entryData
         required property int index
-        width: inventoryRows.width
+        width: parent.width
         visible: !root.confirmedOff
         spacing: root.flatBluetooth ? 0 : Style.compactSpacing
         readonly property var rowControl: entryControl
+        Rectangle {
+            width: parent.width
+            height: 1
+            visible: entryRow.index > 0 && entryRow.entryData.nearby !== true
+                && (!!root.adwaita || root.flatBluetooth && !entryRow.entryData.firstSaved)
+            color: root.adwaita?.separator ?? PopupStyle.popupEdge
+        }
         SelectableLabel {
             width: parent.width
-            visible: entryRow.entryData.firstSaved === true
+            visible: !root.adwaita && entryRow.entryData.firstSaved === true
             topPadding: entryRow.index > 0 ? Style.spaceRelated : 0
             text: "Saved devices"
             font.pixelSize: Style.groupHeadingSize
             font.weight: Style.groupHeadingWeight
-            color: PopupStyle.foreground
+            color: root.foreground
             activeFocusOnTab: false
         }
         WirelessEntry {
@@ -927,6 +978,7 @@ Column {
         }
     }
     PopupActionRow {
+        adwaita: root.adwaita
         id: discoveryButton
         cornerRadius: root.cornerRadius
         animationsEnabled: root.animationsEnabled
@@ -965,7 +1017,7 @@ Column {
         width: parent.width - 2 * x
         visible: !!text && !(root.nearbyView && root.operationAction === "scan") && !root.displayedEntries.some(item => item.path === root.operationTarget)
         text: root.actionError
-        color: root.flatBluetooth ? PopupStyle.error : PopupStyle.foreground
+        color: root.flatBluetooth ? root.errorColor : root.foreground
         font.pixelSize: Style.secondarySize
         wrapMode: Text.Wrap
     }

@@ -7,8 +7,14 @@ import "Bluetooth.js" as BluetoothView
 
 Controls.Control {
     id: root
+    property var adwaita: null
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
     property bool animationsEnabled: true
-    readonly property real frameBottomPadding: powerRow.visible && powerRow.powered && !controller?.powerError ? Style.popupFooterInset : Style.outerInset
+    readonly property int frameContentPadding: adwaita ? Style.wirelessFrameInset : Style.outerInset
+    // The extra lane for a device command plus ⋮ still leaves room for the battery reading.
+    readonly property int popupWidth: Style.popupWidth + (adwaita ? 2 * Style.wirelessHeadingGap : 0)
+    readonly property real frameBottomPadding: !adwaita && powerRow.visible && powerRow.powered && !controller?.powerError ? Style.popupFooterInset : frameContentPadding
     readonly property string contentTransitionKey: "bluetooth"
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
@@ -90,7 +96,7 @@ Controls.Control {
     }
     contentItem: Column {
         id: contents
-        spacing: Style.spaceRelated
+        spacing: root.adwaita ? 0 : Style.spaceRelated
         Item {
             visible: root.waiting
             width: parent.width
@@ -99,7 +105,7 @@ Controls.Control {
                 objectName: "bluetoothWaiting"
                 anchors.centerIn: parent
                 visible: root.waiting && coldRead.elapsed
-                color: PopupStyle.secondary
+                color: root.secondary
                 Accessible.role: Accessible.StaticText
                 Accessible.name: "Waiting for Bluetooth"
             }
@@ -112,14 +118,14 @@ Controls.Control {
                 width: parent.width
                 text: "Trust this Bluetooth input device?"
                 font.pixelSize: Style.primarySize
-                color: PopupStyle.foreground
+                color: root.foreground
             }
             Text {
                 width: parent.width
                 text: root.authorization?.name ?? ""
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                color: PopupStyle.secondary
+                color: root.secondary
                 font.pixelSize: Style.secondarySize
             }
             SelectableLabel {
@@ -127,7 +133,7 @@ Controls.Control {
                 text: root.authorization ? root.authorization.address + " · Input device" : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                color: PopupStyle.secondary
+                color: root.secondary
                 font.pixelSize: Style.secondarySize
             }
             Row {
@@ -140,6 +146,7 @@ Controls.Control {
                     tabWalk: true
                 }
                 PopupDetailCommand {
+                    adwaita: root.adwaita
                     id: allowAuthorization
                     text: "Trust & connect"
                     tier: "priority"
@@ -152,6 +159,7 @@ Controls.Control {
                     }
                 }
                 PopupDetailCommand {
+                    adwaita: root.adwaita
                     id: declineAuthorization
                     text: "Decline"
                     tier: "quiet"
@@ -167,6 +175,7 @@ Controls.Control {
         }
         WirelessControls {
             id: wireless
+            adwaita: root.adwaita
             popupHost: root.popupHost
             animationsEnabled: root.animationsEnabled
             width: parent.width
@@ -200,7 +209,7 @@ Controls.Control {
                 text: "Devices" + (root.bluetoothState.available ? " · " + (root.bluetoothState.devices || []).filter(device => device.state === "connected").length + " connected" : "")
                 font.pixelSize: Style.groupHeadingSize
                 font.weight: Style.groupHeadingWeight
-                color: PopupStyle.foreground
+                color: root.foreground
             }
         }
         Column {
@@ -211,6 +220,8 @@ Controls.Control {
                 model: root.bluetoothState.devices || []
                 PopupListRow {
                     id: readingRow
+                    adwaita: root.adwaita
+                    boxed: !!root.adwaita
                     required property var modelData
                     readonly property bool connectedReading: modelData.state === "connected"
                     readonly property bool hasBattery: connectedReading && typeof modelData.battery === "number" && Number.isFinite(modelData.battery) && modelData.battery >= 0 && modelData.battery <= 100
@@ -235,7 +246,7 @@ Controls.Control {
                             text: readingRow.hasBattery ? "Connected · " : "Connected"
                             width: readingMetrics.advanceWidth
                             font.pixelSize: Style.quietSize
-                            color: PopupStyle.secondary
+                            color: root.secondary
                             Accessible.ignored: true
                             TextMetrics {
                                 id: readingMetrics
@@ -251,8 +262,8 @@ Controls.Control {
                             visible: readingRow.hasBattery
                             available: readingRow.hasBattery
                             percentage: readingRow.hasBattery ? readingRow.modelData.battery : 0
-                            color: PopupStyle.secondary
-                            fillColor: PopupStyle.secondary
+                            color: root.secondary
+                            fillColor: root.secondary
                             charging: false
                             holding: false
                         }
@@ -284,17 +295,23 @@ Controls.Control {
             }
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.secondary
+            color: root.secondary
             wrapMode: Text.Wrap
         }
         Rectangle {
             width: parent.width
             height: 1
-            color: PopupStyle.popupEdge
-            visible: powerRow.visible && wireless.powered
+            color: root.adwaita?.separator ?? PopupStyle.popupEdge
+            visible: !root.adwaita && powerRow.visible && wireless.powered
+        }
+        Item {
+            width: parent.width
+            height: Style.wirelessFooterGap
+            visible: !!root.adwaita && powerRow.visible && wireless.visible
         }
         RadioPower {
             id: powerRow
+            adwaita: root.adwaita
             width: parent.width
             visible: !root.controlsUnavailable && !root.serviceAbsent && wireless.powerReady
             action.objectName: "wirelessPower"
@@ -313,14 +330,14 @@ Controls.Control {
             text: root.controllerCurrent && !wireless.powerBlocked && root.controller.powerError ? root.controller.powerError : ""
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.error
+            color: root.adwaita?.error ?? PopupStyle.error
             wrapMode: Text.Wrap
         }
         SelectableLabel {
             width: parent.width
             visible: root.presentationActive && wireless.ownsLease && root.controller?.defaultAgent === "unavailable"
             text: "Incoming Bluetooth authorization unavailable."
-            color: PopupStyle.secondary
+            color: root.secondary
             font.pixelSize: Style.secondarySize
             wrapMode: Text.Wrap
         }

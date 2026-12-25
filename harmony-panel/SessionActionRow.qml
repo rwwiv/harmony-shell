@@ -23,18 +23,23 @@ PopupCommand {
     // Tiles keep one width; long labels wrap and the row grows taller.
     implicitWidth: tile ? Style.sessionTileWidth : 100
     minimumTargetHeight: tile ? Style.sessionTileHeight : Style.popupButtonHeight
-    label.color: blocked ? PopupStyle.disabledText : destructivePaint ? PopupStyle.palette.surface.color : textColor
+    label.color: blocked ? adwaita?.disabled ?? PopupStyle.disabledText : destructivePaint ? (adwaita ? "#ffffff" : PopupStyle.palette.surface.color) : textColor
     Accessible.name: text
     onKeyboardActivated: root.focusReason = Qt.TabFocusReason
     background: Rectangle {
         readonly property color destructiveFill: root.pointerMotion.mix(PopupStyle.error, PopupStyle.emphasize(PopupStyle.error, 1.08), PopupStyle.emphasize(PopupStyle.error, 1.16))
-        radius: root.paintRadius * root.cornerScale
-        border.width: 1
+        radius: root.adwaita ? (root.actionId ? root.adwaita.controlRadius : 12) : root.paintRadius * root.cornerScale
+        border.width: root.adwaita ? 0 : 1
         border.color: Qt.tint(color, PopupStyle.buttonEdge)
-        color: root.blocked || !root.enabled ? PopupStyle.buttonColor(false, false, false, false, 1) : root.destructivePaint ? (root.visualFocus ? PopupStyle.emphasize(PopupStyle.error, 1.08) : destructiveFill) : root.pending ? PopupStyle.buttonColor(true, false, false, false, 1) : root.visualFocus ? PopupStyle.buttonColor(true, root.down, true, root.hovered, 1) : root.pointerMotion.mix(PopupStyle.buttonColor(true, false, false, false, 1), PopupStyle.buttonColor(true, false, false, true, 1), PopupStyle.buttonColor(true, true, false, false, 1))
+        color: root.adwaita ? (root.blocked && root.quiet ? "transparent" : root.destructivePaint
+                ? root.pointerMotion.mix(root.adwaita.destructive, Qt.tint(root.adwaita.destructive, "#1affffff"), Qt.tint(root.adwaita.destructive, "#33000006"))
+                : root.adwaitaButtonFill)
+            : root.blocked || !root.enabled ? PopupStyle.buttonColor(false, false, false, false, 1) : root.destructivePaint ? (root.visualFocus ? PopupStyle.emphasize(PopupStyle.error, 1.08) : destructiveFill) : root.pending ? PopupStyle.buttonColor(true, false, false, false, 1) : root.visualFocus ? PopupStyle.buttonColor(true, root.down, true, root.hovered, 1) : root.pointerMotion.mix(PopupStyle.buttonColor(true, false, false, false, 1), PopupStyle.buttonColor(true, false, false, true, 1), PopupStyle.buttonColor(true, true, false, false, 1))
         PopupFocusRing {
             active: root.enabled && root.visualFocus
-            targetRadius: root.paintRadius * root.cornerScale
+            targetRadius: parent.radius
+            inset: root.ringInset
+            ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
         }
     }
     CustomIcon {

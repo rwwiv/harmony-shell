@@ -8,6 +8,7 @@ import "components/PanelStyle.js" as Style
 // Power is a prerequisite when off, a quiet action after the inventory when on.
 RowLayout {
     id: root
+    property var adwaita: null
     required property string radio
     required property bool powered
     required property bool shownPower
@@ -23,11 +24,12 @@ RowLayout {
         Layout.minimumWidth: 0
         visible: !root.powered || root.pending
         text: root.pending ? (root.shownPower ? qsTr("Turning %1 on…") : qsTr("Turning %1 off…")).arg(root.radio) : qsTr("%1 is off").arg(root.radio)
-        color: PopupStyle.foreground
+        color: root.adwaita?.foreground ?? PopupStyle.foreground
         font.pixelSize: Style.primarySize
         wrapMode: Text.Wrap
     }
     PopupCommand {
+        adwaita: root.adwaita
         id: command
         Layout.leftMargin: quiet && !root.pending ? -leftPadding : 0
         // The reversal command can be longer than the direct button minimum.

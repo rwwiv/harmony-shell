@@ -5,6 +5,7 @@ Rectangle {
     id: root
     property real targetRadius: 0
     property bool inset: false
+    property color ringColor: PopupStyle.focusRingColor
     readonly property var focusTarget: parent
     property bool active: focusTarget && focusTarget.visualFocus === true
     readonly property real extent: inset ? -Style.focusRingInset : Style.focusRingOffset + Style.focusRingWidth
@@ -16,6 +17,6 @@ Rectangle {
     radius: Math.max(0, targetRadius + extent)
     color: "transparent"
     border.width: Style.focusRingWidth
-    border.color: PopupStyle.focusRingColor
+    border.color: ringColor
     visible: active
 }

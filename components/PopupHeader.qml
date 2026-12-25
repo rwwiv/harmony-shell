@@ -6,12 +6,15 @@ import QtQuick.Templates as Templates
 
 Controls.Control {
     id: root
+    property var adwaita: null
 
     property alias title: headerTitleLabel.text
     property alias subtitle: headerSubtitleLabel.text
     property bool titleMonospace: false
     property bool navigationAnimationsEnabled: true
     property string navigation: ""
+    readonly property bool centeredNavigation: navigation === "centered"
+    readonly property int navigationSize: centeredNavigation ? 38 : Style.popupTrailingActionWidth
     property string backName: "Back"
     property string previousName: "Previous"
     property string nextName: "Next"
@@ -39,6 +42,7 @@ Controls.Control {
     readonly property var loadedIcon: iconLoader.item
     readonly property var loadedNavigation: navigationLoader.item
     readonly property Templates.Control backControl: loadedNavigation?.backControl ?? null
+    readonly property Templates.Control nextControl: loadedNavigation?.nextControl ?? null
     property real iconSlotSize: iconSize + 2 * Style.smallSpacing
     property real iconSlotHeight: iconSlotSize
     property real iconSize: 40
@@ -50,17 +54,18 @@ Controls.Control {
     property real iconScale: loadedIcon ? iconSize / Math.max(loadedIcon.implicitWidth, loadedIcon.implicitHeight, 1) : 1
     property real iconOpticalGap: Style.popupHeaderOpticalGap
     property real subtitleSpacing: Style.compactSpacing
-    readonly property real textOffset: navigation.length ? (navigation === "sequence" ? 2 : 1) * Style.popupTrailingActionWidth - Style.popupChevronInkInset + Style.compactSpacing : iconComponent ? (nativeIcon ? Math.ceil(iconLoader.x + (iconOpticalBounds.width > 0 ? iconOpticalBounds.x + iconOpticalBounds.width : iconLoader.width)) + iconTextSpacing : fixedIconColumn ? iconSlotSize + iconTextSpacing : iconOpticalBounds.width > 0 ? iconOpticalBounds.width * iconLoader.scale + iconOpticalGap : iconSlotSize + iconTextSpacing) : 0
+    readonly property real textOffset: centeredNavigation ? navigationSize + Style.spaceRelated
+        : navigation.length ? (navigation === "sequence" ? 2 : 1) * Style.popupTrailingActionWidth - Style.popupChevronInkInset + Style.compactSpacing : iconComponent ? (nativeIcon ? Math.ceil(iconLoader.x + (iconOpticalBounds.width > 0 ? iconOpticalBounds.x + iconOpticalBounds.width : iconLoader.width)) + iconTextSpacing : fixedIconColumn ? iconSlotSize + iconTextSpacing : iconOpticalBounds.width > 0 ? iconOpticalBounds.width * iconLoader.scale + iconOpticalGap : iconSlotSize + iconTextSpacing) : 0
     readonly property bool statusInline: headerSubtitleLabel.visible && Math.ceil(fitMetrics.advanceWidth) + subtitleSpacing + Math.ceil(statusMetrics.advanceWidth) + headerSubtitleLabel.leftPadding + headerSubtitleLabel.rightPadding <= labels.width
 
     padding: 0
     horizontalPadding: 0
     leftPadding: 0
-    implicitWidth: Math.max(headerTitleLabel.implicitWidth, headerSubtitleLabel.implicitWidth) + textOffset + leftPadding + rightPadding + trailingSpace
+    implicitWidth: Math.max(headerTitleLabel.implicitWidth, headerSubtitleLabel.implicitWidth) + (centeredNavigation ? 2 * textOffset : textOffset + trailingSpace) + leftPadding + rightPadding
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
 
     contentItem: Item {
-        implicitHeight: Math.max(iconLoader.active ? root.iconSlotHeight : 0, navigationLoader.active ? Style.popupTrailingActionWidth : 0, labels.implicitHeight, cluster.width > 0 ? root.trailingLayoutHeight : 0)
+        implicitHeight: Math.max(iconLoader.active ? root.iconSlotHeight : 0, navigationLoader.active ? root.navigationSize : 0, labels.implicitHeight, cluster.width > 0 ? root.trailingLayoutHeight : 0)
 
         Row {
             id: cluster
@@ -97,15 +102,21 @@ Controls.Control {
         Loader {
             id: navigationLoader
 
-            x: -Style.popupChevronInkInset
+            x: root.centeredNavigation ? 0 : -Style.popupChevronInkInset
+            width: root.centeredNavigation ? parent.width : (root.navigation === "sequence" ? 2 : 1) * root.navigationSize
             anchors.verticalCenter: parent.verticalCenter
             active: root.navigation.length > 0
             sourceComponent: Component {
                 Row {
+                    height: root.navigationSize
                     readonly property alias backControl: previousButton
+                    readonly property alias nextControl: nextButton
 
                     PopupIconButton {
                         id: previousButton
+                        adwaita: root.adwaita
+                        width: root.navigationSize
+                        height: root.navigationSize
                         animationsEnabled: root.navigationAnimationsEnabled
                         objectName: "headerPrevious"
                         kind: "previous"
@@ -121,11 +132,19 @@ Controls.Control {
                             }
                         }
                     }
+                    Item {
+                        visible: root.centeredNavigation
+                        width: Math.max(0, parent.width - 2 * root.navigationSize)
+                        height: 1
+                    }
                     PopupIconButton {
                         id: nextButton
+                        adwaita: root.adwaita
+                        width: root.navigationSize
+                        height: root.navigationSize
                         animationsEnabled: root.navigationAnimationsEnabled
                         objectName: "headerNext"
-                        visible: root.navigation === "sequence"
+                        visible: root.navigation === "sequence" || root.centeredNavigation
                         kind: "next"
                         name: root.nextName
                         description: root.nextDescription
@@ -171,7 +190,7 @@ Controls.Control {
             id: labels
             objectName: "headerLabels"
             x: root.textOffset
-            width: Math.max(0, parent.width - x - root.trailingSpace)
+            width: Math.max(0, parent.width - x - (root.centeredNavigation ? root.textOffset : root.trailingSpace))
             anchors.verticalCenter: parent.verticalCenter
             implicitHeight: root.statusInline ? Math.max(headerTitleLabel.implicitHeight, headerSubtitleLabel.implicitHeight) : headerTitleLabel.implicitHeight + (headerSubtitleLabel.visible ? root.subtitleSpacing + headerSubtitleLabel.implicitHeight : 0)
             TextMetrics {
@@ -204,8 +223,12 @@ Controls.Control {
                 textFormat: Text.PlainText
                 font.family: root.titleMonospace ? Style.monospaceFontFamily : root.font.family
                 font.pixelSize: Style.headingSize
-                color: PopupStyle.foreground
+                color: root.adwaita?.foreground ?? PopupStyle.foreground
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                Binding on horizontalAlignment {
+                    when: root.centeredNavigation
+                    value: Text.AlignHCenter
+                }
             }
 
             SelectableLabel {
@@ -220,7 +243,7 @@ Controls.Control {
                 visible: text.length > 0
                 textFormat: Text.PlainText
                 font.pixelSize: Style.secondarySize
-                color: PopupStyle.secondary
+                color: root.adwaita?.secondary ?? PopupStyle.secondary
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
         }

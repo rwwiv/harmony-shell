@@ -5,6 +5,7 @@ import "components/PanelStyle.js" as Style
 // Bar item: album art, then "Title · Artist" with the artist in secondary text.
 ModuleButton {
     id: root
+    property var adwaita: null
     property var media: null
     readonly property var player: media ? media.player : null
     readonly property string title: player ? singleLine(player.trackTitle) || singleLine(media.label(player)) : ""
@@ -109,6 +110,7 @@ ModuleButton {
     }
     readonly property color secondaryColor: Qt.rgba(foregroundColor.r, foregroundColor.g, foregroundColor.b, 0.66)
     menuComponent: NowPlayingMenu {
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled
         media: root.media
         preserveArtwork: root.preserveArtwork

@@ -87,6 +87,8 @@ QtObject {
 
     readonly property color popupSurface: translucent(palette.surface.color, palette.surface.opacity)
     readonly property color smallPopupSurface: translucent(palette.surface.color, 0.99)
+    readonly property color nestedMenuSurface: translucent(tinted(palette.surface.color, light ? 0.05 : 0.025), 0.99)
+    readonly property color nestedMenuEdge: inkTint(light ? 0.20 : 0.24)
     // OSDs sit a step darker than popups; on light, only a touch.
     readonly property real osdDarkening: light ? 1.03 : Style.osdSurfaceDarkening
     readonly property color osdSurface: translucent(Qt.darker(palette.surface.color, osdDarkening), light ? Style.lightOsdSurfaceOpacity : Style.osdSurfaceOpacity)

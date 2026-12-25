@@ -7,6 +7,7 @@ import "components/PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    property var adwaita: null
     property bool animationsEnabled: true
     property Item popupHost: null
     property var brightness: null
@@ -16,7 +17,7 @@ Controls.Control {
     readonly property Item dropdownSurface: sessionDropdown.surface
     property bool popupOpen: true
     property bool systemExpanded: false
-    readonly property real frameBottomPadding: Style.popupFooterInset
+    readonly property real frameBottomPadding: adwaita ? Style.outerInset : Style.popupFooterInset
     property bool resetting: false
     property var weather: null
     property var notificationController: null
@@ -91,6 +92,7 @@ Controls.Control {
 
     FloatingDropdown {
         id: sessionDropdown
+        adwaita: root.adwaita
         objectName: "sessionDropdown"
         property bool keyboardOpening: false
         trigger: session
@@ -98,10 +100,11 @@ Controls.Control {
         animationsEnabled: root.animationsEnabled
         entranceFadeEnabled: !keyboardOpening
         readonly property bool confirming: !!sessionMenu.pendingId
-        readonly property real contentInset: confirming ? Style.sessionOuterInset : Style.outerInset
-        // Keep the same label width and count SessionMenu's focus clearance once.
-        implicitWidth: 240 + 2 * (contentInset - Style.outerInset)
-        verticalPadding: confirming ? contentInset - sessionMenu.topPadding : Style.compactSpacing
+        readonly property real contentInset: root.adwaita ? (confirming ? 16 : Style.spaceRelated)
+            : confirming ? Style.sessionOuterInset : Style.outerInset
+        // Keep the pilot's outer width fixed when the command menu becomes a confirmation.
+        implicitWidth: root.adwaita ? 232 : 240 + 2 * (contentInset - Style.outerInset)
+        verticalPadding: confirming ? contentInset - sessionMenu.topPadding : root.adwaita ? Style.spaceRelated : Style.compactSpacing
         width: Math.min(implicitWidth, host ? Math.max(0, host.width - 2 * Style.popupShadowPadding) : implicitWidth)
         alignEnd: true
         onOpened: {
@@ -124,7 +127,10 @@ Controls.Control {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
-            Controls.ScrollBar.vertical: PopupScrollIndicator { view: viewport }
+            Controls.ScrollBar.vertical: PopupScrollIndicator {
+                adwaita: root.adwaita
+                view: viewport
+            }
             TouchpadScrollController {
                 id: scroll
                 flickable: viewport
@@ -172,12 +178,13 @@ Controls.Control {
                     visible: !sessionDropdown.confirming && text.length > 0
                     text: root.identity
                     textFormat: Text.PlainText
-                    color: PopupStyle.secondary
+                    color: root.adwaita?.secondary ?? PopupStyle.secondary
                     font.pixelSize: Style.secondarySize
                     elide: Text.ElideRight
                 }
                 SessionMenu {
                     id: sessionMenu
+                    adwaita: root.adwaita
                     width: parent.width
                     visible: !!root.sessionController && sessionDropdown.visible
                     enabled: visible
@@ -205,14 +212,14 @@ Controls.Control {
     component Divider: Rectangle {
         width: parent.width
         height: 1
-        color: PopupStyle.popupEdge
+        color: root.adwaita?.separator ?? PopupStyle.popupEdge
     }
     component Feedback: SelectableLabel {
         width: parent.width
         visible: text.length > 0
         textFormat: Text.PlainText
         font.pixelSize: Style.quietSize
-        color: PopupStyle.error
+        color: root.adwaita?.error ?? PopupStyle.error
         wrapMode: Text.Wrap
     }
 
@@ -228,10 +235,10 @@ Controls.Control {
             onTriggered: root.brightness?.refresh()
         }
 
-        Column {
+        AdwaitaGroup {
             id: display
+            adwaita: root.adwaita
             objectName: "controlsBrightness"
-            width: parent.width
             visible: root.brightness?.available === true
             spacing: Style.spaceAttached
             RowLayout {
@@ -242,7 +249,7 @@ Controls.Control {
                 SchemeIcon {
                     objectName: "brightnessIcon"
                     dark: false
-                    color: PopupStyle.foreground
+                    color: root.adwaita?.foreground ?? PopupStyle.foreground
                 }
                 VolumeSlider {
                     id: brightnessSlider
@@ -250,6 +257,7 @@ Controls.Control {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Style.popupTrailingActionWidth
                     appearance: "rounded"
+                    adwaita: root.adwaita
                     animationsEnabled: root.animationsEnabled
                     value: root.brightness?.fraction ?? 0
                     Accessible.name: "Display brightness"
@@ -260,17 +268,20 @@ Controls.Control {
                     Layout.preferredWidth: Math.ceil(valueMetrics.advanceWidth)
                     text: Math.round(brightnessSlider.value * 100) + "%"
                     font: valueMetrics.font
-                    color: PopupStyle.foreground
+                    color: root.adwaita?.foreground ?? PopupStyle.foreground
                     horizontalAlignment: Text.AlignRight
                 }
             }
             Feedback { text: root.brightness?.errorText ?? "" }
         }
-        Divider { visible: display.visible }
-        Column {
-            width: parent.width
+        Divider { visible: !root.adwaita && display.visible }
+        AdwaitaGroup {
+            adwaita: root.adwaita
+            topPadding: adwaita ? 4 : 0
+            bottomPadding: topPadding
             ControlsToggle {
                 id: idle
+                adwaita: root.adwaita
                 objectName: "idleToggle"
                 text: qsTr("Keep awake")
                 description: qsTr("Pauses automatic lock and sleep.")
@@ -287,8 +298,10 @@ Controls.Control {
                 objectName: "idleFeedback"
                 text: [root.idleError, root.daemonStopped ? qsTr("hypridle is stopped; lock and sleep won't run") : ""].filter(Boolean).join("\n")
             }
+            Divider { visible: !!root.adwaita }
             ControlsToggle {
                 id: scheme
+                adwaita: root.adwaita
                 objectName: "colorSchemeToggle"
                 text: qsTr("Dark style")
                 value: root.colorScheme ? root.darkScheme : null
@@ -302,7 +315,7 @@ Controls.Control {
             }
             Feedback { text: root.colorSchemeService?.errorText ?? "" }
         }
-        Divider {}
+        Divider { visible: !root.adwaita }
         Item {
             objectName: "controlsFooter"
             width: parent.width
@@ -310,8 +323,11 @@ Controls.Control {
 
             PopupDetailCommand {
                 id: systemEntry
+                adwaita: root.adwaita
                 objectName: "systemEntry"
                 anchors.verticalCenter: parent.verticalCenter
+                // Lower the text and chevron together toward the power glyph's lower ink edge.
+                anchors.verticalCenterOffset: root.adwaita ? 2 : 0
                 width: Math.min(implicitWidth, Math.max(0, actions.x - Style.innerInset))
                 tier: "quiet"
                 horizontalAlignment: Text.AlignLeft
@@ -319,7 +335,7 @@ Controls.Control {
                 text: root.statsSummary
                 label.wrapMode: Text.NoWrap
                 label.elide: Text.ElideRight
-                label.color: hovered || visualFocus ? textColor : PopupStyle.secondary
+                label.color: hovered || visualFocus ? textColor : root.adwaita?.secondary ?? PopupStyle.secondary
                 enabled: !!root.stats || root.weather?.available === true
                 disclosure: true
                 expanded: root.systemExpanded
@@ -339,6 +355,7 @@ Controls.Control {
                 spacing: Style.spaceAttached
                 PopupIconButton {
                     id: notifications
+                    adwaita: root.adwaita
                     visible: root.showNotifications
                     objectName: "notificationsEntry"
                     name: "Notifications" + (root.missedNotifications > 0 ? ", " + root.missedNotifications + " missed" : "")
@@ -367,6 +384,7 @@ Controls.Control {
                 }
                 PopupIconButton {
                     id: session
+                    adwaita: root.adwaita
                     objectName: "sessionEntry"
                     name: qsTr("Session")
                     description: qsTr("Opens session actions")
@@ -403,10 +421,11 @@ Controls.Control {
                 text: visible ? Math.round(root.weather.temperature) + "° " + root.weather.condition : ""
                 textFormat: Text.PlainText
                 font.pixelSize: Style.secondarySize
-                color: PopupStyle.secondary
+                color: root.adwaita?.secondary ?? PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
             SystemMenu {
+                adwaita: root.adwaita
                 objectName: "systemReadings"
                 width: parent.width
                 visible: !!root.stats

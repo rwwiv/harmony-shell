@@ -10,6 +10,7 @@ FloatingDropdown {
     readonly property real reveal: animationsEnabled ? revealAmount : 1
     property real revealAmount: 1
     inputSurface: interactionRegion
+    horizontalPadding: adwaita ? 6 : 0
     verticalPadding: Style.compactSpacing
     // A press on the selector belongs to its toggle, not outside dismissal.
     Item {
@@ -45,11 +46,12 @@ FloatingDropdown {
     background: Item {
         PopupSurface {
             id: frame
-            color: PopupStyle.smallPopupSurface
+            adwaita: root.adwaita
+            nestedMenu: true
             width: parent.width
             height: parent.height * root.reveal
             y: root.flipped ? parent.height - height : 0
-            radius: Style.popupOuterRadius * root.cornerScale
+            radius: adwaita?.frameRadius ?? (Style.popupOuterRadius * root.cornerScale)
         }
     }
     contentItem: Item {

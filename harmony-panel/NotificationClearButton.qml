@@ -98,7 +98,7 @@ PopupIconButton {
                 anchors.centerIn: parent
                 text: confirmMetrics.text
                 font: root.font
-                color: root.textColor
+                color: root.adwaita && root.armed ? "#fff" : root.textColor
                 opacity: root.reveal
             }
         }
@@ -108,14 +108,16 @@ PopupIconButton {
         y: (root.height - height) / 2
         width: root.iconOnly ? Style.popupDetailPaintHeight + (root.confirmWidth - Style.popupDetailPaintHeight) * root.reveal : root.width
         height: root.iconOnly ? Style.popupDetailPaintHeight : root.height
-        radius: height / 2
-        color: root.restPainted || root.reveal > 0 ? root.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed) : "transparent"
-        border.width: root.restPainted || root.reveal > 0 ? Style.osdBorderWidth : 0
+        radius: root.adwaita?.controlRadius ?? height / 2
+        color: root.adwaita ? (root.armed ? root.adwaita.destructive : root.pointerMotion.mix("transparent", root.adwaita.hover, root.adwaita.pressed))
+            : root.restPainted || root.reveal > 0 ? root.pointerMotion.mix(PopupStyle.osdSurface, PopupStyle.hoverFill, PopupStyle.buttonPressed) : "transparent"
+        border.width: !root.adwaita && (root.restPainted || root.reveal > 0) ? Style.osdBorderWidth : 0
         border.color: PopupStyle.osdEdge
         PopupFocusRing {
             active: root.enabled && root.visualFocus
             inset: true
             targetRadius: parent.radius
+            ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
         }
     }
 }

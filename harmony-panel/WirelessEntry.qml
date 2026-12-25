@@ -6,6 +6,9 @@ import "components/PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    readonly property var adwaita: controls.adwaita
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
+    readonly property color disabledInk: adwaita?.disabled ?? PopupStyle.disabledText
     property bool animationsEnabled: true
     property int credentialFocusReason: Qt.OtherFocusReason
     required property var controls
@@ -24,7 +27,8 @@ Controls.Control {
     readonly property bool nearbyHasStatus: !!nearbyMetadata || !!entry.blocked || connectedReading
     onNearbyHasStatusChanged: if (nearby && bluetoothRow)
         bluetoothRow.statusAtRest = nearbyHasStatus
-    readonly property real nearbyBaseHeight: nearbyMetadata || entry.blocked || connectedReading ? Math.max(53.2, bluetoothRow.nameLabel.implicitHeight + Style.spaceAttached + bluetoothRow.statusLabel.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
+    readonly property real nearbyBaseHeight: adwaita ? bluetoothRow.baseHeight
+        : nearbyMetadata || entry.blocked || connectedReading ? Math.max(53.2, bluetoothRow.nameLabel.implicitHeight + Style.spaceAttached + bluetoothRow.statusLabel.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
     readonly property var bluetoothPrimary: bluetoothRow.command
     readonly property var rowMore: bluetoothRow.menu
     readonly property alias credentialPrompt: credential
@@ -272,12 +276,14 @@ Controls.Control {
             root.controls.recordPointer(root.bluetoothPrimary, point.position)
     }
     PopupTooltip {
+        adwaita: root.adwaita
         target: bluetoothRow.errorLabel
         text: root.failureText
         textElided: bluetoothRow.errorLabel.truncated
         animationsEnabled: root.animationsEnabled
     }
     PopupTooltip {
+        adwaita: root.adwaita
         target: bluetoothRow.statusLabel
         text: root.failureText
         textElided: root.nearby && !!root.failureText && bluetoothRow.statusLabel.truncated
@@ -287,7 +293,8 @@ Controls.Control {
         parent: bluetoothRow
         active: root.nearby && root.visualFocus
         inset: true
-        targetRadius: Style.popupInnerRadius * root.controls.detailCornerScale
+        targetRadius: root.adwaita?.controlRadius ?? (Style.popupInnerRadius * root.controls.detailCornerScale)
+        ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
     }
     onSelectedChanged: if (!selected && rowMore.opened)
         rowMore.closeDropdown()
@@ -324,13 +331,17 @@ Controls.Control {
         spacing: Style.spacing
         PopupListRow {
             id: bluetoothRow
+            adwaita: root.adwaita
+            wirelessSpacing: root.flatBluetooth || !!root.adwaita
+            boxed: !root.nearby
             objectName: "wirelessListRow-" + root.entry.path
             visible: root.flatBluetooth
             width: parent.width
             variant: "action"
             lane: root.entry.blocked ? "none" : root.nearby ? "command" : root.entry.saved || root.entry.connected ? "menu" : "command"
             text: root.nearby ? root.nearbyName : root.entry.name
-            statusText: root.connectedReading ? "Connected" : root.nearby ? root.entry.blocked ? root.deviceStatus() : root.failureText || root.nearbyMetadata : root.deviceStatus()
+            statusText: root.connectedReading ? "Connected" : root.nearby ? root.entry.blocked ? root.deviceStatus() : root.failureText || root.nearbyMetadata
+                : root.deviceStatus() || (root.adwaita && root.entry.saved ? qsTr("Saved") : "")
             statusSource: root.nearby ? "initial" : "observation"
             statusAtRest: root.nearby ? root.nearbyHasStatus : !!statusText
             errorText: root.nearby && !root.connectedReading ? "" : root.failureText
@@ -350,7 +361,7 @@ Controls.Control {
             Accessible.description: [root.connectedReading ? root.connectedDescription : statusText, errorText].filter(Boolean).join(" · ")
             Accessible.ignored: root.nearby
             nameArea.objectName: (root.flatBluetooth ? "wirelessEntry-" : "wirelessUnusedEntry-") + root.entry.path
-            nameArea.y: ((root.nearby ? root.nearbyBaseHeight : baseHeight) - nameArea.height - (statusAtRest ? Style.spaceAttached + statusLabel.implicitHeight : 0)) / 2
+            nameArea.y: ((root.nearby ? root.nearbyBaseHeight : baseHeight) - nameArea.height - (statusAtRest ? titleGap + statusLabel.implicitHeight : 0)) / 2
             nameArea.Accessible.ignored: root.nearby
             nameArea.Accessible.name: root.entry.name
             nameArea.Accessible.description: (root.connectedReading ? root.connectedDescription : root.deviceStatus()) + (root.working ? " · Operation pending" : "")
@@ -359,8 +370,8 @@ Controls.Control {
             statusLabel.objectName: (root.flatBluetooth ? "wirelessMetadata-" : "wirelessUnusedMetadata-") + root.entry.path
             statusLabel.visible: !root.connectedReading && !!statusLabel.text
             statusLabel.Accessible.ignored: root.connectedReading
-            statusLabel.y: statusAtRest ? nameArea.y + nameArea.height + Style.spaceAttached : root.nearby ? root.nearbyBaseHeight : baseHeight
-            statusLabel.color: root.nearby && root.failureText && !root.entry.blocked ? PopupStyle.error : blocked ? PopupStyle.disabledText : PopupStyle.secondary
+            statusLabel.y: statusAtRest ? nameArea.y + nameArea.height + titleGap : root.nearby ? root.nearbyBaseHeight : baseHeight
+            statusLabel.color: root.nearby && root.failureText && !root.entry.blocked ? root.adwaita?.error ?? PopupStyle.error : blocked ? root.disabledInk : root.secondary
             errorLabel.objectName: (root.flatBluetooth ? "bluetoothRowError-" : "wirelessUnusedError-") + root.entry.path
             errorLabel.Accessible.name: root.failureText
             readingLeading: root.flatBluetooth
@@ -368,12 +379,14 @@ Controls.Control {
             Rectangle {
                 objectName: "pairingCard-" + root.entry.path
                 z: -2
-                x: -Style.popupQuietPaintInsetX
-                width: bluetoothRow.width + 2 * Style.popupQuietPaintInsetX
+                x: -bluetoothRow.feedbackInset
+                width: bluetoothRow.width + 2 * bluetoothRow.feedbackInset
                 height: root.contentItem.height
-                radius: Style.popupInnerRadius * root.controls.detailCornerScale
-                color: PopupStyle.translucent(PopupStyle.foreground, 0.04)
-                visible: root.flatBluetooth && (root.nearby && credential.visible || root.confirming)
+                radius: root.adwaita?.groupRadius ?? (Style.popupInnerRadius * root.controls.detailCornerScale)
+                color: root.adwaita?.group ?? PopupStyle.translucent(PopupStyle.foreground, 0.04)
+                border.width: root.adwaita?.light ? 1 : 0
+                border.color: root.adwaita?.light ? root.adwaita.ink(0.12) : "transparent"
+                visible: root.flatBluetooth && (root.nearby && credential.visible || root.confirming && !root.adwaita)
             }
             readingSlot.y: ((root.nearby ? root.nearbyBaseHeight : baseHeight) - Style.popupListReadingSize) / 2
             readingComponent: Component {
@@ -382,14 +395,14 @@ Controls.Control {
                     text: root.controls.deviceGlyph(root.entry)
                     fontSize: Style.popupListReadingSize
                     verticalInkCentered: true
-                    color: root.connectedReading ? PopupStyle.activeBackground : PopupStyle.secondary
+                    color: root.connectedReading ? root.adwaita?.accent ?? PopupStyle.activeBackground : root.secondary
                 }
             }
             command.objectName: "bluetoothPrimary-" + root.entry.path
             popupHost: root.controls.popupHost
             // The Network Disconnect pill's compact geometry, independent of filled buttons.
             command.minimumTargetHeight: Style.popupTrailingActionWidth
-            command.paintVerticalInset: 2
+            command.paintVerticalInset: root.adwaita ? 0 : 2
             command.paintRadius: Style.popupDetailRadius
             command.topPadding: 2
             command.bottomPadding: 2
@@ -404,7 +417,7 @@ Controls.Control {
             command.Accessible.description: root.primaryAccessibleDescription
             command.visible: root.flatBluetooth && !root.entry.blocked && root.controls.observedPower !== null && !root.confirming && !root.prompt && !root.credentialShowing
             command.enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.powered && root.entry.available !== false && !root.entry.blocked
-            command.label.color: root.rowPending && !root.primaryPending && root.controls.operationMarked ? PopupStyle.disabledText : command.textColor
+            command.label.color: root.rowPending && !root.primaryPending && root.controls.operationMarked ? root.disabledInk : command.textColor
             menu.objectName: (root.flatBluetooth ? "wirelessMore-" : "wirelessUnusedMore-") + root.entry.path
             menu.name: "Actions for " + root.entry.name
             menu.description: menu.name
@@ -420,10 +433,11 @@ Controls.Control {
                 visible: root.connectedReading
                 text: ["Connected", root.connectedTail].filter(Boolean).join(" · ")
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.secondary
+                color: root.secondary
                 elide: Text.ElideRight
                 Accessible.ignored: true
                 PopupTooltip {
+                    adwaita: root.adwaita
                     target: connectedLine
                     text: root.entry.address || root.connectedTail
                     textElided: connectedLine.truncated && !!root.connectedTail
@@ -447,7 +461,7 @@ Controls.Control {
                     font.features: {
                         "tnum": 1
                     }
-                    color: PopupStyle.secondary
+                    color: root.secondary
                     Accessible.ignored: true
                 }
                 BatteryIcon {
@@ -456,8 +470,8 @@ Controls.Control {
                     y: batteryText.baselineOffset - 11.25
                     available: root.hasDeviceBattery
                     percentage: root.hasDeviceBattery ? root.entry.battery : 0
-                    color: PopupStyle.secondary
-                    fillColor: PopupStyle.secondary
+                    color: root.secondary
+                    fillColor: root.secondary
                     charging: false
                     holding: false
                 }
@@ -688,8 +702,8 @@ Controls.Control {
         }
         Column {
             // Like the pairing prompt: on the row's text column, 8px off the card edge.
-            x: root.flatBluetooth ? Style.popupListReadingSize + Style.popupGlyphGutterGap : 0
-            width: parent.width - x - (root.flatBluetooth ? Style.spaceRelated : 0)
+            x: root.flatBluetooth ? bluetoothRow.textX : 0
+            width: parent.width - x - (root.flatBluetooth ? bluetoothRow.trailingInset : 0)
             visible: root.confirming
             opacity: confirmationEntrance.amount
             spacing: Style.innerInset
@@ -705,7 +719,7 @@ Controls.Control {
                 width: parent.width
                 text: !root.confirming ? "" : root.flatBluetooth ? "Forget " + root.entry.name + "? Pair it again to reconnect." : root.controls.confirmation.action === "forget" ? "Forget device?" : root.controls.confirmation.value ? "Trust device?" : "Remove trust?"
                 wrapMode: Text.Wrap
-                color: root.flatBluetooth ? PopupStyle.foreground : PopupStyle.foreground
+                color: root.adwaita?.foreground ?? PopupStyle.foreground
                 font.pixelSize: Style.primarySize
             }
             Row {
@@ -722,6 +736,7 @@ Controls.Control {
                 }
                 PopupDetailCommand {
                     id: confirmForget
+                    adwaita: root.adwaita
                     animationsEnabled: root.animationsEnabled
                     objectName: root.flatBluetooth ? "wirelessConfirm" : "wirelessUnusedConfirm"
                     cornerScale: root.controls.detailCornerScale
@@ -734,7 +749,7 @@ Controls.Control {
                     text: !root.confirming ? "Confirm" : root.controls.confirmation.action === "forget" ? "Forget" : root.controls.confirmation.value ? "Trust" : "Remove trust"
                     enabled: !!root.controls.controller && root.controls.controller.ready && root.controls.observedPower !== null
                     pending: root.rowPending
-                    label.color: root.rowPending && root.controls.operationMarked ? PopupStyle.disabledText : textColor
+                    label.color: root.rowPending && root.controls.operationMarked ? root.disabledInk : textColor
                     Accessible.description: root.rowPending ? root.controls.waitingReason : ""
                     onClicked: {
                         if (!root.controls.actionable)
@@ -746,6 +761,7 @@ Controls.Control {
                 }
                 PopupDetailCommand {
                     id: cancelConfirmation
+                    adwaita: root.adwaita
                     cornerScale: root.controls.detailCornerScale
                     animationsEnabled: root.animationsEnabled
                     objectName: root.flatBluetooth ? "wirelessCancelConfirmation" : "wirelessUnusedCancelConfirmation"
@@ -789,12 +805,13 @@ Controls.Control {
             }
         }
         PopupCredentialPrompt {
+            adwaita: root.adwaita
             id: credential
             objectName: "wirelessCredential-" + root.entry.path
             // The prompt belongs to its row: it starts in the row's text column.
             // Field on the row's text column, 8px off the card edge; the prompt's own ring room is inside.
-            x: root.flatBluetooth ? Style.popupListReadingSize + Style.popupGlyphGutterGap - Style.focusRingWidth - Style.focusRingOffset : 0
-            width: parent.width - x - (root.flatBluetooth ? Style.spaceRelated - Style.focusRingWidth - Style.focusRingOffset : 0)
+            x: root.flatBluetooth ? bluetoothRow.textX - Style.focusRingWidth - Style.focusRingOffset : 0
+            width: parent.width - x - (root.flatBluetooth ? bluetoothRow.trailingInset - Style.focusRingWidth - Style.focusRingOffset : 0)
             active: false
             visible: showing || departureHeight > 0 || implicitHeight > 0
             lease: root.credentialContext ? root.credentialContext.lease : ""

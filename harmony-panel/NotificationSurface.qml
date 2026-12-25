@@ -104,6 +104,7 @@ PanelWindow {
     BandRegistry {
         id: registry
         parent: popupPlacementHost
+        adwaita: root.services.adwaitaPopupTheme ?? null
         controller: root.services.notificationState
         route: root.services
         screen: root.screen

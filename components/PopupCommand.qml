@@ -5,6 +5,7 @@ import "PanelStyle.js" as Style
 Controls.Control {
     id: root
     property string text: ""
+    property var adwaita: null
     property bool flat: false
     property bool checked: false
     readonly property bool down: pointer.down || spaceArmed
@@ -37,12 +38,19 @@ Controls.Control {
     property Component leadingComponent: null
     property real iconSpacing: Style.compactSpacing
     property alias label: label
-    readonly property color textColor: !enabled ? PopupStyle.disabledText : pending || !quiet || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : commandPointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+    readonly property color textColor: adwaita ? (!enabled ? adwaita.disabled : tier === "priority" ? "#ffffff" : adwaita.foreground) : !enabled ? PopupStyle.disabledText : pending || !quiet || checked ? PopupStyle.foreground : visualFocus ? PopupStyle.quietHoverText : commandPointerMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
     readonly property alias pointerMotion: commandPointerMotion
+    readonly property color adwaitaButtonFill: !adwaita ? "transparent" : quiet && (!enabled || pending) ? "transparent"
+        : !enabled ? adwaita.button
+        : tier === "priority" ? pending ? adwaita.accent
+            : commandPointerMotion.mix(adwaita.accent, Qt.tint(adwaita.accent, "#1affffff"), Qt.tint(adwaita.accent, "#33000006"))
+        : pending ? adwaita.button
+        : commandPointerMotion.mix(quiet ? "transparent" : adwaita.button,
+            quiet ? adwaita.hover : adwaita.buttonHover, quiet ? adwaita.pressed : adwaita.buttonPressed)
     // Navigation reserves divider space before the paint-only inset.
     property real backgroundTopInset: 0
     // Feedback owns breathing room; content padding must not move flat labels.
-    property real paintInsetX: quiet ? Math.min(0, Math.min(leftPadding, rightPadding) - Style.popupQuietFeedbackOutset) : 0
+    property real paintInsetX: quiet && !adwaita ? Math.min(0, Math.min(leftPadding, rightPadding) - Style.popupQuietFeedbackOutset) : 0
     readonly property real paintInsetY: paintVerticalInset >= 0 ? paintVerticalInset : quiet ? Math.min(Style.popupQuietPaintInsetY, Math.max(0, Math.min(topPadding, bottomPadding) - 2)) : 0
     signal keyboardActivated
     leftPadding: quiet ? 0 : Style.popupCommandInset
@@ -150,20 +158,22 @@ Controls.Control {
         pressed: root.down
     }
     background: Rectangle {
+        id: commandPaint
         objectName: "actionBackground"
         x: root.circularHover ? (root.width - width) / 2 : root.paintInsetX
         y: root.circularHover ? (root.height - height) / 2 : root.backgroundTopInset + root.paintInsetY
         width: root.circularHover ? Math.max(0, Math.min(root.width, root.height) - 2 * root.circularPaintInset) : Math.max(0, root.width - 2 * root.paintInsetX)
         height: root.circularHover ? width : Math.max(0, root.height - root.backgroundTopInset - 2 * root.paintInsetY)
-        border.width: root.quiet ? 0 : 1
+        border.width: root.quiet || root.adwaita ? 0 : 1
         border.color: Qt.tint(color, PopupStyle.buttonEdge)
-        radius: root.circularHover ? width / 2 : root.paintRadius * root.cornerScale
+        radius: root.circularHover ? width / 2 : root.adwaita?.controlRadius ?? (root.paintRadius * root.cornerScale)
         PopupFocusRing {
             active: root.enabled && root.visualFocus
             inset: root.ringInset
-            targetRadius: root.circularHover ? root.background.width / 2 : root.paintRadius * root.cornerScale
+            targetRadius: commandPaint.radius
+            ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
         }
-        color: root.pending ? (root.quiet && !root.checked ? "transparent" : root.tier === "priority" ? PopupStyle.translucent(PopupStyle.priorityFill, PopupStyle.buttonFillOpacity) : PopupStyle.buttonColor(root.enabled, false, root.checked, false, PopupStyle.buttonFillOpacity)) : root.tier === "priority" ? (root.enabled ? PopupStyle.translucent(commandPointerMotion.mix(PopupStyle.priorityFill, PopupStyle.priorityHover, PopupStyle.priorityPressed), PopupStyle.buttonFillOpacity) : PopupStyle.disabledFill) : root.quiet && !root.enabled ? "transparent" : root.quiet && !root.checked ? (root.visualFocus ? PopupStyle.quietFocus : commandPointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)) : !root.enabled || root.visualFocus || root.checked ? PopupStyle.buttonColor(root.enabled, root.down, root.visualFocus || root.checked, root.hovered, root.visualFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity) : commandPointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
+        color: root.adwaita ? root.adwaitaButtonFill : root.pending ? (root.quiet && !root.checked ? "transparent" : root.tier === "priority" ? PopupStyle.translucent(PopupStyle.priorityFill, PopupStyle.buttonFillOpacity) : PopupStyle.buttonColor(root.enabled, false, root.checked, false, PopupStyle.buttonFillOpacity)) : root.tier === "priority" ? (root.enabled ? PopupStyle.translucent(commandPointerMotion.mix(PopupStyle.priorityFill, PopupStyle.priorityHover, PopupStyle.priorityPressed), PopupStyle.buttonFillOpacity) : PopupStyle.disabledFill) : root.quiet && !root.enabled ? "transparent" : root.quiet && !root.checked ? (root.visualFocus ? PopupStyle.quietFocus : commandPointerMotion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)) : !root.enabled || root.visualFocus || root.checked ? PopupStyle.buttonColor(root.enabled, root.down, root.visualFocus || root.checked, root.hovered, root.visualFocus ? Math.max(0.8, PopupStyle.buttonFillOpacity) : PopupStyle.buttonFillOpacity) : commandPointerMotion.mix(PopupStyle.buttonFill, PopupStyle.buttonHover, PopupStyle.buttonPressed)
     }
     contentItem: Item {
         id: contents

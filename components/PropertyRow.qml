@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as Controls
 
 Controls.Control {
     id: root
+    property var adwaita: null
 
     property string label: ""
     property string value: ""
@@ -26,7 +27,7 @@ Controls.Control {
             text: root.label
             textFormat: Text.PlainText
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.secondary
+            color: root.adwaita?.secondary ?? PopupStyle.secondary
             wrapMode: Text.Wrap
         }
 
@@ -41,7 +42,7 @@ Controls.Control {
             textFormat: Text.PlainText
             font.family: root.monospace ? Style.monospaceFontFamily : root.font.family
             font.pixelSize: Style.contentSize
-            color: PopupStyle.foreground
+            color: root.adwaita?.foreground ?? PopupStyle.foreground
             horizontalAlignment: Text.AlignRight
             wrapMode: Text.Wrap
         }

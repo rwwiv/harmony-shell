@@ -18,7 +18,19 @@ Item {
     property bool freezeZone: false
     property bool interactive: true
     property bool embedded: false
-    readonly property real frameRadius: embedded ? 0 : 8 * sizeBoost
+    property var adwaita: null
+    property bool historyCard: false
+    property bool roundHistoryTop: true
+    property bool roundHistoryBottom: true
+    readonly property bool liveAdwaita: !embedded && !!adwaita
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: liveAdwaita && adwaita ? Qt.tint(adwaita.surface, adwaita.ink(0.72)) : adwaita?.secondary ?? PopupStyle.secondary
+    // Use opaque RGB for SVG paint; QML's alpha-first hex is not CSS alpha hex.
+    readonly property color artworkInk: adwaita ? Qt.tint(adwaita.surface, adwaita.ink(0.75)) : PopupStyle.foreground
+    readonly property real frameRadius: embedded ? (historyCard ? adwaita?.groupRadius ?? 0 : 0) : (adwaita?.frameRadius ?? 8) * sizeBoost
+    readonly property color frameFill: historyCard ? adwaita?.ink(adwaita.light ? 0.06 : 0.08) ?? "transparent"
+        : embedded ? "transparent" : adwaita?.surface ?? PopupStyle.osdSurface
+    readonly property color frameEdge: liveAdwaita && adwaita ? adwaita.ink(0.12) : PopupStyle.osdEdge
     // History can disclose a source stack without changing explicit commands.
     property bool disclosureOnClick: false
     property bool dismissOnClick: true
@@ -285,9 +297,19 @@ Item {
         width: root.width
         height: root.height
         radius: root.frameRadius
-        color: root.embedded ? "transparent" : PopupStyle.osdSurface
+        topLeftRadius: root.roundHistoryTop ? radius : 0
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: root.roundHistoryBottom ? radius : 0
+        bottomRightRadius: bottomLeftRadius
+        color: root.frameFill
         border.width: root.embedded ? 0 : Style.osdBorderWidth
-        border.color: PopupStyle.osdEdge
+        border.color: root.frameEdge
+        Rectangle {
+            visible: root.historyCard && !root.roundHistoryTop
+            width: parent.width
+            height: 1
+            color: root.adwaita?.separator ?? PopupStyle.popupEdge
+        }
         // Reveal the card silhouette, not a second pill with a rounded leading edge.
         Item {
             objectName: "notificationProgress"
@@ -319,7 +341,7 @@ Item {
             // Share the summary/dismiss header centre, independent of body height.
             x: (13.2 + 24.2 / 2) * root.sizeBoost - width / 2
             y: (44 * root.sizeBoost - height) / 2
-            width: 20 * root.sizeBoost
+            width: (root.liveAdwaita ? 22 : 20) * root.sizeBoost
             height: width
             source: root.artworkSource
             onStatusChanged: if (status === Image.Error) {
@@ -341,7 +363,7 @@ Item {
             width: artwork.width
             height: artwork.height
             text: root.lifted ? root.lifted[1] : ""
-            color: PopupStyle.foreground
+            color: root.foreground
             font.family: Style.monospaceFontFamily
             font.pixelSize: artwork.width / 1.1
             horizontalAlignment: Text.AlignHCenter
@@ -357,7 +379,7 @@ Item {
             height: artwork.height
             visible: !root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
             sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
-            source: visible ? "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22"><path stroke="' + PopupStyle.foreground + '" stroke-width="1.5" fill="none" d="M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"/></svg>') : ""
+            source: visible ? "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22"><path stroke="' + root.artworkInk + '" stroke-width="1.5" fill="none" d="M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"/></svg>') : ""
         }
         Text {
             id: summaryLabel
@@ -368,8 +390,10 @@ Item {
             text: root.summary
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: root.hasDefault || root.disclosureOnClick ? summaryMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : PopupStyle.foreground
+            color: root.adwaita ? root.foreground : root.hasDefault || root.disclosureOnClick
+                ? summaryMotion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText) : PopupStyle.foreground
             font.pixelSize: Style.contentSize
+            font.weight: root.liveAdwaita ? Font.DemiBold : Font.Normal
         }
         PointerMotion {
             id: summaryMotion
@@ -385,7 +409,7 @@ Item {
             y: summaryLabel.y
             width: root.entry.count > 1 ? repeatMetrics.advanceWidth + 4 * root.sizeBoost : 0
             text: root.entry.count > 1 ? " ×" + root.entry.count : ""
-            color: PopupStyle.secondary
+            color: root.secondary
             font.pixelSize: Style.quietSize
         }
         TextMetrics {
@@ -441,6 +465,7 @@ Item {
                 onHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
                 onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
                 Controls.ScrollBar.vertical: PopupScrollIndicator {
+                    adwaita: root.adwaita
                     view: bodyView
                     parent: bodyView
                     visible: bodyView.interactive
@@ -467,7 +492,7 @@ Item {
                         wrapMode: Text.Wrap
                         maximumLineCount: root.bodyDisclosureActive ? 2147483647 : 2
                         elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
-                        color: PopupStyle.secondary
+                        color: root.secondary
                         font.pixelSize: Style.quietSize
                     }
                 }
@@ -480,7 +505,7 @@ Item {
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: root.bodyDisclosureActive ? Text.ElideNone : Text.ElideRight
-                    color: PopupStyle.secondary
+                    color: root.secondary
                     font: bodyLabel.font
                 }
             }
@@ -515,7 +540,7 @@ Item {
             }
             RowLayout {
                 id: actionRow
-                x: -Style.popupQuietFeedbackOutset
+                x: root.liveAdwaita ? 0 : -Style.popupQuietFeedbackOutset
                 width: contents.width - x
                 visible: root.actions.length > 0 && !root.readOnly
                 spacing: 4 * root.sizeBoost
@@ -523,13 +548,14 @@ Item {
                     model: root.actions.slice(0, root.actions.length > 2 ? 1 : 2)
                     delegate: PopupDetailCommand {
                         id: commandControl
+                        adwaita: root.adwaita
                         required property var modelData
                         required property int index
                         property var presentedAction
                         Component.onCompleted: presentedAction = root.actions[index]
                         objectName: "notificationAction"
-                        flat: true
-                        tier: "quiet"
+                        flat: !root.liveAdwaita
+                        tier: root.liveAdwaita ? "direct" : "quiet"
                         text: modelData.text
                         Layout.preferredWidth: Math.min(root.actionWidthLimit, Math.ceil(implicitWidth))
                         font.family: summaryLabel.font.family
@@ -560,6 +586,7 @@ Item {
                 }
                 PopupOverflow {
                     id: overflow
+                    adwaita: root.adwaita
                     objectName: "notificationOverflow"
                     visible: root.actions.length > 2
                     enabled: root.interactive && !root.readOnly
@@ -597,6 +624,7 @@ Item {
         }
         PopupIconButton {
             id: bodyExpand
+            adwaita: root.adwaita
             objectName: "notificationExpand"
             x: dismissButton.x
             // Stay beside the second preview line, including while expanded.
@@ -715,6 +743,7 @@ Item {
         }
         PopupIconButton {
             id: dismissButton
+            adwaita: root.adwaita
             objectName: "notificationDismiss"
             x: root.width - root.readingRight - (width - dismissMetrics.advanceWidth) / 2 - dismissMetrics.tightBoundingRect.x - dismissMetrics.tightBoundingRect.width
             y: (44 * root.sizeBoost - height) / 2

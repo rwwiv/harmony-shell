@@ -7,6 +7,7 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
+    property var adwaita: null
     property var portalProbe: null
     property var vpnState: null
     signal closePopupRequested
@@ -31,6 +32,7 @@ ModuleButton {
         color: root.foregroundColor
     }
     menuComponent: NetworkMenu {
+        adwaita: root.adwaita
         firstRead: root.snapshot?.firstRead === true
         animationsEnabled: root.animationsEnabled
         controller: root.controller

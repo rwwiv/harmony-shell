@@ -8,6 +8,7 @@ import "Network.js" as Network
 
 Control {
     id: root
+    property var adwaita: null
     required property var connection
     property string primaryLabel: ""
     property bool animationsEnabled: true
@@ -17,6 +18,8 @@ Control {
     // Overrides the status line under the connection's name.
     property string statusText: ""
     property bool expanded: false
+    property bool showSeparator: false
+    readonly property int textInset: Style.wirelessRowInset + Style.popupListReadingSize + Style.wirelessIconGap
     readonly property var reading: current ? connection : ({})
     readonly property bool wifi: connection.kind === "wifi"
     readonly property string addresses: !current ? qsTr("Unknown") : connection.ipv4 && connection.ipv4.length ? connection.ipv4.join(", ") : qsTr("No IPv4")
@@ -50,26 +53,35 @@ Control {
     padding: 0
     implicitHeight: contentItem.implicitHeight
     component Detail: PropertyRow {
+        adwaita: root.adwaita
         width: parent ? parent.width : 0
         horizontalPadding: 0
     }
     contentItem: ColumnLayout {
         spacing: 0
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            visible: root.showSeparator
+            color: root.adwaita?.separator ?? PopupStyle.popupEdge
+        }
         RowLayout {
             objectName: "connectionSummary"
             Layout.fillWidth: true
-            Layout.minimumHeight: Style.popupDeviceHeight
-            spacing: Style.spaceRelated
+            Layout.leftMargin: Style.wirelessRowInset
+            Layout.rightMargin: Style.wirelessActionInset
+            Layout.minimumHeight: Math.max(Style.wirelessBoxedRowHeight, identityBlock.implicitHeight + 2 * Style.wirelessHeadingGap)
+            spacing: Style.wirelessActionGap
             Item {
                 objectName: "connectionGlyph"
                 Layout.alignment: Qt.AlignVCenter
-                Layout.rightMargin: Style.popupGlyphGutterGap - Style.spaceRelated
+                Layout.rightMargin: Style.wirelessIconGap - Style.wirelessActionGap
                 implicitWidth: Style.popupListReadingSize
                 implicitHeight: Style.popupListReadingSize
                 NetworkIcon {
                     anchors.centerIn: parent
                     scale: 0.943
-                    color: root.current ? PopupStyle.activeBackground : PopupStyle.secondary
+                    color: root.current ? root.adwaita?.accent ?? PopupStyle.activeBackground : root.adwaita?.secondary ?? PopupStyle.secondary
                     networkState: ({
                             available: true,
                             connected: true,
@@ -80,9 +92,10 @@ Control {
                 }
             }
             ColumnLayout {
+                id: identityBlock
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 0
+                spacing: Style.wirelessTitleGap
                 NetworkNameScroll {
                     id: nameScroll
                     objectName: "connectionNameScroll"
@@ -95,6 +108,7 @@ Control {
                     // Selection/copy keeps stationary text under the pointer.
                     selecting: summaryName.activeFocus || summaryName.selectedText.length > 0
                     SelectableLabel {
+                        color: root.adwaita?.foreground ?? PopupStyle.foreground
                         id: summaryName
                         objectName: "connectionSummaryText"
                         // TextArea clips its own text, so expose the entire line before moving it.
@@ -114,7 +128,7 @@ Control {
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: root.summaryStatus
-                    color: PopupStyle.secondary
+                    color: root.adwaita?.secondary ?? PopupStyle.secondary
                     font.pixelSize: Style.quietSize
                     elide: Text.ElideRight
                 }
@@ -129,9 +143,12 @@ Control {
                 implicitWidth: Style.popupTrailingActionWidth
                 implicitHeight: Style.popupTrailingActionWidth
                 PopupIconButton {
+                    adwaita: root.adwaita
                     id: disclosure
                     objectName: "connectionDetailsToggle"
-                    anchors.fill: parent
+                    x: Style.wirelessActionInset - Style.wirelessEndIconInset
+                    width: parent.width
+                    height: parent.height
                     visible: root.current
                     iconComponent: Component {
                         UtilityIcon {
@@ -152,10 +169,11 @@ Control {
         Label {
             objectName: "disconnectFeedback"
             Layout.fillWidth: true
-            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap
+            Layout.leftMargin: root.textInset
+            Layout.rightMargin: Style.wirelessActionInset
             visible: text.length > 0
             text: root.summaryError
-            color: PopupStyle.error
+            color: root.adwaita?.error ?? PopupStyle.error
             font.pixelSize: Style.quietSize
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
@@ -166,9 +184,9 @@ Control {
             animationsEnabled: root.animationsEnabled
             focusTarget: disclosure
             Layout.fillWidth: true
-            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap
-            Layout.rightMargin: Style.popupTrailingActionWidth + Style.spaceRelated
-            spacing: Style.spaceRelated
+            Layout.leftMargin: root.textInset
+            Layout.rightMargin: Style.wirelessActionInset
+            spacing: Style.wirelessHeadingGap
             // Room inside the clipped section, so the gaps collapse with it.
             Item {
                 width: parent.width
@@ -203,7 +221,7 @@ Control {
             }
             Item {
                 width: parent.width
-                height: 0
+                height: root.adwaita ? Style.wirelessHeadingGap : 0
             }
         }
     }

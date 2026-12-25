@@ -38,6 +38,9 @@ Screenshots include live cards and open history by default. Set
 `notifications.includeInScreenshots` to `false` to suppress both. The separate
 `appearance.notificationGrouping` setting changes only history layout.
 
+`appearance.adwaitaPopups` also styles incoming cards and their overflow edges.
+It does not change delivery, expiry, actions, or stacking.
+
 ## Checks
 
 `make check` checks syntax. On your desktop, `./scripts/test-notifications.sh`

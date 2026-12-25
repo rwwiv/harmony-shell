@@ -5,6 +5,7 @@ import "PanelStyle.js" as Style
 // Item-only, like FloatingDropdown: no independent native window or focus grab.
 Controls.Popup {
     id: root
+    property var adwaita: null
     property bool animationsEnabled: true
     property var target: null
     property Item host: Controls.Overlay.overlay
@@ -26,16 +27,20 @@ Controls.Popup {
     parent: host
     popupType: Controls.Popup.Item
     width: Math.min(160, host ? Math.max(0, host.width - Style.popupShadowPadding * 2) : 160)
-    implicitHeight: actions.implicitHeight + 2 * Style.compactSpacing
+    implicitHeight: actions.implicitHeight + 2 * verticalPadding
     x: Math.max(Style.popupShadowPadding, Math.min(requestedPosition.x, (host ? host.width : width) - width - Style.popupShadowPadding))
     y: Math.max(Style.popupShadowPadding, Math.min(requestedPosition.y, (host ? host.height : height) - height - Style.popupShadowPadding))
     padding: 0
-    verticalPadding: Style.compactSpacing
+    horizontalPadding: adwaita ? 6 : 0
+    verticalPadding: adwaita ? 6 : Style.compactSpacing
     focus: true
     modal: false
     dim: false
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-    background: PopupSurface { color: PopupStyle.smallPopupSurface }
+    background: PopupSurface {
+        adwaita: root.adwaita
+        nestedMenu: true
+    }
     onAboutToShow: {
         entrance.stop();
         opacity = animationsEnabled ? 0 : 1;
@@ -59,9 +64,12 @@ Controls.Popup {
     contentItem: Column {
         id: actions
         PopupActionRow {
+            adwaita: root.adwaita
+            grouped: !!adwaita
             animationsEnabled: root.animationsEnabled
             objectName: "copyTextAction"
-            cornerRadius: 0
+            cornerRadius: adwaita?.controlRadius ?? 0
+            horizontalPadding: adwaita ? 12 : Style.innerInset
             width: parent.width
             text: "Copy"
             enabled: root.target !== null && root.target.selectedText.length > 0
@@ -71,9 +79,12 @@ Controls.Popup {
             }
         }
         PopupActionRow {
+            adwaita: root.adwaita
+            grouped: !!adwaita
             animationsEnabled: root.animationsEnabled
             objectName: "selectAllTextAction"
-            cornerRadius: 0
+            cornerRadius: adwaita?.controlRadius ?? 0
+            horizontalPadding: adwaita ? 12 : Style.innerInset
             width: parent.width
             text: "Select all"
             enabled: root.target !== null && root.target.text.length > 0

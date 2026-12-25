@@ -524,11 +524,12 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
 - `PopupListRow`: named `option` (default) and `action` variants. `text`,
   `statusText`, `errorText` and `readingText` are caller-owned words;
   `readingComponent` is the option's 16px glyph slot, and `nameTrailingComponent`
-  is inline annotation. Option rows reserve the 32px menu lane on every row,
-  outdent feedback/hit paint 6px, inset their focus ring and expose `current` as
-  checked without a mark. An optional `commandText` pill names the option's
-  action without a second hit target or Tab stop. `actions` uses PopupOverflow's entries. The menu target
-  never chooses the option; Menu, Shift+F10 and right-click return focus to the
+  is inline annotation. Option rows reserve the 32px menu lane only where there
+  are menu actions. They outdent feedback/hit paint 6px, inset their focus ring
+  and expose `current` as checked without a mark. An optional `commandText` pill
+  names the option's action without a second hit target or Tab stop. `actions`
+  uses PopupOverflow's entries. The menu target never chooses the option;
+  Menu, Shift+F10 and right-click return focus to the
   row with modality kept. `pending`/`inFlight` retain full paint and refuse
   activation; the status takes `pendingText` after `pendingDelay`. `inert`
   options stay focusable and refuse activation; `blocked` also supplies
@@ -583,6 +584,7 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   chain. Used by headers, properties, paragraphs, warnings, and errors.
 - `FloatingDropdown`: item-only Basic.Popup with `trigger`, optional `host` bounds
   (window overlay by default), and read-only visible `surface` for input masks.
+  Its fill and edge distinguish it from the parent even without a shadow.
   Supply `contentItem` with an implicit height. It aligns to its trigger, flips
   above when below has insufficient room, and bounds its size to the host. Outside
   press excludes the trigger so it can toggle without reopening; Escape closes the

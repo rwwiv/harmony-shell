@@ -7,6 +7,7 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
+    property var adwaita: null
     readonly property var view: BluetoothView.view(snapshot)
     readonly property bool unresolved: !view.available && !!controller && !controller.unavailable && controller.service !== "absent"
         && !controller.errorText && (!controller.ready || controller.snapshot.adapters.length > 0)
@@ -26,6 +27,7 @@ ModuleButton {
         color: root.foregroundColor
     }
     menuComponent: BluetoothMenu {
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled
         controller: root.controller
         bluetoothState: root.view

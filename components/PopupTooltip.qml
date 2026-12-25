@@ -8,6 +8,7 @@ Controls.Popup {
     id: root
 
     required property Item target
+    property var adwaita: null
     property Item host: Controls.Overlay.overlay
     property Item anchorItem: target
     property Item clampItem: host
@@ -98,15 +99,17 @@ Controls.Popup {
     x: Math.max(clampRect.x, Math.min(anchorRect.x + (anchorRect.width - width) / 2, clampRect.x + clampRect.width - width))
     y: below ? belowY : aboveY
     margins: 0
-    horizontalPadding: Style.spaceRelated
-    verticalPadding: Style.spaceAttached
+    horizontalPadding: adwaita ? 10 : Style.spaceRelated
+    verticalPadding: adwaita ? 6 : Style.spaceAttached
     focus: false
     modal: false
     dim: false
     closePolicy: Controls.Popup.NoAutoClose
     background: PopupSurface {
-        color: PopupStyle.smallPopupSurface
-        radius: Style.popupInnerRadius * PopupStyle.cornerScale
+        color: root.adwaita ? "#cc000006" : PopupStyle.smallPopupSurface
+        radius: root.adwaita?.controlRadius ?? (Style.popupInnerRadius * PopupStyle.cornerScale)
+        border.color: root.adwaita ? "#1affffff" : PopupStyle.surfaceEdge
+        shadowEnabled: !root.adwaita
     }
     contentItem: Item {
         implicitWidth: Math.max(label.implicitWidth, descriptionLabel.visible ? descriptionLabel.implicitWidth : 0, failureLabel.visible ? failureLabel.implicitWidth : 0)
@@ -123,7 +126,7 @@ Controls.Popup {
                 wrapMode: Text.Wrap
                 font.family: root.font.family
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.foreground
+                color: root.adwaita ? "#ffffff" : PopupStyle.foreground
             }
             Text {
                 id: descriptionLabel
@@ -134,7 +137,7 @@ Controls.Popup {
                 wrapMode: Text.Wrap
                 font.family: root.font.family
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.secondary
+                color: root.adwaita ? "#ccffffff" : PopupStyle.secondary
             }
             Text {
                 id: failureLabel
@@ -145,7 +148,7 @@ Controls.Popup {
                 wrapMode: Text.Wrap
                 font.family: root.font.family
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.error
+                color: root.adwaita ? "#ff9498" : PopupStyle.error
             }
         }
     }

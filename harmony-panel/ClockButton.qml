@@ -6,6 +6,7 @@ ModuleButton {
     // Injected shared SystemClock date; this view owns no clock or timer.
     property date now: new Date(NaN)
     property var calendarState: null
+    property var adwaita: null
     property var accountsRunner: null
     signal closePopupRequested
     readonly property bool available: !isNaN(now.getTime())
@@ -46,6 +47,7 @@ ModuleButton {
         }
     }
     menuComponent: CalendarMenu {
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled
         now: root.now
         calendarState: root.calendarState

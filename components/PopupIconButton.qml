@@ -41,6 +41,7 @@ PopupDetailCommand {
     label.visible: iconComponent === null
     PopupTooltip {
         id: tooltip
+        adwaita: root.adwaita
 
         target: root
         host: root.tooltipHost ?? root.Controls.Overlay.overlay

@@ -96,6 +96,11 @@ check the journal for the field that failed.
   (`tile` or `well`). Set `notificationGrouping` to `false` for flat history,
   `notificationDismissAnimation` to `fade` instead of `slide`, or
   `calendarMonthFadeTogether` to `false` to keep the agenda opaque.
+- `appearance.adwaitaPopups` defaults to `false`. Set it to `true` to try the
+  Adwaita-styled Controls, Audio (output and microphone), Session, Network,
+  Bluetooth, Battery, Calendar, Tailscale, Tunnels, Notification History, and
+  Now Playing popups.
+  Their QML controls follow the desktop's light or dark style; no GTK runtime is required.
 - `bluetooth.popupAgent` controls incoming Bluetooth input-device trust prompts
   while the popup owns the lease. It defaults on; pairing initiated by another
   device is not accepted.

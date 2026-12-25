@@ -5,6 +5,7 @@ import "PanelStyle.js" as Style
 Controls.ScrollBar {
     id: root
     required property Flickable view
+    property var adwaita: null
     property bool held: false
     readonly property bool shown: size < 1 && (held || hovered || pressed)
     parent: view.parent
@@ -46,9 +47,10 @@ Controls.ScrollBar {
     contentItem: Rectangle {
         implicitWidth: 4
         implicitHeight: 40
-        radius: Style.radius
+        radius: root.adwaita ? width / 2 : Style.radius
         border.width: Style.borderWidth
-        color: root.pressed ? PopupStyle.foreground : PopupStyle.secondary
+        color: root.adwaita ? root.adwaita.ink(root.pressed ? 0.70 : root.hovered ? 0.40 : 0.20)
+            : root.pressed ? PopupStyle.foreground : PopupStyle.secondary
         opacity: root.shown ? 1 : 0
     }
 }

@@ -6,6 +6,7 @@ import "PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    property var adwaita: null
     property string variant: "passphrase"
     property string lease: ""
     property int requestId: 0
@@ -358,7 +359,7 @@ Controls.Control {
                 text: root.hasField ? root.fieldLabel : root.variant === "confirm-code" ? "Pair if the device shows this code." : root.displayText
                 textFormat: Text.PlainText
                 font.pixelSize: root.hasField ? Style.quietSize : Style.contentSize
-                color: root.hasField ? PopupStyle.secondary : PopupStyle.foreground
+                color: root.hasField ? root.adwaita?.secondary ?? PopupStyle.secondary : root.adwaita?.foreground ?? PopupStyle.foreground
                 wrapMode: Text.Wrap
             }
             Column {
@@ -371,7 +372,7 @@ Controls.Control {
                     visible: root.hasField
                     readOnly: root.submitted
                     font.pixelSize: Style.popupFieldTextSize
-                    color: PopupStyle.foreground
+                    color: root.adwaita?.foreground ?? PopupStyle.foreground
                     placeholderText: ""
                     echoMode: root.variant === "passphrase" && root.passwordVisible ? TextInput.Normal : TextInput.Password
                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | (root.variant === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNone)
@@ -381,13 +382,14 @@ Controls.Control {
                     bottomPadding: topPadding
                     leftPadding: Style.popupFieldInset
                     rightPadding: root.variant === "passphrase" ? visibilityButton.width + Style.spaceAttached * 2 : Style.popupFieldInset
-                    selectionColor: PopupStyle.buttonFocus
-                    selectedTextColor: PopupStyle.foreground
+                    selectionColor: root.adwaita?.accent ?? PopupStyle.buttonFocus
+                    selectedTextColor: root.adwaita ? "#ffffff" : PopupStyle.foreground
                     Accessible.name: root.fieldLabel
                     onCommitRequested: root.submit()
                     KeyNavigation.priority: KeyNavigation.BeforeItem
                     KeyNavigation.tab: root.variant === "passphrase" ? visibilityButton : commit
                     PopupIconButton {
+                        adwaita: root.adwaita
                         id: visibilityButton
                         property int pressRevision: -1
                         anchors.right: parent.right
@@ -448,13 +450,14 @@ Controls.Control {
                         }
                     }
                     background: Rectangle {
-                        color: PopupStyle.buttonFill
-                        radius: Style.popupButtonRadius * PopupStyle.cornerScale
+                        color: root.adwaita?.button ?? PopupStyle.buttonFill
+                        radius: root.adwaita?.controlRadius ?? (Style.popupButtonRadius * PopupStyle.cornerScale)
                         border.width: 1
-                        border.color: Qt.tint(color, PopupStyle.buttonEdge)
+                        border.color: root.adwaita?.outline ?? Qt.tint(color, PopupStyle.buttonEdge)
                         PopupFocusRing {
                             active: inputField.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(inputField.focusReason)
                             targetRadius: parent.radius
+                            ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
                         }
                     }
                 }
@@ -465,7 +468,7 @@ Controls.Control {
                     text: root.errorText
                     textFormat: Text.PlainText
                     font.pixelSize: Style.quietSize
-                    color: PopupStyle.error
+                    color: root.adwaita?.error ?? PopupStyle.error
                     wrapMode: Text.Wrap
                 }
                 Text {
@@ -478,7 +481,7 @@ Controls.Control {
                     font.features: ({
                             tnum: 1
                         })
-                    color: PopupStyle.foreground
+                    color: root.adwaita?.foreground ?? PopupStyle.foreground
                     Accessible.name: "Code: " + root.shownCode.split("").join(" ")
                 }
             }
@@ -491,6 +494,7 @@ Controls.Control {
             layoutDirection: Qt.RightToLeft
             PopupDetailCommand {
                 id: commit
+                adwaita: root.adwaita
                 text: root.verb
                 tier: "priority"
                 // Fully round compact pill, like row commands, not a filled form button.
@@ -507,11 +511,12 @@ Controls.Control {
             }
             PopupDetailCommand {
                 id: cancelButton
+                adwaita: root.adwaita
                 text: "Cancel"
                 tier: "quiet"
                 animationsEnabled: root.animationsEnabled
                 pending: root.submitted && !root.responseWithdrawable
-                label.color: waiting.marked && pending ? PopupStyle.disabledText : textColor
+                label.color: waiting.marked && pending ? root.adwaita?.disabled ?? PopupStyle.disabledText : textColor
                 Accessible.description: pending ? root.progressiveVerb : ""
                 onClicked: root.cancel()
             }

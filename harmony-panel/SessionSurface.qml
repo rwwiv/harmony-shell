@@ -8,6 +8,7 @@ import "components/PanelStyle.js" as Style
 Scope {
     id: root
     property bool animationsEnabled: true
+    property var adwaita: null
     required property var controller
     required property var coordinator
     property bool shown: false
@@ -150,6 +151,7 @@ Scope {
         height: Math.min(implicitHeight, Math.max(1, root.screenHeight - root.restScreenTop - 8))
         popupHost: root.window ? root.window.contentItem : null
         contentComponent: SessionMenu {
+            adwaita: root.adwaita
             controller: root.controller
             onConfirmationAccepted: root.close()
         }

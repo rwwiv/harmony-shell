@@ -9,6 +9,7 @@ ModuleButton {
     // Keep the same footprint at every position, including the end of the row.
     trailingTrim: Style.barAfterBatteryTrim
     property var snapshot: null
+    property var adwaita: null
     property var profiles: []
     property string activeProfile: ""
     readonly property var view: Battery.view(snapshot)
@@ -87,6 +88,7 @@ ModuleButton {
     }
 
     menuComponent: BatteryMenu {
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled
         batteryState: root.view
         firstRead: root.firstRead

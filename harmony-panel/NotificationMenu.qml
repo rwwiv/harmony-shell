@@ -12,6 +12,12 @@ FocusScope {
     id: view
 
     required property var controller
+    property var adwaita: null
+    readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
+    readonly property color errorColor: adwaita?.error ?? PopupStyle.error
+    readonly property color separator: adwaita ? adwaita.ink(adwaita.light ? 0.16 : 0.13) : PopupStyle.popupEdge
     property var dnd: null
     property bool groupSources: true
     property bool animationsEnabled: true
@@ -19,10 +25,10 @@ FocusScope {
     property Item popupHost: Controls.Overlay.overlay
     readonly property real popupRadius: 0
     // Match the 32px first row in Controls without clipping the 44px hit target.
-    readonly property real frameTopPadding: Style.outerInset - (Style.popupSwitchTarget - Style.popupTrailingActionWidth) / 2
-    readonly property real frameBottomPadding: notificationCount ? Style.popupFooterInset : Style.outerInset
+    readonly property real frameTopPadding: adwaita ? frameContentPadding : Style.outerInset - (Style.popupSwitchTarget - Style.popupTrailingActionWidth) / 2
+    readonly property real frameBottomPadding: adwaita ? frameContentPadding : notificationCount ? Style.popupFooterInset : Style.outerInset
     readonly property Item dropdownSurface: slots.find(slot => slot.card?.menuOpen)?.card.dropdownSurface || null
-    readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + PopupStyle.foreground + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
+    readonly property string bellArtwork: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="' + empty.artworkInk + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></g></svg>')
     property real clearAmount: 1
     readonly property int clearDuration: clearEntryDuration + Math.max(0, clearTargets.length - 1) * clearEntryDelay
     readonly property int clearEntryDelay: 55
@@ -35,23 +41,26 @@ FocusScope {
     property bool confirming: false
     readonly property alias edgeFade: fade
     property real entranceAmount: 1
-    readonly property real entriesHeight: groupSources ? Math.max(0, groups.reduce((sum, group) => sum + group.height + groupSpacing, -groupSpacing)) : slots.reduce((sum, slot) => sum + slot.height + Style.spaceRelated, -Style.spaceRelated)
+    readonly property real entriesHeight: groupSources ? groups.reduce((sum, group, index) => sum + group.height + groupGap(index), 0)
+        : slots.reduce((sum, slot, index) => sum + slot.height + (index ? cardSpacing : 0), 0)
     property var failedImages: []
     property int focusRevision: 0
     readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
     property var focusedKey: null
     readonly property alias footerCommand: clearTrigger
-    readonly property real footerSpacing: groupSources ? Style.spaceGroup : Style.spaceRelated
+    readonly property real adwaitaFooterDividerGap: 12
+    readonly property real footerSpacing: adwaita ? adwaitaFooterDividerGap + 5 : groupSources ? Style.spaceGroup : Style.spaceRelated
     readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || groups.some(group => group.animating) || slots.some(slot => slot.card?.bodyAnimating)
     readonly property real frameClearance: frameDevicePixelRatio > 0 ? 1 / frameDevicePixelRatio : 0
     readonly property real frameDevicePixelRatio: Screen.devicePixelRatio
     readonly property bool frozen: clearing || (inputPress.active && !!pointerPressTarget) || groups.some(group => group.animating || (surfaceActive && group.hovered) || group.pressing) || slots.some(slot => slot.card && ((surfaceActive && slot.card.hovered) || slot.card.pressing || slot.card.swipingAway || slot.card.menuOpen || slot.card.bodyAnimating || slot.bodyAnimating))
     readonly property bool groupClearArmed: clearSourceKey !== "" && !confirming
-    readonly property real groupSpacing: Style.popupTaskSpacing
+    readonly property real groupSpacing: adwaita ? 12 : Style.popupTaskSpacing
+    readonly property real cardSpacing: adwaita ? 12 : Style.spaceRelated
     property var groups: []
     property bool keyboardInput: false
     property bool keyboardNavigated: false
-    readonly property real listTop: header.height + Style.spaceRelated
+    readonly property real listTop: header.height + (adwaita ? 12 : Style.spaceRelated)
     readonly property int notificationCount: slots.filter(slot => slot.card).length
     readonly property alias listView: list
     property bool mapped: false
@@ -95,9 +104,16 @@ FocusScope {
         return icon || (desktop?.icon ? Quickshell.iconPath(desktop.icon, true) : "");
     }
 
+    function groupGap(index) {
+        if (!index)
+            return 0;
+        return adwaita && groups[index - 1]?.hasStack && !groups[index]?.hasStack ? 18 : groupSpacing;
+    }
     function arrangeGroups() {
         let y = 0;
-        for (const group of groups) {
+        for (let i = 0; i < groups.length; ++i) {
+            const group = groups[i];
+            y += groupGap(i);
             group.y = y;
             let localY = 0;
             let coveredBottom = 0;
@@ -121,11 +137,11 @@ FocusScope {
                     slot.card.enabled = index === 0 || (group.expanded && !group.animating);
                 }
                 coveredBottom = Math.max(coveredBottom, position + slot.height);
-                localY += slot.height + Style.spaceRelated;
+                localY += slot.height + group.entrySpacing;
             }
-            y += group.height + groupSpacing;
+            y += group.height;
         }
-        const maximum = list.originY + Math.max(0, y - groupSpacing - list.height);
+        const maximum = list.originY + Math.max(0, y - list.height);
         list.contentY = Math.max(list.originY, Math.min(list.contentY, maximum));
     }
     function beginClear(sourceKey = "") {
@@ -604,7 +620,7 @@ FocusScope {
                 slot.card.listY = y;
                 slot.card.heldHeight = slot.height;
             }
-            y += slot.height + Style.spaceRelated;
+            y += slot.height + cardSpacing;
         }
         if (groupSources)
             next = reconcileGroups(next, frozen);
@@ -759,6 +775,7 @@ FocusScope {
     }
     onFrozenChanged: if (shown && !frozen)
         thaw.start()
+    onAdwaitaChanged: if (shown) scheduleLayout()
     onGroupSourcesChanged: if (shown) {
         scrollController.stop();
         clearGroups();
@@ -936,22 +953,23 @@ FocusScope {
         width: view.width
 
         Item {
-            height: quiet.height
+            height: quiet.height + (view.adwaita ? 6 : 0)
             width: parent.width
 
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: quiet.verticalCenter
-                color: PopupStyle.foreground
+                color: view.foreground
                 font.pixelSize: Style.primarySize
                 text: qsTr("Do not disturb")
             }
             PopupSwitch {
                 id: quiet
+                adwaita: view.adwaita
 
                 Accessible.name: qsTr("Do not disturb")
                 anchors.right: parent.right
-                anchors.rightMargin: -inkInsetEnd
+                anchors.rightMargin: view.adwaita ? 0 : -inkInsetEnd
                 animationsEnabled: view.animationsEnabled
                 objectName: "historyDnd"
                 size: "compact"
@@ -961,7 +979,7 @@ FocusScope {
             }
         }
         Text {
-            color: PopupStyle.error
+            color: view.errorColor
             font.pixelSize: Style.quietSize
             text: view.dnd?.errorText || view.dnd?.actionError || ""
             textFormat: Text.PlainText
@@ -970,12 +988,12 @@ FocusScope {
             wrapMode: Text.Wrap
         }
         Rectangle {
-            color: PopupStyle.popupEdge
+            color: view.separator
             height: 1
             width: parent.width
         }
         Text {
-            color: PopupStyle.error
+            color: view.errorColor
             font.pixelSize: Style.quietSize
             text: view.controller.errorText
             textFormat: Text.PlainText
@@ -1006,12 +1024,13 @@ FocusScope {
             height: Math.max(0, Math.min(view.entriesHeight, view.maximumHeight - view.listTop - clearTrigger.height - view.footerSpacing))
             interactive: view.shown
             model: view.groupSources ? view.groups : view.slots
-            spacing: view.groupSources ? view.groupSpacing : Style.spaceRelated
+            spacing: view.groupSources ? 0 : view.cardSpacing
             width: view.width
             x: view.frameClearance
             y: view.frameClearance
 
             Controls.ScrollBar.vertical: PopupScrollIndicator {
+                adwaita: view.adwaita
                 anchors.bottom: undefined
                 anchors.top: undefined
                 height: list.height
@@ -1022,8 +1041,9 @@ FocusScope {
             }
             delegate: Item {
                 required property var modelData
+                required property int index
 
-                height: modelData.height
+                height: modelData.height + (view.groupSources ? view.groupGap(index) : 0)
                 width: list.width
             }
 
@@ -1032,6 +1052,7 @@ FocusScope {
 
                 effectTarget: viewport
                 fadeSize: Style.scrollEdgeFadeSize
+                boundSoftwareLayer: !!view.adwaita
                 view: list
             }
             TouchpadScrollController {
@@ -1044,11 +1065,12 @@ FocusScope {
         }
     }
     Rectangle {
+        objectName: "notificationFooterDivider"
         width: view.width
         height: 1
-        color: PopupStyle.popupEdge
+        color: view.separator
         visible: clearTrigger.visible
-        y: clearTrigger.y - view.footerSpacing / 2
+        y: view.adwaita ? view.listTop + list.height + view.adwaitaFooterDividerGap : clearTrigger.y - view.footerSpacing / 2
     }
     Text {
         objectName: "notificationCount"
@@ -1057,22 +1079,23 @@ FocusScope {
         visible: clearTrigger.visible
         opacity: clearTrigger.opacity
         text: view.notificationCount === 1 ? qsTr("1 notification") : qsTr("%1 notifications").arg(view.notificationCount)
-        font.pixelSize: Style.quietSize
-        color: PopupStyle.secondary
+        font.pixelSize: view.adwaita ? 12 : Style.quietSize
+        color: view.secondary
         elide: Text.ElideRight
     }
     NotificationClearButton {
         id: clearTrigger
+        adwaita: view.adwaita
 
         enabled: view.controller.actionable
         animationsEnabled: view.animationsEnabled
         armed: view.confirming
         background.objectName: "notificationClearSurface"
         flat: true
-        font.pixelSize: Style.quietSize
+        font.pixelSize: view.adwaita ? 14 : Style.quietSize
         label.elide: Text.ElideRight
         label.wrapMode: Text.NoWrap
-        leftPadding: Style.spaceRelated
+        leftPadding: view.adwaita ? 10 : Style.spaceRelated
         name: armed ? qsTr("Confirm clearing all notifications") : restText
         objectName: "notificationClearTrigger"
         opacity: view.clearSourceKey === "" ? view.clearAmount : 1
@@ -1099,6 +1122,7 @@ FocusScope {
     }
     NotificationCard {
         id: empty
+        adwaita: view.adwaita
 
         embedded: true
         entry: ({
@@ -1129,6 +1153,7 @@ FocusScope {
 
         NotificationSourceGroup {
             id: sourceGroup
+            adwaita: view.adwaita
 
             animationsEnabled: view.animationsEnabled
             clearArmed: view.groupClearArmed && view.clearSourceKey === sourceKey
@@ -1244,6 +1269,7 @@ FocusScope {
         readonly property real reservedTimeWidth: Math.max(timeMetrics.advanceWidth, ...["88:88", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].concat(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map(month => "28 " + month)).map(text => laneMetrics.advanceWidth(text)))
         readonly property bool selected: listOwner?.focusedKey === entry.key
         readonly property var sourceGroup: listOwner?.slots.find(slot => slot.key === entry.key)?.group || null
+        readonly property bool joined: !!adwaita && !!sourceGroup && sourceGroup.hasStack && (sourceGroup.expanded || sourceGroup.animating)
         readonly property bool stackDismissSuppressed: !!sourceGroup && sourceGroup.hasStack && (!sourceGroup.expanded || sourceGroup.animating) && sourceGroup.slots[0]?.card === card
         property bool swipingAway: false
         readonly property string timeLabel: Rules.receivedTime(new Date(entry.received), listOwner?.now || new Date())
@@ -1268,6 +1294,10 @@ FocusScope {
         dismissOnClick: false
         electronApps: listOwner?.controller?.electronApps || []
         embedded: true
+        adwaita: view.adwaita
+        historyCard: !!adwaita
+        roundHistoryTop: !sourceGroup || !joined || sourceGroup.slots[0]?.card === card
+        roundHistoryBottom: !sourceGroup || !joined || sourceGroup.slots[sourceGroup.slots.length - 1]?.card === card
         frameAlignmentMoving: listOwner?.frameAlignmentMoving || false
         frameDevicePixelRatio: listOwner?.frameDevicePixelRatio || 0
         frameOrigin: Qt.point(view.x, view.y + view.listTop + listY - view.listView.contentY)
@@ -1281,7 +1311,7 @@ FocusScope {
         width: view.width
 
         trailingComponent: Text {
-            color: PopupStyle.secondary
+            color: view.secondary
             font: timeMetrics.font
             horizontalAlignment: Text.AlignRight
             objectName: "notificationReceivedTime"
@@ -1363,6 +1393,7 @@ FocusScope {
             inset: true
             parent: card.paintedItem
             targetRadius: card.frameRadius
+            ringColor: view.adwaita?.focus ?? PopupStyle.focusRingColor
         }
         Rectangle {
             color: PopupStyle.attention

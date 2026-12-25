@@ -33,6 +33,11 @@ Scope {
     readonly property bool sessionActionsAvailable: primaryPanel && !screenshotBusy
     readonly property alias controlsIdentity: controlsIdentity
     readonly property var colorSchemeService: ColorScheme
+    readonly property var adwaitaPopupTheme: panelSettings.snapshot.appearance.adwaitaPopups ? adwaitaPalette : null
+    AdwaitaPopupPalette {
+        id: adwaitaPalette
+        light: ColorScheme.light
+    }
     readonly property alias audioInput: audioInput
     readonly property alias audioOutput: audioOutput
     readonly property alias osd: osd
@@ -406,6 +411,7 @@ Scope {
     }
     SessionSurface {
         id: sessionHost
+        adwaita: root.adwaitaPopupTheme
         screenshotBusy: screenshotSurface.busy
         animationsEnabled: root.animationsEnabled
         controller: sessionState

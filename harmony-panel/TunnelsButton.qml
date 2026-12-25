@@ -5,6 +5,7 @@ import "Tunnels.js" as Tunnels
 ModuleButton {
     id: root
     property var controller: null
+    property var adwaita: null
     visible: !!controller && controller.active
     accessibleName: "Tunnels" + (controller?.attention ? ", needs attention" : "")
     readonly property string summary: controller?.errorText || (controller?.firstRead ? "" : Tunnels.summary(controller?.tunnels || [], controller?.available === true))
@@ -24,6 +25,7 @@ ModuleButton {
         }
     }
     menuComponent: TunnelsMenu {
+        adwaita: root.adwaita
         controller: root.controller
         animationsEnabled: root.animationsEnabled
     }

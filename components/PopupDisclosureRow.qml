@@ -6,6 +6,7 @@ import "PanelStyle.js" as Style
 // A section row owns the whole pointer band; its caret is the single keyboard stop.
 Controls.Control {
     id: root
+    property var adwaita: null
     property string text: ""
     property bool expanded: false
     property bool animationsEnabled: true
@@ -33,11 +34,13 @@ Controls.Control {
         x: -Style.popupQuietPaintInsetX
         width: root.width + 2 * Style.popupQuietPaintInsetX
         height: root.height
-        color: !root.enabled ? "transparent" : caret.visualFocus ? PopupStyle.quietFocus : motion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
+        radius: root.adwaita?.controlRadius ?? 0
+        color: !root.enabled ? "transparent" : root.adwaita ? motion.mix("transparent", root.adwaita.hover, root.adwaita.pressed) : caret.visualFocus ? PopupStyle.quietFocus : motion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
         PopupFocusRing {
             active: root.enabled && caret.visualFocus
             inset: true
             targetRadius: parent.radius
+            ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
         }
     }
     contentItem: Item {
@@ -69,7 +72,7 @@ Controls.Control {
             text: root.text
             textFormat: Text.PlainText
             font: root.font
-            color: !root.enabled ? PopupStyle.disabledText : caret.visualFocus ? PopupStyle.quietHoverText : motion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
+            color: root.adwaita ? (root.enabled ? root.adwaita.foreground : root.adwaita.disabled) : !root.enabled ? PopupStyle.disabledText : caret.visualFocus ? PopupStyle.quietHoverText : motion.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText)
             elide: Text.ElideRight
             Accessible.ignored: true
         }

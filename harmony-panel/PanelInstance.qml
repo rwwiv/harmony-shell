@@ -467,6 +467,7 @@ Scope {
         }
         ClockButton {
             id: clockButton
+            adwaita: root.services.adwaitaPopupTheme ?? null
             parent: frame
             animationsEnabled: root.animationsEnabled
             objectName: "panelClock"
@@ -493,6 +494,7 @@ Scope {
         }
         NowPlayingButton {
             id: nowPlayingButton
+            adwaita: root.services.adwaitaPopupTheme ?? null
             parent: frame
             objectName: "panelNowPlaying"
             readonly property string popupAlignment: "center"
@@ -665,6 +667,7 @@ Scope {
             }
             VpnButton {
                 id: vpnButton
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 objectName: "vpn"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
@@ -697,6 +700,7 @@ Scope {
             }
             TunnelsButton {
                 id: tunnelsButton
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 objectName: "tunnels"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
@@ -712,6 +716,7 @@ Scope {
                 }
             }
             BluetoothButton {
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 id: bluetoothButton
                 objectName: "bluetooth"
                 animationsEnabled: root.animationsEnabled
@@ -723,6 +728,7 @@ Scope {
                 onPopupRequested: root.coordinator.toggle(root, bluetoothButton, "bluetooth", bluetoothButton.closeRequested)
             }
             NetworkButton {
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 id: networkButton
                 objectName: "network"
                 animationsEnabled: root.animationsEnabled
@@ -744,6 +750,7 @@ Scope {
             }
             AudioButton {
                 id: microphoneButton
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 objectName: "microphone"
                 inputLevel: inputLevelMonitor.level
                 inputLevelKnown: inputLevelMonitor.known
@@ -763,6 +770,7 @@ Scope {
             }
             AudioButton {
                 id: outputButton
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 objectName: "speaker"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
@@ -779,6 +787,7 @@ Scope {
             }
             BatteryButton {
                 id: batteryButton
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 objectName: "battery"
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
@@ -806,6 +815,7 @@ Scope {
                 readonly property Item popupAnchor: systemButtons.presented("notifications") ? bell : controlsButton
                 popupActive: root.ownsPopup && root.coordinator.current === bell && sharedPopup.opened
                 menuComponent: NotificationMenu {
+                    adwaita: root.services.adwaitaPopupTheme ?? null
                     controller: bell.controller.history
                     dnd: bell.controller.dndState
                     groupSources: root.services.settings?.snapshot.appearance.notificationGrouping !== false
@@ -819,6 +829,7 @@ Scope {
                 parent: frame
                 x: frame.controlsX
                 y: (frame.height - height) / 2
+                adwaita: root.services.adwaitaPopupTheme ?? null
                 showNotifications: !systemButtons.presented("notifications")
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch

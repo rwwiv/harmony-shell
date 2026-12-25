@@ -9,6 +9,11 @@ import "components/PanelStyle.js" as Style
 // at the top right when more than one player is open.
 Controls.Control {
     id: root
+    property var adwaita: null
+    readonly property int frameContentPadding: adwaita ? 18 : Style.outerInset
+    readonly property color foreground: adwaita?.foreground ?? PopupStyle.foreground
+    readonly property color secondary: adwaita?.secondary ?? PopupStyle.secondary
+    readonly property color disabledInk: adwaita?.disabled ?? PopupStyle.disabledText
     property var media: null
     property bool animationsEnabled: true
     property bool preserveArtwork: Style.nowPlayingPreserveArtwork
@@ -51,7 +56,7 @@ Controls.Control {
     onTimingValidChanged: updateTimeline()
     Component.onCompleted: updateTimeline()
     implicitWidth: Style.nowPlayingWidth
-    readonly property real popupWidth: implicitWidth + 2 * Style.outerInset
+    readonly property real popupWidth: implicitWidth + 2 * frameContentPadding
     implicitHeight: contents.implicitHeight
     padding: 0
 
@@ -146,6 +151,7 @@ Controls.Control {
 
     FloatingDropdown {
         id: switcherDropdown
+        adwaita: root.adwaita
         trigger: switcher
         host: root.popupHost
         animationsEnabled: root.animationsEnabled
@@ -171,6 +177,7 @@ Controls.Control {
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
             Controls.ScrollBar.vertical: PopupScrollIndicator {
+                adwaita: root.adwaita
                 view: viewport
             }
             TouchpadScrollController {
@@ -213,6 +220,7 @@ Controls.Control {
                 id: sourceOptions
                 model: root.players
                 delegate: PopupCommand {
+                    adwaita: root.adwaita
                     required property var modelData
                     required property int index
                     objectName: "nowPlayingSourceOption" + index
@@ -224,7 +232,7 @@ Controls.Control {
                     text: root.media.label(modelData) + (modelData.isPlaying ? " · Playing" : "")
                     horizontalAlignment: Text.AlignLeft
                     flat: true
-                    paintRadius: 0
+                    paintRadius: root.adwaita?.controlRadius ?? 0
                     ringInset: true
                     checked: modelData === root.player
                     animationsEnabled: root.animationsEnabled
@@ -256,7 +264,7 @@ Controls.Control {
                     anchors.fill: parent
                     visible: art.status === Image.Ready
                     radius: Style.popupButtonRadius * root.cornerScale
-                    color: PopupStyle.buttonFill
+                    color: root.adwaita?.button ?? PopupStyle.buttonFill
                 }
                 Image {
                     id: art
@@ -300,13 +308,14 @@ Controls.Control {
                         text: root.player ? root.player.trackTitle || root.media.label(root.player) : "Nothing playing"
                         font.pixelSize: Style.popupTitleSize
                         font.bold: true
-                        color: PopupStyle.foreground
+                        color: root.foreground
                         animationsEnabled: root.animationsEnabled
                         popupHost: root.popupHost
                         suppressed: switcherDropdown.visible
                     }
                     PopupDisclosure {
                         id: switcher
+                        adwaita: root.adwaita
                         objectName: "nowPlayingSwitcher"
                         anchors.right: parent.right
                         // Align text baselines; the full target may overhang the line.
@@ -352,7 +361,7 @@ Controls.Control {
                     width: parent.width
                     text: root.player ? root.player.trackArtist : ""
                     font.pixelSize: Style.primarySize
-                    color: PopupStyle.foreground
+                    color: root.foreground
                     animationsEnabled: root.animationsEnabled
                     popupHost: root.popupHost
                     suppressed: switcherDropdown.visible
@@ -364,7 +373,7 @@ Controls.Control {
                     width: parent.width
                     text: root.player ? root.player.trackAlbum : ""
                     font.pixelSize: Style.secondarySize
-                    color: PopupStyle.secondary
+                    color: root.secondary
                     animationsEnabled: root.animationsEnabled
                     popupHost: root.popupHost
                     suppressed: switcherDropdown.visible
@@ -381,6 +390,7 @@ Controls.Control {
             spacing: Style.spaceAttached
             VolumeSlider {
                 id: seek
+                adwaita: root.adwaita
                 objectName: "nowPlayingSeek"
                 width: parent.width
                 appearance: "rounded"
@@ -444,7 +454,7 @@ Controls.Control {
                     font.features: {
                         "tnum": 1
                     }
-                    color: root.timingValid ? PopupStyle.secondary : PopupStyle.disabledText
+                    color: root.timingValid ? root.secondary : root.disabledInk
                 }
                 Text {
                     objectName: "nowPlayingDuration"
@@ -454,11 +464,12 @@ Controls.Control {
                     font.features: {
                         "tnum": 1
                     }
-                    color: root.timingValid ? PopupStyle.secondary : PopupStyle.disabledText
+                    color: root.timingValid ? root.secondary : root.disabledInk
                 }
             }
         }
         Row {
+            id: transport
             objectName: "nowPlayingTransport"
             width: parent.width
             // Bring controls toward the timeline, keeping the popup's reserved height.
@@ -466,8 +477,10 @@ Controls.Control {
                 y: -Style.spaceAttached
             }
             readonly property real slot: Style.nowPlayingTransportHeight
-            // Equal gaps between all five buttons, flush with the text column.
-            spacing: (width - 4 * slot - playButton.width) / 4
+            readonly property real freeWidth: width - 4 * slot - playButton.width
+            readonly property real sideSpacer: Math.max(0, (freeWidth - 6 * spacing) / 2)
+            // Keep the primary transport together; shuffle and repeat stay at the edges.
+            spacing: Math.min(6, Math.max(0, freeWidth / 6))
             TransportButton {
                 width: parent.slot
                 kind: "shuffle"
@@ -478,9 +491,15 @@ Controls.Control {
                 onClicked: if (enabled)
                     root.player.shuffle = !root.player.shuffle
             }
+            Item {
+                visible: transport.sideSpacer > 0
+                width: transport.sideSpacer
+                height: 1
+            }
             TransportButton {
                 width: parent.slot
                 kind: "previous"
+                objectName: "nowPlayingPrevious"
                 name: "Previous"
                 enabled: root.canControl && root.player.canGoPrevious
                 onClicked: if (enabled)
@@ -488,6 +507,7 @@ Controls.Control {
             }
             TransportButton {
                 id: playButton
+                objectName: "nowPlayingPlayPause"
                 width: 64
                 kind: root.player && root.player.isPlaying ? "pause" : "play"
                 name: root.player && root.player.isPlaying ? "Pause" : "Play"
@@ -499,10 +519,16 @@ Controls.Control {
             TransportButton {
                 width: parent.slot
                 kind: "next"
+                objectName: "nowPlayingNext"
                 name: "Next"
                 enabled: root.canControl && root.player.canGoNext
                 onClicked: if (enabled)
                     root.player.next()
+            }
+            Item {
+                visible: transport.sideSpacer > 0
+                width: transport.sideSpacer
+                height: 1
             }
             TransportButton {
                 id: repeatButton
@@ -543,7 +569,8 @@ Controls.Control {
                 "repeat-one": 0xf0458
             })
         // Unsupported controls recede well below the shared disabled text tone.
-        readonly property color ink: !enabled ? Qt.rgba(PopupStyle.foreground.r, PopupStyle.foreground.g, PopupStyle.foreground.b, 0.28) : primary ? PopupStyle.activeForeground : checked ? PopupStyle.activeBackground : PopupStyle.foreground
+        readonly property color ink: root.adwaita ? (!enabled ? root.adwaita.ink(0.32) : primary ? "#fff" : checked ? root.adwaita.accent : root.foreground)
+            : !enabled ? Qt.rgba(PopupStyle.foreground.r, PopupStyle.foreground.g, PopupStyle.foreground.b, 0.28) : primary ? PopupStyle.activeForeground : checked ? PopupStyle.activeBackground : PopupStyle.foreground
         height: Style.nowPlayingTransportHeight
         hoverEnabled: true
         checkable: false
@@ -555,11 +582,15 @@ Controls.Control {
                 anchors.centerIn: parent
                 width: button.primary ? button.width : Style.nowPlayingTransportHeight
                 height: Style.nowPlayingTransportHeight
-                radius: Style.popupButtonRadius * root.cornerScale
+                radius: root.adwaita?.controlRadius ?? (Style.popupButtonRadius * root.cornerScale)
                 // Borderless secondary controls paint only on hover, press and focus.
-                color: button.primary ? (button.down ? Qt.darker(PopupStyle.activeBackground, 1.12) : button.hovered ? PopupStyle.emphasize(PopupStyle.activeBackground, 1.08) : PopupStyle.activeBackground) : !button.enabled ? "transparent" : button.down ? PopupStyle.buttonPressed : button.visualFocus ? PopupStyle.buttonFocus : button.hovered ? PopupStyle.buttonHover : "transparent"
+                color: root.adwaita ? (!button.enabled ? "transparent"
+                    : button.primary ? (button.down ? Qt.darker(root.adwaita.accent, 1.12) : button.hovered ? Qt.lighter(root.adwaita.accent, 1.08) : root.adwaita.accent)
+                    : button.down ? root.adwaita.pressed : button.hovered || button.checked ? root.adwaita.hover : "transparent")
+                    : button.primary ? (button.down ? Qt.darker(PopupStyle.activeBackground, 1.12) : button.hovered ? PopupStyle.emphasize(PopupStyle.activeBackground, 1.08) : PopupStyle.activeBackground) : !button.enabled ? "transparent" : button.down ? PopupStyle.buttonPressed : button.visualFocus ? PopupStyle.buttonFocus : button.hovered ? PopupStyle.buttonHover : "transparent"
                 PopupFocusRing {
                     active: button.visualFocus
+                    ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
                     targetRadius: parent.radius
                 }
             }

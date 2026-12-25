@@ -7,6 +7,7 @@ ModuleButton {
     id: root
     property var snapshot: null
     property var controller: null
+    property var adwaita: null
     signal copyRequested(string value)
     signal closePopupRequested
     // A requested connect reads as connecting before tailscaled reports Starting.
@@ -20,6 +21,7 @@ ModuleButton {
         color: root.foregroundColor
     }
     menuComponent: VpnMenu {
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled
         controller: root.controller
         errorText: root.errorText

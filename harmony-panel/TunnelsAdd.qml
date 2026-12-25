@@ -7,6 +7,7 @@ import "Tunnels.js" as Tunnels
 
 Column {
     id: root
+    property var adwaita: null
     property var controller: null
     property Item popupHost: null
     property bool animationsEnabled: true
@@ -25,7 +26,7 @@ Column {
         })
     readonly property string validation: Tunnels.creationError(draft, controller?.tunnels || [])
     signal canceled
-    spacing: Style.spaceRelated
+    spacing: adwaita ? 12 : Style.spaceRelated
 
     function reset() {
         name.text = "";
@@ -67,15 +68,15 @@ Column {
             x: Style.popupFieldLabelInset
             width: Math.max(0, parent.width - x)
             text: entry.title
-            color: PopupStyle.secondary
+            color: root.adwaita?.secondary ?? PopupStyle.secondary
             font.pixelSize: Style.quietSize
         }
         Controls.TextField {
             id: input
             width: parent.width
             implicitHeight: 36
-            color: PopupStyle.foreground
-            placeholderTextColor: PopupStyle.disabledText
+            color: root.adwaita?.foreground ?? PopupStyle.foreground
+            placeholderTextColor: root.adwaita?.disabled ?? PopupStyle.disabledText
             placeholderText: entry.hint
             font.pixelSize: Style.popupFieldTextSize
             selectByMouse: true
@@ -88,10 +89,10 @@ Column {
             Accessible.name: entry.title
             onAccepted: root.submit()
             background: Rectangle {
-                color: PopupStyle.buttonFill
-                radius: Style.popupButtonRadius * PopupStyle.cornerScale
-                border.width: input.activeFocus ? 1 : 0
-                border.color: PopupStyle.foreground
+                color: root.adwaita?.button ?? PopupStyle.buttonFill
+                radius: root.adwaita?.controlRadius ?? (Style.popupButtonRadius * PopupStyle.cornerScale)
+                border.width: input.activeFocus ? (root.adwaita ? 2 : 1) : 0
+                border.color: root.adwaita?.focus ?? PopupStyle.foreground
             }
         }
     }
@@ -126,6 +127,8 @@ Column {
     }
     PopupSelector {
         id: forwarding
+        adwaita: root.adwaita
+        fullWidthRow: true
         width: parent.width
         label: qsTr("Forwarding")
         popupHost: root.popupHost
@@ -140,7 +143,7 @@ Column {
         width: parent.width
         text: root.effectiveDirection === "remote" ? qsTr("Listen on the remote host and forward to this computer.") : qsTr("Listen on this computer and forward through the SSH host.")
         font.pixelSize: Style.quietSize
-        color: PopupStyle.secondary
+        color: root.adwaita?.secondary ?? PopupStyle.secondary
         wrapMode: Text.Wrap
     }
     Controls.Label {
@@ -149,7 +152,7 @@ Column {
         text: root.validation
         textFormat: Text.PlainText
         font.pixelSize: Style.quietSize
-        color: PopupStyle.error
+        color: root.adwaita?.error ?? PopupStyle.error
         wrapMode: Text.Wrap
     }
     Item {
@@ -160,6 +163,7 @@ Column {
             anchors.right: parent.right
             spacing: Style.spaceRelated
             PopupCommand {
+                adwaita: root.adwaita
                 text: qsTr("Cancel")
                 flat: true
                 leftPadding: Style.popupCommandInset
@@ -172,6 +176,8 @@ Column {
                 onClicked: root.canceled()
             }
             PopupCommand {
+                adwaita: root.adwaita
+                tier: root.adwaita ? "priority" : "direct"
                 text: qsTr("Add")
                 pending: root.controller?.inFlight?.id === root.submittedId
                 enabled: root.controller?.writable === true

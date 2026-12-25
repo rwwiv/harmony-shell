@@ -7,6 +7,7 @@ import "Dictation.js" as Dictation
 
 Column {
     id: root
+    property var adwaita: null
     property var controller: null
     property bool expanded: false
     property bool animationsEnabled: true
@@ -81,6 +82,7 @@ Column {
         animationsEnabled: root.animationsEnabled
     }
     PopupDisclosureRow {
+        adwaita: root.adwaita
         id: disclosure
         objectName: "dictationDisclosure"
         width: parent.width
@@ -115,6 +117,7 @@ Column {
                 visible: root.workerAvailable
                 height: choice.implicitHeight + groupInset
                 PopupSelector {
+                    adwaita: root.adwaita
                     id: choice
                     objectName: "dictationChoice" + settingsField.index
                     y: settingsField.groupInset
@@ -168,7 +171,7 @@ Column {
         visible: text.length > 0
         text: !root.workerAvailable ? "Dictation unavailable." : root.failure ? (root.available ? root.failure : root.failure.split(" Choose again")[0]) : root.waitLine || (blockedDelay.marked ? "Restarting dictation…" : "")
         font.pixelSize: Style.quietSize
-        color: root.workerAvailable && root.failure ? PopupStyle.error : PopupStyle.secondary
+        color: root.workerAvailable && root.failure ? root.adwaita?.error ?? PopupStyle.error : root.adwaita?.secondary ?? PopupStyle.secondary
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
     }

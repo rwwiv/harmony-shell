@@ -5,6 +5,9 @@ import "PanelStyle.js" as Style
 
 Controls.Control {
     id: root
+    property var adwaita: null
+    property bool wirelessSpacing: !!adwaita
+    property bool boxed: false
     property string variant: "option"
     property string lane: "menu"
     property string text: ""
@@ -44,14 +47,25 @@ Controls.Control {
     readonly property bool option: variant === "option"
     readonly property bool lone: !option && lane === "command"
     readonly property bool marked: waiting.marked
-    readonly property bool hasMenuLane: option || !inert && lane === "menu"
+    readonly property bool hasMenuLane: option ? actions.length > 0 : !inert && lane === "menu"
     readonly property real laneWidth: hasMenuLane ? Style.popupTrailingActionWidth : 0
     readonly property real actionWidth: !inert && lane !== "none" && (!option || commandText.length > 0) ? commandWidth : 0
     readonly property real readingWidth: option || readingLeading && readingComponent !== null ? Style.popupListReadingSize : 0
-    readonly property real readingGap: readingLeading ? Style.popupGlyphGutterGap : Style.spaceRelated
-    readonly property real textX: readingLeading && readingWidth ? readingWidth + readingGap : 0
-    readonly property real nameWidth: Math.max(0, width - laneWidth - (actionWidth ? actionWidth + Style.spaceRelated : 0) - (readingWidth ? readingWidth + readingGap : 0) - (laneWidth ? Style.spaceRelated : 0))
-    readonly property real baseHeight: option ? Math.max(Style.popupDeviceHeight, name.implicitHeight + Style.spaceAttached + status.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
+    readonly property real leadingInset: wirelessSpacing ? Style.wirelessRowInset : 0
+    readonly property real trailingInset: wirelessSpacing ? Style.wirelessActionInset : 0
+    readonly property real endIconInset: wirelessSpacing ? Style.wirelessEndIconInset : trailingInset
+    readonly property real feedbackInset: wirelessSpacing ? 0 : Style.popupQuietPaintInsetX
+    readonly property real titleGap: wirelessSpacing ? Style.wirelessTitleGap : Style.spaceAttached
+    readonly property real actionGap: wirelessSpacing ? Style.wirelessActionGap : Style.spaceRelated
+    readonly property real readingGap: wirelessSpacing && readingLeading ? Style.wirelessIconGap : readingLeading ? Style.popupGlyphGutterGap : Style.spaceRelated
+    readonly property real textX: leadingInset + (readingLeading && readingWidth ? readingWidth + readingGap : 0)
+    readonly property real nameWidth: Math.max(0, width - leadingInset - trailingInset - laneWidth
+        - (actionWidth ? actionWidth + actionGap : 0) - (readingWidth ? readingWidth + readingGap : 0) - (laneWidth ? actionGap : 0))
+    readonly property real baseHeight: wirelessSpacing
+        ? Math.max(boxed ? Style.wirelessBoxedRowHeight : Style.popupDeviceHeight, name.implicitHeight
+            + (option || statusAtRest ? titleGap + status.implicitHeight : 0)
+            + 2 * (boxed ? Style.wirelessHeadingGap : Style.wirelessRowPadding))
+        : option ? Math.max(Style.popupDeviceHeight, name.implicitHeight + Style.spaceAttached + status.implicitHeight + 2 * Style.spaceRelated) : Style.popupDeviceHeight
     property bool statusAtRest: false
     onStatusTextChanged: if (statusSource === "observation")
         statusAtRest = statusText.length > 0
@@ -130,16 +144,18 @@ Controls.Control {
         pressed: optionPointer.pressed
     }
     background: Rectangle {
-        x: -Style.popupQuietPaintInsetX
-        width: root.width + 2 * Style.popupQuietPaintInsetX
+        x: -root.feedbackInset
+        width: root.width + 2 * root.feedbackInset
         height: root.height
         visible: root.option
-        radius: Style.popupInnerRadius * root.cornerScale
-        color: root.pending || root.blocked || root.inert ? "transparent" : motion.mix("transparent", PopupStyle.hoverFill, PopupStyle.buttonPressed)
+        radius: root.adwaita?.controlRadius ?? (Style.popupInnerRadius * root.cornerScale)
+        color: root.pending || root.blocked || root.inert ? "transparent"
+            : motion.mix("transparent", root.adwaita?.hover ?? PopupStyle.hoverFill, root.adwaita?.pressed ?? PopupStyle.buttonPressed)
         PopupFocusRing {
             active: root.visualFocus
             inset: true
             targetRadius: parent.radius
+            ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
         }
     }
     contentItem: Item {
@@ -149,7 +165,8 @@ Controls.Control {
             x: root.textX
             width: root.nameWidth
             height: name.implicitHeight
-            y: root.option ? Style.spaceRelated : (root.baseHeight - height - (root.statusAtRest ? Style.spaceAttached + status.implicitHeight : 0)) / 2
+            y: root.option && !root.wirelessSpacing ? Style.spaceRelated
+                : (root.baseHeight - height - (root.option || root.statusAtRest ? root.titleGap + status.implicitHeight : 0)) / 2
             TextMetrics {
                 id: nameMetrics
                 font: name.font
@@ -162,7 +179,7 @@ Controls.Control {
                 text: root.text
                 textFormat: Text.PlainText
                 font.pixelSize: Style.contentSize
-                color: root.blocked ? PopupStyle.disabledText : PopupStyle.foreground
+                color: root.blocked ? root.adwaita?.disabled ?? PopupStyle.disabledText : root.adwaita?.foreground ?? PopupStyle.foreground
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 Accessible.ignored: root.option || root.lone
@@ -179,12 +196,13 @@ Controls.Control {
             id: status
             x: root.textX
             width: root.nameWidth
-            y: root.option || root.statusAtRest ? nameRow.y + nameRow.height + Style.spaceAttached : root.baseHeight
+            y: root.option || root.statusAtRest ? nameRow.y + nameRow.height + root.titleGap : root.baseHeight
             visible: root.option || text.length > 0
             text: root.option ? root.errorText || (waiting.marked && root.pendingText ? root.pendingText : root.statusText) : root.statusText
             textFormat: Text.PlainText
             font.pixelSize: Style.quietSize
-            color: root.option && root.errorText ? PopupStyle.error : root.blocked ? PopupStyle.disabledText : PopupStyle.secondary
+            color: root.option && root.errorText ? root.adwaita?.error ?? PopupStyle.error
+                : root.blocked ? root.adwaita?.disabled ?? PopupStyle.disabledText : root.adwaita?.secondary ?? PopupStyle.secondary
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
             Accessible.ignored: root.option || root.lone
@@ -198,13 +216,13 @@ Controls.Control {
             text: root.errorText
             textFormat: Text.PlainText
             font.pixelSize: Style.quietSize
-            color: PopupStyle.error
+            color: root.adwaita?.error ?? PopupStyle.error
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
         Loader {
             id: reading
-            x: root.readingLeading ? 0 : root.width - root.laneWidth - Style.spaceRelated - width
+            x: root.readingLeading ? root.leadingInset : root.width - root.trailingInset - root.laneWidth - Style.spaceRelated - width
             y: (root.baseHeight - height) / 2
             width: root.readingWidth
             height: width
@@ -213,7 +231,8 @@ Controls.Control {
         }
         PopupDetailCommand {
             id: action
-            x: root.width - root.laneWidth - (root.laneWidth ? Style.spaceRelated : 0) - width
+            adwaita: root.adwaita
+            x: root.width - root.trailingInset - root.laneWidth - (root.laneWidth ? root.actionGap : 0) - width
             y: (root.baseHeight - height) / 2
             width: root.commandWidth
             visible: !root.inert && root.lane !== "none" && root.commandText.length > 0
@@ -232,13 +251,15 @@ Controls.Control {
                 objectName: "loneCommandFocusRing"
                 parent: action.background
                 active: root.lone && root.visualFocus
-                targetRadius: action.paintRadius * root.cornerScale
+                targetRadius: root.adwaita?.controlRadius ?? (action.paintRadius * root.cornerScale)
+                ringColor: root.adwaita?.focus ?? PopupStyle.focusRingColor
             }
             onClicked: root.activateCommand()
         }
         PopupOverflow {
             id: more
-            x: root.width - width
+            adwaita: root.adwaita
+            x: root.width - root.endIconInset - width
             y: (root.baseHeight - height) / 2
             width: Style.popupTrailingActionWidth
             variant: "row"
@@ -269,8 +290,8 @@ Controls.Control {
         }
         MouseArea {
             id: optionPointer
-            x: -Style.popupQuietPaintInsetX
-            width: root.width + 2 * Style.popupQuietPaintInsetX - (more.visible ? more.width + Style.popupQuietPaintInsetX : 0)
+            x: -root.feedbackInset
+            width: root.width + 2 * root.feedbackInset - (more.visible ? more.width + root.endIconInset + root.feedbackInset : 0)
             height: root.height
             visible: root.option
             hoverEnabled: true
@@ -286,6 +307,7 @@ Controls.Control {
     }
     PopupTooltip {
         id: nameTooltip
+        adwaita: root.adwaita
         target: name
         anchorItem: name
         host: root.popupHost

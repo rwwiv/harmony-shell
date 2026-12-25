@@ -5,6 +5,7 @@ import "components/PanelStyle.js" as Style
 
 Item {
     id: root
+    property var adwaita: null
     property string sourceKey: ""
     property string sourceName: ""
     property var slots: []
@@ -27,10 +28,11 @@ Item {
     readonly property bool hovered: hover.hovered || stackMouse.containsMouse
     readonly property bool pressing: toggle.down || clear.down || stackMouse.pressed
     readonly property real firstHeight: slots[0]?.height || 0
-    readonly property real fullHeight: Math.max(0, slots.reduce((sum, slot) => sum + slot.height + Style.spaceRelated * sizeBoost, -Style.spaceRelated * sizeBoost))
+    readonly property real entrySpacing: adwaita ? 0 : Style.spaceRelated * sizeBoost
+    readonly property real fullHeight: Math.max(0, slots.reduce((sum, slot) => sum + slot.height + entrySpacing, -entrySpacing))
     readonly property real contentTop: hasStack ? toggle.height : 0
     readonly property real contentBottom: contentTop + firstHeight + (fullHeight - firstHeight) * reveal
-    readonly property int stackedCount: Math.min(2, Math.max(0, slots.length - 1))
+    readonly property int stackedCount: adwaita ? 0 : Math.min(2, Math.max(0, slots.length - 1))
     readonly property real stackStep: 10 * sizeBoost
     readonly property real stackDepth: stackedCount * stackStep * (1 - reveal)
     readonly property alias body: body
@@ -72,6 +74,7 @@ Item {
     }
     PopupDetailCommand {
         id: toggle
+        adwaita: root.adwaita
         objectName: "notificationSourceToggle"
         z: 1
         x: root.headingOffset
@@ -100,6 +103,7 @@ Item {
     }
     NotificationClearButton {
         id: clear
+        adwaita: root.adwaita
         objectName: "notificationSourceClear"
         z: 1
         x: root.width - width + root.headingOffset

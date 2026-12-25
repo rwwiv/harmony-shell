@@ -10,6 +10,8 @@ Controls.Control {
     id: root
     required property var tunnel
     property var controller: null
+    property var adwaita: null
+    property bool showSeparator: false
     property bool animationsEnabled: true
     property bool expanded: false
     readonly property bool current: controller?.available === true
@@ -21,13 +23,21 @@ Controls.Control {
 
     contentItem: ColumnLayout {
         spacing: 0
+        Rectangle {
+            visible: !!root.adwaita && root.showSeparator
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: root.adwaita?.separator ?? PopupStyle.popupEdge
+        }
         RowLayout {
             Layout.fillWidth: true
-            Layout.minimumHeight: Style.popupDeviceHeight
+            Layout.minimumHeight: root.adwaita ? Style.wirelessBoxedRowHeight : Style.popupDeviceHeight
+            Layout.leftMargin: root.adwaita ? Style.wirelessRowInset : 0
+            Layout.rightMargin: root.adwaita ? Style.wirelessEndIconInset : 0
             spacing: Style.spaceRelated
             Item {
                 Layout.alignment: Qt.AlignVCenter
-                Layout.rightMargin: Style.popupGlyphGutterGap - Style.spaceRelated
+                Layout.rightMargin: (root.adwaita ? Style.wirelessIconGap : Style.popupGlyphGutterGap) - Style.spaceRelated
                 implicitWidth: Style.popupListReadingSize
                 implicitHeight: Style.popupListReadingSize
                 Rectangle {
@@ -37,7 +47,9 @@ Controls.Control {
                     height: width
                     radius: width / 2
                     readonly property bool hollow: !root.current || root.tunnel.state === "connecting"
-                    readonly property color ink: root.broken ? PopupStyle.attention : root.current && root.tunnel.state === "up" ? PopupStyle.activeBackground : PopupStyle.secondary
+                    readonly property color ink: root.broken ? root.adwaita?.error ?? PopupStyle.attention
+                        : root.current && root.tunnel.state === "up" ? root.adwaita?.accent ?? PopupStyle.activeBackground
+                        : root.adwaita?.secondary ?? PopupStyle.secondary
                     color: hollow ? "transparent" : ink
                     border.width: hollow ? 1 : 0
                     border.color: ink
@@ -48,13 +60,14 @@ Controls.Control {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.alignment: Qt.AlignVCenter
-                spacing: Style.spaceAttached
+                spacing: root.adwaita ? 3 : Style.spaceAttached
                 SelectableLabel {
                     Layout.fillWidth: true
                     text: root.tunnel.name
                     textFormat: Text.PlainText
                     font.pixelSize: Style.popupListReadingSize
-                    color: PopupStyle.foreground
+                    color: root.adwaita?.foreground ?? PopupStyle.foreground
+                    font.weight: root.adwaita ? Font.DemiBold : Font.Normal
                     wrapMode: Text.NoWrap
                     activeFocusOnTab: false
                 }
@@ -64,11 +77,15 @@ Controls.Control {
                     text: !root.current ? qsTr("Unknown") : root.pending ? root.controller.shownValue(root.tunnel.name) ? qsTr("Starting…") : qsTr("Stopping…") : Tunnels.status(root.tunnel, root.current)
                     textFormat: Text.PlainText
                     font.pixelSize: Style.quietSize - 1
-                    color: PopupStyle.light ? PopupStyle.secondary : Qt.darker(PopupStyle.secondary, 1.15)
+                    color: root.adwaita ? (root.broken ? root.adwaita.error : root.adwaita.secondary)
+                        : PopupStyle.light ? PopupStyle.secondary : Qt.darker(PopupStyle.secondary, 1.15)
                     elide: Text.ElideRight
                 }
             }
             PopupDetailCommand {
+                adwaita: root.adwaita
+                tier: root.adwaita ? "quiet" : "direct"
+                ringInset: !!root.adwaita
                 objectName: "tunnelRetry_" + root.tunnel.name
                 visible: root.broken && ["failed", "dropped"].includes(root.tunnel.state)
                 enabled: root.controller?.writable === true
@@ -81,6 +98,7 @@ Controls.Control {
                 onClicked: root.controller.request(root.tunnel.name, true)
             }
             PopupSwitch {
+                adwaita: root.adwaita
                 objectName: "tunnelSwitch_" + root.tunnel.name
                 size: "inline"
                 animationsEnabled: root.animationsEnabled
@@ -96,6 +114,8 @@ Controls.Control {
                 implicitHeight: Style.popupTrailingActionWidth
                 PopupIconButton {
                     id: disclosure
+                    adwaita: root.adwaita
+                    ringInset: !!root.adwaita
                     objectName: "tunnelDetails_" + root.tunnel.name
                     anchors.fill: parent
                     kind: "next"
@@ -104,7 +124,7 @@ Controls.Control {
                     Accessible.checkable: true
                     Accessible.checked: root.expanded
                     animationsEnabled: root.animationsEnabled
-                    property real turn: root.expanded ? 90 : 0
+                    property real turn: root.adwaita ? (root.expanded ? -90 : 90) : (root.expanded ? 90 : 0)
                     Behavior on turn {
                         enabled: root.animationsEnabled
                         NumberAnimation {
@@ -122,7 +142,7 @@ Controls.Control {
             animationsEnabled: root.animationsEnabled
             focusTarget: disclosure
             Layout.fillWidth: true
-            Layout.leftMargin: Style.popupListReadingSize + Style.popupGlyphGutterGap
+            Layout.leftMargin: Style.popupListReadingSize + (root.adwaita ? Style.wirelessRowInset + Style.wirelessIconGap : Style.popupGlyphGutterGap)
             Layout.rightMargin: Style.popupTrailingActionWidth + Style.spaceRelated
             spacing: Style.spaceRelated
             Item {
@@ -130,12 +150,14 @@ Controls.Control {
                 height: Style.spaceAttached
             }
             PropertyRow {
+                adwaita: root.adwaita
                 width: parent.width
                 horizontalPadding: 0
                 label: qsTr("SSH host")
                 value: root.tunnel.host
             }
             PropertyRow {
+                adwaita: root.adwaita
                 width: parent.width
                 horizontalPadding: 0
                 label: qsTr("Local")
@@ -143,6 +165,7 @@ Controls.Control {
                 monospace: true
             }
             PropertyRow {
+                adwaita: root.adwaita
                 width: parent.width
                 horizontalPadding: 0
                 label: qsTr("Remote")
@@ -153,7 +176,7 @@ Controls.Control {
                 width: parent.width
                 text: root.tunnel.direction === "remote" ? qsTr("Forwarded from remote to local.") : qsTr("Forwarded from local to remote.")
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.secondary
+                color: root.adwaita?.secondary ?? PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
             Controls.Label {
@@ -161,21 +184,28 @@ Controls.Control {
                 visible: root.current && root.tunnel.retryAt !== null
                 text: qsTr("Automatic reconnect is enabled.")
                 font.pixelSize: Style.quietSize
-                color: PopupStyle.secondary
+                color: root.adwaita?.secondary ?? PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
             Controls.Label {
                 width: parent.width
                 visible: !!root.tunnel.lastFailure
-                text: root.tunnel.lastFailure ? qsTr("Last failure · %1\n%2").arg(new Date(root.tunnel.lastFailure.at * 1000).toLocaleString()).arg(root.tunnel.lastFailure.message) : ""
+                text: {
+                    const failure = root.tunnel.lastFailure;
+                    if (!failure)
+                        return "";
+                    const date = new Date(failure.at * 1000);
+                    const time = root.adwaita ? date.toLocaleString(Qt.locale(), Locale.ShortFormat) : date.toLocaleString();
+                    return qsTr("Last failure · %1\n%2").arg(time).arg(failure.message);
+                }
                 textFormat: Text.PlainText
                 font.pixelSize: Style.quietSize
-                color: root.broken ? PopupStyle.error : PopupStyle.secondary
+                color: root.broken ? root.adwaita?.error ?? PopupStyle.error : root.adwaita?.secondary ?? PopupStyle.secondary
                 wrapMode: Text.Wrap
             }
             Item {
                 width: parent.width
-                height: 0
+                height: root.adwaita ? 6 : 0
             }
         }
     }

@@ -23,6 +23,7 @@ Rectangle {
     signal streamVolumeRequested(int streamId, real volume)
     signal popupRequested
     property Component menuComponent: AudioMenu {
+        adwaita: root.adwaita
         animationsEnabled: root.animationsEnabled
         deviceName: root.deviceName
         microphone: root.microphone
@@ -48,6 +49,7 @@ Rectangle {
         onVolumeRequested: volume => root.controller.setVolume(volume)
         onDeviceRequested: deviceId => root.controller.selectDevice(deviceId)
     }
+    property var adwaita: null
     readonly property var node: controller.node
     readonly property bool microphone: controller.microphone
     readonly property bool available: controller.available

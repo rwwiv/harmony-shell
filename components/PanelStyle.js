@@ -174,6 +174,20 @@ var popupFooterInset = spaceRelated;
 var popupPrimaryRadius = 6;
 var popupDisclosureSpacing = 12;
 var popupDeviceHeight = 44;
+// GNOME Shell submenu rhythm and Adwaita action-row geometry for the wireless study.
+var wirelessFrameInset = 18;
+var wirelessSectionGap = 18;
+var wirelessFooterGap = 12;
+var wirelessHeadingGap = 6;
+var wirelessRowInset = 12;
+var wirelessActionInset = 12;
+var wirelessEndIconInset = 6;
+var wirelessRowPadding = 9;
+var wirelessIconGap = wirelessRowInset;
+var wirelessActionGap = 6;
+var wirelessTitleGap = 3;
+var wirelessBoxedRowHeight = 50;
+var wirelessInventoryHeight = 265;
 var popupListMaximumHeight = 352;
 var popupListReadingSize = 16;
 // Gap between a leading glyph gutter and its row text.

@@ -8,6 +8,7 @@ import QtQuick.Layouts
 
 Column {
     id: root
+    property var adwaita: null
     property bool animationsEnabled: true
     property bool framed: true
     property real cornerScale: PopupStyle.cornerScale
@@ -87,7 +88,7 @@ Column {
             textFormat: Text.PlainText
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: Style.secondarySize
-            color: PopupStyle.secondary
+            color: root.adwaita?.secondary ?? PopupStyle.secondary
             wrapMode: Text.Wrap
         }
         PopupWaitingMark {
@@ -95,7 +96,7 @@ Column {
             anchors.leftMargin: root.contentInset
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.inventoryReady && !streamDelay.running
-            color: PopupStyle.secondary
+            color: root.adwaita?.secondary ?? PopupStyle.secondary
         }
     }
 
@@ -122,6 +123,7 @@ Column {
             keyNavigationEnabled: false
             // Reserve a gutter only for scrolling lists so the thumb cannot cover values.
             ScrollBar.vertical: PopupScrollIndicator {
+                adwaita: root.adwaita
                 view: streams
                 objectName: "applicationScrollBar"
             }
@@ -150,6 +152,7 @@ Column {
                         id: nameHover
                     }
                     PopupTooltip {
+                        adwaita: root.adwaita
                         target: streamName
                         host: root.popupHost
                         text: streamName.truncated ? row.label : ""
@@ -164,6 +167,7 @@ Column {
                     height: Style.controlHeight
                     spacing: root.sliderStyle === "rounded" ? 0 : Style.smallSpacing
                     VolumeSlider {
+                        adwaita: root.adwaita
                         animationsEnabled: root.animationsEnabled
                         objectName: "stream-volume-" + row.streamId
                         Layout.fillWidth: true

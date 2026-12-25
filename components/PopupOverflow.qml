@@ -49,6 +49,8 @@ PopupIconButton {
 
     FloatingDropdown {
         id: dropdown
+        adwaita: root.adwaita
+        verticalPadding: root.adwaita ? 6 : Style.compactSpacing
 
         property int openReason: Qt.MouseFocusReason
         entranceFadeEnabled: openReason === Qt.MouseFocusReason
@@ -81,6 +83,7 @@ PopupIconButton {
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
             Controls.ScrollBar.vertical: PopupScrollIndicator {
+                adwaita: root.adwaita
                 view: viewport
             }
             TouchpadScrollController {
@@ -118,7 +121,7 @@ PopupIconButton {
             id: commands
 
             parent: viewport.contentItem
-            x: Style.outerInset
+            x: root.adwaita ? 6 : Style.outerInset
             width: Math.max(0, viewport.width - 2 * x)
 
             Repeater {
@@ -126,6 +129,7 @@ PopupIconButton {
 
                 delegate: PopupCommand {
                     id: command
+                    adwaita: root.adwaita
                     required property var modelData
                     function field(name, fallback) {
                         const value = modelData[name];
@@ -139,12 +143,14 @@ PopupIconButton {
                     text: field("text", "")
                     horizontalAlignment: Text.AlignLeft
                     flat: true
+                    leftPadding: root.adwaita ? 12 : 0
+                    rightPadding: leftPadding
                     paintRadius: 0
                     ringInset: true
                     pending: field("pending", false) || field("refusesPresses", false)
                     pendingText: field("pendingText", "")
                     enabled: field("enabled", true)
-                    label.color: field("blocked", false) ? PopupStyle.disabledText : textColor
+                    label.color: field("blocked", false) ? root.adwaita?.disabled ?? PopupStyle.disabledText : textColor
                     animationsEnabled: root.animationsEnabled
                     cornerScale: root.cornerScale
                     Accessible.description: field("description", "")
