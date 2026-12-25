@@ -542,8 +542,10 @@ using `PopupStyle.osdSurface` with live popup RGB darkened by `1.18`
 (default `#1c1917`, no base lift) and independent 75% alpha matching
 `dmenu/PickerStyle.qml`, with the launcher's 1px, 10%-opacity edge and no shadow,
 or title. Use an icon and a continuous level
-track without a numeric reading. Custom messages replace the track with text,
-never invent a level. Confirmed media events use an icon-only pill with
+track without a numeric reading. Text messages (including lock-key readings)
+fit the icon and label up to the level strip's width, then elide. Only
+replacement text in an already visible pill animates the width. Confirmed
+media events use an icon-only pill with
 filled play, pause, stop, next or previous artwork, centered at the mute icon's
 scale and using the mute pill's dimensions. Media events snap to that compact
 shape without the audio mute morph, and show neither title nor progress track.

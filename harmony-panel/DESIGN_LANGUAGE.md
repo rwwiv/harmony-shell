@@ -1470,9 +1470,10 @@ but does not restore it between the animation and removal.
   stop or changed-track answer is an event: filled state artwork alone,
   centered in the mute-sized pill at the mute icon's scale. No media title or
   progress track is displayed. Only an explicit key command presents;
-   unconfirmed readback and passive player changes stay quiet. The live wrapper
-   routes media keys through this confirmed feedback path; native-off calls keep
-   SwayOSD's feedback.
+  unconfirmed readback and passive player changes stay quiet. The live wrapper
+  routes media keys through this confirmed feedback path; native-off calls keep
+  SwayOSD's feedback. Confirmed Caps Lock, Num Lock and Scroll Lock events use
+  a key-specific glyph and an explicit on/off reading.
 - *Counterexample:* a delayed notification answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.
 
@@ -1546,6 +1547,9 @@ but does not restore it between the animation and removal.
   holding its reading or commit never moves. Readings within one state jump.
 - *Owner:* the component owns the shapes, the morph, its gate and the reserved
   host; the caller owns only the confirmed state.
+- A plain-text reading fits its label up to the level strip's width. A text
+  update within the same visible hold resizes around the fixed centre on
+  `m.morph`; a fresh show uses the fitted width immediately.
 - *Example:* a mute key morphs the OSD strip to the pill once readback confirms
   it; Voxtype shrinks to its transcribing pill around a shared centre.
 - *Counterexample:* zero volume is a reading, so it keeps the strip.

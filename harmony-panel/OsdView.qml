@@ -26,12 +26,16 @@ Rectangle {
     // and brightness stages keep their backlight glyph.
     readonly property string lockPath: !keyboard || hasLevel ? "" : ({
         caps: "M3 11 L11 3 L19 11 H15 V15 H7 V11 Z M7 19 H15",
-        num: "M9 3 L6 19 M16 3 L13 19 M4 8 H19 M3 14 H18",
-        scroll: "M5 3 H17 M5 19 H17 M11 6 V16 M7 10 L11 6 L15 10 M7 12 L11 16 L15 12"
+        num: "M5 5 h0.1 M11 5 h0.1 M17 5 h0.1 M5 11 h0.1 M11 11 h0.1 M17 11 h0.1 M5 17 h0.1 M11 17 h0.1 M17 17 h0.1",
+        scroll: "M11 3.5 V18.5 M6 8.5 L11 3.5 L16 8.5 M6 13.5 L11 18.5 L16 13.5"
     })[snapshot.lockKey] ?? ""
     readonly property bool keyboardAuto: keyboard && snapshot.current === null
     readonly property bool media: ["media", "media-pause", "media-stop", "media-next", "media-previous"].includes(snapshot.kind)
     readonly property bool hasLevel: Number.isFinite(snapshot.level) && snapshot.level >= 0
+    readonly property bool messageOnly: !hasLevel && !media && !keyboardAuto && !(audio && snapshot.muted === true)
+    readonly property real messageTargetWidth: Math.min(stripWidth, Math.ceil(track.x + message.implicitWidth + track.rightInset))
+    property real messageWidth: stripWidth
+    property bool wasMessagePresented: false
     readonly property int keyboardSteps: keyboard && Number.isInteger(snapshot.maximum)
         && snapshot.maximum > 0 && Number.isInteger(snapshot.current)
         && snapshot.current >= 0 && snapshot.current <= snapshot.maximum ? snapshot.maximum : 0
@@ -48,7 +52,26 @@ Rectangle {
     property string lastPresentedKind: ""
     property bool lastPresentedCompact: false
 
+    function syncMessageWidth() {
+        const visibleMessage = presented && messageOnly;
+        const target = messageTargetWidth;
+        // Keep the host stationary and only resize a message that's already on screen.
+        if (!animationsEnabled || !visibleMessage || !wasMessagePresented) {
+            messageResize.stop();
+            messageWidth = target;
+        } else if (!messageResize.running || messageResize.to !== target) {
+            messageResize.stop();
+            if (messageWidth !== target) {
+                messageResize.from = messageWidth;
+                messageResize.to = target;
+                messageResize.start();
+            }
+        }
+        wasMessagePresented = visibleMessage;
+    }
+
     function syncShape(allowMotion) {
+        syncMessageWidth();
         const isMuted = audio && snapshot.muted === true;
         const compact = isMuted;
         const target = compact || media ? 1 : 0;
@@ -95,6 +118,7 @@ Rectangle {
     // Schedule the bound method, not a wrapper whose context can outlive the
     // view when its host is replaced.
     onSnapshotChanged: Qt.callLater(root.syncShape, true)
+    onMessageTargetWidthChanged: Qt.callLater(root.syncMessageWidth)
     onPresentedChanged: {
         if (!presented)
             syncShape(false);
@@ -116,9 +140,18 @@ Rectangle {
         easing.type: Easing.InOutCubic
     }
 
+    NumberAnimation {
+        id: messageResize
+        target: root
+        property: "messageWidth"
+        duration: Style.osdMorphDuration
+        easing.type: Easing.InOutCubic
+    }
+
     readonly property real stripWidth: Style.osdWidth * sizeScale
     readonly property real compactWidth: Style.osdMutedWidth * sizeScale
-    width: stripWidth + (compactWidth - stripWidth) * compactAmount
+    readonly property real baseWidth: messageOnly ? messageWidth : stripWidth
+    width: baseWidth + (compactWidth - baseWidth) * compactAmount
     height: (Style.osdHeight + (Style.osdMutedHeight - Style.osdHeight) * compactAmount) * sizeScale
     radius: cornerRadius
     color: Shared.PopupStyle.osdSurface
@@ -183,7 +216,7 @@ Rectangle {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeColor: root.foreground
-                strokeWidth: 1.5
+                strokeWidth: root.snapshot.lockKey === "num" ? 2.5 : 1.5
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
@@ -280,7 +313,7 @@ Rectangle {
             x: track.x
             width: track.width
             height: parent.height
-            visible: !root.hasLevel && !root.media && !root.keyboardAuto
+            visible: root.messageOnly
             opacity: 1 - root.compactAmount
             text: root.hasLevel || root.media ? "" : root.snapshot.text || "—"
             color: root.foreground
