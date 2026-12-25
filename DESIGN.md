@@ -43,8 +43,8 @@ values. Extend that hierarchy rather than copying another desktop's skin.
 
 | Role | Treatment |
 | --- | --- |
-| Launcher search query | Nimbus Sans, 25px, regular |
-| Launcher result name | Hack Nerd Font Mono, 18px, bold |
+| Launcher search query | Adwaita Sans, 20px, medium by default |
+| Launcher result name | Adwaita Sans, 16px, regular |
 | Launcher result detail | Hack Nerd Font Mono, 12px, regular, including paths |
 | Launcher inline status and stdin picker hints | Hack Nerd Font Mono, 11px, regular |
 | Existing panel popups | Keep their shared-controls typography unchanged |
@@ -64,18 +64,18 @@ An empty launcher is a floating search surface: persistent magnifier,
 `Search…`, and nothing else. No mode tabs, idle footer, branding, settings button,
 or capability sentence. The query receives focus immediately.
 
-- Default width is 528px; search height is 58px at normal font
+- The Joined launcher is 480px wide by default; search height is 48px at normal font
   metrics. Width remains configurable and screen-clamped.
-- The magnifier's 22px slot starts 14px from the frame, with 9px before the query.
-- Results appear in a separate pane 7px below search, inset 10px on both sides.
-  The highlight floats 6px inside the pane. Icon and label positions don't change
-  with selection.
+- The magnifier's 20px slot starts 16px from the frame, with 12px before the query.
+- A fine inset rule separates search from its results when expanded. The
+  result highlight stays inset 6px on both sides. Icon and label positions don't
+  change with selection.
 - A quiet rule separates applications from files. Highlight literal filename
   matches only, since apps may match invisible metadata.
 - Keep app names on a single line without subtitles. Desktop descriptions and
   generic names are optional, so using them would make the rows inconsistent.
   Elide file paths in the middle so the final folder remains visible.
-- Launcher rows are at least 48px high, growing as needed for the measured
+- Launcher rows are at least 46px high, growing as needed for the measured
   fonts, with primary and optional secondary text arranged
   as a vertically centered group, 4px between name and metadata, and at least
   2px above and below that group. Do not stretch single-line labels into a fake

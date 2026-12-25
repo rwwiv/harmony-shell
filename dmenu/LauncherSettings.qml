@@ -5,13 +5,11 @@ import Quickshell.Io
 Scope {
     id: root
     property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
-    readonly property var defaults: ({style: "sea-glass", boldQuery: true})
-    readonly property string style: state.appearance.style
-    readonly property bool boldQuery: state.appearance.boldQuery
+    readonly property bool boldQuery: state.boldQuery
 
     QtObject {
         id: state
-        property var appearance: root.defaults
+        property bool boldQuery: false
     }
 
     function reject(reason) {
@@ -35,17 +33,12 @@ Scope {
             reject("$.launcher: expected object");
             return;
         }
-        const style = launcher.style === undefined ? defaults.style : launcher.style;
-        if (style !== "sea-glass" && style !== "joined") {
-            reject("$.launcher.style: expected sea-glass or joined");
-            return;
-        }
-        const boldQuery = launcher.boldQuery === undefined ? defaults.boldQuery : launcher.boldQuery;
+        const boldQuery = launcher.boldQuery === undefined ? false : launcher.boldQuery;
         if (typeof boldQuery !== "boolean") {
             reject("$.launcher.boldQuery: expected boolean");
             return;
         }
-        state.appearance = {style, boldQuery};
+        state.boldQuery = boldQuery;
     }
 
     FileView {
@@ -58,7 +51,7 @@ Scope {
         onLoaded: root.load(text())
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound)
-                state.appearance = root.defaults;
+                state.boldQuery = false;
             else
                 root.reject("$: read failed: " + FileViewError.toString(error));
         }

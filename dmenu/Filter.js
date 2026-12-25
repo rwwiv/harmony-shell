@@ -30,7 +30,7 @@ function matching(options, query) {
     return rows;
 }
 
-function matchingApplications(applications, query, usage = null) {
+function matchingApplications(applications, query, usage = null, alphabetical = false) {
     const matches = [];
     const needle = query.trim().toLowerCase();
     for (const application of applications) {
@@ -45,13 +45,14 @@ function matchingApplications(applications, query, usage = null) {
                 application: application,
                 rank: best,
                 exactName: application.searchFields[0].toLowerCase() === needle,
-                launches: usage?.get(application.desktopId) || 0
+                launches: alphabetical ? 0 : usage?.get(application.desktopId) || 0
             });
     }
+    const byName = (a, b) => a.application.text.localeCompare(b.application.text)
+        || a.application.desktopId.localeCompare(b.application.desktopId);
     // Usage breaks ties, never promoting a weaker match over a better one.
-    matches.sort((a, b) => b.exactName - a.exactName || a.rank.field - b.rank.field || a.rank.kind - b.rank.kind
+    matches.sort(alphabetical ? byName : (a, b) => b.exactName - a.exactName || a.rank.field - b.rank.field || a.rank.kind - b.rank.kind
         || a.rank.value - b.rank.value
-        || b.launches - a.launches
-        || a.application.text.localeCompare(b.application.text) || a.application.desktopId.localeCompare(b.application.desktopId));
+        || b.launches - a.launches || byName(a, b));
     return matches.map(match => match.application);
 }

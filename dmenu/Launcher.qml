@@ -124,10 +124,8 @@ Scope {
         initialRequest: root.initialRequest
         onOpening: {
             // Switching modes can also emit opening while the window is visible.
-            if (!launcherState.opened) {
-                surface.joined = settings.style === "joined";
+            if (!launcherState.opened)
                 surface.boldQuery = settings.boldQuery;
-            }
             // A slow handoff or a late state load must not move an open list.
             surface.card.applicationUsage = usage.counts;
             surface.card.resetForOpen();

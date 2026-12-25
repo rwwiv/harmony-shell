@@ -115,7 +115,7 @@ Rectangle {
             return [];
         if (emojiEnabled)
             return Emoji.matching(emojiRows, effectiveQuery);
-        const apps = route.apps ? Filter.matchingApplications(applications, effectiveQuery, applicationUsage) : [];
+        const apps = route.apps ? Filter.matchingApplications(applications, effectiveQuery, applicationUsage, route.mode === "apps") : [];
         const files = route.files && fileResultQuery === effectiveQuery ? fileResults : [];
         const calculations = route.calculator && calculationQuery === effectiveQuery ? calculationResults : [];
         const clipboard = route.clipboard && clipboardQuery === effectiveQuery ? clipboardResults : [];
@@ -156,17 +156,16 @@ Rectangle {
     property alias invertSelection: pickerStyle.invertSelection
     property alias cornerScale: pickerStyle.cornerScale
     property bool lightScheme: false
-    property bool joined: false
-    property bool boldQuery: true
+    property bool boldQuery: false
     readonly property bool useSelectionGlass: pickerStyle.selectionGlass && appsMode && !lightScheme
     readonly property color baseColor: pickerStyle.base
     readonly property color textColor: pickerStyle.muted
     readonly property color borderColor: pickerStyle.outline
     readonly property color selectedColor: pickerStyle.selectionText
     readonly property font textFont: Qt.font({
-        family: pickerStyle.technicalFontFamily,
+        family: root.appsMode ? pickerStyle.launcherFontFamily : pickerStyle.technicalFontFamily,
         pixelSize: pickerStyle.primarySize,
-        bold: true
+        bold: !root.appsMode
     })
     // Reserve room for both lines even on name-only rows, so switching
     // providers doesn't move the rows under the pointer.
@@ -212,7 +211,6 @@ Rectangle {
     PickerStyle {
         id: pickerStyle
         launcher: root.appsMode
-        joined: root.joined
         palette: root.request.palette
         light: root.lightScheme
     }
@@ -607,7 +605,7 @@ Rectangle {
 
             Item {
                 objectName: "searchIcon"
-                opacity: root.joined ? 0.85 : root.appsMode ? 1 : 0.5
+                opacity: root.appsMode ? 0.85 : 0.5
                 x: pickerStyle.searchIconInset
                 anchors.verticalCenter: parent.verticalCenter
                 width: pickerStyle.searchIconSize
@@ -672,9 +670,9 @@ Rectangle {
                 anchors.rightMargin: pickerStyle.textInset + (providerNotice.visible ? providerNotice.width + pickerStyle.rowInset : 0)
                 height: Math.ceil(queryMetrics.height) + 4
                 verticalAlignment: TextInput.AlignVCenter
-                font.family: pickerStyle.technicalFontFamily
+                font.family: root.appsMode ? pickerStyle.launcherFontFamily : pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.querySize
-                font.weight: !root.appsMode || root.boldQuery ? Font.Bold : Font.Normal
+                font.weight: !root.appsMode || root.boldQuery ? Font.Bold : Font.Medium
                 color: pickerStyle.foreground
                 selectionColor: root.borderColor
                 selectedTextColor: root.baseColor
@@ -752,11 +750,12 @@ Rectangle {
             }
 
             Rectangle {
+                objectName: "searchDivider"
                 anchors.bottom: parent.bottom
                 x: pickerStyle.textInset
                 width: parent.width - pickerStyle.textInset * 2
                 height: 1
-                visible: !root.appsMode && !root.searchIdle
+                visible: !root.searchIdle
                 color: pickerStyle.separator
             }
         }
@@ -766,8 +765,7 @@ Rectangle {
             objectName: "resultsPane"
             // Keep the native input region and the list on the same inset.
             anchors.top: searchContainer.bottom
-            x: pickerStyle.paneInset
-            width: Math.max(0, parent.width - 2 * x)
+            width: parent.width
             // Lay out against the animated card size, not the requested
             // size, so content and border shrink in the same rendered frame.
             height: root.request.inputOnly ? 0 : Math.max(0, root.height - root.searchHeight - pickerStyle.footerHeight)
@@ -782,7 +780,7 @@ Rectangle {
                 anchors.fill: parent
                 visible: root.useSelectionGlass
                 radius: root.radius
-                color: pickerStyle.surfaceBase
+                color: pickerStyle.base
                 opacity: pickerStyle.surface.a
                 layer.enabled: root.useSelectionGlass
 
@@ -954,7 +952,7 @@ Rectangle {
                         objectName: "fileBoundary"
                         visible: row.index === root.fileBoundaryIndex
                         y: pickerStyle.fileBoundaryPadding
-                        x: root.joined ? pickerStyle.rowInset : pickerStyle.labelInset - pickerStyle.paneInset
+                        x: pickerStyle.rowInset
                         width: parent.width - x - pickerStyle.rowInset
                         height: 1
                         color: pickerStyle.separator
@@ -1110,7 +1108,8 @@ Rectangle {
                                     width: parent.width
                                     text: row.modelData.text
                                     textFormat: Text.PlainText
-                                    font: root.textFont
+                                    font: root.appsMode && row.modelData.kind === "calculation"
+                                        ? Qt.font({family: pickerStyle.technicalFontFamily, pixelSize: pickerStyle.primarySize}) : root.textFont
                                     color: row.selected ? pickerStyle.selectionText : pickerStyle.primaryInk
                                     elide: Text.ElideRight
                                 }
@@ -1123,7 +1122,7 @@ Rectangle {
                                     text: row.modelData.contentMatch ? qsTr("File contents · %1").arg(row.modelData.detail) : row.modelData.detail || ""
                                     textFormat: Text.PlainText
                                     font: detailMetrics.font
-                                    opacity: root.joined ? 0.88 : 1
+                                    opacity: root.appsMode ? 0.88 : 1
                                     color: row.selected ? pickerStyle.selectionSecondary : pickerStyle.secondary
                                     elide: Text.ElideMiddle
                                 }
@@ -1299,10 +1298,6 @@ Rectangle {
                 id: emptyLabel
                 objectName: "emptyStatus"
                 anchors.centerIn: parent
-                // Center between the query and the card edge without lifting
-                // wrapped recovery text into the search header.
-                anchors.verticalCenterOffset: root.appsMode
-                    ? -Math.min(root.searchHeight / 4, Math.max(0, (parent.height - height) / 2)) : 0
                 width: Math.max(0, parent.width - pickerStyle.textInset * 2)
                 height: root.appsMode ? Math.min(implicitHeight, parent.height) : implicitHeight
                 clip: root.appsMode && height < implicitHeight

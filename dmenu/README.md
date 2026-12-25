@@ -13,6 +13,8 @@ skin-tone variants when available.
 ## Search
 
 - **Applications** match names, keywords and desktop IDs, not descriptions.
+  `:apps` sorts matching names alphabetically. Auto ranks matches by relevance,
+  using launch frequency only to break ties.
   The launcher hands desktop IDs to GTK/GIO rather than interpreting `Exec`.
 - **Files** use the running LocalSearch index, never a filesystem crawl.
   Auto and Files search filenames with at least two characters after 75 ms,
@@ -39,15 +41,16 @@ close and reopen the launcher:
 
 ```json
 {
-  "launcher": { "style": "joined", "boldQuery": false }
+  "launcher": { "boldQuery": true }
 }
 ```
 
-Defaults are `sea-glass` and `true`. Sea Glass defaults to 528 px wide with
-a 58 px search header. Joined is narrower (480 px by default) with a 48 px
-header. Both use Hack Mono for the query and results. The selected row's
-Return hint fades the text behind it without changing the row's layout.
-Invalid settings keep the last valid appearance.
+Joined is the only launcher style. Legacy `launcher.style` entries are
+ignored; no settings migration is required. The frame defaults to 480 px wide,
+with a 48 px search header and 46 px result rows. The query and result names
+use Adwaita Sans; paths, calculator results, and technical hints stay monospace.
+The query is medium unless `boldQuery` is set to `true`. The selected row’s
+Return hint fades the text behind it without changing the row’s layout.
 
 `--width` sets the requested width. `--minheight` and `--maxheight` apply to
 the results area, not the search field. Set both to 366 for a fixed-height list.

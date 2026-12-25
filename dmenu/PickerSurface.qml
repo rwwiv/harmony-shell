@@ -7,8 +7,7 @@ import "components" as Shared
 Item {
     id: root
     required property var request
-    property bool joined: false
-    property bool boldQuery: true
+    property bool boldQuery: false
     property var applications: []
     property alias applicationsObserved: picker.applicationsObserved
     property var fileResults: []
@@ -48,9 +47,7 @@ Item {
     signal globalModeRequested
     signal cancelled
 
-    // Joined is narrower without changing what --width means for other pickers.
-    implicitWidth: Math.min((picker.joined ? Math.round(request.width * 480 / 528) : request.width) + shadowPadding * 2,
-                            availableWidth - 32)
+    implicitWidth: Math.min(request.width + shadowPadding * 2, availableWidth - 32)
     implicitHeight: picker.implicitHeight + shadowPadding * 2
 
     Item {
@@ -78,7 +75,6 @@ Item {
         width: root.width - root.shadowPadding * 2
         height: root.height - root.shadowPadding * 2
         request: root.request
-        joined: root.joined && appsMode
         boldQuery: root.boldQuery
         lightScheme: root.lightScheme
         animationsEnabled: root.animationsEnabled
