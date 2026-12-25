@@ -412,6 +412,7 @@ Scope {
             readonly property int reservedWidth: Math.min(root.reservedCenterWidth, Math.floor(width / 2))
             readonly property real reserveLeft: Math.floor((width - reservedWidth) / 2)
             readonly property real reserveRight: reserveLeft + reservedWidth
+            readonly property real notchDotsX: reserveLeft - cornerIndicators.width - (Style.barNowPlayingClockGap - 4)
             readonly property bool clockOnRight: reservedWidth > 0 || root.panelSettings?.clockPosition === "right"
             readonly property real controlsX: width - content.edgeMargin - (content.loadedContent?.controlsControl?.width ?? 0)
             readonly property real rightClockX: controlsX - clockButton.width
@@ -422,7 +423,7 @@ Scope {
             readonly property real statusRight: clockOnRight && rightClockFits ? rightClockX : controlsX
             readonly property real workspaceInset: content.edgeMargin + 4
             readonly property real workspaceRight: workspaceInset + leftContent.width
-            readonly property real mediaRight: reservedWidth > 0 ? reserveLeft - 8 : statusRight - content.width - 8
+            readonly property real unreservedMediaRight: statusRight - content.width - 8
         }
         // Follow the owning control through row moves without reserving space.
         Rectangle {
@@ -502,16 +503,17 @@ Scope {
             readonly property string popupAlignment: "center"
             animationsEnabled: root.animationsEnabled
             media: root.services.media || null
-            // Measure from ink: subtract both buttons' slot padding.
-            x: frame.clockOnRight
-                ? (frame.reservedWidth > 0 ? frame.mediaRight : content.x - 8) - width
+            // The reservation supplies its own clearance; keep the whole hit area outside it.
+            leadingTrim: frame.reservedWidth > 0 ? 6 : 0
+            x: frame.reservedWidth > 0 ? frame.reserveRight
+                : frame.clockOnRight ? content.x - 8 - width
                 : clockButton.x + clockButton.layoutBounds.x + clockButton.layoutBounds.width + Style.barNowPlayingClockGap - layoutBounds.x
             screenWidth: root.screen ? root.screen.width : 0
             anchors.verticalCenter: frame.verticalCenter
             // An open player survives playback, artwork and source gaps.
             readonly property bool wanted: root.services.settings?.snapshot.panel.nowPlaying !== false && available
-            visible: wanted && (frame.clockOnRight ? x >= frame.workspaceRight + 8
-                : clockButton.visible && x + width + 8 <= content.x)
+            visible: wanted && (frame.reservedWidth > 0 ? x + width + 8 <= content.x
+                : frame.clockOnRight ? x >= frame.workspaceRight + 8 : clockButton.visible && x + width + 8 <= content.x)
             anyPopupOpen: root.coordinator.visible
             popupActive: root.ownsPopup && root.coordinator.current === nowPlayingButton && sharedPopup.opened
             onPopupRequested: root.coordinator.toggle(root, nowPlayingButton, "media", nowPlayingButton.closeRequested)
@@ -530,9 +532,9 @@ Scope {
             inhibited: root.services.idleState ? root.services.idleState.enabled : null
             // Optical compensation: 5px dots sit 4px closer than 18px Now playing artwork.
             // Exclude the clock slot and trailing dot canvas padding from the gap.
-            readonly property real mediaStart: frame.mediaRight - nowPlayingButton.width
-            readonly property real preferredX: frame.clockOnRight
-                ? (nowPlayingButton.wanted && mediaStart >= frame.workspaceRight + 8 ? mediaStart : frame.mediaRight) - width - 4
+            readonly property real mediaStart: frame.unreservedMediaRight - nowPlayingButton.width
+            readonly property real preferredX: frame.reservedWidth > 0 ? frame.notchDotsX
+                : frame.clockOnRight ? (nowPlayingButton.wanted && mediaStart >= frame.workspaceRight + 8 ? mediaStart : frame.unreservedMediaRight) - width - 4
                 : clockButton.x - width - (Style.barNowPlayingClockGap - 4) + clockButton.layoutBounds.x + 1
             // Test the unreserved layout so moving the modules cannot undo the reservation.
             readonly property bool fits: preferredX - hitPadding >= frame.workspaceRight + 8
@@ -555,7 +557,9 @@ Scope {
             workspaces: root.services.workspaces || []
             monitors: root.services.monitors || []
             screenName: root.screen ? root.screen.name : ""
-            availableWidth: frame.reservedWidth > 0 ? Math.max(0, frame.reserveLeft - frame.workspaceInset) : Infinity
+            // Reserve the dots' full hit area even when no status is active.
+            availableWidth: frame.reservedWidth > 0
+                ? Math.max(0, frame.notchDotsX - cornerIndicators.hitPadding - 8 - frame.workspaceInset) : Infinity
             onActivationRequested: workspace => root.services.activateWorkspace(workspace)
         }
     }

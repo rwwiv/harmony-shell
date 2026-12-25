@@ -1121,9 +1121,10 @@ Controls, the clock, workspaces, and corner indicators keep their own layout.
 
 The speaker body and mute backgrounds never move with volume; mute tiles stay 28px.
 The clock is independently screen-centered by default, with an option to sit
-immediately left of Controls. A per-output center reservation puts Now Playing
-and workspaces to its left and the status icons and clock to its right. Whole
-controls yield rather than overlap the gap; Controls stays at the right edge.
+immediately left of Controls. A per-output center reservation takes the centered
+clock's place between the status dots and Now Playing. Workspaces stay on the
+left, and the status icons, clock, and Controls stay on the right. Whole controls
+yield rather than overlap the gap.
 Controls owns
 the application tray: a seven-column grid at normal content width, 40px-high targets,
 20px images, 8px gaps, and no hover tooltips. A quiet 1px divider, inset 12px,

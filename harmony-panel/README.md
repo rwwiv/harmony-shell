@@ -81,9 +81,9 @@ check the journal for the field that failed.
   example, `"reservedCenterWidths": {"eDP-1": 220}` reserves 220 logical pixels
   on `eDP-1`. Use the output name from `hyprctl monitors` and size the gap to
   cover the notch, including any desired clearance. A nonzero reservation
-  puts the clock and status icons on the right and Now Playing and workspaces
-  on the left, regardless of `clockPosition`. Widths are integers from 0 to
-  4096, capped at half the bar width. Modules that don't fit are hidden;
+  keeps the status dots and workspaces on the left and Now Playing, status
+  icons, and the clock on the right, regardless of `clockPosition`. Widths are
+  integers from 0 to 4096, capped at half the bar width. Modules that don't fit are hidden;
   reordering is unavailable on an output while its status row overflows.
 - `panel.fullscreenEdgeReveal` defaults off. Enable it to reveal the bar by
   resting on the top pixel of an exclusive fullscreen output. The overlay can
