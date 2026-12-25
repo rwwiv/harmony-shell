@@ -7,7 +7,8 @@ Item {
     property bool shadowEnabled: false
     // Opt-in; other consumers retain optical edge-gap layout.
     property real centerPitch: 0
-    // Content can give back trailing padding without changing its artwork.
+    // Content can give back padding without changing its artwork.
+    property real leadingTrim: 0
     property real trailingTrim: 0
     readonly property var loadedContent: content.item
     // Content owns the largest-state rectangle in its native coordinates.
@@ -18,7 +19,7 @@ Item {
     // An explicit artwork center permits attached content (battery percentage).
     readonly property real contentCenterX: loadedContent?.iconCenterX ?? (contentOpticalBounds.x + contentOpticalBounds.width / 2)
     readonly property real iconCenterX: layoutBounds.x + contentCenterX - contentBounds.x
-    readonly property real leftPadding: Math.max(0, centerPitch > 0 ? centerPitch / 2 - (contentCenterX - contentBounds.x) : Style.barIconGap / 2 - (contentOpticalBounds.x - contentBounds.x))
+    readonly property real leftPadding: Math.max(0, (centerPitch > 0 ? centerPitch / 2 - (contentCenterX - contentBounds.x) : Style.barIconGap / 2 - (contentOpticalBounds.x - contentBounds.x)) - leadingTrim)
     readonly property real rightPadding: Math.max(0, (centerPitch > 0 && loadedContent?.iconCenterX === undefined ? centerPitch / 2 - (contentBounds.x + contentBounds.width - contentCenterX) : Style.barIconGap / 2 - (contentBounds.x + contentBounds.width - contentOpticalBounds.x - contentOpticalBounds.width)) - trailingTrim)
     readonly property rect layoutBounds: Qt.rect(leftPadding, (height - contentBounds.height) / 2, contentBounds.width, contentBounds.height)
     readonly property rect opticalBounds: Qt.rect(layoutBounds.x + contentOpticalBounds.x - contentBounds.x, layoutBounds.y + contentOpticalBounds.y - contentBounds.y, contentOpticalBounds.width, contentOpticalBounds.height)

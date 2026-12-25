@@ -9,6 +9,9 @@ ModuleButton {
     property var calendarState: null
     property var adwaita: null
     property var accountsRunner: null
+    property bool compactPadding: false
+    leadingTrim: compactPadding ? 6 : 0
+    trailingTrim: leadingTrim
     signal closePopupRequested
     readonly property bool available: !isNaN(now.getTime())
     readonly property string timeText: available ? Qt.formatTime(now, "hh:mm AP") : "--:--"

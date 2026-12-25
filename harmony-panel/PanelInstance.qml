@@ -418,7 +418,8 @@ Scope {
             readonly property bool rightClockFits: clockButton.available && rightClockX >= 8 + (reservedWidth > 0
                 ? reserveRight + (cornerIndicators.recordingVisible ? cornerIndicators.targetWidth : 0)
                 : workspaceRight)
-            readonly property real statusRight: clockOnRight && rightClockFits ? rightClockX - 8 : controlsX
+            // The right-aligned clock's slot already pads the text from its neighbors.
+            readonly property real statusRight: clockOnRight && rightClockFits ? rightClockX : controlsX
             readonly property real workspaceInset: content.edgeMargin + 4
             readonly property real workspaceRight: workspaceInset + leftContent.width
             readonly property real mediaRight: reservedWidth > 0 ? reserveLeft - 8 : statusRight - content.width - 8
@@ -471,6 +472,7 @@ Scope {
             parent: frame
             animationsEnabled: root.animationsEnabled
             objectName: "panelClock"
+            compactPadding: frame.clockOnRight
             readonly property string popupAlignment: frame.clockOnRight ? "right" : "center"
             x: frame.clockOnRight ? frame.rightClockX : Math.round((frame.width - width) / 2)
             anchors.verticalCenter: frame.verticalCenter

@@ -23,6 +23,7 @@ Rectangle {
     property bool inverted: false
     property bool shadowEnabled: true
     property real centerPitch: 0
+    property real leadingTrim: 0
     property real trailingTrim: 0
     // Paint placement and pointer ownership do not resize the layout envelope.
     property rect contentRect: Qt.rect(0, 0, width, height)
@@ -113,6 +114,7 @@ Rectangle {
         height: root.contentRect.height
         contentComponent: root.contentComponent
         centerPitch: root.centerPitch
+        leadingTrim: root.leadingTrim
         trailingTrim: root.trailingTrim
         shadowEnabled: root.shadowEnabled && !root.inverted
         visible: !root.errorText
