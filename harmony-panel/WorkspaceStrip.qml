@@ -8,6 +8,7 @@ Item {
     property var workspaces: []
     property var monitors: []
     property string screenName: ""
+    property real availableWidth: Infinity
     property bool animationsEnabled: true
     property string animationMode: Style.workspaceAnimation
     property int animationDuration: Style.workspaceAnimationDuration
@@ -26,7 +27,7 @@ Item {
         const wasVisible = highlight.visible;
         move.stop();
         resize.stop();
-        highlight.visible = effectiveAnimationMode === "slide" && !!activeButton;
+        highlight.visible = effectiveAnimationMode === "slide" && !!activeButton?.fits;
         if (!activeButton)
             return;
         if (settle || !ready || !wasVisible || effectiveAnimationMode !== "slide") {
@@ -63,8 +64,9 @@ Item {
     readonly property var monitor: Workspaces.monitorFor(monitors, screenName)
     readonly property var visibleWorkspaces: Workspaces.onMonitor(workspaces, monitor)
     signal activationRequested(var workspace)
-    implicitWidth: row.width
+    implicitWidth: Math.min(row.width, availableWidth)
     implicitHeight: row.height
+    clip: row.width > availableWidth
     Item {
         id: highlight
         objectName: "workspaceHighlight"
@@ -102,6 +104,10 @@ Item {
             model: root.visibleWorkspaces
             delegate: WorkspaceButton {
                 required property var modelData
+                readonly property bool fits: x + width <= root.availableWidth
+                onFitsChanged: if (current && root.ready) root.updateHighlight()
+                opacity: fits ? 1 : 0
+                enabled: fits
                 objectName: "workspace-" + workspaceId
                 workspaceId: modelData.id
                 current: !!root.monitor && !!root.monitor.activeWorkspace && root.monitor.activeWorkspace.id === workspaceId

@@ -40,6 +40,10 @@ Scope {
     }
     readonly property var workspaceSettings: services.settings ? services.settings.snapshot.workspaces : null
     readonly property int edgeInset: services.settings ? services.settings.snapshot.panel.edgeInset : Style.panelEdgeInset
+    readonly property var panelSettings: services.settings?.snapshot.panel ?? null
+    readonly property var reservedWidths: panelSettings?.reservedCenterWidths ?? ({})
+    readonly property int reservedCenterWidth: Object.prototype.hasOwnProperty.call(reservedWidths, screen?.name)
+        ? reservedWidths[screen.name] : 0
     // Substitute service-free content in hidden geometry tests, using the real host.
     property Component contentComponent: buttons
     property Component leftContentComponent: workspaces
@@ -90,6 +94,8 @@ Scope {
                 return clockButton;
             if (nowPlayingButton.visible && nowPlayingButton.hintHovered)
                 return nowPlayingButton;
+            if (content.loadedContent?.controlsControl?.hintHovered)
+                return content.loadedContent.controlsControl;
             return content.loadedContent?.hintControl ?? null;
         }
     }
@@ -402,6 +408,20 @@ Scope {
             width: parent.width
             height: root.barHeight
             color: Shared.PopupStyle.barSurface
+            // Keep a centered exclusion in logical coordinates on this output only.
+            readonly property int reservedWidth: Math.min(root.reservedCenterWidth, Math.floor(width / 2))
+            readonly property real reserveLeft: Math.floor((width - reservedWidth) / 2)
+            readonly property real reserveRight: reserveLeft + reservedWidth
+            readonly property bool clockOnRight: reservedWidth > 0 || root.panelSettings?.clockPosition === "right"
+            readonly property real controlsX: width - content.edgeMargin - (content.loadedContent?.controlsControl?.width ?? 0)
+            readonly property real rightClockX: controlsX - clockButton.width
+            readonly property bool rightClockFits: clockButton.available && rightClockX >= 8 + (reservedWidth > 0
+                ? reserveRight + (cornerIndicators.recordingVisible ? cornerIndicators.targetWidth : 0)
+                : workspaceRight)
+            readonly property real statusRight: clockOnRight && rightClockFits ? rightClockX - 8 : controlsX
+            readonly property real workspaceInset: content.edgeMargin + 4
+            readonly property real workspaceRight: workspaceInset + leftContent.width
+            readonly property real mediaRight: reservedWidth > 0 ? reserveLeft - 8 : statusRight - content.width - 8
         }
         // Follow the owning control through row moves without reserving space.
         Rectangle {
@@ -421,7 +441,8 @@ Scope {
         Item {
             // Even an oversized workspace strip must yield the stop target.
             parent: frame
-            width: Math.max(0, frame.width - content.anchors.rightMargin)
+            width: Math.max(0, frame.reservedWidth > 0 ? frame.reserveLeft
+                : cornerIndicators.atEdge ? content.x + content.width : frame.width - content.edgeMargin)
             height: frame.height
             clip: cornerIndicators.atEdge && leftContent.x + leftContent.width > width
             Loader {
@@ -429,7 +450,7 @@ Scope {
                 objectName: "panelLeftContent"
                 anchors.left: parent.left
                 // Match Controls' ink inset: workspaces have 4px less inner padding.
-                anchors.leftMargin: content.edgeMargin + 4
+                anchors.leftMargin: frame.workspaceInset
                 anchors.verticalCenter: parent.verticalCenter
                 sourceComponent: root.leftContentComponent
             }
@@ -439,9 +460,8 @@ Scope {
             parent: frame
             objectName: "panelRightContent"
             readonly property var loadedContent: item
-            anchors.right: parent.right
             readonly property real edgeMargin: Math.max(0, (root.edgeInset - 4) / 2) + 4
-            anchors.rightMargin: cornerIndicators.atEdge ? cornerIndicators.edgeInset + cornerIndicators.targetWidth + 8 : edgeMargin
+            x: frame.statusRight - width - (cornerIndicators.atEdge ? cornerIndicators.targetWidth + 8 : 0)
             anchors.verticalCenter: frame.verticalCenter
             sourceComponent: root.contentComponent
         }
@@ -450,17 +470,19 @@ Scope {
             parent: frame
             animationsEnabled: root.animationsEnabled
             objectName: "panelClock"
-            readonly property string popupAlignment: "center"
-            anchors.horizontalCenter: parent.horizontalCenter
+            readonly property string popupAlignment: frame.clockOnRight ? "right" : "center"
+            x: frame.clockOnRight ? frame.rightClockX : Math.round((frame.width - width) / 2)
             anchors.verticalCenter: frame.verticalCenter
             now: root.services.clock ? root.services.clock.date : new Date(NaN)
             calendarState: root.services.calendarState || null
             accountsRunner: root.services.onlineAccountsActions || null
             onClosePopupRequested: root.coordinator.dismiss(root)
             // Give the cluster only unused left padding; text and layout stay fixed.
-            pointerLeftInset: cornerIndicators.visible && !cornerIndicators.atEdge ? Math.max(0, cornerIndicators.x + cornerIndicators.width - x) : 0
-            // Hide rather than move off-center when either group reaches us.
-            visible: available && (!leftContent.item || leftContent.width === 0 || (cornerIndicators.count ? cornerIndicators.preferredX - cornerIndicators.hitPadding : x) >= leftContent.x + leftContent.width + 8) && x + width + 8 <= content.x
+            pointerLeftInset: !frame.clockOnRight && cornerIndicators.visible && !cornerIndicators.atEdge
+                ? Math.max(0, cornerIndicators.x + cornerIndicators.width - x) : 0
+            visible: frame.clockOnRight ? frame.rightClockFits : available
+                && (!leftContent.item || leftContent.width === 0 || (cornerIndicators.count ? cornerIndicators.preferredX - cornerIndicators.hitPadding : x) >= frame.workspaceRight + 8)
+                && x + width + 8 <= content.x
             anyPopupOpen: root.coordinator.visible
             popupActive: root.ownsPopup && root.coordinator.current === clockButton && sharedPopup.opened
             onPopupRequested: root.coordinator.toggle(root, clockButton, "calendar", clockButton.closeRequested)
@@ -476,15 +498,16 @@ Scope {
             readonly property string popupAlignment: "center"
             animationsEnabled: root.animationsEnabled
             media: root.services.media || null
-            anchors.left: clockButton.right
             // Measure from ink: subtract both buttons' slot padding.
-            anchors.leftMargin: Style.barNowPlayingClockGap - (clockButton.width - clockButton.layoutBounds.x - clockButton.layoutBounds.width) - layoutBounds.x
+            x: frame.clockOnRight
+                ? (frame.reservedWidth > 0 ? frame.mediaRight : content.x - 8) - width
+                : clockButton.x + clockButton.layoutBounds.x + clockButton.layoutBounds.width + Style.barNowPlayingClockGap - layoutBounds.x
             screenWidth: root.screen ? root.screen.width : 0
             anchors.verticalCenter: frame.verticalCenter
             // An open player survives playback, artwork and source gaps.
             readonly property bool wanted: root.services.settings?.snapshot.panel.nowPlaying !== false && available
-            // Like the clock, hide rather than crowd the status icons.
-            visible: wanted && clockButton.visible && x + width + 8 <= content.x
+            visible: wanted && (frame.clockOnRight ? x >= frame.workspaceRight + 8
+                : clockButton.visible && x + width + 8 <= content.x)
             anyPopupOpen: root.coordinator.visible
             popupActive: root.ownsPopup && root.coordinator.current === nowPlayingButton && sharedPopup.opened
             onPopupRequested: root.coordinator.toggle(root, nowPlayingButton, "media", nowPlayingButton.closeRequested)
@@ -503,12 +526,15 @@ Scope {
             inhibited: root.services.idleState ? root.services.idleState.enabled : null
             // Optical compensation: 5px dots sit 4px closer than 18px Now playing artwork.
             // Exclude the clock slot and trailing dot canvas padding from the gap.
-            readonly property real preferredX: clockButton.x - width - (Style.barNowPlayingClockGap - 4) + clockButton.layoutBounds.x + 1
+            readonly property real mediaStart: frame.mediaRight - nowPlayingButton.width
+            readonly property real preferredX: frame.clockOnRight
+                ? (nowPlayingButton.wanted && mediaStart >= frame.workspaceRight + 8 ? mediaStart : frame.mediaRight) - width - 4
+                : clockButton.x - width - (Style.barNowPlayingClockGap - 4) + clockButton.layoutBounds.x + 1
             // Test the unreserved layout so moving the modules cannot undo the reservation.
-            readonly property bool fits: preferredX - hitPadding >= leftContent.x + leftContent.width + 8 && preferredX + width + 8 <= frame.width - content.edgeMargin - content.width
+            readonly property bool fits: preferredX - hitPadding >= frame.workspaceRight + 8
+                && preferredX + width + 8 <= (frame.reservedWidth > 0 ? frame.reserveLeft : frame.statusRight - content.width)
             readonly property bool atEdge: recordingVisible && !fits
-            readonly property real edgeInset: Math.min(content.edgeMargin, Math.max(0, frame.width - targetWidth))
-            x: atEdge ? frame.width - edgeInset - width : preferredX
+            x: atEdge ? (frame.reservedWidth > 0 ? Math.max(frame.reserveRight + targetWidth, frame.statusRight) : Math.max(targetWidth, frame.statusRight)) - width : preferredX
             anchors.verticalCenter: frame.verticalCenter
             visible: count > 0 && (fits || atEdge)
             barHeight: root.barHeight
@@ -525,6 +551,7 @@ Scope {
             workspaces: root.services.workspaces || []
             monitors: root.services.monitors || []
             screenName: root.screen ? root.screen.name : ""
+            availableWidth: frame.reservedWidth > 0 ? Math.max(0, frame.reserveLeft - frame.workspaceInset) : Infinity
             onActivationRequested: workspace => root.services.activateWorkspace(workspace)
         }
     }
@@ -535,7 +562,10 @@ Scope {
             id: systemButtons
             preference: root.services.moduleOrder
             disabledModules: root.services.settings?.snapshot.panel.disabledModules ?? []
+            minimumX: frame.reservedWidth > 0 ? frame.reserveRight - content.x : -Infinity
             onModuleHidden: control => {
+                if (control === trayButton)
+                    trayDrawer.expanded = false;
                 if (control && root.selectedControl === control) {
                     root.coordinator.dismiss(root);
                     sharedPopup.cancelMapping();
@@ -566,11 +596,12 @@ Scope {
                 tray: trayButton, tailscale: vpnButton, launcher: launcherButton,
                 tunnels: tunnelsButton, bluetooth: bluetoothButton, network: networkButton,
                 microphone: microphoneButton, volume: outputButton, battery: batteryButton,
-                notifications: bell, controls: controlsButton
+                notifications: bell
             })
             readonly property alias historyControl: bell
-            readonly property alias trayControl: trayButton
-            readonly property alias networkControl: networkButton
+            readonly property alias controlsControl: controlsButton
+            readonly property Item trayControl: presented("tray") ? trayButton : null
+            readonly property Item networkControl: presented("network") ? networkButton : null
             readonly property Item hintControl: trayDrawer.hintControl ?? hoveredModule
             property real centerPitch: Style.barIconCenterPitch
             readonly property string popupAlignment: "right"
@@ -772,7 +803,7 @@ Scope {
                 visible: !!controller && root.services.settings?.snapshot.panel.notificationButton !== false
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
-                readonly property Item popupAnchor: visible ? bell : controlsButton
+                readonly property Item popupAnchor: systemButtons.presented("notifications") ? bell : controlsButton
                 popupActive: root.ownsPopup && root.coordinator.current === bell && sharedPopup.opened
                 menuComponent: NotificationMenu {
                     controller: bell.controller.history
@@ -785,7 +816,10 @@ Scope {
             }
             ControlsButton {
                 id: controlsButton
-                showNotifications: !bell.visible
+                parent: frame
+                x: frame.controlsX
+                y: (frame.height - height) / 2
+                showNotifications: !systemButtons.presented("notifications")
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 objectName: "panelControls"

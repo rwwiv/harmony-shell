@@ -57,7 +57,7 @@ bar's, the OSD's and Voxtype's contracts only as its rules reproduce them:
 | Launcher | compositor fade (179ms in, 139ms out) over still, opaque content; card height on `m.disclosure` while open; keyboard selection instant, pointer selection on `m.hover`; 96px wheel glide | M4, M8, M10, M3, M12 |
 | Regular OSD | compositor fade; level, waves and text jump; 1200ms hold restarted per event; reversible mute morph on `m.morph` from the form last shown; a static namespace for the opt-out | M2, M4, M6, M8, M13, O6, O7, M14 |
 | Voxtype theme | the layer fade; strip-to-pill change on `m.shift` either way; a dot loop with a static form; 250ms stale clear | M4, M8, M11, O6, O7 |
-| Bar | default right group Tray · Tailscale · Launcher · Tunnels · Bluetooth · Network · Microphone · Volume · Battery · 和 (where present); clock centred and hiding on collision; workspace motion per setting; state blends on confirmed flips; delayed hints; never moves for status feedback | M2, M9, O5, rule 7 |
+| Bar | reorderable status icons followed by fixed 和 at the right edge; clock centred by default or immediately left of 和, hiding on collision; optional per-output center gap separates Now Playing and workspaces from status icons and clock; workspace motion per setting; state blends on confirmed flips; delayed hints | M2, M9, O5, rule 7 |
 
 Ctrl+drag reorders the right group using each module's fixed footprint. Only
 the visible peers crossed by the held module move aside. Release commits the

@@ -1116,12 +1116,15 @@ center. Don't change slot width or glyph placement based on neighbors or
 transient state. Check reorder with narrow and wide slots: peers outside the
 reordered span should hold position, and release should keep the preview layout.
 
-This contract covers the reorderable right-hand group. Expanded tray apps,
-the clock, workspaces, and corner indicators keep their own layout.
+This contract covers the reorderable status icons. Expanded tray apps,
+Controls, the clock, workspaces, and corner indicators keep their own layout.
 
 The speaker body and mute backgrounds never move with volume; mute tiles stay 28px.
-The clock remains independently screen-centered and hides on collisions;
-Controls stays available. Controls owns
+The clock is independently screen-centered by default, with an option to sit
+immediately left of Controls. A per-output center reservation puts Now Playing
+and workspaces to its left and the status icons and clock to its right. Whole
+controls yield rather than overlap the gap; Controls stays at the right edge.
+Controls owns
 the application tray: a seven-column grid at normal content width, 40px-high targets,
 20px images, 8px gaps, and no hover tooltips. A quiet 1px divider, inset 12px,
 has 12px of space above and below. Empty grids and their dividers take no space. Application

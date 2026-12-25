@@ -9,7 +9,7 @@ Scope {
     id: root
     property bool enabled: true
     property string path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/harmony/panel-order.json"
-    readonly property var defaults: ["tray", "tailscale", "launcher", "tunnels", "bluetooth", "network", "microphone", "volume", "notifications", "battery", "controls"]
+    readonly property var defaults: ["tray", "tailscale", "launcher", "tunnels", "bluetooth", "network", "microphone", "volume", "notifications", "battery"]
     readonly property var order: enabled ? saved : defaults
     property var saved: defaults
     property bool ready: false

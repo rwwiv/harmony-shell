@@ -10,19 +10,29 @@ Item {
     required property var preference
     required property bool animationsEnabled
     property var disabledModules: []
+    property real minimumX: -Infinity
     signal moduleHidden(Item control)
     property bool blocked: false
     signal dragStarted
     readonly property bool dragging: moving !== ""
-    readonly property bool canReorder: !blocked && preference.enabled && preference.ready && !preference.saving
+    readonly property bool canReorder: !blocked && minimumX <= 0 && preference.enabled && preference.ready && !preference.saving
     readonly property var order: preference.order
     readonly property var shown: order.filter(key => modules[key].visible)
-    readonly property Item hoveredModule: modules[shown.find(key => modules[key].hintHovered)] ?? null
+    readonly property Item hoveredModule: modules[shown.find(key => presented(key) && modules[key].hintHovered)] ?? null
     property string moving: ""
     property var preview: order
     Keys.onEscapePressed: cancelPress()
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
+
+    function presented(key) {
+        for (let i = 0; i < entries.count; ++i) {
+            const slot = entries.itemAt(i);
+            if (slot?.key === key)
+                return slot.fits && slot.control.visible;
+        }
+        return false;
+    }
 
     function insertionTargets(held) {
         // Every destination is where the held artwork would land after placing
@@ -108,9 +118,12 @@ Item {
                 // Hide the parent so each control keeps its own availability binding.
                 readonly property string settingKey: key === "microphone" || key === "volume" ? "audio" : key
                 readonly property bool hiddenBySetting: root.disabledModules.includes(settingKey)
+                // Keep the slot in layout so overflow never shifts the fitting peers.
+                readonly property bool fits: x >= root.minimumX
                 visible: !hiddenBySetting
                 enabled: !hiddenBySetting
                 onHiddenBySettingChanged: if (hiddenBySetting) root.moduleHidden(control)
+                onFitsChanged: if (!fits) root.moduleHidden(control)
                 width: control.visible ? group.implicitWidth : 0
                 height: group.implicitHeight
                 z: held ? 1 : 0
@@ -120,8 +133,9 @@ Item {
                 }
                 Row {
                     id: group
-                    x: slot.held ? pointer.point.position.x - pointer.grip - slot.x : 0
-                    opacity: slot.held ? 0.8 : 1
+                    x: slot.held ? Math.max(root.minimumX - slot.x, pointer.point.position.x - pointer.grip - slot.x) : 0
+                    opacity: !slot.fits ? 0 : slot.held ? 0.8 : 1
+                    enabled: slot.fits
                     Component.onCompleted: {
                         if (slot.key === "tray")
                             root.drawer.parent = group;

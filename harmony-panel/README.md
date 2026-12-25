@@ -7,9 +7,10 @@ space. Stop it before starting the primary panel.
 
 ## Using the panel
 
-- **Workspaces** and the clock stay fixed. Ctrl+drag a right-hand module to
-  reorder it on all screens; Escape cancels. Drag the Tray button to move the
-  whole tray. Order is saved under `$XDG_STATE_HOME/harmony/panel-order.json`.
+- **Controls** stays at the right edge and does not move during reordering.
+  Ctrl+drag a status module to reorder it on all screens; Escape cancels. Drag
+  the Tray button to move the whole tray. Order is saved under
+  `$XDG_STATE_HOME/harmony/panel-order.json`.
 - **Calendar** opens from the clock or `harmony-menu calendar`. Enable Calendar
   for a Google account in GNOME Online Accounts to see a read-only agenda.
   Select calendars in Google Calendar; Harmony does not edit events. Set
@@ -74,6 +75,16 @@ check the journal for the field that failed.
   `panel.activeUnderline` and `panel.popupContinuity` default on.
   `panel.hintDelayMs` defaults to 1500 (0 disables hints).
   `panel.edgeInset` sets the horizontal bar content inset.
+- `panel.clockPosition` defaults to `"center"`. Set it to `"right"` to put the
+  clock immediately left of Controls on all outputs.
+- `panel.reservedCenterWidths` reserves a centered gap on named outputs. For
+  example, `"reservedCenterWidths": {"eDP-1": 220}` reserves 220 logical pixels
+  on `eDP-1`. Use the output name from `hyprctl monitors` and size the gap to
+  cover the notch, including any desired clearance. A nonzero reservation
+  puts the clock and status icons on the right and Now Playing and workspaces
+  on the left, regardless of `clockPosition`. Widths are integers from 0 to
+  4096, capped at half the bar width. Modules that don't fit are hidden;
+  reordering is unavailable on an output while its status row overflows.
 - `panel.fullscreenEdgeReveal` defaults off. Enable it to reveal the bar by
   resting on the top pixel of an exclusive fullscreen output. The overlay can
   consume that pixel and prevent direct scanout. Explicitly hiding the bar
