@@ -324,7 +324,7 @@ Item {
                 width: Math.max(0, frame.width - 2 * frame.border.width)
                 height: parent.height
                 radius: Math.max(0, frame.radius - frame.border.width)
-                color: PopupStyle.translucent(PopupStyle.activeBackground, PopupStyle.light ? 0.14 : 0.16)
+                color: PopupStyle.translucent(PopupStyle.accentInk, PopupStyle.light ? 0.14 : 0.16)
             }
         }
     }

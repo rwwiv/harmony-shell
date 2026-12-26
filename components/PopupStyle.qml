@@ -54,6 +54,8 @@ QtObject {
     readonly property color priorityPressed: palette.button.priorityPressed
     readonly property color activeBackground: palette.accent.color
     readonly property color activeForeground: palette.accent.foreground
+    readonly property color accentInk: palette.accent.ink ?? activeBackground
+    readonly property color accentInkForeground: palette.accent.inkForeground ?? activeForeground
     // Interaction stays neutral; accent marks On, never hover or selection.
     readonly property color hoverFill: palette.button.hover
     readonly property color selectedFill: palette.button.focus

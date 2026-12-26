@@ -97,11 +97,13 @@ check the journal for the field that failed.
   share one button glyph: `trayGlyph` defaults to `"layers"` (three dots) and
   also accepts `"circle"`.
 - With `appearance.popup.accent.color` set to `"dynamic"`, `darkTone` and
-  `lightTone` select Matugen primary tones independently. They default to `30`
+  `lightTone` select Matugen primary tones for filled controls independently. They default to `30`
   and `70`, respectively. Either accepts a primary tone number or the named
   preset `"material"` or `"zenbones"`. Move a legacy numeric `tones` setting
   to `darkTone`, or copy a legacy named preset to both keys. The old key is
-  still read when the corresponding new setting is absent.
+  still read when the corresponding new setting is absent. Accent text, icons,
+  and other marks on the surface use Matugen's `primary` role instead, for
+  a lighter shade on dark surfaces and a darker shade on light surfaces.
 - `appearance.fontFamily` and `appearance.monospaceFontFamily` set the shared
   text families for the panel, popups, notifications, OSD, launcher, and
   in-session authentication. If omitted, Harmony uses the Qt system font

@@ -26,7 +26,7 @@ var lightAccents = Object.freeze({
 
 // Light desktop preference: dark text on Zenbones light surfaces. Opacity
 // settings carry over; the accent becomes its Zenbones light counterpart, or
-// lightAccent ({color, foreground}) when the caller already resolved one.
+// lightAccent when the caller already resolved one.
 function light(palette, lightAccent) {
     if (!palette)
         return palette;
@@ -68,9 +68,12 @@ function resolve(palette, lightScheme, dynamic) {
     const tone = lightScheme ? palette.accent.lightTone : palette.accent.darkTone;
     const primary = typeof tone === "number" ? dynamic?.primary?.[tone] : null;
     // Until an old cache is refreshed, keep its Material shade available.
-    const named = dynamic?.[tone === "zenbones" ? "zenbones" : "material"]?.[mode];
+    const material = dynamic?.material?.[mode];
+    const named = tone === "zenbones" ? dynamic?.zenbones?.[mode] : material;
     const pick = validAccent(primary) ? primary : validAccent(named) ? named : dynamicFallback[mode];
-    const accent = {color: pick.color, foreground: pick.foreground};
+    // A surface-facing mark needs the Material role's contrast, not the fill tone.
+    const ink = validAccent(material) ? material : dynamicFallback[mode];
+    const accent = {color: pick.color, foreground: pick.foreground, ink: ink.color, inkForeground: ink.foreground};
     if (lightScheme)
         return light(palette, accent);
     return Object.freeze(Object.assign({}, palette, {accent: Object.freeze(Object.assign({}, palette.accent, accent))}));

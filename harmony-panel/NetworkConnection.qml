@@ -81,7 +81,7 @@ Control {
                 NetworkIcon {
                     anchors.centerIn: parent
                     scale: 0.943
-                    color: root.current ? root.adwaita?.accent ?? PopupStyle.activeBackground : root.adwaita?.secondary ?? PopupStyle.secondary
+                    color: root.current ? root.adwaita?.accent ?? PopupStyle.accentInk : root.adwaita?.secondary ?? PopupStyle.secondary
                     networkState: ({
                             available: true,
                             connected: true,

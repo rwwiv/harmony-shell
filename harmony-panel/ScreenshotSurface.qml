@@ -22,7 +22,7 @@ Scope {
     property string errorText: ""
     readonly property bool profiling: Quickshell.env("HARMONY_CAPTURE_PROFILE") === "1"
     readonly property bool previewEnabled: Quickshell.env("HARMONY_CAPTURE_PREVIEW") !== "0"
-    readonly property color outlineColor: Quickshell.env("HARMONY_CAPTURE_OUTLINE") === "accent" ? PopupStyle.palette.accent.color : "#ffffff"
+    readonly property color outlineColor: Quickshell.env("HARMONY_CAPTURE_OUTLINE") === "accent" ? PopupStyle.accentInk : "#ffffff"
     property real pointerX: 0
     property real pointerY: 0
     property real pressX: 0

@@ -573,7 +573,7 @@ Controls.Control {
             })
         // Unsupported controls recede well below the shared disabled text tone.
         readonly property color ink: root.adwaita ? (!enabled ? root.adwaita.ink(0.32) : primary ? "#fff" : checked ? root.adwaita.accent : root.foreground)
-            : !enabled ? Qt.rgba(PopupStyle.foreground.r, PopupStyle.foreground.g, PopupStyle.foreground.b, 0.28) : primary ? PopupStyle.activeForeground : checked ? PopupStyle.activeBackground : PopupStyle.foreground
+            : !enabled ? Qt.rgba(PopupStyle.foreground.r, PopupStyle.foreground.g, PopupStyle.foreground.b, 0.28) : primary ? PopupStyle.activeForeground : checked ? PopupStyle.accentInk : PopupStyle.foreground
         height: Style.nowPlayingTransportHeight
         hoverEnabled: true
         checkable: false

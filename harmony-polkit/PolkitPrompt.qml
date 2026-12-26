@@ -183,7 +183,7 @@ Controls.Control {
                     width: 112
                     height: 112
                     visible: root.fingerprintMode
-                    color: root.statusError ? PopupStyle.error : PopupStyle.activeBackground
+                    color: root.statusError ? PopupStyle.error : PopupStyle.accentInk
                     Behavior on color {
                         enabled: root.animationsEnabled
                         ColorAnimation {

@@ -466,7 +466,7 @@ Controls.Control {
                             text: cell.text
                             font.pixelSize: Style.primarySize
                             color: root.adwaita ? (cell.today ? "#ffffff" : cell.date.getMonth() === root.selectedDate.getMonth() ? root.foreground : root.secondary)
-                                : cell.today ? PopupStyle.activeForeground
+                                : cell.today ? PopupStyle.accentInkForeground
                                 : Colors.mix(cell.date.getMonth() === root.selectedDate.getMonth() ? PopupStyle.foreground : PopupStyle.secondary, PopupStyle.palette.surface.color, cell.selectionAmount)
                             font.weight: root.adwaita && cell.date.getMonth() === root.selectedDate.getMonth() ? Font.DemiBold : Font.Normal
                             horizontalAlignment: Text.AlignHCenter
@@ -483,7 +483,7 @@ Controls.Control {
                                 color: root.adwaita
                                     ? (cell.today ? root.adwaita.accent : Colors.mix(pointer.mix("transparent", root.adwaita.hover, root.adwaita.pressed),
                                         Qt.tint(root.surface, PopupStyle.translucent(root.adwaita.accent, 0.25)), cell.selectionAmount))
-                                    : cell.today ? PopupStyle.activeBackground
+                                    : cell.today ? PopupStyle.accentInk
                                     : Colors.mix(pointer.mix("transparent", PopupStyle.buttonHover, PopupStyle.buttonPressed), pointer.mix(PopupStyle.foreground, PopupStyle.quietHoverText, PopupStyle.quietPressedText), cell.selectionAmount)
                                 border.width: root.adwaita && cell.selected && !cell.today ? 1 : 0
                                 border.color: root.adwaita?.focus ?? "transparent"
@@ -495,7 +495,7 @@ Controls.Control {
                                     radius: Math.max(0, chip.radius - Style.calendarTodayInset)
                                     color: "transparent"
                                     border.width: 1
-                                    border.color: root.adwaita ? "#ccffffff" : PopupStyle.activeForeground
+                                    border.color: root.adwaita ? "#ccffffff" : PopupStyle.accentInkForeground
                                 }
                                 PopupFocusRing {
                                     active: cell.visualFocus
@@ -656,7 +656,7 @@ Controls.Control {
                             font.pixelSize: Style.groupHeadingSize
                             font.weight: Font.Bold
                             // Today reads in the accent color.
-                            color: root.adwaita ? root.foreground : Calendar.sameDay(dayHeading.date, root.now) ? PopupStyle.activeBackground : PopupStyle.foreground
+                            color: root.adwaita ? root.foreground : Calendar.sameDay(dayHeading.date, root.now) ? PopupStyle.accentInk : PopupStyle.foreground
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                         }

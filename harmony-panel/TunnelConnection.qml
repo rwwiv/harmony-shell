@@ -48,7 +48,7 @@ Controls.Control {
                     radius: width / 2
                     readonly property bool hollow: !root.current || root.tunnel.state === "connecting"
                     readonly property color ink: root.broken ? root.adwaita?.error ?? PopupStyle.attention
-                        : root.current && root.tunnel.state === "up" ? root.adwaita?.accent ?? PopupStyle.activeBackground
+                        : root.current && root.tunnel.state === "up" ? root.adwaita?.accent ?? PopupStyle.accentInk
                         : root.adwaita?.secondary ?? PopupStyle.secondary
                     color: hollow ? "transparent" : ink
                     border.width: hollow ? 1 : 0

@@ -232,7 +232,7 @@ Controls.Control {
                 implicitWidth: 5
                 implicitHeight: 5
                 radius: width / 2
-                color: root.statusWord === "Connected" ? root.adwaita?.accent ?? PopupStyle.activeBackground : root.secondary
+                color: root.statusWord === "Connected" ? root.adwaita?.accent ?? PopupStyle.accentInk : root.secondary
             }
             Controls.Label {
                 objectName: "vpnStatus"

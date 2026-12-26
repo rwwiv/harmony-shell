@@ -395,7 +395,7 @@ Controls.Control {
                     text: root.controls.deviceGlyph(root.entry)
                     fontSize: Style.popupListReadingSize
                     verticalInkCentered: true
-                    color: root.connectedReading ? root.adwaita?.accent ?? PopupStyle.activeBackground : root.secondary
+                    color: root.connectedReading ? root.adwaita?.accent ?? PopupStyle.accentInk : root.secondary
                 }
             }
             command.objectName: "bluetoothPrimary-" + root.entry.path

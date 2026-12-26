@@ -1742,8 +1742,9 @@ engine can generate that contract without a second parser or daemon. See
 
 | Role | Value | Where | Status |
 | --- | --- | --- | --- |
-| On | the configured accent | `PopupStyle.activeBackground` | `native` |
-| Notification progress | configured accent at 16% opacity (14% on light) | `PopupStyle.activeBackground` | `native` |
+| Filled On state | configured accent fill; paired ink on top of that fill | `PopupStyle.activeBackground`, `PopupStyle.activeForeground` | `native` |
+| Accent marks | wallpaper's Material primary role (lighter on dark, darker on light); fixed accents keep their configured shade | `PopupStyle.accentInk`, `PopupStyle.accentInkForeground` for ink inside today's calendar marker | `native` |
+| Notification progress | accent ink at 16% opacity (14% on light) | `PopupStyle.accentInk` | `native` |
 | Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
 | Neutral fills | rest #333230, hover #3E3D3A, focus #42413E, pressed #494845 | palette `button` | `native` |
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
