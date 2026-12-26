@@ -10,7 +10,7 @@ import "../PopupPalette.js" as Palette
 // back (PopupPalette.resolve). Runtime-only module: Quickshell.Io.
 QtObject {
     id: root
-    // {material: {dark, light}, zenbones: {dark, light}}, each {color, foreground}.
+    // Named dark/light sets and an optional primary map keyed by tone.
     property var tones: null
     property string image: ""
     // dynamic_accent.py; set only in the process that should run matugen,
@@ -26,7 +26,7 @@ QtObject {
             const data = JSON.parse(text);
             if (!Palette.validTones(data.material) || !Palette.validTones(data.zenbones))
                 throw new Error("invalid tone sets");
-            root.tones = {material: data.material, zenbones: data.zenbones};
+            root.tones = {material: data.material, zenbones: data.zenbones, primary: data.primary};
             root.image = data.image || "";
         } catch (error) {
             console.warn("harmony dynamic accent: unreadable " + root.cachePath + ": " + error);

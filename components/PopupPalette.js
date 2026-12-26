@@ -1,13 +1,16 @@
 .pragma library
 .import "PanelStyle.js" as Style
 
+// Discrete shades exported in Matugen's primary palette.
+var primaryTones = Object.freeze([0, 5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 80, 90, 95, 98, 99, 100]);
+
 function defaults() {
     return Object.freeze({
         surface: Object.freeze({color: String(Style.popupBase), opacity: Style.popupSurfaceOpacity}),
         list: Object.freeze({color: "#2A2725", opacity: 0.60}),
         button: Object.freeze({normal: "#34312E", hover: "#3E3B37", focus: "#413D39", pressed: "#48443F", disabled: "#2A2725", priority: "#5F5953", priorityHover: "#69635C", priorityPressed: "#746D66", opacity: 1}),
         text: Object.freeze({foreground: "#D1D4D1", secondary: "#B0B4AE", disabled: "#888F94", error: "#DE6E7C"}),
-        accent: Object.freeze({enabled: true, color: "#777570", foreground: "#21201f", tones: "material"}),
+        accent: Object.freeze({enabled: true, color: "#777570", foreground: "#21201f", darkTone: 30, lightTone: 70}),
         attention: Object.freeze({color: "#F07083"}),
         edge: Object.freeze({color: "#b4bdc3", opacity: 0.10}),
         shadow: Object.freeze({color: "#000000", opacity: 0.10})
@@ -44,9 +47,13 @@ function light(palette, lightAccent) {
 // Shown until the first matugen result arrives (Zenbones dark green).
 var dynamicFallback = Object.freeze({dark: {color: "#8BAE68", foreground: "#21201f"}, light: {color: "#4F6C31", foreground: "#F0EDEC"}});
 
-function validTones(tones) {
+function validAccent(accent) {
     const hex = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
-    return !!tones && [tones.dark, tones.light].every(tone => tone && hex(tone.color) && hex(tone.foreground));
+    return !!accent && hex(accent.color) && hex(accent.foreground);
+}
+
+function validTones(tones) {
+    return !!tones && [tones.dark, tones.light].every(validAccent);
 }
 
 // The palette Harmony draws with: accent "dynamic" takes matugen's colors for
@@ -57,8 +64,12 @@ function resolve(palette, lightScheme, dynamic) {
         return palette;
     if (palette.accent.color !== "dynamic")
         return lightScheme ? light(palette) : palette;
-    const tones = dynamic ? dynamic[palette.accent.tones === "zenbones" ? "zenbones" : "material"] : null;
-    const pick = (validTones(tones) ? tones : dynamicFallback)[lightScheme ? "light" : "dark"];
+    const mode = lightScheme ? "light" : "dark";
+    const tone = lightScheme ? palette.accent.lightTone : palette.accent.darkTone;
+    const primary = typeof tone === "number" ? dynamic?.primary?.[tone] : null;
+    // Until an old cache is refreshed, keep its Material shade available.
+    const named = dynamic?.[tone === "zenbones" ? "zenbones" : "material"]?.[mode];
+    const pick = validAccent(primary) ? primary : validAccent(named) ? named : dynamicFallback[mode];
     const accent = {color: pick.color, foreground: pick.foreground};
     if (lightScheme)
         return light(palette, accent);

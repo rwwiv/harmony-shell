@@ -240,10 +240,19 @@ function parse(text) {
             if (group === "accent" && key === "enabled") {
                 if (typeof item !== "boolean")
                     return {error: field + ".enabled: expected boolean"};
-            } else if (group === "accent" && key === "tones") {
-                // Which matugen colors a dynamic accent uses.
-                if (item !== "material" && item !== "zenbones")
-                    return {error: field + ".tones: expected material or zenbones"};
+            } else if (group === "accent" && (key === "darkTone" || key === "lightTone")) {
+                let toneField = key;
+                if (key === "darkTone" && !has(input, key) && has(input, "tones")) {
+                    item = input.tones;
+                    toneField = "tones";
+                } else if (key === "lightTone") {
+                    // The old named presets applied to both modes; numeric tones only changed dark.
+                    const legacyPreset = input.tones === "material" || input.tones === "zenbones";
+                    if (item === null || (!has(input, key) && legacyPreset))
+                        item = legacyPreset ? input.tones : "material";
+                }
+                if (item !== "material" && item !== "zenbones" && !Palette.primaryTones.includes(item))
+                    return {error: field + "." + toneField + ": expected material, zenbones, or a primary tone (" + Palette.primaryTones.join(", ") + ")"};
             } else if (group === "accent" && key === "color" && item === "dynamic") {
                 // From the wallpaper, via matugen; resolved by PopupPalette.resolve.
             } else if (key === "opacity") {

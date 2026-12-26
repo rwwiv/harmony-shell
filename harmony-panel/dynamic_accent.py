@@ -5,8 +5,8 @@
 
 Without IMAGE, the wallpaper awww is currently displaying (first output).
 
-One matugen run (tonal-spot, preferring saturated source colors) yields both
-tone sets the "tones" setting chooses between, for both schemes:
+One matugen run (tonal-spot, preferring saturated source colors) yields the
+primary palette for numeric tone overrides, plus the named tone sets:
 
     material  matugen's primary / on_primary (tone 80 dark, 40 light)
     zenbones  the primary palette at Zenbones' lightness (tone 70 dark,
@@ -78,8 +78,14 @@ def tone_sets(data):
                 "dark": {"color": palette["70"]["color"], "foreground": palette["10"]["color"]},
                 "light": {"color": palette["40"]["color"], "foreground": LIGHT_FOREGROUND},
             },
+            # Tone is perceptual lightness. At tone 50 and up black
+            # contrasts better than white; below 50 use white.
+            "primary": {
+                tone: {"color": entry["color"], "foreground": palette["0" if int(tone) >= 50 else "100"]["color"]}
+                for tone, entry in palette.items()
+            },
         }
-    except (KeyError, TypeError) as error:
+    except (KeyError, TypeError, ValueError) as error:
         raise RuntimeError(f"matugen output lacks {error}") from error
 
 
