@@ -23,8 +23,10 @@ Controls.Control {
     property var dictationController: null
     property var effectsController: null
     readonly property string effectsKind: microphone ? "input" : "output"
-    readonly property var effectsPresets: effectsController && effectsController.running ? effectsController.presets[effectsKind] : []
-    readonly property string effectsActive: effectsController ? effectsController.active[effectsKind] : ""
+    readonly property bool effectsRunning: effectsController?.running ?? false
+    readonly property var effectsPresets: effectsRunning ? effectsController.presets[effectsKind] : []
+    readonly property string effectsActive: effectsRunning ? effectsController.active[effectsKind] : ""
+    readonly property bool showEffects: effectsRunning && (!microphone || effectsPresets.length > 0 || !!effectsActive)
     property bool available: false
     property bool hasDefaultDevice: available
     property bool muted: false
@@ -309,19 +311,21 @@ Controls.Control {
             objectName: "audioEffectsControls"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            visible: root.effectsPresets.length > 0 || !!root.effectsController?.errorText
+            visible: root.showEffects || !!root.effectsController?.errorText
             spacing: Style.spaceAttached
             PopupSelector {
                 id: effectsSelector
                 adwaita: root.adwaita
                 objectName: "effectsSelector"
-                visible: root.effectsPresets.length > 0
+                visible: root.showEffects
                 width: parent.width
                 label: "Effects"
                 model: root.effectsPresets.map(preset => ({ label: preset }))
                 identityRole: "label"
                 currentIndex: root.effectsPresets.indexOf(root.effectsActive)
-                displayText: root.effectsActive || "\u2014"
+                displayText: root.effectsActive || (root.effectsPresets.length
+                    ? qsTr("No preset loaded") : qsTr("No presets saved"))
+                enabled: root.effectsPresets.length > 0
                 commit: "request"
                 pending: root.effectsController !== null && root.effectsController.pendingKind === root.effectsKind
                 // A status refresh cannot accept a write, but isn't a competing command.
@@ -338,7 +342,7 @@ Controls.Control {
                 objectName: "effectsErrorMessage"
                 width: parent.width
                 visible: text.length > 0
-                text: root.effectsController ? root.effectsController.errorText : ""
+                text: root.effectsController?.errorText ?? ""
                 textFormat: Text.PlainText
                 font.pixelSize: Style.quietSize
                 color: root.error

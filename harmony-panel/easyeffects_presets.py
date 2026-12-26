@@ -57,17 +57,14 @@ def request(message, reply):
         if not reply:
             return ""
         data = b""
-        try:
-            while len(data) < 4096:
-                chunk = client.recv(4096)
-                if not chunk:
-                    break
-                data += chunk
-                if b"\n" in chunk:
-                    break
-        except socket.timeout:
-            pass
-        return data.decode("utf-8", "replace").strip()
+        while len(data) < 4096:
+            chunk = client.recv(4096 - len(data))
+            if not chunk:
+                break
+            data += chunk
+            if b"\n" in chunk:
+                return data.split(b"\n", 1)[0].decode("utf-8", "replace")
+        raise ConnectionError("incomplete Easy Effects reply")
 
 
 def last_loaded(kind):

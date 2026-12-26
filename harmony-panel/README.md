@@ -76,6 +76,9 @@ check the journal for the field that failed.
   direction. Targeted WirePlumber smart filters aren't separate choices.
   Requires `pw-dump` and `wpctl`; if the route inventory cannot be read, the
   picker falls back to live devices.
+- Easy Effects manages its own virtual devices; choose the physical device in
+  Harmony and use **Effects** to load a saved preset. **No preset loaded**
+  reports Easy Effects' preset state, not whether processing is bypassed.
 - `panel.launcherButton`, `panel.tunnels` and `panel.trayInline` are opt-in.
   `panel.nowPlaying`, `panel.notificationButton`, `panel.reorderModules`,
   `panel.activeUnderline` and `panel.popupContinuity` default on.

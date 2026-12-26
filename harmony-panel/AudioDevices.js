@@ -3,7 +3,9 @@ function name(node) {
 }
 
 function selectable(node, microphone) {
-    return !!node && !node.isStream && !!node.audio && (microphone ? !node.isSink : node.isSink);
+    // Easy Effects routes applications itself and expects hardware defaults.
+    return !!node && node.name !== "easyeffects_sink" && node.name !== "easyeffects_source"
+        && !node.isStream && !!node.audio && (microphone ? !node.isSink : node.isSink);
 }
 
 function rows(nodes, microphone, currentId) {
