@@ -104,6 +104,7 @@ Scope {
         id: sharedPopup
         continuityEnabled: root.services.settings?.snapshot.panel.popupContinuity !== false
         screenshotBusy: root.services.screenshotBusy === true
+        keyboardSuspended: root.services.sessionConfirmation?.blocking === true
         animationsEnabled: root.animationsEnabled
         panelWindow: edge.presenting ? edge : panel
         reservedHeight: panel.exclusiveZone
@@ -196,7 +197,7 @@ Scope {
         outsideSurfaces: [sharedPopup.outsideSurface]
         outsideInnerLayers: sharedPopup.outsideInnerLayers
         opened: root.ownsPopup && sharedPopup.opened
-        ready: opened && sharedPopup.mappedFrameSubmitted && !sharedPopup.screenshotBusy
+        ready: opened && sharedPopup.mappedFrameSubmitted && !sharedPopup.screenshotBusy && !sharedPopup.keyboardSuspended
         onDismissed: {
             root.coordinator.dismiss(root);
         }
@@ -842,7 +843,10 @@ Scope {
                 objectName: "panelControls"
                 notificationController: root.services.notificationState || null
                 onNotificationsRequested: keyboard => root.openHistory(keyboard)
+                onClosePopupRequested: root.coordinator.dismiss(root)
                 sessionController: root.services.sessionController ?? null
+                sessionConfirmation: root.services.sessionConfirmation ?? null
+                sessionScreen: root.screen
                 sessionAvailable: root.services.sessionActionsAvailable === true
                 weather: root.services.weather || null
                 brightness: root.services.brightness || null

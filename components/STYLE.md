@@ -582,6 +582,10 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   Plain text, mouse/keyboard selection, native copy shortcuts, inherited
   Control font. Pointer focus enables copying without adding every datum to the Tab
   chain. Used by headers, properties, paragraphs, warnings, and errors.
+- `PopupConfirmation`: content for a destructive confirmation with a
+  wrapped question and equal Cancel and confirm buttons, all at regular font
+  weight. The host owns the
+  frame, focus, click-through guard, and action admission.
 - `FloatingDropdown`: item-only Basic.Popup with `trigger`, optional `host` bounds
   (window overlay by default), and read-only visible `surface` for input masks.
   Its fill and edge distinguish it from the parent even without a shadow.

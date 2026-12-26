@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
-import QtQml.Models
 import "components"
 import "components/PanelStyle.js" as Style
 
@@ -13,29 +12,18 @@ Controls.Control {
     readonly property bool vertical: compact || !!adwaita
     property bool animationsEnabled: true
     property bool compact: false
+    property var confirmationHost: null
+    property var confirmationScreen: null
     // Keep the current view painted while screenshot selection owns input.
     property bool actionsAvailable: true
     required property var controller
     property string pendingId: ""
-    property string confirmation: ""
-    // Don't let hover move item focus off Cancel or the restored action.
+    // Don't let hover move item focus off the restored action.
     property bool keyboardConfirmationFocus: false
     property bool keyboardInput: false
     property string activeId: ""
     readonly property real restHeight: restContents.implicitHeight + topPadding + bottomPadding
     readonly property string progressiveVerb: activeId === "session.suspend" ? "Going to sleep…" : "Locking…"
-    property var confirmationTriggers: []
-    property var confirmationAncestors: []
-    property int clearanceRevision: 0
-    readonly property bool confirmationGuarded: {
-        // Ancestor movement includes the frame's asynchronous focus reveal.
-        const revision = clearanceRevision;
-        if (!pendingId || !confirmationGuard.running)
-            return false;
-        const confirmButton = decision.confirmButton;
-        const verb = confirmButton.mapToItem(null, Qt.rect(0, 0, confirmButton.width, confirmButton.height));
-        return confirmationTriggers.some(rect => verb.x < rect.x + rect.width && verb.x + verb.width > rect.x && verb.y < rect.y + rect.height && verb.y + verb.height > rect.y);
-    }
     signal actionAccepted
     signal confirmationAccepted
     implicitWidth: compact ? 216 : adwaita ? 248 : Math.max(Style.contentWidth, restContents.implicitWidth)
@@ -44,17 +32,15 @@ Controls.Control {
     Accessible.role: Accessible.Dialog
     padding: 0
     // The frame clips scrolling at the content edge; reserve the ring's outset.
-    topPadding: compact && !pendingId ? 0 : Style.focusRingOffset + Style.focusRingWidth
+    topPadding: compact ? 0 : Style.focusRingOffset + Style.focusRingWidth
     bottomPadding: topPadding
 
     function reset() {
         keyboardInput = false;
         if (!controller.busy)
             activeId = "";
-        pendingId = "";
         cancel();
         controller.refresh();
-        taskEntrance.settle();
     }
     function actionButtons() {
         const buttons = [];
@@ -67,15 +53,29 @@ Controls.Control {
         return buttons;
     }
     function cancel(reason = Qt.OtherFocusReason) {
-        const previous = actionButtons().find(button => button.objectName === pendingId);
-        keyboardConfirmationFocus = !!previous && reason === Qt.TabFocusReason;
+        if (pendingId)
+            confirmationHost?.cancelFor(root, true, reason);
+    }
+    function canConfirm(id) {
+        return !!id && visible && enabled && actionsAvailable && !controller.busy && pendingId === id
+            && controller.rows.some(row => row.id === id && row.available && !!row.confirmation);
+    }
+    function finishConfirmation(id, confirmed, restoreFocus, reason) {
+        const admitted = confirmed && canConfirm(id);
+        const previous = actionButtons().find(button => button.objectName === id);
         pendingId = "";
-        confirmation = "";
-        confirmationGuard.stop();
-        if (previous && previous.enabled)
-            previous.forceActiveFocus(reason);
-        else
-            focusRoot(reason);
+        if (admitted && controller.activate(id, true)) {
+            actionAccepted();
+            confirmationAccepted();
+            return;
+        }
+        if (restoreFocus && visible && enabled) {
+            keyboardConfirmationFocus = !!previous && reason === Qt.TabFocusReason;
+            if (previous?.enabled)
+                previous.forceActiveFocus(reason);
+            else
+                focusRoot(reason);
+        }
     }
     function focusRoot(reason) {
         const focused = actionButtons().find(button => button.activeFocus);
@@ -84,20 +84,11 @@ Controls.Control {
         forceActiveFocus(reason);
     }
     function choose(row, reason = Qt.OtherFocusReason) {
-        if (!actionsAvailable || !row.available || controller.busy)
+        if (!actionsAvailable || !row.available || controller.busy || pendingId || confirmationHost?.blocking)
             return;
         if (row.confirmation) {
-            confirmationTriggers = actionButtons().filter(button => button.modelData.confirmation).map(button => button.mapToItem(null, Qt.rect(0, 0, button.width, button.height)));
-            const ancestors = [];
-            for (let item = decision.confirmButton; item; item = item.parent)
-                ancestors.push(item);
-            confirmationAncestors = ancestors;
-            keyboardConfirmationFocus = reason === Qt.TabFocusReason;
-            focusRoot(reason);
-            pendingId = row.id;
-            confirmation = row.confirmation;
-            confirmationGuard.restart();
-            decision.cancelButton.forceActiveFocus(reason);
+            if (confirmationHost?.openFor(root, confirmationScreen, row, reason))
+                pendingId = row.id;
         } else {
             activeId = row.id;
             if (controller.activate(row.id, false))
@@ -105,37 +96,12 @@ Controls.Control {
         }
     }
     function navigate(event) {
-        if (!pendingId) {
-            const keys = [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Home, Qt.Key_End];
-            if (!keys.includes(event.key))
-                return false;
-            if (!actionButtons().some(button => button.activeFocus)) {
-                const backwards = event.key === Qt.Key_Up || event.key === Qt.Key_Left || event.key === Qt.Key_Backtab || event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_End;
-                restFocus.focusMember(backwards ? restFocus.members.length - 1 : 0, Qt.TabFocusReason);
-                keyboardInput = true;
-                event.accepted = true;
-                return true;
-            }
+        const keys = [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Home, Qt.Key_End];
+        if (!keys.includes(event.key) || actionButtons().some(button => button.activeFocus))
             return false;
-        }
-        const backwards = event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier));
-        if (!backwards && ![Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Home, Qt.Key_End].includes(event.key))
-            return false;
+        const backwards = event.key === Qt.Key_Up || event.key === Qt.Key_Left || event.key === Qt.Key_Backtab || event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_End;
+        restFocus.focusMember(backwards ? restFocus.members.length - 1 : 0, Qt.TabFocusReason);
         keyboardInput = true;
-        const buttons = decision.buttons.filter(button => button.visible && button.enabled);
-        if (buttons.length) {
-            const current = buttons.findIndex(button => button.activeFocus);
-            let index;
-            if (event.key === Qt.Key_Home)
-                index = 0;
-            else if (event.key === Qt.Key_End)
-                index = buttons.length - 1;
-            else if (current < 0)
-                index = backwards ? buttons.length - 1 : 0;
-            else
-                index = (current + (backwards ? -1 : 1) + buttons.length) % buttons.length;
-            buttons[index].forceActiveFocus(backwards ? Qt.BacktabFocusReason : Qt.TabFocusReason);
-        }
         event.accepted = true;
         return true;
     }
@@ -143,7 +109,7 @@ Controls.Control {
         const activationKey = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key);
         if (activationKey) {
             keyboardInput = true;
-            const focused = (pendingId ? decision.buttons : actionButtons()).find(button => button.activeFocus);
+            const focused = actionButtons().find(button => button.activeFocus);
             if (focused)
                 focused.focusReason = Qt.TabFocusReason;
         }
@@ -151,7 +117,7 @@ Controls.Control {
             event.accepted = true;
             return;
         }
-        if (activationKey && (!actionsAvailable || confirmationGuarded || !pendingId && controller.busy)) {
+        if (activationKey && (!actionsAvailable || controller.busy || confirmationHost?.blocking)) {
             event.accepted = true;
             return;
         }
@@ -159,8 +125,7 @@ Controls.Control {
             return;
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             event.accepted = true;
-            const buttons = pendingId ? decision.buttons : actionButtons();
-            const button = buttons.find(button => button.activeFocus);
+            const button = actionButtons().find(button => button.activeFocus);
             if (!event.isAutoRepeat && button && button.enabled) {
                 button.clicked();
             }
@@ -176,6 +141,8 @@ Controls.Control {
             event.accepted = false;
         }
     }
+    onVisibleChanged: if (!visible && pendingId)
+        confirmationHost?.cancelFor(root, false)
     PointHandler {
         acceptedButtons: Qt.AllButtons
         onActiveChanged: {
@@ -189,31 +156,6 @@ Controls.Control {
     component SessionGroup: Item {
         required property Repeater rows
     }
-    Timer {
-        id: confirmationGuard
-        // The global exposes styleHints as QObject in Qt's lint metadata.
-        readonly property var platformHints: Qt.styleHints
-        interval: platformHints.mouseDoubleClickInterval
-    }
-    Instantiator {
-        model: root.confirmationAncestors
-        delegate: Connections {
-            required property Item modelData
-            target: modelData
-            function onXChanged() {
-                root.clearanceRevision++;
-            }
-            function onYChanged() {
-                root.clearanceRevision++;
-            }
-            function onWidthChanged() {
-                root.clearanceRevision++;
-            }
-            function onHeightChanged() {
-                root.clearanceRevision++;
-            }
-        }
-    }
     PopupPending {
         id: busyPaint
         animationsEnabled: root.animationsEnabled
@@ -222,7 +164,7 @@ Controls.Control {
     PopupFocusGroup {
         id: restFocus
         objectName: "sessionFocusGroup"
-        members: root.pendingId ? [] : root.actionButtons()
+        members: root.actionButtons()
         axis: root.vertical ? "vertical" : "horizontal"
         wrap: true
         onlyStop: true
@@ -233,21 +175,11 @@ Controls.Control {
                 current.focusReason = Qt.TabFocusReason;
         }
     }
-    ContentEntrance {
-        id: taskEntrance
-        objectName: "sessionTaskEntrance"
-        animationsEnabled: root.animationsEnabled
-        active: root.visible && root.enabled
-        revision: root.pendingId
-    }
     contentItem: Column {
         id: contents
-        opacity: taskEntrance.amount
         spacing: Style.spaceRelated
         GridLayout {
             id: restContents
-            visible: !root.pendingId
-            enabled: visible
             width: root.vertical ? parent.width : implicitWidth
             columns: root.vertical ? 1 : 2
             rowSpacing: 0
@@ -349,13 +281,6 @@ Controls.Control {
                 }
             }
         }
-        SessionConfirmation {
-            id: decision
-            x: root.adwaita ? 0 : Style.compactSpacing
-            width: parent.width - 2 * x
-            visible: !!root.pendingId
-            enabled: visible
-        }
         SelectableLabel {
             objectName: "sessionFailure"
             width: parent.width
@@ -365,68 +290,6 @@ Controls.Control {
             color: root.adwaita?.error ?? PopupStyle.error
             font.pixelSize: Style.secondarySize
             wrapMode: Text.Wrap
-        }
-    }
-    component SessionConfirmation: Column {
-        readonly property alias cancelButton: cancelAction
-        readonly property alias confirmButton: confirmAction
-        readonly property list<Item> buttons: [cancelButton, confirmButton]
-        spacing: Style.spaceGroup + (root.adwaita ? 0 : Style.compactSpacing)
-        Controls.Label {
-            objectName: "sessionHeader"
-            width: parent.width
-            text: root.confirmation
-            textFormat: Text.PlainText
-            font.pixelSize: Style.popupTitleSize
-            font.bold: true
-            color: root.adwaita?.foreground ?? PopupStyle.foreground
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-        }
-        Row {
-            width: parent.width
-            spacing: 12
-            readonly property real buttonHeight: Math.max(root.compact ? Style.popupCommandHeight : 44, cancelAction.implicitHeight, confirmAction.implicitHeight)
-            SessionActionRow {
-                id: cancelAction
-                adwaita: root.adwaita
-                animationsEnabled: root.animationsEnabled
-                objectName: "sessionCancel"
-                width: (parent.width - parent.spacing) / 2
-                height: parent.buttonHeight
-                text: "Cancel"
-                font.bold: true
-                pending: !root.actionsAvailable
-                refusesPresses: root.confirmationGuarded
-                onClicked: if (root.actionsAvailable && !root.confirmationGuarded)
-                    root.cancel(root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason)
-                Keys.forwardTo: [root]
-            }
-            SessionActionRow {
-                id: confirmAction
-                adwaita: root.adwaita
-                destructive: true
-                animationsEnabled: root.animationsEnabled
-                objectName: "sessionConfirm"
-                width: (parent.width - parent.spacing) / 2
-                height: parent.buttonHeight
-                text: root.controller.rows.find(row => row.id === root.pendingId)?.text || "Confirm"
-                font.bold: true
-                enabled: !root.controller.busy
-                pending: !root.actionsAvailable
-                refusesPresses: root.confirmationGuarded
-                Keys.forwardTo: [root]
-                onClicked: {
-                    const id = root.pendingId;
-                    if (!root.actionsAvailable || !id || root.controller.busy || root.confirmationGuarded)
-                        return;
-                    root.cancel(root.keyboardInput ? Qt.TabFocusReason : Qt.OtherFocusReason);
-                    if (root.controller.activate(id, true)) {
-                        root.actionAccepted();
-                        root.confirmationAccepted();
-                    }
-                }
-            }
         }
     }
 }

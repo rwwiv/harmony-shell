@@ -46,6 +46,8 @@ PanelWindow {
     readonly property real shownRight: PopupPlacement.interpolateRight(previousRight, destinationRight, switchProgress)
     property bool mappingEnabled: true
     property bool screenshotBusy: false
+    property bool keyboardSuspended: false
+    readonly property bool confirmationOccluded: menu?.confirmationOccluded === true
     readonly property bool modalGrab: Quickshell.env("HARMONY_PANEL_RETAIN_POPUP_FOCUS") !== "0"
     // Resource/input ownership ends at close; only pixels outlive logical openness.
     property bool opened: false
@@ -57,7 +59,8 @@ PanelWindow {
     // panel slides its full height out from behind the bar, clipped at the bar's
     // edge, and becomes opaque over the first part of the slide.
     readonly property real presentationOffset: animationsEnabled ? (placement === "top" ? -1 : 1) * (frame.height + shadowPadding) * (1 - presentationOpacity) : 0
-    readonly property real visualOpacity: animationsEnabled ? Math.min(1, presentationOpacity * Style.popupSlideFadeRate) : presentationOpacity
+    readonly property real visualOpacity: confirmationOccluded ? 0
+        : animationsEnabled ? Math.min(1, presentationOpacity * Style.popupSlideFadeRate) : presentationOpacity
     property bool openingFramePending: false
     property bool mappedFrameSubmitted: false
     readonly property Item loadedContent: frame.loadedContent
@@ -184,6 +187,7 @@ PanelWindow {
         keyboardOpening = false;
         contentResetPending = false;
         const wasOpened = opened;
+        const wasOccluded = confirmationOccluded;
         opened = false;
         travel.stop();
 
@@ -195,7 +199,16 @@ PanelWindow {
             return;
         if (menu && typeof menu.closed === "function")
             menu.closed();
-        animateOpacity(0, Style.popupSlideOutDuration);
+        if (wasOccluded) {
+            // This source is already hidden. Do not let its normal closing
+            // fade paint it again after the confirmation releases ownership.
+            fade.stop();
+            openingFramePending = false;
+            presentationOpacity = 0;
+            retained = false;
+        } else {
+            animateOpacity(0, Style.popupSlideOutDuration);
+        }
         dismissed();
     }
 
@@ -237,7 +250,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     // Enable keyboard input only after the first mapping commit; the native
     // grab in PanelInstance admits this surface and the bars.
-    WlrLayershell.keyboardFocus: opened && mappedFrameSubmitted && !screenshotBusy ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened && mappedFrameSubmitted && !screenshotBusy && !keyboardSuspended ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     onImplicitHeightChanged: updatePosition()
     onSurfaceWidthChanged: updatePosition()
     onScreenChanged: updatePosition()
@@ -375,7 +388,7 @@ PanelWindow {
     PanelPopupFrame {
         id: frame
         parent: popupPlacementHost
-        focusFollowsPointer: root.opened && !root.screenshotBusy
+        focusFollowsPointer: root.opened && !root.screenshotBusy && !root.confirmationOccluded
         animationsEnabled: root.animationsEnabled
         contentMotionEnabled: root.opened && root.presentationOpacity === 1
         attachedTop: !frame.adwaita && root.placement === "top" && root.panelGap <= 0
@@ -404,7 +417,7 @@ PanelWindow {
     MouseArea {
         parent: popupPlacementHost
         anchors.fill: frame
-        enabled: root.opened && root.modalGrab && root.outsideInnerLayers.length > 0
+        enabled: root.opened && !root.confirmationOccluded && root.modalGrab && root.outsideInnerLayers.length > 0
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onPressed: root.outsideInnerLayers[0]?.dismiss()
     }
@@ -430,8 +443,8 @@ PanelWindow {
         }
 
         Region {
-            width: root.opened ? root.width : 0
-            height: root.opened ? root.height : 0
+            width: root.opened && !root.confirmationOccluded ? root.width : 0
+            height: root.opened && !root.confirmationOccluded ? root.height : 0
             intersection: Intersection.Intersect
         }
     }

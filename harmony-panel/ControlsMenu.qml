@@ -14,6 +14,9 @@ Controls.Control {
     property var brightness: null
     property var stats: null
     property var sessionController: null
+    property var sessionConfirmation: null
+    property var sessionScreen: null
+    readonly property bool confirmationOccluded: sessionConfirmation?.blocking === true && sessionConfirmation.origin === sessionMenu
     property bool sessionAvailable: true
     readonly property Item dropdownSurface: sessionDropdown.surface
     property bool popupOpen: true
@@ -41,6 +44,7 @@ Controls.Control {
     signal notificationsRequested(bool keyboard)
     signal dndToggleRequested
     signal idleToggleRequested
+    signal closePopupRequested
 
     implicitWidth: Style.contentWidth
     implicitHeight: contents.implicitHeight
@@ -100,12 +104,9 @@ Controls.Control {
         host: root.popupHost ?? session.Controls.Overlay.overlay
         animationsEnabled: root.animationsEnabled
         entranceFadeEnabled: !keyboardOpening
-        readonly property bool confirming: !!sessionMenu.pendingId
-        readonly property real contentInset: root.adwaita ? (confirming ? 16 : Style.spaceRelated)
-            : confirming ? Style.sessionOuterInset : Style.outerInset
-        // Keep the pilot's outer width fixed when the command menu becomes a confirmation.
-        implicitWidth: root.adwaita ? 232 : 240 + 2 * (contentInset - Style.outerInset)
-        verticalPadding: confirming ? contentInset - sessionMenu.topPadding : root.adwaita ? Style.spaceRelated : Style.compactSpacing
+        readonly property real contentInset: root.adwaita ? Style.spaceRelated : Style.outerInset
+        implicitWidth: root.adwaita ? 232 : 240
+        verticalPadding: root.adwaita ? Style.spaceRelated : Style.compactSpacing
         width: Math.min(implicitWidth, host ? Math.max(0, host.width - 2 * Style.popupShadowPadding) : implicitWidth)
         alignEnd: true
         onOpened: {
@@ -176,7 +177,7 @@ Controls.Control {
                 Text {
                     objectName: "sessionIdentity"
                     width: parent.width
-                    visible: !sessionDropdown.confirming && text.length > 0
+                    visible: text.length > 0
                     text: root.identity
                     font.family: root.font.family
                     textFormat: Text.PlainText
@@ -191,10 +192,12 @@ Controls.Control {
                     visible: !!root.sessionController && sessionDropdown.visible
                     enabled: visible
                     actionsAvailable: root.sessionAvailable
+                    confirmationHost: root.sessionConfirmation
+                    confirmationScreen: root.sessionScreen
                     compact: true
                     controller: root.sessionController ?? ({ rows: [], busy: false, errorText: "" })
                     animationsEnabled: root.animationsEnabled
-                    onConfirmationAccepted: root.closeDropdown()
+                    onConfirmationAccepted: root.closePopupRequested()
                 }
             }
         }

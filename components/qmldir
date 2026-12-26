@@ -10,6 +10,7 @@ PopupHostReservation 1.0 PopupHostReservation.qml
 PanelPopupFrame 1.0 PanelPopupFrame.qml
 PopupActionRow 1.0 PopupActionRow.qml
 PopupCommand 1.0 PopupCommand.qml
+PopupConfirmation 1.0 PopupConfirmation.qml
 PopupDetailCommand 1.0 PopupDetailCommand.qml
 PopupNavigation 1.0 PopupNavigation.qml
 PopupSection 1.0 PopupSection.qml

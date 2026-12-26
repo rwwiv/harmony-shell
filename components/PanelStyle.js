@@ -251,14 +251,15 @@ var popupFieldTextSize = 14;
 var popupFieldInset = 12;
 var popupFieldLabelInset = 6;
 var popupFieldLabelGap = 6;
-// Session rest tiles: glyph above label, 16px insets, Shut down filled with the error color.
+// Session rest tiles stay neutral; the confirmation carries the destructive color.
 var sessionTileWidth = 96;
 var sessionTileHeight = 88;
+var sessionTileRadius = 6;
 var sessionTileInset = 16;
 var sessionTileGlyph = 24;
 var sessionTileGlyphGap = 10;
 var sessionTileGap = 8;
-var sessionDestructiveForeground = "#1C1917";
+var sessionConfirmationWidth = 288;
 var popupButtonHeight = 36;
 var popupButtonVerticalInset = 4;
 var popupSwitchWidth = 68;

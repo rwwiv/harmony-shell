@@ -2076,10 +2076,12 @@ declaration, so no dot shows it.
 
 **Session** `native`. Headerless, opaque, centred at rest, with horizontal
 icon tiles in two groups: Lock and Sleep, then Log out, Restart and Shut down.
-The tiles are neutral, form one focus group, and focus opens on Lock. Log out,
-Restart and Shut down replace the tiles with a centred question and equal filled
-targets. Cancel takes focus and only the confirming action gets destructive
-color. The confirmation stays anchored to the rest card's top edge.
+The tiles are neutral with 6px corners, form one focus group, and focus opens on
+Lock. Log out, Restart and Shut down open one modal confirmation centred on
+the originating monitor, whether invoked from the main menu or Controls. The
+source menu hides without resetting. Cancel restores it and returns focus to
+the originating action. An admitted action dismisses the source. Only the
+confirming action gets destructive color.
 A pending command reads "Locking…" after the delay with its peers Blocked; a
 failure line, mapped from a reason code, grows the card downward and clears on
 dismissal. A fresh opening has no stale error. Confirming closes Session at admission. The compositor alone

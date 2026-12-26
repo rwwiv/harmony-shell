@@ -11,6 +11,9 @@ Scope {
     property var adwaita: null
     required property var controller
     required property var coordinator
+    property var confirmationHost: null
+    readonly property bool confirmationBlocking: confirmationHost?.blocking === true
+    readonly property bool confirmationOccluded: confirmationBlocking && confirmationHost.origin === frame.menu
     property bool shown: false
     property bool screenshotBusy: false
     property var targetScreen: null
@@ -23,10 +26,18 @@ Scope {
     readonly property real screenHeight: targetScreen ? targetScreen.height : 600
     readonly property real restScreenTop: (screenHeight - restRegion.height) / 2
     readonly property var window: host.item
+    readonly property real restFrameWidth: Math.min(frame.implicitWidth, Math.max(1, (window ? window.width : 800) - 2 * Style.popupShadowPadding))
     Binding {
         target: root.controller
         property: "surfaceOpen"
         value: root.window !== null && root.window.visible && root.mappedFrameSubmitted
+    }
+    Binding {
+        // Keep the window and action state alive for Cancel without painting it.
+        target: root.window?.contentItem ?? null
+        property: "opacity"
+        when: root.window !== null
+        value: root.confirmationOccluded ? 0 : 1
     }
 
     function open(screen, keyboard = false) {
@@ -79,8 +90,7 @@ Scope {
                 root.close();
         }
     }
-    // Retain the resting card's screen-space top edge and click region through
-    // confirmation. Errors can grow the host downward without moving controls.
+    // Errors can grow the host downward without moving the action menu.
     // qmllint disable uncreatable-type
     component Host: PanelWindow {
         id: sessionWindow
@@ -95,13 +105,13 @@ Scope {
         exclusiveZone: 0
         WlrLayershell.namespace: surfaceNamespace
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted && !root.screenshotBusy ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.shown && root.mappedFrameSubmitted && !root.screenshotBusy && !root.confirmationBlocking
+            ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         HyprlandFocusGrab {
-            // Keep Escape available until dismissal, even when the pointer
-            // leaves the card or the confirmation replaces its contents.
+            // The screen-centred dialog takes the grab while it is open.
             windows: [sessionWindow]
-            active: sessionWindow.visible && root.mappedFrameSubmitted && !root.screenshotBusy
-            onCleared: if (sessionWindow.visible && root.shown && !root.screenshotBusy)
+            active: sessionWindow.visible && root.mappedFrameSubmitted && !root.screenshotBusy && !root.confirmationBlocking
+            onCleared: if (sessionWindow.visible && root.shown && !root.screenshotBusy && !root.confirmationBlocking)
                 root.close()
         }
         onVisibleChanged: {
@@ -115,10 +125,12 @@ Scope {
         mask: Region {
             item: frame
             Region {
-                item: frame.menu && frame.menu.pendingId ? restRegion : null
+                item: frame.textMenuSurface
             }
             Region {
-                item: frame.textMenuSurface
+                width: root.confirmationOccluded ? 0 : sessionWindow.width
+                height: root.confirmationOccluded ? 0 : sessionWindow.height
+                intersection: Intersection.Intersect
             }
         }
     }
@@ -141,29 +153,37 @@ Scope {
     // Keep menu state while replacing only the platform host.
     SessionFrame {
         id: frame
-        focusFollowsPointer: root.shown && !frame.menu?.keyboardConfirmationFocus
+        focusFollowsPointer: root.shown && !root.confirmationOccluded && !frame.menu?.keyboardConfirmationFocus
         objectName: "sessionFrame"
         parent: root.window ? root.window.contentItem : null
         animationsEnabled: root.animationsEnabled
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         y: restRegion.y
-        width: Math.min(implicitWidth, Math.max(1, (root.window ? root.window.width : 800) - 2 * Style.popupShadowPadding))
+        width: root.restFrameWidth
         height: Math.min(implicitHeight, Math.max(1, root.screenHeight - root.restScreenTop - 8))
         popupHost: root.window ? root.window.contentItem : null
         contentComponent: SessionMenu {
             adwaita: root.adwaita
             controller: root.controller
+            actionsAvailable: !root.screenshotBusy
+            confirmationHost: root.confirmationHost
+            confirmationScreen: root.targetScreen
             onConfirmationAccepted: root.close()
         }
-        Keys.onEscapePressed: root.close()
+        Keys.onEscapePressed: {
+            if (frame.menu?.pendingId)
+                frame.menu.cancel(Qt.TabFocusReason);
+            else
+                root.close();
+        }
     }
     Item {
         id: restRegion
         parent: root.window ? root.window.contentItem : null
         objectName: "sessionRestRegion"
-        x: frame.x
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         y: root.fullHeightHost ? root.restScreenTop : Style.popupShadowPadding
-        width: frame.width
+        width: root.restFrameWidth
         height: Math.min((frame.menu ? frame.menu.restHeight : 0) + 2 * frame.verticalContentPadding, Math.max(1, root.screenHeight - 16))
     }
 }

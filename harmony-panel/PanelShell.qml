@@ -29,6 +29,7 @@ Scope {
     readonly property alias brightness: brightness
     readonly property alias systemStats: systemStats
     readonly property alias sessionController: sessionState
+    readonly property alias sessionConfirmation: sessionConfirmation
     readonly property bool screenshotBusy: screenshotSurface.busy
     readonly property bool sessionActionsAvailable: primaryPanel && !screenshotBusy
     readonly property alias controlsIdentity: controlsIdentity
@@ -416,6 +417,13 @@ Scope {
         animationsEnabled: root.animationsEnabled
         controller: sessionState
         coordinator: popovers
+        confirmationHost: sessionConfirmation
+    }
+    SessionConfirmationSurface {
+        id: sessionConfirmation
+        adwaita: root.adwaitaPopupTheme
+        enabled: root.sessionActionsAvailable
+        animationsEnabled: root.animationsEnabled
     }
     KeybindsSurface {
         id: keybindsHost

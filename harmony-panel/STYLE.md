@@ -54,9 +54,12 @@ capabilities remain independent of the visual changes.
 - Audio keeps mute unboxed and separates Applications content from its trigger.
   Battery puts available remaining-time information with charge/state;
   additional properties retain a purposeful Details disclosure.
-- Session is headerless in its normal view: one full-width Direct column, Lock/Sleep above Log out/Restart/Shut
-  down. Filled commands, balanced insets and tighter confirmation spacing retain
-  Cancel's initial focus and explicit activation safeguards. Its surface stays opaque.
+- The main Session menu uses headerless, neutral horizontal tiles; Controls
+  uses a command list. Both use one monitor-centred confirmation surface and
+  hide the source without releasing its menu state. Cancel restores the source
+  and its focus; admission dismisses it. The modal host temporarily takes the
+  input grab and guards the opening gesture. `SessionMenu` rechecks action
+  availability before admission.
 
 Use Zenbones palette defaults and validated semantic settings. Accent emphasis is
 optional and enabled by default; disabling it leaves active modes distinguishable with neutral

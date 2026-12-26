@@ -17,6 +17,8 @@ ModuleButton {
     property var brightness: null
     property var stats: null
     property var sessionController: null
+    property var sessionConfirmation: null
+    property var sessionScreen: null
     property bool sessionAvailable: true
     property string userName: ""
     property string hostName: ""
@@ -26,6 +28,7 @@ ModuleButton {
     barHint: ["Controls", dndEnabled ? "Do not disturb" : "", inhibited ? "Keep awake" : "", missedNotifications ? missedNotifications + " missed" : ""].filter(Boolean).join(" · ")
     signal dndToggleRequested
     signal idleToggleRequested
+    signal closePopupRequested
     signal notificationsRequested(bool keyboard)
     function status(value, fallback = "unavailable") {
         return typeof value !== "boolean" ? fallback : value ? "on" : "off";
@@ -80,11 +83,14 @@ ModuleButton {
             brightness: root.brightness
             stats: root.stats
             sessionController: root.sessionController
+            sessionConfirmation: root.sessionConfirmation
+            sessionScreen: root.sessionScreen
             sessionAvailable: root.sessionAvailable
             weather: root.weather
             animationsEnabled: root.animationsEnabled
             onDndToggleRequested: root.dndToggleRequested()
             onIdleToggleRequested: root.idleToggleRequested()
+            onClosePopupRequested: root.closePopupRequested()
             onNotificationsRequested: keyboard => root.notificationsRequested(keyboard)
         }
     }
