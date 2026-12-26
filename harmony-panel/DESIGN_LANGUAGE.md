@@ -1762,7 +1762,7 @@ engine can generate that contract without a second parser or daemon. See
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, inset 1 in clipped lists, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset`, `focusRingInset` | `native` |
-| Scroll-edge fade | 16px popup ramp (none on a select), 20px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
+| Scroll-edge fade | 16px popup ramp (none on a select), 21px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `native` |
 
 Priority, hover, press and the error ink are provisional until the palette

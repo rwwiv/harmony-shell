@@ -43,10 +43,11 @@ values. Extend that hierarchy rather than copying another desktop's skin.
 
 | Role | Treatment |
 | --- | --- |
-| Launcher search query | Shared general family, 20px, medium by default |
-| Launcher result name | Shared general family, 16px, regular |
-| Launcher result detail | Shared monospace family, 12px, regular, including paths |
-| Launcher inline status and stdin picker hints | Shared monospace family, 11px, regular |
+| Launcher search query | Shared general family, 21px, medium by default |
+| Launcher result name | Shared general family, 17px, regular |
+| Launcher result detail | Shared monospace family, 13px, regular, including paths |
+| Launcher inline status | Shared monospace family, 12px, regular |
+| Stdin picker hints | Shared monospace family, 11px, regular |
 | Panel popups | Shared families; retain existing type sizes and weights |
 
 Query and selected labels use `selected-text`; launcher names mix 90% of that ink into `text`
@@ -64,9 +65,10 @@ An empty launcher is a floating search surface: persistent magnifier,
 `Search…`, and nothing else. No mode tabs, idle footer, branding, settings button,
 or capability sentence. The query receives focus immediately.
 
-- The Joined launcher is 420px wide with up to 360px of results across modes,
-  clamped to the screen. Search height is 48px at normal font metrics.
-- The magnifier's 20px slot starts 16px from the frame, with 12px before the query.
+- The Joined launcher is 441px wide with up to 378px of results across modes,
+  clamped to the screen. Search height is 50px at normal font metrics. Size text,
+  icons and spacing directly rather than scaling the surface.
+- The magnifier's 21px slot starts 17px from the frame, with 13px before the query.
 - A fine inset rule separates search from its results when expanded. The
   result highlight stays inset 6px on both sides. Icon and label positions don't
   change with selection.
@@ -75,7 +77,7 @@ or capability sentence. The query receives focus immediately.
 - Keep app names on a single line without subtitles. Desktop descriptions and
   generic names are optional, so using them would make the rows inconsistent.
   Elide file paths in the middle so the final folder remains visible.
-- Launcher rows are at least 46px high, growing as needed for the measured
+- Launcher rows are at least 48px high, growing as needed for the measured
   fonts, with primary and optional secondary text arranged
   as a vertically centered group, 4px between name and metadata, and at least
   2px above and below that group. Do not stretch single-line labels into a fake
@@ -83,7 +85,7 @@ or capability sentence. The query receives focus immediately.
 - Fit the list to results up to the maximum, with no launcher footer.
   Keep the search position stable once expanded. Show provider failures in the empty list or
   beside the query when other results remain usable.
-- Fade list contents over 20px from the inset viewport's top and bottom edges
+- Fade list contents over 21px from the inset viewport's top and bottom edges
   only while more content exists beyond that edge. Fixed 6px end insets keep
   selection paint clear of the pane border. Use an alpha mask, never a painted
   background gradient. The first
@@ -212,7 +214,7 @@ acceptance check is the user's desktop, on representative backgrounds.
 
 Hyprland owns the opening and closing fade. Do not add a QML opacity animation,
 slide, or scale to that fade. The empty search is centered horizontally and
-rests about 35% down the screen, or higher if needed to fit the expanded card.
+rests about a third down the screen, or higher if needed to fit the expanded card.
 Results grow and collapse below it inside the reserved window without moving
 the search field. Reduced motion snaps. Preserve
 immediate focus, Escape and click-out dismissal,
@@ -227,7 +229,7 @@ Pointer-selected row fill uses shared 80ms hover/release and 40ms press feedback
 The launcher shows a Return hint at the trailing edge of the selected row,
 immediately for keyboard input or with an 80ms fade after 200ms of pointer
 stillness. Reduced motion skips the fade. Apps and
-files label it Open in 13px query type when space allows. The keyboard
+files label it Open in 14px query type when space allows. The keyboard
 highlight snaps by default.
 The optional slide mode moves it between adjacent rows over 80ms,
 including any scroll needed to clear the edge fade.

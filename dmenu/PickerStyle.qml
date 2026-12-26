@@ -14,7 +14,7 @@ QtObject {
     property bool invertSelection: false
     // Launcher geometry remains independent of panel appearance settings.
     readonly property real cornerScale: 1
-    readonly property real outerRadius: (launcher ? 13 : 8) * cornerScale
+    readonly property real outerRadius: (launcher ? 14 : 8) * cornerScale
     readonly property real innerRadius: launcher ? 9 : 0
     readonly property int selectionInset: launcher ? 6 : 0
 
@@ -22,35 +22,35 @@ QtObject {
     required property string technicalFontFamily
     readonly property string actionFontFamily: launcher ? launcherFontFamily : technicalFontFamily
     required property string launcherFontFamily
-    readonly property int querySize: 20
-    readonly property int primarySize: launcher ? 16 : 18
-    readonly property int glyphSize: 18
-    readonly property int secondarySize: 12
-    readonly property int hintSize: 11
-    readonly property int emptyStatusSize: 15
-    readonly property int searchHeight: launcher ? 48 : 56
-    readonly property int rowHeight: launcher ? 46 : 48
+    readonly property int querySize: launcher ? 21 : 20
+    readonly property int primarySize: launcher ? 17 : 18
+    readonly property int glyphSize: launcher ? 19 : 18
+    readonly property int secondarySize: launcher ? 13 : 12
+    readonly property int hintSize: launcher ? 12 : 11
+    readonly property int emptyStatusSize: launcher ? 16 : 15
+    readonly property int searchHeight: launcher ? 50 : 56
+    readonly property int rowHeight: 48
     readonly property int footerHeight: launcher ? 0 : 32
     readonly property int resultInset: launcher ? 6 : 8
     readonly property int fileBoundaryPadding: 4
     readonly property int rowInset: launcher ? searchIconInset : 12
     readonly property int rowVerticalInset: launcher ? 2 : 6
     readonly property int detailSpacing: 4
-    readonly property int textInset: 20
-    readonly property int iconSize: launcher ? 20 : 24
-    readonly property int iconGap: launcher ? 12 : rowInset
-    readonly property int searchIconInset: launcher ? 16 : textInset
+    readonly property int textInset: launcher ? 21 : 20
+    readonly property int iconSize: launcher ? 21 : 24
+    readonly property int iconGap: launcher ? 13 : rowInset
+    readonly property int searchIconInset: launcher ? 17 : textInset
     readonly property int searchIconSize: iconSize
     readonly property int searchIconGap: iconGap
-    readonly property int badgeSize: 12
-    readonly property int searchIconInkSize: 18
-    readonly property int thumbnailWidth: 96
-    readonly property int thumbnailHeight: 40
+    readonly property int badgeSize: launcher ? 13 : 12
+    readonly property int searchIconInkSize: launcher ? 19 : 18
+    readonly property int thumbnailWidth: launcher ? 101 : 96
+    readonly property int thumbnailHeight: launcher ? 42 : 40
     readonly property string emojiFontFamily: "Noto Color Emoji"
-    readonly property int emojiSize: 32
-    readonly property int emojiCellSize: 60
+    readonly property int emojiSize: launcher ? 34 : 32
+    readonly property int emojiCellSize: launcher ? 63 : 60
     readonly property int emojiCellInset: 4
-    readonly property int listFadeSize: 20
+    readonly property int listFadeSize: launcher ? 21 : 20
     readonly property int mouseWheelStep: launcher ? 96 : 84
     readonly property real touchpadScrollScale: launcher ? 4 : 3.5
     readonly property int labelInset: searchIconInset + searchIconSize + searchIconGap

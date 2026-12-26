@@ -37,7 +37,7 @@ Item {
     property bool animationsEnabled: true
     property bool slideSelection: false
     property bool scrollTrace: false
-    readonly property int shadowPadding: shadowEnabled ? 24 : 0
+    readonly property int shadowPadding: shadowEnabled ? (request.apps ? 25 : 24) : 0
     readonly property alias card: picker
     signal chosen(string text)
     signal appChosen(string desktopId)
@@ -60,7 +60,7 @@ Item {
             anchors.fill: parent
             visible: !root.lightScheme
             radius: picker.radius
-            blur: 24
+            blur: root.shadowPadding
             color: Qt.rgba(0, 0, 0, 0.10)
         }
         Shared.FloatShadow {

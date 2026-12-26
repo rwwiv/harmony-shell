@@ -175,7 +175,7 @@ Rectangle {
     readonly property int rowHeight: Math.max(pickerStyle.rowHeight,
         (clipboardEnabled ? pickerStyle.thumbnailHeight : 0) + pickerStyle.rowVerticalInset * 2,
         Math.ceil(labelHeight) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
-    readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + 20)
+    readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + pickerStyle.textInset)
     readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultInset * 2)
     readonly property int fileBoundaryIndex: results[0]?.desktopId ? results.findIndex(row => row.kind === "file") : -1
     readonly property int fileBoundaryHeight: fileBoundaryIndex >= 0 ? 2 * pickerStyle.fileBoundaryPadding + 1 : 0
@@ -596,7 +596,7 @@ Rectangle {
         id: actionMetrics
         text: root.clipboardEnabled || root.calculationEnabled ? qsTr("Copy") : root.suggestingModes ? qsTr("Select") : qsTr("Open")
         font.family: pickerStyle.actionFontFamily
-        font.pixelSize: 13
+        font.pixelSize: root.appsMode ? 14 : 13
     }
     Item {
         id: contents
@@ -619,9 +619,10 @@ Rectangle {
                 Shape {
                     visible: !modeIcon.visible
                     anchors.centerIn: parent
-                    width: 20
-                    height: 20
+                    width: root.appsMode ? pickerStyle.searchIconSize : 20
+                    height: width
                     preferredRendererType: Shape.CurveRenderer
+                    // Size the vector outline, not a rendered icon texture.
                     ShapePath {
                         strokeColor: root.appsMode ? "transparent" : pickerStyle.secondary
                         strokeWidth: 1.8
@@ -634,6 +635,7 @@ Rectangle {
                         strokeColor: "transparent"
                         fillColor: root.appsMode ? pickerStyle.secondary : "transparent"
                         fillRule: ShapePath.OddEvenFill
+                        scale: Qt.size(pickerStyle.searchIconSize / 20, pickerStyle.searchIconSize / 20)
                         PathSvg {
                             // One outline joins the handle and ring without a seam.
                             path: "M13.382 12.024 L18.679 17.321 A.96 .96 0 0 1 17.321 18.679 L12.024 13.382 A6.72 6.72 0 1 1 13.382 12.024 Z M13.28 8 A5.28 5.28 0 1 1 2.72 8 A5.28 5.28 0 1 1 13.28 8 Z"
@@ -932,7 +934,7 @@ Rectangle {
                     required property int index
                     objectName: "resultRow" + index
                     readonly property bool selected: index === root.selectedIndex
-                    readonly property bool showActionHint: width >= 360
+                    readonly property bool showActionHint: width >= 378
                     readonly property bool imageEntry: modelData.kind === "clipboard" && !!modelData.image
                     readonly property string thumbnailSource: modelData.kind === "clipboard" ? root.clipboardPreviews[modelData.clipboardId] || modelData.thumbnailSource || "" : ""
                     readonly property bool hasThumbnail: thumbnailSource.length > 0
@@ -1156,8 +1158,8 @@ Rectangle {
                         anchors.right: parent.right
                         anchors.rightMargin: pickerStyle.rowInset
                         anchors.verticalCenter: rowBackground.verticalCenter
-                        width: 30
-                        height: 24
+                        width: 32
+                        height: 25
                         radius: 5
                         color: pickerStyle.keycapFill
                         border.width: 1
@@ -1167,12 +1169,13 @@ Rectangle {
                         Accessible.ignored: true
                         Shape {
                             anchors.centerIn: parent
-                            width: 16
-                            height: 16
+                            width: 17
+                            height: width
                             preferredRendererType: Shape.CurveRenderer
                             ShapePath {
                                 strokeColor: pickerStyle.actionInk
-                                strokeWidth: 1.5
+                                strokeWidth: 1.6
+                                scale: Qt.size(17 / 16, 17 / 16)
                                 capStyle: ShapePath.RoundCap
                                 joinStyle: ShapePath.RoundJoin
                                 fillColor: "transparent"

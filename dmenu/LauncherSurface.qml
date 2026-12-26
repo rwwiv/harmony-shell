@@ -6,14 +6,14 @@ PickerSurface {
     required property var palette
     property bool opened: false
     property int resultsMotionDuration: SharedStyle.disclosureMotionDuration
-    request: ({apps: true, inputOnly: false, palette: root.palette, width: 420, minHeight: 0, maxHeight: 360})
+    request: ({apps: true, inputOnly: false, palette: root.palette, width: 441, minHeight: 0, maxHeight: 378})
 
     // Reserve the expanded card so even on short screens the query stays put.
     readonly property int screenInset: 16
     readonly property real windowHeight: Math.min(availableHeight - screenInset * 2,
         card.expandedFixedHeight + request.maxHeight + shadowPadding * 2)
     readonly property int windowTop: Math.round(Math.max(screenInset,
-        Math.min(availableHeight * 0.35 - shadowPadding - card.searchHeight / 2,
+        Math.min(availableHeight * 0.335 - shadowPadding - card.searchHeight / 2,
             availableHeight - windowHeight - screenInset)))
 
     width: implicitWidth
