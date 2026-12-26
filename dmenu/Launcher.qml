@@ -121,7 +121,6 @@ Scope {
 
     LauncherState {
         id: launcherState
-        initialRequest: root.initialRequest
         onOpening: {
             // Switching modes can also emit opening while the window is visible.
             if (!launcherState.opened) {
@@ -342,14 +341,17 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: launcherState.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
+        anchors.top: true
+        margins.top: surface.windowTop
         color: "transparent"
         implicitWidth: surface.implicitWidth
         implicitHeight: surface.windowHeight
         mask: Region {
-            item: launcherState.opened ? surface.card.searchSurface : null
-            Region {
-                item: launcherState.opened && surface.card.resultsSurface.visible ? surface.card.resultsSurface : null
-            }
+            // Only the visible card receives input, not the reserved space.
+            x: surface.card.x
+            y: surface.card.y
+            width: launcherState.opened ? surface.card.width : 0
+            height: surface.card.searchHeight + surface.card.resultsSurface.height
         }
 
         HyprlandFocusGrab {
@@ -364,7 +366,7 @@ Scope {
             animationsEnabled: root.animationsEnabled
             slideSelection: root.slideSelection
             scrollTrace: root.scrollTrace
-            request: launcherState.request
+            palette: root.initialRequest.palette
             lightScheme: Scheme.ColorScheme.light
             applications: root.applications
             applicationsObserved: root.catalogueChanged || DesktopEntries.applications.values.length > 0

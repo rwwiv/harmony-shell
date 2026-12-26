@@ -46,17 +46,18 @@ close and reopen the launcher:
 ```
 
 Joined is the only launcher style. Legacy `launcher.style` entries are
-ignored; no settings migration is required. The frame defaults to 480 px wide,
-with a 48 px search header and 46 px result rows. The query and result names
+ignored; no settings migration is required. All modes share a 420 px frame
+and up to 360 px of results, clamped to the screen. The search header is
+normally 48 px high and result rows are at least 46 px high. The query and result names
 use `appearance.fontFamily`; paths, calculator results, and technical hints
 use `appearance.monospaceFontFamily`, shared with the panel. Font changes
 take effect the next time the launcher opens.
 The query is medium unless `boldQuery` is set to `true`. The selected row’s
 Return hint fades the text behind it without changing the row’s layout.
 
-`--width` sets the requested width. `--minheight` and `--maxheight` apply to
-the results area, not the search field. Set both to 366 for a fixed-height list.
-Without a query, Auto shows just the search field. The window follows the
+The launcher owns its sizing; callers should remove `--width`, `--minheight`,
+and `--maxheight`. The search field sits about 35% down the screen. Results
+expand below it without moving the search field. Direct modes start expanded. The launcher follows the
 desktop's reduced-motion preference. Try `harmony-launcher --selection-motion slide`
 or `snap` to change keyboard selection motion until restart.
 

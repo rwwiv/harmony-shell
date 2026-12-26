@@ -15,6 +15,7 @@ import time
 SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony")
 CONFIG = Path(os.environ.get("HARMONY_DMENU_CONFIG") or SHARE / "dmenu")
 LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.qml")
+PROGRAM = "harmony-launcher"
 SHELL_UNIT = "harmony-shell.service"
 THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
 ICON_THEME = THEME.parent / "icons.theme"
@@ -77,25 +78,8 @@ def read_loose_icons(*, strict=False):
     return icons
 
 
-def add_display_options(parser):
-    parser.add_argument("--width", type=int, default=480, help="panel width in logical pixels")
-    parser.add_argument("--minheight", type=int, help="minimum list height (set equal to --maxheight for fixed sizing)")
-    parser.add_argument("--maxheight", type=int, default=366, help="maximum list height")
-
-
-def parse_display_args(parser, argv):
-    args = parser.parse_args(argv)
-    if args.minheight is None:
-        args.minheight = args.maxheight
-    if not 160 <= args.width <= 4096:
-        parser.error("--width must be between 160 and 4096")
-    if not 0 <= args.minheight <= args.maxheight <= 2160:
-        parser.error("require 0 <= --minheight <= --maxheight <= 2160")
-    return args
-
-
 def parse_launcher_args(argv):
-    parser = argparse.ArgumentParser(prog="harmony-launcher", description="Toggle the Spotlight-style launcher. Start preloads its user service; stop shuts it down.")
+    parser = argparse.ArgumentParser(prog=PROGRAM, description="Toggle the Spotlight-style launcher. Start preloads its user service; stop shuts it down.")
     parser.add_argument("command", nargs="?", choices=("toggle", "start", "stop"), default="toggle")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--launch-app", metavar="ID", help=argparse.SUPPRESS)
@@ -110,9 +94,7 @@ def parse_launcher_args(argv):
     action.add_argument("--refresh-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--service-action", choices=("run", "ready", "stop"), help=argparse.SUPPRESS)
-    add_display_options(parser)
-    parser.set_defaults(program="harmony-launcher", minheight=0)
-    args = parse_display_args(parser, argv)
+    args = parser.parse_args(argv)
     if args.selection_motion is not None and args.command != "toggle":
         parser.error("--selection-motion cannot be combined with start or stop")
     if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons or args.service_action) and args.command != "toggle":
@@ -235,18 +217,8 @@ def ipc_acknowledged(response, method):
     return False
 
 
-def launcher_options(args):
-    options = {"width": args.width, "minHeight": args.minheight, "maxHeight": args.maxheight}
-    if args.mode != "auto":
-        options["mode"] = args.mode
-    return options
-
-
-def run_launcher_service(args):
-    request = launcher_options(args) | {
-        "options": [], "inputOnly": False, "apps": True,
-        "palette": read_palette(), "looseIcons": read_loose_icons(),
-    }
+def run_launcher_service():
+    request = {"palette": read_palette(), "looseIcons": read_loose_icons()}
     env = os.environ | {
         "QS_ICON_THEME": read_icon_theme(),
         "QS_LAUNCHER_REQUEST": json.dumps(request),
@@ -316,7 +288,7 @@ def control_launcher_service(command):
 
 def toggle_launcher(args):
     if args.service_action == "run":
-        return run_launcher_service(args)
+        return run_launcher_service()
     if args.service_action == "ready":
         pid = int(os.environ.get("MAINPID") or 0)
         if not pid:
@@ -327,7 +299,7 @@ def toggle_launcher(args):
     if args.command != "toggle":
         return control_launcher_service(args.command)
 
-    argument = json.dumps(launcher_options(args))
+    argument = json.dumps({"mode": args.mode})
     response = launcher_ipc("toggle", argument)
     if ipc_acknowledged(response, "toggle"):
         return 0
@@ -395,12 +367,12 @@ def run_args(args):
     except KeyboardInterrupt:
         return 130
     except subprocess.TimeoutExpired as error:
-        print(f"{args.program}: launcher operation timed out after {error.timeout}s; not retried", file=sys.stderr)
+        print(f"{PROGRAM}: launcher operation timed out after {error.timeout}s; not retried", file=sys.stderr)
         return 2
     except BrokenPipeError:
-        return closed_stdout(f"{args.program}: stdout pipe closed before the response was delivered")
+        return closed_stdout(f"{PROGRAM}: stdout pipe closed before the response was delivered")
     except (OSError, ValueError, UnicodeError) as error:
-        print(f"{args.program}: {error}", file=sys.stderr)
+        print(f"{PROGRAM}: {error}", file=sys.stderr)
         return 2
 
 

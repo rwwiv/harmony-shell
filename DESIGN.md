@@ -64,8 +64,8 @@ An empty launcher is a floating search surface: persistent magnifier,
 `Search…`, and nothing else. No mode tabs, idle footer, branding, settings button,
 or capability sentence. The query receives focus immediately.
 
-- The Joined launcher is 480px wide by default; search height is 48px at normal font
-  metrics. Width remains configurable and screen-clamped.
+- The Joined launcher is 420px wide with up to 360px of results across modes,
+  clamped to the screen. Search height is 48px at normal font metrics.
 - The magnifier's 20px slot starts 16px from the frame, with 12px before the query.
 - A fine inset rule separates search from its results when expanded. The
   result highlight stays inset 6px on both sides. Icon and label positions don't
@@ -80,8 +80,8 @@ or capability sentence. The query receives focus immediately.
   as a vertically centered group, 4px between name and metadata, and at least
   2px above and below that group. Do not stretch single-line labels into a fake
   two-line hierarchy. Preserve app artwork; the search icon is a simple outline.
-- Fit the list to results up to the requested maximum, with no launcher footer.
-  Keep the search position stable. Show provider failures in the empty list or
+- Fit the list to results up to the maximum, with no launcher footer.
+  Keep the search position stable once expanded. Show provider failures in the empty list or
   beside the query when other results remain usable.
 - Fade list contents over 20px from the inset viewport's top and bottom edges
   only while more content exists beyond that edge. Fixed 6px end insets keep
@@ -211,8 +211,11 @@ acceptance check is the user's desktop, on representative backgrounds.
 ### Launcher
 
 Hyprland owns the opening and closing fade. Do not add a QML opacity animation,
-slide, or scale on top. Internal result expansion remains 140ms OutCubic, with
-search position fixed. Preserve immediate focus, Escape and click-out dismissal,
+slide, or scale to that fade. The empty search is centered horizontally and
+rests about 35% down the screen, or higher if needed to fit the expanded card.
+Results grow and collapse below it inside the reserved window without moving
+the search field. Reduced motion snaps. Preserve
+immediate focus, Escape and click-out dismissal,
 selection stability, and touchpad release momentum. Unphased wheel notches
 travel 96px, or two standard result rows, with the shared 220ms glide. The
 touchpad controller adapts DMS's sampled velocity and frame-based friction

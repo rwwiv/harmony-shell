@@ -3,17 +3,23 @@ import "components/PanelStyle.js" as SharedStyle
 
 PickerSurface {
     id: root
+    required property var palette
     property bool opened: false
     property int resultsMotionDuration: SharedStyle.disclosureMotionDuration
-    // Reserve the expanded geometry once. The search field stays in place,
-    // and result growth does not need a compositor resize round trip.
-    readonly property real windowHeight: Math.min(availableHeight - 32, card.expandedFixedHeight + request.maxHeight + shadowPadding * 2)
+    request: ({apps: true, inputOnly: false, palette: root.palette, width: 420, minHeight: 0, maxHeight: 360})
+
+    // Reserve the expanded card so even on short screens the query stays put.
+    readonly property int screenInset: 16
+    readonly property real windowHeight: Math.min(availableHeight - screenInset * 2,
+        card.expandedFixedHeight + request.maxHeight + shadowPadding * 2)
+    readonly property int windowTop: Math.round(Math.max(screenInset,
+        Math.min(availableHeight * 0.35 - shadowPadding - card.searchHeight / 2,
+            availableHeight - windowHeight - screenInset)))
 
     width: implicitWidth
     height: implicitHeight
     enabled: opened
-    // Match the reserved host geometry, including the compact state's empty
-    // space. The existing native card mask still decides what reaches Qt.
+    // Trace the stationary host, including the card's empty space.
     Item {
         width: root.width
         height: root.windowHeight
@@ -34,7 +40,7 @@ PickerSurface {
             });
         }
     }
-    // Hyprland owns the window fade; keep content opaque and stationary.
+    // Hyprland owns the window fade. These animations only follow disclosure.
     Behavior on height {
         enabled: root.opened && root.animationsEnabled
         onEnabledChanged: if (!enabled) {
