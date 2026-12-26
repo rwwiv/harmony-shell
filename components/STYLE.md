@@ -156,7 +156,7 @@ Shared geometry lives in `PanelStyle.js`, not each wrapper:
 Consumers may bind `PopupStyle.roundedCorners` (default `true`) from their own
 settings root. Its reactive `cornerScale` gates 8px outer surfaces. Approved
 desktop larger controls use 6px corners and detail actions use pill paint;
-legacy controls retain their 4px default. Harmony binds `appearance.roundedCorners`;
+legacy controls retain their 4px default. Harmony uses the rounded default;
 false squares gated containers without changing dimensions or input geometry.
 Desktop switch/slider paint is rounded, independently of 44px switch targets.
 The square `continuousCornerScale` and other slider appearances remain legacy
@@ -208,12 +208,10 @@ resting fills are semantic defaults, not panel-specific overrides. Button hover
 uses muted configured-accent tint; quiet text-only controls retain foreground
 feedback. Overflow hover is circular without an extra cursor change.
 `foreground`, `secondary`, `disabledText`, and `error` consume `palette.text`.
-Quiet foreground/focus helpers derive from the live foreground. `accentEnabled`,
+Quiet foreground/focus helpers derive from the live foreground.
 `activeBackground`, `activeForeground`, `modeBackground(active)` and
-`modeForeground(active)` consume `palette.accent`; disabled accent defaults to
-neutral inverse emphasis, not the inactive button fill. Neutral inverse ink derives
-from the opaque surface RGB with its existing base lift removed. Accent defaults
-to enabled; no shared control infers observed state from requests.
+`modeForeground(active)` consume `palette.accent`. No shared control infers
+observed state from requests.
 These tokens do not change bar/OSD metrics or unmigrated rows. Domain wrappers
 retain labels and request wiring only. The host, controller, lease, confirmation,
 and observed-state contracts are separate from these styling roles.
@@ -656,7 +654,7 @@ absolute. Existing kinds retain their box and stroke-scaling contracts.
   visibility, input, focus, geometry, actions, or resource lifetime.
   `duration` and `easingType` can override the defaults for an approved surface;
   notification history uses 320ms InOutCubic for its empty-state entrance.
-- `PopupSurface`: live 8px-corner 96%-alpha frame, fine 1px/10% edge and 8px/10% black
+- `PopupSurface`: live 8px-corner dark frame at 90% alpha by default, fine 1px/10% edge and 8px/10% black
   shadow. It paints only; native hosts reserve 8px clearance outside its bounds
   and exclude that clearance from input masks. Item menus reserve the same
   clearance when clamping to their host.
@@ -746,11 +744,11 @@ project's chosen interpretation, not literal KDE or Windows platform requirement
    white over the current fill so opaque buttons stay wallpaper-independent.
    Keyboard focus uses a distinct neutral fill, never an accent outline. The
    ordinary edge stays unchanged; compact and grouped rows remain borderless.
-- Surface colors follow [Quiet utility](../DESIGN.md): `#1c1917` lightened by
-  1.18 at 96% alpha, with a 10% `#b4bdc3` edge. Session stays opaque. Lists use the warm resting
-  `#34312d` tint at 60% alpha. Shared actions, inactive control tiles, and session actions use
-   the same opaque warm fills: resting `#34312d`, hover `#403c37`, keyboard
-   focus `#48423b`, darker pressed `#292725`, and disabled `#292725`.
+- The dark popup surface is `#21201f` at 90% alpha, with a 10% `#b4bdc3`
+  edge. Session stays opaque. Lists use `#403c37` at 60% alpha. Shared actions,
+  inactive control tiles, and session actions use opaque neutral fills: resting
+  `#333230`, hover `#3e3d3a`, keyboard focus `#42413e`, pressed `#494845`,
+  and disabled `#2a2725`.
    `PopupPalette.js` defines defaults; `PopupStyle` supplies the live palette.
    `PanelStyle.js` retains static default-color exports and the button edge.
     `SessionActionRow` defaults to opaque fills independently of shared button opacity

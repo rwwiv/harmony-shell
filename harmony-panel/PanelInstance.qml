@@ -102,7 +102,6 @@ Scope {
 
     PanelPopover {
         id: sharedPopup
-        continuityEnabled: root.services.settings?.snapshot.panel.popupContinuity !== false
         screenshotBusy: root.services.screenshotBusy === true
         keyboardSuspended: root.services.sessionConfirmation?.blocking === true
         animationsEnabled: root.animationsEnabled
@@ -430,7 +429,7 @@ Scope {
         Rectangle {
             readonly property var owner: root.ownsPopup && sharedPopup.opened ? sharedPopup.triggerItem : null
             parent: owner ?? frame
-            visible: !!owner && root.services.settings?.snapshot.panel.activeUnderline !== false
+            visible: !!owner
             width: 16
             height: 2
             radius: 1
@@ -512,7 +511,7 @@ Scope {
             screenWidth: root.screen ? root.screen.width : 0
             anchors.verticalCenter: frame.verticalCenter
             // An open player survives playback, artwork and source gaps.
-            readonly property bool wanted: root.services.settings?.snapshot.panel.nowPlaying !== false && available
+            readonly property bool wanted: available
             visible: wanted && (frame.reservedWidth > 0 ? x + width + 8 <= content.x
                 : frame.clockOnRight ? x >= frame.workspaceRight + 8 : clockButton.visible && x + width + 8 <= content.x)
             anyPopupOpen: root.coordinator.visible
@@ -650,7 +649,7 @@ Scope {
                 centerPitch: systemButtons.centerPitch
                 items: root.services.trayItems || []
                 trayGlyph: root.services.settings?.snapshot.appearance?.trayGlyph ?? "layers"
-                backing: root.services.settings?.snapshot.appearance?.trayBacking ?? "tile"
+                backing: "well"
                 menuSourceComponent: Component {
                     TrayMenuSource {}
                 }
@@ -816,7 +815,7 @@ Scope {
                 id: bell
                 objectName: "panelNotifications"
                 controller: root.services.notificationState
-                visible: !!controller && root.services.settings?.snapshot.panel.notificationButton !== false
+                visible: !!controller
                 animationsEnabled: root.animationsEnabled
                 centerPitch: systemButtons.centerPitch
                 readonly property Item popupAnchor: systemButtons.presented("notifications") ? bell : controlsButton
@@ -825,7 +824,6 @@ Scope {
                     adwaita: root.services.adwaitaPopupTheme ?? null
                     controller: bell.controller.history
                     dnd: bell.controller.dndState
-                    groupSources: root.services.settings?.snapshot.appearance.notificationGrouping !== false
                     onCloseRequested: if (bell.popupActive) root.coordinator.dismiss(root)
                 }
                 onPopupRequested: root.openHistory(activeFocus, closeRequested)

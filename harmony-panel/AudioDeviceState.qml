@@ -8,7 +8,6 @@ Scope {
     required property var pipewire
     required property var node
     property bool microphone: false
-    property bool logicalRoutes: false
     property bool pickerOpen: false
     property bool otherRouteBusy: false
     readonly property bool routeBusy: !!routeState.pending || routeState.writerBusy
@@ -46,7 +45,7 @@ Scope {
 
     AudioRouteState {
         id: routeState
-        enabled: root.logicalRoutes && root.inventoryReady
+        enabled: root.inventoryReady
         visible: root.pickerOpen
         microphone: root.microphone
         defaultNode: root.node ? root.node.id : -1

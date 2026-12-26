@@ -22,11 +22,6 @@ Scope {
     }
     Binding {
         target: PopupStyle
-        property: "roundedCorners"
-        value: settings.snapshot.appearance.roundedCorners
-    }
-    Binding {
-        target: PopupStyle
         property: "palette"
         value: PopupPalette.resolve(settings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tones)
     }

@@ -34,9 +34,8 @@ mean admission, not completion. The panel warms read-only history while closed
 and acquires versioned action authority only after opening. Do not log snapshot
 replies; they can contain notification content.
 
-Screenshots include live cards and open history by default. Set
-`notifications.includeInScreenshots` to `false` to suppress both. The separate
-`appearance.notificationGrouping` setting changes only history layout.
+Screenshots include visible live cards and open history. History groups entries
+by source; live cards keep their separate layout.
 
 `appearance.adwaitaPopups` also styles incoming cards and their overflow edges.
 It does not change delivery, expiry, actions, or stacking.
@@ -45,5 +44,5 @@ It does not change delivery, expiry, actions, or stacking.
 
 `make check` checks syntax. On your desktop, `./scripts/test-notifications.sh`
 sends sample messages. Use them to check live overflow and dismissal, history
-focus and actions, DND catch-up, and screenshot inclusion and exclusion.
+focus and actions, DND catch-up, and screenshot inclusion.
 Repeat with reduced motion if changing presentation.

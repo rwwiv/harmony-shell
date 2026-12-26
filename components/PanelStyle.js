@@ -34,8 +34,10 @@ var barHarmonyInkHeight = 14;
 var trayArtSize = 16;
 var barBatteryLabelGap = 6;
 var barCornerGap = 8;
-// Shared inset for both bar groups; the native host stays edge-to-edge.
-var panelEdgeInset = 12;
+// Optional inset for both bar groups; the native host stays edge-to-edge.
+var panelEdgeInset = 0;
+// Fixed clearance for notification surfaces and history scroll affordances.
+var notificationEdgeInset = 12;
 // Historical OSD height/content shaping; keep independent of uniform sizing.
 var osdScale = 1.1;
 // Manual uniform sizing, multiplied by the OSD host's bounded display-scale boost.
@@ -91,7 +93,7 @@ var notificationEnterDuration = 250; // m.newsEnter, right-edge slide only
 var notificationOverflowRevealDuration = 180;
 var notificationArrivalInterval = 200; // Minimum spacing; visible slides never overlap.
 var notificationBrowseReturnDelay = 400;
-var notificationExitDuration = 200; // m.newsExit, timeout/dismiss right-edge slide
+var notificationExitDuration = 200; // m.newsExit, history swipe and screenshot preview slide
 var notificationExtraInset = 12; // Separate news from ordinary window edges.
 var notificationCardWidth = 380; // Base width for live cards and history.
 var contentMotionDuration = 120; // m.content
@@ -300,8 +302,8 @@ var surface = "#1c1917";
 // Keep surface opaque: inverse toggles and selected calendar labels use it as ink.
 var muted = Qt.color("#888f94");
 var outline = Qt.color("#b4bdc3");
-var popupBase = Qt.lighter(Qt.color(surface), 1.18);
-var popupSurfaceOpacity = 0.96;
+var popupBase = Qt.color("#21201f");
+var popupSurfaceOpacity = 0.90;
 var popupSurface = Qt.rgba(popupBase.r, popupBase.g, popupBase.b, popupSurfaceOpacity);
 var popupEdge = Qt.rgba(outline.r, outline.g, outline.b, 0.10);
 var popupShadowPadding = 8;

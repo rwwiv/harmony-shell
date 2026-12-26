@@ -36,15 +36,6 @@ optional providers and fonts.
 
 ## Appearance
 
-Merge this into `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.json`, then
-close and reopen the launcher:
-
-```json
-{
-  "launcher": { "boldQuery": true }
-}
-```
-
 Joined is the only launcher style. Legacy `launcher.style` entries are
 ignored; no settings migration is required. All modes share a 441 px frame
 and up to 378 px of results, clamped to the screen. The search header is
@@ -52,7 +43,7 @@ normally 50 px high and result rows are at least 48 px high. The query and resul
 use `appearance.fontFamily`; paths, calculator results, and technical hints
 use `appearance.monospaceFontFamily`, shared with the panel. Font changes
 take effect the next time the launcher opens.
-The query is medium unless `boldQuery` is set to `true`. The selected row’s
+The main launcher query uses medium weight. The selected row’s
 Return hint fades the text behind it without changing the row’s layout.
 
 The launcher owns its sizing; callers should remove `--width`, `--minheight`,

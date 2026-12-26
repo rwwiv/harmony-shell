@@ -38,7 +38,6 @@ PanelWindow {
     readonly property alias placementHost: popupPlacementHost
     property Component contentComponent
     property bool animationsEnabled: true
-    property bool continuityEnabled: true
     property real destinationRight: 0
     property real previousRight: 0
     property real previousHeight: 0
@@ -115,7 +114,7 @@ PanelWindow {
     // Capture before the coordinator swaps the trigger and its Loader. Never
     // retain outgoing content or delay the new control's input ownership.
     function switchOrigin() {
-        if (!continuityEnabled || !animationsEnabled || !opened || !mappedFrameSubmitted || presentationOpacity !== 1)
+        if (!animationsEnabled || !opened || !mappedFrameSubmitted || presentationOpacity !== 1)
             return null;
         return {right: shownRight, height: frame.height, width: surfaceWidth};
     }
@@ -280,7 +279,6 @@ PanelWindow {
             retained = opened;
         }
     }
-    onContinuityEnabledChanged: if (!continuityEnabled) settleSwitch()
 
     Binding {
         target: root.menu

@@ -15,7 +15,7 @@ Item {
     property bool blocked: false
     signal dragStarted
     readonly property bool dragging: moving !== ""
-    readonly property bool canReorder: !blocked && minimumX <= 0 && preference.enabled && preference.ready && !preference.saving
+    readonly property bool canReorder: !blocked && minimumX <= 0 && preference.ready && !preference.saving
     readonly property var order: preference.order
     readonly property var shown: order.filter(key => modules[key].visible)
     readonly property Item hoveredModule: modules[shown.find(key => presented(key) && modules[key].hintHovered)] ?? null

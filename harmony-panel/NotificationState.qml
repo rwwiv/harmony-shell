@@ -11,8 +11,7 @@ Scope {
     id: root
     required property var dndState
     required property var memory
-    property bool retainActions: false
-    property bool catchUpEnabled: true
+    readonly property bool retainActions: true
     property bool ready: false
     property bool ownerObserved: false
     property var entries: []
@@ -36,8 +35,6 @@ Scope {
     property bool memoryRestored: false
     property var reloadLive: ({})
     property bool shuttingDown: false
-    // Paint consumers capture the exit cause before the live entry disappears.
-    signal entryEnded(var key, bool expired)
     Connections {
         target: root.dndState
         function onEnabledChanged() {
@@ -59,7 +56,7 @@ Scope {
         const count = pending.filter(entry => entry.missed && !entry.transient).length;
         for (const entry of pending) {
             entry.quietArrival = false;
-            if (!catchUpEnabled || !entry.members.length || entry.popupHidden)
+            if (!entry.members.length || entry.popupHidden)
                 continue;
             hidePopup(entry);
             // hidePopup already closes transient members on the next turn.
@@ -67,7 +64,7 @@ Scope {
                 deferDismiss(entry);
         }
         publish();
-        if (!catchUpEnabled || listOpen || !count)
+        if (listOpen || !count)
             return;
         // Reuse the timed, read-only presentation slot. This is not a sender,
         // a history entry, or an acknowledgement of the underlying messages.
@@ -262,8 +259,6 @@ Scope {
         const watcher = observers[notification.id];
         if (entry) {
             entry.members = entry.members.filter(member => member !== notification);
-            if (!entry.members.length)
-                entryEnded(entry.key, reason === NotificationCloseReason.Expired);
             if (!notification.transient && reason !== NotificationCloseReason.CloseRequested && !entry.removeOnClose && !watcher.generation.cleared) {
                 entry.keepSnapshot = true;
                 entry.historyGeneration = watcher.generation;
@@ -336,10 +331,8 @@ Scope {
         }
         if (restored && restoredRemaining > 0 && !listOpen && !frozen && !yielded) {
             restoredRemaining -= Math.max(0, now - restoredClock);
-            if (restoredRemaining <= 0) {
-                entryEnded(restored.key, true);
+            if (restoredRemaining <= 0)
                 restored = null;
-            }
         }
         restoredClock = now;
         if (presentationChanged)
@@ -353,7 +346,6 @@ Scope {
     function hidePopup(entry, expired = false) {
         if (entry.popupHidden)
             return;
-        entryEnded(entry.key, expired);
         entry.popupHidden = true;
         entry.counting = false;
         entry.paused = false;

@@ -12,8 +12,7 @@ Item {
     property bool animationsEnabled: true
     property var ring: []
     property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
-    property bool roundedCorners: true
-    property color surfaceColor: "#211e1b"
+    property color surfaceColor: "#21201f"
     property color edgeColor: "#b4bdc3"
     readonly property var hostWindow: QsWindow.window
     readonly property real devicePixelRatio: hostWindow ? hostWindow.devicePixelRatio : 2
@@ -42,17 +41,13 @@ Item {
     Component.onCompleted: displayed = presentation
 
     // Project palette RGB only; material alpha is independent of popup opacity.
-    // Keep the legacy corner property; the approved strip is always pill-shaped.
     function loadSettings(text) {
-        roundedCorners = true;
-        surfaceColor = "#211e1b";
+        surfaceColor = "#21201f";
         edgeColor = "#b4bdc3";
         try {
             const parsed = JSON.parse(text);
             const appearance = parsed && parsed.appearance;
             if (!appearance || typeof appearance !== "object") return;
-            if (typeof appearance.roundedCorners === "boolean")
-                roundedCorners = appearance.roundedCorners;
             const color = appearance.popup && appearance.popup.surface && appearance.popup.surface.color;
             if (color !== undefined && color !== null) {
                 if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color))
@@ -79,8 +74,7 @@ Item {
         onLoaded: root.loadSettings(text())
         onFileChanged: reload()
         onLoadFailed: {
-            root.roundedCorners = true;
-            root.surfaceColor = "#211e1b";
+            root.surfaceColor = "#21201f";
             root.edgeColor = "#b4bdc3";
             console.warn("Harmony Voxtype OSD: cannot read settings; using defaults:", root.settingsPath);
         }
@@ -125,7 +119,6 @@ Item {
             return Math.max(inset, Math.min(available - inset, Math.round(center - height / 2)));
         }
         sizeScale: root.sizeScale
-        roundedCorners: root.roundedCorners
         surfaceColor: root.surfaceColor
         edgeColor: root.edgeColor
         daemonState: root.displayed ? root.displayed.state : "idle"

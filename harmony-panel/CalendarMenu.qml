@@ -27,11 +27,6 @@ Controls.Control {
     property bool accountsPending: false
     property bool accountsFailed: false
     signal closePopupRequested
-    property bool monthFadeTogether: calendarState?.monthFadeTogether ?? true
-    onMonthFadeTogetherChanged: if (monthEntrance && agendaEntrance) {
-        monthEntrance.settle();
-        agendaEntrance.settle();
-    }
     property real maximumHeight: Infinity
     readonly property var eventSnapshot: !Calendar.supportedRange(firstDate) ? Calendar.emptySnapshot("", "", "unavailable", "range") : calendarState ? calendarState.snapshot : null
     property var displayedSnapshot: null
@@ -540,7 +535,7 @@ Controls.Control {
         Column {
             id: agendaGroup
             objectName: "calendarAgendaGroup"
-            opacity: agendaEntrance.amount * (root.monthFadeTogether ? monthEntrance.amount : 1)
+            opacity: agendaEntrance.amount * monthEntrance.amount
             width: Style.calendarAgendaWidth
             visible: root.calendarState !== null
             spacing: Style.spaceRelated

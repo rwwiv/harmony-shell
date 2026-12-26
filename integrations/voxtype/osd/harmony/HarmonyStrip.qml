@@ -8,8 +8,7 @@ Rectangle {
     property var flash: null
     property var samples: []
     property real sizeScale: 1
-    property bool roundedCorners: true
-    property color surfaceColor: "#211e1b"
+    property color surfaceColor: "#21201f"
     property color edgeColor: "#b4bdc3"
     property bool animationsEnabled: true
     // Synchronized with Harmony's PanelStyle/PopupStyle; no panel dependency.

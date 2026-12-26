@@ -7,7 +7,6 @@ import "components" as Shared
 Item {
     id: root
     required property var request
-    property bool boldQuery: false
     property alias fontFamily: picker.fontFamily
     property alias monospaceFontFamily: picker.monospaceFontFamily
     property var applications: []
@@ -77,7 +76,6 @@ Item {
         width: root.width - root.shadowPadding * 2
         height: root.height - root.shadowPadding * 2
         request: root.request
-        boldQuery: root.boldQuery
         lightScheme: root.lightScheme
         animationsEnabled: root.animationsEnabled
         slideSelection: root.slideSelection

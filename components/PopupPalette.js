@@ -7,10 +7,10 @@ var primaryTones = Object.freeze([0, 5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 
 function defaults() {
     return Object.freeze({
         surface: Object.freeze({color: String(Style.popupBase), opacity: Style.popupSurfaceOpacity}),
-        list: Object.freeze({color: "#2A2725", opacity: 0.60}),
-        button: Object.freeze({normal: "#34312E", hover: "#3E3B37", focus: "#413D39", pressed: "#48443F", disabled: "#2A2725", priority: "#5F5953", priorityHover: "#69635C", priorityPressed: "#746D66", opacity: 1}),
+        list: Object.freeze({color: "#403c37", opacity: 0.60}),
+        button: Object.freeze({normal: "#333230", hover: "#3e3d3a", focus: "#42413e", pressed: "#494845", disabled: "#2A2725", priority: "#5F5953", priorityHover: "#69635C", priorityPressed: "#746D66", opacity: 1}),
         text: Object.freeze({foreground: "#D1D4D1", secondary: "#B0B4AE", disabled: "#888F94", error: "#DE6E7C"}),
-        accent: Object.freeze({enabled: true, color: "#777570", foreground: "#21201f", darkTone: 30, lightTone: 70}),
+        accent: Object.freeze({color: "#777570", foreground: "#21201f", darkTone: 30, lightTone: 70}),
         attention: Object.freeze({color: "#F07083"}),
         edge: Object.freeze({color: "#b4bdc3", opacity: 0.10}),
         shadow: Object.freeze({color: "#000000", opacity: 0.10})

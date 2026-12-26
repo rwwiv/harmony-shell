@@ -35,7 +35,7 @@ panel token edits do not automatically propagate here. Surface and edge RGB
 do update from `appearance.popup.surface.color` and `appearance.popup.edge.color`
 in `$XDG_CONFIG_HOME/harmony/settings.json` (falling back to `~/.config`).
 Popup opacity settings do not affect this material. Invalid or missing colors
-fall back to `#211e1b` and `#b4bdc3`; read, parse, and invalid-color failures log
+fall back to `#21201f` and `#b4bdc3`; read, parse, and invalid-color failures log
 warnings. The fill darkens the popup RGB rather than lightening it again.
 
 Recording/streaming retain the 300×44 pill and 28px waveform envelope, capped
@@ -43,8 +43,7 @@ Recording/streaming retain the 300×44 pill and 28px waveform envelope, capped
 and three pulsing dots matching the login and lock screens. When Voxtype shows
 a result, the dots turn green for success, amber for empty input or no speech,
 and red for failure. With motion enabled the dots glow briefly and size changes
-animate for 140ms. Pills stay rounded
-independently of the legacy `roundedCorners` property. No icon, clock, or label.
+animate for 140ms. The strip stays pill-shaped. No icon, clock, or label.
 
 The fullscreen custom host horizontally centers the strip at vertical center
 `38 + 8 + (48 + 22) * sizeScale`, clamped to available height. The DPR boost

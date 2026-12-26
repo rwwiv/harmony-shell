@@ -19,7 +19,6 @@ FocusScope {
     readonly property color errorColor: adwaita?.error ?? PopupStyle.error
     readonly property color separator: adwaita ? adwaita.ink(adwaita.light ? 0.16 : 0.13) : PopupStyle.popupEdge
     property var dnd: null
-    property bool groupSources: true
     property bool animationsEnabled: true
     property real maximumHeight: Infinity
     property Item popupHost: Controls.Overlay.overlay
@@ -41,15 +40,14 @@ FocusScope {
     property bool confirming: false
     readonly property alias edgeFade: fade
     property real entranceAmount: 1
-    readonly property real entriesHeight: groupSources ? groups.reduce((sum, group, index) => sum + group.height + groupGap(index), 0)
-        : slots.reduce((sum, slot, index) => sum + slot.height + (index ? cardSpacing : 0), 0)
+    readonly property real entriesHeight: groups.reduce((sum, group, index) => sum + group.height + groupGap(index), 0)
     property var failedImages: []
     property int focusRevision: 0
     readonly property var focusedCard: slots.find(slot => slot.key === focusedKey)?.card || null
     property var focusedKey: null
     readonly property alias footerCommand: clearTrigger
     readonly property real adwaitaFooterDividerGap: 12
-    readonly property real footerSpacing: adwaita ? adwaitaFooterDividerGap + 5 : groupSources ? Style.spaceGroup : Style.spaceRelated
+    readonly property real footerSpacing: adwaita ? adwaitaFooterDividerGap + 5 : Style.spaceGroup
     readonly property bool frameAlignmentMoving: list.moving || scrollController.active || scrollController.momentumActive || scrollController.wheelAnimation.running || groups.some(group => group.animating) || slots.some(slot => slot.card?.bodyAnimating)
     readonly property real frameClearance: frameDevicePixelRatio > 0 ? 1 / frameDevicePixelRatio : 0
     readonly property real frameDevicePixelRatio: Screen.devicePixelRatio
@@ -622,8 +620,7 @@ FocusScope {
             }
             y += slot.height + cardSpacing;
         }
-        if (groupSources)
-            next = reconcileGroups(next, frozen);
+        next = reconcileGroups(next, frozen);
         const previousIndex = old.findIndex(slot => slot.key === focusedKey);
         slots = next;
         list.forceLayout();
@@ -751,7 +748,7 @@ FocusScope {
         return targets.sort((a, b) => b.mapToItem(list, 0, 0).y - a.mapToItem(list, 0, 0).y);
     }
     function visibleSlots() {
-        return slots.filter(slot => slot.card && (!groupSources || !slot.group || slot.group.expanded || slot.group.slots[0] === slot));
+        return slots.filter(slot => slot.card && (!slot.group || slot.group.expanded || slot.group.slots[0] === slot));
     }
 
     Keys.priority: Keys.BeforeItem
@@ -776,11 +773,6 @@ FocusScope {
     onFrozenChanged: if (shown && !frozen)
         thaw.start()
     onAdwaitaChanged: if (shown) scheduleLayout()
-    onGroupSourcesChanged: if (shown) {
-        scrollController.stop();
-        clearGroups();
-        refresh();
-    }
 
     Item {
         id: pointerInputObserver
@@ -1026,8 +1018,7 @@ FocusScope {
             contentHeight: Math.max(0, view.entriesHeight)
             height: Math.max(0, Math.min(view.entriesHeight, view.maximumHeight - view.listTop - clearTrigger.height - view.footerSpacing))
             interactive: view.shown
-            model: view.groupSources ? view.groups : view.slots
-            spacing: view.groupSources ? 0 : view.cardSpacing
+            model: view.groups
             width: view.width
             x: view.frameClearance
             y: view.frameClearance
@@ -1039,14 +1030,14 @@ FocusScope {
                 height: list.height
                 parent: viewport.parent
                 view: list
-                x: list.width + (Style.panelEdgeInset - width) / 2
+                x: list.width + (Style.notificationEdgeInset - width) / 2
                 y: viewport.y + list.y
             }
             delegate: Item {
                 required property var modelData
                 required property int index
 
-                height: modelData.height + (view.groupSources ? view.groupGap(index) : 0)
+                height: modelData.height + view.groupGap(index)
                 width: list.width
             }
 

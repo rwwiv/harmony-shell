@@ -14,7 +14,5 @@ Hold's upper rail ends at x19, leaving one native pixel before the plug prong
 at x20. Charging's upper rail still ends at x20. Those are the only two study
 states with revised contours; production paths are canonical in `HeavyArtwork.js`.
 
-`IconStyle.heavy` defaults false. The shell alone binds the validated
-`appearance.heavy` snapshot; the singleton never imports services. False restores
-the Custom artwork and Mochiy; true selects this entire family and
-Dela. App-owned tray images, semantic dots, text and ancillary artwork are excluded.
+Harmony uses the Custom artwork and Mochiy. Heavy and Dela artwork is retained
+as reference; it is not a selectable style.

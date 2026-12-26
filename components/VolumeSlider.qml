@@ -24,8 +24,8 @@ Slider {
     }
     readonly property bool filled: appearance === "filled"
     readonly property bool rounded: appearance === "rounded"
-    readonly property bool hoverThumb: rounded && !adwaita && PopupStyle.sliderHoverThumb
-    readonly property real thumbWidth: adwaita ? adwaita.sliderThumb : filled ? 0 : rounded ? hoverThumb ? PopupStyle.sliderTrackHeight * Style.popupSliderThumbRatio : Style.popupThumbWidth : 12
+    readonly property bool hoverThumb: rounded && !adwaita
+    readonly property real thumbWidth: adwaita ? adwaita.sliderThumb : filled ? 0 : rounded ? Style.popupSliderTrackHeight * Style.popupSliderThumbRatio : 12
     readonly property bool thumbNearby: thumbHover.hovered && Math.abs(thumbHover.point.position.x - thumb.x - thumb.width / 2) <= 18 && Math.abs(thumbHover.point.position.y - thumb.y - thumb.height / 2) <= 18
     readonly property bool thumbRevealed: !hoverThumb || enabled && (thumbNearby || pressed || visualFocus)
     readonly property real thumbOpacity: !thumbRevealed ? 0 : rounded && !enabled ? 0.5 : 1
@@ -86,7 +86,7 @@ Slider {
         x: root.leftPadding + (root.rounded && !root.adwaita ? 0 : root.thumbWidth / 2)
         y: root.topPadding + (root.availableHeight - height) / 2
         implicitWidth: 180
-        implicitHeight: root.adwaita ? 4 : root.filled ? 12 : root.rounded ? PopupStyle.sliderTrackHeight : 4
+        implicitHeight: root.adwaita ? 4 : root.filled ? 12 : root.rounded ? Style.popupSliderTrackHeight : 4
         width: Math.max(0, root.availableWidth - (root.rounded && !root.adwaita ? 0 : root.thumbWidth))
         height: implicitHeight
         color: root.adwaita ? (root.hovered || root.pressed ? root.adwaita.trackHover : root.adwaita.track)

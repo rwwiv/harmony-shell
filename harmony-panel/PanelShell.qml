@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "assets/icons" as Icons
 import "components"
 import "components/scheme"
 import "components/motion"
@@ -53,7 +52,6 @@ Scope {
     readonly property alias tunnelsState: tunnelsState
     readonly property var dndState: notificationState?.dndState ?? null
     readonly property var notificationState: notificationsLoader.item
-    readonly property bool notificationCaptureActive: screenshotSurface.busy && !screenshotSurface.captureIncludesNotifications
     readonly property alias idleState: idleState
     readonly property alias recordingState: recordingService
     readonly property bool nativeScreenshot: Quickshell.env("HARMONY_NATIVE_SCREENSHOT") !== "0"
@@ -67,26 +65,6 @@ Scope {
     readonly property alias settings: panelSettings
     readonly property alias moduleOrder: moduleOrder
     readonly property bool moduleDragBlocked: screenshotSurface.busy || sessionHost.shown || keybindsHost.shown
-    Binding {
-        target: Icons.IconStyle
-        property: "heavy"
-        value: panelSettings.snapshot.appearance.heavy
-    }
-    Binding {
-        target: PopupStyle
-        property: "roundedCorners"
-        value: panelSettings.snapshot.appearance.roundedCorners
-    }
-    Binding {
-        target: PopupStyle
-        property: "sliderTrackHeight"
-        value: panelSettings.snapshot.appearance.sliderTrackHeight
-    }
-    Binding {
-        target: PopupStyle
-        property: "sliderHoverThumb"
-        value: panelSettings.snapshot.appearance.sliderHoverThumb
-    }
     Binding {
         target: PopupStyle
         property: "palette"
@@ -138,7 +116,7 @@ Scope {
     readonly property var workspaces: Hyprland.workspaces.values
     readonly property var monitors: Hyprland.monitors.values
     readonly property var toplevels: Hyprland.toplevels.values
-    readonly property bool fullscreenEdgeReveal: primaryPanel && panelSettings.snapshot.panel.fullscreenEdgeReveal
+    readonly property bool fullscreenEdgeReveal: primaryPanel
     // Quickshell refreshes workspaces on fullscreen events, but the internal
     // mode lives in j/clients. Coalesce event bursts once for all outputs.
     Timer {
@@ -181,7 +159,6 @@ Scope {
     CalendarState {
         id: calendarService
         helperPath: root.helperDirectory + "/google_calendar_monitor.py"
-        monthFadeTogether: panelSettings.snapshot.appearance.calendarMonthFadeTogether !== false
         now: clock.date
         active: Quickshell.env("HARMONY_CALENDAR_EVENTS") !== "0"
     }
@@ -204,7 +181,6 @@ Scope {
     }
     ModuleOrder {
         id: moduleOrder
-        enabled: panelSettings.snapshot.panel.reorderModules
     }
     AudioStreamState {
         id: audioStreams
@@ -240,7 +216,6 @@ Scope {
         pipewire: Pipewire
         node: root.audioSource
         microphone: true
-        logicalRoutes: panelSettings.snapshot.audio.logicalInputs
         pickerOpen: popovers.activeKind === "microphone"
         otherRouteBusy: audioOutput.routeBusy
     }
@@ -248,7 +223,6 @@ Scope {
         id: audioOutput
         pipewire: Pipewire
         node: root.audioSink
-        logicalRoutes: panelSettings.snapshot.audio.logicalOutputs
         pickerOpen: popovers.activeKind === "output"
         otherRouteBusy: audioInput.routeBusy
     }
@@ -301,7 +275,7 @@ Scope {
     }
     TunnelsState {
         id: tunnelsState
-        active: panelSettings.snapshot.panel.tunnels === true
+        active: true
     }
     Loader {
         id: notificationsLoader
@@ -371,9 +345,10 @@ Scope {
                     reservedHeight: host.popup.reservedHeight,
                     edgeOffset: host.popup.edgeOffset
                 })),
-                captureActive: root.notificationCaptureActive,
-                screenshotActive: screenshotSurface.busy && screenshotSurface.captureIncludesNotifications,
-                exclusiveActive: sessionHost.shown || keybindsHost.shown || root.notificationCaptureActive,
+                // Retained for notification-service context compatibility.
+                captureActive: false,
+                screenshotActive: screenshotSurface.busy,
+                exclusiveActive: sessionHost.shown || keybindsHost.shown,
                 // Older notification services require this field to admit capture context.
                 popupOwner: popovers.owner !== null,
                 historyOpen: historyOpen,
@@ -451,14 +426,6 @@ Scope {
         screenshotService: screenshotWorker
         palette: PopupStyle.palette
         notificationBridge: root.notificationState
-        includeNotifications: panelSettings.snapshot.notifications.includeInScreenshots
-        onBusyChanged: if (busy && !captureIncludesNotifications) {
-            // Also retire a closing frame before the worker freezes the screen.
-            for (const host of popovers.hosts) {
-                if (host.historyControl && host.selectedControl === host.historyControl)
-                    host.popup.cancelMapping();
-            }
-        }
         onSaved: result => screenshotPreview.present(result)
         onFinished: success => {
             if (!success && previewEnabled)

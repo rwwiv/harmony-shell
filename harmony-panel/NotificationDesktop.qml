@@ -37,7 +37,7 @@ Scope {
                 readonly property var screen: proxy.screen
                 readonly property bool visible: proxy.descriptor?.popupVisible === true
                 readonly property real reservedHeight: proxy.descriptor?.reservedHeight ?? 38
-                readonly property real edgeOffset: proxy.descriptor?.edgeOffset ?? root.services.settings?.snapshot?.panel?.edgeInset ?? Style.panelEdgeInset
+                readonly property real edgeOffset: proxy.descriptor?.edgeOffset ?? Style.notificationEdgeInset
             }
             NotificationSurface {
                 services: desktopServices

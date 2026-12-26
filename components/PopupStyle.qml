@@ -6,8 +6,6 @@ import "PanelStyle.js" as Style
 QtObject {
     property var palette: PopupPalette.defaults()
     property bool roundedCorners: true
-    property int sliderTrackHeight: Style.popupSliderTrackHeight
-    property bool sliderHoverThumb: true
     readonly property FontMetrics systemFont: FontMetrics {}
     property string fontFamily: systemFont.font.family
     property string monospaceFontFamily: Style.monospaceFontFamily
@@ -54,9 +52,8 @@ QtObject {
     readonly property color priorityFill: palette.button.priority
     readonly property color priorityHover: palette.button.priorityHover
     readonly property color priorityPressed: palette.button.priorityPressed
-    readonly property bool accentEnabled: palette.accent.enabled
-    readonly property color activeBackground: accentEnabled ? palette.accent.color : foreground
-    readonly property color activeForeground: accentEnabled ? palette.accent.foreground : Qt.darker(palette.surface.color, osdDarkening)
+    readonly property color activeBackground: palette.accent.color
+    readonly property color activeForeground: palette.accent.foreground
     // Interaction stays neutral; accent marks On, never hover or selection.
     readonly property color hoverFill: palette.button.hover
     readonly property color selectedFill: palette.button.focus

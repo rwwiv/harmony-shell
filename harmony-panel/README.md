@@ -32,8 +32,7 @@ space. Stop it before starting the primary panel.
   owns the data and live cards. History opens with data already available, or
   waits offscreen for a reply or a bounded error.
 - **Print** runs the separate native screenshot selector. Screenshots include
-  visible notification content by default; set `notifications.includeInScreenshots`
-  to `false` to exclude it. The previous screenshot preview is always hidden.
+  visible notification content. The previous screenshot preview is always hidden.
   The recording indicator observes external recordings; it does not start them.
 
 Super+Shift+Space toggles the bar across displays. Hiding the bar releases its
@@ -60,9 +59,6 @@ check the journal for the field that failed.
   "panel": {
     "launcherButton": true,
     "disabledModules": ["audio", "battery"]
-  },
-  "appearance": {
-    "notificationGrouping": false
   }
 }
 ```
@@ -70,8 +66,7 @@ check the journal for the field that failed.
 - `panel.disabledModules`: `tailscale`, `tunnels`, `bluetooth`, `network`,
   `audio` (both audio buttons) and `battery`. Hiding a button does not disable
   its service. Removing a name restores its saved slot.
-- `audio.logicalOutputs` and `audio.logicalInputs` (both default `false`):
-  list available routes even when they require different card profiles.
+- Audio pickers list available routes even when they require different card profiles.
   When switching profiles, the picker prefers one that preserves the other
   direction. Targeted WirePlumber smart filters aren't separate choices.
   Requires `pw-dump` and `wpctl`; if the route inventory cannot be read, the
@@ -79,11 +74,10 @@ check the journal for the field that failed.
 - Easy Effects manages its own virtual devices; choose the physical device in
   Harmony and use **Effects** to load a saved preset. **No preset loaded**
   reports Easy Effects' preset state, not whether processing is bypassed.
-- `panel.launcherButton`, `panel.tunnels` and `panel.trayInline` are opt-in.
-  `panel.nowPlaying`, `panel.notificationButton`, `panel.reorderModules`,
-  `panel.activeUnderline` and `panel.popupContinuity` default on.
+- `panel.launcherButton` and `panel.trayInline` are opt-in.
   `panel.hintDelayMs` defaults to 1500 (0 disables hints).
-  `panel.edgeInset` sets the horizontal bar content inset.
+  `panel.edgeInset` sets the horizontal bar content inset and defaults to `0`
+  (no extra inset).
 - `panel.clockPosition` defaults to `"center"`. Set it to `"right"` to put the
   clock immediately left of Controls on all outputs.
 - `panel.reservedCenterWidths` reserves a centered gap on named outputs. For
@@ -94,17 +88,14 @@ check the journal for the field that failed.
   icons, and the clock on the right, regardless of `clockPosition`. Widths are
   integers from 0 to 4096, capped at half the bar width. Modules that don't fit are hidden;
   reordering is unavailable on an output while its status row overflows.
-- `panel.fullscreenEdgeReveal` defaults off. Enable it to reveal the bar by
-  resting on the top pixel of an exclusive fullscreen output. The overlay can
-  consume that pixel and prevent direct scanout. Explicitly hiding the bar
-  disables the edge.
+- Rest on the top pixel of an exclusive fullscreen output to reveal the bar.
+  The overlay can consume that pixel and prevent direct scanout. Explicitly
+  hiding the bar disables the edge.
 - `workspaces.animation`: `fade`, `slide` or `none`; `workspaces.durationMs`
   accepts 0–1000.
-- `appearance` controls rounded corners, Heavy style and the semantic `popup`
-  palette. Tray options are `trayGlyph` (`layers` or `circle`) and `trayBacking`
-  (`tile` or `well`). Set `notificationGrouping` to `false` for flat history,
-  `notificationDismissAnimation` to `fade` instead of `slide`, or
-  `calendarMonthFadeTogether` to `false` to keep the agenda opaque.
+- `appearance` controls the semantic `popup` palette. Inline and popover trays
+  share one button glyph: `trayGlyph` defaults to `"layers"` (three dots) and
+  also accepts `"circle"`.
 - With `appearance.popup.accent.color` set to `"dynamic"`, `darkTone` and
   `lightTone` select Matugen primary tones independently. They default to `30`
   and `70`, respectively. Either accepts a primary tone number or the named

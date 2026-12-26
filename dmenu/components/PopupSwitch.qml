@@ -28,7 +28,7 @@ PopupCommand {
         ownChange = false;
         trackBlend.complete();
         thumbTravel.complete();
-        track.color = Qt.binding(() => root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered));
+        track.color = Qt.binding(() => root.checked ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered));
         thumb.x = Qt.binding(() => root.checked ? track.width - thumb.width - Style.popupSwitchThumbInset : Style.popupSwitchThumbInset);
     }
     FrameAnimation {
@@ -70,7 +70,7 @@ PopupCommand {
             border.width: 1
             border.color: Qt.tint(color, PopupStyle.buttonEdge)
             opacity: root.enabled ? 1 : 0.5
-            color: root.checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered)
+            color: root.checked ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(root.checked, root.down, root.hovered)
             PopupFocusRing {
                 active: root.enabled && root.visualFocus
                 targetRadius: track.radius

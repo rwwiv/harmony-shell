@@ -27,7 +27,7 @@ PopupCommand {
     readonly property color trackColor: adwaita ? (checked
         ? (down ? Qt.darker(adwaita.accent, 1.25) : hovered ? Qt.tint(adwaita.accent, "#1affffff") : adwaita.accent)
         : down ? adwaita.trackPressed : hovered ? adwaita.trackHover : adwaita.track)
-        : checked && PopupStyle.accentEnabled ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(checked, down, hovered)
+        : checked ? PopupStyle.activeBackground : PopupStyle.controlTrackColor(checked, down, hovered)
     Component.onCompleted: ready = true
     onPressed: ownChange = true
     onKeyboardActivated: ownChange = true

@@ -156,7 +156,6 @@ Rectangle {
     property alias invertSelection: pickerStyle.invertSelection
     property alias cornerScale: pickerStyle.cornerScale
     property bool lightScheme: false
-    property bool boldQuery: false
     property string fontFamily: ""
     property string monospaceFontFamily: ""
     readonly property bool useSelectionGlass: pickerStyle.selectionGlass && appsMode && !lightScheme
@@ -679,7 +678,7 @@ Rectangle {
                 verticalAlignment: TextInput.AlignVCenter
                 font.family: root.appsMode ? pickerStyle.launcherFontFamily : pickerStyle.technicalFontFamily
                 font.pixelSize: pickerStyle.querySize
-                font.weight: !root.appsMode || root.boldQuery ? Font.Bold : Font.Medium
+                font.weight: root.appsMode ? Font.Medium : Font.Bold
                 color: pickerStyle.foreground
                 selectionColor: root.borderColor
                 selectedTextColor: root.baseColor

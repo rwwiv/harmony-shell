@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import "assets/icons" as Icons
 import "components"
 import "components/scheme"
 import "components/motion"
@@ -33,16 +32,6 @@ Scope {
         light: ColorScheme.light
     }
     Binding {
-        target: Icons.IconStyle
-        property: "heavy"
-        value: root.settings.snapshot.appearance.heavy
-    }
-    Binding {
-        target: PopupStyle
-        property: "roundedCorners"
-        value: root.settings.snapshot.appearance.roundedCorners
-    }
-    Binding {
         target: PopupStyle
         property: "palette"
         // Dynamic accent from the wallpaper, then the light palette on a light desktop.
@@ -53,15 +42,6 @@ Scope {
         reloadableId: "harmonyNotifications"
         property string snapshotsJson: "[]"
         property string liveJson: "{}"
-        property bool retainActions: false
-    }
-    Binding {
-        target: notificationMemory
-        property: "retainActions"
-        // Async settings loading must not briefly close retained objects on reload.
-        when: root.settings.loaded !== false
-        value: root.settings.snapshot.notifications?.retainActions === true
-        restoreMode: Binding.RestoreNone
     }
     NotificationDndState {
         id: dnd
@@ -71,8 +51,6 @@ Scope {
         id: state
         dndState: dnd
         memory: notificationMemory
-        retainActions: notificationMemory.retainActions
-        catchUpEnabled: root.settings.snapshot.notifications?.catchUp !== false
     }
     NotificationShellContext {
         id: context

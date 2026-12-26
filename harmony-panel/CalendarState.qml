@@ -8,7 +8,6 @@ Scope {
     property string helperPath: Quickshell.shellPath("google_calendar_monitor.py")
     property date now: new Date(NaN)
     property bool active: true
-    property bool monthFadeTogether: true
     property bool closing: false
     property bool stopping: false
     property int requestId: 0

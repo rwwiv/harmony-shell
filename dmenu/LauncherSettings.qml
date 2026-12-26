@@ -5,13 +5,11 @@ import Quickshell.Io
 Scope {
     id: root
     property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
-    readonly property bool boldQuery: state.boldQuery
     readonly property string fontFamily: state.fontFamily
     readonly property string monospaceFontFamily: state.monospaceFontFamily
 
     QtObject {
         id: state
-        property bool boldQuery: false
         property string fontFamily: ""
         property string monospaceFontFamily: ""
     }
@@ -32,16 +30,6 @@ Scope {
             reject("$: expected object");
             return;
         }
-        const launcher = settings.launcher === undefined ? {} : settings.launcher;
-        if (!launcher || typeof launcher !== "object" || Array.isArray(launcher)) {
-            reject("$.launcher: expected object");
-            return;
-        }
-        const boldQuery = launcher.boldQuery === undefined ? false : launcher.boldQuery;
-        if (typeof boldQuery !== "boolean") {
-            reject("$.launcher.boldQuery: expected boolean");
-            return;
-        }
         const appearance = settings.appearance === undefined ? {} : settings.appearance;
         if (!appearance || typeof appearance !== "object" || Array.isArray(appearance)) {
             reject("$.appearance: expected object");
@@ -53,7 +41,6 @@ Scope {
                 return;
             }
         }
-        state.boldQuery = boldQuery;
         state.fontFamily = appearance.fontFamily?.trim() ?? "";
         state.monospaceFontFamily = appearance.monospaceFontFamily?.trim() ?? "";
     }

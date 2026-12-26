@@ -265,10 +265,8 @@ normal and Do Not Disturb states. The unread dot is independent of that height.
   the same glyph from the same set, scaled to the place, with rule 3b's treatment
   where it shows a level: never a variant drawn for one case, and never another
   set's drawing of it. A new glyph needs a stated reason: a meaning no glyph in
-  the set has, or a size where the shared one fails a named native check. A
-  whole-set alternative (`appearance.heavy`) switches every
-  glyph together and draws every glyph the default set draws. One glyph never
-  names two mechanisms.
+  the set has, or a size where the shared one fails a named native check.
+  One glyph never names two mechanisms.
 - *Owner:* each glyph's component owns its paths, strokes and states
   (NetworkIcon, BatteryIcon, BluetoothIcon, VpnIcon, AudioIcon with SpeakerIcon,
   CustomIcon's table, SchemeIcon, IdleIcon, and HeavyArtwork.js for the heavy set).
@@ -931,15 +929,12 @@ invent guarantees the API does not give.
   - **Neutral:** hover, focus, highlight, levels, emphasis and selection among
     peers. Interaction feedback always brightens, never darkens. A raised
     object's shadow is part of its rest paint, not feedback: interaction may
-    take it away (the tray tile goes down on press and stays down while its menu
-    is open) but never grows it, because a growing shadow darkens what surrounds
-    the target. Example: the tray tile (App-owned entries). Counterexample: a
-    hover lift. Quiet text-only controls keep foreground feedback rather than
+    take it away but never grows it, because a growing shadow darkens what
+    surrounds the target. Quiet text-only controls keep foreground feedback rather than
     becoming filled buttons; overflow hover is circular; continuous tracks stay
     neutral.
-  - **Meaning lives in the role and the form,** never in hue alone. Turning
-    accent off still works, and every mark that says something needs you
-    carries its fact in accessible text.
+  - **Meaning lives in the role and the form,** never in hue alone. Every mark
+    that says something needs you carries its fact in accessible text.
   - **Other hues keep their own jobs** and never stand in for the attention
     red's facts: the bar's purple Do not disturb and green Keep awake, Battery's
     level bands, the urgent amber, and app art.
@@ -1242,10 +1237,8 @@ invent guarantees the API does not give.
   Tray submenus expand inline.
 - *Counterexample:* Session's confirmation and Calendar's month grid and agenda
   fade in place on `m.content`, because they replace a view at the same level.
-  Month navigation fades grid and agenda together by default; the comparison
-  setting `appearance.calendarMonthFadeTogether: false` keeps the agenda opaque
-  instead. It applies live and settles current motion. Selecting another day within that month retains its
-  agenda content fade in either form.
+  Month navigation fades grid and agenda together. Selecting another day within
+  that month retains its agenda content fade.
 
 ### M6. Interruptions retarget, replacements restart, repeats do nothing, close wins `native`
 
@@ -1394,10 +1387,9 @@ but does not restore it between the animation and removal.
 
 - *Rule:* when a surface or item leaves, its input, focus and ownership go on
   that frame. Its exit is no longer than its entrance and starts on that frame:
-  the compositor's leave, the mirrored `m.enter` fade, a notification's
-  `m.newsExit` slide, or nothing. Notification timeouts slide out to the right
-  at full opacity; manual dismissal does likewise by default, with a live
-  slide/fade preference for manual exits. Policy holds retain their fade.
+  the compositor's leave, the mirrored `m.enter` fade, a swipe slide, or
+  nothing. Live notifications fade in place on timeout, manual dismissal,
+  and policy holds. A committed swipe continues moving right while fading.
   Nothing applies when an exit image would be harmful, when focus returns to a
   trigger, or when the leave is an observation no command caused other than a
   notification timeout. A passive or
@@ -1446,11 +1438,8 @@ but does not restore it between the animation and removal.
   popover hangs from its bar module, so it is a popover, not a member: it
   borrows the family's material, not its shape, at the popup's compact sizes at
   s = 1, derived from one art size (rule 12), with squircle corners of radius 16
-  and, behind each cell's art, a lit tile in the material's own colour
-  (`osdSolid` shaded down, on the bar's contact shadow) or, under
-  `appearance.trayBacking` "well", one `osdSolid` well with a station per cell;
-  the frame keeps no shadow, glow or halo, and the tiles' contact shadows are
-  the only shadow inside it.
+  and one `osdSolid` well with a station per cell. The frame keeps no shadow,
+  glow or halo.
 - The keyboard shortcut reference also borrows the OSD material without being
   a member: it is a summoned, filterable reference surface with whole sections
   in balanced columns, sticky section headings, and no overall title. It takes
@@ -1504,7 +1493,7 @@ but does not restore it between the animation and removal.
   screen height). A decision takes the stage, a stack of slots above the anchor
   at related spacing, slot 1 ending 8·s above the OSD's largest shape. A process
   takes the band under the bar. News takes the news corner under the bar's
-  right end, its right edge at `panelEdgeInset`, its top 12 below the bar's
+  right end, its right edge at `notificationEdgeInset`, its top 12 below the bar's
   reservation, stacking away from the bar. The screen is the explicit one, else
    the focused one, else the first. News and notification history add 12 logical
    pixels to their usual right/top offsets so their borders do not align with
@@ -1526,8 +1515,7 @@ but does not restore it between the animation and removal.
   notification list is open live cards yield to it. When you open the native
   screenshot selector, already visible live notifications and
   history stay in the frozen frame. The screenshot preview always yields.
-  `notifications.includeInScreenshots: false` also makes live cards and history
-  yield before the frame is captured. A protected member never moves.
+  A protected member never moves.
 - *Owner:* a per-screen band registry in the primary panel arbitrates; members
   declare their class and painted rectangle.
 - *Example:* Controls covers the intersecting part of a notification rather than
@@ -1679,10 +1667,10 @@ compositions name the role, never the number (M7).
 | --- | --- | --- | --- |
 | `m.press` | 40ms, OutCubic | `pressMotionDuration` | `native` |
 | `m.hover` | 80ms, OutCubic: hover, press release, a tooltip's fade | `hoverMotionDuration` | `native` |
-| `m.enter` | 100ms, OutCubic: QML-owned fades and depth travel, including the manual notification fade option | `popupMotionDuration` | `native` |
+| `m.enter` | 100ms: QML-owned fades and depth travel, including live-notification exits | `popupMotionDuration` | `native` |
 | `m.barSlide` | 150ms each way: the fullscreen bar slides down from the top edge (OutCubic) and back up (InCubic). Input follows the visible height on entry and returns to the top pixel immediately on exit. | `barSlideDuration` | `native` |
 | `m.newsEnter` | 250ms, OutQuad: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
-| `m.newsExit` | 200ms, OutCubic: timeout/default dismiss snapshots slide to the right edge; manual fade remains selectable | `notificationExitDuration` | `native` |
+| `m.newsExit` | 200ms, OutCubic: history swipes and screenshot preview dismissal slide to the right edge | `notificationExitDuration` | `native` |
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
 | `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |
@@ -1744,9 +1732,8 @@ grid.
 
 ### Paint and settings
 
-Use semantic Zenbones defaults through validated `appearance.popup` settings,
-not literal colours in domain layouts (`native`). Accent emphasis is
-configurable (`appearance.popup.accent.enabled`) and enabled by default.
+Use semantic palette defaults through validated `appearance.popup` settings,
+not literal colours in domain layouts (`native`). On states use the accent.
 `PanelSettings.qml` watches the settings file, debounces reloads and applies a
 complete validated snapshot; invalid or unreadable settings keep the last valid
 snapshot (defaults before the first valid load) and log diagnostics. A theme
@@ -1756,19 +1743,18 @@ engine can generate that contract without a second parser or daemon. See
 | Role | Value | Where | Status |
 | --- | --- | --- | --- |
 | On | the configured accent | `PopupStyle.activeBackground` | `native` |
-| Notification progress | configured accent, or foreground with accent off, at 16% opacity (14% on light) | `PopupStyle.activeBackground` | `native` |
-| Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On with accent on and off | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
-| Neutral fills | rest #34312E, hover #3E3B37, pressed #48443F, each brighter than the last | palette `button` | `native` |
+| Notification progress | configured accent at 16% opacity (14% on light) | `PopupStyle.activeBackground` | `native` |
+| Priority | provisional #5F5953, hover #69635C, pressed #746D66, distinct from On | palette `button.priority*`, `PopupStyle.priorityFill` | `native` |
+| Neutral fills | rest #333230, hover #3E3D3A, focus #42413E, pressed #494845 | palette `button` | `native` |
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, inset 1 in clipped lists, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset`, `focusRingInset` | `native` |
 | Scroll-edge fade | 16px popup ramp (none on a select), 21px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
-| Family material | `osdSurface`, `osdEdge`; `osdSolid` #1c1917 for the tray's tile face and well | `PopupStyle` | `native` |
+| Family material | `osdSurface`, `osdEdge`; `osdSolid` for the tray well | `PopupStyle` | `native` |
 
 Priority, hover, press and the error ink are provisional until the palette
 pass. Settings keys the rules name: `panel.launcherButton` (`native`), `appearance.trayGlyph`,
-`"layers"` or `"circle"` (`native`), `appearance.trayBacking`, `"tile"`
-or `"well"`, default `"tile"` (`native`),
+`"layers"` or `"circle"` (`native`),
 `appearance.popup.attention.color`
 (`native`) and `network.captivePortalCheck`, default false
 (`native`).
@@ -1784,25 +1770,23 @@ All `native`:
 | Switch | 44px hit target, independent of track and thumb paint |
 | Compact detail action | 32px minimum target, 28px pill paint |
 | Larger desktop control | 6px corners; not a global replacement for legacy control geometry |
-| Outer surface | 8px corners, gated by live `appearance.roundedCorners` |
+| Outer surface | 8px corners |
 | Row carets and checkmarks | the 32px trailing lane |
 
 Rounding changes paint, not dimensions or input targets. Geometry, opacity,
 blur, artwork, bar metrics and semantic dots stay independent of palette
 changes, except the attention red, which is the palette's `attention` role
-(`native`). The popup surface defaults to 96% opacity with fully
-opaque content; Session stays opaque. List tint keeps its independent 60%
-default. The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
+(`native`). The dark popup surface defaults to #21201F at 90% opacity with
+fully opaque content; Session stays opaque. List tint defaults to #403C37 at 60%.
+The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
 sliders and switches have rounded paint with independent hit geometry and share
 the light thumb and the neutral track palette; legacy square roles, launcher
 and OSD silhouettes, icon contours and semantic dots stay separate.
 
 The tray popover's sizes derive from one art size, `trayArtSize` 16, the bar's
-glyph box: the tile or station is the art plus 4 a side
-(24, `trayTileSize`), the cell the tile plus 8 (32, `trayCellPitch`) and the
-frame's padding is 4 (`trayFramePadding`), with `trayTileMargin`,
-`trayTileShade` 1.25, `trayTileHoverTint` 0.06, `trayDotOffset` 1 and
-`trayPopoverRadius` 16.
+glyph box: the station is the art plus 4 a side (24, `trayTileSize`), the
+cell is the station plus 8 (32, `trayCellPitch`), and the frame has 4px
+padding (`trayFramePadding`) and a 16px radius (`trayPopoverRadius`).
 
 ## Components, recipes and do not build
 
@@ -1896,15 +1880,10 @@ secondary, failure is the error ink).
     else: no name, no Harmony glyph, no ⋮. The art is drawn as delivered, with
     no tint, opacity, filter, shadow or mask in any state. In the tray popover
     every app's art draws in one 16 box, the bar's glyph box, as delivered and
-    never trimmed to its ink, and each cell draws a small opaque object behind
-    it: by default a 24 lit tile in the material's own colour (`osdSolid` at its
-    top, shading darker toward its foot) with a 1px band lit at the top,
-    standing on the bar's contact shadow; under `appearance.trayBacking`
-    "well", a station in one `osdSolid` well. Hover and press brighten the tile
-    (press takes its shadow away) or light the station's edge, and the focus
-    ring is the neutral 2px ring, 1 to 3 outside the tile or centred on the
-    station's outline, all neutral. Missing art leaves the art box reserved
-    and empty, with the empty tile, or the station's outline, still drawn.
+    never trimmed to its ink. Each cell sits at a station in one `osdSolid` well.
+    Hover and press light the station's edge, and the neutral 2px focus ring
+    centres on the station's outline. Missing art leaves the art box reserved
+    and empty, with the station's outline still drawn.
   - *Text:* the cell's text is its tooltip, verbatim: tooltipTitle, then title,
     then id, then "Unnamed application", with tooltipDescription as a second
     line. It is a reading, so it jumps. The accessible name is the same text;
@@ -2060,14 +2039,14 @@ The bar bell opens history and its Do not disturb switch.
 
 **The tray** `native`.
 A bar module at the right group's leading end by default, present only while an
-app is registered, draws layers (or the plain circle under
+app is registered, draws three dots in both tray modes (or the plain circle under
 `appearance.trayGlyph`), is named "Tray", and carries the attention dot. A click
 opens, never hover, a
 compact popover in the family's material: squircle corners of radius 16, the
 popup's compact sizes at s = 1 derived from one 16 art box, up to eight cells
 per row on a 32 pitch (232 × 40 for seven apps), filling right to left from
-under the module, each cell an app-owned entry on a 24 tile, or on a station
-in a well under `appearance.trayBacking`. Activation closes the popover; a
+under the module, each cell an app-owned entry at a station in the well.
+Activation closes the popover; a
 menu-only app opens its menu.
 `tray toggle` and `harmony-menu tray` open it with focus and its ring on cell 1,
 but no tooltip until focus moves. A second call closes it on any screen. With no app the
@@ -2279,10 +2258,10 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 | 50 | Dictation writes in flight | the other fields are Blocked |
 | 51 | Wave 2's rule text | signed |
 | 52 | The tray module's glyph | layers, with `appearance.trayGlyph: "circle"` |
-| 53 | The tray popover's material | the full family material with an opaque tile (or well) per cell |
+| 53 | The tray popover's material | the full family material with one opaque well |
 | 54 | Squircle corners | the tray popover only |
 | 55 | A portal on the bar | no; a notification |
-| 57 | The tray backing | B, a lit tile, by default; C, a well, under `appearance.trayBacking`; one 16 art box for every app; the attention dot kept on both |
+| 57 | The tray backing | C, a well; one 16 art box for every app; the attention dot stays |
 
 ## Review and verification
 
@@ -2308,7 +2287,7 @@ The owner checks these on hardware, because no fixture can:
 - edge alignment: the switch's paint-to-edge offset, ⋮ ink on the edge, and the
   32 lane kept for carets and checkmarks;
 - the Heading weight's availability and its two-signal test in the system font;
-- Priority and On paint still differing with accent off;
+- Priority and On paint remaining distinct;
 - Space choosing on release, with a key held from the opener never committing;
 - the mode copy against the live mako and hypridle setup;
 - the spacing changes in Audio and Battery;
@@ -2316,5 +2295,4 @@ The owner checks these on hardware, because no fixture can:
 - `t.pendingDelay` and Audio's readback deadline against real services;
 - the attention red and the error ink told apart in real rendering;
 - the level-glyph silhouettes and dim Wi-Fi sectors at scale 1.33, and the red dots over light wallpaper.
-- the tray's art at 16 at scales 1.33 and 2, the tile's band and contact shadow,
-  and the well's hairlines.
+- the tray's art at 16 at scales 1.33 and 2, and the well's hairlines.

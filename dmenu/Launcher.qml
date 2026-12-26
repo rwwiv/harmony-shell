@@ -124,7 +124,6 @@ Scope {
         onOpening: {
             // Switching modes can also emit opening while the window is visible.
             if (!launcherState.opened) {
-                surface.boldQuery = settings.boldQuery;
                 surface.fontFamily = settings.fontFamily;
                 surface.monospaceFontFamily = settings.monospaceFontFamily;
             }

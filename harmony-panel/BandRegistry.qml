@@ -16,8 +16,7 @@ Item {
     property real sizeBoost: 1
     property real frameDevicePixelRatio: 0
     property bool animationsEnabled: true
-    property string dismissAnimation: "slide"
-    property real edgeInset: Style.panelEdgeInset + Style.notificationExtraInset
+    property real edgeInset: Style.notificationEdgeInset + Style.notificationExtraInset
     property bool captureActive: false
     property var fullscreen: null
     required property real availableHeight
@@ -50,7 +49,7 @@ Item {
     readonly property var live: controller ? controller.entries.filter(entry => !entry.popupHidden && entry.members.length).concat(controller.restored ? [controller.restored] : []).sort((a, b) => a.received - b.received || Number(a.key) - Number(b.key)) : []
     // The DND binding can change before the service retires held entries.
     readonly property var eligible: {
-        const ready = live.filter(entry => !(controller?.catchUpEnabled && entry.quietArrival) && !Rules.held(entry, controller?.dndState?.enabled === true));
+        const ready = live.filter(entry => !entry.quietArrival && !Rules.held(entry, controller?.dndState?.enabled === true));
         // Priority chooses the next arrival, never the position of a drawn card.
         return ready.filter(entry => entry.urgency === 2).concat(ready.filter(entry => entry.urgency !== 2));
     }
@@ -270,17 +269,6 @@ Item {
         publish();
     }
     onFullscreenChanged: publish()
-    Connections {
-        target: root.controller
-        ignoreUnknownSignals: true
-        function onEntryEnded(key, expired) {
-            const slot = root.slots.find(value => value.key === key);
-            if (slot?.card) {
-                slot.card.ended = true;
-                slot.card.expired = expired;
-            }
-        }
-    }
     onAnimationsEnabledChanged: if (!animationsEnabled) {
         if (returnMotion.running)
             endBrowse();
@@ -371,7 +359,6 @@ Item {
         if (animate && animationsEnabled && !suppressed && !slot.hidden) {
             card.exiting = true;
             card.exitAmount = amount;
-            card.slideExit = card.expired || (card.ended && dismissAnimation !== "fade");
             exits = exits.concat([card]);
             card.startExit();
         } else {
@@ -678,9 +665,6 @@ Item {
         property bool entering: false
         property bool exiting: false
         property bool swipingAway: false
-        property bool ended: false
-        property bool expired: false
-        property bool slideExit: false
         property real exitAmount: 1
         readonly property bool inStack: root.browsing && !snapshotPaint
         readonly property bool foldingUp: y < viewport.contentY
@@ -720,7 +704,6 @@ Item {
         onDisclosureRequested: if (entry.catchUp && root.controller.restored?.catchUp)
             root.historyRequested()
         onDismissed: if (!exiting) {
-            card.ended = true;
             if (root.controller.restored?.key === card.entry.key)
                 root.controller.restored = null;
             else
@@ -785,9 +768,8 @@ Item {
             }
         }
         function startExit() {
-            if (!slideExit)
-                exitFade.start();
-            if (slideExit || swipingAway) {
+            exitFade.start();
+            if (swipingAway) {
                 exitSlide.to = Math.max(card.swipeOffset, card.width + root.edgeInset - card.x);
                 exitSlide.start();
             }
@@ -815,10 +797,8 @@ Item {
             objectName: "notificationExitSlide"
             target: card
             property: "swipeOffset"
-            duration: card.slideExit ? Style.notificationExitDuration : Style.popupMotionDuration
+            duration: Style.popupMotionDuration
             easing.type: Easing.OutCubic
-            onFinished: if (card.slideExit)
-                card.finishExit()
         }
     }
     Timer {

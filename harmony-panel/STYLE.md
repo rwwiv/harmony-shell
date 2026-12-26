@@ -214,9 +214,8 @@ It is present only with registered apps and reads no layout key. Its name is
 "Tray" and its hint counts apps and declared attention. Click and
 right-click toggle the right-aligned popover; hover does not. Last departure cancels mapping even
 during exit. Controls retains its grid for this intermediate revision.
-`appearance.trayGlyph` selects layers or circle (default layers) with immediate
-live switching. The bar draws an ellipsis for layers and a Custom or Heavy
-ring for circle.
+Inline and popover modes use the same button. `appearance.trayGlyph` selects
+three dots (`layers`, the default) or a ring (`circle`) in both modes.
 
 BarAttentionDot owns the shared bar badge paint: default glyph content, an inkBox
 in wrapper coordinates and active=false by default. Its 5px attention disc is
@@ -238,29 +237,26 @@ area or pitch changes.
 
 NotificationButton uses BarAttentionDot on an 18px bell with 4px paint clearance.
 The dot and missed count require a ready notification backend and unseen > 0.
-With `panel.notificationButton` off, the bell returns to the Controls footer
+If the status row runs out of room, the bell returns to the Controls footer
 and the bar dot moves to ControlsButton's 23 by 14 ink box.
 The corner cluster is unchanged. Native checks remain for the symbol's clear
 top-right in both fonts, halo/shadow appearance and red legibility over light,
 warm wallpaper; offline bounds tests do not establish those checks.
 
-`appearance.trayBacking` validates tile/well only, defaulting to tile. The well
-paints opaque osdSolid at the frame's 4px inset with a radius-12 squircle and an
+The tray well paints opaque osdSolid at the frame's 4px inset with a radius-12 squircle and an
 inset 1px edge. Stations keep the same 32px cells and 16px art: their 24px outline
 at (4, 4) has radius 8, no rest paint except a missing-art edge, a high-chip hover
 edge and chip fill while pressed. Menu-open holds hover; the neutral keyboard
 ring follows the station outline. Translucent station tokens composite over the
-well without Qt.tint. Live backing changes preserve cells/focus and unload tile
-paint; PanelInstance binds the setting live, defaulting to tile without settings.
+well without Qt.tint.
 
 Bluetooth/VPN details
 segments are 40px wide and share the main segment's observed-state base, foreground,
 and existing 120ms state blend. Each half keeps independent pointer/keyboard feedback
 and dispatch; details remains available when the main action is busy or unavailable.
 Joined edges stay square inside the optional 4px outer tile corners. The 18px title retains
-40px uniformly fitted 和 vector artwork. `appearance.heavy` selects Dela Gothic
-One with the approved solid-cutout native family, or Mochiy Pop One with the
-Custom artwork, for bar, headers, Controls and audio OSD. Both bar outlines have 14px
+40px uniformly fitted 和 vector artwork. The bar, headers, Controls and audio
+OSD use Mochiy Pop One with the Custom artwork. The bar outline has 14px
 ink height (`PanelStyle.barHarmonyInkHeight`) centered in the retained 23×18px
 envelope, preserving 38px production button pitch. Comparing actual production
 rows at 18/16/14px favored 14px beside the neighboring silhouettes; Dela remains
@@ -518,9 +514,7 @@ A pending entrance cannot revive a closed surface.
 
 Calendar's pointer selection blends its chip on the 120ms state token only in
 date-only mode. In events mode the chip swaps immediately and the agenda fades
-on the content token; month navigation fades grid and agenda together by default.
-`appearance.calendarMonthFadeTogether: false` keeps the agenda opaque during month
-changes for comparison. The setting applies live and settles current motion.
+on the content token; month navigation fades grid and agenda together.
 Keyboard selection and autorepeat never
 fade, and data arrivals never replay an entrance. Known inverse state and existing
 selection marks retain their 120ms visual feedback. Partial tray checks stay
@@ -555,7 +549,7 @@ shape without the audio mute morph, and show neither title nor progress track.
 The router confirms playback state or a changed track tuple after the action;
 unreadable or unsettled metadata stays quiet. Track metadata is used for
 confirmation, not displayed. There is no passive media observer.
-OSD remains pill-shaped independently of `appearance.roundedCorners`.
+The OSD remains pill-shaped.
 Confirmed audio mute collapses the strip to a 70×51.92px reference pill, with
 1.3× artwork. Same-kind mute changes while visible morph reversibly over 240ms
 with InOutCubic easing; the track contracts and fades while artwork moves to center.
@@ -600,7 +594,7 @@ reservation. Hyprland owns fullscreen visibility and compositor fades; QS does
 not switch the bar's layer, opacity or mapping in response to fullscreen state.
 Hyprland's `layers:allow_new_top_layers_over_existing_fullscreen` controls whether
 newly mapped Top surfaces may appear above an existing fullscreen window.
-The optional `panel.fullscreenEdgeReveal` Overlay ignores reservations and
+The fullscreen edge reveal overlay ignores reservations and
 shares the `harmony-panel` namespace for the compositor's press observer.
 After dwell the frame slides down from the top edge on `barSlideDuration`.
 The input region grows with the visible height. At rest it includes a
@@ -727,10 +721,8 @@ Off/disconnected targets suppress old connection details. Failed relevant reads
 show Unknown, suppressing stale SSID and metrics rather than presenting current or
 Last observed details. Unknown is not Off or Disconnected; successful readback
 restores details without scanning or implying a new connection.
-Harmony's root binds `appearance.roundedCorners` from the settings snapshot to
-service-free `PopupStyle.roundedCorners`. Its live `cornerScale` gates the existing
-`Style.popupCornerScale` (8px frame, 4px inner corners). The boolean defaults to
-true; the local settings file selects true. OSD and launcher rounding are independent.
+`PopupStyle.cornerScale` uses `Style.popupCornerScale` for the 8px frame and
+4px inner corners. OSD and launcher rounding are independent.
 Switch/slider tracks, thumbs, and focus geometry use the independent square
 `PopupStyle.continuousCornerScale` role, unaffected by container rounding.
 Quiet hover/press brightens text and icons without a background; keyboard
@@ -988,11 +980,9 @@ The hold lasts through animation, with hit regions/footer following every frame.
 Pixel-phase alignment resumes after reflow stops rather than quantizing motion.
 
 Arrival slides from the right edge at full opacity on m.newsEnter (250ms,
-OutQuad). Timeout and default manual-dismiss snapshots slide right on m.newsExit
-(200ms) from their captured position, without a fade. The live
-`appearance.notificationDismissAnimation` setting can select the old m.enter
-fade for manual dismissals; policy holds retain their fade. Exit cause and
-mode are captured before removing the live slot, including transient entries.
+OutQuad). Timeout and manual-dismiss snapshots fade in place on m.enter
+(100ms), as do policy holds. A committed swipe continues to the right as it
+fades. Exit snapshots keep their captured position when detached from the slot.
 Append new cards below the incumbents, oldest waiting first within each
 priority. Never re-sort visible cards when admitting a delayed arrival.
 With animations enabled, space admissions at least 200ms apart and wait for
@@ -1054,8 +1044,6 @@ Left/Right collapse/expand the focused source; Tab includes its disclosure and
 Clear commands. Source Clear uses the existing confirmation surface and dismisses
 only entries with that source identity, including live entries and same-source
 arrivals before confirmation. Cancel returns to the source command if it survives.
-`appearance.notificationGrouping: false` restores the flat list without changing
-the notification backend, expiry retention, or live popup layout.
 The source disclosure spans the heading up to the separate Clear target. Clicking
 the collapsed card or exposed layers expands the source; explicit actions,
 dismissal and swipes retain their original behavior. Enter on a collapsed card

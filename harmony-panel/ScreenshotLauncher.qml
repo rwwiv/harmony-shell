@@ -10,8 +10,6 @@ Scope {
     property var screenshotService: null
     required property var palette
     property var notificationBridge: null
-    property bool includeNotifications: false
-    property bool captureIncludesNotifications: false
     property bool pending: false
     property bool started: false
     property string errorText: ""
@@ -33,8 +31,6 @@ Scope {
         profiling = false;
         profileLogPath = "";
         started = false;
-        // Keep the shell context and worker policy in sync if settings reload.
-        captureIncludesNotifications = includeNotifications;
         pending = true;
         requestedAt = Date.now();
         gateClock.restart();
@@ -118,7 +114,8 @@ Scope {
                 HARMONY_SCREENSHOT_SOCKET: root.screenshotService.socketPath,
                 HARMONY_CAPTURE_OUTLINE: root.outlineStyle,
                 HARMONY_CAPTURE_PREVIEW: root.previewEnabled ? "1" : "0",
-                HARMONY_CAPTURE_INCLUDE_NOTIFICATIONS: root.captureIncludesNotifications ? "1" : "0",
+                // Older selector processes use this flag to admit notification surfaces.
+                HARMONY_CAPTURE_INCLUDE_NOTIFICATIONS: "1",
                 HARMONY_CAPTURE_REQUESTED_AT: String(root.requestedAt),
                 HARMONY_CAPTURE_LAUNCH_AT: String(Date.now())
             };

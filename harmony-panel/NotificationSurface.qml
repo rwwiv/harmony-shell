@@ -113,7 +113,6 @@ PanelWindow {
         sizeBoost: root.boost
         frameDevicePixelRatio: root.devicePixelRatio
         animationsEnabled: root.animationsEnabled
-        dismissAnimation: root.services.settings?.snapshot?.appearance?.notificationDismissAnimation || "slide"
         captureActive: root.services.notificationCaptureActive === true
         fullscreen: root.fullscreenState
         // Admission must not depend on the backer's zero-size configure phase.
