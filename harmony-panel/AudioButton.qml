@@ -40,8 +40,8 @@ Rectangle {
         volume: root.available ? root.node.audio.volume : 0
         devices: root.deviceRows
         streamRows: root.streamRows
-        pendingDevice: root.controller.pendingDevice ?? -1
-        deviceError: root.controller.deviceError ?? ""
+        selectingDevice: root.controller.selectingDevice ?? false
+        deviceError: root.controller.selectionError ?? ""
         muteError: root.controller.muteError ?? ""
         streamError: root.streamError
         onStreamVolumeRequested: (streamId, volume) => root.streamVolumeRequested(streamId, volume)

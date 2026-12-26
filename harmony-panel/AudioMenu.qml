@@ -45,7 +45,7 @@ Controls.Control {
     readonly property bool showApplications: hasDevices || streamRows.length > 0
     readonly property bool streamsReady: inventoryReady && AudioStreams.streams(Pipewire.nodes.values,
         microphone ? PwNodeType.AudioInStream : PwNodeType.AudioOutStream).every(node => node.ready)
-    property int pendingDevice: -1
+    property bool selectingDevice: false
     property string deviceError: ""
     property string muteError: ""
     property string streamError: ""
@@ -66,7 +66,7 @@ Controls.Control {
     readonly property font labelFont: valueMetrics.font
     signal muteRequested
     signal volumeRequested(real volume)
-    signal deviceRequested(int deviceId)
+    signal deviceRequested(var deviceId)
     signal streamVolumeRequested(int streamId, real volume)
 
     implicitWidth: Style.contentWidth
@@ -156,7 +156,7 @@ Controls.Control {
                 accessibleName: root.discovering ? label : label + ": " + displayText
                 reading: root.waitingForDevices
                 commit: "request"
-                pending: root.pendingDevice !== -1
+                pending: root.selectingDevice
                 popupHost: root.popupHost
                 font.family: root.font.family
                 cornerScale: root.cornerScale

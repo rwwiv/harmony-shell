@@ -1,12 +1,17 @@
 import QtQuick
 import Quickshell
 import "AudioDevices.js" as AudioDevices
+import "AudioRoutes.js" as AudioRoutes
 
 Scope {
     id: root
     required property var pipewire
     required property var node
     property bool microphone: false
+    property bool logicalRoutes: false
+    property bool pickerOpen: false
+    property bool otherRouteBusy: false
+    readonly property bool routeBusy: !!routeState.pending || routeState.writerBusy
     property bool observedInventory: false
     readonly property bool inventoryReady: pipewire.ready
     readonly property bool discovering: inventoryReady ? !!node && !node.ready : !observedInventory
@@ -16,11 +21,19 @@ Scope {
     readonly property bool available: inventoryReady && node !== null && node.ready && node.audio !== null
     readonly property bool muted: available && node.audio.muted
     readonly property real volume: available ? node.audio.volume : 0
-    readonly property string deviceName: available ? AudioDevices.name(node) : (microphone ? "Input unavailable" : "Output unavailable")
-    readonly property var deviceRows: inventoryReady ? AudioDevices.rows(pipewire.nodes.values, microphone, node ? node.id : -1) : []
+    readonly property string deviceName: available ? (deviceRows.find(row => row.selected)?.name ?? AudioDevices.name(node)) : (microphone ? "Input unavailable" : "Output unavailable")
+    readonly property var deviceRows: {
+        if (!inventoryReady)
+            return [];
+        const currentId = node ? node.id : -1;
+        const nativeRows = AudioDevices.rows(pipewire.nodes.values, microphone, currentId);
+        return AudioRoutes.rows(routeState.snapshot, nativeRows, currentId);
+    }
     property string deviceError: ""
     property string muteError: ""
-    readonly property string actionError: deviceError || muteError
+    readonly property string selectionError: routeState.errorText || deviceError
+    readonly property string actionError: selectionError || muteError
+    readonly property bool selectingDevice: pendingDevice !== -1 || routeBusy || otherRouteBusy
     property bool ownFlip: false
     onMutedChanged: if (ownFlip) {
         flipExpiry.interval = 0;
@@ -30,6 +43,14 @@ Scope {
         ownFlip = false
     property int pendingDevice: -1
     property int switchTimeout: 2000
+
+    AudioRouteState {
+        id: routeState
+        enabled: root.logicalRoutes && root.inventoryReady
+        visible: root.pickerOpen
+        microphone: root.microphone
+        defaultNode: root.node ? root.node.id : -1
+    }
 
     onNodeChanged: {
         ownFlip = false;
@@ -77,13 +98,20 @@ Scope {
     }
 
     function selectDevice(deviceId) {
+        if (selectingDevice)
+            return;
+        deviceError = "";
+        routeState.errorText = "";
+        if (typeof deviceId === "string") {
+            routeState.select(deviceId);
+            return;
+        }
         const target = pipewire.nodes.values.find(candidate => candidate.id === deviceId && AudioDevices.selectable(candidate, microphone));
         if (!pipewire.ready || !target) {
             deviceError = "That device is no longer available.";
             console.warn("harmony-panel: device unavailable; microphone:", microphone, "id:", deviceId);
             return;
         }
-        deviceError = "";
         switchDeadline.stop();
         pendingDevice = deviceId;
         if (microphone)

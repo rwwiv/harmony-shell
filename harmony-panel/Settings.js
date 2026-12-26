@@ -10,7 +10,7 @@ var zenbonesAccents = Object.freeze({red: "#E8838F", green: "#8BAE68", orange: "
 var hideableModules = Object.freeze(["tailscale", "tunnels", "bluetooth", "network", "audio", "battery"]);
 
 function defaults() {
-    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, clockPosition: "center", reservedCenterWidths: Object.freeze({}), fullscreenEdgeReveal: false, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false, disabledModules: Object.freeze([]), reorderModules: true, activeUnderline: true, hintDelayMs: 1500, popupContinuity: true, notificationButton: true}), workspaces: Object.freeze({
+    return Object.freeze({audio: Object.freeze({logicalOutputs: false, logicalInputs: false}), panel: Object.freeze({edgeInset: Style.panelEdgeInset, clockPosition: "center", reservedCenterWidths: Object.freeze({}), fullscreenEdgeReveal: false, launcherButton: false, nowPlaying: true, trayInline: false, tunnels: false, disabledModules: Object.freeze([]), reorderModules: true, activeUnderline: true, hintDelayMs: 1500, popupContinuity: true, notificationButton: true}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
     }), power: Object.freeze({lowBattery: Object.freeze({enabled: false, lowPercent: 20, recoverPercent: 25})}), idle: Object.freeze({enabled: false, lockSeconds: 300, suspendSeconds: 600}), wallpaper: Object.freeze(Wallpaper.parse(undefined)), notifications: Object.freeze({retainActions: false, includeInScreenshots: true, catchUp: true}), network: Object.freeze({captivePortalCheck: false}), bluetooth: Object.freeze({popupAgent: true}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({fontFamily: "", monospaceFontFamily: Style.monospaceFontFamily, adwaitaPopups: false, roundedCorners: true, sliderTrackHeight: Style.popupSliderTrackHeight, sliderHoverThumb: true, heavy: false, trayGlyph: "layers", trayBacking: "tile", notificationDismissAnimation: "slide", notificationGrouping: true, calendarMonthFadeTogether: true, popup: Palette.defaults()})});
@@ -43,6 +43,18 @@ function parse(text) {
         return {error: "$.wallpaper: expected one absolute image or folder path; folder intervalMinutes must be an integer from 0 to 1440"};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const audio = has(value, "audio") ? value.audio : {};
+    error = objectError(audio, "$.audio");
+    if (error)
+        return {error: error};
+    for (const key of ["logicalOutputs", "logicalInputs"]) {
+        if (has(audio, key) && typeof audio[key] !== "boolean")
+            return {error: "$.audio." + key + ": expected boolean"};
+    }
+    const audioConfig = Object.freeze({
+        logicalOutputs: audio.logicalOutputs ?? fallback.audio.logicalOutputs,
+        logicalInputs: audio.logicalInputs ?? fallback.audio.logicalInputs
+    });
     const bluetooth = has(value, "bluetooth") ? value.bluetooth : {};
     error = objectError(bluetooth, "$.bluetooth");
     if (error)
@@ -246,7 +258,7 @@ function parse(text) {
         }
         palette[group] = Object.freeze(result);
     }
-    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, clockPosition: panel.clockPosition ?? fallback.panel.clockPosition, reservedCenterWidths: Object.freeze(reservedCenterWidths), fullscreenEdgeReveal: fullscreenEdgeReveal, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels, disabledModules: Object.freeze(disabledModules), reorderModules: reorderModules, activeUnderline: activeUnderline, hintDelayMs: hintDelayMs, popupContinuity: popupContinuity, notificationButton: notificationButton}), workspaces: Object.freeze({
+    return {snapshot: Object.freeze({audio: audioConfig, panel: Object.freeze({edgeInset: edgeInset, clockPosition: panel.clockPosition ?? fallback.panel.clockPosition, reservedCenterWidths: Object.freeze(reservedCenterWidths), fullscreenEdgeReveal: fullscreenEdgeReveal, launcherButton: launcherButton, nowPlaying: nowPlaying, trayInline: trayInline, tunnels: tunnels, disabledModules: Object.freeze(disabledModules), reorderModules: reorderModules, activeUnderline: activeUnderline, hintDelayMs: hintDelayMs, popupContinuity: popupContinuity, notificationButton: notificationButton}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
     }), power: Object.freeze({lowBattery: lowBatteryConfig}), idle: idleConfig, wallpaper: Object.freeze(wallpaper), notifications: Object.freeze({retainActions: retainActions, includeInScreenshots: includeInScreenshots, catchUp: catchUp}), network: Object.freeze({captivePortalCheck: captivePortalCheck}), bluetooth: Object.freeze({popupAgent: bluetooth.popupAgent ?? fallback.bluetooth.popupAgent}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({fontFamily: appearance.fontFamily?.trim() ?? fallback.appearance.fontFamily, monospaceFontFamily: appearance.monospaceFontFamily?.trim() ?? fallback.appearance.monospaceFontFamily, adwaitaPopups: appearance.adwaitaPopups ?? fallback.appearance.adwaitaPopups, roundedCorners: roundedCorners, sliderTrackHeight: sliderTrackHeight, sliderHoverThumb: sliderHoverThumb, heavy: heavy, trayGlyph: trayGlyph, trayBacking: trayBacking, notificationDismissAnimation: notificationDismissAnimation, notificationGrouping: notificationGrouping, calendarMonthFadeTogether: calendarMonthFadeTogether, popup: Object.freeze(palette)})})};

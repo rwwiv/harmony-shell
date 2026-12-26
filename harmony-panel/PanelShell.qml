@@ -240,11 +240,17 @@ Scope {
         pipewire: Pipewire
         node: root.audioSource
         microphone: true
+        logicalRoutes: panelSettings.snapshot.audio.logicalInputs
+        pickerOpen: popovers.activeKind === "microphone"
+        otherRouteBusy: audioOutput.routeBusy
     }
     AudioDeviceState {
         id: audioOutput
         pipewire: Pipewire
         node: root.audioSink
+        logicalRoutes: panelSettings.snapshot.audio.logicalOutputs
+        pickerOpen: popovers.activeKind === "output"
+        otherRouteBusy: audioInput.routeBusy
     }
     AudioMuteLeds {
         helperPath: root.helperDirectory + "/audio_mute_led.py"

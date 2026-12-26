@@ -70,6 +70,12 @@ check the journal for the field that failed.
 - `panel.disabledModules`: `tailscale`, `tunnels`, `bluetooth`, `network`,
   `audio` (both audio buttons) and `battery`. Hiding a button does not disable
   its service. Removing a name restores its saved slot.
+- `audio.logicalOutputs` and `audio.logicalInputs` (both default `false`):
+  list available routes even when they require different card profiles.
+  When switching profiles, the picker prefers one that preserves the other
+  direction. Targeted WirePlumber smart filters aren't separate choices.
+  Requires `pw-dump` and `wpctl`; if the route inventory cannot be read, the
+  picker falls back to live devices.
 - `panel.launcherButton`, `panel.tunnels` and `panel.trayInline` are opt-in.
   `panel.nowPlaying`, `panel.notificationButton`, `panel.reorderModules`,
   `panel.activeUnderline` and `panel.popupContinuity` default on.
