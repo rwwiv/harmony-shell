@@ -1,0 +1,2 @@
+# This fallback is private to the locker.
+auth requisite pam_deny.so

@@ -27,14 +27,24 @@ the password PAM profile is installed.
 
 Review `integrations/pam/harmony-lock` and
 `integrations/pam/harmony-lock-fingerprint` before installing. The shipped
-password profile is based on stock Arch and does not inherit local login rules.
-Check that it fits your system. Setup also ships inactive copies under
+password profile supports local Arch accounts and systemd-homed. It does not
+apply login-only checks for `/etc/nologin` or `/etc/shells`, or inherit other
+login rules. Empty passwords remain allowed for local accounts configured that
+way; the password lock does not protect such an account from someone at the keyboard.
+Accounts using other authentication backends may need a custom policy.
+Setup also ships inactive copies under
 `~/.local/share/harmony/examples/pam/`. The password stack must not claim the
 fingerprint reader. Setup does not change the host’s login, sudo, or
 display-manager PAM policies.
 The locker password profile delays each failed attempt (two seconds nominal)
 instead of counting failures toward a password lockout. Existing login
 lockout counters are neither used nor reset by the locker.
+
+Each password conversation loads `/etc/pam.d/harmony-lock` through a private
+PAM configuration that denies fallback. If you customize that profile, use
+absolute paths for `include` and `substack` rules so they resolve outside the
+locker's private configuration directory. A missing password profile cannot
+unlock the session via the host's `other` policy.
 
 Setup does not lock the session or change your keybindings or idle settings.
 Save your work and keep an authenticated spare VT available when first testing

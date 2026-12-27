@@ -14,6 +14,7 @@ class StageError(Exception):
 RUNTIME_ROOTS = ("components", "dmenu", "harmony-panel", "harmony-polkit", "lock")
 ENTRYPOINTS = ("panel.qml", "notifications.qml", "screenshot.qml", "polkit.qml", "lock.qml", "wallpaper.qml", "idle.qml")
 LOCK_PAM_EXAMPLES = ("integrations/pam/harmony-lock", "integrations/pam/harmony-lock-fingerprint")
+LOCK_PAM_RUNTIME = ("lock/pam/harmony-lock", "lock/pam/other")
 LOCK_WALLPAPER_ASSETS = ("lock/shaders/kawase-down.frag.qsb", "lock/shaders/kawase-up.frag.qsb",
                          "lock/shaders/finish.frag.qsb",
                          "lock/shaders/blue-noise.png")
@@ -37,6 +38,8 @@ def destination(path):
     if str(path) in LOCK_PAM_EXAMPLES:
         # Inactive examples only. The home installer never writes /etc/pam.d.
         return PurePosixPath("share/harmony/examples/pam", path.name)
+    if str(path) in LOCK_PAM_RUNTIME:
+        return PurePosixPath("share/harmony", path)
     if parts[:2] == ("lock", "shaders"):
         if path.suffix == ".frag":
             return None
@@ -133,6 +136,9 @@ def plan(source):
         if local.exists() or local.is_symlink():
             visit(local, PurePosixPath(name))
     origins = {entry.origin for entry in entries}
+    missing_pam = set(LOCK_PAM_RUNTIME) - origins
+    if missing_pam:
+        raise StageError("missing locker PAM runtime files: " + ", ".join(sorted(missing_pam)))
     missing_shaders = set(LOCK_WALLPAPER_ASSETS) - origins
     if missing_shaders:
         raise StageError("missing lock wallpaper assets; run make wallpaper-noise wallpaper-shaders: "

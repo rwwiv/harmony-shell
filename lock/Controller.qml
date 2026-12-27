@@ -115,7 +115,8 @@ Scope {
             accept();
             return;
         }
-        const retry = result === PamResult.Failed;
+        // A policy that failed before prompting cannot be fixed by retrying automatically.
+        const retry = result === PamResult.Failed && context.promptSeen;
         stateWillChange(false);
         cancelPassword(retry);
         if (retry) {
@@ -295,7 +296,7 @@ Scope {
             property bool promptSeen: false
 
             config: "harmony-lock"
-            configDirectory: "/etc/pam.d"
+            configDirectory: Quickshell.shellPath("lock/pam")
 
             onCompleted: result => root.completed(context, result)
             onError: error => {

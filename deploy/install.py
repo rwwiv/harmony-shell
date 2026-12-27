@@ -25,10 +25,24 @@ LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
 LOCK_PAM_KIND = "harmony-lock-pam-install"
 FINGERPRINT_WORKER = Path(".local/lib/harmony/lock/fingerprint-auth")
 FINGERPRINT_SOURCE = Path("integrations/pam/harmony-fingerprint-auth.c")
-LEGACY_LOCK_PASSWORD_PAM = (
-    b"# Password-only reauthentication; review against the host's existing lock policy.\n"
-    b"# Quickshell invokes pam_authenticate, not account/session management.\n"
-    b"auth include login\n"
+LEGACY_LOCK_PASSWORD_PROFILES = (
+    (
+        b"# Password-only reauthentication; review against the host's existing lock policy.\n"
+        b"# Quickshell invokes pam_authenticate, not account/session management.\n"
+        b"auth include login\n"
+    ),
+    (
+        b"# Arch password reauthentication: delay each failed unlock without using\n"
+        b"# the login stack's shared faillock tally.\n"
+        b"auth requisite pam_faildelay.so delay=2000000\n"
+        b"auth requisite pam_nologin.so\n"
+        b"auth required pam_shells.so\n"
+        b"auth requisite pam_nologin.so\n"
+        b"-auth [success=1 default=ignore] pam_systemd_home.so\n"
+        b"auth requisite pam_unix.so try_first_pass nullok\n"
+        b"auth optional pam_permit.so\n"
+        b"auth required pam_env.so\n"
+    ),
 )
 SYSTEM_PYTHON = "/usr/bin/python3"
 CORE_COMMANDS = {
@@ -279,7 +293,8 @@ def lock_pam_changes(root, source):
         if before == after:
             continue
         is_password = name.name == "harmony-lock"
-        legacy = is_password and before == metadata(LEGACY_LOCK_PASSWORD_PAM, 0o644)
+        legacy = is_password and any(before == metadata(profile, 0o644)
+                                     for profile in LEGACY_LOCK_PASSWORD_PROFILES)
         check(before is None or legacy, f"existing PAM policy differs; review and manage it manually: {target}")
         changes.append({"path": str(name), "source": origin,
                         "before": before, "after": after, "data": data})

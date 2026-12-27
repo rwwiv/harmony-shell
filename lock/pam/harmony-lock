@@ -1,0 +1,2 @@
+# Use exactly the administrator's named policy, not the system PAM fallback.
+auth include /etc/pam.d/harmony-lock
