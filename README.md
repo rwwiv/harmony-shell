@@ -97,6 +97,8 @@ settings.
 
 ## Development and release status
 
+For development on non-Arch Linux, use the [developer home install](docs/DEVELOPMENT.md).
+
 Source checkouts include fake-backed [greeter](docs/GREETER_UI_DESIGN.md#native-preview)
 and [locker](docs/LOCK.md#preview-without-locking) previews. Neither preview is
 installed or authenticates.

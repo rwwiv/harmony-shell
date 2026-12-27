@@ -18,7 +18,8 @@ LOCK_PAM_RUNTIME = ("lock/pam/harmony-lock", "lock/pam/other")
 LOCK_WALLPAPER_ASSETS = ("lock/shaders/kawase-down.frag.qsb", "lock/shaders/kawase-up.frag.qsb",
                          "lock/shaders/finish.frag.qsb",
                          "lock/shaders/blue-noise.png")
-RELEASE_DOCS = ("README.md", "docs/ARCH_MIGRATION.md", "docs/DEPENDENCIES.md", "docs/INTEGRATIONS.md",
+RELEASE_DOCS = ("README.md", "docs/ARCH_MIGRATION.md", "docs/DEPENDENCIES.md",
+                "docs/DEVELOPMENT.md", "docs/INTEGRATIONS.md",
                 "docs/ACTION_HELPERS.md", "docs/LOCK.md", "deploy/README.md",
                 "harmony-notifications/README.md", "harmony-polkit/README.md",
                 "integrations/voxtype/osd/harmony/README.md")

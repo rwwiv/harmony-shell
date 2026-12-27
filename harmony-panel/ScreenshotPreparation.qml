@@ -58,7 +58,7 @@ Scope {
     }
     Process {
         id: query
-        command: ["/usr/bin/timeout", "--kill-after=1s", "1s", "/usr/bin/hyprctl", "-j", "--batch", "layers;monitors;clients;cursorpos"]
+        command: ["timeout", "--kill-after=1s", "1s", "hyprctl", "-j", "--batch", "layers;monitors;clients;cursorpos"]
         onStarted: root.started = true
         onRunningChanged: {
             if (!running && root.pending && !root.started)

@@ -306,12 +306,12 @@ def install_lock_pam(root, changes):
                          destination_for=lock_pam_destination, expected_kind=LOCK_PAM_KIND)
 
 
-def preflight(home, entries):
+def preflight(home, entries, *, destination_for=install_path):
     safe_path(home, directory=True)
     changes = []
     destinations = set()
     for entry in entries:
-        name = install_path(entry.destination)
+        name = destination_for(entry.destination)
         check(name not in destinations, f"installation collision: {name}")
         destinations.add(name)
         target = home / name

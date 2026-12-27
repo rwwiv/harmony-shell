@@ -193,8 +193,8 @@ def run_launcher_service():
         "QS_LAUNCHER_REQUEST": json.dumps(request),
         "HARMONY_LAUNCHER_HELPER": str(Path(__file__).with_name("launcher_entry.py")),
     }
-    command = ["/usr/bin/quickshell", "--no-duplicate", "--path", str(LAUNCHER)]
-    os.execve(command[0], command, env)
+    command = ["quickshell", "--no-duplicate", "--path", str(LAUNCHER)]
+    os.execvpe(command[0], command, env)
 
 
 def stop_launcher_service(pid):
@@ -206,7 +206,7 @@ def stop_launcher_service(pid):
         return 0
     try:
         response = subprocess.run(
-            ["/usr/bin/quickshell", "ipc", "--pid", str(pid), "call", "--", "launcher", "quit"],
+            ["quickshell", "ipc", "--pid", str(pid), "call", "--", "launcher", "quit"],
             capture_output=True, text=True, timeout=2, check=False,
         )
         acknowledged = response.returncode == 0 and response.stdout.strip() == "stopping"

@@ -18,7 +18,10 @@ HELPERS = "/usr/lib/harmony"
 PYTHON_SHARE_DEFAULT = 'Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony"'
 PATH_REPLACEMENTS = {
     "bin/harmony-ipc": {"$HOME/.local/share/harmony": SHARE},
-    "bin/harmony-lock": {"$HOME/.local/share/harmony": SHARE},
+    "bin/harmony-lock": {
+        "$HOME/.local/share/harmony": SHARE,
+        "runtime=quickshell": "runtime=/usr/bin/quickshell",
+    },
     "dmenu/launcher_cli.py": {PYTHON_SHARE_DEFAULT: f'"{SHARE}"'},
     "harmony-panel/RuntimePaths.js": {
         '(dataHome || home + "/.local/share").replace(/\\/+$/, "") + "/harmony"': f'"{SHARE}"',
@@ -30,7 +33,10 @@ PATH_REPLACEMENTS = {
     "lock/FingerprintAuth.qml": {
         'Quickshell.env("HOME") + "/.local/lib/harmony/lock/fingerprint-auth"': f'"{HELPERS}/lock/fingerprint-auth"',
     },
-    "systemd/harmony-polkit.service": {"%h/.local/share/harmony": SHARE},
+    "systemd/harmony-polkit.service": {
+        "%h/.local/share/harmony": SHARE,
+        "/usr/bin/env quickshell": "/usr/bin/quickshell",
+    },
     "systemd/harmony-shell.service": {
         "%h/.local/share/harmony": SHARE,
         "%h/.local/lib/harmony": HELPERS,

@@ -1,0 +1,54 @@
+# Local development on Linux
+
+Use the home install when developing on a Linux system that doesn't use the
+Arch package. It requires a Hyprland session, compatible Quickshell (currently
+0.3.2), systemd user services, and `/usr/bin/python3` with PyGObject. Put
+Quickshell and Hyprland's tools on both the session's and user manager's `PATH`.
+Install any feature dependencies you need separately; see
+[dependencies](DEPENDENCIES.md).
+
+From the source checkout, as your desktop user:
+
+```sh
+python3 -B deploy/dev_setup.py --check
+python3 -B deploy/dev_setup.py --dry-run
+python3 -B deploy/dev_setup.py --install
+```
+
+This copies the checkout's runtime to `~/.local/share/harmony` and
+`~/.local/lib/harmony`, commands to `~/.local/bin`, and units to
+`~/.config/systemd/user`. Use the default XDG paths. It creates a starter
+settings file only if you don't already have one. It keeps user state and
+unlisted files; rerun it to refresh the runtime after editing, but it doesn't
+prune removed files.
+
+There is no dependency installation, sudo, service activation, PAM change,
+SDDM theme install, or fingerprint worker build. The lock UI can be developed
+with the [source preview](LOCK.md#preview-without-locking) without touching
+the host's PAM policy. The home install refuses to shadow an existing system
+Harmony install. The Hyprland Lua module and Voxtype theme are copied under
+`~/.local/share/harmony/integrations/` for you to review and configure
+[separately](INTEGRATIONS.md).
+
+To run the home install, put `~/.local/bin` on your session's `PATH`. With the
+graphical environment available to the user manager, run:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user start harmony-shell.service
+```
+
+Don't run a second notification server or Polkit agent in the same session.
+The Polkit unit is separate. The developer install keeps QML hot reload
+enabled, except in the locker. Stop the shell before
+copying an update if you want to avoid Quickshell reloading a partially
+updated tree; start it again after the copy finishes.
+
+For an isolated staging check, use an empty directory outside your active
+home layout. This skips the host dependency checks and the guard against
+shadowing a system install. It does not activate anything:
+
+```sh
+stage_home=$(mktemp -d)
+python3 -B deploy/dev_setup.py --install --destdir "$stage_home"
+```

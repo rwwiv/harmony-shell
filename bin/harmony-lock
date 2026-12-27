@@ -7,13 +7,13 @@ case "$#:${1-}" in
     1:--restart) mode=restart ;;
     *) printf '%s\n' 'Usage: harmony-lock [--immediate | --restart]' >&2; exit 2 ;;
 esac
-runtime=/usr/bin/quickshell
+runtime=quickshell
 config="$HOME/.local/share/harmony/lock.qml"
 if [ "$(id -u)" -eq 0 ]; then
     printf '%s\n' 'harmony-lock: run as the desktop session owner, never root' >&2
     exit 2
 fi
-if [ ! -x "$runtime" ] || [ ! -r "$config" ] || [ ! -r /etc/pam.d/harmony-lock ]; then
+if ! command -v "$runtime" >/dev/null || [ ! -r "$config" ] || [ ! -r /etc/pam.d/harmony-lock ]; then
     printf '%s\n' 'harmony-lock: runtime, installed lock.qml or reviewed /etc/pam.d/harmony-lock is missing; not locked' >&2
     exit 2
 fi

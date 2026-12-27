@@ -1,5 +1,8 @@
 # Installation
 
+For local development without Arch packages, see the
+[developer home install](../docs/DEVELOPMENT.md).
+
 ## Arch packages
 
 Run `makepkg -fsi` from the checkout as your desktop user. The local recipe

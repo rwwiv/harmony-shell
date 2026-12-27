@@ -18,5 +18,5 @@ fi
 shift
 
 share="$HOME/.local/share/harmony"
-exec /usr/bin/timeout --foreground --kill-after=1s 2s \
-    /usr/bin/quickshell ipc --path "$share/$resident.qml" call -- "$@"
+exec timeout --foreground --kill-after=1s 2s \
+    quickshell ipc --path "$share/$resident.qml" call -- "$@"
