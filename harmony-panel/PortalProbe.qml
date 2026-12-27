@@ -115,12 +115,11 @@ Scope {
             return;
         noticeExitNode = exitNodeActive;
         const body = noticeName + (noticeExitNode ? "\nTurn off Tailscale's exit node to sign in." : "");
-        const heavy = settings?.snapshot?.appearance?.heavy === true;
         postedDeadline.restart();
         noticeHelper.write(JSON.stringify({
             summary: "Wi-Fi needs sign-in",
             body: body,
-            icon: noticeIconDirectory + (heavy ? "/notice-wifi-heavy.svg" : "/notice-wifi.svg"),
+            icon: noticeIconDirectory + "/notice-wifi.svg",
             action: !noticeExitNode,
             replaces: noticeId
         }) + "\n");

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "assets/icons" as Icons
 import QtQuick.Shapes
 import QtQuick.Effects
 import "Battery.js" as Battery
@@ -28,7 +27,6 @@ Item {
     Accessible.ignored: true
 
     Item {
-        visible: !Icons.IconStyle.heavy
         width: 26
         height: 18
         x: (root.width - width) / 2
@@ -137,15 +135,5 @@ Item {
             kind: "unknown"
             color: root.color
         }
-    }
-    HeavyIcon {
-        x: (root.width - width) / 2
-        y: (root.height - height) / 2
-        visible: Icons.IconStyle.heavy
-        scale: Math.min(1, root.width / 26, root.height / 18)
-        kind: !root.available ? "battery-unknown" : root.charging ? "battery-charging" : root.showPlug ? "battery-hold" : "battery-level"
-        level: Battery.fraction(root.percentage / 100) || 0
-        color: root.color
-        fillColor: root.fillColor
     }
 }

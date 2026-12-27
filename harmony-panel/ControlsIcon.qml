@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "assets/icons" as Icons
 import "components/PanelStyle.js" as Style
 
 Item {
@@ -22,7 +21,6 @@ Item {
         anchors.centerIn: parent
         width: parent.width
         height: Style.barHarmonyInkHeight
-        symbol: Icons.IconStyle.heavy ? "dela" : "mochiy"
         color: root.color
     }
 }

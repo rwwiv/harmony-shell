@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "assets/icons" as Icons
 import QtQuick.Shapes
 import "Network.js" as Network
 
@@ -20,13 +19,13 @@ Item {
     // Union of 18px Wi-Fi bands and bounded Ethernet artwork.
     readonly property rect layoutBounds: Qt.rect((width - 18) / 2, (height - 16) / 2, 18, 16)
     readonly property rect opticalBounds: Qt.rect((width - 18) / 2, (height - 16) / 2, 17, 16)
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 18, 15) : Qt.rect(1.515, 1, 16.97, 15)
+    readonly property rect headerOpticalBounds: Qt.rect(1.515, 1, 16.97, 15)
 
     CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && !root.networkState.available
+        visible: !root.networkState.available
         kind: "unknown"
         color: root.color
     }
@@ -34,7 +33,7 @@ Item {
         anchors.centerIn: parent
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && root.networkState.available && root.networkState.kind !== "ethernet" && root.networkState.kind !== "other"
+        visible: root.networkState.available && root.networkState.kind !== "ethernet" && root.networkState.kind !== "other"
         anchors.verticalCenterOffset: -2
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -66,7 +65,7 @@ Item {
         anchors.centerIn: parent
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && root.networkState.available && (root.networkState.kind === "ethernet" || root.networkState.kind === "other")
+        visible: root.networkState.available && (root.networkState.kind === "ethernet" || root.networkState.kind === "other")
         rotation: root.ethernetFlipped ? 180 : 0
         transform: Scale {
             origin.x: 10
@@ -84,11 +83,5 @@ Item {
                 path: "M 3,2.5 H 17 V 12.5 H 13.5 V 15.5 H 6.5 V 12.5 H 3 Z " + (root.ethernetContacts === 4 ? "M 4.5,4 H 6.5 V 8.5 H 4.5 Z M 7.5,4 H 9.5 V 8.5 H 7.5 Z M 10.5,4 H 12.5 V 8.5 H 10.5 Z M 13.5,4 H 15.5 V 8.5 H 13.5 Z" : "M 5,4 H 7 V 8.5 H 5 Z M 9,4 H 11 V 8.5 H 9 Z M 13,4 H 15 V 8.5 H 13 Z")
             }
         }
-    }
-    HeavyIcon {
-        anchors.centerIn: parent
-        visible: Icons.IconStyle.heavy
-        kind: !root.networkState.available ? "unknown" : root.networkState.kind === "ethernet" || root.networkState.kind === "other" ? (root.networkState.connected ? "ethernet" : "ethernet-disconnected") : "wifi-" + root.waves
-        color: root.color
     }
 }

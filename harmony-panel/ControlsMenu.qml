@@ -295,7 +295,6 @@ Controls.Control {
                 enabled: known && !root.idleBusy
                 animationsEnabled: root.animationsEnabled
                 iconComponent: IdleIcon {
-                    inhibited: root.inhibited
                     color: idle.textColor
                 }
                 onClicked: root.idleToggleRequested()

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "assets/icons" as Icons
 import QtQuick.Shapes
 import "Bluetooth.js" as BluetoothView
 
@@ -15,13 +14,13 @@ Item {
     // Native 14px rune, dots and slash in a 16px canvas.
     readonly property rect layoutBounds: Qt.rect((width - 16) / 2, (height - 16) / 2, 16, 16)
     readonly property rect opticalBounds: Qt.rect((width - 14) / 2, (height - 16) / 2, 14, 16)
-    readonly property rect headerOpticalBounds: Icons.IconStyle.heavy ? Qt.rect(1, 1, 19, 16.5) : Qt.rect(3, 2, 14, 14)
+    readonly property rect headerOpticalBounds: Qt.rect(3, 2, 14, 14)
 
     CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && !root.bluetoothState.available
+        visible: !root.bluetoothState.available
         kind: "unknown"
         color: root.color
     }
@@ -30,7 +29,7 @@ Item {
         y: Math.round((root.height - height) / 2)
         width: 16
         height: 16
-        visible: !Icons.IconStyle.heavy && !!root.bluetoothState.available
+        visible: !!root.bluetoothState.available
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: "transparent"
@@ -57,11 +56,5 @@ Item {
                 path: "M 1,7 H 2.5 V 9 H 1 Z M 13.5,7 H 15 V 9 H 13.5 Z"
             }
         }
-    }
-    HeavyIcon {
-        anchors.centerIn: parent
-        visible: Icons.IconStyle.heavy
-        kind: !root.bluetoothState.available ? "unknown" : root.off ? "bluetooth-off" : root.bluetoothState.connected ? "bluetooth-connected" : "bluetooth-on"
-        color: root.color
     }
 }

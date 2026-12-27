@@ -15,7 +15,7 @@ Item {
     readonly property bool unknown: !vpnState.connected && !!vpnState.partial
     readonly property bool off: !vpnState.connected && !vpnState.partial
     // Tailscale's own systray artwork: a 3x3 grid whose "T" lights when connected.
-    readonly property bool dots: !Icons.IconStyle.heavy && Icons.IconStyle.tailscaleDots
+    readonly property bool dots: Icons.IconStyle.tailscaleDots
     readonly property bool exitOffline: dots && !!vpnState.exitOffline
     readonly property bool exitArrow: dots && !!vpnState.exitNode && !exitOffline
     readonly property bool exitCutout: exitArrow || exitOffline
@@ -24,13 +24,13 @@ Item {
     // Shield and round-capped off slash, or the Tailscale dot grid.
     readonly property rect layoutBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Qt.rect((width - 16) / 2, (height - 16) / 2, 16, 16)
     readonly property rect opticalBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Qt.rect((width - 14) / 2, (height - 16) / 2, 14, 16)
-    readonly property rect headerOpticalBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Icons.IconStyle.heavy ? Qt.rect(1.5, 1, 16.5, 16.5) : Qt.rect(3.25, 2, 13.5, 14)
+    readonly property rect headerOpticalBounds: dots && !unknown ? Qt.rect(3, 2, 14, 14) : Qt.rect(3.25, 2, 13.5, 14)
 
     CustomIcon {
         anchors.centerIn: parent
         width: 18
         height: 18
-        visible: !Icons.IconStyle.heavy && root.unknown
+        visible: root.unknown
         kind: "unknown"
         color: root.color
     }
@@ -39,7 +39,7 @@ Item {
         y: Math.round((root.height - height) / 2)
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && !root.dots && !root.unknown
+        visible: !root.dots && !root.unknown
         preferredRendererType: Shape.CurveRenderer
         layer.enabled: root.off
         layer.textureSize: Qt.size(80, 72)
@@ -87,7 +87,7 @@ Item {
         y: Math.round((root.height - height) / 2)
         width: 20
         height: 18
-        visible: !Icons.IconStyle.heavy && !root.dots && root.off
+        visible: !root.dots && root.off
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: root.color
@@ -192,11 +192,5 @@ Item {
                 path: root.exitArrow ? root.exitArrowPath : root.exitOfflinePath
             }
         }
-    }
-    HeavyIcon {
-        anchors.centerIn: parent
-        visible: Icons.IconStyle.heavy
-        kind: root.unknown ? "unknown" : root.off ? "tailscale-off" : "tailscale-connected"
-        color: root.color
     }
 }

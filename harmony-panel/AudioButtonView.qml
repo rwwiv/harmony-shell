@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "assets/icons" as Icons
 import "components" as Shared
 import "components/ColorMix.js" as Colors
 import "components/PanelStyle.js" as Style
@@ -72,7 +71,7 @@ Shared.BarIconSlot {
             anchors.centerIn: parent
             // Align Custom microphone ink with the bar, without moving its slot.
             transform: Translate {
-                y: root.microphone && !barIcon.heavy ? -0.5 : 0
+                y: root.microphone ? -0.5 : 0
             }
             visible: root.available && !root.actionError
             microphone: root.microphone
@@ -82,7 +81,7 @@ Shared.BarIconSlot {
         }
         Text {
             anchors.centerIn: parent
-            visible: !Icons.IconStyle.heavy && !!root.actionError
+            visible: !!root.actionError
             text: "!"
             font.family: Shared.PopupStyle.monospaceFontFamily
             font.pixelSize: 16
@@ -92,15 +91,9 @@ Shared.BarIconSlot {
             anchors.centerIn: parent
             width: 18
             height: 18
-            visible: !Icons.IconStyle.heavy && !root.available && !root.actionError
+            visible: !root.available && !root.actionError
             kind: "unknown"
             color: "#888888"
-        }
-        HeavyIcon {
-            anchors.centerIn: parent
-            visible: Icons.IconStyle.heavy && (!root.available || !!root.actionError)
-            kind: root.actionError ? "error" : "unknown"
-            color: !root.available ? Shared.PopupStyle.barDisabledForeground : root.muted ? Shared.PopupStyle.barActiveForeground : root.hovered ? Shared.PopupStyle.barHoverForeground : Shared.PopupStyle.barForeground
         }
     }
 }

@@ -221,7 +221,7 @@ BarAttentionDot owns the shared bar badge paint: default glyph content, an inkBo
 in wrapper coordinates and active=false by default. Its 5px attention disc is
 centred on the ink box's top-right corner, over a 0.6px inverted alpha-mask halo
 supersampled 4× like BatteryIcon's badges. TrayModuleButton supplies its unchanged
-glyph-relative optical box: (1, 1, 14, 14) for Custom or (3, 3, 16, 16) for Heavy.
+glyph-relative optical box: (1, 1, 14, 14).
 A 4px whole-pixel paint-capture margin keeps the overhanging badge in the existing
 BarIconSlot foreground shadow; mapped glyph and layout bounds remain unchanged.
 Status changes jump, including while open; no glyph placement, slot bounds, hit
@@ -229,8 +229,7 @@ area or pitch changes.
 
 - Wi-Fi draws unreached sectors as solid fills at 25% of its ink's opacity,
   using the same paths as reached sectors (DESIGN_LANGUAGE.md rule 3b);
-  one meaning, one glyph (rule 3a). Custom and Heavy share this treatment;
-  the battery keeps its 1.5 case. Volume is excluded:
+  one meaning, one glyph (rule 3a). The battery keeps its 1.5px case. Volume is excluded:
   its waves appear or disappear. Custom unknown forms reuse CustomIcon's
   `unknown` at 18 by 18, with the battery's mark scaled 0.72 about its body
   centre (11, 9). PopupSwitch draws its unknown state as value text.
@@ -258,11 +257,8 @@ Joined edges stay square inside the optional 4px outer tile corners. The 18px ti
 40px uniformly fitted 和 vector artwork. The bar, headers, Controls and audio
 OSD use Mochiy Pop One with the Custom artwork. The bar outline has 14px
 ink height (`PanelStyle.barHarmonyInkHeight`) centered in the retained 23×18px
-envelope, preserving 38px production button pitch. Comparing actual production
-rows at 18/16/14px favored 14px beside the neighboring silhouettes; Dela remains
-heavier by design. Only inner paint shrinks, never layout or hit geometry.
-The header stays in its 40px square; Dela fits by width. Original brush artwork is
-retained as inactive legacy artwork.
+envelope, preserving 38px production button pitch. The header fits the artwork
+inside its 40px square.
 
 Bluetooth starts with connected devices. Off keeps the state and Turn on,
 without device rows or Pair. It cancels owned work and
@@ -369,7 +365,7 @@ Headers share the artwork at their existing size.
 Header artwork exposes a separate `headerOpticalBounds` family union. Shared
 `PopupHeader` aligns its right edge using the measured 13px normal hold-plug
 reference, retaining title anchors (60px for reviewed titles, 52px for Session),
-artwork scale and header height. Both profiles use fixed unions across service
+artwork scale and header height. The unions stay fixed across service
 states: low-volume waves, disconnected runes and unknown marks leave more space.
 Battery's charging bolt determines its union, so its narrower normal hold plug
 now has extra clearance. These are paint-only header metrics, not bar/OSD offsets.
@@ -377,11 +373,10 @@ Audio's microphone title and subtitle start 5px earlier (55px), with the logical
 slot-to-text spacing and optical gap both reduced by 5px. This preserves the
 family-aligned artwork's left position while giving normal microphone ink
 13–14px clearance and muted ink 8–9px. Both states keep the same artwork origin;
-speaker alignment is independent. Lightweight Custom input-header paint lifts
+speaker alignment is independent. Input-header paint lifts
 0.5 native artwork units (1.25px at its 40px fit) in both mute states. Its fixed
 union center moves from 23.406px to 22.156px in the 44px header. This local optical
-adjustment leaves the title/subtitle anchors and horizontal ink gaps intact;
-heavy and reference-profile artwork retain their placement.
+adjustment leaves the title/subtitle anchors and horizontal ink gaps intact.
 The bounds include both mute states and all connectivity states; text-only headers
 retain their existing families. See the central decision
 `20261006-align-header-icons-by-fixed-family-bounds.md`.
@@ -393,25 +388,13 @@ transparent clearance cut into the rune on each side, never a background-colored
 Muted audio uses a centered square backdrop sized to
 `Math.min(button.width, button.height)`, normally 28×28px. It stays inside the
 click area without clipping or overlapping adjacent backgrounds.
-Lightweight Custom microphone paint moves up 0.5px in the bar, centering normal and
+Microphone paint moves up 0.5px in the bar, centering normal and
 muted ink at y=19 in the 38px surface alongside every speaker wave state.
 Its canvas, inverse tile, hit area, and center pitch stay fixed. Header placement
 uses the independent local correction above; shared microphone artwork is unchanged.
-Heavy microphone artwork is already centered and does not take that correction.
-OSD applies its own 0.4px Custom microphone lift before content scaling, shared by
+OSD applies its own 0.4px microphone lift before content scaling, shared by
 normal and muted states; synthetic native-size ink bounds showed both 0.5px low.
-Heavy charging/hold retains the approved open terminal cutout, original badges
-and continuous level fill. The lower 2px rail ends at x20 instead of the study's
-x18. Hold's upper rail ends at x19 for 1px clearance before the plug prong;
-charging's upper rail stays at x20. All states reserve 26×18px. No background-colored
-knockout or corner setting changes the artwork.
-The heavy family uses filled curve-rendered paths with transparent counters,
-continuous battery level and the same observation gates. Unknown/error punctuation
-also becomes vector artwork. The root-owned settings binding targets Harmony's
-service-free `assets/icons/IconStyle.qml`, independent of shared corner/palette
-settings. Dots, text, application tray icons and ancillary artwork remain unchanged.
-Unknown `?` glyphs in the lightweight family are centered without normalizing their height. Rendering tests
-check ink bounds, centers and clipping; perceived weight still needs desktop review.
+Unknown `?` glyphs are centered without normalizing their height.
 
 ## Motion
 
@@ -1077,8 +1060,8 @@ Status circles use 5px diameter and 2px aligned edge gaps in a 12×12px paint gr
 with 1px padding inside the original fixed 14×14px canvas, retaining its center.
 One is centered; two form a vertical pair; three form an upward triangle
 with recording above DND and Keep awake. The geometry helper supports four in a
-2×2 square, without adding a fourth service. Circles remain round in both corner
-and icon-weight modes. Confirmed states have opaque fills; unknown after a
+2×2 square, without adding a fourth service. Circles remain round regardless of
+the corner setting. Confirmed states have opaque fills; unknown after a
 confirmed recording draws a transparent centre with a 1.5px attention border
 inside the same 5px footprint. Each uses the same shadow-only copy as bar
 icons and clock, behind its unlayered paint. Antialiased edges still blend

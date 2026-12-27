@@ -269,7 +269,7 @@ normal and Do Not Disturb states. The unread dot is independent of that height.
   One glyph never names two mechanisms.
 - *Owner:* each glyph's component owns its paths, strokes and states
   (NetworkIcon, BatteryIcon, BluetoothIcon, VpnIcon, AudioIcon with SpeakerIcon,
-  CustomIcon's table, SchemeIcon, IdleIcon, and HeavyArtwork.js for the heavy set).
+  CustomIcon's table, SchemeIcon, and IdleIcon).
   A caller passes a size and a state, never a path. App art and a sender's
   notification art are not Harmony's glyphs.
 - *Example:* a Bluetooth device's battery is BatteryIcon, the bar's battery, at
@@ -289,15 +289,15 @@ normal and Do Not Disturb states. The unread dot is independent of that height.
 
 - *Rule:* Wi-Fi draws reached sectors solid in its own ink and unreached sectors
   with the same filled paths at 25% of that ink's opacity, never as hollow
-  outlines. Standard and Heavy retain their full silhouette at every strength.
+  outlines, so the glyph retains its full silhouette at every strength.
   The battery keeps its 1.5px case around its charge fill. An empty form means
   zero, so a level the source does not report draws the glyph's unknown form,
   subject to the recorded Wi-Fi limit below.
 - *Owner:* the glyph's component owns the paths and empty-sector paint;
   the caller passes only the level.
 - *Example:* the bar's Wi-Fi at fair signal draws the inner wedge and the middle
-  band solid and the outer band filled with #e0e0e0 at 25% opacity. Heavy and
-  picker rows use the same treatment, with picker artwork at 0.943 scale.
+  band solid and the outer band filled with #e0e0e0 at 25% opacity. Picker rows
+  use the same treatment, with picker artwork at 0.943 scale.
   BatteryIcon's case remains its unreached part's outline. Native-scale
   verification at 1.33 and 2 remains owner check V43; dim Wi-Fi sectors may
   lose contrast against some wallpapers.

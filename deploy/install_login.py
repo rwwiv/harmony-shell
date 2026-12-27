@@ -24,7 +24,6 @@ SHARED_FILES = (
     *(f"components/auth/{name}" for name in AUTH_FILES),
     "components/PanelStyle.js", "components/PopupPalette.js", "components/ContentEntrance.qml",
     "components/assets/symbols/HarmonyOutlines.js",
-    "components/assets/symbols/dela-gothic-one-OFL.txt",
     "components/assets/symbols/mochiy-pop-one-OFL.txt",
 )
 DESTINATIONS = {
@@ -34,10 +33,15 @@ DESTINATIONS = {
     **{f"sddm:{name}": Path("usr/share/licenses/harmony-sddm") / name
        for name in ("LICENSE", "NOTICE")},
 }
+# Recognize old journal entries without staging those files on new installs.
+LEGACY_DESTINATIONS = {
+    "sddm:components/assets/symbols/dela-gothic-one-OFL.txt":
+        THEME / "components/assets/symbols/dela-gothic-one-OFL.txt",
+}
 
 
 def destination_for(origin):
-    return DESTINATIONS.get(str(origin))
+    return DESTINATIONS.get(str(origin)) or LEGACY_DESTINATIONS.get(str(origin))
 
 
 def safe_target(root, target, *, directory=False):

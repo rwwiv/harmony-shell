@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "assets/icons" as Icons
 
 Item {
     id: root
@@ -25,7 +24,7 @@ Item {
             strokeColor: "transparent"
             fillColor: root.color
             PathSvg {
-                path: Icons.IconStyle.heavy ? "M 8,4 H 6 A 5,5 0 0 0 6,14 H 8 V 11.5 H 6 A 2.5,2.5 0 0 1 6,6.5 H 8 Z M 12,4 H 14 A 5,5 0 0 1 14,14 H 12 V 11.5 H 14 A 2.5,2.5 0 0 0 14,6.5 H 12 Z M 6,7.75 H 14 V 10.25 H 6 Z" : "M 8,4 H 6 A 5,5 0 0 0 6,14 H 8 V 12 H 6 A 3,3 0 0 1 6,6 H 8 Z M 12,4 H 14 A 5,5 0 0 1 14,14 H 12 V 12 H 14 A 3,3 0 0 0 14,6 H 12 Z M 6,8 H 14 V 10 H 6 Z"
+                path: "M 8,4 H 6 A 5,5 0 0 0 6,14 H 8 V 12 H 6 A 3,3 0 0 1 6,6 H 8 Z M 12,4 H 14 A 5,5 0 0 1 14,14 H 12 V 12 H 14 A 3,3 0 0 0 14,6 H 12 Z M 6,8 H 14 V 10 H 6 Z"
             }
         }
     }

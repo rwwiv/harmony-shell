@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "assets/icons" as Icons
 import "Tray.js" as Tray
 
 ModuleButton {
@@ -27,12 +26,12 @@ ModuleButton {
     }
     contentComponent: BarAttentionDot {
         objectName: "trayAttention"
-        readonly property real artSize: Icons.IconStyle.heavy ? 22 : 16
+        readonly property real artSize: 16
         // Reserve paint capture for the overhanging badge, not layout or input.
         implicitWidth: artSize + 8
         implicitHeight: implicitWidth
         readonly property rect layoutBounds: Qt.rect(4, 4, artSize, artSize)
-        readonly property rect opticalBounds: Icons.IconStyle.heavy ? Qt.rect(7, 7, 16, 16) : Qt.rect(5, 5, 14, 14)
+        readonly property rect opticalBounds: Qt.rect(5, 5, 14, 14)
         inkBox: opticalBounds
         active: Tray.attentionCount(root.items) > 0
         Item {
@@ -61,14 +60,8 @@ ModuleButton {
             CustomIcon {
                 objectName: "trayCustomIcon"
                 anchors.fill: parent
-                visible: root.trayGlyph === "circle" && !Icons.IconStyle.heavy
-                kind: root.trayGlyph === "circle" ? "ring" : "layers"
-                color: root.foregroundColor
-            }
-            HeavyIcon {
-                anchors.fill: parent
-                visible: root.trayGlyph === "circle" && Icons.IconStyle.heavy
-                kind: "tray-" + root.trayGlyph
+                visible: root.trayGlyph === "circle"
+                kind: "ring"
                 color: root.foregroundColor
             }
         }
