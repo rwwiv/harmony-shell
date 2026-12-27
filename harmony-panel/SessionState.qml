@@ -28,9 +28,11 @@ Scope {
     // checks the executable and suspend capability only when selected.
     readonly property var context: ({
             commands: entries.reduce((commands, entry) => {
-                commands[entry.execution.argv[0]] = true;
+                if (entry.execution.kind === "command")
+                    commands[entry.execution.argv[0]] = true;
                 return commands;
             }, {}),
+            handlers: {"session.lock": true},
             features: {
                 suspend: true
             }

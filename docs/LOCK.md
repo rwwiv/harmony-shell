@@ -56,8 +56,13 @@ fingerprint scenario.
 Point your lock shortcut and idle lock command at `harmony-lock`. For Hypridle,
 use `harmony-lock --immediate` for `before_sleep_cmd` and keep
 `inhibit_sleep = 3` so Hypridle waits for the compositor to confirm the lock.
-A successful IPC reply confirms that the resident accepted the request, not
-that the session is already protected.
+A queued service start or successful IPC reply does not confirm that the
+session is already protected.
+
+The first request starts `harmony-lock-<Wayland socket>.service`, a transient
+systemd user service independent of `harmony-shell.service`. One locker
+handles all monitors in that Wayland session. The unit is created on demand
+and is not enabled separately. Do not stop or restart the unit while locked.
 
 The locker stays resident after unlock. After updating the package, run
 `harmony-lock --restart` while unlocked to retire the old resident. The next

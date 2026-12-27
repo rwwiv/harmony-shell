@@ -1,12 +1,20 @@
 #!/bin/sh
 # Explicit opt-in; existing hyprlock and idle/key bindings are not replaced.
 set -eu
+resident=false
+if [ "${1-}" = --resident ]; then
+    resident=true
+    shift
+fi
 case "$#:${1-}" in
     0:) mode=lock ;;
     1:--immediate) mode=lockImmediately ;;
     1:--restart) mode=restart ;;
     *) printf '%s\n' 'Usage: harmony-lock [--immediate | --restart]' >&2; exit 2 ;;
 esac
+if [ "$resident" = true ] && [ "$mode" = restart ]; then
+    exit 2
+fi
 runtime=quickshell
 config="$HOME/.local/share/harmony/lock.qml"
 if [ "$(id -u)" -eq 0 ]; then
@@ -36,6 +44,30 @@ if flock -n -E 75 9; then
         printf '%s\n' 'harmony-lock: no resident; the next lock will start a fresh instance'
         exit 0
     fi
+    if [ "$resident" = false ]; then
+        # The named unit serializes cold starts while the resident takes over
+        # the existing guard. Do not hold the caller's guard across activation.
+        exec 9>&-
+        launcher=$(readlink -f -- "$0")
+        set -- "$launcher" --resident "$@"
+        set -- --user --quiet --collect --no-block --expand-environment=no --service-type=exec \
+            "--unit=harmony-lock-$WAYLAND_DISPLAY.service" \
+            --property=PartOf=graphical-session.target --property=After=graphical-session.target -- "$@"
+        # The user manager's environment may belong to a different display.
+        # Only pass the session settings the locker reads, not the whole environment.
+        for name in PATH WAYLAND_DISPLAY XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_CACHE_HOME \
+            XDG_DATA_HOME XDG_STATE_HOME DBUS_SESSION_BUS_ADDRESS HYPRLAND_INSTANCE_SIGNATURE; do
+            if printenv "$name" >/dev/null; then
+                set -- "--setenv=$name" "$@"
+            fi
+        done
+        if ! timeout --foreground --kill-after=1s 2s systemd-run "$@"; then
+            printf '%s\n' 'harmony-lock: unable to queue the locker service; lock not confirmed' >&2
+            exit 2
+        fi
+        printf '%s\n' 'harmony-lock: locker start queued; compositor acknowledgement is asynchronous'
+        exit 0
+    fi
     # FileView needs a regular file. Pass the one-shot request on stdin
     # after unlinking it so another launch cannot find or replay it.
     startup=$(mktemp -- "$XDG_RUNTIME_DIR/harmony-lock-start.XXXXXXXX")
@@ -52,6 +84,10 @@ else
         printf '%s\n' 'harmony-lock: could not acquire the launcher guard; not locked' >&2
         exit 2
     fi
+fi
+if [ "$resident" = true ]; then
+    printf '%s\n' 'harmony-lock: resident guard already held; start not replayed' >&2
+    exit 2
 fi
 if [ "$mode" = restart ]; then
     if ! reply=$(timeout --foreground --kill-after=1s 2s "$runtime" ipc --path "$config" call -- lock retire 9>&-); then

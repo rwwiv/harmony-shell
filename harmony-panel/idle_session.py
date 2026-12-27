@@ -133,9 +133,12 @@ class Session:
                                  "--", "lock", "secure"], 0.25, report=False) == "true"
 
     def request_lock(self, immediate=False):
-        # Hyprland launches the locker outside the coordinator's service cgroup.
-        command = "harmony-lock --immediate" if immediate else "harmony-lock"
-        return self.run_command(["hyprctl", "dispatch", f"hl.dsp.exec_cmd('{command}')"], 0.35) == "ok"
+        command = ["harmony-lock"]
+        if immediate:
+            command.append("--immediate")
+        # The launcher queues a detached unit; secure() still checks actual
+        # compositor acknowledgement before releasing the sleep inhibitor.
+        return self.run_command(command, 1) is not None
 
     def request_suspend(self):
         if self.suspend_requested:
