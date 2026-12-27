@@ -17,9 +17,10 @@ locker’s fingerprint worker and two standalone PAM profiles. Review the
 [lock guide](../docs/LOCK.md) before using them. If you need a settings file,
 copy `/usr/share/harmony/examples/settings.jsonc` to `~/.config/harmony/`
 only if you have neither `settings.jsonc` nor `settings.json` there already.
-Keep the example's tagged `$schema` URL if it has one. When copying a local
-development example with a relative reference, point `$schema` to
-`file:///usr/share/harmony/examples/settings.schema.json` for editor validation.
+The packaged example points to `file:///usr/share/harmony/examples/settings.schema.json`,
+which is updated with the package. For existing settings, change only `$schema`
+to that URI; the package does not rewrite your settings or need a schema copy
+in your config directory.
 The Hyprland and Voxtype integrations are under `/usr/share/harmony/integrations/`;
 they are not copied into your config by the package. Run `harmony-config hyprland`
 for the [Hyprland setup](../docs/INTEGRATIONS.md#hyprland).
@@ -49,18 +50,8 @@ The tray's startup ordering and other runtime behavior still need manual checks.
 `make package` archives committed source at `HEAD`. Unpack it and run `makepkg`
 as you would in a checkout. The Arch recipe doesn't need Git metadata.
 
-For a published release, set `$schema` in `config/harmony/settings.jsonc`
-**before tagging the release commit** to:
-
-```text
-https://raw.githubusercontent.com/rwwiv/harmony-shell/refs/tags/RELEASE_TAG/config/harmony/settings.schema.json
-```
-
-Replace `RELEASE_TAG` with the exact tag being published. The schema and the
-settings example then come from the same revision, including in source archives.
-Don't point a release at `main`. Untagged development can use the relative
-`./settings.schema.json` reference. The package doesn't rewrite existing settings;
-users who want to track a newer schema can update their reference themselves.
+The source example uses `./settings.schema.json` for checkouts and development
+installs. Arch packaging sets the copy it ships to the installed schema URI.
 
 Packaging selects runtime files from the checkout or unpacked archive.
 Runtime roots are explicitly limited to

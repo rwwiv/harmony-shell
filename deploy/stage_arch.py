@@ -16,7 +16,7 @@ PACKAGE_ENTRYPOINTS = {*stage.ENTRYPOINTS, "dmenu/Launcher.qml"}
 # Package upgrades replace QML a file at a time. FileView data watchers are separate.
 DISABLE_QML_RELOAD = b"//@ pragma Env QS_DISABLE_FILE_WATCHER = 1\n"
 
-# Adapt only runtime references to package-owned files. User paths (settings,
+# Adapt references to package-owned files. User paths (settings,
 # state, and external helpers such as keylight-ctl) must not be rewritten.
 PYTHON_SHARE_DEFAULT = 'Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony"'
 PATH_REPLACEMENTS = {
@@ -25,6 +25,9 @@ PATH_REPLACEMENTS = {
     "bin/harmony-lock": {
         "$HOME/.local/share/harmony": SHARE,
         "runtime=quickshell": "runtime=/usr/bin/quickshell",
+    },
+    "config/harmony/settings.jsonc": {
+        '"./settings.schema.json"': f'"file://{SHARE}/examples/settings.schema.json"',
     },
     "dmenu/launcher_cli.py": {PYTHON_SHARE_DEFAULT: f'"{SHARE}"'},
     "harmony-panel/RuntimePaths.js": {
