@@ -53,16 +53,30 @@ To restart just the panel, run
 
 ## Live settings
 
-Merge settings into `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.json`.
-Omitted keys use defaults. Invalid saves leave the last valid settings in effect;
-check the journal for the field that failed.
+Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.jsonc`. It accepts
+plain JSON, `//` and `/* … */` comments, and trailing commas. Omitted keys use
+defaults. Invalid saves leave the last valid panel settings in effect; check
+the journal for the field that failed.
 
-```json
+If you already have `settings.json`, Harmony reads it until `settings.jsonc`
+exists. You can rename it whenever you like without editing its contents.
+If both exist, `settings.jsonc` wins; the files are not merged.
+
+For editor completion and validation, copy the `$schema` reference from the
+settings example for your release. It points to the schema at that release's
+tag. For development or offline editing, use `"$schema": "./settings.schema.json"`
+with the [local schema](../config/harmony/settings.schema.json) next to your
+settings. Setup preserves existing settings, including their `$schema` reference.
+The schema flags unknown keys as likely typos; Harmony still ignores them and
+enforces cross-field rules at runtime.
+
+```jsonc
 {
+  "$schema": "./settings.schema.json",
   "panel": {
     "launcherButton": true,
-    "disabledModules": ["audio", "battery"]
-  }
+    "disabledModules": ["audio", "battery"],
+  },
 }
 ```
 
@@ -129,7 +143,7 @@ check the journal for the field that failed.
   `~/.local/lib/harmony/harmony-panel/dictation.sh` client accepts `start`,
   `stop` and `toggle` for user bindings.
 
-See [Settings.js](Settings.js) for accepted values and
+See [Settings.js](Settings.js) for runtime validation and
 [desktop integrations](../docs/INTEGRATIONS.md) for wallpaper, idle policy,
 low-battery policy and OSD bindings.
 

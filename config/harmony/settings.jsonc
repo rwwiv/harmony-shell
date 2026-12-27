@@ -1,0 +1,4 @@
+{
+  // Development reference. Release commits point this at the tagged schema.
+  "$schema": "./settings.schema.json"
+}

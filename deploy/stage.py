@@ -54,7 +54,7 @@ def destination(path):
         if len(parts) != 2:
             raise StageError(f"wrapper must be directly in bin/: {path}")
         return path
-    if parts[:2] == ("config", "harmony") and path.suffix == ".json":
+    if parts[:2] == ("config", "harmony") and path.suffix in {".json", ".jsonc"}:
         return path
     if parts[0] == "systemd" and path.suffix in {".service", ".conf", ".socket", ".timer", ".target"}:
         return PurePosixPath("templates", path)

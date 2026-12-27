@@ -36,9 +36,10 @@ outcome.
 Stop the external wallpaper daemon and hotplug helper so Harmony is the only
 wallpaper renderer.
 
-In `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.json`, set
+In `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.jsonc`, set
 `"wallpaper": {"image": "/path/to/image.jpg"}` or
 `"wallpaper": {"folder": "/path/to/wallpapers"}`.
+If `settings.jsonc` is absent, Harmony still reads `settings.json`.
 In folder mode Harmony shuffles every 15 minutes without repeating until it
 has shown every image. Set `intervalMinutes` in the `wallpaper` object to
 change the cadence (1–1440 minutes) or to `0` for manual shuffle only. Bind
@@ -58,7 +59,7 @@ uninstalling the old backend.
 
 Harmony supervises an idle resident independently of the panel. Idle handling
 is off by default. Stop `hypridle.service` before adding this section to
-`~/.config/harmony/settings.json`; the idle bridge refuses to start alongside
+`~/.config/harmony/settings.jsonc`; the idle bridge refuses to start alongside
 it. Leave the old unit installed while validating lock, sleep and wake.
 
 ```json
@@ -89,7 +90,7 @@ action: `quickshell ipc --path ~/.local/share/harmony/panel.qml call -- idle tog
 ## Low-battery power profile
 
 To replace `powermon.service`, stop it and add this section to
-`~/.config/harmony/settings.json`:
+`~/.config/harmony/settings.jsonc`:
 
 ```json
 {
@@ -120,7 +121,7 @@ reconnecting to the daemon does not show an OSD.
 
 On ThinkPads where the Mode key updates the kernel profile before the daemon
 reports it, set `"acpiProfileOsd": true` inside `"power"` in
-`~/.config/harmony/settings.json`. This starts a resident `acpi_listen` that
+`~/.config/harmony/settings.jsonc`. This starts a resident `acpi_listen` that
 triggers a short, read-only check of `/sys/firmware/acpi/platform_profile`
 after a ThinkPad profile-toggle event. A recognized kernel transition shows
 immediately and its later D-Bus echo is suppressed. If no usable changed
@@ -191,7 +192,7 @@ Select `frontend = "quickshell"`, `style = "harmony"`, and `layout = "custom"`
 in Voxtype's existing `[osd]` configuration; preserve your transcription backend, language,
 hotkeys, audio devices, and service configuration. See the installed/source
 [theme README](../integrations/voxtype/osd/harmony/README.md) for the exact keys.
-Enable Harmony's dictation feature in `~/.config/harmony/settings.json` only
+Enable Harmony's dictation feature in `~/.config/harmony/settings.jsonc` only
 after Voxtype works independently. `voxtype-osd.toml` is a package manifest, not
 a replacement main configuration. The theme alone does not install or start
 the dictation engine, its audio bridge, or a microphone capture process.

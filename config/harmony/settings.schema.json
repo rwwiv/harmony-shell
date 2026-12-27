@@ -1,0 +1,259 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Harmony settings",
+  "description": "User overrides for the Harmony shell. Omitted settings use runtime defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Schema reference for your editor. Harmony does not read it."
+    },
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "edgeInset": {
+          "description": "Horizontal bar content inset, in logical pixels.",
+          "type": "integer", "minimum": 0, "maximum": 256, "default": 0
+        },
+        "clockPosition": {
+          "description": "Place the clock in the center or immediately left of Controls.",
+          "enum": ["center", "right"], "default": "center"
+        },
+        "reservedCenterWidths": {
+          "description": "Centered gaps in logical pixels, keyed by output name. Intended for displays with a notch.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 4096 },
+          "examples": [{ "eDP-1": 220 }]
+        },
+        "launcherButton": {
+          "description": "Show a launcher button on the bar.",
+          "type": "boolean", "default": false
+        },
+        "trayInline": {
+          "description": "Show tray items directly in the bar.",
+          "type": "boolean", "default": false
+        },
+        "disabledModules": {
+          "description": "Hide these bar modules without disabling their services. Audio hides both audio buttons.",
+          "type": "array",
+          "items": { "enum": ["tailscale", "tunnels", "bluetooth", "network", "audio", "battery"] },
+          "default": []
+        },
+        "hintDelayMs": {
+          "description": "Delay before showing a hint, in milliseconds. Zero disables hints.",
+          "type": "integer", "minimum": 0, "maximum": 10000, "default": 1500
+        }
+      }
+    },
+    "workspaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "animation": { "enum": ["fade", "slide", "none"], "default": "fade" },
+        "durationMs": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 80 }
+      }
+    },
+    "power": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "acpiProfileOsd": {
+          "description": "Observe ThinkPad ACPI mode-key events for earlier power-profile feedback.",
+          "type": "boolean", "default": false
+        },
+        "lowBattery": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Switch to Power Saver at low charge while on battery.",
+              "type": "boolean", "default": false
+            },
+            "lowPercent": {
+              "description": "Enter Power Saver at or below this percentage.",
+              "type": "integer", "minimum": 0, "maximum": 99, "default": 20
+            },
+            "recoverPercent": {
+              "description": "Restore the previous profile at or above this percentage. Must exceed lowPercent, including when lowPercent is omitted.",
+              "type": "integer", "minimum": 0, "maximum": 99, "default": 25
+            }
+          }
+        }
+      }
+    },
+    "idle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Enable Harmony's idle policy. Do not run it alongside Hypridle.",
+          "type": "boolean", "default": false
+        },
+        "lockSeconds": {
+          "description": "Seconds since last activity before locking.",
+          "type": "integer", "minimum": 1, "maximum": 86400, "default": 300
+        },
+        "suspendSeconds": {
+          "description": "Seconds since last activity before suspending. Must exceed lockSeconds, including when lockSeconds is omitted.",
+          "type": "integer", "minimum": 1, "maximum": 86400, "default": 600
+        }
+      }
+    },
+    "wallpaper": {
+      "description": "Use a single absolute image path or shuffle images from an absolute folder path. Omit this section to disable Harmony wallpaper.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/definitions/absolutePath" },
+        "folder": { "$ref": "#/definitions/absolutePath" },
+        "intervalMinutes": {
+          "description": "Folder shuffle interval in minutes. Zero enables manual shuffle only.",
+          "type": "integer", "minimum": 0, "maximum": 1440, "default": 15
+        }
+      },
+      "oneOf": [
+        { "required": ["image"], "not": { "anyOf": [{ "required": ["folder"] }, { "required": ["intervalMinutes"] }] } },
+        { "required": ["folder"], "not": { "required": ["image"] } }
+      ]
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "captivePortalCheck": {
+          "description": "Probe for captive portals so Network can offer Wi-Fi sign-in.",
+          "type": "boolean", "default": false
+        }
+      }
+    },
+    "bluetooth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "popupAgent": {
+          "description": "Show trust prompts for incoming Bluetooth input devices while the Bluetooth popup owns the agent.",
+          "type": "boolean", "default": true
+        }
+      }
+    },
+    "dictation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Enable Harmony's dictation integration after setting up Voxtype.",
+          "type": "boolean", "default": false
+        }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontFamily": {
+          "description": "UI font family. Omit to use the Qt system font.",
+          "type": "string", "pattern": "\\S"
+        },
+        "monospaceFontFamily": {
+          "description": "Monospace UI font family.",
+          "type": "string", "pattern": "\\S", "default": "JetBrainsMono Nerd Font"
+        },
+        "adwaitaPopups": {
+          "description": "Use the Adwaita-style popup pilot.",
+          "type": "boolean", "default": false
+        },
+        "trayGlyph": {
+          "description": "Glyph for the system tray button.",
+          "enum": ["layers", "circle"], "default": "layers"
+        },
+        "popup": {
+          "description": "Override popup palette tokens. The light theme can supply its own colors.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "surface": { "$ref": "#/definitions/colorWithOpacity" },
+            "list": { "$ref": "#/definitions/colorWithOpacity" },
+            "edge": { "$ref": "#/definitions/colorWithOpacity" },
+            "shadow": { "$ref": "#/definitions/colorWithOpacity" },
+            "attention": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "color": { "$ref": "#/definitions/color" }
+              }
+            },
+            "button": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "normal": { "$ref": "#/definitions/color" },
+                "hover": { "$ref": "#/definitions/color" },
+                "focus": { "$ref": "#/definitions/color" },
+                "pressed": { "$ref": "#/definitions/color" },
+                "disabled": { "$ref": "#/definitions/color" },
+                "priority": { "$ref": "#/definitions/color" },
+                "priorityHover": { "$ref": "#/definitions/color" },
+                "priorityPressed": { "$ref": "#/definitions/color" },
+                "opacity": { "$ref": "#/definitions/opacity" }
+              }
+            },
+            "text": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "foreground": { "$ref": "#/definitions/color" },
+                "secondary": { "$ref": "#/definitions/color" },
+                "disabled": { "$ref": "#/definitions/color" },
+                "error": { "$ref": "#/definitions/color" }
+              }
+            },
+            "accent": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "description": "Use a hex color, a Zenbones color name, or derive the accent from the wallpaper with dynamic.",
+                  "anyOf": [
+                    { "$ref": "#/definitions/color" },
+                    { "enum": ["dynamic", "red", "green", "yellow", "blue", "magenta", "cyan"] }
+                  ]
+                },
+                "darkTone": {
+                  "description": "Matugen primary tone or named preset for dynamic accents in dark mode.",
+                  "allOf": [{ "$ref": "#/definitions/accentTone" }],
+                  "default": 30
+                },
+                "lightTone": {
+                  "description": "Matugen primary tone or named preset for dynamic accents in light mode. Null uses the legacy named preset if set, or Material.",
+                  "anyOf": [{ "$ref": "#/definitions/accentTone" }, { "type": "null" }],
+                  "default": 70
+                },
+                "tones": {
+                  "description": "Legacy setting. Use darkTone for a number, or set both darkTone and lightTone for a named preset.",
+                  "allOf": [{ "$ref": "#/definitions/accentTone" }]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "absolutePath": { "type": "string", "pattern": "^/[^\\u0000]*$" },
+    "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex color in #RRGGBB form." },
+    "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+    "colorWithOpacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": { "$ref": "#/definitions/color" },
+        "opacity": { "$ref": "#/definitions/opacity" }
+      }
+    },
+    "accentTone": { "enum": ["material", "zenbones", 0, 5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 80, 90, 95, 98, 99, 100] }
+  }
+}

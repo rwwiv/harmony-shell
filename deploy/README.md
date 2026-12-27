@@ -58,7 +58,10 @@ nondefault overrides are rejected rather than silently installing elsewhere.
 - Selected release guides retain their source-relative layout under `~/.local/share/harmony/`.
 - Python, shell and Lua helpers, plus the Numbat profile: `~/.local/lib/harmony/`.
 - Wrappers: `~/.local/bin/`.
-- Default settings, only when absent: `~/.config/harmony/`.
+- Default settings: `~/.config/harmony/settings.jsonc`, only if neither it nor
+  `settings.json` exists.
+- Local editor schema for development or offline use:
+  `~/.config/harmony/settings.schema.json`, refreshed on install.
 - Root `systemd/` units and drop-ins: `~/.config/systemd/user/`.
 - Hyprland integration: `~/.config/hypr/harmony.lua`.
 - Voxtype theme: `~/.config/voxtype/osd/harmony/`.
@@ -82,6 +85,19 @@ revision. Do not edit the source or destination during an install.
 
 `make package` archives committed source at `HEAD`. Unpack it and run `setup.sh`
 as you would in a checkout. Installation does not use Git.
+
+For a published release, set `$schema` in `config/harmony/settings.jsonc`
+**before tagging the release commit** to:
+
+```text
+https://raw.githubusercontent.com/rwwiv/harmony-shell/refs/tags/RELEASE_TAG/config/harmony/settings.schema.json
+```
+
+Replace `RELEASE_TAG` with the exact tag being published. The schema and the
+settings example then come from the same revision, including in source archives.
+Don't point a release at `main`. Untagged development can use the relative
+`./settings.schema.json` reference. Setup doesn't rewrite existing settings;
+users who want to track a newer schema can update their reference themselves.
 
 Installation selects runtime files from the checkout or unpacked archive.
 Runtime roots are explicitly limited to

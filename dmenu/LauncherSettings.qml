@@ -1,10 +1,9 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import "settings" as Config
 
 Scope {
     id: root
-    property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
     readonly property string fontFamily: state.fontFamily
     readonly property string monospaceFontFamily: state.monospaceFontFamily
 
@@ -14,30 +13,19 @@ Scope {
         property string monospaceFontFamily: ""
     }
 
-    function reject(reason) {
+    function reject(path, reason) {
         console.warn("Harmony launcher settings path=" + path + " " + reason + "; keeping previous appearance");
     }
 
-    function load(source) {
-        let settings;
-        try {
-            settings = JSON.parse(source);
-        } catch (error) {
-            reject("$: invalid JSON");
-            return;
-        }
-        if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
-            reject("$: expected object");
-            return;
-        }
+    function load(settings, path) {
         const appearance = settings.appearance === undefined ? {} : settings.appearance;
         if (!appearance || typeof appearance !== "object" || Array.isArray(appearance)) {
-            reject("$.appearance: expected object");
+            reject(path, "$.appearance: expected object");
             return;
         }
         for (const key of ["fontFamily", "monospaceFontFamily"]) {
             if (appearance[key] !== undefined && (typeof appearance[key] !== "string" || !appearance[key].trim())) {
-                reject("$.appearance." + key + ": expected a non-empty font family name");
+                reject(path, "$.appearance." + key + ": expected a non-empty font family name");
                 return;
             }
         }
@@ -45,25 +33,9 @@ Scope {
         state.monospaceFontFamily = appearance.monospaceFontFamily?.trim() ?? "";
     }
 
-    FileView {
-        id: file
-        path: root.path
-        preload: true
-        watchChanges: true
-        printErrors: false
-        onFileChanged: debounce.restart()
-        onLoaded: root.load(text())
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                root.load("{}");
-            else
-                root.reject("$: read failed: " + FileViewError.toString(error));
-        }
-    }
-
-    Timer {
-        id: debounce
-        interval: 50
-        onTriggered: file.reload()
+    Config.SettingsFile {
+        onLoaded: (settings, path) => root.load(settings, path)
+        onFailed: (path, reason) => root.reject(path, reason)
+        onMissing: path => root.load({}, path)
     }
 }

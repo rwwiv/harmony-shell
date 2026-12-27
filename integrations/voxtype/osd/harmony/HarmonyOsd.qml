@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: root
@@ -11,7 +10,6 @@ Item {
     property var theme: null
     property bool animationsEnabled: true
     property var ring: []
-    property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
     property color surfaceColor: "#21201f"
     property color edgeColor: "#b4bdc3"
     readonly property var hostWindow: QsWindow.window
@@ -41,43 +39,25 @@ Item {
     Component.onCompleted: displayed = presentation
 
     // Project palette RGB only; material alpha is independent of popup opacity.
-    function loadSettings(text) {
-        surfaceColor = "#21201f";
-        edgeColor = "#b4bdc3";
-        try {
-            const parsed = JSON.parse(text);
-            const appearance = parsed && parsed.appearance;
-            if (!appearance || typeof appearance !== "object") return;
-            const color = appearance.popup && appearance.popup.surface && appearance.popup.surface.color;
-            if (color !== undefined && color !== null) {
-                if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color))
-                    surfaceColor = color;
-                else
-                    console.warn("Harmony Voxtype OSD: invalid popup surface color in", settingsPath);
-            }
-            const edge = appearance.popup && appearance.popup.edge && appearance.popup.edge.color;
-            if (edge !== undefined && edge !== null) {
-                if (typeof edge === "string" && /^#[0-9a-fA-F]{6}$/.test(edge))
-                    edgeColor = edge;
-                else
-                    console.warn("Harmony Voxtype OSD: invalid popup edge color in", settingsPath);
-            }
-        } catch (error) {
-            console.warn("Harmony Voxtype OSD: invalid settings JSON in", settingsPath);
-        }
+    function popupColor(value, fallback, role, path) {
+        if (value === undefined || value === null)
+            return fallback;
+        if (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value))
+            return value;
+        console.warn("Harmony Voxtype OSD: invalid popup " + role + " color in", path);
+        return fallback;
     }
 
-    FileView {
-        path: root.settingsPath
-        watchChanges: true
-        printErrors: false
-        onLoaded: root.loadSettings(text())
-        onFileChanged: reload()
-        onLoadFailed: {
-            root.surfaceColor = "#21201f";
-            root.edgeColor = "#b4bdc3";
-            console.warn("Harmony Voxtype OSD: cannot read settings; using defaults:", root.settingsPath);
-        }
+    function loadSettings(settings, path) {
+        const popup = settings.appearance?.popup;
+        surfaceColor = popupColor(popup?.surface?.color, "#21201f", "surface", path);
+        edgeColor = popupColor(popup?.edge?.color, "#b4bdc3", "edge", path);
+    }
+
+    SettingsFile {
+        onLoaded: (settings, path) => root.loadSettings(settings, path)
+        onFailed: (path, reason) => console.warn("Harmony Voxtype OSD: settings path=" + path, reason)
+        onMissing: path => root.loadSettings({}, path)
     }
 
     function resetAudio() {

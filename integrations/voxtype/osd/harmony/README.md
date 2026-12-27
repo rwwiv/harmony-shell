@@ -1,8 +1,8 @@
 # Harmony Voxtype OSD
 
-Standalone Voxtype custom QML package. Runtime uses `HarmonyOsd.qml`,
-`HarmonyStrip.qml`, and `voxtype-osd.toml`, all regular files. No panel imports,
-symlinks, panel services, or additional processes.
+Standalone Voxtype custom QML package. The installed `HarmonyOsd.qml`,
+`HarmonyStrip.qml`, `SettingsFile.qml`, `SettingsJson.js`, and `voxtype-osd.toml`
+are regular files. No panel imports, panel services, or additional processes.
 
 ## Select the installed theme
 
@@ -33,10 +33,12 @@ Material values are synchronized copies of Harmony's `PanelStyle.js` and
 1px border, and independent 10% edge alpha. The pill has no outer shadow or glow. Future
 panel token edits do not automatically propagate here. Surface and edge RGB
 do update from `appearance.popup.surface.color` and `appearance.popup.edge.color`
-in `$XDG_CONFIG_HOME/harmony/settings.json` (falling back to `~/.config`).
+in `$XDG_CONFIG_HOME/harmony/settings.jsonc` (falling back to `~/.config` for
+the directory and to `settings.json` if `settings.jsonc` is absent).
 Popup opacity settings do not affect this material. Invalid or missing colors
-fall back to `#21201f` and `#b4bdc3`; read, parse, and invalid-color failures log
-warnings. The fill darkens the popup RGB rather than lightening it again.
+fall back to `#21201f` and `#b4bdc3`. Read and parse failures log warnings and
+retain the previous colors. The fill darkens the popup RGB rather than lightening
+it again.
 
 Recording/streaming retain the 300×44 pill and 28px waveform envelope, capped
 `2 * sqrt(peak)` gain, and 20px edge fade. Transcription retains its 64×32 pill

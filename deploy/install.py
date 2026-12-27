@@ -302,9 +302,16 @@ def preflight(home, entries):
         target = home / name
         safe_path(target)
         exists = target.exists()
-        if name.parts[:2] == (".config", "harmony") and exists:
+        if (exists and name.parts[:2] == (".config", "harmony")
+                and name != Path(".config/harmony/settings.schema.json")):
             print(f"preserve {name}")
             continue
+        if name == Path(".config/harmony/settings.jsonc"):
+            legacy = target.with_suffix(".json")
+            # A new default would take precedence over the user's legacy settings.
+            if legacy.is_symlink() or legacy.exists():
+                print(f"preserve {legacy.relative_to(home)} (skip default {name})")
+                continue
         data, mode = read_file(entry.source)
         mode &= 0o777
         if exists and read_file(target) == (data, mode):

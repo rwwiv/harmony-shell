@@ -1,12 +1,10 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import "Settings.js" as Settings
 import "components" as Shared
 
 Scope {
     id: root
-    property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
     readonly property var snapshot: state.snapshot
     readonly property string errorText: state.errorText
     readonly property bool loaded: state.loaded
@@ -22,7 +20,7 @@ Scope {
         value: root.snapshot.appearance.monospaceFontFamily
     }
 
-    function reject(reason) {
+    function reject(path, reason) {
         const message = "Harmony settings path=" + path + " " + reason;
         if (state.errorText !== message)
             console.warn(message);
@@ -36,30 +34,20 @@ Scope {
         property bool loaded: false
     }
 
-    FileView {
-        id: file
-        path: root.path
-        preload: true
-        watchChanges: true
-        printErrors: false
-        onFileChanged: debounce.restart()
-        onLoaded: {
-            const result = Settings.parse(text());
+    Shared.SettingsFile {
+        onLoaded: (settings, path) => {
+            const result = Settings.validate(settings);
             if (result.error) {
-                root.reject(result.error);
+                root.reject(path, result.error);
                 return;
             }
             state.snapshot = result.snapshot;
             state.loaded = true;
             if (state.errorText)
-                console.info("Harmony settings recovered path=" + root.path);
+                console.info("Harmony settings recovered path=" + path);
             state.errorText = "";
         }
-        onLoadFailed: error => root.reject("$: read failed: " + FileViewError.toString(error))
-    }
-    Timer {
-        id: debounce
-        interval: 50
-        onTriggered: file.reload()
+        onFailed: (path, reason) => root.reject(path, reason)
+        onMissing: path => root.reject(path, "$: neither settings.jsonc nor settings.json exists")
     }
 }

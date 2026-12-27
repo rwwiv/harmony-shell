@@ -8,7 +8,6 @@ import "WallpaperConfig.js" as Config
 
 Scope {
     id: root
-    readonly property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/harmony/settings.json"
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/harmony/wallpaper.json"
     property bool rotate: false
     // The panel can supply its already validated settings snapshot. The
@@ -62,30 +61,17 @@ Scope {
             next();
     }
 
-    FileView {
-        id: file
-        path: root.config === null ? root.path : ""
-        watchChanges: true
-        preload: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                const wallpaper = Config.parse(JSON.parse(text()).wallpaper);
-                if (!wallpaper)
-                    throw new Error();
+    SettingsFile {
+        enabled: root.config === null
+        onLoaded: (settings, path) => {
+            const wallpaper = Config.parse(settings.wallpaper);
+            if (wallpaper)
                 root.localConfig = wallpaper;
-            } catch (_) {
-                console.warn("harmony wallpaper: invalid wallpaper setting in settings.json");
-            }
+            else
+                console.warn("harmony wallpaper: invalid wallpaper setting in", path);
         }
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) {
-                root.localConfig = Config.parse(undefined);
-            } else {
-                console.warn("harmony wallpaper: settings read failed", FileViewError.toString(error));
-            }
-        }
+        onFailed: (path, reason) => console.warn("harmony wallpaper: settings path=" + path, reason)
+        onMissing: root.localConfig = Config.parse(undefined)
     }
 
     FileView {

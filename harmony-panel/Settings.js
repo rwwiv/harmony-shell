@@ -27,24 +27,14 @@ function integer(value, maximum) {
         && Math.floor(value) === value && value >= 0 && value <= maximum;
 }
 
-function parse(text) {
-    let value;
-    try {
-        value = JSON.parse(text);
-    } catch (_) {
-        // Parser exception messages can include the input. Never log them.
-        return {error: "$: invalid JSON syntax"};
-    }
-    let error = objectError(value, "$");
-    if (error)
-        return {error: error};
+function validate(value) {
     const wallpaper = Wallpaper.parse(value.wallpaper);
     if (!wallpaper)
         return {error: "$.wallpaper: expected one absolute image or folder path; folder intervalMinutes must be an integer from 0 to 1440"};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
     const bluetooth = has(value, "bluetooth") ? value.bluetooth : {};
-    error = objectError(bluetooth, "$.bluetooth");
+    let error = objectError(bluetooth, "$.bluetooth");
     if (error)
         return {error: error};
     if (has(bluetooth, "popupAgent") && typeof bluetooth.popupAgent !== "boolean")
