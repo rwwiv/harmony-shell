@@ -541,14 +541,13 @@ using `PopupStyle.osdSurface` with live popup RGB darkened by `1.18`
 or title. Use an icon and a continuous level
 track without a numeric reading. Text messages (including lock-key readings)
 fit the icon and label up to the level strip's width, then elide. Only
-replacement text in an already visible pill animates the width. Confirmed
-media events use an icon-only pill with
+replacement text in an already visible pill animates the width. Media command
+acknowledgements use an icon-only pill with
 filled play, pause, stop, next or previous artwork, centered at the mute icon's
 scale and using the mute pill's dimensions. Media events snap to that compact
 shape without the audio mute morph, and show neither title nor progress track.
-The router confirms playback state or a changed track tuple after the action;
-unreadable or unsettled metadata stays quiet. Track metadata is used for
-confirmation, not displayed. There is no passive media observer.
+The router shows the icon when it dispatches the command, without waiting
+for playback state or track metadata. Passive player changes stay quiet.
 The OSD remains pill-shaped.
 Confirmed audio mute collapses the strip to a 70×51.92px reference pill, with
 1.3× artwork. Same-kind mute changes while visible morph reversibly over 240ms

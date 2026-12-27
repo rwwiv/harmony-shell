@@ -1455,13 +1455,12 @@ but does not restore it between the animation and removal.
 - *Owner:* the sender owns the class; the event, decision and news surfaces own
   the presentation.
 - *Example:* "Touchscreen disabled" is an event; "Screenshot saved" carries an
-  image and an action, so it is news. The media router's confirmed play, pause,
-  stop or changed-track answer is an event: filled state artwork alone,
+  image and an action, so it is news. The media router's acknowledgement of a
+  dispatched play, pause, stop, next or previous command is an event: a filled action icon,
   centered in the mute-sized pill at the mute icon's scale. No media title or
-  progress track is displayed. Only an explicit key command presents;
-  unconfirmed readback and passive player changes stay quiet. The live wrapper
-  routes media keys through this confirmed feedback path; native-off calls keep
-  SwayOSD's feedback. Confirmed Caps Lock, Num Lock and Scroll Lock events use
+  progress track is displayed. The icon acknowledges the command without
+  waiting for a playback or track change. Passive player changes stay quiet.
+  Confirmed Caps Lock, Num Lock and Scroll Lock events use
   a key-specific glyph and an explicit on/off reading.
 - *Counterexample:* a delayed notification answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.

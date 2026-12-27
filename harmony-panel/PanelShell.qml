@@ -10,7 +10,6 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
-import Quickshell.Services.Mpris
 import Quickshell.Services.SystemTray
 
 Scope {
@@ -516,7 +515,6 @@ Scope {
         id: osdMediaObserver
         controller: osd
         players: media.players
-        playbackStates: ({playing: MprisPlaybackState.Playing, paused: MprisPlaybackState.Paused, stopped: MprisPlaybackState.Stopped})
     }
     // Start Python with the shell, never in a key/button handler.
     OsdBrightnessObserver {
