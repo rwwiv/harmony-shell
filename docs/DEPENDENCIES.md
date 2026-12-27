@@ -9,9 +9,10 @@ distribution.
 - Quickshell 0.3.2, including its Hyprland, Wayland, PipeWire, MPRIS, tray,
   notifications, Bluetooth, Networking, and Polkit modules. Qt Quick Controls, Layouts,
   Effects, Shapes, and QtQml modules must be available to its Qt installation.
-- Hyprland with Lua configuration/event APIs. The observed live version is
-  0.57.2; the Lua outside-press integration contains a 0.56.2 geometry baseline.
-  Do not assume legacy `hyprland.conf` syntax is interchangeable with Lua.
+- A Wayland compositor with layer shell for desktop surfaces. Screenshots
+  need screencopy, the locker needs `ext-session-lock-v1`, and idle handling
+  also needs idle notifications. The Quickshell Hyprland module is imported
+  even in fallback mode; it doesn't require the Hyprland executable.
 - Python 3.11+, Bash, coreutils, findutils, systemd, a session D-Bus, GLib/GIO,
   iproute2, libnotify, and the freedesktop XDG utilities.
 - `setpriv` (`util-linux`) preserves the notification resident's
@@ -45,16 +46,20 @@ Qt substitutes a local font if a family is missing.
 
 ## Feature dependencies
 
+- **Hyprland integration:** Hyprland with Lua configuration and event APIs.
+  The live baseline is 0.57.2. The Lua outside-press integration uses geometry
+  available since 0.56.2. Legacy `hyprland.conf` syntax isn't interchangeable
+  with Lua.
 - **Keyboard shortcut names:** `xkbcli` (`libxkbcommon` on Arch) and
   `xkeyboard-config` resolve physical keycodes using the main keyboard's reported
   rules, model, layouts, variants, options, and active group. Missing tools,
   custom keymap files, or unsupported symbols retain `code:<n>` labels instead
   of hiding shortcuts. No Python, Walker, or Elephant is needed for the sheet.
-- **Application launching:** `uwsm-app` (UWSM), `systemd-cat`, `gtk-launch`
-  (`gtk3`), `gio` (`glib2`), `xdg-terminal-exec`, and your terminal. The
-  launcher uses the desktop-entry launch APIs.
-- **Screenshots:** Pillow, `hyprctl`, `wl-copy` (`wl-clipboard`), and
-  `notify-send` (`libnotify`). `satty` provides optional annotation. The generic
+- **Application launching:** `systemd-cat`, `gtk-launch` (`gtk3`), `gio`
+  (`glib2`), `xdg-terminal-exec`, and your terminal. The launcher uses
+  `uwsm-app` in detected UWSM sessions and a systemd scope otherwise.
+- **Screenshots:** Pillow, `wl-copy` (`wl-clipboard`), and `notify-send`
+  (`libnotify`). Satty 0.23.1 or later provides optional annotation. The generic
   Capture strip and its OCR/recording pipeline are not included.
 - **Recording indicator:** procps (`pgrep` and `pkill`) observes an external
   recorder and sends an explicit current-user SIGINT stop request. Harmony
@@ -81,8 +86,8 @@ Qt substitutes a local font if a family is missing.
   watcher feeding cliphist. The package does not register a watcher or capture history.
 - **Weather/location:** GeoClue and its authorization agent at
   `/usr/lib/geoclue-2.0/demos/agent`; weather uses the network when requested.
-- **Dynamic wallpaper accents:** `matugen`. Sessions using the legacy wallpaper
-  backend also need `awww` for wallpaper discovery.
+- **Dynamic wallpaper accents:** `matugen` with a wallpaper set in Harmony.
+  Without a Harmony wallpaper, `dynamic` uses the default accent.
 - **VPN/tunnels:** Tailscale; the optional `tunnelctl` helper uses OpenSSH and
   systemd user services. No SSH hosts, keys, tunnel definitions, or VPN state are
   copied into a release.

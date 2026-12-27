@@ -21,8 +21,8 @@ Keep the example's tagged `$schema` URL if it has one. When copying a local
 development example with a relative reference, point `$schema` to
 `file:///usr/share/harmony/examples/settings.schema.json` for editor validation.
 The Hyprland and Voxtype integrations are under `/usr/share/harmony/integrations/`;
-they are not copied into your config. Copy `hyprland/harmony.lua` to
-`~/.config/hypr/` for the [Hyprland setup](../README.md#connect-your-desktop).
+they are not copied into your config by the package. Run `harmony-config hyprland`
+for the [Hyprland setup](../docs/INTEGRATIONS.md#hyprland).
 `harmony-sddm` is standalone: it needs Qt 6 SDDM, not `harmony-shell` or
 Quickshell. It bundles the shared QML it uses, but does not select the theme.
 

@@ -10,7 +10,7 @@ var zenbonesAccents = Object.freeze({red: "#E8838F", green: "#8BAE68", orange: "
 var hideableModules = Object.freeze(["tailscale", "tunnels", "bluetooth", "network", "audio", "battery"]);
 
 function defaults() {
-    return Object.freeze({panel: Object.freeze({edgeInset: Style.panelEdgeInset, clockPosition: "center", reservedCenterWidths: Object.freeze({}), launcherButton: false, trayInline: false, disabledModules: Object.freeze([]), hintDelayMs: 1500}), workspaces: Object.freeze({
+    return Object.freeze({compositor: "default", panel: Object.freeze({edgeInset: Style.panelEdgeInset, clockPosition: "center", reservedCenterWidths: Object.freeze({}), launcherButton: false, trayInline: false, disabledModules: Object.freeze([]), hintDelayMs: 1500}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
     }), power: Object.freeze({acpiProfileOsd: false, lowBattery: Object.freeze({enabled: false, lowPercent: 20, recoverPercent: 25})}), idle: Object.freeze({enabled: false, lockSeconds: 300, suspendSeconds: 600}), wallpaper: Object.freeze(Wallpaper.parse(undefined)), network: Object.freeze({captivePortalCheck: false}), bluetooth: Object.freeze({popupAgent: true}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({fontFamily: "", monospaceFontFamily: Style.monospaceFontFamily, adwaitaPopups: false, trayGlyph: "layers", popup: Palette.defaults()})});
@@ -33,6 +33,9 @@ function validate(value) {
         return {error: "$.wallpaper: expected one absolute image or folder path; folder intervalMinutes must be an integer from 0 to 1440"};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+    const compositor = has(value, "compositor") ? value.compositor : fallback.compositor;
+    if (!["default", "hyprland"].includes(compositor))
+        return {error: "$.compositor: expected default or hyprland"};
     const bluetooth = has(value, "bluetooth") ? value.bluetooth : {};
     let error = objectError(bluetooth, "$.bluetooth");
     if (error)
@@ -191,7 +194,7 @@ function validate(value) {
         }
         palette[group] = Object.freeze(result);
     }
-    return {snapshot: Object.freeze({panel: Object.freeze({edgeInset: edgeInset, clockPosition: panel.clockPosition ?? fallback.panel.clockPosition, reservedCenterWidths: Object.freeze(reservedCenterWidths), launcherButton: launcherButton, trayInline: trayInline, disabledModules: Object.freeze(disabledModules), hintDelayMs: hintDelayMs}), workspaces: Object.freeze({
+    return {snapshot: Object.freeze({compositor: compositor, panel: Object.freeze({edgeInset: edgeInset, clockPosition: panel.clockPosition ?? fallback.panel.clockPosition, reservedCenterWidths: Object.freeze(reservedCenterWidths), launcherButton: launcherButton, trayInline: trayInline, disabledModules: Object.freeze(disabledModules), hintDelayMs: hintDelayMs}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
     }), power: Object.freeze({acpiProfileOsd: power.acpiProfileOsd ?? fallback.power.acpiProfileOsd, lowBattery: lowBatteryConfig}), idle: idleConfig, wallpaper: Object.freeze(wallpaper), network: Object.freeze({captivePortalCheck: captivePortalCheck}), bluetooth: Object.freeze({popupAgent: bluetooth.popupAgent ?? fallback.bluetooth.popupAgent}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({fontFamily: appearance.fontFamily?.trim() ?? fallback.appearance.fontFamily, monospaceFontFamily: appearance.monospaceFontFamily?.trim() ?? fallback.appearance.monospaceFontFamily, adwaitaPopups: appearance.adwaitaPopups ?? fallback.appearance.adwaitaPopups, trayGlyph: trayGlyph, popup: Object.freeze(palette)})})};

@@ -29,8 +29,9 @@ the panel accepted the request, not whether the launcher opened.
 ## Direct tool handoffs
 
 Online Accounts and help links use direct application/URL launches.
-Session actions use `harmony-lock`, `uwsm stop`, and standard systemd power commands,
-without pre-closing windows, clearing unrelated state, or managing brightness.
+Session actions use `harmony-lock` and standard systemd power commands.
+Log out uses `uwsm stop` and is available only in a detected UWSM session.
+Harmony does not pre-close windows, clear unrelated state, or manage brightness.
 The lock path checks that the locker exists before submitting it.
 
 Native audio input uses the resident controller and bounded `wpctl` commands;
@@ -40,8 +41,10 @@ wrapper or copied brightness/monitor helpers are included.
 ## Screenshots and recording status
 
 Screenshots use the native Quickshell selection service and result preview.
-`screenshot capture` opens the selector; `screenshot captureDisplay` captures
-the focused display without opening it. Both use the same result preview.
+With the Hyprland integration selected, `screenshot capture` opens the
+selector and `screenshot captureDisplay` captures the focused display without
+opening it. With the default integration, both capture the first display
+without a selector. Both modes use the same result preview.
 Both capture what's visible without dismissing existing UI. A dedicated
 Quickshell worker stays warm with no capture window or stream between requests;
 the PNG export and clipboard handoff still run in the separate listener.

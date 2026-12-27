@@ -27,7 +27,7 @@ Scope {
         }
         if (!enabled)
             return false;
-        const screen = Quickshell.screens.find(candidate => candidate.name === root.compositor.focusedMonitor?.name) || Quickshell.screens[0];
+        const screen = Quickshell.screens.find(candidate => candidate.name === root.compositor.focusedOutput) || Quickshell.screens[0];
         if (!screen)
             return false;
         targetScreen = screen;
@@ -50,6 +50,7 @@ Scope {
     KeybindsState {
         id: bindingsState
         active: root.shown
+        source: root.compositor
     }
     IpcHandler {
         target: "keybinds"
@@ -66,8 +67,8 @@ Scope {
     }
     Connections {
         target: root.compositor
-        function onRawEvent(event) {
-            if (event.name === "custom" && String(event.data) === "harmony-keybinds-v1|toggle")
+        function onCustomEvent(message) {
+            if (message === "harmony-keybinds-v1|toggle")
                 root.toggle();
         }
     }

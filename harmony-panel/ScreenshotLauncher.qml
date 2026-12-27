@@ -10,6 +10,7 @@ Scope {
     required property string entrypointPath
     required property var screenshotService
     required property var palette
+    property string compositor: "default"
     property bool active: true
     property bool animationsEnabled: true
     property bool previewEnabled: Quickshell.env("HARMONY_SCREENSHOT_PREVIEW") !== "0"
@@ -96,6 +97,7 @@ Scope {
             id: requestId,
             requestedAt: Date.now(),
             displayName: displayName,
+            compositor: compositor,
             palette: palette,
             outlineStyle: outlineStyle,
             flash: animationsEnabled,

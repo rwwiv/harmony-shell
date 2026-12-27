@@ -8,6 +8,7 @@ import "FocusHandoffPolicy.js" as Policy
 Scope {
     id: root
     property bool opened: false
+    property bool nativeGrab: true
     property bool ready: opened
     property bool modalGrab: false
     property var windows: []
@@ -23,8 +24,8 @@ Scope {
     // Never intercept a bootstrap press before the compositor observer can
     // classify it. Layout/menu revisions temporarily release that grab too.
     readonly property bool outsideReady: !outsideSurfaces.length || outsideObserver.armed
-    readonly property bool bootstrap: opened && !modalGrab && state.bootstrap
-    readonly property bool grabWanted: opened && ready && (modalGrab || bootstrap && outsideReady)
+    readonly property bool bootstrap: nativeGrab && opened && !modalGrab && state.bootstrap
+    readonly property bool grabWanted: nativeGrab && opened && ready && (modalGrab || bootstrap && outsideReady)
     signal dismissed
 
     function beginOpening(keyboard, target = null) {
@@ -82,14 +83,14 @@ Scope {
             root.pressedWindows = [];
             // A clear can also mean another shell surface took the grab.
             // Dismiss this group rather than competing to reacquire it.
-            if (root.opened && root.ready && root.modalGrab)
+            if (root.nativeGrab && root.opened && root.ready && root.modalGrab)
                 root.dismissed();
         }
     }
     OutsidePressBroker {
         id: outsideObserver
         objectName: "outsidePressBroker"
-        enabled: root.opened && root.ready && !root.modalGrab && root.outsideSurfaces.length > 0
+        enabled: root.nativeGrab && root.opened && root.ready && !root.modalGrab && root.outsideSurfaces.length > 0
         opening: root.openingRevision
         surfaces: root.outsideSurfaces
         innerLayers: root.outsideInnerLayers

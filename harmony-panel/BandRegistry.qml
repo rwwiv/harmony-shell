@@ -292,19 +292,6 @@ Item {
         }
         publish();
     }
-    function workspaceFullscreen(name, monitors, active, toplevels) {
-        const monitor = monitors.find(value => value.name === name);
-        const workspace = monitor?.activeWorkspace;
-        if (!workspace || !workspace.lastIpcObject || workspace.lastIpcObject.id !== workspace.id)
-            return null;
-        if (workspace.hasFullscreen === true)
-            return true;
-        if (active?.monitor === monitor && active.wayland?.fullscreen === true)
-            return true;
-        if (toplevels.some(window => window.monitor === monitor && window.workspace === workspace && window.wayland?.fullscreen === true))
-            return true;
-        return typeof workspace.hasFullscreen === "boolean" ? false : null;
-    }
     function publish() {
         if (!selected || !controller || listed)
             return;

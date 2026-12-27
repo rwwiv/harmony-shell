@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from audio_mute_led import child_setup
+from compositor_backend import display_model
 from keyboard_backlight import THINKPAD_LED, read_thinkpad
 
 
@@ -25,14 +26,6 @@ def command(argv, timeout=5):
     if result.returncode:
         raise RuntimeError(f"{argv[0]} exit={result.returncode}: {result.stderr.strip()[:400]}")
     return result.stdout.strip()
-
-
-def display_model(monitor):
-    monitors = json.loads(command(["hyprctl", "monitors", "-j"], timeout=2))
-    matches = [item for item in monitors if item.get("name") == monitor]
-    if len(matches) != 1:
-        raise ValueError("admitted monitor disappeared")
-    return matches[0].get("model", "")
 
 
 def ddc_display(model):
@@ -104,10 +97,10 @@ def validate_reading(reading):
     return reading
 
 
-def read(kind, monitor, led_root=Path("/sys/class/leds")):
+def read(kind, monitor, led_root=Path("/sys/class/leds"), *, compositor="default"):
     if kind not in {"brightness", "keyboard"} or not monitor:
         raise ValueError("invalid brightness request")
-    model = display_model(monitor)  # Validate the pinned output before any mutation.
+    model = display_model(compositor, monitor, command)
     if kind == "keyboard":
         return validate_reading(keyboard_read(led_root))
     display = None if monitor.startswith(("eDP", "LVDS")) else ddc_display(model)
@@ -119,13 +112,13 @@ def read(kind, monitor, led_root=Path("/sys/class/leds")):
                              "maximum": maximum, "minimum": 0})
 
 
-def write(kind, monitor, expected, target, led_root=Path("/sys/class/leds")):
+def write(kind, monitor, expected, target, led_root=Path("/sys/class/leds"), *, compositor="default"):
     validate_reading(expected)
     if type(target) is not int or not expected["minimum"] <= target <= expected["maximum"]:
         raise ValueError("invalid absolute brightness target")
     # Revalidate identity/range before writing. A changed DDC index, backlight,
     # range or removed monitor must not receive an old device's absolute target.
-    actual = read(kind, monitor, led_root)
+    actual = read(kind, monitor, led_root, compositor=compositor)
     identity = ("backend", "device", "minimum", "maximum")
     if any(actual[key] != expected[key] for key in identity):
         raise ValueError("brightness device/range changed; target discarded")
@@ -154,9 +147,11 @@ def request(value):
             or value.get("kind") not in {"brightness", "keyboard"}
             or not isinstance(value.get("monitor"), str) or not 0 < len(value["monitor"]) <= 256):
         raise ValueError("invalid brightness request")
+    # An older, still-running panel does not send this field.
+    compositor = value.get("compositor", "hyprland")
     if value["operation"] == "read":
-        return read(value["kind"], value["monitor"])
-    return write(value["kind"], value["monitor"], value.get("expected"), value.get("target"))
+        return read(value["kind"], value["monitor"], compositor=compositor)
+    return write(value["kind"], value["monitor"], value.get("expected"), value.get("target"), compositor=compositor)
 
 
 def serve(input_stream=None, output_stream=None):
@@ -191,11 +186,15 @@ def main():
     parser.add_argument("operation", choices=("read", "write"))
     parser.add_argument("kind", choices=("brightness", "keyboard"))
     parser.add_argument("monitor")
+    parser.add_argument("--compositor", choices=("default", "hyprland"), default="default")
     parser.add_argument("--expected", type=json.loads)
     parser.add_argument("--target", type=int)
     args = parser.parse_args()
     try:
-        result = read(args.kind, args.monitor) if args.operation == "read" else write(args.kind, args.monitor, args.expected, args.target)
+        if args.operation == "read":
+            result = read(args.kind, args.monitor, compositor=args.compositor)
+        else:
+            result = write(args.kind, args.monitor, args.expected, args.target, compositor=args.compositor)
         print(json.dumps(result))
         return 0
     except ERRORS as error:

@@ -114,7 +114,8 @@ configuration, and external helpers such as `keylight-ctl`.
    just the exit status. Retired wrappers are not in the package; leave any
    old home copies in place until you've migrated their callers.
    Remove stale Harmony root overrides from the relevant environment or
-   drop-in. Leave the existing Hyprland `require("harmony")` and Voxtype
+   drop-in. Run `harmony-config hyprland` to retain the launcher grab and
+   screenshot selector. Leave the existing Hyprland `require("harmony")` and Voxtype
    configuration in place; the package ships integration files but doesn't
    edit that configuration.
 

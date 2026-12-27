@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import "components/PanelStyle.js" as Style
 
 // Only this component touches the compositor. The service owns all state.
@@ -11,6 +10,10 @@ Scope {
     required property var services
     required property var context
 
+    CompositorIntegration {
+        id: desktop
+        compositor: root.services.settings.snapshot.compositor ?? "default"
+    }
     QtObject {
         id: desktopServices
         readonly property var notificationState: root.services.notificationState
@@ -18,8 +21,7 @@ Scope {
         readonly property var settings: root.services.settings
         readonly property bool animationsEnabled: root.services.animationsEnabled
         property var notificationScreen: null
-        readonly property var monitors: Hyprland.monitors.values
-        readonly property var toplevels: Hyprland.toplevels.values
+        readonly property var compositor: desktop
         readonly property bool notificationCaptureActive: root.context.captureActive
     }
     Variants {

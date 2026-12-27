@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Select a compositor integration without activating it."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import tempfile
+
+
+SHARE = Path.home() / ".local/share/harmony"
+TOKENS = re.compile(r'"(?:\\[\s\S]|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/|,')
+SPACE = re.compile(r"[ \t\r\n]*")
+
+
+def read_regular(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None, 0o600
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"not a regular file: {path}")
+    return path.read_bytes(), stat.S_IMODE(info.st_mode)
+
+
+def normalized(text):
+    """Mask comments and trailing commas without shifting source offsets."""
+    plain = list(text)
+    commas = []
+    for token in TOKENS.finditer(text):
+        if token[0].startswith("/"):
+            plain[token.start():token.end()] = " " * len(token[0])
+        elif token[0] == ",":
+            commas.append(token.start())
+    result = "".join(plain)
+    for index in commas:
+        next_token = SPACE.match(result, index + 1).end()
+        if result[next_token:next_token + 1] in ("}", "]"):
+            previous = index - 1
+            while previous >= 0 and result[previous] in " \t\r\n":
+                previous -= 1
+            if previous >= 0 and result[previous] not in "[{,:":
+                plain[index] = " "
+    return "".join(plain)
+
+
+def invalid_constant(_):
+    raise ValueError("invalid JSON constant")
+
+
+def select(text, compositor, jsonc):
+    payload = normalized(text) if jsonc else text
+    obj = json.loads(payload, parse_constant=invalid_constant)
+    if not isinstance(obj, dict):
+        raise ValueError("settings must contain a JSON object")
+    opening = SPACE.match(payload).end()
+    if "compositor" not in obj:
+        newline = "\r\n" if "\r\n" in text else "\n"
+        field = newline + '  "compositor": ' + json.dumps(compositor) + ("," if obj else "")
+        tail = text[opening + 1:]
+        if not tail.startswith(("\n", "\r\n")):
+            tail = newline + tail
+        return text[:opening + 1] + field + tail
+
+    # The full document parsed above. Walk top-level values to locate the
+    # setting without changing comments, nested fields, or unrelated spacing.
+    decoder = json.JSONDecoder()
+    index = opening + 1
+    spans = []
+    while True:
+        start = SPACE.match(payload, index).end()
+        if payload[start] == "}":
+            break
+        key, end = decoder.raw_decode(payload, start)
+        value_start = SPACE.match(payload, SPACE.match(payload, end).end() + 1).end()
+        _, end = decoder.raw_decode(payload, value_start)
+        if key == "compositor":
+            spans.append((value_start, end))
+        delimiter = SPACE.match(payload, end).end()
+        index = delimiter + (payload[delimiter] == ",")
+    if len(spans) != 1:
+        raise ValueError("duplicate compositor setting")
+    if obj["compositor"] == compositor:
+        return text
+    start, end = spans[0]
+    return text[:start] + json.dumps(compositor) + text[end:]
+
+
+def write_atomic(path, data, mode, *, create=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            os.fchmod(stream.fileno(), mode)
+            stream.write(data)
+        if create:
+            os.link(temporary, path)
+        else:
+            os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def configure(compositor):
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    if not config.is_absolute():
+        raise ValueError("XDG_CONFIG_HOME must be absolute")
+    settings = config / "harmony/settings.jsonc"
+    data, mode = read_regular(settings)
+    if data is None:
+        legacy = settings.with_suffix(".json")
+        old_data, old_mode = read_regular(legacy)
+        if old_data is not None:
+            settings, data, mode = legacy, old_data, old_mode
+    try:
+        updated = select(data.decode("utf-8") if data is not None else "{}\n",
+                         compositor, settings.suffix == ".jsonc").encode("utf-8")
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"{settings}: {error}") from error
+
+    if compositor == "hyprland":
+        module = config / "hypr/harmony.lua"
+        source = (SHARE / "integrations/hyprland/harmony.lua").read_bytes()
+        existing, _ = read_regular(module)
+        if existing is None:
+            write_atomic(module, source, 0o644, create=True)
+        elif existing != source:
+            raise ValueError(f"{module} differs from the packaged helper; review and update it manually")
+
+    if updated != data:
+        write_atomic(settings, updated, mode, create=data is None)
+    print(f"{settings}: compositor = {compositor}")
+    if compositor == "hyprland":
+        print(f'{module}: add require("harmony") to your Hyprland config if it is not already loaded.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("compositor", choices=("default", "hyprland"))
+    args = parser.parse_args()
+    try:
+        if os.geteuid() == 0:
+            raise ValueError("run as your desktop user, not root")
+        configure(args.compositor)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"harmony-config: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

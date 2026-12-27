@@ -97,7 +97,7 @@ across displays. It samples at startup and refreshes all readings together
 expanded and a 15s tick while hidden. Disk and uptime update less often.
 `SystemStats` sends visibility over stdin and reads JSON snapshots from
 stdout. Disclosure changes never clear readings or delay the transition.
-Keep awake reports stopped hypridle separately from the requested inhibition.
+Keep awake appears only when Harmony owns idle handling.
 Do not disturb and its sound synchronization feedback live in history.
 
 Central decisions: `20261007-configure-harmony-semantic-colors-through-settings.md`

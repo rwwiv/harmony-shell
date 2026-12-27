@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from idle_intent import load, state_path
+from compositor_backend import resume_command
 from idle_inhibitors import ScreenSaver
 
 
@@ -19,14 +19,14 @@ LOG = logging.getLogger("harmony-idle")
 
 
 class Session:
-    def __init__(self, gio, glib, config):
+    def __init__(self, gio, glib, config, compositor):
         self.gio, self.glib = gio, glib
+        self.resume_command = resume_command(compositor)
         self.loop = glib.MainLoop()
         self.config = config
         self.bus = gio.bus_get_sync(gio.BusType.SYSTEM)
         self.bus.set_exit_on_close(False)
         self.bus.connect("closed", lambda *_: self.fail("system bus disconnected"))
-        self.state, self.key = state_path(os.environ)
         self.delay_fd = None
         self.lock_deadline = None
         self.sleeping = False
@@ -44,10 +44,6 @@ class Session:
                                   self.gio.DBusCallFlags.NO_AUTO_START, 1500, None)
 
     def start(self):
-        legacy = self.run_command(["systemctl", "--user", "show", "--property=ActiveState",
-                                   "--value", "hypridle.service"], 1)
-        if legacy not in ("inactive", "failed"):
-            raise ValueError("stop hypridle before starting Harmony idle; legacy owner not confirmed inactive")
         session = self.call(MANAGER, "GetSession", self.glib.Variant("(s)", ("auto",)), "(o)").unpack()[0]
         self.bus.signal_subscribe(LOGIN, MANAGER, "PrepareForSleep", PATH, None,
                                   self.gio.DBusSignalFlags.NONE, self.prepare, None)
@@ -111,13 +107,6 @@ class Session:
         LOG.error("%s", message)
         self.failed = True
         self.loop.quit()
-
-    def keep_awake(self):
-        try:
-            return load(self.state, self.key)["enabled"]
-        except (OSError, ValueError) as error:
-            LOG.error("Keep awake intent unavailable; using normal idle policy: %s", error)
-            return False
 
     def run_command(self, argv, timeout, *, report=True):
         try:
@@ -193,19 +182,22 @@ class Session:
             except self.glib.Error as error:
                 self.fail(f"could not renew sleep delay: {error}")
                 return
-            self.resume_timer = self.glib.timeout_add(1000, self.resume)
+            if self.resume_command:
+                self.resume_timer = self.glib.timeout_add(1000, self.resume)
 
     def resume(self):
         self.resume_timer = 0
-        self.run_command(["system-wake"], 2)
+        result = self.run_command(self.resume_command, 0.35)
+        if result is not None and result != "ok":
+            LOG.warning("display resume not confirmed: %s", result[:300])
         return False
 
     def event(self, event):
+        # Older idle.qml processes still send wake until the next restart.
         if event == b"wake":
-            if not self.sleeping and not self.resume_timer:
-                self.run_command(["system-wake"], 2)
-        elif event in (b"lock", b"suspend"):
-            if self.sleeping or self.screensaver_inhibited or self.system_inhibited or self.keep_awake():
+            return
+        if event in (b"lock", b"suspend"):
+            if self.sleeping or self.screensaver_inhibited or self.system_inhibited:
                 return
             if event == b"lock":
                 self.request_lock()
@@ -253,7 +245,9 @@ def main():
 
     logging.basicConfig(level=logging.INFO, format="harmony-idle: %(levelname)s %(message)s")
     try:
-        return Session(Gio, GLib, sys.argv[1]).run()
+        # A running older idle.qml can restart the helper during a package upgrade.
+        compositor = sys.argv[2] if len(sys.argv) > 2 else "hyprland"
+        return Session(Gio, GLib, sys.argv[1], compositor).run()
     except (GLib.Error, OSError, ValueError) as error:
         LOG.error("session bridge failed: %s", error)
         return 1

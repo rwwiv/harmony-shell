@@ -1,11 +1,11 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 
 Scope {
     id: root
     required property var controller
+    required property var eventSource
     required property string helperPath
     property bool active: false
     property bool ready: false
@@ -142,10 +142,10 @@ Scope {
         worker.running = false;
     }
     Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name === "custom" && String(event.data).startsWith("harmony-lock-v1|"))
-                root.observe(String(event.data).slice("harmony-lock-v1|".length));
+        target: root.eventSource
+        function onCustomEvent(message) {
+            if (message.startsWith("harmony-lock-v1|"))
+                root.observe(message.slice("harmony-lock-v1|".length));
         }
     }
     Process {

@@ -18,15 +18,16 @@ build() {
 }
 
 package_harmony-shell() {
-    pkgdesc='Harmony desktop shell and session locker for Hyprland'
+    pkgdesc='Harmony desktop shell and session locker for Wayland'
     license=(MIT Apache-2.0 OFL-1.1 Unicode-3.0)
-    depends=(bash coreutils glib2 glibc hyprland networkmanager pam python
+    depends=(bash coreutils glib2 glibc networkmanager pam python
              python-gobject qt6-declarative quickshell systemd systemd-libs
              ttf-jetbrains-mono-nerd util-linux)
     optdepends=('brightnessctl: display and keyboard backlight controls'
                 'cliphist: clipboard history'
                 'fprintd: fingerprint unlock'
                 'gtk3: XDG desktop entry launching'
+                'hyprland: compositor integration'
                 'libnotify: launcher and screenshot notifications'
                 'libxkbcommon: physical key code labels'
                 'numbat: launcher calculations'
@@ -34,9 +35,9 @@ package_harmony-shell() {
                 'pipewire-pulse: audio control through pactl'
                 'pyside6: launcher icons and clipboard previews'
                 'python-pillow: screenshots'
-                'satty: screenshot annotation'
+                'satty>=0.23.1: screenshot annotation'
                 'tailscale: VPN controls'
-                'uwsm: application launch scopes'
+                'uwsm: application launch scopes and logout in UWSM sessions'
                 'voxtype: dictation integration'
                 'wireplumber: audio control through wpctl'
                 'wl-clipboard: clipboard and screenshot copying')

@@ -16,7 +16,7 @@ from install import (
 
 
 SOURCE = Path(__file__).resolve().parents[1]
-REQUIRED_COMMANDS = (SYSTEM_PYTHON, "quickshell", "hyprctl", "systemctl", "setpriv", "timeout")
+REQUIRED_COMMANDS = (SYSTEM_PYTHON, "quickshell", "systemctl", "systemd-run", "setpriv", "timeout")
 SYSTEM_RUNTIME = (Path("/usr/share/harmony/panel.qml"), Path("/usr/lib/systemd/user/harmony-shell.service"))
 
 

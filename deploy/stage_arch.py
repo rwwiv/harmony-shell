@@ -20,6 +20,7 @@ DISABLE_QML_RELOAD = b"//@ pragma Env QS_DISABLE_FILE_WATCHER = 1\n"
 # state, and external helpers such as keylight-ctl) must not be rewritten.
 PYTHON_SHARE_DEFAULT = 'Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony"'
 PATH_REPLACEMENTS = {
+    "bin/harmony-config": {'Path.home() / ".local/share/harmony"': f'Path("{SHARE}")'},
     "bin/harmony-ipc": {"$HOME/.local/share/harmony": SHARE},
     "bin/harmony-lock": {
         "$HOME/.local/share/harmony": SHARE,

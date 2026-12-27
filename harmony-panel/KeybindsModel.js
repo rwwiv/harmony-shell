@@ -4,8 +4,8 @@ var maxBytes = 2 * 1024 * 1024;
 var maxBindings = 4096;
 // Most specific first: Hyper includes every modifier that makes up Meh.
 var modifierAliases = [
-    {name: "Hyper", mask: 77, modifiers: ["Super", "Ctrl", "Alt", "Shift"]},
-    {name: "Meh", mask: 13, modifiers: ["Ctrl", "Alt", "Shift"]}
+    {name: "Hyper", modifiers: ["Super", "Ctrl", "Alt", "Shift"]},
+    {name: "Meh", modifiers: ["Ctrl", "Alt", "Shift"]}
 ];
 var categories = ["Applications", "Search & clipboard", "Windows", "Workspaces", "Capture & session", "Audio & media", "Display & input", "Desktop", "Other"];
 
@@ -29,25 +29,15 @@ function byteLength(text) {
     return size;
 }
 
-function physicalCode(binding) {
-    var key = typeof binding.key === "string" ? binding.key : "";
-    if (/^code:[0-9]+$/.test(key))
-        return key;
-    return !key && Number.isInteger(binding.keycode) && binding.keycode > 0 ? "code:" + binding.keycode : "";
-}
-
 function trigger(binding, keyNames) {
-    var key = typeof binding.key === "string" ? binding.key : "";
-    var rawCode = physicalCode(binding);
-    if (rawCode) {
-        var code = String(Number(rawCode.slice(5)));
+    var key = binding.key;
+    if (binding.code !== null) {
+        var code = String(binding.code);
         var resolved = keyNames && Object.prototype.hasOwnProperty.call(keyNames, code) ? keyNames[code] : "";
         if (typeof resolved !== "string" || !resolved || /^(NoSymbol|VoidSymbol)$/i.test(resolved))
             return "code:" + code;
         key = resolved;
     }
-    if (!key && binding.catch_all === true)
-        return "Any key";
     var names = {
         space: "Space", return: "Enter", kp_enter: "Numpad Enter", escape: "Esc", tab: "Tab",
         iso_left_tab: "Tab", backspace: "Backspace", delete: "Delete", insert: "Insert",
@@ -75,33 +65,27 @@ function chord(binding, keyNames, expanded) {
     var key = trigger(binding, keyNames);
     if (!key)
         return "";
-    var mask = binding.modmask;
-    if (!Number.isInteger(mask) || mask < 0 || mask > 255)
-        throw new Error("Invalid binding data");
+    var modifiers = binding.modifiers;
     var parts = [];
     if (!expanded) {
         for (var alias = 0; alias < modifierAliases.length; alias++) {
-            if ((mask & modifierAliases[alias].mask) === modifierAliases[alias].mask) {
+            if (modifierAliases[alias].modifiers.every(modifier => modifiers.includes(modifier))) {
                 parts.push(modifierAliases[alias].name);
-                mask &= ~modifierAliases[alias].mask;
+                modifiers = modifiers.filter(modifier => !modifierAliases[alias].modifiers.includes(modifier));
                 break;
             }
         }
     }
-    var modifiers = [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"], [2, "Caps Lock"], [16, "Mod2"], [32, "Mod3"], [128, "Mod5"]];
-    for (var i = 0; i < modifiers.length; i++) {
-        if (mask & modifiers[i][0])
-            parts.push(modifiers[i][1]);
-    }
+    parts = parts.concat(modifiers);
     parts.push(key);
     var result = parts.join(" + ");
     if (binding.release === true)
         result += " (release)";
-    if (binding.longPress === true)
+    if (binding.hold === true)
         result += " (hold)";
     if (binding.repeat === true)
         result += " (repeat)";
-    if (binding.mouse === true)
+    if (binding.drag === true)
         result += " (drag)";
     return result;
 }
@@ -140,44 +124,20 @@ function compareRows(a, b) {
     return categories.indexOf(a.category) - categories.indexOf(b.category) || compareText(a.key, b.key) || compareText(a.action, b.action);
 }
 
-function parse(text, keyNames) {
-    if (typeof text !== "string" || text.length > maxBytes || byteLength(text) > maxBytes)
-        throw new Error("Binding response too large");
-    var bindings;
-    try {
-        bindings = JSON.parse(text);
-    } catch (error) {
-        // JSON engine errors can quote input, including private command arguments.
-        throw new Error("Invalid binding response");
-    }
-    if (!Array.isArray(bindings) || bindings.length > maxBindings)
-        throw new Error("Invalid binding list");
+function rowsFor(bindings, keyNames) {
     var rows = [];
-    var seen = Object.create(null);
     for (var i = 0; i < bindings.length; i++) {
         var binding = bindings[i];
-        if (!binding || typeof binding !== "object" || Array.isArray(binding))
-            throw new Error("Invalid binding data");
-        var description = typeof binding.description === "string" ? binding.description.trim() : "";
-        if (!description || /^Observe Harmony /i.test(description) || /^switch:/i.test(binding.key || ""))
-            continue;
         var key = chord(binding, keyNames);
         if (!key)
             continue;
-        var submap = typeof binding.submap === "string" ? binding.submap.trim() : "";
-        var group = category(description);
-        // Dispatcher/arg participate only in identity, never display or execution.
-        // Retain conflicting actions even when their descriptions are identical.
-        var identity = JSON.stringify([key, binding.keycode, description, submap, binding.release === true, binding.dispatcher, binding.arg]);
-        if (seen[identity])
-            continue;
-        seen[identity] = true;
-        var action = description;
-        if (submap) {
-            key = "[" + submap + "] " + key;
-            action += " [" + submap + "]";
+        var group = category(binding.description);
+        var action = binding.description;
+        if (binding.context) {
+            key = "[" + binding.context + "] " + key;
+            action += " [" + binding.context + "]";
         }
-        var rawCode = physicalCode(binding);
+        var rawCode = binding.code === null ? "" : "code:" + binding.code;
         var expandedKey = chord(binding, keyNames, true);
         rows.push({key: key, action: action, category: group, needsKeymap: !!rawCode && !keyNames, search: (key + " " + expandedKey + " " + action + " " + group + (rawCode ? " " + rawCode : "")).toLowerCase()});
     }

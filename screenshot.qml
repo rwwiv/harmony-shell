@@ -40,14 +40,19 @@ ShellRoot {
             if (line.length > 16384 || requestId || !announced)
                 throw new Error("Unexpected capture request");
             const request = JSON.parse(line);
+            // Older running panels did not include a compositor in the request.
+            const compositor = request.compositor ?? (request.compositorSnapshot === false ? "default" : "hyprland");
             if (request.version !== 1 || !Number.isSafeInteger(request.id) || request.id <= 0
                     || !Number.isFinite(request.requestedAt) || typeof request.displayName !== "string"
                     || request.displayName.length > 512 || !request.palette?.text || !request.palette?.surface
+                    || !["default", "hyprland"].includes(compositor)
+                    || (compositor === "default" && (!request.displayName || request.profiling))
                     || !request.palette?.accent || !["white", "accent"].includes(request.outlineStyle)
                     || typeof request.flash !== "boolean" || typeof request.preview !== "boolean"
                     || typeof request.profiling !== "boolean")
                 throw new Error("Invalid capture request");
             requestId = request.id;
+            request.compositor = compositor;
             Shared.PopupStyle.palette = request.palette;
             if (!capture.open(request))
                 finish(false, "Capture worker is not ready for a new request");

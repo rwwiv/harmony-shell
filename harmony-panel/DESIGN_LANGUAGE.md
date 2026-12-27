@@ -2035,8 +2035,8 @@ Details and no invented properties; with no battery, the bar module is hidden.
 **Controls** `native`. Use the standard popup width so switching to history
 keeps the frame in motion. Start with brightness and a reserved percentage
 when available. Keep awake and Dark style use labelled switch rows with
-one Tab stop each. Keep awake
-shows your requested value; logind lock acquisition is confirmed separately
+one Tab stop each. Keep awake is shown only when Harmony idle handling is
+enabled. It shows your requested value; logind lock acquisition is confirmed separately
 and failure is reported without rolling back intent. CPU and memory readings
 on the left disclose weather and system details. The power icon on the right
 opens a dropdown with the account and host above the session actions. A
@@ -2295,7 +2295,7 @@ The owner checks these on hardware, because no fixture can:
 - the Heading weight's availability and its two-signal test in the system font;
 - Priority and On paint remaining distinct;
 - Space choosing on release, with a key held from the opener never committing;
-- the mode copy against the live mako and hypridle setup;
+- the mode copy against the live notification and idle services;
 - the spacing changes in Audio and Battery;
 - the neutral focus ring's look;
 - `t.pendingDelay` and Audio's readback deadline against real services;

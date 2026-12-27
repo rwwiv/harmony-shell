@@ -67,6 +67,8 @@ transport and compositor facts; the resident panel owns supported actions,
 value validation, and behavior.
 No installation starts/enables services, reloads Hyprland, installs
 OS packages, or changes the user's Voxtype configuration automatically.
+Prefer compositor compatibility over coupling to ecosystem tools. Keep awake
+belongs to Harmony's own idle handling; don't probe or manage external idle daemons.
 
 The keybind reference reads described live bindings, never executes them, and
 keeps each category intact. Balance columns using the actual row renderer's

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../components" as Components
@@ -13,7 +12,7 @@ Scope {
     id: root
 
     property var activeScreen: null
-    readonly property string focusedMonitorName: Hyprland.focusedMonitor?.name || ""
+    property string focusedMonitorName: ""
     property bool entranceCovered: false
     property bool passwordServiceReady: false
     property bool startupComplete: false

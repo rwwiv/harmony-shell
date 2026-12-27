@@ -7,7 +7,6 @@ import "components/motion"
 import "components/PopupPalette.js" as PopupPalette
 import "RuntimePaths.js" as Paths
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
@@ -51,7 +50,7 @@ Scope {
     readonly property alias tunnelsState: tunnelsState
     readonly property var dndState: notificationState?.dndState ?? null
     readonly property var notificationState: notificationsLoader.item
-    readonly property alias idleState: idleState
+    readonly property IdleClient idleState: idleLoader.item as IdleClient
     readonly property alias recordingState: recordingService
     readonly property bool nativeScreenshot: Quickshell.env("HARMONY_NATIVE_SCREENSHOT") !== "0"
     readonly property bool primaryPanel: Quickshell.env("HARMONY_PANEL_PRIMARY") === "1"
@@ -62,6 +61,7 @@ Scope {
     readonly property var calendarState: calendarService.active ? calendarService : null
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
+    readonly property alias compositor: desktop
     readonly property alias moduleOrder: moduleOrder
     readonly property alias launcherRouting: launcherRouting
     readonly property bool modalPanelVisible: sessionHost.shown || keybindsHost.shown
@@ -112,36 +112,10 @@ Scope {
         value: root.helperDirectory + "/color_scheme_apply.py"
     }
     readonly property var trayItems: SystemTray.items.values
-    readonly property var workspaces: Hyprland.workspaces.values
-    readonly property var monitors: Hyprland.monitors.values
-    readonly property var toplevels: Hyprland.toplevels.values
-    readonly property bool fullscreenEdgeReveal: primaryPanel
-    // Quickshell refreshes workspaces on fullscreen events, but the internal
-    // mode lives in j/clients. Coalesce event bursts once for all outputs.
-    Timer {
-        id: refreshFullscreen
-        interval: 50
-        running: root.fullscreenEdgeReveal
-        onTriggered: {
-            Hyprland.refreshMonitors();
-            Hyprland.refreshToplevels();
-        }
-    }
-    Connections {
-        target: Hyprland
-        enabled: root.fullscreenEdgeReveal
-        function onRawEvent(event) {
-            if (["fullscreen", "openwindow", "workspacev2", "movewindowv2", "moveworkspacev2", "activespecial", "monitoraddedv2", "monitorremoved"].includes(event.name))
-                refreshFullscreen.restart();
-        }
-    }
-    function activateWorkspace(workspace) {
-        // A stale delegate must not target a workspace that has disappeared.
-        if (!workspace || !root.workspaces.includes(workspace)) {
-            console.warn("Workspace activation skipped: workspace no longer exists");
-            return;
-        }
-        workspace.activate();
+    CompositorIntegration {
+        id: desktop
+        compositor: panelSettings.snapshot.compositor
+        refreshFullscreen: root.primaryPanel
     }
     readonly property alias batteryActions: batteryActions
     readonly property alias onlineAccountsActions: onlineAccountsActions
@@ -327,7 +301,7 @@ Scope {
                     popovers.dismiss();
                     return;
                 }
-                const name = screenName || Hyprland.focusedMonitor?.name;
+                const name = screenName || desktop.focusedOutput;
                 const host = popovers.hosts.find(candidate => candidate.screen?.name === name) ?? (!screenName ? popovers.hosts[0] : null);
                 if (host)
                     host.openHistory(keyboard);
@@ -355,10 +329,18 @@ Scope {
             })
         }
     }
-    IdleState {
-        id: idleState
-        helperDirectory: root.helperDirectory
-        nativeIdle: panelSettings.snapshot.idle.enabled
+    Loader {
+        id: idleLoader
+        active: panelSettings.snapshot.idle.enabled
+        sourceComponent: IdleClient {
+            socketPath: Quickshell.env("HARMONY_IDLE_CONTROL_SOCKET") || ""
+        }
+    }
+    IpcHandler {
+        target: "idle"
+        function toggleKeepAwake(): bool {
+            return root.idleState?.toggle() ?? false;
+        }
     }
     RecordingState {
         id: recordingService
@@ -388,10 +370,11 @@ Scope {
         coordinator: popovers
         surface: sessionHost
         screens: Quickshell.screens
-        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        focusedScreen: desktop.focusedOutput
     }
     SessionSurface {
         id: sessionHost
+        nativeGrab: desktop.hyprland
         adwaita: root.adwaitaPopupTheme
         screenshotBusy: screenshotSurface.busy
         animationsEnabled: root.animationsEnabled
@@ -401,14 +384,15 @@ Scope {
     }
     SessionConfirmationSurface {
         id: sessionConfirmation
+        nativeGrab: desktop.hyprland
         adwaita: root.adwaitaPopupTheme
         enabled: root.sessionActionsAvailable
         animationsEnabled: root.animationsEnabled
     }
     KeybindsSurface {
         id: keybindsHost
-        compositor: Hyprland
-        enabled: root.primaryPanel && Quickshell.env("HARMONY_KEYBINDS") !== "0"
+        compositor: desktop
+        enabled: root.primaryPanel && desktop.bindingsCommand.length > 0 && Quickshell.env("HARMONY_KEYBINDS") !== "0"
         coordinator: popovers
         sessionSurface: sessionHost
         screenshotBusy: screenshotSurface.busy
@@ -420,6 +404,7 @@ Scope {
     }
     ScreenshotLauncher {
         id: screenshotSurface
+        compositor: desktop.compositor
         entrypointPath: root.screenshotServicePath
         screenshotService: screenshotWorker
         active: root.primaryPanel && root.nativeScreenshot
@@ -436,26 +421,34 @@ Scope {
         animationsEnabled: root.animationsEnabled
         helperPath: root.helperDirectory + "/screenshot.py"
         screenshotService: screenshotWorker
-        focusedScreen: Hyprland.focusedMonitor?.name || ""
+        focusedScreen: desktop.focusedOutput
         suppressed: !screenshotSurface.previewEnabled
+    }
+    function captureFallbackDisplay(): bool {
+        const screenName = Quickshell.screens[0]?.name;
+        return !!screenName && screenshotSurface.open(screenName);
     }
     IpcHandler {
         target: "screenshot"
         function capture(): bool {
             if (!root.nativeScreenshot || screenshotSurface.busy)
                 return false;
+            if (!desktop.captureSnapshotCommand.length)
+                return root.captureFallbackDisplay();
             // Keep the current view mapped for the frozen frame. Its input
             // handoff follows busy, including startup failure and cancellation.
             return screenshotSurface.open();
         }
         function captureDisplay(): bool {
-            const screenName = Hyprland.focusedMonitor?.name;
-            if (!root.nativeScreenshot || screenshotSurface.busy || !screenName)
+            if (!root.nativeScreenshot || screenshotSurface.busy)
                 return false;
-            return screenshotSurface.open(screenName);
+            if (!desktop.captureSnapshotCommand.length)
+                return root.captureFallbackDisplay();
+            const screenName = desktop.focusedOutput;
+            return !!screenName && screenshotSurface.open(screenName);
         }
         function profile(): bool {
-            return screenshotSurface.open("", true);
+            return desktop.captureSnapshotCommand.length > 0 && screenshotSurface.open("", true);
         }
         function outline(style: string): bool {
             if (screenshotSurface.busy || !["white", "accent"].includes(style))
@@ -483,7 +476,7 @@ Scope {
         sessionSurface: sessionHost
         screenshotBusy: screenshotSurface.busy
         screens: Quickshell.screens
-        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        focusedScreen: desktop.focusedOutput
         barShown: barVisibility.shown
     }
     NetworkRouting {
@@ -491,7 +484,7 @@ Scope {
         sessionSurface: sessionHost
         screenshotBusy: screenshotSurface.busy
         screens: Quickshell.screens
-        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        focusedScreen: desktop.focusedOutput
         barShown: barVisibility.shown
     }
     TrayRouting {
@@ -499,14 +492,14 @@ Scope {
         sessionSurface: sessionHost
         screenshotBusy: screenshotSurface.busy
         screens: Quickshell.screens
-        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        focusedScreen: desktop.focusedOutput
         trayItems: root.trayItems
         barShown: barVisibility.shown
     }
     OsdState {
         id: osd
         screens: Quickshell.screens
-        focusedScreen: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        focusedScreen: desktop.focusedOutput
         audioInput: root.audioInput
         audioOutput: root.audioOutput
     }
@@ -524,6 +517,7 @@ Scope {
         id: osdBrightnessObserver
         controller: osd
         helperPath: root.helperDirectory + "/osd_brightness.py"
+        compositor: desktop.compositor
         enabled: root.primaryPanel
     }
     OsdKeyboardObserver {
@@ -535,8 +529,9 @@ Scope {
     }
     OsdLockObserver {
         controller: osd
+        eventSource: desktop
         helperPath: root.helperDirectory + "/osd_lock_state.py"
-        active: root.primaryPanel
+        active: root.primaryPanel && desktop.hyprland
     }
     Loader {
         active: root.primaryPanel
@@ -556,7 +551,7 @@ Scope {
     }
     OsdInput {
         router: osdRouting
-        eventSource: Hyprland
+        eventSource: desktop
         active: root.primaryPanel
     }
     KeylightState {

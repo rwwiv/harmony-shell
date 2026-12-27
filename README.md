@@ -1,16 +1,15 @@
 # Harmony Shell
 
-A Hyprland desktop shell built with Quickshell: panel, launcher, notifications,
+A Wayland desktop shell built with Quickshell: panel, launcher, notifications,
 OSD, keyboard shortcut reference, screenshot UI, authentication agent, and a
-Voxtype OSD theme.
+Voxtype OSD theme. Hyprland is an optional compositor integration.
 
 ## Install
 
-Use Arch Linux with Hyprland, Quickshell 0.3.2, Python
-3.11 or newer, and systemd user services. See [dependencies](docs/DEPENDENCIES.md)
-for OS packages and optional features. No custom Hyprland or Voxtype build is
-required by this installer. The live baseline was Hyprland 0.57.2 and Quickshell
-0.3.2; older versions are not verified.
+Use Arch Linux with Quickshell 0.3.2, Python 3.11 or newer, and systemd user
+services in a Wayland session. See [dependencies](docs/DEPENDENCIES.md) for
+compositor protocol requirements and optional features. The live baseline
+is Hyprland 0.57.2 with Quickshell 0.3.2; other compositors aren't yet verified.
 
 `makepkg -fsi` from the checkout builds and installs the shell, locker, and
 SDDM theme without activating them. See [Arch packages](deploy/README.md#arch-packages)
@@ -19,13 +18,14 @@ previously ran `setup.sh`. The old installer is not needed for migration.
 
 Import the graphical session
 environment into the systemd user manager using your session manager (UWSM
-already handles this). The installed services need `WAYLAND_DISPLAY`,
-`HYPRLAND_INSTANCE_SIGNATURE`, `XDG_CURRENT_DESKTOP`, and a session D-Bus.
+already handles this). The installed services need `WAYLAND_DISPLAY` and a
+session D-Bus. Import `HYPRLAND_INSTANCE_SIGNATURE` too if you're using the
+Hyprland integration.
 
 ## Connect your desktop
 
-Copy `/usr/share/harmony/integrations/hyprland/harmony.lua` to
-`~/.config/hypr/harmony.lua`, then load it once after ordinary bindings:
+On Hyprland, run `harmony-config hyprland` to select the integration and
+install its Lua helper. Load it once after ordinary bindings:
 
 ```lua
 require("harmony")
@@ -38,8 +38,9 @@ native screenshot service; the old Capture strip and Super+Ctrl+C are retired.
 The integration observes native compositor events; it does not supply your
 whole Hyprland configuration. See [integration notes](docs/INTEGRATIONS.md).
 
-`harmony-ipc panel keybinds toggle` toggles the native keyboard shortcut reference. It reads
-Hyprland's current described bindings, groups them into balanced columns, and keeps section headers
+When the Hyprland integration is selected, `harmony-ipc panel keybinds toggle`
+opens the shortcut reference. It reads Hyprland's current described bindings,
+groups them into balanced columns, and keeps section headers
 visible while scrolling. The sheet grabs input while you edit the
 filter; press Enter or click the results to finish editing without clearing
 the query. Press Esc, click outside, or toggle again to close. Rows are

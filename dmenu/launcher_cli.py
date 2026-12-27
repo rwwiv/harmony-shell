@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import select
+import shutil
 import signal
 import subprocess
 import sys
@@ -103,6 +104,16 @@ def validate_desktop_id(desktop_id):
         raise ValueError("picker returned an invalid desktop ID")
 
 
+def application_scope(command):
+    journal = ["systemd-cat", "--identifier=harmony-launcher", "--", *command]
+    if os.environ.get("HARMONY_UWSM_ACTIVE") == "1" and (uwsm_app := shutil.which("uwsm-app")):
+        return [uwsm_app, "-t", "scope", "--", *journal]
+    # A new process group alone stays in Harmony's service cgroup and would
+    # be killed on a shell restart. Keep the handoff in an app scope instead.
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+            "--slice=app.slice", "--property=PartOf=graphical-session.target", "--", *journal]
+
+
 def launch_application(desktop_id):
     validate_desktop_id(desktop_id)
     # GTK preserves Terminal, DBusActivatable, Path, and Exec field codes.
@@ -110,7 +121,7 @@ def launch_application(desktop_id):
     # closes its helper pipes. systemd-cat execs GTK, preserving handoff status.
     try:
         process = run_owned(
-            ["uwsm-app", "-t", "scope", "--", "systemd-cat", "--identifier=harmony-launcher", "--", "gtk-launch", "--", desktop_id],
+            application_scope(["gtk-launch", "--", desktop_id]),
             start_new_session=True,
             stdin=subprocess.DEVNULL,
             stdout=sys.stderr,
@@ -138,7 +149,7 @@ def open_file(filename):
     # indefinitely on a stale filesystem before the handoff timeout starts.
     try:
         process = run_owned(
-            ["uwsm-app", "-t", "scope", "--", "systemd-cat", "--identifier=harmony-launcher", "--", "gio", "open", "--", path.as_uri()],
+            application_scope(["gio", "open", "--", path.as_uri()]),
             start_new_session=True, stdin=subprocess.DEVNULL, stdout=sys.stderr,
             timeout=15,
         )

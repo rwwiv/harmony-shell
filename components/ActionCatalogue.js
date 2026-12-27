@@ -59,13 +59,13 @@ var definitions = freeze([
         stateKey: "barVisible", stateRequired: true,
         activeLabel: "Hide top bar", inactiveLabel: "Show top bar"
     }),
-    command("workspace.layout", "Switch workspace layout", "Window management", "dwindle scrolling tiling", ["hyprland-workspace-layout-toggle"], {
+    route("workspace.layout", "Switch workspace layout", "Window management", "dwindle scrolling tiling", "compositor", "workspace.layout", {
         stateKey: "workspaceLayout", stateRequired: true, stateType: "string"
     }),
-    command("window.gaps", "Toggle window gaps", "Window management", "spacing borders tiling", ["hyprland-window-gaps-toggle"], {
+    route("window.gaps", "Toggle window gaps", "Window management", "spacing borders tiling", "compositor", "window.gaps", {
         stateKey: "gaps", stateRequired: true, activeLabel: "Remove window gaps", inactiveLabel: "Restore window gaps"
     }),
-    command("window.ratio", "Toggle single-window aspect ratio", "Window management", "square width size tiling", ["hyprland-window-single-square-aspect-toggle"], {
+    route("window.ratio", "Toggle single-window aspect ratio", "Window management", "square width size tiling", "compositor", "window.ratio", {
         stateKey: "singleWindowRatio", stateRequired: true
     }),
     route("display.internal", "Laptop display", "Display and input", "internal monitor screen enable disable", "workflow", "display.internal", { features: ["internalDisplay"] }),
@@ -81,7 +81,9 @@ var definitions = freeze([
     }),
     route("input.haptics", "Touchpad haptics", "Display and input", "dell feedback low mid high", "workflow", "input.haptics", { features: ["touchpadHaptics"] }),
 
-    command("accounts.online", "Open Online Accounts", "Settings", "google calendar credentials signin", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('gnome-online-accounts-gtk')"]),
+    command("accounts.online", "Open Online Accounts", "Settings", "google calendar credentials signin",
+        ["systemd-run", "--user", "--quiet", "--collect", "--service-type=exec",
+            "--property=PartOf=graphical-session.target", "--", "gnome-online-accounts-gtk"]),
     route("settings.appearance", "Appearance settings", "Settings", "font monospace style", "workflow", "settings.appearance"),
     route("settings.browser", "Default browser", "Settings", "firefox chromium zen web links", "workflow", "settings.browser"),
     route("settings.terminal", "Default terminal", "Settings", "ghostty alacritty foot kitty", "workflow", "settings.terminal"),
@@ -95,13 +97,13 @@ var definitions = freeze([
         description: "Choose an active configuration file; reload separately after editing."
     }),
     route("help.keybindings", "Keyboard shortcuts", "Help", "keybindings hotkeys learn", "panel", "keybinds"),
-    command("help.hyprland", "Hyprland documentation", "Help", "learn compositor wiki", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://wiki.hypr.land/')"]),
-    command("help.arch", "ArchWiki", "Help", "learn linux documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://wiki.archlinux.org/title/Main_page')"]),
-    command("help.neovim", "Neovim keymap reference", "Help", "learn lazyvim editor documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://www.lazyvim.org/keymaps')"]),
-    command("help.bash", "Bash reference", "Help", "learn shell documentation", ["hyprctl", "dispatch", "hl.dsp.exec_cmd('xdg-open https://devhints.io/bash')"]),
+    command("help.hyprland", "Hyprland documentation", "Help", "learn compositor wiki", ["xdg-open", "https://wiki.hypr.land/"]),
+    command("help.arch", "ArchWiki", "Help", "learn linux documentation", ["xdg-open", "https://wiki.archlinux.org/title/Main_page"]),
+    command("help.neovim", "Neovim keymap reference", "Help", "learn lazyvim editor documentation", ["xdg-open", "https://www.lazyvim.org/keymaps"]),
+    command("help.bash", "Bash reference", "Help", "learn shell documentation", ["xdg-open", "https://devhints.io/bash"]),
 
     route("session.lock", "Lock", "Session", "secure screen session", "session", "lock"),
-    command("session.logout", "Log out", "Session", "logout exit session", ["uwsm", "stop"], { confirmation: "Log out?" }),
+    command("session.logout", "Log out", "Session", "logout exit session", ["uwsm", "stop"], { features: ["UWSM session"], confirmation: "Log out?" }),
     command("session.suspend", "Sleep", "Session", "suspend power", ["systemctl", "suspend"], { features: ["suspend"] }),
     command("session.restart", "Restart", "Session", "reboot computer power", ["systemctl", "reboot", "--no-wall"], { confirmation: "Restart?" }),
     command("session.shutdown", "Shut down", "Session", "shutdown computer power off", ["systemctl", "poweroff", "--no-wall"], { confirmation: "Shut down?" })

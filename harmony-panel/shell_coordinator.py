@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import stat
+import subprocess
 import sys
 
 
@@ -24,13 +26,31 @@ LAUNCHER_REQUESTS = {
 LOG = logging.getLogger("harmony-shell")
 
 
+def uwsm_active():
+    uwsm = shutil.which("uwsm")
+    if uwsm is None:
+        return False
+    try:
+        result = subprocess.run(
+            [uwsm, "check", "is-active", "compositor-only"],
+            capture_output=True, text=True, timeout=1,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        LOG.warning("UWSM session check failed, using generic application scopes: %s", error)
+        return False
+    if result.returncode and result.stderr.strip():
+        LOG.warning("UWSM session check failed: %s", result.stderr.strip()[:512])
+    return result.returncode == 0
+
+
 class Resident:
-    def __init__(self, name, command, *, env, umask=-1, shutdown=None):
+    def __init__(self, name, command, *, env, umask=-1, shutdown=None, socket=None):
         self.name = name
         self.command = command
         self.env = {**os.environ, "QS_DISABLE_CRASH_HANDLER": "1", **env}
         self.umask = umask
         self.shutdown = shutdown
+        self.socket = socket
         self.wake = asyncio.Event()
         self.process = None
         self.stopping = False
@@ -92,6 +112,8 @@ class Resident:
         while not self.stopping:
             self.wake.clear()
             try:
+                if self.socket is not None:
+                    self.remove_previous_socket()
                 process = await asyncio.create_subprocess_exec(*self.command, env=self.env, umask=self.umask)
             except OSError as error:
                 LOG.error("resident=%s launch failed: %s", self.name, error)
@@ -118,6 +140,17 @@ class Resident:
                 LOG.warning("resident=%s pid=%d exited status=%s; retrying in %ss",
                             self.name, process.pid, process.returncode, RETRY_SECONDS)
                 await self.backoff()
+
+    def remove_previous_socket(self):
+        # Only after the previous resident has been reaped, never unlink an
+        # unrelated file occupying this path in the private runtime directory.
+        try:
+            mode = self.socket.lstat().st_mode
+        except FileNotFoundError:
+            return
+        if not stat.S_ISSOCK(mode):
+            raise OSError(f"not a socket: {self.socket}")
+        self.socket.unlink()
 
 
 async def launcher_ipc(quickshell, pid, method, *args):
@@ -200,21 +233,28 @@ async def supervise(quickshell, setpriv, root, launcher_helper, socket_path):
     def qs(name):
         return (quickshell, "--no-duplicate", "--path", str(root / (name + ".qml")))
 
+    idle_socket = socket_path.with_name("idle.sock")
+    # Check only the compositor unit, not a generic graphical-session target.
+    # This runs before starting any residents, never on a key or click path.
+    uwsm = "1" if uwsm_active() else "0"
     panel = Resident("panel", qs("panel"), env={
         "HARMONY_PANEL_PRIMARY": "1",
         "HARMONY_WALLPAPER_EXTERNAL": "1",
         "HARMONY_SHELL_CONTROL_SOCKET": str(socket_path),
+        "HARMONY_IDLE_CONTROL_SOCKET": str(idle_socket),
+        "HARMONY_UWSM_ACTIVE": uwsm,
     })
     wallpaper = Resident("wallpaper", qs("wallpaper"), env={})
     # The existing shell drop-in is for panel icons, not launcher icons.
     launcher = Resident("launcher", (sys.executable, "-B", str(launcher_helper), "--service-action", "run"),
-                        env={"QS_ICON_THEME": "", "HARMONY_SHARE_ROOT": str(root)},
+                        env={"QS_ICON_THEME": "", "HARMONY_SHARE_ROOT": str(root), "HARMONY_UWSM_ACTIVE": uwsm},
                         shutdown=(sys.executable, "-B", str(launcher_helper), "--service-action", "stop"))
     notifications = Resident("notifications", (setpriv, "--no-new-privs", "--", *qs("notifications")),
                              env={"QS_ICON_THEME": ""}, umask=0o077)
     residents = [
         wallpaper, panel,
-        Resident("idle", qs("idle"), env={}), launcher, notifications,
+        Resident("idle", qs("idle"), env={"HARMONY_IDLE_CONTROL_SOCKET": str(idle_socket)}, socket=idle_socket),
+        launcher, notifications,
     ]
     loop = asyncio.get_running_loop()
 

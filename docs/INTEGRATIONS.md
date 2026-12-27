@@ -2,9 +2,11 @@
 
 ## Hyprland
 
-Copy `/usr/share/harmony/integrations/hyprland/harmony.lua` to
-`~/.config/hypr/harmony.lua`. Load `require("harmony")` once in the main
-configuration. The package does not change your bindings. The module
+Run `harmony-config hyprland` to set `"compositor": "hyprland"` in Harmony
+settings and copy the packaged helper to `${XDG_CONFIG_HOME:-$HOME/.config}/hypr/harmony.lua`.
+It won't overwrite a different helper or edit your main Hyprland file. If
+you maintain a custom copy, set the compositor field yourself. Load
+`require("harmony")` once in the main configuration. The module
 owns outside-press handling, bar modifier feedback, native OSD events, lock feedback, and Harmony
 authentication window rules. Keep these rules in that module.
 
@@ -19,6 +21,14 @@ installer-built compositor. Verify your version before enabling it; the live
 baseline is 0.57.2. After your configuration change, run the ordinary reload
 yourself and inspect `hyprctl configerrors`. Do not restart the compositor to
 test setup.
+
+An omitted compositor field or `"compositor": "default"` uses layer-shell
+keyboard focus for the launcher and full-display screenshots of the first
+output. Workspace controls, fullscreen edge reveal, and the keybind sheet
+need a compositor integration. The Lock action uses the systemd-managed
+Wayland locker on either path.
+`harmony-config default` selects the fallback without removing Lua files
+or changing what Hyprland loads.
 
 ## Desktop wallpaper
 
@@ -58,9 +68,11 @@ uninstalling the old backend.
 ## Idle handling
 
 Harmony supervises an idle resident independently of the panel. Idle handling
-is off by default. Stop `hypridle.service` before adding this section to
-`~/.config/harmony/settings.jsonc`; the idle bridge refuses to start alongside
-it. Leave the old unit installed while validating lock, sleep and wake.
+is off by default and requires Wayland idle notifications, Wayland session
+locking, and logind. Enable it in
+`~/.config/harmony/settings.jsonc` only if you
+want Harmony to own automatic lock and suspend. Stop any other idle daemon
+first; Harmony doesn't detect or manage external idle daemons.
 
 ```json
 {
@@ -78,18 +90,23 @@ logind idle inhibitors suppress idle actions, not lid-close or manual sleep.
 For any sleep request, the resident uses a logind delay inhibitor, which
 it releases when the Wayland lock is confirmed or its three-second
 deadline expires. Logind caps the delay independently; a failed lock
-doesn't veto sleep. The resume hook
-uses `system-wake` from your session's PATH. The locker is started by
-Hyprland, not in the coordinator's service.
+doesn't veto sleep. After resume the Hyprland integration requests display
+power on so no extra input is needed. Generic idle policy does not control
+display power. An on-demand systemd user service owns the locker independently
+of the shell coordinator.
 
-The panel-only restart leaves idle running. To roll back, set `idle.enabled`
-to `false` and start `hypridle.service` again.
-Replace any shortcut that stops or starts Hypridle with Harmony's Keep awake
-action: `harmony-ipc panel idle toggleKeepAwake`.
+Keep awake appears in Controls only while Harmony idle handling is enabled.
+The idle resident holds the setting in memory: it survives a panel-only
+restart and resets when idle handling or Harmony is restarted. It is not
+saved in settings or state files. The shortcut action
+`harmony-ipc panel idle toggleKeepAwake` has no effect when idle handling is
+disabled. To return to an external daemon, set `idle.enabled` to `false` and
+manage that daemon separately.
 
 ## Low-battery power profile
 
-To replace `powermon.service`, stop it and add this section to
+If Harmony should manage your low-battery power profile, stop any other tool
+that changes profiles on low battery and add this section to
 `~/.config/harmony/settings.jsonc`:
 
 ```json
@@ -133,7 +150,9 @@ does not bind the key or set the profile.
 `harmony-ipc panel keybinds toggle` toggles the resident shortcut sheet through bounded
 IPC. The integration does not assign a shortcut.
 
-The sheet snapshots `hyprctl -j binds` on opening. Only described bindings are
+The Hyprland integration translates `hyprctl -j binds` on opening. The sheet
+consumes key names or physical codes, modifiers, descriptions and context
+without receiving executable commands. Only described bindings are
 shown; internal Harmony observers and lid-switch hooks are omitted. It groups
 whole sections, measures the real renderer to balance their heights, and pins
 the current section header in each column until the next one pushes it out.

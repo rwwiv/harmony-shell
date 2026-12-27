@@ -1,10 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "ScreenshotSnapshot.js" as Snapshot
 
 Scope {
     id: root
+    required property var source
     property bool pending: false
     property bool started: false
     property int attempts: 0
@@ -13,7 +13,7 @@ Scope {
     signal failed(string message)
 
     function open() {
-        if (busy)
+        if (busy || !source.captureSnapshotCommand.length)
             return false;
         pending = true;
         attempts = 0;
@@ -58,7 +58,7 @@ Scope {
     }
     Process {
         id: query
-        command: ["timeout", "--kill-after=1s", "1s", "hyprctl", "-j", "--batch", "layers;monitors;clients;cursorpos"]
+        command: root.source.captureSnapshotCommand
         onStarted: root.started = true
         onRunningChanged: {
             if (!running && root.pending && !root.started)
@@ -78,7 +78,7 @@ Scope {
                 return;
             }
             try {
-                const result = Snapshot.snapshot(reply.text);
+                const result = root.source.translateCaptureSnapshot(reply.text);
                 if (result.blocked) {
                     if (clock.elapsedMs() >= 2000)
                         root.fail("Capture overlay is still mapped; capture cancelled");

@@ -7,6 +7,8 @@ Scope {
     id: root
     required property var controller
     required property string helperPath
+    property string compositor: "default"
+    onCompositorChanged: desired = null
     property bool enabled: true
     property var active: null
     // A superseded write can still produce a firmware echo while draining.
@@ -95,7 +97,7 @@ Scope {
         }
         errorOutput = "";
         worker.write(JSON.stringify({version: 1, id: active.id, operation: active.operation,
-            kind: desired.kind, monitor: desired.screen.name,
+            kind: desired.kind, monitor: desired.screen.name, compositor: compositor,
             expected: desired.reading, target: active.target}) + "\n");
         watchdog.restart();
     }

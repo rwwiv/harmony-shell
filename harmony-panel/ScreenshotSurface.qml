@@ -16,6 +16,7 @@ Scope {
     property bool saving: false
     property bool waitingForListener: false
     property bool exportComplete: false
+    property var notificationResult: null
     property real flashOpacity: 0
     property var screens: []
     property var windows: []
@@ -25,6 +26,7 @@ Scope {
     property bool profiling: false
     property bool previewEnabled: true
     property string displayName: ""
+    property string compositor: "default"
     property bool flashEnabled: false
     property string outlineStyle: "white"
     readonly property color outlineColor: outlineStyle === "accent" ? PopupStyle.accentInk : "#ffffff"
@@ -86,6 +88,7 @@ Scope {
         profiling = request.profiling;
         previewEnabled = request.preview;
         displayName = request.displayName;
+        compositor = request.compositor;
         flashEnabled = displayName !== "" && request.flash;
         outlineStyle = request.outlineStyle;
         requestedAt = request.requestedAt;
@@ -101,14 +104,31 @@ Scope {
         prepareStartedAt = Date.now();
         deadline.interval = 15000;
         deadline.restart();
-        if (!prepare.open())
+        if (!desktop.captureSnapshotCommand.length)
+            freezeOutputs();
+        else if (!prepare.open())
             fail("Could not start screenshot preparation");
         return true;
+    }
+
+    function freezeOutputs() {
+        prepareFinishedAt = Date.now();
+        const available = Quickshell.screens.slice();
+        const selected = displayName ? available.filter(screen => screen.name === displayName) : available;
+        if (selected.length === 0) {
+            fail(displayName ? "Display unavailable for screenshot: " + displayName : "No displays available for screenshot");
+            return;
+        }
+        screens = selected;
+        deadline.interval = 5000;
+        deadline.restart();
     }
 
     function close(success = true) {
         if (!busy)
             return;
+        const notification = success ? notificationResult : null;
+        notificationResult = null;
         if (pointerFrameCount > 0)
             console.info("harmony screenshot: pointer_frames", "samples=" + pointerFrameCount, "eventToSubmitMeanMs=" + (pointerFrameTotalMs / pointerFrameCount).toFixed(1), "eventToSubmitMaxMs=" + pointerFrameMaxMs);
         outputs.instances.forEach(output => {
@@ -139,6 +159,15 @@ Scope {
             directory = "";
         }
         finished(success);
+        // Let the capture windows unmap before handing the notice to the
+        // detached helper. The image is already saved, even if handoff fails.
+        if (notification)
+            Qt.callLater(() => root.notifySaved(notification));
+    }
+
+    function notifySaved(result) {
+        if (!client.request("notify", result))
+            console.warn("harmony screenshot: could not queue saved-image notification");
     }
 
     function fail(message) {
@@ -344,8 +373,7 @@ Scope {
                     root.exportRequest = client.request("export", {
                         rect: root.selection,
                         sources: root.sources,
-                        deferSave: root.previewEnabled,
-                        notify: !root.previewEnabled
+                        deferSave: root.previewEnabled
                     });
                     if (!root.exportRequest) {
                         root.fail("Screenshot listener is unavailable");
@@ -394,29 +422,21 @@ Scope {
                 root.fail(root.saving ? "Frozen frame export timed out" : "Display capture timed out");
         }
     }
+    CompositorIntegration {
+        id: desktop
+        compositor: root.compositor
+    }
     ScreenshotPreparation {
         id: prepare
+        source: desktop
         onReady: data => {
             if (!root.busy)
                 return;
-            root.prepareFinishedAt = Date.now();
             root.prepareTimings = data.timings;
             root.windows = data.windows;
             root.pointerX = data.cursor.x;
             root.pointerY = data.cursor.y;
-            const screens = Quickshell.screens.slice();
-            if (root.displayName) {
-                const display = screens.find(screen => screen.name === root.displayName);
-                if (!display) {
-                    root.fail("Display unavailable for screenshot: " + root.displayName);
-                    return;
-                }
-                root.screens = [display];
-            } else {
-                root.screens = screens;
-            }
-            deadline.interval = 5000;
-            deadline.restart();
+            root.freezeOutputs();
         }
         onFailed: message => root.fail(message)
     }
@@ -424,6 +444,11 @@ Scope {
         id: client
         onReadyChanged: root.requestDirectory()
         onFinished: (id, operation, success, data, error) => {
+            if (operation === "notify") {
+                if (!success)
+                    console.warn("harmony screenshot: could not send saved-image notification:", error);
+                return;
+            }
             if (operation === "prepare") {
                 const path = data.directory || "";
                 const allocated = success && root.validDirectory(path);
@@ -456,6 +481,8 @@ Scope {
                         warning: data.warning,
                         screenName: root.readoutScreenName
                     });
+                } else {
+                    root.notificationResult = {path: data.path, warning: data.warning};
                 }
                 root.exportComplete = true;
                 if (!flash.running)

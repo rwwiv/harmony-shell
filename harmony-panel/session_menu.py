@@ -12,7 +12,6 @@ import sys
 import tempfile
 import time
 
-
 MAX_REQUEST = 2048
 SESSION_ACTIONS = {
     "session.lock": ["harmony-lock"],
@@ -134,8 +133,10 @@ def execute(argv, needs_suspend=False, timeout=10):
 
 
 def listener_request(value, previous_id):
+    required = {"version", "id", "action", "confirmed", "deadline"}
     if (not isinstance(value, dict)
-            or set(value) != {"version", "id", "action", "confirmed", "deadline"}
+            or set(value) not in (required, required | {"compositor"})
+            or value.get("compositor", "hyprland") not in ("default", "hyprland")
             or type(value.get("version")) is not int or value["version"] != 1
             or type(value.get("id")) is not int or not previous_id < value["id"] <= 2147483647
             or not isinstance(value.get("action"), str) or value["action"] not in SESSION_ACTIONS
@@ -175,6 +176,8 @@ def serve(input_stream=None, output_stream=None):
                 if identity is not None and 0 < identity <= 2147483647:
                     previous_id = max(previous_id, identity)
             action = value["action"]
+            if action == "session.logout" and os.environ.get("HARMONY_UWSM_ACTIVE") != "1":
+                raise SessionError("logout-unsupported", "There is no UWSM-managed session to stop")
             execute(SESSION_ACTIONS[action], needs_suspend=action == "session.suspend")
             emit({"id": identity, "ok": True})
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

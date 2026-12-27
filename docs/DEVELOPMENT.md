@@ -1,9 +1,10 @@
 # Local development on Linux
 
 Use the home install when developing on a Linux system that doesn't use the
-Arch package. It requires a Hyprland session, compatible Quickshell (currently
-0.3.2), systemd user services, and `/usr/bin/python3` with PyGObject. Put
-Quickshell and Hyprland's tools on both the session's and user manager's `PATH`.
+Arch package. It requires a compatible Wayland session, Quickshell 0.3.2,
+systemd user services, and `/usr/bin/python3` with PyGObject. Put Quickshell
+on both the session's and user manager's `PATH`. Hyprland's tools are only
+needed for its optional integration.
 Install any feature dependencies you need separately; see
 [dependencies](DEPENDENCIES.md).
 

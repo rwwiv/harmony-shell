@@ -27,9 +27,6 @@ Item {
 
     Connections {
         target: root.eventSource
-        function onRawEvent(event) {
-            if (event.name === "custom")
-                root.receive(String(event.data));
-        }
+        function onCustomEvent(message) { root.receive(message); }
     }
 }

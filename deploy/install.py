@@ -47,17 +47,17 @@ LEGACY_LOCK_PASSWORD_PROFILES = (
 SYSTEM_PYTHON = "/usr/bin/python3"
 CORE_COMMANDS = {
     SYSTEM_PYTHON: "python", "/usr/bin/quickshell": "quickshell",
-    "/usr/bin/hyprctl": "hyprland", "systemctl": "systemd",
+    "systemctl": "systemd", "systemd-run": "systemd",
     "/bin/bash": "bash", "/usr/bin/timeout": "coreutils",
     "python3": "python", "quickshell": "quickshell",
-    "hyprctl": "hyprland", "timeout": "coreutils",
+    "timeout": "coreutils",
     "nmcli": "networkmanager",
 }
 OPTIONAL_COMMANDS = {
-    "awww": "awww", "brightnessctl": "brightnessctl",
+    "brightnessctl": "brightnessctl",
     "busctl": "systemd", "cliphist": "cliphist", "easyeffects": "easyeffects",
     "find": "findutils", "gdbus": "glib2", "gio": "glib2", "gtk-launch": "gtk3",
-    "ip": "iproute2", "matugen": "matugen",
+    "hyprctl": "hyprland", "ip": "iproute2", "matugen": "matugen",
     "/usr/bin/notify-send": "libnotify", "numbat": "numbat", "pactl": "pipewire-pulse",
     "pgrep": "procps-ng", "pkill": "procps-ng", "satty": "satty", "ssh": "openssh",
     "systemd-cat": "systemd", "tailscale": "tailscale", "uwsm-app": "uwsm",

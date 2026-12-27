@@ -30,7 +30,7 @@ Controls.Control {
     property var inhibited: null
     property bool idleBusy: false
     property string idleError: ""
-    property bool daemonStopped: false
+    property bool idleAvailable: false
     readonly property int missedNotifications: notificationController?.ready === true ? notificationController.unseen : 0
     property string userName: ""
     property string hostName: ""
@@ -287,6 +287,7 @@ Controls.Control {
             bottomPadding: topPadding
             ControlsToggle {
                 id: idle
+                visible: root.idleAvailable
                 adwaita: root.adwaita
                 objectName: "idleToggle"
                 text: qsTr("Keep awake")
@@ -301,9 +302,9 @@ Controls.Control {
             }
             Feedback {
                 objectName: "idleFeedback"
-                text: [root.idleError, root.daemonStopped ? qsTr("hypridle is stopped; lock and sleep won't run") : ""].filter(Boolean).join("\n")
+                text: root.idleAvailable ? root.idleError : ""
             }
-            Divider { visible: !!root.adwaita }
+            Divider { visible: !!root.adwaita && root.idleAvailable }
             ControlsToggle {
                 id: scheme
                 adwaita: root.adwaita

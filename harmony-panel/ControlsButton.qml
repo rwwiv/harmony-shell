@@ -4,7 +4,7 @@ import QtQuick
 ModuleButton {
     id: root
     property var dndEnabled: null
-    property bool daemonStopped: false
+    property bool idleAvailable: false
     property var inhibited: null
     property bool idleBusy: false
     property string dndError: ""
@@ -33,7 +33,7 @@ ModuleButton {
     function status(value, fallback = "unavailable") {
         return typeof value !== "boolean" ? fallback : value ? "on" : "off";
     }
-    hint: "Controls · Do not disturb " + status(dndEnabled, "unknown") + " · Keep awake " + status(inhibited) + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (missedNotifications > 0 ? " · " + missedNotifications + " missed notifications" : "")
+    hint: "Controls · Do not disturb " + status(dndEnabled, "unknown") + (idleAvailable ? " · Keep awake " + status(inhibited) : "") + (dndError ? " · " + dndError : "") + (idleError ? " · " + idleError : "") + (missedNotifications > 0 ? " · " + missedNotifications + " missed notifications" : "")
     // The symbol's ink edge, so the corner's recording hit area can start right after it.
     readonly property var contentView: loadedContent
     readonly property real visibleContentRight: contentView ? layoutBounds.x - contentView.layoutBounds.x + contentView.inkRight : width
@@ -77,7 +77,7 @@ ModuleButton {
             idleBusy: root.idleBusy
             inhibited: root.inhibited
             idleError: root.idleError
-            daemonStopped: root.daemonStopped
+            idleAvailable: root.idleAvailable
             notificationController: root.notificationController
             showNotifications: root.showNotifications
             brightness: root.brightness

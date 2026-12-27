@@ -15,9 +15,9 @@ space. Stop it before starting the primary panel.
   for a Google account in GNOME Online Accounts to see a read-only agenda.
   Select calendars in Google Calendar; Harmony does not edit events. Set
   `HARMONY_CALENDAR_EVENTS=0` in the panel environment for date-only mode.
-- **Controls** shows brightness, Keep awake and Dark style. The footer opens
-  system readings or the session menu. Keep awake blocks automatic idle
-  handling through logind, not manual suspend. It does not start or stop hypridle.
+- **Controls** shows brightness and Dark style. The footer opens system
+  readings or the session menu. When Harmony idle handling is enabled, Keep
+  awake blocks automatic idle handling through logind, not manual suspend.
 - **Session** also opens with `harmony-ipc panel session toggle`,
   independent of bar visibility. See the [lock guide](../docs/LOCK.md) for
   locker setup and preview.

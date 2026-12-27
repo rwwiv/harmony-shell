@@ -8,6 +8,7 @@ import "components/PanelStyle.js" as Style
 Scope {
     id: root
     property bool animationsEnabled: true
+    property bool nativeGrab: true
     property var adwaita: null
     required property var controller
     required property var coordinator
@@ -110,8 +111,8 @@ Scope {
         HyprlandFocusGrab {
             // The screen-centred dialog takes the grab while it is open.
             windows: [sessionWindow]
-            active: sessionWindow.visible && root.mappedFrameSubmitted && !root.screenshotBusy && !root.confirmationBlocking
-            onCleared: if (sessionWindow.visible && root.shown && !root.screenshotBusy && !root.confirmationBlocking)
+            active: root.nativeGrab && sessionWindow.visible && root.mappedFrameSubmitted && !root.screenshotBusy && !root.confirmationBlocking
+            onCleared: if (root.nativeGrab && sessionWindow.visible && root.shown && !root.screenshotBusy && !root.confirmationBlocking)
                 root.close()
         }
         onVisibleChanged: {

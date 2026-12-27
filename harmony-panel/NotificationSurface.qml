@@ -3,7 +3,6 @@ import QtQuick
 import QtQml.Models
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "components"
 import "OsdPlacement.js" as Placement
 import "components/PanelStyle.js" as Style
@@ -19,7 +18,7 @@ PanelWindow {
     readonly property real boost: Placement.sizeBoost(root.devicePixelRatio, Style.osdReferenceScale, Style.osdMaxSizeBoost)
     readonly property real newsTop: panelInstance.popup.reservedHeight + panelInstance.popup.edgeOffset + Style.notificationExtraInset
     readonly property bool popupAbove: panelInstance.popup.visible
-    readonly property var fullscreenState: fullscreen()
+    readonly property var fullscreenState: services.compositor?.notificationFullscreen(screen?.name ?? "") ?? null
     readonly property bool suppressed: services.notificationCaptureActive === true || services.notificationState?.listOpen === true
     property bool fullScreenHost: false
     readonly property real framePadding: fullScreenHost ? 0 : Style.popupShadowPadding
@@ -60,9 +59,6 @@ PanelWindow {
         right: true
     }
 
-    function fullscreen() {
-        return registry.workspaceFullscreen(screen?.name || "", services.monitors || [], Hyprland.activeToplevel, services.toplevels || []);
-    }
     function resolveIcon(name, desktopEntry) {
         if (name.startsWith("/") || name.includes(":"))
             return name;
@@ -109,7 +105,7 @@ PanelWindow {
         route: root.services
         screen: root.screen
         screens: Quickshell.screens
-        focusedScreen: Hyprland.focusedMonitor?.name || ""
+        focusedScreen: root.services.compositor?.focusedOutput ?? ""
         sizeBoost: root.boost
         frameDevicePixelRatio: root.devicePixelRatio
         animationsEnabled: root.animationsEnabled

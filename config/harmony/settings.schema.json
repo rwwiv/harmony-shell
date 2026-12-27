@@ -9,6 +9,11 @@
       "type": "string",
       "description": "Schema reference for your editor. Harmony does not read it."
     },
+    "compositor": {
+      "description": "Compositor integration. The fallback uses generic Wayland behavior.",
+      "enum": ["default", "hyprland"],
+      "default": "default"
+    },
     "panel": {
       "type": "object",
       "additionalProperties": false,

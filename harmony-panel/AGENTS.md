@@ -17,6 +17,10 @@ The process entrypoints include `../panel.qml`, `../notifications.qml`, and `../
 common Quickshell config root. `PanelShell.qml` holds the shell implementation.
 Keep IPC selectors separate from helper directories, and inject helper paths
 from the entrypoints.
+Use `CompositorIntegration.qml` for compositor data and events. Give shared
+surfaces workspace and output facts or normalized bindings, not native window
+objects or dispatch arguments. Keep resident helpers' compositor operations
+in `compositor_backend.py`, not shared brightness, session, or idle policy.
 Any future startup smoke checks must exercise the real entrypoint imports, not absolute
 `file:` imports that bypass Quickshell's config-root scanner.
 

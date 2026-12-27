@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -9,32 +10,49 @@ ShellRoot {
     id: root
     property bool bridgeReady: false
     property bool inhibited: false
+    readonly property bool active: panelSettings.snapshot.idle.enabled
+    readonly property bool watchIdle: root.active && root.bridgeReady && !root.inhibited && !control.held
+    readonly property Panel.IdleInhibition idleInhibitor: inhibitor.item as Panel.IdleInhibition
     readonly property string helperDirectory: Paths.helpers(Quickshell.shellPath("harmony-panel"), Quickshell.env("HOME"), Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HARMONY_HELPER_ROOT"), Quickshell.env("HARMONY_SHARE_ROOT"))
 
     Panel.PanelSettings {
-        id: settings
+        id: panelSettings
+    }
+    Panel.IdleControl {
+        id: control
+        socketPath: Quickshell.env("HARMONY_IDLE_CONTROL_SOCKET") || ""
+        available: root.active && root.bridgeReady
+        inhibitorError: root.idleInhibitor?.errorText ?? ""
+    }
+    Loader {
+        id: inhibitor
+        active: root.active
+        sourceComponent: Panel.IdleInhibition {
+            helperDirectory: root.helperDirectory
+            enabled: control.held
+        }
     }
     IdleMonitor {
         id: lockIdle
-        timeout: settings.snapshot.idle.lockSeconds
-        enabled: settings.snapshot.idle.enabled && root.bridgeReady && !root.inhibited
+        timeout: panelSettings.snapshot.idle.lockSeconds
+        enabled: root.watchIdle
         respectInhibitors: true
-        onIsIdleChanged: if (enabled)
-            bridge.write(isIdle ? "lock\n" : "wake\n")
+        onIsIdleChanged: if (enabled && isIdle)
+            bridge.write("lock\n")
     }
     IdleMonitor {
         id: sleepIdle
-        timeout: settings.snapshot.idle.suspendSeconds
-        enabled: settings.snapshot.idle.enabled && root.bridgeReady && !root.inhibited
+        timeout: panelSettings.snapshot.idle.suspendSeconds
+        enabled: root.watchIdle
         respectInhibitors: true
         onIsIdleChanged: if (enabled && isIdle)
             bridge.write("suspend\n")
     }
     Process {
         id: bridge
-        command: ["python3", "-B", root.helperDirectory + "/idle_session.py", Quickshell.shellPath("lock.qml")]
+        command: ["python3", "-B", root.helperDirectory + "/idle_session.py", Quickshell.shellPath("lock.qml"), panelSettings.snapshot.compositor]
         stdinEnabled: true
-        running: settings.snapshot.idle.enabled
+        running: root.active
         stdout: SplitParser {
             onRead: line => {
                 if (line === "ready")
@@ -49,7 +67,7 @@ ShellRoot {
         onExited: (code, status) => {
             root.bridgeReady = false;
             root.inhibited = false;
-            if (settings.snapshot.idle.enabled) {
+            if (root.active) {
                 console.error("harmony idle: session bridge exited", code, status);
                 Qt.exit(1);
             }

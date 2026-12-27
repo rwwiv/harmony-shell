@@ -317,8 +317,9 @@ Scope {
 
         HyprlandFocusGrab {
             windows: [window]
-            active: launcherState.opened
-            onCleared: launcherState.close()
+            active: settings.compositor === "hyprland" && launcherState.opened
+            onCleared: if (settings.compositor === "hyprland")
+                launcherState.close()
         }
 
         LauncherSurface {

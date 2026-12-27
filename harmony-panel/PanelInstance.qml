@@ -4,9 +4,7 @@ import QtQuick
 import "components" as Shared
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "PopupPlacement.js" as PopupPlacement
-import "OsdPlacement.js" as OsdPlacement
 import "components/PanelStyle.js" as Style
 import "InputLevel.js" as InputLevel
 
@@ -21,7 +19,9 @@ Scope {
         edge?.setRevealed(edge.revealed, false)
     property bool wallpaperTrace: false
     readonly property int barHeight: 34
-    property bool osdFullscreen: OsdPlacement.fullscreen(screen ? screen.name : "", services.monitors || [], services.toplevels || [], Hyprland.activeToplevel)
+    readonly property var desktop: services.compositor ?? null
+    readonly property string output: screen?.name ?? ""
+    property bool osdFullscreen: desktop?.osdFullscreen(output) ?? false
     readonly property bool barVisible: presentationVisible
     readonly property alias osdPresentation: osdPresentation
     readonly property alias standaloneOsd: osdHost.item
@@ -58,11 +58,11 @@ Scope {
     // Global active references still clear immediately on dismissal.
     property var selectedControl: null
     readonly property bool ownsPopup: coordinator.owner === root
-    readonly property var monitor: (services.monitors || []).find(monitor => monitor.name === root.screen?.name) ?? null
-    readonly property var activeWorkspace: monitor?.activeWorkspace ?? null
-    readonly property bool activeWorkspaceFullscreen: activeWorkspace?.hasFullscreen === true
+    readonly property var activeWorkspace: desktop?.activeWorkspace(output) ?? null
+    readonly property var activeWorkspaceId: activeWorkspace?.id ?? null
+    readonly property bool activeWorkspaceFullscreen: activeWorkspace?.fullscreen === true
     property var popupWorkspace: null
-    onActiveWorkspaceChanged: {
+    onActiveWorkspaceIdChanged: {
         edge.resetReveal();
         dismissOnFullscreenWorkspace();
     }
@@ -72,7 +72,7 @@ Scope {
         // Workspace selection and its fullscreen readback can arrive separately.
         // Only dismiss a panel carried from another workspace, not one explicitly
         // opened over the current fullscreen app.
-        if (!sharedPopup.opened || !popupWorkspace || !activeWorkspace || activeWorkspace === popupWorkspace || activeWorkspace.hasFullscreen !== true)
+        if (!sharedPopup.opened || popupWorkspace === null || activeWorkspaceId === null || activeWorkspaceId === popupWorkspace || !activeWorkspaceFullscreen)
             return;
         coordinator.dismiss(root);
         sharedPopup.cancelMapping();
@@ -114,7 +114,7 @@ Scope {
         // Retain the closing frame, not a hidden copy of notification text.
         contentComponent: root.selectedControl === root.historyControl && !root.ownsPopup && !retained
             ? null : root.selectedControl?.menuComponent ?? null
-        onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspace : null
+        onOpenedChanged: root.popupWorkspace = sharedPopup.opened ? root.activeWorkspaceId : null
         onDismissed: root.coordinator.dismiss(root)
         onOpeningFocusRequested: keyboard => {
             // PanelPopover measures its anchor immediately after this signal.
@@ -190,6 +190,7 @@ Scope {
 
     NativeFocusHandoff {
         id: popupGrab
+        nativeGrab: root.desktop?.hyprland ?? false
         modalGrab: sharedPopup.modalGrab
         targetWindow: sharedPopup
         windows: [sharedPopup].concat(root.coordinator.bars)
@@ -237,20 +238,8 @@ Scope {
     // qmllint disable uncreatable-type unqualified unresolved-type
     PanelWindow {
         id: edge
-        // Hyprland's workspace flag includes maximized windows. Only internal
-        // FSMODE_FULLSCREEN covers Top; fullscreenClient can differ independently.
-        readonly property var fullscreenWindow: {
-            if (!root.services.fullscreenEdgeReveal || !root.monitor || !root.barVisible || root.services.modalPanelVisible)
-                return null;
-            const special = root.monitor.lastIpcObject?.specialWorkspace?.address;
-            return root.services.toplevels.find(window => {
-                const client = window.lastIpcObject;
-                if (client?.fullscreen !== 2 || !client.mapped || client.hidden || client.monitor !== root.monitor.id)
-                    return false;
-                return special ? client.workspace?.address === special
-                    : !!root.activeWorkspace && window.workspace === root.activeWorkspace;
-            }) ?? null;
-        }
+        readonly property bool fullscreenWindow: root.barVisible && !root.services.modalPanelVisible
+            && (root.desktop?.edgeOccupied(root.output) ?? false)
         property bool revealed: false
         readonly property int hoverGrace: 4
         property real slideProgress: 0
@@ -555,13 +544,12 @@ Scope {
             animationsEnabled: root.animationsEnabled
             animationMode: root.workspaceSettings ? root.workspaceSettings.animation : Style.workspaceAnimation
             animationDuration: root.workspaceSettings ? root.workspaceSettings.durationMs : Style.workspaceAnimationDuration
-            workspaces: root.services.workspaces || []
-            monitors: root.services.monitors || []
-            screenName: root.screen ? root.screen.name : ""
+            workspaces: root.desktop?.workspaces(root.output) ?? []
+            currentWorkspaceId: root.activeWorkspaceId
             // Reserve the dots' full hit area even when no status is active.
             availableWidth: frame.reservedWidth > 0
                 ? Math.max(0, frame.notchDotsX - cornerIndicators.hitPadding - 8 - frame.workspaceInset) : Infinity
-            onActivationRequested: workspace => root.services.activateWorkspace(workspace)
+            onActivationRequested: id => root.desktop?.activateWorkspace(root.output, id)
         }
     }
 
@@ -587,15 +575,15 @@ Scope {
                 root.coordinator.dismiss();
             }
             Connections {
-                target: Hyprland
-                function onRawEvent(event) {
-                    if (event.name !== "custom" || !systemButtons.canReorder)
+                target: root.desktop
+                function onCustomEvent(message) {
+                    if (!systemButtons.canReorder)
                         return;
-                    if (event.data === "harmony-bar-escape-v1") {
+                    if (message === "harmony-bar-escape-v1") {
                         systemButtons.cancelPress();
                         return;
                     }
-                    const match = /^harmony-ctrl-left-v1\|([^|]+)\|(\d+)$/.exec(String(event.data));
+                    const match = /^harmony-ctrl-left-v1\|([^|]+)\|(\d+)$/.exec(message);
                     if (match && match[1] === root.screen?.name)
                         systemButtons.observeControlPress(Number(match[2]) - content.x);
                 }
@@ -848,21 +836,18 @@ Scope {
                 userName: root.services.controlsIdentity?.userName || ""
                 hostName: root.services.controlsIdentity?.hostName || ""
                 colorSchemeService: root.services.colorSchemeService || null
-                inhibited: root.services.idleState.enabled
+                idleAvailable: !!root.services.idleState
+                inhibited: root.services.idleState?.enabled ?? null
                 dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
-                daemonStopped: root.services.idleState.daemonStopped === true
-                idleBusy: root.services.idleState.actionBusy
-                idleError: root.services.idleState.errorText
+                idleBusy: root.services.idleState?.actionBusy ?? false
+                idleError: root.services.idleState?.errorText ?? ""
                 dndError: root.services.dndState ? root.services.dndState.errorText : ""
                 anyPopupOpen: root.coordinator.visible
-                onPopupRequested: {
-                    root.services.idleState.refresh(false);
-                    root.coordinator.toggle(root, controlsButton, "controls", controlsButton.closeRequested);
-                }
+                onPopupRequested: root.coordinator.toggle(root, controlsButton, "controls", controlsButton.closeRequested)
                 popupActive: root.ownsPopup && root.coordinator.current === controlsButton && sharedPopup.opened
                 onDndToggleRequested: if (root.services.dndState)
                     root.services.dndState.refresh(true)
-                onIdleToggleRequested: root.services.idleState.refresh(true)
+                onIdleToggleRequested: root.services.idleState?.toggle()
                 onVisibleChanged: {
                     if (!visible && root.coordinator.current === controlsButton)
                         root.coordinator.dismiss(root);

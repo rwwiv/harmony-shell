@@ -9,6 +9,7 @@ Scope {
     id: root
 
     property bool active: false
+    required property var source
     property string errorText: ""
     property bool loading: false
     property bool queried: false
@@ -26,7 +27,7 @@ Scope {
     }
     function refresh() {
         // One automatic read per opening; only the explicit Retry asks again.
-        if (!active || loading || request !== null)
+        if (!active || !source.bindingsCommand.length || loading || request !== null)
             return;
 
         queried = true;
@@ -79,6 +80,7 @@ Scope {
             property bool streamDone: false
             property bool resolving: false
             property var fallbackRows: []
+            property var bindings: []
 
             function cancel() {
                 retired = true;
@@ -90,7 +92,7 @@ Scope {
                 // responses; do not collect more while termination completes.
                 worker.stdout = null;
                 if (worker.running) {
-                    // timeout forwards TERM to hyprctl and applies kill-after.
+                    // timeout forwards TERM to the compositor query and applies kill-after.
                     worker.running = false;
                     reapDeadline.start();
                 } else if (keymapBusy) {
@@ -109,14 +111,15 @@ Scope {
                 }
                 let parsed;
                 try {
-                    parsed = KeybindsModel.parse(output.text);
+                    bindings = root.source.translateBindings(output.text);
+                    parsed = KeybindsModel.rowsFor(bindings);
                 } catch (error) {
                     reject("invalid_response");
                     return;
                 }
                 fallbackRows = parsed;
                 deadline.stop();
-                if (parsed.some(row => row.needsKeymap)) {
+                if (root.source.keymapCommand.length && parsed.some(row => row.needsKeymap)) {
                     resolving = true;
                     optionalDeadline.start();
                     keymap.start();
@@ -152,12 +155,13 @@ Scope {
 
             KeybindsKeymap {
                 id: keymap
+                source: root.source
 
                 onResolved: keyNames => {
                     if (!transaction.current())
                         return;
                     try {
-                        transaction.publish(KeybindsModel.parse(output.text, keyNames));
+                        transaction.publish(KeybindsModel.rowsFor(transaction.bindings, keyNames));
                     } catch (error) {
                         console.warn("harmony-panel: operation=resolve_keymap reason=model_response exit=-1");
                         transaction.publish(transaction.fallbackRows);
@@ -177,7 +181,7 @@ Scope {
             Process {
                 id: worker
 
-                command: ["timeout", "--kill-after=1s", "3s", "hyprctl", "-j", "binds"]
+                command: root.source.bindingsCommand
 
                 // Drain without accumulating or logging possibly private stderr.
 

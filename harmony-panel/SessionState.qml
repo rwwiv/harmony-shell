@@ -34,6 +34,7 @@ Scope {
             }, {}),
             handlers: {"session.lock": true},
             features: {
+                "UWSM session": Quickshell.env("HARMONY_UWSM_ACTIVE") === "1",
                 suspend: true
             }
         })

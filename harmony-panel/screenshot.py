@@ -25,14 +25,6 @@ from PIL import Image
 GUARDIAN = None
 
 
-def hyprland(command):
-    result = subprocess.run(
-        ["hyprctl", "-j", command], capture_output=True, text=True,
-        timeout=3, check=True,
-    )
-    return json.loads(result.stdout)
-
-
 def intersect(a, b):
     left, top = max(a[0], b[0]), max(a[1], b[1])
     right, bottom = min(a[2], b[2]), min(a[3], b[3])
@@ -213,22 +205,6 @@ def check_editor_result(code, log, target):
             raise RuntimeError("Satty output is incomplete or invalid: " + str(error)) from error
 
 
-def satty_scale_args(image_size):
-    # Satty 0.23.0 can crash when its first frame fits at 5× zoom or higher.
-    # Use the full output as an upper bound on the editor's canvas. Check all
-    # outputs because the compositor chooses where to open the editor.
-    try:
-        for monitor in hyprland("monitors"):
-            width, height = monitor["width"], monitor["height"]
-            if monitor["transform"] % 2:
-                width, height = height, width
-            if width >= 5 * image_size[0] and height >= 5 * image_size[1]:
-                return ["--input-scale", "4"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:
-        syslog.syslog(syslog.LOG_WARNING, f"harmony screenshot: could not determine Satty zoom risk: {error}")
-    return []
-
-
 def run_editor(value, acknowledge=False, ack_fd=None, held_lock=None, accepted=None):
     path = Path(value)
     staged = path.parent.name.startswith("harmony-shot-")
@@ -259,9 +235,6 @@ def run_editor(value, acknowledge=False, ack_fd=None, held_lock=None, accepted=N
             target.parent.mkdir(parents=True, exist_ok=True)
             command = [satty, "--filename", "-", "--output-filename", str(target),
                        "--copy-command", "/usr/bin/wl-copy", "--actions-on-escape", "exit"]
-            with Image.open(path) as image:
-                image_size = image.size
-            command.extend(satty_scale_args(image_size))
             # An empty config prevents save-on-copy/exit settings from turning
             # cancellation into a save. Saving/copying remains explicit in Satty.
             with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", dir=runtime_directory()) as config:
@@ -714,13 +687,6 @@ def serve(path):
 
 
 def notify(path, warning=""):
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        if '"harmony-screenshot"' not in json.dumps(hyprland("layers")):
-            break
-        time.sleep(0.05)
-    else:
-        raise RuntimeError("Screenshot overlay did not release")
     result = subprocess.run(
         ["notify-send", "--app-name=Harmony Screenshot", "--icon=camera-photo-symbolic",
          "--hint=string:image-path:" + path, "--expire-time=10000",

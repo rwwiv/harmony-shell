@@ -8,6 +8,7 @@ import "KeybindsKeymap.js" as Keymap
 Scope {
     id: root
 
+    required property var source
     property bool cancelled: false
     property int group: 1
     property var reader: null
@@ -36,12 +37,12 @@ Scope {
         reader.start();
     }
     function start() {
-        launch(["timeout", "--kill-after=0.5s", "1s", "hyprctl", "--batch", "j/devices;j/getoption input:kb_file"], "metadata");
+        launch(source.keymapCommand, "metadata");
     }
     function accept(text, phase) {
         try {
             if (phase === "metadata") {
-                const metadata = Keymap.metadata(text);
+                const metadata = source.translateKeymap(text);
                 group = metadata.group;
                 launch(metadata.command, "compile");
             } else {

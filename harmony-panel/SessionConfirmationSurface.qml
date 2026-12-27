@@ -9,6 +9,7 @@ Scope {
     id: root
     property var adwaita: null
     property bool animationsEnabled: true
+    property bool nativeGrab: true
     property bool enabled: true
     property bool shown: false
     // Keep the old source's grab suspended until this one has been released.
@@ -94,8 +95,8 @@ Scope {
 
         HyprlandFocusGrab {
             windows: [host]
-            active: host.visible && root.submitted
-            onCleared: if (host.visible && root.submitted)
+            active: root.nativeGrab && host.visible && root.submitted
+            onCleared: if (root.nativeGrab && host.visible && root.submitted)
                 root.finish(false, true, Qt.OtherFocusReason)
         }
         Connections {
