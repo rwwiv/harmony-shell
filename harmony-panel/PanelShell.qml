@@ -70,21 +70,21 @@ Scope {
         target: PopupStyle
         property: "palette"
         // Dynamic accent from the wallpaper, then the light palette on a light desktop.
-        value: PopupPalette.resolve(panelSettings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tones)
+        value: PopupPalette.resolve(panelSettings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tonesFor(root.accentWallpaper))
     }
     // The panel alone runs matugen, and only while the accent is dynamic.
     readonly property bool dynamicAccent: panelSettings.snapshot.appearance.popup.accent.color === "dynamic"
+    readonly property string accentWallpaper: root.harmonyWallpaper ? wallpaperSetting.image : ""
     Binding {
         target: DynamicAccent
         property: "startupImage"
-        value: wallpaperSetting.image
-        when: root.harmonyWallpaper
+        value: root.accentWallpaper
     }
     Binding {
         target: DynamicAccent
         property: "helper"
         value: root.helperDirectory + "/dynamic_accent.py"
-        when: root.dynamicAccent && (!root.harmonyWallpaper || wallpaperSetting.image !== "")
+        when: root.dynamicAccent && root.accentWallpaper !== ""
     }
     WallpaperSetting {
         id: wallpaperSetting
@@ -100,15 +100,10 @@ Scope {
     LauncherRouting {
         id: launcherRouting
     }
-    // Legacy awww tools can still refresh the accent during migration.
     IpcHandler {
         target: "wallpaper"
         function next(): string {
             return root.externalWallpaper ? "external" : wallpaperSetting.next();
-        }
-        function changed(image: string): void {
-            if (!root.harmonyWallpaper && root.dynamicAccent)
-                DynamicAccent.refresh(image);
         }
     }
     Binding {

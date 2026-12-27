@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Derive Harmony's dynamic accent from a wallpaper with matugen.
 
-    dynamic_accent.py [IMAGE] [--out PATH]
-
-Without IMAGE, the wallpaper awww is currently displaying (first output).
+    dynamic_accent.py IMAGE [--out PATH]
 
 One matugen run (tonal-spot, preferring saturated source colors) yields the
 primary palette for numeric tone overrides, plus the named tone sets:
@@ -28,22 +26,6 @@ SCHEME = "scheme-tonal-spot"
 DEFAULT_OUT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "harmony/dynamic-accent.json"
 # Zenbones light's background: text on the light zenbones accent.
 LIGHT_FOREGROUND = "#F0EDEC"
-
-
-def current_wallpaper():
-    """The image awww displays on its first output, e.g. from
-    ': eDP-1: 1536x960, scale: 2, currently displaying: image: /path.jpg'."""
-    try:
-        done = subprocess.run(["awww", "query"], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise RuntimeError(f"awww query: {error}") from error
-    if done.returncode != 0:
-        raise RuntimeError(f"awww query exit {done.returncode}: {done.stderr.strip()}")
-    for line in done.stdout.splitlines():
-        marker = "currently displaying: image: "
-        if marker in line:
-            return Path(line.split(marker, 1)[1].strip())
-    raise RuntimeError("awww query: no output is displaying an image")
 
 
 def run_matugen(image):
@@ -104,19 +86,15 @@ def write_atomic(path, payload):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Derive Harmony's dynamic accent from a wallpaper.")
-    parser.add_argument("image", type=Path, nargs="?")
+    parser.add_argument("image")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv[1:])
-    try:
-        image = (args.image or current_wallpaper()).resolve()
-    except RuntimeError as error:
-        print(f"dynamic_accent: {error}", file=sys.stderr)
-        return 1
-    if not image.is_file():
+    image = args.image
+    if not Path(image).is_file():
         print(f"dynamic_accent: no such image: {image}", file=sys.stderr)
         return 1
     try:
-        payload = {"image": str(image), **tone_sets(run_matugen(image))}
+        payload = {"image": image, **tone_sets(run_matugen(image))}
         write_atomic(args.out, payload)
     except (RuntimeError, OSError) as error:
         print(f"dynamic_accent {image}: {error}", file=sys.stderr)

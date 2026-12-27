@@ -27,6 +27,10 @@ Scope {
     PanelSettings {
         id: panelSettings
     }
+    WallpaperSetting {
+        id: wallpaperSetting
+        config: root.settings.snapshot.wallpaper
+    }
     AdwaitaPopupPalette {
         id: adwaitaPalette
         light: ColorScheme.light
@@ -35,7 +39,7 @@ Scope {
         target: PopupStyle
         property: "palette"
         // Dynamic accent from the wallpaper, then the light palette on a light desktop.
-        value: PopupPalette.resolve(root.settings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tones)
+        value: PopupPalette.resolve(root.settings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tonesFor(wallpaperSetting.image))
     }
     PersistentProperties {
         id: notificationMemory

@@ -7,7 +7,6 @@ import math
 import os
 from pathlib import Path
 import signal
-import subprocess
 import tempfile
 
 
@@ -193,14 +192,9 @@ def main():
         parser.error("expected 0 <= low < recover < 100")
     logging.basicConfig(level=logging.INFO, format="harmony-power: %(levelname)s %(message)s")
     try:
-        legacy = subprocess.run(["systemctl", "--user", "show", "--property=ActiveState",
-                                 "--value", "powermon.service"], capture_output=True, text=True,
-                                timeout=2, check=True).stdout.strip()
-        if legacy not in ("inactive", "failed"):
-            raise ValueError("stop powermon.service before enabling Harmony's power policy")
         state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
         return Monitor(Gio, GLib, Episode(state / "harmony/power.json"), args.low, args.recover).run()
-    except (OSError, ValueError, GLib.Error, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, GLib.Error) as error:
         LOG.error("power policy unavailable: %s", error)
         return 1
 

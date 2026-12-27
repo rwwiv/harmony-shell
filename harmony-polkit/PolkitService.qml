@@ -20,10 +20,14 @@ Scope {
     Panel.PanelSettings {
         id: settings
     }
+    WallpaperSetting {
+        id: wallpaperSetting
+        config: settings.snapshot.wallpaper
+    }
     Binding {
         target: PopupStyle
         property: "palette"
-        value: PopupPalette.resolve(settings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tones)
+        value: PopupPalette.resolve(settings.snapshot.appearance.popup, ColorScheme.light, DynamicAccent.tonesFor(wallpaperSetting.image))
     }
 
     PolkitAgent {

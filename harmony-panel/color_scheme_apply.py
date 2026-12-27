@@ -107,17 +107,8 @@ def apply_icon_theme(scheme):
     run(["gsettings", "set", INTERFACE, "icon-theme", icon_theme_for(scheme, current_icon_base())])
 
 
-def apply_hyprland(scheme):
-    # ~/.config/hypr/scheme.lua reads color-scheme at load. A reload rather than
-    # `hyprctl eval HarmonyScheme(...)`: toggling a window rule does not
-    # re-apply rules to open windows, and a reload re-evaluates them all.
-    reply = run(["hyprctl", "reload"])
-    if reply != "ok":
-        raise RuntimeError(f"hyprctl reload: {reply}")
-
-
 STEPS = (("gtk-dark-preference", apply_gtk_dark_preference), ("gtk-theme", apply_gtk_theme),
-         ("icon-theme", apply_icon_theme), ("hyprland", apply_hyprland))
+         ("icon-theme", apply_icon_theme))
 
 
 def main(argv):

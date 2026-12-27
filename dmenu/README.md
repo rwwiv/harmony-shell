@@ -61,8 +61,8 @@ desktop's reduced-motion preference. Use
 `harmony-ipc panel launcher setSelectionMotion slide` or `snap` to change
 keyboard selection motion until restart.
 
-The launcher reads its palette and icon theme at startup. Changes to those
-take effect the next time the shell starts.
+The launcher uses a built-in palette and reads its icon theme at startup.
+Changes to the icon theme take effect the next time the shell starts.
 The [Hyprland integration](../docs/INTEGRATIONS.md#hyprland)
 supplies the `harmony-launcher` layer rule.
 

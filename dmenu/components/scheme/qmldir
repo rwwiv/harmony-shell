@@ -1,2 +1,1 @@
 singleton ColorScheme 1.0 ColorScheme.qml
-singleton DynamicAccent 1.0 DynamicAccent.qml

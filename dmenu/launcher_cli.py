@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import select
 import signal
 import subprocess
@@ -14,24 +13,13 @@ SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DA
 CONFIG = Path(os.environ.get("HARMONY_DMENU_CONFIG") or SHARE / "dmenu")
 LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.qml")
 PROGRAM = "launcher helper"
-THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
-ICON_THEME = THEME.parent / "icons.theme"
+ICON_THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/icons.theme"
 PALETTE = {
     "base": "#1C1917",
     "text": "#888F94",
     "border": "#B4BDC3",
     "selected-text": "#E0E0E0",
 }
-
-
-def read_palette():
-    try:
-        css = THEME.read_text(encoding="utf-8")
-        colors = dict(re.findall(r"@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{6})\s*;", css))
-        return {key: colors[key] for key in PALETTE}
-    except (OSError, UnicodeError, KeyError) as error:
-        print(f"harmony-launcher: cannot read Walker palette, using defaults: {error}", file=sys.stderr)
-        return PALETTE.copy()
 
 
 def read_icon_theme():
@@ -187,7 +175,7 @@ def query_helper(evaluate, invalid_message):
 
 
 def run_launcher_service():
-    request = {"palette": read_palette(), "looseIcons": read_loose_icons()}
+    request = {"palette": PALETTE, "looseIcons": read_loose_icons()}
     env = os.environ | {
         "QS_ICON_THEME": read_icon_theme(),
         "QS_LAUNCHER_REQUEST": json.dumps(request),

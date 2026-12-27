@@ -21,6 +21,10 @@ QtObject {
     onStartupImageChanged: Qt.callLater(refreshStartup)
     readonly property string cachePath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/harmony/dynamic-accent.json"
 
+    function tonesFor(wallpaper): var {
+        return wallpaper && wallpaper === image ? tones : null;
+    }
+
     function parse(text) {
         try {
             const data = JSON.parse(text);
@@ -32,22 +36,19 @@ QtObject {
             console.warn("harmony dynamic accent: unreadable " + root.cachePath + ": " + error);
         }
     }
-    // Regenerate from imagePath, or from awww's current wallpaper when empty.
     property bool refreshPending: false
-    property string pendingImage: ""
     function refreshStartup() {
         refresh(startupImage);
     }
 
     function refresh(imagePath) {
-        if (!helper)
+        if (!helper || !imagePath)
             return;
         if (generator.running) {
             refreshPending = true;
-            pendingImage = imagePath || "";
             return;
         }
-        generator.command = ["python3", "-B", helper].concat(imagePath ? [imagePath] : []).concat(["--out", cachePath]);
+        generator.command = ["python3", "-B", helper, imagePath, "--out", cachePath];
         generator.running = true;
     }
 
@@ -70,7 +71,7 @@ QtObject {
             root.file.reload();
             if (root.refreshPending) {
                 root.refreshPending = false;
-                root.refresh(root.pendingImage);
+                root.refreshStartup();
             }
         }
         // qmllint enable signal-handler-parameters
