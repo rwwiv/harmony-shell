@@ -1517,8 +1517,8 @@ but does not restore it between the animation and removal.
   stage slot. Panel popups render above news: covered cards stay painted,
   arrivals continue and timed holds keep running. While the
   notification list is open live cards yield to it. When you open the native
-  screenshot selector, already visible live notifications and
-  history stay in the frozen frame. The screenshot preview always yields.
+  screenshot selector, the frozen frame includes already visible UI, including
+  live notifications, history and any previous screenshot preview.
   A protected member never moves.
 - *Owner:* a per-screen band registry in the primary panel arbitrates; members
   declare their class and painted rectangle.
@@ -1675,6 +1675,7 @@ compositions name the role, never the number (M7).
 | `m.barSlide` | 150ms each way: the fullscreen bar slides down from the top edge (OutCubic) and back up (InCubic). Input follows the visible height on entry and returns to the top pixel immediately on exit. | `barSlideDuration` | `native` |
 | `m.newsEnter` | 250ms, OutQuad: new notification cards slide from the right edge, no opacity entrance | `notificationEnterDuration` | `native` |
 | `m.newsExit` | 200ms, OutCubic: history swipes and screenshot preview dismissal slide to the right edge | `notificationExitDuration` | `native` |
+| `m.captureFlash` | Direct display captures brighten to 25% white over 55ms (OutQuad), then fade away over 150ms (OutCubic), with no hold. Starts after frame readback and is skipped with reduced motion. | `screenshotFlashInDuration`, `screenshotFlashOutDuration` | `native` |
 | `m.travel` | 4px, paint only | `popupMotionOffset` | `native` |
 | `m.content` | 120ms, OutCubic: replacement at the same level | `contentMotionDuration` | `native` |
 | `m.state` | 120ms, OutCubic: two-state blends, thumb travel | `stateMotionDuration` | `native` |

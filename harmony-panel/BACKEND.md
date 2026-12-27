@@ -16,7 +16,7 @@ implementation, not part of the wire contract.
 | Keep awake, idle daemon and system actions | Backend owns the logind idle FD, intent persistence and confirmed systemd jobs. Session UI keeps confirmation and policy. Preserve logout/power handoff and return-to-shell behavior before moving any session listener; never expose arbitrary command execution. |
 | Calendar, weather, dictation | Backend owns bounded requests and watches where migrated: GOA and Google Calendar, GeoClue and forecast, and Voxtype configuration/service state. Providers and Voxtype's separately hosted OSD retain their own lifetimes. |
 | Notifications | Native notification ownership, live cards, history, actions, DND policy and presentation stay in Quickshell. Backend only bridges PipeWire metadata. Portal notices remain native notifications, not a second notification owner. |
-| Screenshots, authentication and desktop handoffs | Keep the screenshot listener and image guardian outside this worker. Verify listener death separately from a systemd cgroup stop. Polkit, lock and greeter remain independent. Leave one-shot launch, theme and other handoffs outside unless they need resident coordination. |
+| Screenshots, authentication and desktop handoffs | Keep the screenshot listener and image guardian outside this worker. The panel owns a separate resident Quickshell capture worker to isolate its scene-graph settings; it only maps capture surfaces for a request. Verify listener death separately from a systemd cgroup stop. Polkit, lock and greeter remain independent. Leave one-shot launch, theme and other handoffs outside unless they need resident coordination. |
 
 ## Transport and state
 

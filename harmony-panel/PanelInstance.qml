@@ -87,7 +87,7 @@ Scope {
         reservedHeight: panel.exclusiveZone
         delay: root.services.settings?.snapshot.panel.hintDelayMs ?? 1500
         control: {
-            if (!root.barVisible || root.coordinator.visible || root.services.moduleDragBlocked
+            if (!root.barVisible || root.coordinator.visible || root.services.modalPanelVisible
                     || content.loadedContent?.dragging)
                 return null;
             if (clockButton.visible && clockButton.hintHovered)
@@ -126,7 +126,7 @@ Scope {
 
     function openHistory(keyboard, closeOnly = false) {
         const control = historyControl;
-        if (!control || !root.services.notificationState?.historyAvailable || root.services.moduleDragBlocked)
+        if (!control || !root.services.notificationState?.historyAvailable || root.services.historyOpenBlocked)
             return;
         if (!closeOnly && !(coordinator.owner === root && coordinator.current === control && coordinator.visible)
                 && !root.services.notificationState.history.presentable) {
@@ -240,7 +240,7 @@ Scope {
         // Hyprland's workspace flag includes maximized windows. Only internal
         // FSMODE_FULLSCREEN covers Top; fullscreenClient can differ independently.
         readonly property var fullscreenWindow: {
-            if (!root.services.fullscreenEdgeReveal || !root.monitor || !root.barVisible || root.services.moduleDragBlocked)
+            if (!root.services.fullscreenEdgeReveal || !root.monitor || !root.barVisible || root.services.modalPanelVisible)
                 return null;
             const special = root.monitor.lastIpcObject?.specialWorkspace?.address;
             return root.services.toplevels.find(window => {
@@ -353,7 +353,8 @@ Scope {
         }
         Timer {
             interval: 120
-            running: edge.revealed && !pointer.hovered && !held.active && !sharedPopup.retained && !content.loadedContent?.dragging
+            // The selector can take hover away without the pointer leaving the bar.
+            running: edge.revealed && !root.services.screenshotBusy && !pointer.hovered && !held.active && !sharedPopup.retained && !content.loadedContent?.dragging
             onTriggered: edge.setRevealed(false)
         }
     }
@@ -580,7 +581,7 @@ Scope {
                 }
             }
             animationsEnabled: root.animationsEnabled
-            blocked: root.services.moduleDragBlocked
+            blocked: root.services.modalPanelVisible === true
             onDragStarted: {
                 edge.settleForInteraction();
                 root.coordinator.dismiss();

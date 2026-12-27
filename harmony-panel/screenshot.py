@@ -525,8 +525,7 @@ def dispatch(request, leases, directories=None):
         return {"directory": directory}
     if operation == "export":
         result = export(args)
-        # The worker exits after queuing cleanup. Its socket can close before
-        # the cleanup reply, so hand off the notification before replying.
+        # Hand off the notification before replying so it survives a worker exit.
         if args.get("notify") and not args.get("deferSave"):
             try:
                 GUARDIAN.submit("notify", {"path": result["path"], "warning": result["warning"]})

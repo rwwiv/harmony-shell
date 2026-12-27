@@ -28,6 +28,24 @@ wrapper or copied brightness/monitor helpers are included.
 ## Screenshots and recording status
 
 Screenshots use the native Quickshell selection service and result preview.
+`screenshot capture` opens the selector; `screenshot captureDisplay` captures
+the focused display without opening it. Both use the same result preview.
+Both capture what's visible without dismissing existing UI. A dedicated
+Quickshell worker stays warm with no capture window or stream between requests;
+the PNG export and clipboard handoff still run in the separate listener.
+
+To opt in, replace your existing Print binding with this pair. The dedicated
+screenshot key is `KEY_SELECTIVE_SCREENSHOT` (evdev 634); Hyprland uses XKB
+`code:642`.
+
+```lua
+local screenshot = [[timeout --kill-after=1s 2s /usr/bin/quickshell ipc --path "$HOME/.local/share/harmony/panel.qml" call -- screenshot ]]
+hl.bind("Print", hl.dsp.exec_cmd(screenshot .. "captureDisplay"),
+  { description = "Screenshot focused display" })
+hl.bind("code:642", hl.dsp.exec_cmd(screenshot .. "capture"),
+  { description = "Open screenshot selector" })
+```
+
 The unused Capture strip, its shortcut, and its recording/OCR backend are not
 included. The bar can observe recorder liveness and submit an explicit,
 current-user SIGINT stop request; it does not start or manage an encoder.

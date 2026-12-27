@@ -63,7 +63,8 @@ Scope {
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
     readonly property alias moduleOrder: moduleOrder
-    readonly property bool moduleDragBlocked: screenshotSurface.busy || sessionHost.shown || keybindsHost.shown
+    readonly property bool modalPanelVisible: sessionHost.shown || keybindsHost.shown
+    readonly property bool historyOpenBlocked: screenshotBusy || modalPanelVisible
     Binding {
         target: PopupStyle
         property: "palette"
@@ -318,10 +319,10 @@ Scope {
             }
             Connections {
                 target: root
-                function onModuleDragBlockedChanged() { notificationStatus.pendingHost = null; }
+                function onHistoryOpenBlockedChanged() { notificationStatus.pendingHost = null; }
             }
             onHistoryRequested: (screenName, keyboard) => {
-                if (root.moduleDragBlocked)
+                if (root.historyOpenBlocked)
                     return;
                 if (historyOpen) {
                     popovers.dismiss();
@@ -421,10 +422,10 @@ Scope {
     ScreenshotLauncher {
         id: screenshotSurface
         entrypointPath: root.screenshotServicePath
-        helperPath: root.helperDirectory + "/screenshot.py"
         screenshotService: screenshotWorker
+        active: root.primaryPanel && root.nativeScreenshot
+        animationsEnabled: root.animationsEnabled
         palette: PopupStyle.palette
-        notificationBridge: root.notificationState
         onSaved: result => screenshotPreview.present(result)
         onFinished: success => {
             if (!success && previewEnabled)
@@ -437,7 +438,7 @@ Scope {
         helperPath: root.helperDirectory + "/screenshot.py"
         screenshotService: screenshotWorker
         focusedScreen: Hyprland.focusedMonitor?.name || ""
-        suppressed: screenshotSurface.busy || !screenshotSurface.previewEnabled
+        suppressed: !screenshotSurface.previewEnabled
     }
     IpcHandler {
         target: "screenshot"
@@ -448,11 +449,14 @@ Scope {
             // handoff follows busy, including startup failure and cancellation.
             return screenshotSurface.open();
         }
-        function profile(): bool {
-            if (!capture())
+        function captureDisplay(): bool {
+            const screenName = Hyprland.focusedMonitor?.name;
+            if (!root.nativeScreenshot || screenshotSurface.busy || !screenName)
                 return false;
-            screenshotSurface.profiling = true;
-            return true;
+            return screenshotSurface.open(screenName);
+        }
+        function profile(): bool {
+            return screenshotSurface.open("", true);
         }
         function outline(style: string): bool {
             if (screenshotSurface.busy || !["white", "accent"].includes(style))
@@ -467,7 +471,7 @@ Scope {
             return true;
         }
         function status(): string {
-            return JSON.stringify({ busy: screenshotSurface.busy, preview: screenshotSurface.previewEnabled, listenerReady: screenshotWorker.ready, notificationContextSynced: screenshotSurface.notificationBridge === null || screenshotSurface.notificationBridge.contextSynced, error: screenshotSurface.errorText });
+            return JSON.stringify({ busy: screenshotSurface.busy, preview: screenshotSurface.previewEnabled, listenerReady: screenshotWorker.ready, workerReady: screenshotSurface.ready, notificationContextSynced: root.notificationState === null || root.notificationState.contextSynced, error: screenshotSurface.errorText });
         }
     }
     BarVisibility {

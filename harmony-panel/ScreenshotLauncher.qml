@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -6,158 +8,197 @@ import "ScreenshotResult.js" as Result
 Scope {
     id: root
     required property string entrypointPath
-    required property string helperPath
-    property var screenshotService: null
+    required property var screenshotService
     required property var palette
-    property var notificationBridge: null
-    property bool pending: false
-    property bool started: false
-    property string errorText: ""
-    property bool profiling: false
-    property string profileLogPath: ""
-    property string outlineStyle: "white"
-    property double requestedAt: 0
+    property bool active: true
+    property bool animationsEnabled: true
     property bool previewEnabled: Quickshell.env("HARMONY_SCREENSHOT_PREVIEW") !== "0"
-    property var savedResult: null
-    readonly property bool busy: pending || runner.running
+    property string outlineStyle: "white"
+    property string errorText: ""
+    readonly property bool canRun: active && screenshotService.ready
+    readonly property bool ready: canRun && workerReady && !!peer?.connected
+    readonly property bool busy: requestId !== 0
+    readonly property string runtimeDirectory: String(Quickshell.env("XDG_RUNTIME_DIR") || "").replace(/\/+$/, "")
+    property string endpoint: ""
+    property var peer: null
+    property bool workerReady: false
+    property int failures: 0
+    property int serial: 0
+    property int requestId: 0
     signal finished(bool success)
     signal saved(var result)
 
-    function open() {
-        if (busy || !screenshotService || !screenshotService.ready)
+    onCanRunChanged: {
+        if (canRun) {
+            failures = 0;
+            Qt.callLater(start);
+        } else {
+            retry.stop();
+            stop("Screenshot listener went away");
+        }
+    }
+    Component.onCompleted: Qt.callLater(start)
+
+    function start() {
+        if (!canRun || endpoint || runner.running)
+            return;
+        if (!runtimeDirectory.startsWith("/")) {
+            errorText = "XDG_RUNTIME_DIR is unavailable";
+            console.error("harmony screenshot worker:", errorText);
+            return;
+        }
+        endpoint = runtimeDirectory + "/harmony-capture-" + Date.now() + "-" + Math.floor(Math.random() * 1000000000) + ".sock";
+        startup.restart();
+    }
+
+    function launch() {
+        if (!canRun || !endpoint || !server.active || !startup.running || runner.running)
+            return;
+        // Keep the capture scene graph's swap interval separate from the panel's.
+        runner.environment = {
+            QSG_NO_VSYNC: "1",
+            HARMONY_CAPTURE_CONTROL: endpoint,
+            HARMONY_SCREENSHOT_SOCKET: screenshotService.socketPath
+        };
+        runner.running = true;
+    }
+
+    function stop(message) {
+        startup.stop();
+        stable.stop();
+        workerReady = false;
+        peer = null;
+        endpoint = "";
+        runner.running = false;
+        if (busy)
+            complete(false, message);
+    }
+
+    function failWorker(message) {
+        if (!endpoint)
+            return;
+        console.error("harmony screenshot worker:", message);
+        errorText = message;
+        stop(message);
+        if (canRun && failures < 3) {
+            retry.interval = 1000 * Math.pow(2, failures++);
+            retry.restart();
+        }
+    }
+
+    function open(displayName = "", profiling = false) {
+        if (busy || !ready)
             return false;
         errorText = "";
-        savedResult = null;
-        profiling = false;
-        profileLogPath = "";
-        started = false;
-        pending = true;
-        requestedAt = Date.now();
-        gateClock.restart();
-        gate.start();
+        requestId = ++serial;
+        const request = {
+            version: 1,
+            id: requestId,
+            requestedAt: Date.now(),
+            displayName: displayName,
+            palette: palette,
+            outlineStyle: outlineStyle,
+            flash: animationsEnabled,
+            preview: previewEnabled,
+            profiling: profiling
+        };
+        deadline.interval = displayName ? 45000 : 600000;
+        deadline.restart();
+        peer.write(JSON.stringify(request) + "\n");
+        peer.flush();
         return true;
     }
 
-    function complete(success, message = "") {
-        if (!pending)
-            return;
-        gate.stop();
+    function complete(success, message = "", result = null) {
         deadline.stop();
-        pending = false;
-        const result = savedResult;
-        savedResult = null;
         errorText = message;
-        runner.running = false;
-        if (profiling && profileLogPath)
-            console.info("harmony screenshot profile: log=" + profileLogPath);
-        profiling = false;
+        requestId = 0;
         if (!success)
-            console.error("harmony screenshot launcher:", message);
+            console.error("harmony screenshot:", message);
         finished(success);
-        if (result) {
-            if (success && previewEnabled)
-                saved(result);
-            else
-                client.request("save", {
-                    path: result.path
-                });
-        }
+        if (result)
+            saved(result);
     }
 
-    function forward(line, warning = false) {
-        if (line.includes(Result.marker)) {
-            if (!pending)
+    function receive(socket, line) {
+        if (socket !== peer)
+            return;
+        try {
+            if (line.length > 16384)
+                throw new Error("Oversized screenshot worker reply");
+            const reply = JSON.parse(line);
+            if (reply.version !== 1)
+                throw new Error("Unsupported screenshot worker protocol");
+            if (!workerReady && reply.type === "ready") {
+                workerReady = true;
+                errorText = "";
+                startup.stop();
+                stable.restart();
                 return;
-            try {
-                const result = Result.parse(line, String(Quickshell.env("XDG_RUNTIME_DIR")));
-                if (savedResult !== null)
-                    throw new Error("Duplicate screenshot result");
-                savedResult = result;
-            } catch (error) {
-                complete(false, "Invalid capture result: " + String(error));
             }
-            return;
+            if (!busy || reply.id !== requestId || reply.type !== "finished" || typeof reply.ok !== "boolean" || typeof reply.error !== "string")
+                throw new Error("Unexpected screenshot worker reply");
+            const result = reply.ok && reply.result ? Result.validate(reply.result, runtimeDirectory) : null;
+            complete(reply.ok, reply.error, result);
+        } catch (error) {
+            failWorker(String(error));
         }
-        const path = /Saving logs to "([^"]+)"/.exec(line);
-        if (path)
-            profileLogPath = path[1];
-        // Per-frame records remain in the child's native log. Avoid forwarding
-        // thousands of profiling lines through the panel and journald.
-        if (profiling && line.includes("qt.scenegraph.time."))
-            return;
-        if (warning)
-            console.warn("harmony screenshot process:", line);
-        else
-            console.info("harmony screenshot process:", line);
     }
 
-    ElapsedTimer {
-        id: gateClock
+    Timer {
+        id: startup
+        interval: 5000
+        onTriggered: root.failWorker("Capture worker did not become ready")
     }
     Timer {
-        id: gate
-        interval: 25
-        repeat: true
-        onTriggered: {
-            if (root.notificationBridge && !root.notificationBridge.contextSynced) {
-                if (gateClock.elapsedMs() >= 2500)
-                    root.complete(false, "Notification service did not acknowledge screenshot context");
-                return;
-            }
-            stop();
-            // Scope the swap-interval change to capture, never the bar's windows.
-            // Resolve the theme in the panel, then pass its current snapshot.
-            const environment = {
-                QSG_NO_VSYNC: "1",
-                HARMONY_CAPTURE_PALETTE: JSON.stringify(root.palette),
-                HARMONY_SCREENSHOT_HELPER: root.helperPath,
-                HARMONY_SCREENSHOT_SOCKET: root.screenshotService.socketPath,
-                HARMONY_CAPTURE_OUTLINE: root.outlineStyle,
-                HARMONY_CAPTURE_PREVIEW: root.previewEnabled ? "1" : "0",
-                // Older selector processes use this flag to admit notification surfaces.
-                HARMONY_CAPTURE_INCLUDE_NOTIFICATIONS: "1",
-                HARMONY_CAPTURE_REQUESTED_AT: String(root.requestedAt),
-                HARMONY_CAPTURE_LAUNCH_AT: String(Date.now())
-            };
-            if (root.profiling) {
-                environment.QSG_RHI_PROFILE = "1";
-                environment.HARMONY_CAPTURE_PROFILE = "1";
-            }
-            runner.environment = environment;
-            deadline.interval = 5000;
-            deadline.start();
-            runner.running = true;
-        }
+        id: retry
+        onTriggered: root.start()
+    }
+    Timer {
+        id: stable
+        interval: 30000
+        onTriggered: root.failures = 0
     }
     Timer {
         id: deadline
-        onTriggered: root.complete(false, root.started ? "Screen capture exceeded its 10-minute deadline" : "Could not start the screen capture process")
+        onTriggered: root.failWorker("Screen capture exceeded its deadline")
     }
-    ScreenshotClient {
-        id: client
-        socketPath: root.screenshotService ? root.screenshotService.socketPath : ""
+    SocketServer {
+        id: server
+        path: root.endpoint
+        active: path !== ""
+        onActiveStatusChanged: Qt.callLater(root.launch)
+        handler: Socket {
+            id: connection
+            onConnectionStateChanged: {
+                if (connected) {
+                    if (root.peer || !root.endpoint)
+                        connected = false;
+                    else
+                        root.peer = connection;
+                } else if (root.peer === connection) {
+                    root.failWorker("Capture worker disconnected");
+                }
+            }
+            parser: SplitParser {
+                onRead: line => root.receive(connection, line)
+            }
+        }
     }
     Process {
         id: runner
-        command: ["quickshell", "--no-duplicate", "--no-color", "--path", root.entrypointPath].concat(root.profiling ? ["--log-rules", "qt.scenegraph.time.renderloop.debug=true;qt.scenegraph.time.renderer.debug=true;qt.scenegraph.general.debug=true;qt.rhi.general.debug=true"] : [])
-        onStarted: {
-            root.started = true;
-            deadline.interval = 600000;
-            deadline.restart();
-        }
-        onRunningChanged: {
-            if (!running && root.pending && !root.started)
-                root.complete(false, "Could not start the screen capture process");
-        }
+        command: ["quickshell", "--no-duplicate", "--no-color", "--path", root.entrypointPath]
         onExited: (code, status) => {
-            const success = code === 0 && status === 0;
-            root.complete(success, success ? "" : "Screen capture failed; see panel logs (exit " + code + ", status " + status + ")");
+            if (root.endpoint)
+                root.failWorker("Capture worker exited (code " + code + ", status " + status + ")");
+            else if (root.canRun && !retry.running && root.failures < 3)
+                Qt.callLater(root.start);
         }
         stdout: SplitParser {
-            onRead: line => root.forward(line)
+            onRead: line => console.info("harmony screenshot worker:", line)
         }
         stderr: SplitParser {
-            onRead: line => root.forward(line, true)
+            onRead: line => console.warn("harmony screenshot worker:", line)
         }
     }
 }

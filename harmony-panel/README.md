@@ -32,7 +32,10 @@ space. Stop it before starting the primary panel.
   owns the data and live cards. History opens with data already available, or
   waits offscreen for a reply or a bounded error.
 - **Print** runs the separate native screenshot selector. Screenshots include
-  visible notification content. The previous screenshot preview is always hidden.
+  whatever is already visible, including notifications and the previous screenshot
+  preview. Starting or canceling a capture doesn't dismiss either.
+  See [optional screenshot bindings](../docs/ACTION_HELPERS.md#screenshots-and-recording-status)
+  to make Print capture the focused display directly.
   The recording indicator observes external recordings; it does not start them.
 
 Super+Shift+Space toggles the bar across displays. Hiding the bar releases its

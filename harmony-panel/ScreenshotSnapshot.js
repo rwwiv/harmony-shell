@@ -48,7 +48,7 @@ function parseBatch(text) {
 function overlaysMapped(value) {
     if (!value || typeof value !== "object")
         return false;
-    if (["harmony-screenshot", "harmony-screenshot-preview"].includes(value.namespace))
+    if (value.namespace === "harmony-screenshot")
         return true;
     return Object.values(value).some(overlaysMapped);
 }

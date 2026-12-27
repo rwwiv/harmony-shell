@@ -10,19 +10,24 @@ import "ScreenshotGeometry.js" as Geometry
 
 Scope {
     id: root
-    required property string helperPath
-    property var notificationBridge: null
+    readonly property bool listenerReady: client.ready
     property bool busy: false
     property bool shown: false
     property bool saving: false
+    property bool waitingForListener: false
+    property bool exportComplete: false
+    property real flashOpacity: 0
     property var screens: []
     property var windows: []
     property string directory: ""
     readonly property string runtimeDirectory: String(Quickshell.env("XDG_RUNTIME_DIR") || "").replace(/\/+$/, "")
     property string errorText: ""
-    readonly property bool profiling: Quickshell.env("HARMONY_CAPTURE_PROFILE") === "1"
-    readonly property bool previewEnabled: Quickshell.env("HARMONY_CAPTURE_PREVIEW") !== "0"
-    readonly property color outlineColor: Quickshell.env("HARMONY_CAPTURE_OUTLINE") === "accent" ? PopupStyle.accentInk : "#ffffff"
+    property bool profiling: false
+    property bool previewEnabled: true
+    property string displayName: ""
+    property bool flashEnabled: false
+    property string outlineStyle: "white"
+    readonly property color outlineColor: outlineStyle === "accent" ? PopupStyle.accentInk : "#ffffff"
     property real pointerX: 0
     property real pointerY: 0
     property real pressX: 0
@@ -48,6 +53,9 @@ Scope {
     property double pointerFrameMaxMs: 0
     property var sources: []
     property int pendingFrames: 0
+    property int directoryRequest: 0
+    property int exportRequest: 0
+    property double requestedAt: 0
     property double openedAt: 0
     property double prepareStartedAt: 0
     property double prepareFinishedAt: 0
@@ -70,11 +78,17 @@ Scope {
             });
     }
 
-    function open() {
-        if (busy || prepare.busy || directoryMaker.pending || exporter.pending)
+    function open(request) {
+        if (busy || prepare.busy)
             return false;
         generation++;
         busy = true;
+        profiling = request.profiling;
+        previewEnabled = request.preview;
+        displayName = request.displayName;
+        flashEnabled = displayName !== "" && request.flash;
+        outlineStyle = request.outlineStyle;
+        requestedAt = request.requestedAt;
         errorText = "";
         pointerFrameCount = 0;
         pointerFrameTotalMs = 0;
@@ -84,26 +98,12 @@ Scope {
         openedAt = Date.now();
         startupReported = false;
         prepareTimings = ({});
-        beginPreparation();
-        return true;
-    }
-
-    function beginPreparation() {
-        if (!busy || prepare.busy || screens.length > 0)
-            return;
-        if (notificationBridge && !notificationBridge.contextSynced) {
-            if (pointerClock.elapsedMs() >= 2500)
-                fail("Notification service did not acknowledge screenshot context");
-            else
-                barrier.start();
-            return;
-        }
-        barrier.stop();
         prepareStartedAt = Date.now();
         deadline.interval = 15000;
         deadline.restart();
         if (!prepare.open())
             fail("Could not start screenshot preparation");
+        return true;
     }
 
     function close(success = true) {
@@ -116,27 +116,28 @@ Scope {
                 console.info("harmony screenshot: pointer_cadence", "output=" + output.screen.name, "samples=" + output.motionFrameCount, "intervalP50Ms=" + percentile(output.frameIntervals, 0.5), "intervalP95Ms=" + percentile(output.frameIntervals, 0.95), "pendingP50Ms=" + percentile(output.pendingMotionSamples, 0.5), "pendingP95Ms=" + percentile(output.pendingMotionSamples, 0.95), "renderFrames=" + output.renderFrameCount, "renderP50Ms=" + percentile(output.renderIntervals, 0.5), "renderP95Ms=" + percentile(output.renderIntervals, 0.95));
         });
         generation++;
-        barrier.stop();
         deadline.stop();
         prepare.cancel();
-        directoryMaker.running = false;
-        exporter.running = false;
-        if (!directoryMaker.started)
-            directoryMaker.pending = false;
-        if (!exporter.started)
-            exporter.pending = false;
+        exportComplete = false;
+        flash.stop();
+        flashOpacity = 0;
+        directoryRequest = 0;
+        exportRequest = 0;
+        busy = false;
         shown = false;
         pressed = false;
         dragging = false;
         screens = [];
+        windows = [];
+        sources = [];
         saving = false;
+        waitingForListener = false;
         if (directory) {
             client.request("cleanup", {
                 directory: directory
             });
             directory = "";
         }
-        busy = false;
         finished(success);
     }
 
@@ -226,26 +227,34 @@ Scope {
     }
 
     function framesReady() {
-        if (!busy || shown || screens.length === 0 || outputs.instances.length !== screens.length)
+        if (!busy || shown || saving || screens.length === 0 || outputs.instances.length !== screens.length)
             return;
         if (!outputs.instances.every(w => w.copy.hasContent))
             return;
-        deadline.stop();
-        updatePointer(pointerX, pointerY);
         readyAt = Date.now();
+        deadline.stop();
+        if (displayName) {
+            const screen = screens[0];
+            setSelection({
+                x: screen.x,
+                y: screen.y,
+                width: screen.width,
+                height: screen.height
+            }, "Display");
+            reportStartup();
+            commit();
+            return;
+        }
+        updatePointer(pointerX, pointerY);
         if (profiling)
             console.info("harmony screenshot profile: selection_ready");
         shown = true;
     }
 
-    function reportStartup(output) {
-        if (!shown || startupReported || output.screen.name !== readoutScreenName)
-            return;
+    function reportStartup() {
         startupReported = true;
         const now = Date.now();
-        const requested = Number(Quickshell.env("HARMONY_CAPTURE_REQUESTED_AT")) || openedAt;
-        const launched = Number(Quickshell.env("HARMONY_CAPTURE_LAUNCH_AT")) || openedAt;
-        console.info("harmony screenshot: startup", "totalMs=" + (now - requested), "handoffMs=" + (launched - requested), "workerLoadMs=" + (openedAt - launched), "settleMs=" + (prepareStartedAt - openedAt), "prepareMs=" + (prepareFinishedAt - prepareStartedAt), "freezeMs=" + (readyAt - prepareFinishedAt), "readyToFrameCallbackMs=" + (now - readyAt), "prepareStages=" + JSON.stringify(prepareTimings));
+        console.info("harmony screenshot: startup", "mode=" + (displayName ? "display" : "selector"), "totalMs=" + (now - requestedAt), "dispatchMs=" + (openedAt - requestedAt), "prepareMs=" + (prepareFinishedAt - prepareStartedAt), "freezeMs=" + (readyAt - prepareFinishedAt), "readyToFrameCallbackMs=" + (now - readyAt), "prepareStages=" + JSON.stringify(prepareTimings));
     }
 
     function dimensions() {
@@ -258,7 +267,7 @@ Scope {
     }
 
     function commit() {
-        if (!shown || saving || selection.width <= 0 || selection.height <= 0)
+        if (!busy || saving || selection.width <= 0 || selection.height <= 0)
             return;
         saving = true;
         saveStartedAt = Date.now();
@@ -268,11 +277,18 @@ Scope {
         }
         deadline.interval = 5000;
         deadline.restart();
-        directoryMaker.captureGeneration = generation;
-        directoryMaker.pending = true;
-        directoryMaker.started = false;
-        directoryMaker.running = true;
-        if (!client.request("prepare", ({})))
+        // A listener reconnect can still overlap a capture.
+        waitingForListener = true;
+        requestDirectory();
+    }
+
+    function requestDirectory() {
+        if (!waitingForListener || !client.ready)
+            return;
+        waitingForListener = false;
+        deadline.restart();
+        directoryRequest = client.request("prepare", ({}));
+        if (!directoryRequest)
             fail("Screenshot listener is unavailable");
     }
 
@@ -325,18 +341,18 @@ Scope {
                     root.shown = false;
                     deadline.interval = 30000;
                     deadline.restart();
-                    exporter.requestId = client.request("export", {
+                    root.exportRequest = client.request("export", {
                         rect: root.selection,
                         sources: root.sources,
                         deferSave: root.previewEnabled,
                         notify: !root.previewEnabled
                     });
-                    exporter.captureGeneration = root.generation;
-                    exporter.pending = true;
-                    exporter.started = false;
-                    exporter.running = true;
-                    if (!exporter.requestId)
+                    if (!root.exportRequest) {
                         root.fail("Screenshot listener is unavailable");
+                    } else if (root.flashEnabled) {
+                        // Readback is complete; paint feedback while the listener exports.
+                        flash.start();
+                    }
                 }
             }, Qt.size(Geometry.grabDimension(w.copy.sourceSize.width, w.devicePixelRatio), Geometry.grabDimension(w.copy.sourceSize.height, w.devicePixelRatio)));
             if (!accepted)
@@ -344,11 +360,24 @@ Scope {
         });
     }
 
-    Timer {
-        id: barrier
-        interval: 25
-        repeat: true
-        onTriggered: root.beginPreparation()
+    SequentialAnimation {
+        id: flash
+        NumberAnimation {
+            target: root
+            property: "flashOpacity"
+            to: 0.25
+            duration: Style.screenshotFlashInDuration
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "flashOpacity"
+            to: 0
+            duration: Style.screenshotFlashOutDuration
+            easing.type: Easing.OutCubic
+        }
+        onFinished: if (root.exportComplete)
+            root.close()
     }
     Timer {
         interval: 30000
@@ -358,7 +387,12 @@ Scope {
     Timer {
         id: deadline
         interval: 5000
-        onTriggered: root.fail(root.saving ? "Frozen frame export timed out" : "Display capture timed out")
+        onTriggered: {
+            if (root.waitingForListener)
+                root.fail("Timed out connecting to the screenshot listener");
+            else
+                root.fail(root.saving ? "Frozen frame export timed out" : "Display capture timed out");
+        }
     }
     ScreenshotPreparation {
         id: prepare
@@ -370,49 +404,46 @@ Scope {
             root.windows = data.windows;
             root.pointerX = data.cursor.x;
             root.pointerY = data.cursor.y;
-            root.screens = Quickshell.screens.slice();
+            const screens = Quickshell.screens.slice();
+            if (root.displayName) {
+                const display = screens.find(screen => screen.name === root.displayName);
+                if (!display) {
+                    root.fail("Display unavailable for screenshot: " + root.displayName);
+                    return;
+                }
+                root.screens = [display];
+            } else {
+                root.screens = screens;
+            }
             deadline.interval = 5000;
             deadline.restart();
         }
         onFailed: message => root.fail(message)
     }
-    QtObject {
-        id: directoryMaker
-        property int captureGeneration: -1
-        property bool pending: false
-        property bool started: false
-        property bool running: false
-    }
-    QtObject {
-        id: exporter
-        property int captureGeneration: -1
-        property bool pending: false
-        property bool started: false
-        property bool running: false
-        property int requestId: 0
-    }
     ScreenshotClient {
         id: client
+        onReadyChanged: root.requestDirectory()
         onFinished: (id, operation, success, data, error) => {
             if (operation === "prepare") {
-                directoryMaker.pending = false;
-                directoryMaker.running = false;
-                if (!root.busy || directoryMaker.captureGeneration !== root.generation)
+                const path = data.directory || "";
+                const allocated = success && root.validDirectory(path);
+                if (id !== root.directoryRequest) {
+                    if (allocated)
+                        client.request("cleanup", {directory: path});
                     return;
-                if (!success || !root.validDirectory(data.directory || "")) {
+                }
+                root.directoryRequest = 0;
+                if (!allocated) {
                     root.fail("Could not create screenshot temporary directory: " + error);
                     return;
                 }
-                root.directory = data.directory;
+                root.directory = path;
                 root.exportFrames();
                 return;
             }
-            if (operation !== "export")
+            if (operation !== "export" || id !== root.exportRequest)
                 return;
-            exporter.pending = false;
-            exporter.running = false;
-            if (!root.busy || exporter.captureGeneration !== root.generation)
-                return;
+            root.exportRequest = 0;
             if (!success) {
                 root.fail("Could not export screenshot: " + error);
                 return;
@@ -426,7 +457,9 @@ Scope {
                         screenName: root.readoutScreenName
                     });
                 }
-                root.close();
+                root.exportComplete = true;
+                if (!flash.running)
+                    root.close();
             } catch (error) {
                 root.fail("Invalid screenshot export: " + error);
             }
@@ -485,7 +518,8 @@ Scope {
             Connections {
                 target: output.contentItem.Window.window
                 function onFrameSwapped() {
-                    root.reportStartup(output);
+                    if (root.shown && !root.startupReported && output.screen.name === root.readoutScreenName)
+                        root.reportStartup();
                     if (root.profiling && !output.profileMapped) {
                         output.profileMapped = true;
                         console.info("harmony screenshot profile: output=" + output.screen.name, "window=" + output.contentItem.Window.window);
@@ -494,17 +528,27 @@ Scope {
                 }
             }
 
-            ScreencopyView {
-                id: copy
+            Item {
                 anchors.fill: parent
-                captureSource: output.screen
-                live: false
-                paintCursor: false
-                // Acquire all frames before revealing any output's overlay.
+                // Hide the frame on screen without applying opacity to the
+                // copy item itself, which is read back even in direct mode.
                 opacity: root.shown ? 1 : 0
-                onHasContentChanged: Qt.callLater(root.framesReady)
-                onStopped: if (root.busy && !hasContent)
-                    root.fail("Compositor stopped display capture")
+                ScreencopyView {
+                    id: copy
+                    anchors.fill: parent
+                    captureSource: output.screen
+                    live: false
+                    paintCursor: false
+                    onHasContentChanged: Qt.callLater(root.framesReady)
+                    onStopped: if (root.busy && !hasContent)
+                        root.fail("Compositor stopped display capture")
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: "white"
+                opacity: root.flashOpacity
+                visible: opacity > 0
             }
             Item {
                 id: input

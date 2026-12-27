@@ -1,14 +1,6 @@
 .pragma library
 
-var marker = "HARMONY_SCREENSHOT_RESULT ";
-
-function parse(line, runtimeDirectory) {
-    const index = line.indexOf(marker);
-    if (index < 0)
-        return null;
-    if (line.length > 16384)
-        throw new Error("Screenshot result is too large");
-    const value = JSON.parse(line.slice(index + marker.length));
+function validate(value, runtimeDirectory) {
     const runtime = String(runtimeDirectory || "").replace(/\/+$/, "");
     const filename = /^screenshot-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{6}\.png$/;
     if (!value || value.version !== 2 || value.staged !== true || typeof value.path !== "string" || !runtime.startsWith("/") || !value.path.startsWith(runtime + "/"))
