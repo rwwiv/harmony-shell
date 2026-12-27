@@ -620,10 +620,11 @@ unmap on logical close. One selected screen owns the live view; the compositor
 owns any outgoing image, not a second QML view. Ordinary application-background
 blur uses `ignore_alpha = 0`, without the superseded OSD-only xray trial.
 Feedback never promotes the bar.
-Audio displays show only what the server reports for an admitted external write:
-the node's live volume while the ticket is pending, then the ticketed wpctl
-readback as the final level. The native setter is never a source because it is
-optimistic. Passive changes with no ticket stay quiet.
+Audio displays show only ticketed `wpctl` readbacks, not optimistic native
+setters or passive changes. Output volume keys set the new level before
+unmuting; a step to zero leaves mute alone. When the output is muted and the
+new level is above zero, confirm the level before unmuting and show only the
+final readback. Volume keys never unmute the microphone.
 
 `components/PanelStyle.js` owns manual `osdSizeScale = 1.0`, reference display
 scale `osdReferenceScale = 2.0` and `osdMaxSizeBoost = 1.25`. Each native host

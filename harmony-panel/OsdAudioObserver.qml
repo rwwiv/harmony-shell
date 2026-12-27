@@ -13,7 +13,8 @@ Scope {
     property var queue: []
     property var active: null
     property var readback: null
-    property bool writing: false
+    property string phase: "readback"
+    readonly property bool writing: phase !== "readback"
     property int ownedTicket: 0
     property string output: ""
     property string errorOutput: ""
@@ -42,7 +43,11 @@ Scope {
         if (toggleMute) {
             queue = queue.concat([action]);
         } else if (delta !== 0) {
-            const index = queue.findIndex(queued => !queued.toggleMute && sameTarget(queued, action));
+            // A volume step after a mute press must not take a slot before it.
+            let barrier = queue.length - 1;
+            while (barrier >= 0 && !(queue[barrier].toggleMute && sameTarget(queue[barrier], action)))
+                barrier--;
+            const index = queue.findIndex((queued, i) => i > barrier && !queued.toggleMute && sameTarget(queued, action));
             if (index < 0) {
                 queue = queue.concat([action]);
             } else {
@@ -67,7 +72,6 @@ Scope {
         if (active || worker.running)
             return;
         let action;
-        writing = !readback && queue.length > 0;
         if (readback) {
             action = readback;
             readback = null;
@@ -77,7 +81,7 @@ Scope {
                 controller.beginReadback(action);
             attempts++;
             action.attempts++;
-        } else if (writing) {
+        } else if (queue.length > 0) {
             action = queue[0];
             queue = queue.slice(1);
             if (!action.service.available || action.service.node !== action.node) {
@@ -85,6 +89,10 @@ Scope {
                 Qt.callLater(pump);
                 return;
             }
+            const command = action.toggleMute ? muteCommand.concat([String(action.nodeId), "toggle"])
+                                              : writeCommand.concat([String(action.nodeId), String(action.expected)]);
+            run(action, "write", command);
+            return;
         } else {
             action = controller.pending;
             if (!action || action.serial !== ownedTicket || (!action.readOnly && !action.writeCompleted))
@@ -93,6 +101,11 @@ Scope {
             attempts++;
             action.attempts++;
         }
+        run(action, "readback", readCommand.concat([String(action.nodeId)]));
+    }
+
+    function run(action, nextPhase, command) {
+        phase = nextPhase;
         active = action;
         output = "";
         errorOutput = "";
@@ -100,10 +113,6 @@ Scope {
         streamClosed = false;
         exitCode = -1;
         exitStatus = -1;
-        const command = writing
-            ? action.toggleMute ? muteCommand.concat([String(action.nodeId), "toggle"])
-                                : writeCommand.concat([String(action.nodeId), String(action.expected)])
-            : readCommand.concat([String(action.nodeId)]);
         // timeout owns/reaps the child even if the panel is destroyed mid-call.
         worker.command = ["timeout", "--kill-after=0.1s", "0.5s"].concat(command);
         worker.running = true;
@@ -116,28 +125,26 @@ Scope {
         watchdog.stop();
         const action = active;
         active = null;
-        const wasWriting = writing;
-        if (wasWriting) {
-            if (exitCode !== 0 || exitStatus !== 0)
-                fail(action, "write_failed", "exit=" + exitCode + " status=" + exitStatus + " stderr=" + errorOutput);
-            else {
-                controller.externalWriteFinished(action);
-                const current = controller.pending;
-                if (current && current.feedback === action.feedback)
-                    readback = action;
-            }
-            // A real read after each bounded write keeps held-key feedback live,
-            // even at saturation where native properties need not change.
-            pump();
-            return;
-        }
+        const completedPhase = phase;
         const current = controller.pending;
-        if (!current || current.feedback !== action.feedback) {
+        if (completedPhase === "readback" && (!current || current.feedback !== action.feedback)) {
             pump();
             return;
         }
         if (exitCode !== 0 || exitStatus !== 0) {
-            fail(action, "read_failed", "exit=" + exitCode + " status=" + exitStatus + " stderr=" + errorOutput);
+            fail(action, completedPhase + "_failed", "exit=" + exitCode + " status=" + exitStatus + " stderr=" + errorOutput);
+            pump();
+            return;
+        }
+        if (completedPhase === "write" || completedPhase === "unmute") {
+            if (completedPhase === "write" && !action.toggleMute && action.kind === "output" && action.expected > 0) {
+                // Keep the read and any ensuing unmute in this queue slot.
+                run(action, "check-volume", readCommand.concat([String(action.nodeId)]));
+                return;
+            }
+            controller.externalWriteFinished(action);
+            if (current && current.feedback === action.feedback)
+                readback = action;
             pump();
             return;
         }
@@ -148,17 +155,44 @@ Scope {
             return;
         }
         action.lastObserved = Number(match[1]);
-        if (current.serial !== action.serial || queue.length > 0) {
-            controller.observeReadback(action, action.lastObserved, !!match[2]);
+        const muted = !!match[2];
+        if (completedPhase === "check-volume") {
+            if (muted) {
+                // wpctl reports two decimal places. Never expose the old level
+                // if the write succeeded but the server hasn't applied it.
+                if (Math.abs(action.lastObserved - action.expected) > 0.005001) {
+                    fail(action, "volume_not_confirmed_before_unmute", "");
+                } else if (!action.service.available || action.service.node !== action.node) {
+                    fail(action, "device_changed_before_unmute", "");
+                } else {
+                    action.unmuteRequested = true;
+                    run(action, "unmute", muteCommand.concat([String(action.nodeId), "0"]));
+                    return;
+                }
+                pump();
+                return;
+            }
+            controller.externalWriteFinished(action);
+        } else if (action.unmuteRequested && muted) {
+            fail(action, "unmute_not_confirmed", "");
             pump();
             return;
         }
-        const status = controller.confirm(action.serial, action.lastObserved, !!match[2]);
+        if (current && current.feedback === action.feedback)
+            presentReadback(current, action, muted);
+        pump();
+    }
+
+    function presentReadback(current, action, muted) {
+        if (current.serial !== action.serial || queue.length > 0) {
+            controller.observeReadback(action, action.lastObserved, muted);
+            return;
+        }
+        const status = controller.confirm(action.serial, action.lastObserved, muted);
         if (status === "shown")
-            action.service.keyReadback(!!match[2], !!action.toggleMute);
+            action.service.keyReadback(muted, !!action.toggleMute || !!action.unmuteRequested);
         else if (status !== "stale")
             fail(action, "unconfirmed_readback", status);
-        pump();
     }
 
     function fail(action, reason, detail) {
