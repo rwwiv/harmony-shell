@@ -18,6 +18,7 @@ var barNowPlayingMinTitle = 96;
 // Now playing popup: content width, compact art size, switcher list width.
 var nowPlayingWidth = 368;
 var nowPlayingArtSize = 72;
+var nowPlayingArtDecodeLimit = 1024;
 var nowPlayingSwitcherWidth = 220;
 var nowPlayingTransportHeight = 44;
 // Ink gap between the now playing text and the clock.

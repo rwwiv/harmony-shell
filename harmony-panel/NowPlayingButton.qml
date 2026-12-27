@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import "components" as Shared
 import "components/PanelStyle.js" as Style
 
@@ -33,6 +34,8 @@ ModuleButton {
     property bool compact: screenWidth < Style.barNowPlayingExtendedMinWidth
     property bool preserveArtwork: Style.nowPlayingPreserveArtwork
     property real artworkAspectRatio: 1
+    // Bind to 2 to restore fixed supersampling for the bar only.
+    readonly property real artworkDecodeScale: QsWindow.window?.devicePixelRatio ?? 2
     // Reserve the lane for the requested cover, never the previous image.
     property bool hasArt: false
     readonly property bool hasContent: popupActive || (compact ? hasArt : title.length > 0)
@@ -77,8 +80,9 @@ ModuleButton {
                 anchors.fill: parent
                 source: root.player ? root.player.trackArtUrl : ""
                 fillMode: root.preserveArtwork ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-                // A fixed decode box avoids another request when the slot changes.
-                sourceSize: Qt.size(Style.barNowPlayingArt * (root.preserveArtwork ? 6 : 2), Style.barNowPlayingArt * 2)
+                // Size to the widest slot so a new aspect ratio doesn't trigger another decode.
+                sourceSize: Qt.size(Math.ceil(Style.barNowPlayingArt * (root.preserveArtwork ? 3 : 1) * root.artworkDecodeScale),
+                                    Math.ceil(Style.barNowPlayingArt * root.artworkDecodeScale))
                 onStatusChanged: {
                     if (status === Image.Ready && implicitHeight > 0)
                         root.artworkAspectRatio = implicitWidth / implicitHeight;

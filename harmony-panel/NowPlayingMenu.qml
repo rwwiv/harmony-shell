@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import Quickshell
 import Quickshell.Services.Mpris
 import "components"
 import "components/PanelStyle.js" as Style
@@ -39,6 +40,7 @@ Controls.Control {
     property var layoutPlayer: null
     property bool artReserved: false
     property real artworkAspectRatio: 1
+    readonly property real artworkDecodeScale: QsWindow.window?.devicePixelRatio ?? 2
     onPlayerChanged: {
         seek.cancelDrag();
         if (player && player !== layoutPlayer) {
@@ -256,9 +258,11 @@ Controls.Control {
             spacing: Style.spaceGroup
             Item {
                 id: artFrame
+                readonly property real maximumWidth: root.preserveArtwork
+                    ? Style.nowPlayingWidth - Style.spaceGroup - Style.barNowPlayingMinTitle : Style.nowPlayingArtSize
                 // Reserve geometry through skips; paint only the current ready image.
                 visible: root.artReserved
-                width: root.preserveArtwork ? Math.min(Style.nowPlayingWidth - Style.spaceGroup - Style.barNowPlayingMinTitle, Math.round(height * root.artworkAspectRatio)) : height
+                width: root.preserveArtwork ? Math.min(maximumWidth, Math.round(height * root.artworkAspectRatio)) : height
                 height: Style.nowPlayingArtSize
                 clip: true
                 Rectangle {
@@ -282,7 +286,8 @@ Controls.Control {
                     source: root.player ? root.player.trackArtUrl : ""
                     // Preserve height for ordinary album covers and video thumbnails.
                     fillMode: root.preserveArtwork ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-                    sourceSize: Qt.size((root.preserveArtwork ? Style.nowPlayingWidth : Style.nowPlayingArtSize) * 2, Style.nowPlayingArtSize * 2)
+                    sourceSize: Qt.size(Math.min(Style.nowPlayingArtDecodeLimit, Math.ceil(artFrame.maximumWidth * root.artworkDecodeScale)),
+                                        Math.min(Style.nowPlayingArtDecodeLimit, Math.ceil(Style.nowPlayingArtSize * root.artworkDecodeScale)))
                     asynchronous: true
                     smooth: true
                     mipmap: true
