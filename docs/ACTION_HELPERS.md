@@ -10,8 +10,8 @@ capture, or OSD scripts.
 - `tunnelctl`: optional SSH tunnels managed through user services. No tunnel
   definitions, credentials, or SSH configuration are bundled.
 
-Put `~/.local/bin` on the session's `PATH`. Installation does not execute these
-commands or activate desktop services.
+The Arch package installs these commands in `/usr/bin`. Installation does not
+execute them or activate desktop services.
 
 Use `harmony-ipc RESIDENT TARGET FUNCTION [ARG ...]` for direct bindings.
 `RESIDENT` is `panel`, `wallpaper`, or `notifications`; `TARGET`, `FUNCTION`,

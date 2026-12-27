@@ -3,7 +3,7 @@
 Entrypoint: `../polkit.qml`. Uses Quickshell 0.3.2's native Polkit agent,
 Harmony's live settings, shared controls, desktop color scheme, and dynamic
 accent. No authentication backend, policy, or PAM configuration is replaced.
-Setup installs the agent but never starts it or replaces an existing agent.
+The package installs the agent but never starts it or replaces an existing agent.
 
 The prompt is a normal floating window titled `Harmony Authentication`, with
 standard window focus and no custom layer-shell grab. Its Hyprland window rule

@@ -1,9 +1,8 @@
 # Dependencies
 
-Run `./setup.sh --check` to check commands and top-level Python modules.
-On pacman-based systems it suggests packages using the local package database
-and cached repositories. Setup never installs OS packages. The package names
-below are Arch names, not a claim of support for every distribution.
+`PKGBUILD` declares the core Arch dependencies and optional feature packages.
+The package names below are Arch names, not a claim of support for every
+distribution.
 
 ## Shell and installation
 
@@ -67,7 +66,7 @@ Qt substitutes a local font if a family is missing.
   typelibs. The optional ThinkPad Mode-key fast path also needs `acpi_listen`
   and an accessible `acpid` socket.
   The [locker setup](LOCK.md) covers the bundled `harmony-lock` launcher and its
-  optional PAM profiles. Setup does not enroll fingerprints or configure your
+  PAM profiles. The package does not enroll fingerprints or configure your
   idle/session manager, suspend, or Polkit policies.
 - **Dictation:** Voxtype with its Quickshell custom-QML OSD host. The theme
   consumes `daemonState` and the host's audio bridge. No Harmony-patched engine
@@ -79,7 +78,7 @@ Qt substitutes a local font if a family is missing.
 - **File search:** LocalSearch/Tracker's `Tsparql` 3.0 GI typelib and an indexed
   file service. Calculator search uses `numbat`.
 - **Clipboard history:** `cliphist`, `wl-clipboard`, and an existing clipboard
-  watcher feeding cliphist. Setup does not register a watcher or capture history.
+  watcher feeding cliphist. The package does not register a watcher or capture history.
 - **Weather/location:** GeoClue and its authorization agent at
   `/usr/lib/geoclue-2.0/demos/agent`; weather uses the network when requested.
 - **Dynamic wallpaper accents:** `matugen`. Sessions using the legacy wallpaper

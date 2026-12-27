@@ -199,7 +199,7 @@ progress or backend health.
 
 ## Verification boundary
 
-Run `make check` and isolated `setup.sh --install --destdir` checks when runtime
+Run `make check` and inspect an isolated SDDM package build when runtime
 files are added. They do not prove rendering or authentication. Owner-run native
 preview checks establish size, focus and visual behavior; later owner-controlled
 VM/hardware checks establish session handoff and authentication behavior. Do not

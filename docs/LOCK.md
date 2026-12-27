@@ -5,25 +5,11 @@ session or unlock an encrypted disk or keyring.
 
 ## Install and try it
 
-From a Harmony checkout or release archive, run as your desktop user:
-
-```sh
-./setup.sh --dry-run --with-lock
-./setup.sh --install --with-lock
-```
-
-Use your distribution’s Quickshell built for the installed Qt version. The
-locker also needs `busctl`, `gdbus`, `flock`, and `timeout`. `--with-lock` builds
-the fingerprint worker with the system C compiler, PAM headers, and libsystemd
-headers. Fingerprint unlock requires `fprintd` and an enrolled finger.
-
-Setup uses sudo only for the two locker PAM profiles under `/etc/pam.d/`.
-It adds missing profiles and backs up and replaces the exact older Harmony
-password profile. It leaves matching profiles alone and refuses to overwrite
-custom ones. A plain `--install`
-leaves system PAM alone and rebuilds the fingerprint worker only if it is
-already installed. Without the worker, password unlock still works as long as
-the password PAM profile is installed.
+Install the [`harmony-shell` package](../deploy/README.md#arch-packages). It
+includes the locker, fingerprint worker, and the two locker PAM profiles
+under `/etc/pam.d/`. Fingerprint unlock requires `fprintd` and an enrolled
+finger. If you already installed the profiles with the old installer, see
+the [migration guide](ARCH_MIGRATION.md) before installing the package.
 
 Review `integrations/pam/harmony-lock` and
 `integrations/pam/harmony-lock-fingerprint` before installing. The shipped
@@ -32,9 +18,9 @@ apply login-only checks for `/etc/nologin` or `/etc/shells`, or inherit other
 login rules. Empty passwords remain allowed for local accounts configured that
 way; the password lock does not protect such an account from someone at the keyboard.
 Accounts using other authentication backends may need a custom policy.
-Setup also ships inactive copies under
-`~/.local/share/harmony/examples/pam/`. The password stack must not claim the
-fingerprint reader. Setup does not change the host’s login, sudo, or
+The package also ships inactive copies under
+`/usr/share/harmony/examples/pam/`. The password stack must not claim the
+fingerprint reader. The package does not change the host’s login, sudo, or
 display-manager PAM policies.
 The locker password profile delays each failed attempt (two seconds nominal)
 instead of counting failures toward a password lockout. Existing login
@@ -46,7 +32,7 @@ absolute paths for `include` and `substack` rules so they resolve outside the
 locker's private configuration directory. A missing password profile cannot
 unlock the session via the host's `other` policy.
 
-Setup does not lock the session or change your keybindings or idle settings.
+Installing the package does not lock the session or change your keybindings or idle settings.
 Save your work and keep an authenticated spare VT available when first testing
 the real lock. Run `harmony-lock` or choose **Lock** in the Harmony panel.
 
@@ -73,9 +59,9 @@ use `harmony-lock --immediate` for `before_sleep_cmd` and keep
 A successful IPC reply confirms that the resident accepted the request, not
 that the session is already protected.
 
-The locker stays resident after unlock. Setup asks an idle resident to exit
-after updating its files. To do this manually, run `harmony-lock --restart`
-while unlocked. The next lock starts a fresh process. The command refuses
+The locker stays resident after unlock. After updating the package, run
+`harmony-lock --restart` while unlocked to retire the old resident. The next
+lock starts a fresh process. The command refuses
 while locking or locked and cannot stop older residents that lack restart
 support.
 

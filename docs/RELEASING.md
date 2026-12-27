@@ -4,7 +4,7 @@ Building a source archive is local; publishing it is a separate step.
 
 `make package` runs static checks and builds
 `dist/harmony-shell-preview.tar.gz`, an archive of the committed source at `HEAD`
-with `setup.sh`. The checks run on the checkout, so build from a clean tree
+with the `PKGBUILD`. The checks run on the checkout, so build from a clean tree
 when verifying a release. Packaging refuses to overwrite an existing archive
 and does not publish anything.
 
@@ -16,10 +16,10 @@ Before publishing:
    runtime identifiers does not erase upstream attribution. Review provenance
    when adding or replacing bundled artwork, code, or data.
 2. Review the source diff and include all intended new runtime files. The
-   installer works without Git, but a Git archive includes committed files only.
+   recipe does not need Git, but a Git archive includes committed files only.
    Do not archive a source checkout together with its `.git`, caches, backups,
    local settings, account data, or generated installation output.
-3. Run `make check`, then the isolated install commands in `deploy/README.md`.
+3. Run `make check`, then build the Arch packages without installing them.
    Repeat from an unpacked source archive with no `.git`. Inspect file
    permissions, service definitions, and third-party notices.
 4. Check a fresh isolated install, upgrade, preserved settings, and

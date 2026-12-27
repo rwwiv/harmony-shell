@@ -2,9 +2,9 @@
 
 ## Hyprland
 
-Setup installs `integrations/hyprland/harmony.lua` to
-`~/.config/hypr/harmony.lua`. It does not touch the main Lua configuration or
-bindings. Load `require("harmony")` once in the main configuration. The module
+Copy `/usr/share/harmony/integrations/hyprland/harmony.lua` to
+`~/.config/hypr/harmony.lua`. Load `require("harmony")` once in the main
+configuration. The package does not change your bindings. The module
 owns outside-press handling, bar modifier feedback, native OSD events, lock feedback, and Harmony
 authentication window rules. Keep these rules in that module.
 
@@ -24,7 +24,7 @@ test setup.
 
 `harmony-shell.service` launches the panel, wallpaper, idle, notifications,
 and launcher as independent residents. It restarts each independently.
-Setup no longer installs the old panel, launcher, and notification units.
+The package does not ship the old panel, launcher, and notification units.
 Disable those units if they are still enabled. Polkit and the locker remain
 outside the coordinator.
 
@@ -162,8 +162,8 @@ capture waits for compositor-confirmed release of its layer. Set
 ## Notifications and OSD
 
 Do not run competing notification servers. Stop or disable the existing owner
-through its normal mechanism before starting Harmony. The panel unit pulls in
-the standalone notification service. Setup installs but does not activate it.
+through its normal mechanism before starting Harmony. The shell coordinator
+starts the standalone notification resident. Installation doesn't activate it.
 See the [notification guide](../harmony-notifications/README.md) for activation
 and IPC.
 
@@ -187,7 +187,8 @@ Do not bind two feedback providers to the same key.
 
 ## Voxtype
 
-Setup installs only the theme package at `~/.config/voxtype/osd/harmony/`.
+Copy `/usr/share/harmony/integrations/voxtype/osd/harmony/` into
+`~/.config/voxtype/osd/` to make the theme available to Voxtype.
 Select `frontend = "quickshell"`, `style = "harmony"`, and `layout = "custom"`
 in Voxtype's existing `[osd]` configuration; preserve your transcription backend, language,
 hotkeys, audio devices, and service configuration. See the installed/source

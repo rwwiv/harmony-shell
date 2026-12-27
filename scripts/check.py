@@ -35,7 +35,7 @@ def main():
     failed = False
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root)
-        if any(part.startswith(".") or part in {"__pycache__", "dist", "build"}
+        if relative.parts[0] in {"pkg", "src"} or any(part.startswith(".") or part in {"__pycache__", "dist", "build"}
                for part in relative.parts) or not path.is_file():
             continue
         try:
@@ -44,8 +44,8 @@ def main():
             if path.suffix == ".py" or (relative.parts[0] == "bin" and b"python" in first_line):
                 ast.parse(path.read_bytes(), filename=str(relative))
                 counts["Python"] += 1
-            elif path.suffix == ".sh" or (relative.parts[0] == "bin" and first_line.startswith(b"#!") and b"sh" in first_line):
-                interpreter = "bash" if b"bash" in first_line else "sh"
+            elif path.name == "PKGBUILD" or path.suffix == ".sh" or (relative.parts[0] == "bin" and first_line.startswith(b"#!") and b"sh" in first_line):
+                interpreter = "bash" if path.name == "PKGBUILD" or b"bash" in first_line else "sh"
                 subprocess.run([interpreter, "-n", str(path)], check=True, timeout=15)
                 counts["shell"] += 1
             elif path.suffix == ".qml":

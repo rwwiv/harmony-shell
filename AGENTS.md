@@ -29,7 +29,7 @@ with per-surface travel distances. Voxtype processing should match the
 greeter and lock screen's animated dots and show success or failure.
 
 This checkout is the release source. Installed files under
-`~/.local/share/harmony` and `~/.local/lib/harmony` are deployment outputs,
+`/usr/share/harmony` and `/usr/lib/harmony` are deployment outputs,
 not another checkout. Never deploy source changes implicitly or restart the
 desktop to verify packaging.
 
@@ -39,14 +39,14 @@ bounded requests to resident listeners instead.
 
 The old automated test suite has been removed for a later rewrite. Do not
 restore its runners, fixtures, known-red lists, or gates as part of routine work.
-Run `make check` for static syntax checks, then exercise installation in an
-isolated `--destdir`. Neither establishes live rendering or hardware behavior.
+Run `make check` for static syntax checks, then build and inspect the Arch
+package payloads in isolation. Neither establishes live rendering or hardware behavior.
 Never use real connectivity, authentication, capture, power, or session actions
 as an automated check.
 
-`setup.sh` installs from this checkout or an unpacked source archive, without
-Git metadata or staging files in the index. Runtime paths stay compatible with
-the current installation; see `README.md` and `deploy/README.md`. New runtime
+`makepkg` builds from this checkout or an unpacked source archive, without
+needing Git metadata or staging files in the index. See `README.md` and
+`deploy/README.md`. New runtime
 types need an explicit staging rule. Settings are defaults only, never copies
 of a developer's live configuration or state.
 

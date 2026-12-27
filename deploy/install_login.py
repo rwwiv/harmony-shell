@@ -26,15 +26,17 @@ SHARED_FILES = (
     "components/assets/symbols/HarmonyOutlines.js",
     "components/assets/symbols/mochiy-pop-one-OFL.txt",
 )
+LICENSES = Path("usr/share/licenses/harmony-sddm")
 DESTINATIONS = {
     **{f"sddm:integrations/sddm/{name}": THEME / name
        for name in ("Main.qml", "SddmController.qml", "metadata.desktop", "theme.conf")},
     **{f"sddm:{name}": THEME / name for name in SHARED_FILES},
-    **{f"sddm:{name}": Path("usr/share/licenses/harmony-sddm") / name
-       for name in ("LICENSE", "NOTICE")},
+    "sddm:LICENSE": LICENSES / "LICENSE",
+    "sddm:integrations/sddm/NOTICE": LICENSES / "NOTICE",
 }
 # Recognize old journal entries without staging those files on new installs.
 LEGACY_DESTINATIONS = {
+    "sddm:NOTICE": LICENSES / "NOTICE",
     "sddm:components/assets/symbols/dela-gothic-one-OFL.txt":
         THEME / "components/assets/symbols/dela-gothic-one-OFL.txt",
 }
@@ -105,7 +107,7 @@ def restore(root, backup):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="setup.sh", description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system-login", action="store_true", help="select SDDM theme installation")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true", help="check host dependencies")

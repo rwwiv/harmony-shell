@@ -6,43 +6,26 @@ Voxtype OSD theme.
 
 ## Install
 
-Use a graphical Linux installation with Hyprland, Quickshell 0.3.2, Python
+Use Arch Linux with Hyprland, Quickshell 0.3.2, Python
 3.11 or newer, and systemd user services. See [dependencies](docs/DEPENDENCIES.md)
 for OS packages and optional features. No custom Hyprland or Voxtype build is
 required by this installer. The live baseline was Hyprland 0.57.2 and Quickshell
 0.3.2; older versions are not verified.
 
-From a checkout or unpacked source archive:
+`makepkg -fsi` from the checkout builds and installs the shell, locker, and
+SDDM theme without activating them. See [Arch packages](deploy/README.md#arch-packages)
+for first-time setup, or the [migration guide](docs/ARCH_MIGRATION.md) if you
+previously ran `setup.sh`. The old installer is not needed for migration.
 
-```sh
-./setup.sh --check
-./setup.sh --dry-run
-./setup.sh --install
-```
-
-The standard install does not fetch packages, use sudo, enable/start services,
-reload the compositor, or replace your main Hyprland/Voxtype config.
-Existing settings are retained; shipped runtime files are updated in place.
-For upgrades, stop Harmony yourself before installation to avoid file-watcher
-reloads against a partially updated tree, then restart it after setup succeeds.
-The current release supports the default XDG directory layout only.
-See [installer details and recovery](deploy/README.md).
-
-For an isolated installation preview, without touching your desktop:
-
-```sh
-./setup.sh --install --destdir /path/to/empty/staging-home
-```
-
-Put `~/.local/bin` on your session's `PATH`. Import the graphical session
+Import the graphical session
 environment into the systemd user manager using your session manager (UWSM
 already handles this). The installed services need `WAYLAND_DISPLAY`,
 `HYPRLAND_INSTANCE_SIGNATURE`, `XDG_CURRENT_DESKTOP`, and a session D-Bus.
 
 ## Connect your desktop
 
-Load the installed `~/.config/hypr/harmony.lua` once, after ordinary bindings,
-from your Hyprland Lua configuration:
+Copy `/usr/share/harmony/integrations/hyprland/harmony.lua` to
+`~/.config/hypr/harmony.lua`, then load it once after ordinary bindings:
 
 ```lua
 require("harmony")
@@ -68,7 +51,8 @@ work in the filter.
 
 After reviewing the installed files, stop any competing notification server.
 If upgrading, disable any old `harmony-panel`, `harmony-launcher`, and
-`harmony-notifications` units. Setup does not remove or disable installed units.
+`harmony-notifications` units. The package does not remove or disable users'
+existing units.
 
 ```sh
 systemctl --user daemon-reload
@@ -86,9 +70,7 @@ autostart entry.
 
 The native session locker shares the greeter presentation and reads the
 [Harmony wallpaper setting](docs/INTEGRATIONS.md#desktop-wallpaper).
-Add `--with-lock` to `./setup.sh --install` to install
-its PAM profiles alongside the normal Harmony files. Run it as your desktop
-user; it uses sudo only if a locker PAM profile is missing. It does not change
+`harmony-shell` includes the locker and its PAM profiles. It does not change
 idle or key bindings. Review [lock setup and owner validation](docs/LOCK.md)
 before launching it.
 
@@ -100,14 +82,13 @@ installing its theme alone does not change Voxtype.
 ## Installed layout
 
 ```text
-~/.local/share/harmony/          QML, artwork, notices
-~/.local/lib/harmony/            Python, shell, and supporting helpers
-~/.local/bin/                   Launcher and desktop action wrappers
-~/.config/harmony/              User settings and opt-in markers
+/usr/share/harmony/              QML, artwork, integrations, notices
+/usr/lib/harmony/                Private helpers
+/usr/bin/                       Harmony commands
+/usr/lib/systemd/user/           User unit definitions
+/usr/share/sddm/themes/harmony/  Login theme (harmony-sddm only)
+~/.config/harmony/               User settings and opt-in markers
 ~/.local/state/harmony/          Persistent state
-~/.config/systemd/user/          Inactive service definitions
-~/.config/hypr/harmony.lua       Hyprland integration
-~/.config/voxtype/osd/harmony/   Voxtype OSD theme
 ```
 
 See the [panel](harmony-panel/README.md), [launcher](dmenu/README.md), and
@@ -127,13 +108,12 @@ settings. Use Ctrl+1/Ctrl+2 to switch source types, the arrow keys to select
 a thumbnail, Enter to confirm, and Esc to close.
 Set `HARMONY_SHARE_PICKER_MOCK=1` to use sample sources without screen capture.
 
-Install the optional Qt 6 SDDM theme with `./setup.sh --system-login --install`.
-It requests sudo to install the theme files but does not select the theme,
-configure a compositor, change PAM, or activate services.
+The optional `harmony-sddm` package supplies the Qt 6 theme without selecting it,
+changing PAM, or activating services.
 
 `make check` checks Python, shell, QML, and Lua syntax without starting the shell.
 `make package` archives the committed source at `HEAD` under `dist/`. It does
-not publish it. Unpack it and run the same `setup.sh` to install elsewhere.
+not publish it. The archive can also be built with `makepkg`.
 The old automated test suite has been removed; its rewrite is deferred. Static
 checks and isolated installation do not verify rendering, authentication,
 networking, capture, or hardware. Live behavior still requires owner checks.
