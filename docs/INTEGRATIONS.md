@@ -43,7 +43,7 @@ If `settings.jsonc` is absent, Harmony still reads `settings.json`.
 In folder mode Harmony shuffles every 15 minutes without repeating until it
 has shown every image. Set `intervalMinutes` in the `wallpaper` object to
 change the cadence (1–1440 minutes) or to `0` for manual shuffle only. Bind
-`quickshell ipc --path ~/.local/share/harmony/wallpaper.qml call -- wallpaper next`
+`harmony-ipc wallpaper wallpaper next`
 to pick another image. The wallpaper process saves the current selection and shuffle history in
 `${XDG_STATE_HOME:-$HOME/.local/state}/harmony/wallpaper.json` so
 they survive panel restarts and the locker can read the selection independently.
@@ -85,7 +85,7 @@ Hyprland, not in the coordinator's service.
 The panel-only restart leaves idle running. To roll back, set `idle.enabled`
 to `false` and start `hypridle.service` again.
 Replace any shortcut that stops or starts Hypridle with Harmony's Keep awake
-action: `quickshell ipc --path ~/.local/share/harmony/panel.qml call -- idle toggleKeepAwake`.
+action: `harmony-ipc panel idle toggleKeepAwake`.
 
 ## Low-battery power profile
 
@@ -130,7 +130,7 @@ does not bind the key or set the profile.
 
 ## Keyboard shortcuts
 
-`harmony-menu keybinds` toggles the resident shortcut sheet through bounded
+`harmony-ipc panel keybinds toggle` toggles the resident shortcut sheet through bounded
 IPC. The integration does not assign a shortcut.
 
 The sheet snapshots `hyprctl -j binds` on opening. Only described bindings are

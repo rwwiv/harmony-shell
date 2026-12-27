@@ -851,11 +851,11 @@ failures become persistent news, never a reopened surface.
 
 ## Notification menu routing
 
-`harmony-menu notifications dismiss|dismiss-all|invoke|restore|history` and
-`harmony-menu dnd toggle` send native IPC to the standalone service. Native
-calls require `true` and exit 0, never retry or fall back, and fail with exit 2.
-Both command routes use a 2s foreground timeout and 1s kill deadline. There is no
-Mako fallback. These wrappers do not rewire bindings or synchronize DND sound.
+`harmony-ipc notifications notifications dismiss|dismissAll|invoke|restore|history`
+and `harmony-ipc notifications dnd toggle` call the standalone service.
+Check the `true` reply for admission; a successful transport does not imply
+admission. There are no retries or fallback. The IPC wrapper uses a 2s
+foreground timeout and a 1s kill deadline.
 
 ## Live notification cards
 

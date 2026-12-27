@@ -1,11 +1,10 @@
-"""Bounded session launcher and read-only readiness probes. No shell evaluation."""
+"""Bounded session actions and read-only readiness probes. No shell evaluation."""
 
 import json
 import ctypes
 import functools
 import os
 import re
-from pathlib import Path
 import shutil
 import signal
 import subprocess
@@ -136,31 +135,6 @@ def execute(argv, needs_suspend=False, timeout=10):
             signal.signal(signal.SIGTERM, previous)
 
 
-def open_menu(target="session", method="toggle"):
-    config = os.environ.get("HARMONY_PANEL_CONFIG") or str(Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony") / "panel.qml")
-    base = ["quickshell", "ipc", "--path", config, "call", "--", target]
-
-    def call(method):
-        return subprocess.run(base + [method], capture_output=True, text=True,
-                              timeout=2, check=False)
-
-    def ready():
-        result = call("ready")
-        return result.returncode == 0 and result.stdout.strip() == "true"
-
-    if not ready():
-        subprocess.run(["systemctl", "--user", "start", "--no-block", "harmony-shell.service"],
-                       check=True, capture_output=True, text=True, timeout=3)
-        deadline = time.monotonic() + 5
-        while not ready():
-            if time.monotonic() >= deadline:
-                raise RuntimeError("Harmony panel not ready; inspect harmony-shell.service logs")
-            time.sleep(0.1)
-    result = call(method)
-    if result.returncode or result.stdout.strip() != "true":
-        raise RuntimeError("Could not open Harmony " + target + " menu")
-
-
 def listener_request(value, previous_id):
     if (not isinstance(value, dict)
             or set(value) != {"version", "id", "action", "confirmed", "deadline"}
@@ -217,9 +191,7 @@ def main():
         if sys.argv[1:] == ["--serve"]:
             return serve()
         mode = sys.argv[1]
-        if mode == "open":
-            open_menu()
-        elif mode == "probe":
+        if mode == "probe":
             print(json.dumps(probe(json.loads(sys.argv[2]))), flush=True)
         elif mode == "run":
             execute(json.loads(sys.argv[2]), sys.argv[3] == "suspend")

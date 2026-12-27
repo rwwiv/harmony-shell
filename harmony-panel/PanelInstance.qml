@@ -687,11 +687,6 @@ Scope {
                 onPopupRequested: root.coordinator.toggle(root, vpnButton, "vpn", vpnButton.closeRequested)
                 onClosePopupRequested: root.coordinator.dismiss(root)
             }
-            CommandRunner {
-                id: launcherActions
-                operation: "launcher"
-                timeoutSeconds: 10
-            }
             LauncherButton {
                 id: launcherButton
                 objectName: "panelLauncher"
@@ -699,10 +694,10 @@ Scope {
                 centerPitch: systemButtons.centerPitch
                 visible: root.services.settings?.snapshot.panel.launcherButton === true
                 anyPopupOpen: root.coordinator.visible
-                errorText: launcherActions.errorText
-                onActionRequested: command => {
+                errorText: root.services.launcherRouting.errorText
+                onPopupRequested: {
                     root.coordinator.dismiss(root);
-                    launcherActions.run(command);
+                    root.services.launcherRouting.toggle();
                 }
             }
             TunnelsButton {

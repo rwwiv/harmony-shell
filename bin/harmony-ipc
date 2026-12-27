@@ -1,0 +1,22 @@
+#!/bin/sh
+# Route a native Quickshell IPC call to an already-running Harmony resident.
+set -eu
+
+usage() {
+    printf '%s\n' 'Usage: harmony-ipc {panel|wallpaper|notifications} TARGET FUNCTION [ARG ...]'
+}
+
+case "${1-}" in
+    -h|--help) usage; exit 0 ;;
+    panel|wallpaper|notifications) resident=$1 ;;
+    *) usage >&2; exit 2 ;;
+esac
+if [ "$#" -lt 3 ] || [ -z "$2" ] || [ -z "$3" ]; then
+    usage >&2
+    exit 2
+fi
+shift
+
+share="$HOME/.local/share/harmony"
+exec /usr/bin/timeout --foreground --kill-after=1s 2s \
+    /usr/bin/quickshell ipc --path "$share/$resident.qml" call -- "$@"

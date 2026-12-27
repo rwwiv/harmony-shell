@@ -63,6 +63,7 @@ Scope {
     readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
     readonly property alias moduleOrder: moduleOrder
+    readonly property alias launcherRouting: launcherRouting
     readonly property bool modalPanelVisible: sessionHost.shown || keybindsHost.shown
     readonly property bool historyOpenBlocked: screenshotBusy || modalPanelVisible
     Binding {
@@ -95,6 +96,9 @@ Scope {
         enabled: root.nativeWallpaper
         imagePath: wallpaperSetting.image
         animate: root.animationsEnabled
+    }
+    LauncherRouting {
+        id: launcherRouting
     }
     // Legacy awww tools can still refresh the accent during migration.
     IpcHandler {

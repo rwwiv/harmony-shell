@@ -18,7 +18,8 @@ Scope {
         value: true
     }
     readonly property var initialRequest: JSON.parse(Quickshell.env("QS_LAUNCHER_REQUEST"))
-    readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => iconCache.resolve(icon), exclusions.ids)
+    readonly property list<string> helperCommand: ["/usr/bin/python3", "-B", Quickshell.env("HARMONY_LAUNCHER_HELPER") || Quickshell.shellPath("launcher_entry.py")]
+    readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => providers.icons.resolve(icon), exclusions.ids)
     // DesktopEntries has no ready flag. The initial empty model is ambiguous.
     property bool catalogueChanged: false
     Connections {
@@ -27,11 +28,17 @@ Scope {
             root.catalogueChanged = true;
         }
     }
-    IconCache {
-        id: iconCache
-        active: !root.stopping
+    LauncherProviders {
+        id: providers
+        helperCommand: root.helperCommand
+        query: surface.card.effectiveQuery
+        filesActive: opened && !root.stopping && surface.card.fileSearchEnabled
+        contentActive: filesActive && root.contentSearchEnabled
+        calculatorActive: opened && !root.stopping && surface.card.calculationEnabled
+        clipboardActive: opened && !root.stopping && surface.card.clipboardEnabled
+        iconsActive: !root.stopping
         opened: launcherState.opened
-        names: DesktopEntries.applications.values.map(entry => entry.icon || "application-x-executable")
+        iconNames: DesktopEntries.applications.values.map(entry => entry.icon || "application-x-executable")
         initialLooseIcons: root.initialRequest.looseIcons || {}
         onBusyChanged: {
             if (!busy && root.stopping)
@@ -48,9 +55,6 @@ Scope {
         id: usage
         onBusyChanged: if (!busy && root.stopping)
             root.maybeQuit()
-    }
-    EmojiCatalogue {
-        id: emojiCatalogue
     }
     EmojiPreferences {
         id: emojiPreferences
@@ -74,50 +78,8 @@ Scope {
         if (scrollTrace)
             console.warn("harmony-scroll enabled");
     }
-    readonly property string fileIcon: iconCache.resolve("text-x-generic")
-    readonly property string calculatorIcon: iconCache.resolve("accessories-calculator")
-
-    FileSearch {
-        id: fileSearch
-        active: launcherState.opened && !root.stopping && surface.card.fileSearchEnabled
-        query: surface.card.effectiveQuery
-        onBusyChanged: {
-            if (!busy && root.stopping)
-                root.maybeQuit();
-        }
-    }
-
-    FileSearch {
-        id: contentSearch
-        content: true
-        active: root.contentSearchEnabled && launcherState.opened && !root.stopping && surface.card.fileSearchEnabled
-        query: surface.card.effectiveQuery
-        onBusyChanged: {
-            if (!busy && root.stopping)
-                root.maybeQuit();
-        }
-    }
-
-    CalculatorSearch {
-        id: calculator
-        active: launcherState.opened && !root.stopping && surface.card.calculationEnabled
-        query: surface.card.effectiveQuery
-        onBusyChanged: {
-            if (!busy && root.stopping)
-                root.maybeQuit();
-        }
-    }
-
-    ClipboardSearch {
-        id: clipboard
-        // Native listing is independent of background image decoding.
-        active: launcherState.opened && !root.stopping && surface.card.clipboardEnabled
-        query: surface.card.effectiveQuery
-        onBusyChanged: {
-            if (!busy && root.stopping)
-                root.maybeQuit();
-        }
-    }
+    readonly property string fileIcon: providers.icons.resolve("text-x-generic")
+    readonly property string calculatorIcon: providers.icons.resolve("accessories-calculator")
 
     LauncherState {
         id: launcherState
@@ -179,7 +141,7 @@ Scope {
     }
 
     function chooseFile(path) {
-        if (stopping || !launcherState.opened || !surface.card.fileSearchEnabled || !(SearchResults.hasCurrentFile(fileSearch, surface.card.effectiveQuery, path) || SearchResults.hasCurrentFile(contentSearch, surface.card.effectiveQuery, path)))
+        if (stopping || !launcherState.opened || !surface.card.fileSearchEnabled || !(SearchResults.hasCurrentFile(providers.files, surface.card.effectiveQuery, path) || SearchResults.hasCurrentFile(providers.content, surface.card.effectiveQuery, path)))
             return;
         launcherState.close();
         launchQueue.push({
@@ -190,7 +152,7 @@ Scope {
     }
 
     function copyCalculation(value) {
-        if (stopping || !surface.card.calculationEnabled || calculator.resultQuery !== surface.card.effectiveQuery || !calculator.rows.some(row => row.value === value))
+        if (stopping || !surface.card.calculationEnabled || providers.calculator.resultQuery !== surface.card.effectiveQuery || !providers.calculator.rows.some(row => row.value === value))
             return;
         Quickshell.clipboardText = value;
         launcherState.close();
@@ -209,7 +171,7 @@ Scope {
     }
 
     function copyClipboard(entryId) {
-        if (stopping || !launcherState.opened || !clipboard.active || clipboard.resultQuery !== surface.card.effectiveQuery || !clipboard.rows.some(row => row.clipboardId === entryId))
+        if (stopping || !launcherState.opened || !providers.clipboard.active || providers.clipboard.resultQuery !== surface.card.effectiveQuery || !providers.clipboard.rows.some(row => row.clipboardId === entryId))
             return;
         launcherState.close();
         launchQueue.push({
@@ -227,7 +189,7 @@ Scope {
         launch.desktopId = target.value;
         launch.targetKind = target.kind;
         launch.startedSuccessfully = false;
-        launch.command = ["harmony-launcher", target.kind === "clipboard" ? "--copy-clipboard" : target.kind === "file" ? "--open-file" : "--launch-app", target.value];
+        launch.command = [...root.helperCommand, target.kind === "clipboard" ? "--copy-clipboard" : target.kind === "file" ? "--open-file" : "--launch-app", target.value];
         launch.running = true;
     }
 
@@ -279,7 +241,7 @@ Scope {
     }
 
     function quitIfReady() {
-        if (stopping && stopDepth === 0 && !handoffActive && !fileSearch.busy && !contentSearch.busy && !calculator.busy && !clipboard.busy && !emojiPreferences.busy && !usage.busy && !iconCache.busy && !launchError.running)
+        if (stopping && stopDepth === 0 && !handoffActive && !providers.busy && !emojiPreferences.busy && !usage.busy && !launchError.running)
             Qt.quit();
     }
 
@@ -369,21 +331,21 @@ Scope {
             lightScheme: Scheme.ColorScheme.light
             applications: root.applications
             applicationsObserved: root.catalogueChanged || DesktopEntries.applications.values.length > 0
-            fileResults: SearchResults.combinedFiles(fileSearch, contentSearch, surface.card.effectiveQuery, root.fileIcon, name => iconCache.resolveBadge(name), Quickshell.env("HOME"))
+            fileResults: SearchResults.combinedFiles(providers.files, providers.content, surface.card.effectiveQuery, root.fileIcon, name => providers.icons.resolveBadge(name), Quickshell.env("HOME"))
             fileResultQuery: surface.card.effectiveQuery
-            fileSearchStatus: SearchResults.fileStatus(fileSearch.status, contentSearch.status)
-            fileSearchPending: fileSearch.status === "searching" || contentSearch.status === "searching"
+            fileSearchStatus: SearchResults.fileStatus(providers.files.status, providers.content.status)
+            fileSearchPending: providers.files.status === "searching" || providers.content.status === "searching"
             selectedMode: launcherState.mode
             searchFirst: root.searchFirst
-            calculationResults: SearchResults.calculationRows(calculator.rows, calculator.resultQuery, root.calculatorIcon)
-            calculationQuery: calculator.resultQuery
-            calculationStatus: calculator.status
-            clipboardResults: clipboard.rows
-            clipboardPreviews: clipboard.thumbnailSources
-            clipboardQuery: clipboard.resultQuery
-            clipboardStatus: clipboard.status
-            emojiRows: emojiCatalogue.groups
-            emojiStatus: emojiCatalogue.status
+            calculationResults: SearchResults.calculationRows(providers.calculator.rows, providers.calculator.resultQuery, root.calculatorIcon)
+            calculationQuery: providers.calculator.resultQuery
+            calculationStatus: providers.calculator.status
+            clipboardResults: providers.clipboard.rows
+            clipboardPreviews: providers.clipboard.thumbnailSources
+            clipboardQuery: providers.clipboard.resultQuery
+            clipboardStatus: providers.clipboard.status
+            emojiRows: providers.emoji.groups
+            emojiStatus: providers.emoji.status
             emojiChoices: emojiPreferences.choices
             emojiPreferenceError: emojiPreferences.errorText
             availableWidth: window.screen.width

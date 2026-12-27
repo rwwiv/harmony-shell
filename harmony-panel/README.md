@@ -11,14 +11,14 @@ space. Stop it before starting the primary panel.
   Ctrl+drag a status module to reorder it on all screens; Escape cancels. Drag
   the Tray button to move the whole tray. Order is saved under
   `$XDG_STATE_HOME/harmony/panel-order.json`.
-- **Calendar** opens from the clock or `harmony-menu calendar`. Enable Calendar
+- **Calendar** opens from the clock or `harmony-ipc panel calendar toggle`. Enable Calendar
   for a Google account in GNOME Online Accounts to see a read-only agenda.
   Select calendars in Google Calendar; Harmony does not edit events. Set
   `HARMONY_CALENDAR_EVENTS=0` in the panel environment for date-only mode.
 - **Controls** shows brightness, Keep awake and Dark style. The footer opens
   system readings or the session menu. Keep awake blocks automatic idle
   handling through logind, not manual suspend. It does not start or stop hypridle.
-- **Session** also opens with `harmony-menu session` (or `harmony-menu system`),
+- **Session** also opens with `harmony-ipc panel session toggle`,
   independent of bar visibility. See the [lock guide](../docs/LOCK.md) for
   locker setup and preview.
 - **Network** and **Bluetooth** start discovery while their popups are open
@@ -42,8 +42,8 @@ Super+Shift+Space toggles the bar across displays. Hiding the bar releases its
 space and closes its popover without stopping background services.
 
 ```sh
-quickshell ipc --path ~/.local/share/harmony/panel.qml call -- bar toggle
-quickshell ipc --path ~/.local/share/harmony/panel.qml call -- bar resetOrder
+harmony-ipc panel bar toggle
+harmony-ipc panel bar resetOrder
 ```
 
 The bar also accepts `show`, `hide` and `visible`. If there is no resident, check
@@ -139,9 +139,8 @@ enforces cross-field rules at runtime.
   Tailscale exit node must be cleared first.
 - `dictation.enabled` defaults off. Enable it after configuring
   [Voxtype](../docs/INTEGRATIONS.md#voxtype). Settings appear in the microphone
-  popup when supported; observation alone never starts recording. The
-  `~/.local/lib/harmony/harmony-panel/dictation.sh` client accepts `start`,
-  `stop` and `toggle` for user bindings.
+  popup when supported; observation alone never starts recording.
+  Use `harmony-ipc panel dictation` with `start`, `stop`, or `toggle` in bindings.
 
 See [Settings.js](Settings.js) for runtime validation and
 [desktop integrations](../docs/INTEGRATIONS.md) for wallpaper, idle policy,

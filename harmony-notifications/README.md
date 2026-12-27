@@ -10,23 +10,22 @@ keeps up to 50 ended non-transient entries.
 
 Follow the [shell activation guide](../README.md#connect-your-desktop). The
 coordinator starts this resident; do not enable a separate notification unit or
-leave another notification server running. Setup does not stop competitors.
+leave another notification server running. Installation does not stop competitors.
 Confirm the resident is ready with:
 
 ```sh
-quickshell ipc --path ~/.local/share/harmony/notifications.qml call notifications ready
+harmony-ipc notifications notifications ready
 ```
 
 Check for `true`, not just exit status 0.
 
 ## History and screenshots
 
-Open history from the panel bell or `harmony-menu notifications history`. To inspect
-the IPC, address `notifications.qml`, not `panel.qml`:
+Open history from the panel bell or `harmony-ipc notifications notifications history`.
+To inspect the missed count, call the notification resident, not the panel:
 
 ```sh
-quickshell ipc --path ~/.local/share/harmony/notifications.qml call notifications history
-quickshell ipc --path ~/.local/share/harmony/notifications.qml call notifications unreadCount
+harmony-ipc notifications notifications unreadCount
 ```
 
 `unreadCount` is the missed count, not the history size. Action acknowledgments

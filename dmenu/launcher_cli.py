@@ -7,16 +7,13 @@ from pathlib import Path
 import re
 import select
 import signal
-import socket
 import subprocess
 import sys
-import time
 
 SHARE = Path(os.environ.get("HARMONY_SHARE_ROOT") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "harmony")
 CONFIG = Path(os.environ.get("HARMONY_DMENU_CONFIG") or SHARE / "dmenu")
 LAUNCHER = Path(os.environ.get("HARMONY_LAUNCHER_CONFIG") or CONFIG / "Launcher.qml")
-PROGRAM = "harmony-launcher"
-SHELL_UNIT = "harmony-shell.service"
+PROGRAM = "launcher helper"
 THEME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "harmony/current/theme/walker.css"
 ICON_THEME = THEME.parent / "icons.theme"
 PALETTE = {
@@ -79,9 +76,8 @@ def read_loose_icons(*, strict=False):
 
 
 def parse_launcher_args(argv):
-    parser = argparse.ArgumentParser(prog=PROGRAM, description="Toggle the Spotlight-style launcher. Start preloads its user service; stop shuts it down.")
-    parser.add_argument("command", nargs="?", choices=("toggle", "start", "stop"), default="toggle")
-    action = parser.add_mutually_exclusive_group()
+    parser = argparse.ArgumentParser(prog=PROGRAM, description="Private launcher lifecycle and provider actions.")
+    action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--launch-app", metavar="ID", help=argparse.SUPPRESS)
     action.add_argument("--open-file", metavar="PATH", help=argparse.SUPPRESS)
     action.add_argument("--search-files", action="store_true", help=argparse.SUPPRESS)
@@ -89,17 +85,10 @@ def parse_launcher_args(argv):
     action.add_argument("--calculate", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--preview-clipboard", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--copy-clipboard", metavar="ID", help=argparse.SUPPRESS)
-    parser.add_argument("--mode", choices=("auto", "clipboard", "emoji"), default="auto")
-    action.add_argument("--selection-motion", choices=("snap", "slide"), help="change selection motion in the running launcher")
     action.add_argument("--refresh-icons", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--watch-icons", action="store_true", help=argparse.SUPPRESS)
-    action.add_argument("--service-action", choices=("run", "ready", "stop"), help=argparse.SUPPRESS)
-    args = parser.parse_args(argv)
-    if args.selection_motion is not None and args.command != "toggle":
-        parser.error("--selection-motion cannot be combined with start or stop")
-    if (args.launch_app is not None or args.open_file is not None or args.search_files or args.search_contents or args.calculate or args.preview_clipboard or args.copy_clipboard is not None or args.refresh_icons or args.watch_icons or args.service_action) and args.command != "toggle":
-        parser.error("private helper actions cannot be combined with start or stop")
-    return args
+    action.add_argument("--service-action", choices=("run", "stop"), help=argparse.SUPPRESS)
+    return parser.parse_args(argv)
 
 
 def run_owned(command, *, timeout=None, **kwargs):
@@ -147,15 +136,6 @@ def launch_application(desktop_id):
         raise ValueError(f"cannot launch {desktop_id!r}: {error}") from error
     if process.returncode != 0:
         raise ValueError(f"launch handoff for {desktop_id!r} exited with status {process.returncode}; inspect journalctl --user -t harmony-launcher")
-
-
-def launcher_ipc(method, argument=None, *, pid=None):
-    instance = ["--pid", str(pid)] if pid is not None else ["--path", str(LAUNCHER)]
-    command = ["quickshell", "ipc", *instance, "call", "launcher", method]
-    if argument is not None:
-        command.append(argument)
-    # Never retry a timed-out toggle: the remote side may already have applied it.
-    return subprocess.run(command, capture_output=True, text=True, timeout=2, check=False)
 
 
 def ipc_detail(response):
@@ -206,36 +186,15 @@ def query_helper(evaluate, invalid_message):
     return 0
 
 
-def ipc_acknowledged(response, method):
-    expected = {"ping": {"ready"}, "toggle": {"opened", "closed"}, "quit": {"stopping"}}
-    if response.returncode == 0 and response.stdout.strip() in expected[method]:
-        return True
-    # Quickshell can return zero for a connection whose handler failed. Never
-    # replay a mutating call when the response doesn't acknowledge its result.
-    if response.returncode == 0 and method != "ping":
-        raise ValueError(f"launcher {method} was not acknowledged: {ipc_detail(response)}")
-    return False
-
-
 def run_launcher_service():
     request = {"palette": read_palette(), "looseIcons": read_loose_icons()}
     env = os.environ | {
         "QS_ICON_THEME": read_icon_theme(),
         "QS_LAUNCHER_REQUEST": json.dumps(request),
+        "HARMONY_LAUNCHER_HELPER": str(Path(__file__).with_name("launcher_entry.py")),
     }
     command = ["/usr/bin/quickshell", "--no-duplicate", "--path", str(LAUNCHER)]
     os.execve(command[0], command, env)
-
-
-def wait_for_launcher(pid=None):
-    deadline = time.monotonic() + 8
-    while True:
-        response = launcher_ipc("ping", pid=pid)
-        if ipc_acknowledged(response, "ping"):
-            return 0
-        if time.monotonic() >= deadline:
-            raise ValueError(f"launcher IPC did not become ready: {ipc_detail(response)}")
-        time.sleep(0.05)
 
 
 def stop_launcher_service(pid):
@@ -246,8 +205,12 @@ def stop_launcher_service(pid):
     except ProcessLookupError:
         return 0
     try:
-        response = launcher_ipc("quit", pid=pid)
-        if not ipc_acknowledged(response, "quit") and not select.select([descriptor], [], [], 0)[0]:
+        response = subprocess.run(
+            ["/usr/bin/quickshell", "ipc", "--pid", str(pid), "call", "--", "launcher", "quit"],
+            capture_output=True, text=True, timeout=2, check=False,
+        )
+        acknowledged = response.returncode == 0 and response.stdout.strip() == "stopping"
+        if not acknowledged and not select.select([descriptor], [], [], 0)[0]:
             raise ValueError(f"launcher quit failed: {ipc_detail(response)}")
         # systemd signals the remaining cgroup as soon as ExecStop exits.
         # Give the launcher time to finish its active handoff first.
@@ -255,62 +218,6 @@ def stop_launcher_service(pid):
             raise ValueError("launcher did not exit after accepting quit")
     finally:
         os.close(descriptor)
-    return 0
-
-
-def control_launcher_service(command):
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime:
-        raise ValueError("XDG_RUNTIME_DIR is unavailable")
-    path = Path(runtime) / "harmony-shell/control.sock"
-
-    def request():
-        with socket.socket(socket.AF_UNIX) as client:
-            client.settimeout(25 if command == "stop" else 3)
-            client.connect(str(path))
-            client.sendall(f"launcher {command}\n".encode())
-            with client.makefile("rb") as reply:
-                if reply.readline(64) != b"ok\n":
-                    raise ValueError(f"launcher {command} was not acknowledged by {SHELL_UNIT}")
-
-    try:
-        request()
-    except (FileNotFoundError, ConnectionRefusedError):
-        if command == "stop":
-            return 0
-        response = subprocess.run(["systemctl", "--user", "start", SHELL_UNIT],
-                                  capture_output=True, text=True, timeout=15, check=False)
-        if response.returncode:
-            raise ValueError(f"cannot start {SHELL_UNIT}: {ipc_detail(response)}") from None
-        request()
-    return wait_for_launcher() if command == "start" else 0
-
-
-def toggle_launcher(args):
-    if args.service_action == "run":
-        return run_launcher_service()
-    if args.service_action == "ready":
-        pid = int(os.environ.get("MAINPID") or 0)
-        if not pid:
-            raise ValueError("launcher process exited before IPC startup")
-        return wait_for_launcher(pid)
-    if args.service_action == "stop":
-        return stop_launcher_service(int(os.environ.get("MAINPID") or 0))
-    if args.command != "toggle":
-        return control_launcher_service(args.command)
-
-    argument = json.dumps({"mode": args.mode})
-    response = launcher_ipc("toggle", argument)
-    if ipc_acknowledged(response, "toggle"):
-        return 0
-    if response.returncode not in (1, 255):
-        raise ValueError(f"launcher toggle failed: {ipc_detail(response)}")
-
-    # Start the same supervised launcher and wait for its IPC before toggling.
-    control_launcher_service("start")
-    response = launcher_ipc("toggle", argument)
-    if not ipc_acknowledged(response, "toggle"):
-        raise ValueError(f"launcher toggle failed: {ipc_detail(response)}")
     return 0
 
 
@@ -354,16 +261,14 @@ def run_args(args):
         if getattr(args, "open_file", None) is not None:
             open_file(args.open_file)
             return 0
-        if args.selection_motion is not None:
-            response = launcher_ipc("setSelectionMotion", args.selection_motion)
-            if response.returncode or response.stdout.strip() != args.selection_motion:
-                raise ValueError(f"launcher selection motion was not acknowledged: {ipc_detail(response)}")
-            print(args.selection_motion)
-            return 0
         if args.launch_app is not None:
             launch_application(args.launch_app)
             return 0
-        return toggle_launcher(args)
+        if args.service_action == "run":
+            return run_launcher_service()
+        if args.service_action == "stop":
+            return stop_launcher_service(int(os.environ.get("MAINPID") or 0))
+        raise ValueError("missing launcher helper action")
     except KeyboardInterrupt:
         return 130
     except subprocess.TimeoutExpired as error:

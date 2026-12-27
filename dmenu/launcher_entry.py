@@ -1,4 +1,4 @@
-"""Full launcher CLI, including cold-start recovery and helper actions."""
+"""Private launcher entrypoint for service lifecycle and provider actions."""
 
 import sys
 

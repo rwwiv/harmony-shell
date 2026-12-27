@@ -19,7 +19,7 @@ Execution kinds:
 | `control` | `target` | Use the existing stateful service's operation |
 | `workflow` | `target` | Open a form, selector, settings view, or search mode |
 
-Multi-step workflows deliberately have no old `harmony-menu` fallback. Opening
+Multi-step workflows deliberately have no IPC fallback. Opening
 recording controls must not stop a capture. Start/configure (`capture.record`)
 and stop (`capture.stop`) are separate actions. Settings do not hardcode legacy
 `.conf` paths or automatically restart services after opening an editor. Bar

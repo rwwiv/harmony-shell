@@ -6,13 +6,25 @@ capture, or OSD scripts.
 
 ## Included commands
 
-- `harmony-launcher`: resident launcher shortcut and explicit startup options.
-- `harmony-menu`: bounded IPC to already-running native Harmony surfaces.
+- `harmony-ipc`: a native Quickshell IPC call without a config path in the caller.
 - `tunnelctl`: optional SSH tunnels managed through user services. No tunnel
   definitions, credentials, or SSH configuration are bundled.
 
 Put `~/.local/bin` on the session's `PATH`. Installation does not execute these
 commands or activate desktop services.
+
+Use `harmony-ipc RESIDENT TARGET FUNCTION [ARG ...]` for direct bindings.
+`RESIDENT` is `panel`, `wallpaper`, or `notifications`; `TARGET`, `FUNCTION`,
+and any arguments are the existing Quickshell IPC names and arguments. For
+example, `harmony-ipc wallpaper wallpaper next` selects the wallpaper resident
+and calls `next` on its `wallpaper` target. The wrapper doesn't start or retry
+anything. It passes through the IPC reply and exit status unless the call
+times out after two seconds. A reply of `false` is not a transport error.
+
+Bind `harmony-ipc panel launcher toggle` to open or close the launcher.
+The shell coordinator waits for the supervised launcher if it is starting or
+recovering, then sends the toggle once. The immediate IPC reply says whether
+the panel accepted the request, not whether the launcher opened.
 
 ## Direct tool handoffs
 
@@ -39,7 +51,7 @@ screenshot key is `KEY_SELECTIVE_SCREENSHOT` (evdev 634); Hyprland uses XKB
 `code:642`.
 
 ```lua
-local screenshot = [[timeout --kill-after=1s 2s /usr/bin/quickshell ipc --path "$HOME/.local/share/harmony/panel.qml" call -- screenshot ]]
+local screenshot = "harmony-ipc panel screenshot "
 hl.bind("Print", hl.dsp.exec_cmd(screenshot .. "captureDisplay"),
   { description = "Screenshot focused display" })
 hl.bind("code:642", hl.dsp.exec_cmd(screenshot .. "capture"),

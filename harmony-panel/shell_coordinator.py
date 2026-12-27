@@ -12,6 +12,15 @@ import sys
 
 RETRY_SECONDS = 3
 STOP_SECONDS = 3
+LAUNCHER_READY_SECONDS = 6
+LAUNCHER_IPC_SECONDS = 2
+LAUNCHER_REQUESTS = {
+    b"launcher toggle auto\n": ("toggle", '{"mode":"auto"}'),
+    b"launcher toggle clipboard\n": ("toggle", '{"mode":"clipboard"}'),
+    b"launcher toggle emoji\n": ("toggle", '{"mode":"emoji"}'),
+    b"launcher motion snap\n": ("setSelectionMotion", "snap"),
+    b"launcher motion slide\n": ("setSelectionMotion", "slide"),
+}
 LOG = logging.getLogger("harmony-shell")
 
 
@@ -23,9 +32,7 @@ class Resident:
         self.umask = umask
         self.shutdown = shutdown
         self.wake = asyncio.Event()
-        self.quiescent = asyncio.Event()
-        self.quiescent.set()
-        self.enabled = True
+        self.process = None
         self.stopping = False
 
     def stop(self):
@@ -34,11 +41,6 @@ class Resident:
 
     def restart(self):
         if not self.stopping:
-            self.wake.set()
-
-    def set_enabled(self, enabled):
-        if not self.stopping and enabled != self.enabled:
-            self.enabled = enabled
             self.wake.set()
 
     async def graceful_stop(self, process):
@@ -89,33 +91,27 @@ class Resident:
     async def run(self):
         while not self.stopping:
             self.wake.clear()
-            if not self.enabled:
-                await self.wake.wait()
-                continue
-            self.quiescent.clear()
             try:
                 process = await asyncio.create_subprocess_exec(*self.command, env=self.env, umask=self.umask)
             except OSError as error:
-                self.quiescent.set()
                 LOG.error("resident=%s launch failed: %s", self.name, error)
                 await self.backoff()
                 continue
 
+            self.process = process
             LOG.info("resident=%s pid=%d started", self.name, process.pid)
             exited = asyncio.create_task(process.wait())
             requested = asyncio.create_task(self.wake.wait())
             try:
                 await asyncio.wait((exited, requested), return_when=asyncio.FIRST_COMPLETED)
             finally:
+                self.process = None
                 requested.cancel()
                 await self.stop_process(process)
                 await asyncio.gather(exited, requested, return_exceptions=True)
-                self.quiescent.set()
 
             if self.stopping:
                 LOG.info("resident=%s pid=%d stopped", self.name, process.pid)
-            elif not self.enabled:
-                LOG.info("resident=%s pid=%d paused", self.name, process.pid)
             elif self.wake.is_set():
                 LOG.info("resident=%s pid=%d restarting by request", self.name, process.pid)
             else:
@@ -124,22 +120,78 @@ class Resident:
                 await self.backoff()
 
 
-async def launcher_control(launcher, reader, writer):
+async def launcher_ipc(quickshell, pid, method, *args):
+    process = await asyncio.create_subprocess_exec(
+        quickshell, "ipc", "--pid", str(pid), "call", "--", "launcher", method, *args,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        stdout, _ = await asyncio.wait_for(process.communicate(), LAUNCHER_IPC_SECONDS)
+    except (TimeoutError, asyncio.CancelledError):
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+        await process.communicate()
+        raise
+    return process.returncode, stdout.strip()
+
+
+async def ready_launcher(launcher, quickshell):
+    # The supervisor already starts and retries the resident. Only readiness probes
+    # are repeated here; never start another process or replay a mutating request.
+    async with asyncio.timeout(LAUNCHER_READY_SECONDS):
+        while not launcher.stopping:
+            process = launcher.process
+            if process is not None and process.returncode is None:
+                try:
+                    reply = await launcher_ipc(quickshell, process.pid, "ping")
+                except TimeoutError:
+                    pass
+                else:
+                    if reply == (0, b"ready") and launcher.process is process and process.returncode is None:
+                        return process
+            await asyncio.sleep(0.1)
+    return None
+
+
+async def launcher_control(launcher, quickshell, request_lock, reader, writer):
+    method = "read"
     try:
         request = await asyncio.wait_for(reader.readline(), 2)
-        if request == b"launcher start\n" and not launcher.stopping:
-            launcher.set_enabled(True)
-            reply = b"ok\n"
-        elif request == b"launcher stop\n" and not launcher.stopping:
-            launcher.set_enabled(False)
-            await asyncio.wait_for(launcher.quiescent.wait(), 23)
-            reply = b"ok\n" if not launcher.enabled else b"superseded\n"
-        else:
+        if request not in LAUNCHER_REQUESTS:
             reply = b"unsupported\n"
+        elif request_lock.locked():
+            reply = b"busy\n"
+        else:
+            method, argument = LAUNCHER_REQUESTS[request]
+            async with request_lock:
+                try:
+                    process = await ready_launcher(launcher, quickshell)
+                except TimeoutError:
+                    LOG.warning("resident=launcher operation=%s result=readiness-timeout", method)
+                    reply = b"unavailable\n"
+                else:
+                    if process is None or launcher.stopping or reader.at_eof():
+                        reply = b"unavailable\n"
+                    else:
+                        try:
+                            status, response = await launcher_ipc(quickshell, process.pid, method, argument)
+                        except TimeoutError:
+                            LOG.warning("resident=launcher operation=%s result=ipc-timeout not_retried=true", method)
+                            reply = b"timeout\n"
+                        else:
+                            accepted = {b"opened", b"closed"} if method == "toggle" else {argument.encode()}
+                            if status == 0 and response in accepted:
+                                reply = b"ok\n"
+                            else:
+                                LOG.warning("resident=launcher operation=%s result=not-acknowledged status=%s not_retried=true",
+                                            method, status)
+                                reply = b"not-acknowledged\n"
         writer.write(reply)
         await asyncio.wait_for(writer.drain(), 2)
     except (OSError, ValueError, TimeoutError) as error:
-        LOG.warning("launcher control request failed: %s", error)
+        LOG.warning("resident=launcher operation=%s result=control-error error=%s", method, error)
     finally:
         writer.close()
 
@@ -148,7 +200,11 @@ async def supervise(quickshell, setpriv, root, launcher_helper, socket_path):
     def qs(name):
         return (quickshell, "--no-duplicate", "--path", str(root / (name + ".qml")))
 
-    panel = Resident("panel", qs("panel"), env={"HARMONY_PANEL_PRIMARY": "1", "HARMONY_WALLPAPER_EXTERNAL": "1"})
+    panel = Resident("panel", qs("panel"), env={
+        "HARMONY_PANEL_PRIMARY": "1",
+        "HARMONY_WALLPAPER_EXTERNAL": "1",
+        "HARMONY_SHELL_CONTROL_SOCKET": str(socket_path),
+    })
     wallpaper = Resident("wallpaper", qs("wallpaper"), env={})
     # The existing shell drop-in is for panel icons, not launcher icons.
     launcher = Resident("launcher", (sys.executable, "-B", str(launcher_helper), "--service-action", "run"),
@@ -171,8 +227,9 @@ async def supervise(quickshell, setpriv, root, launcher_helper, socket_path):
     loop.add_signal_handler(signal.SIGUSR1, panel.restart)
     loop.add_signal_handler(signal.SIGUSR2, wallpaper.restart)
 
+    request_lock = asyncio.Lock()
     server = await asyncio.start_unix_server(
-        lambda reader, writer: launcher_control(launcher, reader, writer),
+        lambda reader, writer: launcher_control(launcher, quickshell, request_lock, reader, writer),
         path=socket_path, limit=64)
     async with server:
         async with asyncio.TaskGroup() as tasks:

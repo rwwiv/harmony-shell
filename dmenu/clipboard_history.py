@@ -157,9 +157,3 @@ def copy(entry_id):
         raise ValueError("invalid clipboard entry ID")
     # wl-copy forks to serve the selection after the bounded handoff completes.
     run(["wl-copy"], stdin=run(["cliphist", "decode", entry_id]))
-
-
-def main():
-    from launcher_cli import launcher_main
-
-    return launcher_main(["--mode", "clipboard"])

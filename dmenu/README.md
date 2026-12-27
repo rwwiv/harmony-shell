@@ -1,6 +1,8 @@
 # Harmony launcher
 
-Run `harmony-launcher` (typically bound to Super+Space). Type to search, move
+Run `harmony-ipc panel launcher toggle` (typically bound to Super+Space).
+Use `harmony-ipc panel launcher toggleMode emoji` or `toggleMode clipboard`
+to open directly in a picker mode. Type to search, move
 with Up/Down, Tab/Shift+Tab or Page Up/Page Down, and press Enter to activate.
 Escape or a click outside closes it. Clicking a row activates it. Typing keeps
 focus in the query; a stationary pointer does not change keyboard selection.
@@ -55,29 +57,31 @@ changing selection translucency.
 The launcher owns its sizing; callers should remove `--width`, `--minheight`,
 and `--maxheight`. The search field sits about a third down the screen. Results
 expand below it without moving the search field. Direct modes start expanded. The launcher follows the
-desktop's reduced-motion preference. Try `harmony-launcher --selection-motion slide`
-or `snap` to change keyboard selection motion until restart.
+desktop's reduced-motion preference. Use
+`harmony-ipc panel launcher setSelectionMotion slide` or `snap` to change
+keyboard selection motion until restart.
 
-The launcher reads its palette and icon theme at startup. After changing them,
-run `harmony-launcher stop` and reopen. The [Hyprland integration](../docs/INTEGRATIONS.md#hyprland)
+The launcher reads its palette and icon theme at startup. Changes to those
+take effect the next time the shell starts.
+The [Hyprland integration](../docs/INTEGRATIONS.md#hyprland)
 supplies the `harmony-launcher` layer rule.
 
 ## Resident and troubleshooting
 
-`harmony-shell.service` preloads the launcher. `harmony-launcher start` warms
-it without opening it; `harmony-launcher stop` shuts down just the launcher.
-Exit status 0 acknowledges the request, not a subsequent app or file handoff.
+`harmony-shell.service` preloads and supervises the launcher. The panel
+acknowledges admission; the coordinator waits for the launcher's IPC, then
+dispatches the toggle once. It never retries a dispatched toggle. App and file
+handoffs and search providers use the launcher's private helpers.
 
 ```sh
 journalctl --user -u harmony-shell.service
 journalctl --user -t harmony-launcher
 ```
 
-Resource and IPC selector overrides (`HARMONY_SHARE_ROOT`,
-`HARMONY_DMENU_CONFIG`, `HARMONY_LAUNCHER_CONFIG`) must agree between the client
-and service. Setup materializes the standalone component snapshot and its
-shared file links under `dmenu/`; the launcher does not import the installed
-panel's singleton.
+The coordinator addresses the launcher by its supervised process, not by a
+client-supplied config path. Staging materializes the standalone component
+snapshot and its shared file links under `dmenu/`; the launcher does not import
+the installed panel's singleton.
 
 Run `make check` and an isolated install for source changes. Verify native
 focus, motion, screen-reader announcements and application handoff on the

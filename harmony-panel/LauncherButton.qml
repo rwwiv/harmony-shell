@@ -4,7 +4,6 @@ import QtQuick
 ModuleButton {
     id: root
     hint: "Launcher"
-    onPopupRequested: actionRequested(["harmony-launcher"])
     contentComponent: Item {
         implicitWidth: 16
         implicitHeight: implicitWidth

@@ -445,8 +445,8 @@ invent guarantees the API does not give.
   Unknown. The caller owns the domain's words, which content depends on
   confirmation, and the stale policy. The mute keys' shell helpers write outside
   their controller, with each flip marked yours through the OSD admission each
-  makes next (C4.1a). harmony-menu's Notifications item and both DND wrappers
-  route explicit intent through the notification service's DND controller.
+  makes next (C4.1a). Notification controls and native DND IPC route explicit
+  intent through the notification service's DND controller.
 - *Example:* Tailscale offers Disconnect after you request Connect, and the status
   reads "Connecting…" from that frame. The routing group is content the
   connection unlocks, so it appears only on the frame Connected is confirmed;
@@ -1062,15 +1062,14 @@ invent guarantees the API does not give.
 - *Example:* The bar bell opens the notification list,
   carries the unseen dot and calls the same action as
   `notifications history`. Session has no bar button and no state, so it takes
-  the entry row and calls the same action as `harmony-menu session` and IPC
-  `session toggle`. The tray's attention is
+  the entry row and calls the same action as IPC `session toggle`. The tray's attention is
   state worth a glance, so its way in is the tray module on the bar, with
   `tray toggle` as its keyboard twin. Calendar and
   Network keep their bar entries and gain keyboard twins, `calendar toggle` and
   `network toggle`, with no binding.
 - *Counterexample:* the launcher (Super+Space) is muscle memory, so it has no
   button by default; `panel.launcherButton`, off by default, adds an ordinary
-  bar module that runs the same `harmony-launcher`.
+  bar module that uses the same coordinator-backed launcher route.
 - *Decides:* when action rows reach the launcher (an owner-approved change,
   deferred), Lock and Sleep run through Session's controller, and Log out,
   Restart and Shut down open Session straight into their confirmation through a
@@ -2055,7 +2054,7 @@ per row on a 32 pitch (232 × 40 for seven apps), filling right to left from
 under the module, each cell an app-owned entry at a station in the well.
 Activation closes the popover; a
 menu-only app opens its menu.
-`tray toggle` and `harmony-menu tray` open it with focus and its ring on cell 1,
+`tray toggle` opens it with focus and its ring on cell 1,
 but no tooltip until focus moves. A second call closes it on any screen. With no app the
 module is absent, and an open popover unmaps as a jump. Slack's unread is not a
 declaration, so no dot shows it.
@@ -2089,7 +2088,7 @@ keeps the popup open on failure, with its condition text replaced by the retry
 line. A retry clears its failure, and a fresh opening clears both failure channels.
 Closed popups ignore late runner results. Native focus and window matching remain
 owner verification V36. Join is `pending: C4.16d`;
-the keyboard twin is `native`: `calendar toggle` and `harmony-menu calendar`.
+the keyboard twin is `native`: `calendar toggle`.
 
 **Network's overview** `native`. Group active connections before the list,
 Wi-Fi first. Each link owns its details chevron. Ethernet is read-only: one row per connected wired
@@ -2101,7 +2100,7 @@ ready. Only the first Wi-Fi adapter is used. Every fact reads Unknown only
 while its own source is not current. The opt-in portal probe adds
 "Wi-Fi · Sign-in required" with "Open sign-in page", and posts one notification
 per association (`native`).
-The keyboard twin is `native`: `network toggle` and `harmony-menu network`,
+The keyboard twin is `native`: `network toggle`,
 opening the overview with the ring on its first safe target, even without a Wi-Fi
 controller.
 
@@ -2143,8 +2142,8 @@ does not dismiss on body click. Keep dismissal explicit. History enters from
 the bar, not the news edge. Switching between history and a nearby module
 moves the frame horizontally rather than replaying the entrance.
 
-`harmony-menu notifications dismiss|dismiss-all|invoke|restore|history`
-and `harmony-menu dnd toggle` call the standalone service. Failure never
+`harmony-ipc notifications notifications dismiss|dismissAll|invoke|restore|history`
+and `harmony-ipc notifications dnd toggle` call the standalone service. Failure never
 retries, falls back to another owner, or starts the panel.
 
 The service tracks native objects, coalesces repeat entries, keeps
@@ -2238,7 +2237,7 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 | 17 | Tray names | art only; the app's text is its tooltip |
 | 18 | Tray activation | closes the popover; a menu-only app opens its menu |
 | 19 | App attention on the bar | the dot on the tray module |
-| 20 | A keyboard path to the tray | `tray toggle` and `harmony-menu tray`, no binding |
+| 20 | A keyboard path to the tray | `tray toggle`, no binding |
 | 21 | Pins | none |
 | 22 | Bar hints | accessible text plus optional delayed visual hints |
 | 24 to 26 | Calendar's header, glance and height | the navigator header; the five-day agenda with glance aids; a fixed 712 card |

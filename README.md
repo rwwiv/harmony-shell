@@ -48,14 +48,14 @@ from your Hyprland Lua configuration:
 require("harmony")
 ```
 
-Keep your existing launcher/media keybindings unless you choose to replace
-them. `harmony-launcher` opens the launcher; `harmony-menu session` and
-`harmony-menu network` open resident panel surfaces. Print addresses the separate
+Use `harmony-ipc panel launcher toggle` to open or close the launcher.
+`harmony-ipc panel session toggle` and `harmony-ipc panel network toggle`
+open resident panel surfaces. Print addresses the separate
 native screenshot service; the old Capture strip and Super+Ctrl+C are retired.
 The integration observes native compositor events; it does not supply your
 whole Hyprland configuration. See [integration notes](docs/INTEGRATIONS.md).
 
-`harmony-menu keybinds` toggles the native keyboard shortcut reference. It reads
+`harmony-ipc panel keybinds toggle` toggles the native keyboard shortcut reference. It reads
 Hyprland's current described bindings, groups them into balanced columns, and keeps section headers
 visible while scrolling. The sheet grabs input while you edit the
 filter; press Enter or click the results to finish editing without clearing
@@ -81,8 +81,8 @@ Do not run two notification servers or two Polkit agents. Polkit activation is s
 because registering an agent can present pending authentication requests.
 See the [Polkit guide](harmony-polkit/README.md) before switching agents.
 
-The coordinator preloads the launcher at login. Remove any old
-`harmony-launcher start` Hyprland autostart entry; it is no longer needed.
+The coordinator preloads the launcher at login; it needs no Hyprland
+autostart entry.
 
 The native session locker shares the greeter presentation and reads the
 [Harmony wallpaper setting](docs/INTEGRATIONS.md#desktop-wallpaper).
