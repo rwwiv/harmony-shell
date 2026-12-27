@@ -113,6 +113,20 @@ the episode in `$XDG_STATE_HOME/harmony/power.json` (normally under
 restore. Finish any active episode under the old service before switching;
 Harmony does not import the old service's state.
 
+The panel also watches `ActiveProfile` on the power-profiles daemon independently
+of the low-battery policy. A confirmed change, including one made by a hardware
+Mode key, shows the new profile on the focused screen. Starting Harmony or
+reconnecting to the daemon does not show an OSD.
+
+On ThinkPads where the Mode key updates the kernel profile before the daemon
+reports it, set `"acpiProfileOsd": true` inside `"power"` in
+`~/.config/harmony/settings.json`. This starts a resident `acpi_listen` that
+triggers a short, read-only check of `/sys/firmware/acpi/platform_profile`
+after a ThinkPad profile-toggle event. A recognized kernel transition shows
+immediately and its later D-Bus echo is suppressed. If no usable changed
+profile is read, the daemon notification still supplies feedback. Harmony
+does not bind the key or set the profile.
+
 ## Keyboard shortcuts
 
 `harmony-menu keybinds` toggles the resident shortcut sheet through bounded

@@ -63,6 +63,9 @@ Qt substitutes a local font if a family is missing.
 - **Media controls:** a player exposing MPRIS to Quickshell. EasyEffects
   presets require `easyeffects`.
 - **Power and lock:** `power-profiles-daemon` and UPower for native power profiles.
+  Power-profile OSD feedback uses `python-gobject` with the Gio and GLib 2.0
+  typelibs. The optional ThinkPad Mode-key fast path also needs `acpi_listen`
+  and an accessible `acpid` socket.
   The [locker setup](LOCK.md) covers the bundled `harmony-lock` launcher and its
   optional PAM profiles. Setup does not enroll fingerprints or configure your
   idle/session manager, suspend, or Polkit policies.

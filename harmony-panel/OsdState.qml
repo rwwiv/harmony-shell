@@ -90,6 +90,19 @@ Item {
         if (!["output", "output-muted", "input", "brightness", "keyboard", "touchpad", "touchscreen", "media", "media-pause", "media-stop", "media-next", "media-previous", "info"].includes(kind) || !Number.isFinite(level) || level < -1 || level > 1 || text.length > 160)
             return false;
 
+        return presentEvent({
+            "kind": kind === "output-muted" ? "output" : kind,
+            "level": level,
+            "muted": kind === "output-muted",
+            "text": text
+        }, monitor);
+    }
+
+    function presentProfile(profile) {
+        return presentEvent({kind: "power-profile", level: -1, text: profile}, "");
+    }
+
+    function presentEvent(value, monitor) {
         const screen = screenFor(monitor);
         if (!screen)
             return false;
@@ -97,12 +110,7 @@ Item {
         sequence++;
         pending = null;
         deadline.stop();
-        return display({
-            "kind": kind === "output-muted" ? "output" : kind,
-            "level": level,
-            "muted": kind === "output-muted",
-            "text": text
-        }, screen);
+        return display(value, screen);
     }
 
     function audio(direction, delta, monitor) {

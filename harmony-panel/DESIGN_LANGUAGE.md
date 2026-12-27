@@ -1298,8 +1298,11 @@ invent guarantees the API does not give.
   src/services/notifications/qml.hpp:27-31; read, not run here, V-N reload check]
 - *Owner:* the component gates motion on readiness and mixes colours from
   numeric amounts, so palettes never animate.
-- *Example:* "No service-change signal opens feedback" in the OSD; observation
-  updates never replay ContentEntrance.
+- *Example:* OSD observation updates stay quiet unless explicitly admitted as an
+  event. A confirmed power-profile transition is admitted because a hardware Mode
+  key can change it without a Harmony command; the initial and reconnect readings
+  stay quiet. The optional ThinkPad path admits a changed kernel profile after
+  the Mode-key event, rather than waiting for the daemon to report the same change.
 - *Counterexample:* a clock publication, replacement or cross-screen relocation
   never replays an existing card's entrance. New live cards start their own
   slide without overlapping. Visible and overflow admissions are at least
@@ -1462,6 +1465,8 @@ but does not restore it between the animation and removal.
   waiting for a playback or track change. Passive player changes stay quiet.
   Confirmed Caps Lock, Num Lock and Scroll Lock events use
   a key-specific glyph and an explicit on/off reading.
+  Confirmed power-profile transitions use a centered glyph for a standard
+  profile or a generic gauge and the profile name in a fitted text pill.
 - *Counterexample:* a delayed notification answers a command you gave minutes
   earlier, but it must survive being missed, so it is news.
 

@@ -548,6 +548,9 @@ scale and using the mute pill's dimensions. Media events snap to that compact
 shape without the audio mute morph, and show neither title nor progress track.
 The router shows the icon when it dispatches the command, without waiting
 for playback state or track metadata. Passive player changes stay quiet.
+Power-profile transitions use the same compact pill with an outline leaf for
+Power Saver, scales for Balanced and a bolt for Performance. An unmapped profile
+is shown in a fitted pill with a generic gauge and its name as plain text.
 The OSD remains pill-shaped.
 Confirmed audio mute collapses the strip to a 70×51.92px reference pill, with
 1.3× artwork. Same-kind mute changes while visible morph reversibly over 240ms

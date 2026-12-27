@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import "components" as Shared
 import "components/PanelStyle.js" as Style
+import "purePowerProfiles.js" as Profiles
 
 Rectangle {
     id: root
@@ -31,9 +32,12 @@ Rectangle {
     })[snapshot.lockKey] ?? ""
     readonly property bool keyboardAuto: keyboard && snapshot.current === null
     readonly property bool media: ["media", "media-pause", "media-stop", "media-next", "media-previous"].includes(snapshot.kind)
+    readonly property bool powerProfile: snapshot.kind === "power-profile"
+    readonly property string profilePath: powerProfile ? Profiles.iconPath(snapshot.text) : ""
+    readonly property bool iconOnly: media || !!profilePath
     readonly property bool hasLevel: Number.isFinite(snapshot.level) && snapshot.level >= 0
-    readonly property bool messageOnly: !hasLevel && !media && !keyboardAuto && !(audio && snapshot.muted === true)
-    readonly property real messageTargetWidth: Math.min(stripWidth, Math.ceil(track.x + message.implicitWidth + track.rightInset))
+    readonly property bool messageOnly: !hasLevel && !iconOnly && !keyboardAuto && !(audio && snapshot.muted === true)
+    readonly property real messageTargetWidth: Math.min(stripWidth, Math.ceil(message.x + message.implicitWidth + track.rightInset))
     property real messageWidth: stripWidth
     property bool wasMessagePresented: false
     readonly property int keyboardSteps: keyboard && Number.isInteger(snapshot.maximum)
@@ -74,7 +78,7 @@ Rectangle {
         syncMessageWidth();
         const isMuted = audio && snapshot.muted === true;
         const compact = isMuted;
-        const target = compact || media ? 1 : 0;
+        const target = compact || iconOnly ? 1 : 0;
         const changed = previousKind === snapshot.kind && previousCompact !== compact;
         // Repeated readings must not restart a running transition.
         if (!allowMotion || !initialized || !presented || !animationsEnabled
@@ -192,7 +196,7 @@ Rectangle {
             width: 22
             height: 22
             scale: root.contentScale * (root.media ? Style.osdMutedIconScale : 1)
-            visible: !root.audio && !root.lockPath
+            visible: !root.audio && !root.lockPath && !root.powerProfile
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
@@ -221,6 +225,25 @@ Rectangle {
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 PathSvg { path: root.lockPath }
+            }
+        }
+
+        Shape {
+            objectName: "osdPowerProfileIcon"
+            x: root.iconOnly ? (parent.width - width) / 2 : statusIcon.x
+            y: statusIcon.y
+            width: 22
+            height: 22
+            scale: root.contentScale * (root.iconOnly ? Style.osdMutedIconScale : 1)
+            visible: root.powerProfile
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: root.foreground
+                strokeWidth: 1.5
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.profilePath || Profiles.genericIconPath }
             }
         }
 
@@ -315,7 +338,7 @@ Rectangle {
             height: parent.height
             visible: root.messageOnly
             opacity: 1 - root.compactAmount
-            text: root.hasLevel || root.media ? "" : root.snapshot.text || "—"
+            text: root.hasLevel || root.iconOnly ? "" : root.snapshot.text || "—"
             color: root.foreground
             font.pixelSize: Math.max(1, Math.round(Style.primarySize * root.contentScale))
             textFormat: Text.PlainText

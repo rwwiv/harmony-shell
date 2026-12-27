@@ -535,6 +535,14 @@ Scope {
         helperPath: root.helperDirectory + "/osd_lock_state.py"
         active: root.primaryPanel
     }
+    Loader {
+        active: root.primaryPanel
+        sourceComponent: OsdPowerProfileObserver {
+            controller: osd
+            helperPath: root.helperDirectory + "/osd_power_profile.py"
+            acpiEnabled: panelSettings.snapshot.power.acpiProfileOsd
+        }
+    }
     OsdRouting {
         id: osdRouting
         controller: osd
