@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
+import Quickshell
 import "components"
 import "components/PanelStyle.js" as Style
 import "NotificationFrame.js" as Frame
@@ -100,6 +101,7 @@ Item {
     readonly property string artworkSource: artworkSources[artworkIndex] || ""
     // Read image and icon from the same entry, before derived bindings settle.
     readonly property string previewSource: Rules.previewImage(entry.image, Rules.notificationIcon(entry, electronApps), artworkSource)
+    readonly property real imageDevicePixelRatio: QsWindow.window?.devicePixelRatio ?? Screen.devicePixelRatio
     onArtworkSourcesChanged: artworkIndex = 0
     readonly property real readingLeft: 50.6 * sizeBoost
     readonly property real readingRight: 17.05 * sizeBoost
@@ -123,6 +125,19 @@ Item {
     Accessible.role: Accessible.StaticText
     Accessible.name: [entry.appName || "", summary, body].filter(Boolean).join(". ")
     Accessible.description: summary + (body ? "\n" + body : "")
+
+    function scalableImage(source) {
+        const url = source.toString();
+        return url.startsWith("image://")
+            || /^data:(?:image\/svg\+xml|application\/pdf)[;,]/i.test(url)
+            || /\.(?:svgz?|pdf)(?:[?#]|$)/i.test(url);
+    }
+
+    function imageRequestSize(source, logicalWidth, logicalHeight) {
+        // Qt Quick applies window DPR itself for providers and scalable images.
+        const scale = scalableImage(source) ? 1 : imageDevicePixelRatio;
+        return Qt.size(Math.max(1, Math.ceil(logicalWidth * scale)), Math.max(1, Math.ceil(logicalHeight * scale)));
+    }
 
     function syncActions() {
         if (menuOpen)
@@ -335,37 +350,46 @@ Item {
         width: root.width
         height: root.height
         clip: true
-        Image {
-            id: artwork
-            objectName: "notificationArtwork"
+        Item {
+            id: artworkSlot
             // Share the summary/dismiss header centre, independent of body height.
             x: (13.2 + 24.2 / 2) * root.sizeBoost - width / 2
             y: (44 * root.sizeBoost - height) / 2
             width: (root.liveAdwaita ? 22 : 20) * root.sizeBoost
             height: width
-            source: root.artworkSource
-            onStatusChanged: if (status === Image.Error) {
-                // A cached failure can arrive while source is still evaluating.
-                Qt.callLater(() => {
-                    if (artwork.status === Image.Error && root.artworkIndex + 1 < root.artworkSources.length)
-                        root.artworkIndex++;
-                });
+            Image {
+                id: artwork
+                objectName: "notificationArtwork"
+                readonly property bool scalable: root.scalableImage(source)
+                readonly property real aspect: implicitWidth > 0 && implicitHeight > 0 ? implicitWidth / implicitHeight : 1
+                anchors.centerIn: parent
+                width: scalable ? artworkSlot.width : Math.min(artworkSlot.width, artworkSlot.height * aspect)
+                height: scalable ? artworkSlot.height : Math.min(artworkSlot.height, artworkSlot.width / aspect)
+                source: root.artworkSource
+                sourceSize: root.imageRequestSize(source, artworkSlot.width, artworkSlot.height)
+                // Qt uses the larger decode scale for PreserveAspectFit. Fit raster geometry ourselves.
+                fillMode: scalable ? Image.PreserveAspectFit : Image.Stretch
+                mipmap: true
+                onStatusChanged: if (status === Image.Error) {
+                    // A cached failure can arrive while source is still evaluating.
+                    Qt.callLater(() => {
+                        if (artwork.status === Image.Error && root.artworkIndex + 1 < root.artworkSources.length)
+                            root.artworkIndex++;
+                    });
+                }
             }
-            fillMode: Image.PreserveAspectFit
-            verticalAlignment: Image.AlignVCenter
-            mipmap: true
         }
         Text {
             objectName: "notificationArtworkGlyph"
             visible: !!root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
-            x: artwork.x
-            y: artwork.y
-            width: artwork.width
-            height: artwork.height
+            x: artworkSlot.x
+            y: artworkSlot.y
+            width: artworkSlot.width
+            height: artworkSlot.height
             text: root.lifted ? root.lifted[1] : ""
             color: root.foreground
             font.family: PopupStyle.monospaceFontFamily
-            font.pixelSize: artwork.width / 1.1
+            font.pixelSize: artworkSlot.width / 1.1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -373,12 +397,12 @@ Item {
         // renderer can leave old strokes outside a scrolling viewport.
         Image {
             objectName: "notificationArtworkFallback"
-            x: artwork.x
-            y: artwork.y
-            width: artwork.width
-            height: artwork.height
+            x: artworkSlot.x
+            y: artworkSlot.y
+            width: artworkSlot.width
+            height: artworkSlot.height
             visible: !root.lifted && (!artwork.source.toString() || artwork.status === Image.Error)
-            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+            sourceSize: root.imageRequestSize(source, width, height)
             source: visible ? "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22"><path stroke="' + root.artworkInk + '" stroke-width="1.5" fill="none" d="M11 2 A9 9 0 1 1 10.99 2 M11 6 V12 M11 15 V17"/></svg>') : ""
         }
         Text {
@@ -514,19 +538,22 @@ Item {
             }
             Item {
                 id: previewSlot
+                readonly property real maximumHeight: 88 * root.sizeBoost
                 visible: !!root.previewSource
                 width: parent.width
                 height: preview.y + preview.height + Style.spaceRelated * root.sizeBoost
                 Image {
                     id: preview
                     objectName: "notificationImage"
-                    readonly property real aspect: sourceSize.width > 0 && sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 0
+                    readonly property real aspect: implicitWidth > 0 && implicitHeight > 0 ? implicitWidth / implicitHeight : 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Style.spaceGroup * root.sizeBoost
                     width: aspect > 0 ? Math.min(parent.width, height * aspect) : parent.width
-                    height: Math.min(88 * root.sizeBoost, aspect > 0 ? parent.width / aspect : 88 * root.sizeBoost)
+                    height: Math.min(previewSlot.maximumHeight, aspect > 0 ? parent.width / aspect : previewSlot.maximumHeight)
                     source: root.previewSource
-                    fillMode: Image.PreserveAspectFit
+                    // Decode to the available slot, not the size inferred from the decoded image.
+                    sourceSize: root.imageRequestSize(source, previewSlot.width, previewSlot.maximumHeight)
+                    fillMode: root.scalableImage(source) ? Image.PreserveAspectFit : Image.Stretch
                     layer.enabled: true
                     layer.effect: MultiEffect {
                         maskEnabled: true
