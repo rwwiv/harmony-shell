@@ -274,12 +274,9 @@ not in each domain wrapper:
   `view` continues to supply scroll geometry (notification history uses this).
   `revealInset` is the active ramp size, otherwise zero. Nested clips fade
   independently. The frame keeps keyboard focus clear of its ramp, clamped at
-  scroll ends. `ListEdgeFade` supplies the shared mask; the launcher retains 20.
+  scroll ends. `ListEdgeFade` supplies the shared exponential alpha ramp.
   Indicators sit outside the faded layer, parented to the region's parent.
-  Every existing panel scroll region adopts it except selects: `PopupChoiceList` peeks
-  instead, and Tailscale's private selector lists draw no ramp until C4.3b moves them to
-  `PopupSelector`. Bluetooth's indicator now shares the 450ms activity hold rather than
-  staying always on.
+  Selects draw no ramp: capped `PopupChoiceList` views peek instead.
   Column-hosted Bluetooth and tray viewports use plain Item wrappers sized from
   their viewports, so anchored sibling indicators do not enter Column layout.
 - `PopupChoiceRow`: `PopupActionRow` API plus live `cornerScale`. A 36px grouped,
@@ -325,11 +322,13 @@ selected fill and directional reveal; closed controls keep their existing geomet
   view migrations; observations do not restart it.
 
 - `PopupScrollIndicator`: attach as ScrollBar.vertical with required Flickable
-  `view`; parent is view.parent, outside a future content fade. Caller owns x, y
-  and height. Shared 8px width, 2px padding, 4px thumb, minimumSize 0.1. ContentY
-  writes, hover and presses show full ink immediately while content overflows;
-  450ms after last activity hides it immediately. No fade or motion opt-out hold
-  shortening. Pressed thumb is foreground, otherwise secondary.
+  `view`; parent is view.parent, outside the content fade. Caller owns x, y
+  and height. Shared 8px width, 2px padding, 4px thumb, minimumSize 0.1. The
+  thumb is visible only when the view overflows and is scrolled away from
+  the start. Returning to the top hides it. Thumb length eases over 80ms;
+  scroll position and drag geometry stay immediate, as does length during
+  a drag or with motion disabled.
+  Pressed thumb is foreground, otherwise secondary.
 
 - `PopupFocusGroup`: attach to ordered `members` (Items), `axis` vertical,
   horizontal or grid, `columns`, `wrap` (false), and `onlyStop` (false). One peer

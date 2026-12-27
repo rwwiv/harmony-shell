@@ -1080,8 +1080,9 @@ invent guarantees the API does not give.
 
 - *Rule:*
   - When a scroll region's content can scroll past its clip, it fades only the
-    edges with content beyond them. The 16px popup ramp leaves the centre of a
-    36px row clear; the launcher keeps 20px. Short viewports retain an opaque
+    edges with content beyond them. The exponential mask reaches zero at the
+    clip edge and keeps more ink just inside it. The 16px popup ramp leaves the
+    centre of a 36px row clear. Short viewports retain an opaque
     centre, and software rendering clips without a layer. Nested regions act
     independently, indicators stay outside the layer, and keyboard focus clears
     the frame's active ramp, clamped at scroll ends.
@@ -1089,7 +1090,8 @@ invent guarantees the API does not give.
     select), it draws no ramp and peeks instead. With more than three rows its
     viewport is three and a half (`popupChoiceVisibleRows`, 126 for rows of 36),
     so half of the next row shows; when everything fits it is exactly its rows.
-    The indicator still shows while you scroll, and a focused row is revealed
+    The overlay indicator is visible when the view overflows and is scrolled
+    away from the top. A focused row is revealed
     with `ListView.Contain` and no inset. A 16px ramp covers nearly half of a
     36px row, so a hovered or selected band would fade to a smudge, and the
     controls behind the select would show through it.
@@ -1702,7 +1704,6 @@ them, and the opt-out never touches them.
 | `t.pendingDelay` | 200ms before the waiting mark appears and blocked peers dim | `pendingDelay` | `native` |
 | `t.tooltip` | popups only: 750ms on hover, then a fade on `m.hover`; the next frame on keyboard focus, except focus the popup moves itself, which shows none until focus moves on; hidden on press, leave, blur and while its item's menu is open; a warm handoff between cells of one grid | `tooltipDelay` | `native` |
 | `t.barHint` | 1500ms of stationary hover; no warm handoff, no keyboard grab. Suppress while pressed, reordering or using a popup. | `panel.hintDelayMs` | `native` |
-| `t.scrollHold` | the scroll indicator shows on the frame scrolling, hover or drag starts and hides 450ms after the last activity | `scrollIndicatorHold` | `native` |
 | `hold.osd` | 1200ms after the latest event | OsdState.qml | `native` |
 | `hold.news` | the sender's tags (O7) | Notifications.js, NotificationState.qml | `native` |
 | `stale.live` | 250ms | Voxtype's theme | `native` |
@@ -1755,7 +1756,7 @@ engine can generate that contract without a second parser or daemon. See
 | Attention | #F07083 | `appearance.popup.attention.color`, `PopupStyle.attention` | `native` |
 | Error ink | #DE6E7C | `PopupStyle.error` | `native` |
 | Focus ring | 2px rgba(238,241,238,0.78) at offset 2, inset 1 in clipped lists, after a key only | `focusRingColor`, `focusRingWidth`, `focusRingOffset`, `focusRingInset` | `native` |
-| Scroll-edge fade | 16px popup ramp (none on a select), 21px launcher ramp, software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
+| Scroll-edge fade | 16px popup ramp (none on a select), 32px for launcher app and file results (21px in other modes), software clipping | `PopupEdgeFade`, `ListEdgeFade`, `scrollEdgeFadeSize` | `native` |
 | Family material | `osdSurface`, `osdEdge`; `osdSolid` for the tray well | `PopupStyle` | `native` |
 
 Priority, hover, press and the error ink are provisional until the palette
@@ -1813,7 +1814,7 @@ padding (`trayFramePadding`) and a 16px radius (`trayPopoverRadius`).
 | Details rows | `PropertyList` of `PropertyRow` | label and value columns, the 240 stack threshold, Quiet label and Content value, selection, Copy, no Tab stop | `native` |
 | Pending | `PopupPending` | `t.pendingDelay`, the waiting mark | `native` |
 | Focus group | `PopupFocusGroup` | roving focus, the axis, no wrap in a scrolling list | `native` |
-| Scroll indicator | `PopupScrollIndicator` | one indicator for popups, Calendar's agenda and Network's picker, on `t.scrollHold` | `native` |
+| Scroll indicator | `PopupScrollIndicator` | overlay thumb is visible on overflowing views away from the scroll start | `native` |
 | Depth travel | `ContentEntrance` | deeper, back or replace (M5) | `native` |
 
 `PopupNavigation` remains available for independently approved navigation; its

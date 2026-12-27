@@ -38,13 +38,19 @@ optional providers and fonts.
 
 Joined is the only launcher style. Legacy `launcher.style` entries are
 ignored; no settings migration is required. All modes share a 441 px frame
-and up to 378 px of results, clamped to the screen. The search header is
+and up to 378 px of results, clamped to the screen. Overflowing app and file
+lists end about two-thirds through a result row. The search header is
 normally 50 px high and result rows are at least 48 px high. The query and result names
 use `appearance.fontFamily`; paths, calculator results, and technical hints
 use `appearance.monospaceFontFamily`, shared with the panel. Font changes
 take effect the next time the launcher opens.
 The main launcher query uses medium weight. The selected row’s
 Return hint fades the text behind it without changing the row’s layout.
+
+The frame starts at a 25 px radius and eases to 20 px over the full results
+opening animation. The selection uses 65% of the frame radius (13 px when
+expanded). The dark launcher paints its fill and 1 px outline together without
+changing selection translucency.
 
 The launcher owns its sizing; callers should remove `--width`, `--minheight`,
 and `--maxheight`. The search field sits about a third down the screen. Results

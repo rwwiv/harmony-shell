@@ -490,8 +490,8 @@ disabling motion settles in-flight values synchronously without dispatching acti
 Pointer amounts animate independently of palette colors, so live palette edits
 apply immediately, including during a transition. No motion settings schema is added.
 
-Presence and holds are separate tokens: `pendingDelay` 200ms, `tooltipDelay`
-750ms and `scrollIndicatorHold` 450ms. The motion opt-out never shortens them.
+Presence and holds are separate tokens: `pendingDelay` 200ms and `tooltipDelay`
+750ms. The motion opt-out never shortens them.
 The old duration-literal check was removed with the test suite. The protected
 OSD's 1200ms hold remains separate from motion; syntax checks do not validate
 motion timing or easing curves.
@@ -520,8 +520,8 @@ fade, and data arrivals never replay an entrance. Known inverse state and existi
 selection marks retain their 120ms visual feedback. Partial tray checks stay
 immediate. Slider pointer colors animate,
 but slider values, thumb positions, readouts, text, and status artwork do not.
-Functional scroll momentum remains independent; popups use one shared indicator
-with a 450ms hold (`t.scrollHold`), hiding at once without a fade.
+Functional scroll momentum remains independent. The shared overlay thumb
+is visible while the open view overflows and is scrolled away from the top.
 Capture has no mode dropdown. Its four roving peers use the OSD command tokens,
 with a fixed-width main strip reserving the widest phrase in the system font.
 Status and scaled PopupSwitch drafts grow upward; the main row stays anchored in

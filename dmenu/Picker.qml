@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import QtQuick.Effects
 import QtQuick.Shapes
 import "components" as Shared
@@ -155,10 +156,14 @@ Rectangle {
     property alias query: search.text
     property alias invertSelection: pickerStyle.invertSelection
     property alias cornerScale: pickerStyle.cornerScale
+    property alias disclosureProgress: pickerStyle.disclosureProgress
     property bool lightScheme: false
     property string fontFamily: ""
     property string monospaceFontFamily: ""
     readonly property bool useSelectionGlass: pickerStyle.selectionGlass && appsMode && !lightScheme
+    // Keep the direct stroke on the software renderer, where the backing
+    // layer may be cropped at fractional scale.
+    readonly property bool outlineOnGlass: useSelectionGlass && GraphicsInfo.api !== GraphicsInfo.Software
     readonly property color baseColor: pickerStyle.base
     readonly property color textColor: pickerStyle.muted
     readonly property color borderColor: pickerStyle.outline
@@ -176,6 +181,7 @@ Rectangle {
         Math.ceil(labelHeight) + pickerStyle.detailSpacing + pickerStyle.rowVerticalInset * 2)
     readonly property int searchHeight: Math.max(pickerStyle.searchHeight, Math.ceil(queryMetrics.height) + pickerStyle.textInset)
     readonly property int expandedFixedHeight: searchHeight + pickerStyle.footerHeight + (request.inputOnly ? 0 : pickerStyle.resultInset * 2)
+    readonly property bool appFileList: appsMode && !suggestingModes && (route.apps || route.files)
     readonly property int fileBoundaryIndex: results[0]?.desktopId ? results.findIndex(row => row.kind === "file") : -1
     readonly property int fileBoundaryHeight: fileBoundaryIndex >= 0 ? 2 * pickerStyle.fileBoundaryPadding + 1 : 0
     readonly property real requestedListHeight: {
@@ -185,7 +191,19 @@ Rectangle {
                                         : Math.max(1, results.length) * rowHeight + fileBoundaryHeight;
         // Recovery instructions can wrap beyond one row on narrow launchers.
         const messageHeight = appsMode && emptyMessage ? emptyLabel.implicitHeight : 0;
-        return Math.min(listHeightLimit, Math.max(request.minHeight, rowsHeight, messageHeight));
+        const height = Math.min(listHeightLimit, Math.max(request.minHeight, rowsHeight, messageHeight));
+        const peek = Math.round(rowHeight * 2 / 3);
+        if (!appFileList || rowsHeight <= height || height < peek)
+            return height;
+
+        // When capped, leave enough of the last visible row to show its
+        // label through the fade. Count the app/file divider only if it
+        // precedes that row.
+        let wholeRows = Math.floor((height - peek) / rowHeight);
+        if (fileBoundaryIndex >= 0 && wholeRows >= fileBoundaryIndex)
+            wholeRows = Math.floor((height - peek - fileBoundaryHeight) / rowHeight);
+        const divider = fileBoundaryIndex >= 0 && wholeRows >= fileBoundaryIndex ? fileBoundaryHeight : 0;
+        return Math.min(height, Math.max(request.minHeight, wholeRows * rowHeight + divider + peek));
     }
     readonly property int fixedHeight: searchIdle ? searchHeight : expandedFixedHeight
     readonly property alias searchSurface: searchContainer
@@ -204,7 +222,7 @@ Rectangle {
     implicitHeight: fixedHeight + requestedListHeight
     color: useSelectionGlass ? "transparent" : pickerStyle.surface
     radius: pickerStyle.outerRadius
-    border.width: 1
+    border.width: outlineOnGlass ? 0 : 1
     border.color: pickerStyle.edge
     // Clip results while the card expands.
     clip: true
@@ -382,7 +400,8 @@ Rectangle {
             const top = emojiEnabled ? Math.floor(selectedIndex / columns) * list.cellHeight + list.originY
                                      : row.y + (selectedIndex === fileBoundaryIndex ? fileBoundaryHeight : 0);
             const height = emojiEnabled ? list.cellHeight : rowHeight;
-            const inset = Math.min(pickerStyle.listFadeSize, Math.max(0, (list.height - height) / 2));
+            const fadeSize = emojiEnabled ? pickerStyle.listFadeSize : linearList.edgeFadeSize;
+            const inset = Math.min(fadeSize, Math.max(0, (list.height - height) / 2));
             const position = Math.max(top + height + inset - list.height, Math.min(top - inset, list.contentY));
             list.contentY = Math.max(scroll.minimumY, Math.min(scroll.maximumY, position));
         }
@@ -597,6 +616,20 @@ Rectangle {
         font.family: pickerStyle.actionFontFamily
         font.pixelSize: root.appsMode ? 14 : 13
     }
+
+    component ResultScrollIndicator: Shared.PopupScrollIndicator {
+        enabled: root.appsMode
+        animationsEnabled: root.animationsEnabled
+        anchors.topMargin: pickerStyle.resultInset
+        anchors.bottomMargin: pickerStyle.resultInset
+        x: view.x + view.width - width - 3
+        width: SharedStyle.scrollBarWidth
+        z: 1
+        padding: 2.5
+        thumbRadius: 1.5
+        thumbColor: pressed ? pickerStyle.foreground : Qt.rgba(pickerStyle.muted.r, pickerStyle.muted.g, pickerStyle.muted.b, 0.60)
+    }
+
     Item {
         id: contents
         anchors.fill: parent
@@ -789,6 +822,11 @@ Rectangle {
                 color: pickerStyle.base
                 opacity: pickerStyle.surface.a
                 layer.enabled: root.useSelectionGlass
+                border.width: root.outlineOnGlass ? 1 : 0
+                // The layer applies opacity to the fill, tint and stroke together.
+                // Compensate the stroke so it retains the standard edge opacity.
+                border.color: Qt.rgba(pickerStyle.edge.r, pickerStyle.edge.g, pickerStyle.edge.b,
+                    Math.min(1, pickerStyle.edge.a / opacity))
 
                 Item {
                     id: selectionGlassViewport
@@ -800,7 +838,7 @@ Rectangle {
                     clip: true
                     layer.enabled: root.useSelectionGlass && linearList.fadeEdges
                     layer.effect: Shared.ListEdgeFade {
-                        fadeSize: pickerStyle.listFadeSize
+                        fadeSize: linearList.edgeFadeSize
                         fadeTop: linearList.fadeTop
                         fadeBottom: linearList.fadeBottom
                     }
@@ -827,9 +865,9 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.leftMargin: root.appsMode ? 0 : pickerStyle.resultInset
                 anchors.rightMargin: anchors.leftMargin
-                // Split the insets so the viewport fade stays close to the frame.
+                readonly property int edgeFadeSize: root.appFileList ? pickerStyle.appFileFadeSize : pickerStyle.listFadeSize
                 y: pickerStyle.resultInset
-                height: Math.max(0, parent.height - 2 * pickerStyle.resultInset)
+                height: Math.max(0, parent.height - 2 * y)
                 clip: true
                 visible: !root.emojiEnabled
                 model: root.emojiEnabled ? [] : root.results
@@ -911,12 +949,15 @@ Rectangle {
                 }
                 // Fade only overflowing edges. End rows remain fully readable.
                 readonly property bool fadeEdges: root.listEdgeFade && height > 0 && touchpadScroll.maximumY > touchpadScroll.minimumY && GraphicsInfo.api !== GraphicsInfo.Software
-                readonly property bool fadeTop: contentY > originY + 0.5
-                readonly property bool fadeBottom: contentY + height < originY + contentHeight - 0.5
+                readonly property bool fadeTop: contentY > touchpadScroll.minimumY + 0.5
+                readonly property bool fadeBottom: contentY < touchpadScroll.maximumY - 0.5
+                Controls.ScrollBar.vertical: ResultScrollIndicator {
+                    view: linearList
+                }
                 layer.enabled: fadeEdges
                 layer.effect: Shared.ListEdgeFade {
                     objectName: "listEdgeFade"
-                    fadeSize: pickerStyle.listFadeSize
+                    fadeSize: linearList.edgeFadeSize
                     fadeTop: linearList.fadeTop
                     fadeBottom: linearList.fadeBottom
                 }
@@ -1229,6 +1270,9 @@ Rectangle {
                     boundary: "list"
                     enabled: root.scrollTrace
                     flickable: emojiGrid
+                }
+                Controls.ScrollBar.vertical: ResultScrollIndicator {
+                    view: emojiGrid
                 }
                 layer.enabled: root.listEdgeFade && height > 0 && emojiScroll.maximumY > emojiScroll.minimumY && GraphicsInfo.api !== GraphicsInfo.Software
                 layer.effect: Shared.ListEdgeFade {

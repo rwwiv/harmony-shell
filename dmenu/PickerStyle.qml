@@ -12,11 +12,12 @@ QtObject {
 
     // Optional experiment. Keep the original muted highlight by default.
     property bool invertSelection: false
+    property real disclosureProgress: 0
     // Launcher geometry remains independent of panel appearance settings.
     readonly property real cornerScale: 1
-    readonly property real outerRadius: (launcher ? 14 : 8) * cornerScale
-    readonly property real innerRadius: launcher ? 9 : 0
-    readonly property int selectionInset: launcher ? 6 : 0
+    readonly property real outerRadius: (launcher ? 25 - 5 * disclosureProgress : 8) * cornerScale
+    readonly property real innerRadius: launcher ? outerRadius * 0.65 : 0
+    readonly property int selectionInset: launcher ? 8 : 0
 
     required property bool launcher
     required property string technicalFontFamily
@@ -51,6 +52,7 @@ QtObject {
     readonly property int emojiCellSize: launcher ? 63 : 60
     readonly property int emojiCellInset: 4
     readonly property int listFadeSize: launcher ? 21 : 20
+    readonly property int appFileFadeSize: 32
     readonly property int mouseWheelStep: launcher ? 96 : 84
     readonly property real touchpadScrollScale: launcher ? 4 : 3.5
     readonly property int labelInset: searchIconInset + searchIconSize + searchIconGap

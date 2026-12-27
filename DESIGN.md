@@ -66,12 +66,14 @@ An empty launcher is a floating search surface: persistent magnifier,
 or capability sentence. The query receives focus immediately.
 
 - The Joined launcher is 441px wide with up to 378px of results across modes,
-  clamped to the screen. Search height is 50px at normal font metrics. Size text,
-  icons and spacing directly rather than scaling the surface.
+  clamped to the screen. When app or file results overflow, end the viewport
+  about two-thirds through a row so the next result peeks into view. Search height is
+  50px at normal font metrics. Size text, icons and spacing directly rather
+  than scaling the surface.
 - The magnifier's 21px slot starts 17px from the frame, with 13px before the query.
 - A fine inset rule separates search from its results when expanded. The
-  result highlight stays inset 6px on both sides. Icon and label positions don't
-  change with selection.
+  result highlight is inset 8px on both sides. Icon and label positions
+  don't change with selection.
 - A quiet rule separates applications from files. Highlight literal filename
   matches only, since apps may match invisible metadata.
 - Keep app names on a single line without subtitles. Desktop descriptions and
@@ -85,12 +87,13 @@ or capability sentence. The query receives focus immediately.
 - Fit the list to results up to the maximum, with no launcher footer.
   Keep the search position stable once expanded. Show provider failures in the empty list or
   beside the query when other results remain usable.
-- Fade list contents over 21px from the inset viewport's top and bottom edges
-  only while more content exists beyond that edge. Fixed 6px end insets keep
-  selection paint clear of the pane border. Use an alpha mask, never a painted
-  background gradient. The first
-  and last rows remain unfaded at their respective scroll limits. Short lists
-  need no fade. A shaderless renderer falls back to ordinary clipping.
+- Fade app and file results over 32px from the inset viewport edges. Other
+  launcher modes use a 21px fade. The exponential alpha mask reaches
+  zero at the clip edge and leaves more ink just inside it. Fade only where
+  more results exist in that direction; keep the 6px end spacing and leave
+  short lists unfaded. A shaderless renderer falls back to ordinary clipping.
+- Hide the overlay scroll thumb at the top of the list. Away from the top,
+  it stays visible while results overflow, even after scrolling stops.
 - The surface uses the unlightened theme base at 75% opacity, with a
   fine low-opacity theme edge. Dark list selection brightens the glass base
   without changing its opacity. List selection has no outline or edge lighting.

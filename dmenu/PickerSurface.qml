@@ -9,6 +9,7 @@ Item {
     required property var request
     property alias fontFamily: picker.fontFamily
     property alias monospaceFontFamily: picker.monospaceFontFamily
+    property alias disclosureProgress: picker.disclosureProgress
     property var applications: []
     property alias applicationsObserved: picker.applicationsObserved
     property var fileResults: []

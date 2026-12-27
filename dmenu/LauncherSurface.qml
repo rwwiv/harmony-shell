@@ -6,6 +6,7 @@ PickerSurface {
     required property var palette
     property bool opened: false
     property int resultsMotionDuration: SharedStyle.disclosureMotionDuration
+    readonly property real targetDisclosureProgress: card.searchIdle ? 0 : 1
     request: ({apps: true, inputOnly: false, palette: root.palette, width: 441, minHeight: 0, maxHeight: 378})
 
     // Reserve the expanded card so even on short screens the query stays put.
@@ -18,6 +19,7 @@ PickerSurface {
 
     width: implicitWidth
     height: implicitHeight
+    disclosureProgress: targetDisclosureProgress
     enabled: opened
     // Trace the stationary host, including the card's empty space.
     Item {
@@ -49,6 +51,20 @@ PickerSurface {
         }
         NumberAnimation {
             id: heightMotion
+            duration: root.resultsMotionDuration
+            easing.type: Easing.InOutCubic
+        }
+    }
+
+    // Use the full disclosure timing even when many rows open at once.
+    Behavior on disclosureProgress {
+        enabled: root.opened && root.animationsEnabled
+        onEnabledChanged: if (!enabled) {
+            cornerMotion.complete();
+            root.disclosureProgress = Qt.binding(() => root.targetDisclosureProgress);
+        }
+        NumberAnimation {
+            id: cornerMotion
             duration: root.resultsMotionDuration
             easing.type: Easing.InOutCubic
         }

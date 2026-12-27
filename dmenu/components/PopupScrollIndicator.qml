@@ -1,12 +1,18 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import "PanelStyle.js" as Style
+import "../motion" as Motion
 
 Controls.ScrollBar {
     id: root
     required property Flickable view
-    property bool held: false
-    readonly property bool shown: size < 1 && (held || hovered || pressed)
+    property bool animationsEnabled: Motion.MotionPreference.animationsEnabled
+    property color thumbColor: pressed ? PopupStyle.foreground : PopupStyle.secondary
+    property real thumbRadius: Style.radius
+    readonly property real start: view.originY - view.topMargin
+    readonly property real end: view.originY + view.contentHeight + view.bottomMargin - view.height
+    readonly property bool shown: enabled && view.visible && view.height > 0
+        && end - start > 0.5 && view.contentY > start + 0.5
     parent: view.parent
     anchors.top: view.top
     anchors.bottom: view.bottom
@@ -16,39 +22,35 @@ Controls.ScrollBar {
     minimumSize: 0.1
     hoverEnabled: true
     policy: Controls.ScrollBar.AsNeeded
-    visible: size < 1
+    visible: shown
 
-    function activity() {
-        held = size < 1;
-        if (held)
-            hold.restart();
-        else
-            hold.stop();
-    }
-    onHoveredChanged: activity()
-    onPressedChanged: activity()
-    onSizeChanged: if (size >= 1) {
-        held = false;
-        hold.stop();
-    }
-    Connections {
-        target: root.view
-        function onContentYChanged() {
-            root.activity();
-        }
-    }
-    Timer {
-        id: hold
-        interval: Style.scrollIndicatorHold
-        onTriggered: if (!root.hovered && !root.pressed)
-            root.held = false
-    }
-    contentItem: Rectangle {
+    contentItem: Item {
+        id: thumb
         implicitWidth: 4
         implicitHeight: 40
-        radius: Style.radius
-        border.width: Style.borderWidth
-        color: root.pressed ? PopupStyle.foreground : PopupStyle.secondary
-        opacity: root.shown ? 1 : 0
+        property real paintedHeight: height
+        readonly property real scrollFraction: root.visualSize < 1
+            ? Math.max(0, Math.min(1, root.visualPosition / (1 - root.visualSize))) : 0
+
+        Behavior on paintedHeight {
+            enabled: root.visible && root.animationsEnabled && !root.pressed
+            onEnabledChanged: if (!enabled)
+                resize.complete()
+            NumberAnimation {
+                id: resize
+                duration: Style.hoverMotionDuration
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Rectangle {
+            width: thumb.width
+            height: Math.min(root.availableHeight, thumb.paintedHeight)
+            // Keep the animated paint at the same relative point on its track.
+            y: (thumb.height - height) * thumb.scrollFraction
+            radius: root.thumbRadius
+            border.width: Style.borderWidth
+            color: root.thumbColor
+        }
     }
 }

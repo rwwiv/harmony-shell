@@ -94,9 +94,10 @@ FocusScope {
             enabled: root.editingFilter
             onTapped: root.finishFiltering()
         }
-        Controls.ScrollBar.vertical: Controls.ScrollBar {
-            policy: Controls.ScrollBar.AsNeeded
+        Controls.ScrollBar.vertical: Shared.PopupScrollIndicator {
+            view: body
             width: 4 * root.sizeScale
+            padding: 0.5 * root.sizeScale
         }
 
         Row {

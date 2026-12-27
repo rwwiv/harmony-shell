@@ -493,12 +493,14 @@ Item {
                 Controls.ScrollBar.vertical: PopupScrollIndicator {
                     adwaita: root.adwaita
                     view: bodyView
-                    parent: bodyView
-                    visible: bodyView.interactive
+                    parent: paint
                     enabled: bodyView.interactive
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    x: parent.width - width
+                    anchors.top: undefined
+                    anchors.bottom: undefined
+                    height: bodyView.height
+                    x: contents.x + bodyView.x + bodyView.width - width
+                    y: contents.y + bodyView.y
+                    z: 1
                 }
                 Item {
                     id: extraBody
