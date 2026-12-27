@@ -31,8 +31,10 @@ If you already installed with `setup.sh`, follow the
 file conflicts and switch your user units, wrappers, and bindings.
 
 Installation and upgrades don't select the theme, enable services, change
-bindings, or restart the session. New sessions pick up the updated shell.
-To pick up changes sooner, restart the shell after the transaction; use
+bindings, or restart the session. Packaged Quickshell entrypoints disable QML
+hot reload so file replacements don't trigger reloads during an upgrade.
+Settings and wallpaper watchers remain active. To load updated QML, log in
+again or restart the relevant user service after the transaction. Use
 `harmony-lock --restart` while unlocked to refresh an idle locker.
 
 ## Verify packages without installing

@@ -39,8 +39,8 @@ systemctl --user start harmony-shell.service
 ```
 
 Don't run a second notification server or Polkit agent in the same session.
-The Polkit unit is separate. The developer install keeps QML hot reload
-enabled, except in the locker. Stop the shell before
+The Polkit unit is separate. Unlike Arch packages, the developer install
+keeps QML hot reload enabled, except in the locker. Stop the shell before
 copying an update if you want to avoid Quickshell reloading a partially
 updated tree; start it again after the copy finishes.
 

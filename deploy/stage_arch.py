@@ -12,6 +12,9 @@ import stage
 SOURCE = Path(__file__).resolve().parents[1]
 SHARE = "/usr/share/harmony"
 HELPERS = "/usr/lib/harmony"
+PACKAGE_ENTRYPOINTS = {*stage.ENTRYPOINTS, "dmenu/Launcher.qml"}
+# Package upgrades replace QML a file at a time. FileView data watchers are separate.
+DISABLE_QML_RELOAD = b"//@ pragma Env QS_DISABLE_FILE_WATCHER = 1\n"
 
 # Adapt only runtime references to package-owned files. User paths (settings,
 # state, and external helpers such as keylight-ctl) must not be rewritten.
@@ -63,6 +66,8 @@ def package_data(entry):
         if old.encode() not in data:
             raise stage.StageError(f"{entry.origin}: expected package path reference {old!r}")
         data = data.replace(old.encode(), new.encode())
+    if entry.origin in PACKAGE_ENTRYPOINTS:
+        data = DISABLE_QML_RELOAD + data
     return data
 
 
@@ -76,7 +81,10 @@ def write(root, path, data, mode=0o644):
 
 def stage_shell(root):
     entries = stage.plan(SOURCE)
-    missing = PATH_REPLACEMENTS.keys() - {entry.origin for entry in entries}
+    origins = {entry.origin for entry in entries}
+    if missing_entrypoints := PACKAGE_ENTRYPOINTS - origins:
+        raise stage.StageError(f"missing packaged QML entrypoints: {', '.join(sorted(missing_entrypoints))}")
+    missing = PATH_REPLACEMENTS.keys() - origins
     if missing:
         raise stage.StageError(f"missing package path overrides: {', '.join(sorted(missing))}")
     for entry in entries:
