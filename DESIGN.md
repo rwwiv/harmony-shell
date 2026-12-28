@@ -218,8 +218,9 @@ acceptance check is the user's desktop, on representative backgrounds.
 Hyprland owns the opening and closing fade. Do not add a QML opacity animation,
 slide, or scale to that fade. The empty search is centered horizontally and
 rests about a third down the screen, or higher if needed to fit the expanded card.
-Results grow and collapse below it inside the reserved window without moving
-the search field. Reduced motion snaps. Preserve
+Use the height of the compositor-selected layer to place the card inside the
+surface; don't reposition the layer itself. Results grow and collapse below the
+search field without moving it. Reduced motion snaps. Preserve
 immediate focus, Escape and click-out dismissal,
 selection stability, and touchpad release momentum. Unphased wheel notches
 travel 96px, or two standard result rows, with the shared 220ms glide. The

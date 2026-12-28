@@ -302,15 +302,16 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: launcherState.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
+        // Let the compositor choose the output and configure the full height
+        // before drawing. A screen-derived layer margin can move after mapping.
         anchors.top: true
-        margins.top: surface.windowTop
+        anchors.bottom: true
         color: "transparent"
         implicitWidth: surface.implicitWidth
-        implicitHeight: surface.windowHeight
         mask: Region {
             // Only the visible card receives input, not the reserved space.
             x: surface.card.x
-            y: surface.card.y
+            y: surface.y + surface.card.y
             width: launcherState.opened ? surface.card.width : 0
             height: surface.card.searchHeight + surface.card.resultsSurface.height
         }
@@ -350,7 +351,7 @@ Scope {
             emojiChoices: emojiPreferences.choices
             emojiPreferenceError: emojiPreferences.errorText
             availableWidth: window.screen.width
-            availableHeight: window.screen.height
+            availableHeight: window.contentItem.height
             onAppChosen: desktopId => root.chooseApplication(desktopId)
             onFileChosen: path => root.chooseFile(path)
             onCalculationChosen: value => root.copyCalculation(value)

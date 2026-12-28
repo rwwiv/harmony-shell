@@ -44,20 +44,23 @@ def uwsm_active():
 
 
 class Resident:
-    def __init__(self, name, command, *, env, umask=-1, shutdown=None, socket=None):
+    def __init__(self, name, command, *, env, umask=-1, shutdown=None, socket=None, ready_probe=None):
         self.name = name
         self.command = command
         self.env = {**os.environ, "QS_DISABLE_CRASH_HANDLER": "1", **env}
         self.umask = umask
         self.shutdown = shutdown
         self.socket = socket
+        self.ready_probe = ready_probe
         self.wake = asyncio.Event()
+        self.ready = asyncio.Event()
         self.process = None
         self.stopping = False
 
     def stop(self):
         self.stopping = True
         self.wake.set()
+        self.ready.set()
 
     def restart(self):
         if not self.stopping:
@@ -108,6 +111,40 @@ class Resident:
         except TimeoutError:
             pass
 
+    async def probe_readiness(self, process):
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + LAUNCHER_READY_SECONDS
+        slow = False
+        while not self.wake.is_set() and process.returncode is None:
+            try:
+                ready = await self.ready_probe(process.pid)
+            except (OSError, TimeoutError) as error:
+                result = str(error) or type(error).__name__
+            else:
+                if ready:
+                    if not self.wake.is_set() and process.returncode is None:
+                        self.ready.set()
+                        LOG.info("resident=%s pid=%d ready", self.name, process.pid)
+                    return
+                result = "not ready"
+            if not slow and loop.time() >= deadline:
+                slow = True
+                LOG.warning("resident=%s pid=%d readiness delayed: %s; probing every %ss",
+                            self.name, process.pid, result, RETRY_SECONDS)
+            await asyncio.sleep(RETRY_SECONDS if slow else 0.1)
+
+    async def wait_ready(self):
+        async with asyncio.timeout(LAUNCHER_READY_SECONDS):
+            while not self.stopping:
+                # The process can exit or begin shutting down after the probe.
+                process = self.process
+                if (self.ready.is_set() and not self.wake.is_set()
+                        and process is not None and process.returncode is None):
+                    return process
+                self.ready.clear()
+                await self.ready.wait()
+        return None
+
     async def run(self):
         while not self.stopping:
             self.wake.clear()
@@ -124,13 +161,21 @@ class Resident:
             LOG.info("resident=%s pid=%d started", self.name, process.pid)
             exited = asyncio.create_task(process.wait())
             requested = asyncio.create_task(self.wake.wait())
+            probe = asyncio.create_task(self.probe_readiness(process)) if self.ready_probe else None
+            watched = (exited, requested, probe) if probe else (exited, requested)
             try:
-                await asyncio.wait((exited, requested), return_when=asyncio.FIRST_COMPLETED)
+                done, _ = await asyncio.wait(watched, return_when=asyncio.FIRST_COMPLETED)
+                if probe in done:
+                    probe.result()
+                    await asyncio.wait((exited, requested), return_when=asyncio.FIRST_COMPLETED)
             finally:
                 self.process = None
+                self.ready.clear()
                 requested.cancel()
+                if probe:
+                    probe.cancel()
                 await self.stop_process(process)
-                await asyncio.gather(exited, requested, return_exceptions=True)
+                await asyncio.gather(*watched, return_exceptions=True)
 
             if self.stopping:
                 LOG.info("resident=%s pid=%d stopped", self.name, process.pid)
@@ -170,22 +215,8 @@ async def launcher_ipc(quickshell, pid, method, *args):
     return process.returncode, stdout.strip()
 
 
-async def ready_launcher(launcher, quickshell):
-    # The supervisor already starts and retries the resident. Only readiness probes
-    # are repeated here; never start another process or replay a mutating request.
-    async with asyncio.timeout(LAUNCHER_READY_SECONDS):
-        while not launcher.stopping:
-            process = launcher.process
-            if process is not None and process.returncode is None:
-                try:
-                    reply = await launcher_ipc(quickshell, process.pid, "ping")
-                except TimeoutError:
-                    pass
-                else:
-                    if reply == (0, b"ready") and launcher.process is process and process.returncode is None:
-                        return process
-            await asyncio.sleep(0.1)
-    return None
+async def probe_launcher(quickshell, pid):
+    return await launcher_ipc(quickshell, pid, "ping") == (0, b"ready")
 
 
 async def launcher_control(launcher, quickshell, request_lock, reader, writer):
@@ -200,7 +231,7 @@ async def launcher_control(launcher, quickshell, request_lock, reader, writer):
             method, argument = LAUNCHER_REQUESTS[request]
             async with request_lock:
                 try:
-                    process = await ready_launcher(launcher, quickshell)
+                    process = await launcher.wait_ready()
                 except TimeoutError:
                     LOG.warning("resident=launcher operation=%s result=readiness-timeout", method)
                     reply = b"unavailable\n"
@@ -248,7 +279,8 @@ async def supervise(quickshell, setpriv, root, launcher_helper, socket_path):
     # The existing shell drop-in is for panel icons, not launcher icons.
     launcher = Resident("launcher", (sys.executable, "-B", str(launcher_helper), "--service-action", "run"),
                         env={"QS_ICON_THEME": "", "HARMONY_SHARE_ROOT": str(root), "HARMONY_UWSM_ACTIVE": uwsm},
-                        shutdown=(sys.executable, "-B", str(launcher_helper), "--service-action", "stop"))
+                        shutdown=(sys.executable, "-B", str(launcher_helper), "--service-action", "stop"),
+                        ready_probe=lambda pid: probe_launcher(quickshell, pid))
     notifications = Resident("notifications", (setpriv, "--no-new-privs", "--", *qs("notifications")),
                              env={"QS_ICON_THEME": ""}, umask=0o077)
     residents = [

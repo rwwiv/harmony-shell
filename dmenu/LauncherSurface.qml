@@ -11,20 +11,20 @@ PickerSurface {
 
     // Reserve the expanded card so even on short screens the query stays put.
     readonly property int screenInset: 16
-    readonly property real windowHeight: Math.min(availableHeight - screenInset * 2,
-        card.expandedFixedHeight + request.maxHeight + shadowPadding * 2)
-    readonly property int windowTop: Math.round(Math.max(screenInset,
-        Math.min(availableHeight * 0.335 - shadowPadding - card.searchHeight / 2,
-            availableHeight - windowHeight - screenInset)))
+    readonly property real reservedHeight: Math.max(0, Math.min(availableHeight - screenInset * 2,
+        card.expandedFixedHeight + request.maxHeight + shadowPadding * 2))
 
+    y: Math.round(Math.max(screenInset,
+        Math.min(availableHeight * 0.335 - shadowPadding - card.searchHeight / 2,
+            availableHeight - reservedHeight - screenInset)))
     width: implicitWidth
     height: implicitHeight
     disclosureProgress: targetDisclosureProgress
     enabled: opened
-    // Trace the stationary host, including the card's empty space.
+    // Trace the card's reserved area, including its empty space.
     Item {
         width: root.width
-        height: root.windowHeight
+        height: root.reservedHeight
         z: 1000
         visible: root.scrollTrace
         WheelTrace {
