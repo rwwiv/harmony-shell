@@ -10,13 +10,15 @@ want the theme, skip the shell cutover.
 
 From the checkout, run `makepkg -fs` to build both archives without installing
 them. Pick the archives from that build; use only the ones you want to install.
-Look for hardcoded references, not just command names. This search prints
-matching path fragments rather than config contents:
+Look for hardcoded references, not just command names. Omit config
+directories you don't use. This search prints matching fragments rather than
+whole config lines:
 
 ```bash
+config=${XDG_CONFIG_HOME:-$HOME/.config}
 rg -n --only-matching --hidden \
-  '\.local/(share/harmony|lib/harmony|bin/(harmony-(launcher|menu|lock)|tunnelctl))|HARMONY_(PANEL_CONFIG|SHARE_ROOT|HELPER_ROOT)' \
-  ~/.config/hypr ~/.config/systemd/user ~/.config/voxtype
+  '\.local/(share/harmony|lib/harmony|bin/(harmony-(ipc|launcher|menu|lock)|tunnelctl))|HARMONY_(PANEL_CONFIG|SHARE_ROOT|HELPER_ROOT)|harmony-(launcher|menu)|dictation\.sh' \
+  "$config/hypr" "$config/systemd/user" "$config/voxtype"
 ```
 
 Preview the handoff using the exact archives you want to install. The script
@@ -80,8 +82,9 @@ configuration, and external helpers such as `keylight-ctl`.
 
 1. From the checkout, preview the wrapper cleanup, then apply it once you've
    checked the list. The script verifies that `harmony-shell` owns the
-   `/usr/bin` replacements and moves the old wrappers to a private backup
-   directory under `~/.local/bin`. It does not touch units or bindings.
+   `/usr/bin` replacements for `harmony-ipc`, `harmony-lock`, and `tunnelctl`,
+   then moves their home copies to a private backup directory under
+   `~/.local/bin`. It does not touch units or bindings.
 
    ```bash
    python3 -B deploy/cleanup_arch_wrappers.py
@@ -101,33 +104,80 @@ configuration, and external helpers such as `keylight-ctl`.
    `graphical-session.target.wants/` link can still point at the moved home
    unit. For only the units that should be enabled, use
    `systemctl --user reenable UNIT` to recreate those links and check them
-   with `systemctl --user is-enabled UNIT`. Don't enable a second Polkit agent.
+   with `systemctl --user is-enabled UNIT`. If a unit wasn't enabled before,
+   use `enable` only if you want it started on future logins. Don't enable a
+   second Polkit agent.
 4. Replace direct calls into the panel, wallpaper, or notifications config
    with `harmony-ipc RESIDENT TARGET FUNCTION [ARG ...]`. Replace old
    `harmony-menu` calls with their native targets, for example
    `harmony-ipc panel session toggle`. Replace `harmony-launcher` with
-   `harmony-ipc panel launcher toggle`, or use `toggleMode emoji` or
-   `toggleMode clipboard` for a specific mode. Remove the old launcher
-   autostart entry; the shell coordinator owns startup. Bindings for dictation can use
-   `harmony-ipc panel dictation start` or `stop` instead of `dictation.sh`.
-   Callers that need an acknowledgment should check the `true` reply, not
-   just the exit status. Retired wrappers are not in the package; leave any
-   old home copies in place until you've migrated their callers.
-   Remove stale Harmony root overrides from the relevant environment or
-   drop-in. Run `harmony-config hyprland` to retain the launcher grab and
-   screenshot selector. Leave the existing Hyprland `require("harmony")` and Voxtype
-   configuration in place; the package ships integration files but doesn't
-   edit that configuration.
+   `harmony-ipc panel launcher toggle`, or use `harmony-ipc panel launcher
+   toggleMode emoji` or `toggleMode clipboard` for a picker. Remove the old
+   launcher autostart entry; the shell coordinator owns startup. Replace
+   `dictation.sh` with `harmony-ipc panel dictation start` or `stop`. Use
+   `harmony-ipc wallpaper wallpaper next` for wallpaper shuffle. For more
+   targets, including screenshots, see [action helpers](ACTION_HELPERS.md).
+   For boolean targets, check the `true` reply when you need an
+   acknowledgment, not just the exit status. The cleanup script doesn't
+   remove retired `harmony-menu` or `harmony-launcher` wrappers; move them
+   into your backup only after migrating their callers. Remove stale runtime
+   overrides from your bindings, environment, and unit drop-ins.
 
-Verify `type -a` now resolves the Harmony wrappers to `/usr/bin` and use
-`pacman -Qkk` on the packages you installed to check their files. Loaded units
-can still have old processes after `daemon-reload`. Use a new login for the
-cutover, or restart just the user services you want to switch now. Check
-login and unlock yourself with your fallback VT available.
+## 4. Update settings and choose integrations
+
+Back up any settings and integration files you'll edit. In the settings file
+you already use, set `$schema` to the installed schema. The package does not
+rewrite your settings. A relative reference can still point at an older
+schema in your config directory and make the editor flag fields such as
+`compositor`.
+
+```json
+"$schema": "file:///usr/share/harmony/examples/settings.schema.json"
+```
+
+- **Hyprland:** Run `harmony-config hyprland` to select the integration. The
+  default does not infer Hyprland from an existing Lua helper. Selection
+  restores the native launcher grab, shortcut sheet, and screenshot selector.
+  Keep `require("harmony")` if it is already loaded; add it once if it isn't.
+  The command refuses to overwrite a different helper. Review it against
+  the package or keep your custom copy and set `"compositor": "hyprland"`
+  manually. Changing just the setting does not require a service restart
+  or compositor reload. If you changed the Lua configuration, follow the
+  [Hyprland setup](INTEGRATIONS.md#hyprland).
+- **Idle:** Choose one owner for automatic lock and suspend. If you retire an
+  external idle daemon and want Harmony to take over, set `"idle": {"enabled":
+  true}` or retain your existing enabled setting. Otherwise leave Harmony
+  idle off. Keep awake is intentionally hidden when Harmony idle is disabled
+  and resets on a full shell restart. Replace any old shortcut that toggles
+  the external daemon with `harmony-ipc panel idle toggleKeepAwake` only if
+  Harmony now owns idle handling. See [idle handling](INTEGRATIONS.md#idle-handling).
+- **Other integrations:** Keep existing Voxtype configuration. Stop a separate
+  notification server before starting the Harmony shell. Only retire an
+  external wallpaper or low-battery policy if you enable Harmony's equivalent.
+  Harmony no longer reloads Hyprland when the desktop color scheme changes;
+  keep any custom compositor appearance automation separate.
+
+## 5. Activate and verify
+
+Verify `type -a harmony-config harmony-ipc harmony-lock tunnelctl` selects
+`/usr/bin` first, and run `pacman -Qkk` on the packages you installed.
+`daemon-reload` reads the new unit definitions but does not replace running
+processes. Use a fresh login, or start or restart `harmony-shell.service`
+in the current graphical session. If you use Harmony's Polkit agent, start
+or restart `harmony-polkit.service` separately. There is no locker unit to
+enable: the first `harmony-lock` request creates its own user service.
+
+Check the panel, launcher, migrated bindings, and a screenshot on the new
+runtime. If you use Satty annotation, use 0.23.1 or later. Verify login and
+unlock yourself with your fallback VT available before relying on automatic
+idle lock. If only the fingerprint prompt fails and the reader reports
+`Device was already claimed`, see the [lock troubleshooting guide](LOCK.md#troubleshooting)
+before restarting anything.
 
 Keep the old `~/.local/share/harmony` and `~/.local/lib/harmony` trees until
 the new session, bindings, and locker work and no configuration references
-them. They do not need to be removed to install the packages.
+them. You can then move them into your backup to rule out stale references.
+They do not need to be removed to install the packages.
 
 ## Roll back if needed
 
