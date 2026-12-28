@@ -1585,8 +1585,8 @@ but does not restore it between the animation and removal.
    centred on the summary/dismiss header band, regardless of body height; wide
    artwork centres within that box.
    Live overflow shows rounded, receding edges. Scroll to unfold the next
-   card from its edge, not from the side. Unlike a square history group,
-   this stack spans sources and has no group heading or click-to-expand action.
+   card from its edge, not from the side. This stack spans sources and has
+   no group heading or click-to-expand action.
    Its dismiss glyph is 16px within a 24px target
   and hover circle, both without extra scaling, centred vertically on the
   summary line (owner, October 19, 2026).
@@ -1641,9 +1641,11 @@ but does not restore it between the animation and removal.
   It draws each item with the
   members' own component and material, adds no overall title or header, and groups
   notifications by source. Sources sort by their newest entry, newest first
-  within each. Collapsed sources show the newest card above visible stacked
-  outlines. Clicking the card or exposed stack expands
-  it without invoking a default action. Explicit card commands remain independent.
+  within each. Default history keeps entries square and inline. A collapsed
+  source shows only its newest entry beneath the source heading, with no
+  stacked outlines or reserved space for older entries. Clicking the preview or
+  heading expands the group without invoking a default action. Explicit card
+  commands remain independent.
   Expanding drops
   older cards down from beneath it; collapsing brings them back underneath, at
   full opacity, over `m.disclosure`. Reversals retain their current positions;

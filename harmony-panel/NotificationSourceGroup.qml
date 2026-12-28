@@ -9,7 +9,6 @@ Item {
     property string sourceKey: ""
     property string sourceName: ""
     property var slots: []
-    property real sizeBoost: 1
     property real frameClearance: 0
     property real swipeRunway: 0
     property real headingOffset: 0
@@ -25,26 +24,22 @@ Item {
     property bool expanded: false
     property real reveal: 0
     readonly property bool animating: motion.running
-    readonly property bool hovered: hover.hovered || stackMouse.containsMouse
-    readonly property bool pressing: toggle.down || clear.down || stackMouse.pressed
+    readonly property bool hovered: hover.hovered
+    readonly property bool pressing: toggle.down || clear.down
     readonly property real firstHeight: slots[0]?.height || 0
-    readonly property real entrySpacing: adwaita ? 0 : Style.spaceRelated * sizeBoost
+    readonly property real entrySpacing: adwaita ? 0 : Style.spaceRelated
     readonly property real fullHeight: Math.max(0, slots.reduce((sum, slot) => sum + slot.height + entrySpacing, -entrySpacing))
     readonly property real contentTop: hasStack ? toggle.height : 0
     readonly property real contentBottom: contentTop + firstHeight + (fullHeight - firstHeight) * reveal
-    readonly property int stackedCount: adwaita ? 0 : Math.min(2, Math.max(0, slots.length - 1))
-    readonly property real stackStep: 10 * sizeBoost
-    readonly property real stackDepth: stackedCount * stackStep * (1 - reveal)
     readonly property alias body: body
     readonly property alias toggleControl: toggle
     readonly property alias clearControl: clear
-    readonly property alias stackControl: stackMouse
     signal toggled
     signal clearRequested
     signal clearCancelled
     signal focused(Item control)
     signal geometryChanged
-    height: contentBottom + stackDepth
+    height: contentBottom
     onHeightChanged: geometryChanged()
     onAnimationsEnabledChanged: if (!animationsEnabled) {
         motion.stop();
@@ -125,56 +120,6 @@ Item {
             if (activeFocus)
                 root.focused(clear);
         }
-    }
-    Repeater {
-        model: root.stackedCount
-        NotificationStackLayer {
-            required property int index
-            objectName: "notificationSourceLayer"
-            z: -index
-            x: (index + 1) * 6 * root.sizeBoost
-            readonly property real frontShift: root.reveal === 0 ? root.firstCard?.paintedItem.x || 0 : 0
-            readonly property real frontOffsetY: root.reveal === 0 ? root.firstCard?.frameOffset.y || 0 : 0
-            readonly property real frontBottom: root.contentBottom + frontOffsetY
-            readonly property real step: root.stackStep * (1 - root.reveal)
-            y: frontBottom - height + (index + 1) * step
-            width: Math.max(0, root.width - 2 * x)
-            height: 44 * root.sizeBoost
-            radius: root.firstCard?.frameRadius ?? 0
-            color: Qt.darker(PopupStyle.osdSurface, 1 + (index + 1) * 0.08)
-            edge: PopupStyle.osdEdge
-            opacity: root.headingOpacity
-            visible: root.reveal < 1
-            covers: [
-                {
-                    x: frontShift - x,
-                    y: root.contentTop + frontOffsetY - y,
-                    width: root.width,
-                    height: frontBottom - root.contentTop - frontOffsetY,
-                    radius: radius
-                }
-            ].concat(index > 0 ? [
-                {
-                    x: 6 * root.sizeBoost - x,
-                    y: -step,
-                    width: root.width - 12 * root.sizeBoost,
-                    height: height,
-                    radius: radius
-                }
-            ] : [])
-        }
-    }
-    MouseArea {
-        id: stackMouse
-        objectName: "notificationSourceStack"
-        y: root.contentTop
-        width: root.width
-        height: root.firstHeight + root.stackDepth
-        enabled: !root.expanded && !root.animating && root.hasStack
-        acceptedButtons: Qt.LeftButton
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.toggled()
     }
     Item {
         id: body

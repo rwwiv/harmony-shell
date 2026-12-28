@@ -1018,10 +1018,11 @@ final component (for example `com.slack.Slack` becomes `Slack`). The same label
 appears in clear confirmation; grouping and clear scope retain the original
 identity. Source headings show a disclosure, name, count
 and scoped Clear. Groups sort by their newest entry; cards within each sort
-newest first. Each opening starts collapsed, showing its newest card and up to
-two stacked outlines. Expanding moves the older cards down from beneath the
-fixed newest card; collapsing brings them back up underneath. Card position,
-stack height and following groups move together over m.disclosure (180ms
+newest first. Each opening starts collapsed, with only its newest entry below
+the source heading and no stacked outlines. Clicking the entry or heading
+expands the group. Expanding moves the older cards down from beneath the fixed
+newest card; collapsing brings them back up underneath. Card position,
+group height and following groups move together over m.disclosure (180ms
 InOutCubic), without fading cards. Reversals start at current progress; animation
 opt-out snaps. Moving older cards cannot take input; collapsed cards are excluded
 from input, pointer focus and keyboard navigation. Source headers remain available

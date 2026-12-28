@@ -716,13 +716,22 @@ Item {
             enabled: root.interactive
             acceptedButtons: Qt.LeftButton
             property var pressedActions
-            onPressed: pressedActions = root.presentedActions
+            property bool pressedDisclosure: false
+            onPressed: {
+                pressedDisclosure = root.disclosureOnClick;
+                pressedActions = root.presentedActions;
+            }
             onClicked: {
+                if (pressedDisclosure !== root.disclosureOnClick)
+                    return;
+                // Group disclosure does not depend on the card's action snapshot.
+                if (pressedDisclosure) {
+                    root.disclosureRequested();
+                    return;
+                }
                 if (pressedActions !== root.presentedActions)
                     return;
-                if (root.disclosureOnClick)
-                    root.disclosureRequested();
-                else if (root.hasDefault)
+                if (root.hasDefault)
                     root.invoked("default");
                 else if (root.dismissOnClick)
                     root.dismissed();
