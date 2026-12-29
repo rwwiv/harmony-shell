@@ -1,11 +1,9 @@
 import QtQuick
 
 Image {
-    // Identical size and cache options let the lock surfaces reuse the decode
-    // held by the invisible preloader. Each lock uses a fresh source URL.
+    // Match the preloader's decode without resizing the source to the blur buffer.
     asynchronous: true
     cache: true
     fillMode: Image.PreserveAspectCrop
-    sourceSize: Qt.size(2560, 2560)
     visible: false
 }

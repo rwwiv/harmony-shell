@@ -14,6 +14,9 @@ Item {
     property bool wallpaperEnabled: true
     property bool wallpaperTiming: false
     property url wallpaperSource
+    readonly property string wallpaperImageStatus: wallpaper.imageStatus
+    readonly property bool wallpaperEffectsReady: wallpaper.ready
+    readonly property bool wallpaperShaderFailed: wallpaper.renderingFailed
     property date clockDate: new Date(NaN)
 
     function clearDraft() {
@@ -34,6 +37,8 @@ Item {
         Qt.callLater(focusInput)
 
     Wallpaper {
+        id: wallpaper
+
         anchors.fill: parent
         ditherStrength: root.wallpaperDitherStrength
         reportTiming: root.wallpaperTiming

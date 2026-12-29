@@ -34,6 +34,7 @@ def package_paths():
     shell = {stage_arch.package_path(entry.destination) for entry in stage.plan(SOURCE)}
     shell.update(PAM_FILES)
     shell.add(PurePosixPath("usr/lib/harmony/lock/fingerprint-auth"))
+    shell.add(PurePosixPath("usr/lib/harmony/harmony-panel/wallpaper-cache"))
     shell.update(PurePosixPath("usr/share/licenses/harmony-shell", name)
                  for name in ("LICENSE", "NOTICE"))
     return {

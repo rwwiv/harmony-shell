@@ -9,6 +9,8 @@ Item {
     property bool reportTiming: false
     property bool showFallback: true
     readonly property bool ready: image.status === Image.Ready && noiseTile.status === Image.Ready && !renderingFailed
+    readonly property string imageStatus: image.status === Image.Ready ? "ready"
+        : image.status === Image.Loading ? "loading" : image.status === Image.Error ? "error" : "empty"
     property bool renderingFailed: false
     property url source
     property color tint: "#100e0d"

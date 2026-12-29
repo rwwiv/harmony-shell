@@ -6,7 +6,7 @@ pkgrel=1
 arch=(x86_64)
 url='https://github.com/rwwiv/harmony-shell'
 license=(MIT)
-makedepends=(python pam systemd-libs)
+makedepends=(python pam qt6-base systemd-libs)
 options=(!debug)
 
 build() {
@@ -15,6 +15,7 @@ build() {
     cc $CPPFLAGS $CFLAGS -std=c17 -Wall -Wextra -fstack-protector-strong \
         $LDFLAGS -Wl,-z,noexecstack -o "$srcdir/fingerprint-auth" \
         "$startdir/integrations/pam/harmony-fingerprint-auth.c" -lpam -lsystemd
+    make --no-print-directory -C "$startdir" wallpaper-cache WALLPAPER_CACHE_OUT="$srcdir/wallpaper-cache"
 }
 
 package_harmony-shell() {
@@ -35,6 +36,7 @@ package_harmony-shell() {
                 'pipewire-pulse: audio control through pactl'
                 'pyside6: launcher icons and clipboard previews'
                 'python-pillow: screenshots'
+                'qt6-imageformats: additional wallpaper formats (including WebP and TIFF)'
                 'satty>=0.23.1: screenshot annotation'
                 'tailscale: VPN controls'
                 'uwsm: application launch scopes and logout in UWSM sessions'
@@ -45,6 +47,7 @@ package_harmony-shell() {
 
     python -B "$startdir/deploy/stage_arch.py" shell "$pkgdir"
     install -Dm755 "$srcdir/fingerprint-auth" "$pkgdir/usr/lib/harmony/lock/fingerprint-auth"
+    install -Dm755 "$srcdir/wallpaper-cache" "$pkgdir/usr/lib/harmony/harmony-panel/wallpaper-cache"
 }
 
 package_harmony-sddm() {

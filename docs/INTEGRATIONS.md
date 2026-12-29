@@ -47,17 +47,26 @@ Stop the external wallpaper daemon and hotplug helper so Harmony is the only
 wallpaper renderer.
 
 In `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.jsonc`, set
-`"wallpaper": {"image": "/path/to/image.jpg"}` or
-`"wallpaper": {"folder": "/path/to/wallpapers"}`.
+`"wallpaper": {"session": {"image": "/path/to/image.jpg"}}` or
+`"wallpaper": {"session": {"folder": "/path/to/wallpapers"}}`.
+The older flat `wallpaper.image` and `wallpaper.folder` forms still work and
+keep the locker's direct image-loading behavior.
 If `settings.jsonc` is absent, Harmony still reads `settings.json`.
 In folder mode Harmony shuffles every 15 minutes without repeating until it
-has shown every image. Set `intervalMinutes` in the `wallpaper` object to
+has shown every image. Set `intervalMinutes` in `wallpaper.session` to
 change the cadence (1–1440 minutes) or to `0` for manual shuffle only. Bind
 `harmony-ipc wallpaper wallpaper next`
 to pick another image. The wallpaper process saves the current selection and shuffle history in
 `${XDG_STATE_HOME:-$HOME/.local/state}/harmony/wallpaper.json` so
 they survive panel restarts and the locker can read the selection independently.
 If the wallpaper setting is omitted, Harmony doesn't draw a desktop wallpaper.
+With `wallpaper.session`, the wallpaper resident caches a JPEG for the locker
+at the original dimensions before applying a new image. The locker renders
+the blur at display time. The helper uses installed Qt 6 raster codecs (for example,
+`qt6-imageformats` adds WebP and TIFF on Arch). SVG is not supported. The
+helper requires a regular file, limits decoded pixels, memory, and runtime,
+and keeps the previous wallpaper and cache if preparation fails.
+The locker doesn't open the original image in this mode.
 
 Harmony maps one non-interactive background surface per output, retains the
 previous image when a replacement can't be decoded, and skips fades when

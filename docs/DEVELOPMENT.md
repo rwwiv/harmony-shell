@@ -8,6 +8,9 @@ needed for its optional integration.
 Install any feature dependencies you need separately; see
 [dependencies](DEPENDENCIES.md).
 
+The install builds the wallpaper helper with `c++`, `make`, `pkg-config`,
+and the Qt 6 Gui development files.
+
 From the source checkout, as your desktop user:
 
 ```sh

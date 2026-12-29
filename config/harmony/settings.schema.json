@@ -112,20 +112,17 @@
       }
     },
     "wallpaper": {
-      "description": "Use a single absolute image path or shuffle images from an absolute folder path. Omit this section to disable Harmony wallpaper.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "image": { "$ref": "#/definitions/absolutePath" },
-        "folder": { "$ref": "#/definitions/absolutePath" },
-        "intervalMinutes": {
-          "description": "Folder shuffle interval in minutes. Zero enables manual shuffle only.",
-          "type": "integer", "minimum": 0, "maximum": 1440, "default": 15
-        }
-      },
+      "description": "Desktop and lock-screen wallpaper for the current user.",
       "oneOf": [
-        { "required": ["image"], "not": { "anyOf": [{ "required": ["folder"] }, { "required": ["intervalMinutes"] }] } },
-        { "required": ["folder"], "not": { "required": ["image"] } }
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["session"],
+          "properties": {
+            "session": { "$ref": "#/definitions/sessionWallpaper" }
+          }
+        },
+        { "$ref": "#/definitions/sessionWallpaper" }
       ]
     },
     "network": {
@@ -253,6 +250,23 @@
   },
   "definitions": {
     "absolutePath": { "type": "string", "pattern": "^/[^\\u0000]*$" },
+    "sessionWallpaper": {
+      "description": "Pin an absolute image path or shuffle an absolute folder path.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/definitions/absolutePath" },
+        "folder": { "$ref": "#/definitions/absolutePath" },
+        "intervalMinutes": {
+          "description": "Folder shuffle interval in minutes. Zero enables manual shuffle only.",
+          "type": "integer", "minimum": 0, "maximum": 1440, "default": 15
+        }
+      },
+      "oneOf": [
+        { "required": ["image"], "not": { "anyOf": [{ "required": ["folder"] }, { "required": ["intervalMinutes"] }] } },
+        { "required": ["folder"], "not": { "required": ["image"] } }
+      ]
+    },
     "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex color in #RRGGBB form." },
     "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
     "colorWithOpacity": {

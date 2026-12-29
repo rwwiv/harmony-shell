@@ -23,6 +23,8 @@ Scope {
     readonly property string failure: state.actionFailure || state.monitorFailure || (state.queryFailed ? "Could not check power permissions. The login service will retry." : "")
     readonly property string status: failure !== "" ? "" : statusMessage()
 
+    signal sleepTransition(bool active)
+
     QtObject {
         id: state
         property string restart: ""
@@ -189,6 +191,8 @@ Scope {
             state.actionFailure = "";
             transitionDeadline.stop();
         }
+        if (kind === "sleep" && before.sleep !== state.lifecycle.sleep)
+            sleepTransition(state.lifecycle.sleep);
     }
 
     function diagnostic(operation, method, code, status, error, event) {

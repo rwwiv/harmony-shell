@@ -30,7 +30,7 @@ function integer(value, maximum) {
 function validate(value) {
     const wallpaper = Wallpaper.parse(value.wallpaper);
     if (!wallpaper)
-        return {error: "$.wallpaper: expected one absolute image or folder path; folder intervalMinutes must be an integer from 0 to 1440"};
+        return {error: "$.wallpaper: expected session.image or session.folder (intervalMinutes 0..1440)"};
     const fallback = defaults();
     const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
     const compositor = has(value, "compositor") ? value.compositor : fallback.compositor;

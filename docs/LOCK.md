@@ -72,12 +72,20 @@ support.
 
 ## Wallpaper and displays
 
-The locker reads the [Harmony wallpaper setting](INTEGRATIONS.md#desktop-wallpaper)
-or saved folder selection. It reloads the image on each lock and uses a dark
-background if no image is configured or the image is missing or slow.
-Wallpaper preload has a two-second budget before the
-compositor is asked to lock. `harmony-lock --immediate` skips that wait and
-any entrance animation, including when it starts a fresh locker.
+With `wallpaper.session` configured, the wallpaper resident saves a normalized
+JPEG at the source dimensions in
+`${XDG_CACHE_HOME:-$HOME/.cache}/harmony/lock/source.jpg`. The locker reads
+that cache rather than decoding the original. It crops, blurs, tints, and
+dithers on each display, just as it does with older flat wallpaper settings.
+The blur uses a bounded intermediate texture; the final pass runs at the
+display's resolution.
+A missing cache uses the dark background. Each lock keeps its own snapshot,
+including for newly attached outputs; later shuffles don't change it.
+
+On a normal lock, initial lookup, image preload and the entrance animation
+share a two-second budget before the compositor is asked to lock.
+`harmony-lock --immediate` skips the wait and entrance animation. If it
+locks before the lookup finishes, it can still apply that first result.
 
 The wallpaper, clock, and lock controls fade in together on a normal lock.
 The fade shares the two-second wallpaper budget. The entrance draws the
@@ -121,6 +129,12 @@ your password immediately. Fingerprint becomes available once cleanup finishes.
 - **Lock never becomes ready:** Look for `operation=lock` with `result=secure`
   in the locker output. Run it from a terminal to see its output directly.
   A PID or a successful launcher exit does not confirm a lock.
+- **Lock wallpaper missing after sleep:** After unlocking, run
+  `journalctl --user -b -u 'harmony-lock-*.service' -o short-iso --no-pager | rg 'wallpaper|PrepareForSleep'`.
+  `wallpaper-state` shows whether the lock took an image snapshot, whether the
+  cache arrived after locking, and each output's readiness before sleep and
+  on wake. Readiness does not prove that a frame was presented.
+  These records do not include wallpaper paths.
 - **Lock UI is unusable:** From your authenticated spare VT, inspect the locker
   and compositor before stopping anything. If the compositor refuses to take
   a replacement locker, ending the graphical session may be the only recovery

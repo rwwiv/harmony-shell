@@ -25,8 +25,21 @@ Scope {
     property var views: []
     property int wallpaperGeneration: 0
     property url wallpaperSource
+    property bool preparedWallpaper: false
+    property bool waitingForWallpaper: false
+    readonly property bool wallpaperLookupPending: !wallpaperSetting.settingsLookupFinished
+        || (wallpaperSetting.usePreparedCache ? !wallpaperCache.lookupFinished : wallpaperSetting.initialLookupPending)
+
+    onWallpaperLookupPendingChanged: {
+        if (!wallpaperLookupPending && waitingForWallpaper)
+            Qt.callLater(finishWallpaperLookup);
+    }
     Components.WallpaperSetting {
         id: wallpaperSetting
+    }
+    WallpaperCache {
+        id: wallpaperCache
+        enabled: wallpaperSetting.usePreparedCache
     }
     Connections {
         target: MotionPreference
@@ -36,11 +49,25 @@ Scope {
         }
     }
 
-    function diagnostic(operation, result) {
-        console.info("harmony-lock " + JSON.stringify({
+    function diagnostic(operation, result, details = {}) {
+        console.info("harmony-lock " + JSON.stringify(Object.assign({
             operation: operation,
             result: result
-        }));
+        }, details)));
+    }
+    function logWallpaper(phase, details = {}) {
+        diagnostic("wallpaper-state", phase, Object.assign({
+            sourcePresent: wallpaperSource.toString() !== "",
+            cacheAvailable: wallpaperCache.source !== "",
+            prepared: preparedWallpaper,
+            initialLookupPending: wallpaperLookupPending,
+            outputs: views.map(view => ({
+                name: view.outputName,
+                imageStatus: view.wallpaperImageStatus,
+                effectsReady: view.wallpaperEffectsReady,
+                shaderFailed: view.wallpaperShaderFailed
+            }))
+        }, details));
     }
     function lock(immediate = false) {
         immediate = immediate || !MotionPreference.animationsEnabled;
@@ -56,15 +83,45 @@ Scope {
         auth.reset();
         entranceCovered = false;
         selectOutput();
-        wallpaperSource = wallpaperSetting.image ? wallpaperSetting.fileUrl(wallpaperSetting.image) + "?lock=" + (++wallpaperGeneration) : "";
-        if (!immediate && wallpaperSetting.image) {
+        snapshotWallpaper();
+        const image = wallpaperSource.toString() !== "";
+        waitingForWallpaper = !image && wallpaperLookupPending;
+        logWallpaper("lock-start", { immediate: immediate });
+        if (!immediate && (image || waitingForWallpaper)) {
             preparingWallpaper = true;
             wallpaperDeadline.restart();
-            wallpaperPreload.source = wallpaperSource;
+            if (image)
+                wallpaperPreload.source = wallpaperSource;
         } else {
             requestSessionLock();
         }
         return true;
+    }
+    function snapshotWallpaper() {
+        preparedWallpaper = wallpaperSetting.usePreparedCache;
+        if (preparedWallpaper)
+            wallpaperSource = wallpaperCache.source;
+        else {
+            const image = wallpaperSetting.image;
+            wallpaperSource = image ? wallpaperSetting.fileUrl(image) + "?lock=" + (++wallpaperGeneration) : "";
+        }
+    }
+    function finishWallpaperLookup() {
+        if ((!preparingWallpaper && !requested) || !waitingForWallpaper || wallpaperLookupPending)
+            return;
+        // The initial lookup shares the normal entrance deadline. If an immediate
+        // request or the deadline already secured the session, only fill the snapshot.
+        waitingForWallpaper = false;
+        snapshotWallpaper();
+        const image = wallpaperSource.toString() !== "";
+        logWallpaper(image ? (preparingWallpaper ? "wallpaper-before-lock" : "wallpaper-after-lock")
+            : "wallpaper-unavailable");
+        if (preparingWallpaper) {
+            if (image)
+                wallpaperPreload.source = wallpaperSource;
+            else
+                requestSessionLock();
+        }
     }
     function requestSessionLock() {
         wallpaperDeadline.stop();
@@ -85,6 +142,7 @@ Scope {
         requestSessionLock();
     }
     function clearWallpaper() {
+        waitingForWallpaper = false;
         wallpaperSource = "";
         wallpaperPreload.source = "";
     }
@@ -171,7 +229,7 @@ Scope {
         interval: 2000
         onTriggered: {
             if (!entrance.active)
-                root.diagnostic("wallpaper-preload", "timeout");
+                root.diagnostic(root.waitingForWallpaper ? "wallpaper-lookup" : "wallpaper-preload", "timeout");
             root.skipEntrance("timeout");
         }
     }
@@ -248,6 +306,10 @@ Scope {
     Auth.PowerController {
         id: power
         // Observation only: this locker never invokes request() or exposes power actions.
+        onSleepTransition: active => {
+            if (root.requested)
+                root.logWallpaper(active ? "suspend" : "resume");
+        }
     }
     Controller {
         id: auth
@@ -286,6 +348,7 @@ Scope {
                 acquisitionDeadline.stop();
                 entrance.clear();
                 root.diagnostic("lock", "secure");
+                root.logWallpaper("lock-secure");
             } else if (!root.releasing)
                 root.lostLock();
         }
@@ -314,6 +377,7 @@ Scope {
             Presentation {
                 id: presentation
 
+                readonly property string outputName: lockSurface.output?.name ?? ""
                 anchors.fill: parent
                 controller: auth
                 interactive: lockSurface.interactive && sessionLock.secure

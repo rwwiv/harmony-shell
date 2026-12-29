@@ -17,24 +17,41 @@ Scope {
     readonly property string folder: (config ?? localConfig).folder
     readonly property int intervalMinutes: (config ?? localConfig).intervalMinutes
     readonly property string image: folder ? (selection?.folder === folder ? selection.image : "") : (config ?? localConfig).image
+    readonly property bool usePreparedCache: (config ?? localConfig).preparedCache === true
+    readonly property bool settingsLookupFinished: config !== null || settings.lookupFinished
+    readonly property bool initialLookupPending: !settingsLookupFinished || (folder !== "" && !saved.lookupFinished)
     property var selection: null
     property var pending: null
     property bool selectionLoaded: false
+    property var proposal: null
+    property var rejectedImages: []
+    property var preparedFormats: []
+    property int retryBudget: 3
 
-    function fileUrl(path: string): string {
-        return "file://" + encodeURIComponent(path).replace(/%2F/g, "/");
+    onFolderChanged: {
+        proposal = null;
+        rejectedImages = [];
     }
 
-    function next(): string {
+    onUsePreparedCacheChanged: if (!usePreparedCache)
+        proposal = null
+
+    function fileUrl(path: string): string {
+        return Config.fileUrl(path);
+    }
+
+    function next(retry = false): string {
         if (!rotate || !folder)
             return "disabled";
         const model = files.item as FolderListModel;
-        if (pending || !selectionLoaded || !model || model.status !== FolderListModel.Ready)
+        if (pending || proposal || !selectionLoaded || !model || model.status !== FolderListModel.Ready)
             return "busy";
+        if (!retry)
+            retryBudget = 3;
         const images = [];
         for (let i = 0; i < model.count; ++i) {
             const path = model.get(i, "filePath");
-            if (Config.absolutePath(path))
+            if (Config.imagePath(path) && !rejectedImages.includes(path))
                 images.push(path);
         }
         if (images.length === 0)
@@ -50,10 +67,40 @@ Scope {
         }
         const nextImage = choices[Math.floor(Math.random() * choices.length)];
         if (nextImage !== image) {
-            pending = {folder: folder, image: nextImage, seen: seen.concat(nextImage)};
-            saved.setText(JSON.stringify(pending) + "\n");
+            const candidate = {folder: folder, image: nextImage, seen: seen.concat(nextImage)};
+            if (usePreparedCache)
+                proposal = candidate;
+            else
+                save(candidate);
         }
         return "accepted";
+    }
+
+    function save(candidate) {
+        pending = candidate;
+        saved.setText(JSON.stringify(candidate) + "\n");
+    }
+
+    function prepared(path: string, success: bool) {
+        const candidate = proposal?.image === path && proposal.folder === folder ? proposal : null;
+        if (candidate)
+            proposal = null;
+        if (success) {
+            if (candidate)
+                save(candidate);
+        } else if (candidate || (folder && image === path)) {
+            rejectedImages = rejectedImages.concat(path);
+            if (retryBudget > 0) {
+                retryBudget--;
+                Qt.callLater(root.retrySelection);
+            }
+        }
+    }
+
+    function retrySelection() {
+        const result = next(true);
+        if (result === "empty")
+            console.warn("harmony wallpaper: no decodable candidates remain");
     }
 
     function seed() {
@@ -62,20 +109,32 @@ Scope {
     }
 
     SettingsFile {
+        id: settings
+        property bool lookupFinished: false
+
         enabled: root.config === null
-        onLoaded: (settings, path) => {
-            const wallpaper = Config.parse(settings.wallpaper);
+        onLoaded: (data, path) => {
+            const wallpaper = Config.parse(data.wallpaper);
             if (wallpaper)
                 root.localConfig = wallpaper;
             else
                 console.warn("harmony wallpaper: invalid wallpaper setting in", path);
+            lookupFinished = true;
         }
-        onFailed: (path, reason) => console.warn("harmony wallpaper: settings path=" + path, reason)
-        onMissing: root.localConfig = Config.parse(undefined)
+        onFailed: (path, reason) => {
+            console.warn("harmony wallpaper: settings path=" + path, reason);
+            lookupFinished = true;
+        }
+        onMissing: {
+            root.localConfig = Config.parse(undefined);
+            lookupFinished = true;
+        }
     }
 
     FileView {
         id: saved
+        property bool lookupFinished: false
+
         // The primary panel is the only writer and publishes the saved value
         // itself. The locker watches the file so it also works without the panel.
         path: root.statePath
@@ -87,7 +146,7 @@ Scope {
         onLoaded: {
             try {
                 const value = JSON.parse(text());
-                if (!Config.absolutePath(value.folder) || !Config.absolutePath(value.image))
+                if (!Config.absolutePath(value.folder) || !Config.imagePath(value.image))
                     throw new Error();
                 const seen = value.seen ?? [value.image];
                 if (!Array.isArray(seen) || !seen.every(path => Config.absolutePath(path)))
@@ -98,6 +157,7 @@ Scope {
                 root.selection = null;
             }
             root.selectionLoaded = true;
+            lookupFinished = true;
             if (root.rotate)
                 console.info("harmony wallpaper: saved selection " + (root.selection ? "loaded" : "unavailable"));
             Qt.callLater(root.seed);
@@ -112,6 +172,7 @@ Scope {
             } else {
                 console.warn("harmony wallpaper: selection read failed", FileViewError.toString(error));
             }
+            lookupFinished = true;
         }
         onSaved: {
             root.selection = root.pending;
@@ -127,11 +188,12 @@ Scope {
 
     Loader {
         id: files
-        active: root.rotate && root.folder !== ""
+        active: root.rotate && root.folder !== "" && (!root.usePreparedCache || root.preparedFormats.length > 0)
         sourceComponent: FolderListModel {
             folder: root.fileUrl(root.folder)
             sortField: FolderListModel.Name
-            nameFilters: ["*.avif", "*.bmp", "*.gif", "*.jpeg", "*.jpg", "*.png", "*.svg", "*.tif", "*.tiff", "*.webp"]
+            nameFilters: root.usePreparedCache ? root.preparedFormats.map(format => "*." + format)
+                : ["*.avif", "*.bmp", "*.gif", "*.jpeg", "*.jpg", "*.png", "*.tif", "*.tiff", "*.webp"]
             showDirs: false
             showOnlyReadable: true
             onStatusChanged: Qt.callLater(root.seed)

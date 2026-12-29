@@ -24,6 +24,7 @@ class InstallError(Exception):
 LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
 LOCK_PAM_KIND = "harmony-lock-pam-install"
 FINGERPRINT_WORKER = Path(".local/lib/harmony/lock/fingerprint-auth")
+WALLPAPER_CACHE = Path(".local/lib/harmony/harmony-panel/wallpaper-cache")
 FINGERPRINT_SOURCE = Path("integrations/pam/harmony-fingerprint-auth.c")
 LEGACY_LOCK_PASSWORD_PROFILES = (
     (
@@ -339,6 +340,23 @@ def preflight(home, entries, *, destination_for=install_path):
     return changes
 
 
+def wallpaper_cache_changes(home, source, *, install):
+    target = home / WALLPAPER_CACHE
+    safe_path(target)
+    if not install:
+        print(f"build and check {WALLPAPER_CACHE} at install time")
+        return []
+    with tempfile.TemporaryDirectory(prefix="harmony-wallpaper-") as workspace:
+        binary = Path(workspace) / "wallpaper-cache"
+        subprocess.run(["make", "wallpaper-cache", f"WALLPAPER_CACHE_OUT={binary}"],
+                       cwd=source, check=True, timeout=120)
+        data = binary.read_bytes()
+    if target.exists() and read_file(target) == (data, 0o755):
+        return []
+    print(f"build + install {WALLPAPER_CACHE}")
+    return [(target, data, 0o755)]
+
+
 def install_home_files(changes):
     if not changes:
         print("Already up to date; no files changed.")
@@ -533,6 +551,7 @@ def main():
         if not args.destdir:
             check_xdg(home)
         changes = preflight(home, stage.plan(source))
+        changes.extend(wallpaper_cache_changes(home, source, install=args.install))
         fingerprint_worker = home / FINGERPRINT_WORKER
         if args.with_lock or fingerprint_worker.exists():
             safe_path(fingerprint_worker)

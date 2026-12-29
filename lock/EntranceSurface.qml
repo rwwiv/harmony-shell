@@ -51,6 +51,8 @@ PanelWindow {
             root.contentItem.Window.window?.update()
         onRenderingFailedChanged: if (renderingFailed)
             root.failed()
+        onImageStatusChanged: if (imageStatus === "error")
+            root.failed()
     }
     Loader {
         anchors.fill: parent
