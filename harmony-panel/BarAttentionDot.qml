@@ -8,6 +8,7 @@ Item {
     default property alias glyph: ink.data
     property rect inkBox: Qt.rect(0, 0, width, height)
     property bool active: false
+    property bool uncertain: false
 
     Item {
         id: ink
@@ -47,7 +48,9 @@ Item {
         width: 5
         height: width
         radius: 2.5
-        color: Shared.PopupStyle.attention
+        color: root.uncertain ? "transparent" : Shared.PopupStyle.attention
+        border.width: root.uncertain ? 1.5 : 0
+        border.color: Shared.PopupStyle.attention
         visible: root.active
         Accessible.ignored: true
     }

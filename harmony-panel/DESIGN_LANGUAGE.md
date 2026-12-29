@@ -120,7 +120,9 @@ attention dot (`native`), the urgent workspace's accessible
 name (`native`), the recording dot reading the attention role and drawing
 a ring while its state is unknown (`native`). Activating that ring opens Capture
 on the bar's screen in Screenshot mode, with Record blocked; busy or pending
-capture launches refuse the opening (`native`). Rules 3a and 3b
+capture launches refuse the opening (`native`). The optional Tuple module
+uses the confirmed call ID for its active state and marks a local screen share
+on its own icon, separate from recording (`native`). Rules 3a and 3b
 on the bar's glyphs are `native`.
 
 The filled notification bell matches the bar's 14px ink height in both its

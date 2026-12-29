@@ -37,6 +37,10 @@
           "description": "Show a launcher button on the bar.",
           "type": "boolean", "default": false
         },
+        "tupleButton": {
+          "description": "Show the optional Tuple call panel in the bar.",
+          "type": "boolean", "default": false
+        },
         "trayInline": {
           "description": "Show tray items directly in the bar.",
           "type": "boolean", "default": false

@@ -91,7 +91,25 @@ enforces cross-field rules at runtime.
 - Easy Effects manages its own virtual devices; choose the physical device in
   Harmony and use **Effects** to load a saved preset. **No preset loaded**
   reports Easy Effects' preset state, not whether processing is bypassed.
-- `panel.launcherButton` and `panel.trayInline` are opt-in.
+- `panel.launcherButton`, `panel.trayInline` and `panel.tupleButton` are opt-in.
+  Set `"tupleButton": true` under `panel` to show the Tuple popover. It uses the
+  installed Linux `tuple` CLI (`PATH`, then `~/.local/bin` and `~/bin`). State
+  observation can start the Tuple daemon. Sign in through Tuple before use.
+  Search People or Rooms to start or join a call. The active-call view shows
+  mute, share and leave controls. Tuple's icon shows a dot while you're sharing
+  your screen, or a ring if Harmony loses share status after an active share.
+  Share screen hands off to Tuple's native picker. Harmony rechecks the call
+  before invoking `share` or `unshare`; the legacy commands cannot take a call
+  ID. Incoming calls and remote-control permissions stay with Tuple.
+
+  To diagnose a slow open, click the Tuple icon and find `harmony opening timing`
+  with `"kind":"tuple"` in the shell journal. Times are milliseconds from
+  activation. `firstVisibleFrameMs` is the first nontransparent frame;
+  `firstSettledFrameMs` is the first frame after the opening motion;
+  `firstContentFrameMs` is the first frame with the selected view's results or
+  error. `fullyRenderedMs` is the first frame meeting both conditions. These
+  measure Qt frame submission, not when the compositor displays the frame.
+
   `panel.hintDelayMs` defaults to 1500 (0 disables hints).
   `panel.edgeInset` sets the horizontal bar content inset and defaults to `0`
   (no extra inset).

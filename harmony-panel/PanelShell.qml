@@ -48,6 +48,7 @@ Scope {
     readonly property alias wifiWireless: networkManagerController
     readonly property alias vpnState: vpnState
     readonly property alias tunnelsState: tunnelsState
+    readonly property alias tupleState: tupleState
     readonly property var dndState: notificationState?.dndState ?? null
     readonly property var notificationState: notificationsLoader.item
     readonly property IdleClient idleState: idleLoader.item as IdleClient
@@ -249,6 +250,11 @@ Scope {
     TunnelsState {
         id: tunnelsState
         active: true
+    }
+    TupleState {
+        id: tupleState
+        active: panelSettings.snapshot.panel.tupleButton
+        popupOpen: popovers.activeKind === "tuple"
     }
     Loader {
         id: notificationsLoader

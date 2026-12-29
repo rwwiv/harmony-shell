@@ -8,7 +8,7 @@ import Quickshell.Io
 Scope {
     id: root
     property string path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/harmony/panel-order.json"
-    readonly property var defaults: ["tray", "tailscale", "launcher", "tunnels", "bluetooth", "network", "microphone", "volume", "notifications", "battery"]
+    readonly property var defaults: ["tray", "tailscale", "launcher", "tunnels", "bluetooth", "network", "microphone", "volume", "notifications", "tuple", "battery"]
     readonly property var order: saved
     property var saved: defaults
     property bool ready: false

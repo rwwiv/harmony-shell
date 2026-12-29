@@ -593,7 +593,7 @@ Scope {
                 tray: trayButton, tailscale: vpnButton, launcher: launcherButton,
                 tunnels: tunnelsButton, bluetooth: bluetoothButton, network: networkButton,
                 microphone: microphoneButton, volume: outputButton, battery: batteryButton,
-                notifications: bell
+                notifications: bell, tuple: tupleButton
             })
             readonly property alias historyControl: bell
             readonly property alias controlsControl: controlsButton
@@ -686,6 +686,32 @@ Scope {
                 onPopupRequested: {
                     root.coordinator.dismiss(root);
                     root.services.launcherRouting.toggle();
+                }
+            }
+            TupleButton {
+                id: tupleButton
+                objectName: "tuple"
+                controller: root.services.tupleState
+                adwaita: root.services.adwaitaPopupTheme ?? null
+                animationsEnabled: root.animationsEnabled
+                centerPitch: systemButtons.centerPitch
+                anyPopupOpen: root.coordinator.visible
+                popupActive: root.ownsPopup && root.coordinator.current === tupleButton && sharedPopup.opened
+                onPopupRequested: root.coordinator.toggle(root, tupleButton, "tuple", tupleButton.closeRequested)
+                Connections {
+                    target: tupleButton.controller
+                    function onShareHandoffRequested() {
+                        if (tupleButton.popupActive) {
+                            root.coordinator.dismiss(root);
+                            sharedPopup.cancelMapping();
+                        }
+                    }
+                }
+                onVisibleChanged: {
+                    if (!visible && root.selectedControl === tupleButton) {
+                        root.coordinator.dismiss(root);
+                        sharedPopup.cancelMapping();
+                    }
                 }
             }
             TunnelsButton {
