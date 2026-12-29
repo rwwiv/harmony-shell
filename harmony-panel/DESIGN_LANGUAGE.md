@@ -1430,14 +1430,18 @@ but does not restore it between the animation and removal.
   dim the screen, exists for a moment (one event, process, quick decision or
   arrival), and is about one thing (no header, scrolling or navigation). A
   member takes the family material unchanged: `PopupStyle.osdSurface` (popup
-  RGB darkened by 1.18, alpha 0.75) with a 1px `osdEdge` at 0.10; no shadow,
-  glow, halo or title; the size boost s from its own device pixel ratio, with
-  content at `osdScale` 1.1 × s; a stadium for a single row, and the strip's 22·s
-  end radius when taller.
+  RGB darkened by 1.18 in dark mode, alpha 0.75 in both modes) with a 1px
+  `osdEdge` at 0.10 in dark mode.
+  Native feedback uses `osdFeedbackSurface` at 0.65 in both modes, with a
+  neutral `#FAFAFA` tint in light mode. Default live notification cards use
+  the shared OSD tint at 0.90 in light mode and 0.75 in dark mode. Members have
+  no shadow, glow, halo or title. Each derives the size boost s from its own device pixel ratio,
+  with content at `osdScale` 1.1 × s, a stadium for a single row, and the strip's 22·s end
+  radius when taller.
 - *Owner:* PopupStyle, `OsdPlacement.sizeBoost` and each member's layer rule own
   material, shape and scale; the caller owns only the content.
 - *Example:* harmony-osd and the Voxtype strip.
-- *Counterexample:* the launcher shares the 0.75 surface and the edge, but it
+- *Counterexample:* the launcher shares the edge, but it
   dims the screen and scrolls, so it keeps its radius and shadow. The tray
   popover hangs from its bar module, so it is a popover, not a member: it
   borrows the family's material, not its shape, at the popup's compact sizes at
@@ -1784,9 +1788,11 @@ All `native`:
 Rounding changes paint, not dimensions or input targets. Geometry, opacity,
 blur, artwork, bar metrics and semantic dots stay independent of palette
 changes, except the attention red, which is the palette's `attention` role
-(`native`). The dark popup surface defaults to #21201F at 90% opacity with
-fully opaque content; Session stays opaque. List tint defaults to #403C37 at 60%.
-The OSD and the launcher stay at 75%, and the bar at 50%. Desktop
+(`native`). The popup fill defaults to 90% opacity in both modes, with dark
+RGB #21201F and fully opaque content; Session stays opaque. Dark list tint
+defaults to #403C37 at 60%.
+Feedback OSD fill is 65%; the launcher, picker, and shared OSD material are
+75% in both modes. The bar is 50% in dark mode and 75% in light mode. Desktop
 sliders and switches have rounded paint with independent hit geometry and share
 the light thumb and the neutral track palette; legacy square roles, launcher
 and OSD silhouettes, icon contours and semantic dots stay separate.

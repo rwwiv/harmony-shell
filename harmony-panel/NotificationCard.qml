@@ -30,7 +30,7 @@ Item {
     readonly property color artworkInk: adwaita ? Qt.tint(adwaita.surface, adwaita.ink(0.75)) : PopupStyle.foreground
     readonly property real frameRadius: embedded ? (historyCard ? adwaita?.groupRadius ?? 0 : 0) : (adwaita?.frameRadius ?? 8) * sizeBoost
     readonly property color frameFill: historyCard ? adwaita?.ink(adwaita.light ? 0.06 : 0.08) ?? "transparent"
-        : embedded ? "transparent" : adwaita?.surface ?? PopupStyle.osdSurface
+        : embedded ? "transparent" : adwaita?.surface ?? PopupStyle.notificationSurface
     readonly property color frameEdge: liveAdwaita && adwaita ? adwaita.ink(0.12) : PopupStyle.osdEdge
     // History can disclose a source stack without changing explicit commands.
     property bool disclosureOnClick: false

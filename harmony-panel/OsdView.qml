@@ -158,7 +158,7 @@ Rectangle {
     width: baseWidth + (compactWidth - baseWidth) * compactAmount
     height: (Style.osdHeight + (Style.osdMutedHeight - Style.osdHeight) * compactAmount) * sizeScale
     radius: cornerRadius
-    color: Shared.PopupStyle.osdSurface
+    color: Shared.PopupStyle.osdFeedbackSurface
     border.width: Style.osdBorderWidth
     border.color: Shared.PopupStyle.osdEdge
 

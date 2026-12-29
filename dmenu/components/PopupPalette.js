@@ -30,7 +30,7 @@ function light(palette, lightAccent) {
     const accent = String(palette.accent.color).toLowerCase();
     return Object.freeze({
         mode: "light",
-        surface: Object.freeze({color: Style.lightSurface, opacity: Math.min(palette.surface.opacity, Style.lightPopupSurfaceOpacity)}),
+        surface: Object.freeze({color: Style.lightSurface, opacity: palette.surface.opacity}),
         list: Object.freeze({color: "#E4DFDD", opacity: palette.list.opacity}),
         button: Object.freeze({normal: "#E2DCDA", hover: "#DED8D5", focus: "#D4CCC9", pressed: "#CCC3BF", disabled: "#E8E4E2", priority: "#CFC1BA", priorityHover: "#C6B6AE", priorityPressed: "#BCAAA1", opacity: palette.button.opacity}),
         text: Object.freeze({foreground: "#2C363C", secondary: "#4F5E68", disabled: "#8E979C", error: "#A8334C"}),

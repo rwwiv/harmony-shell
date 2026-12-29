@@ -113,6 +113,8 @@ enforces cross-field rules at runtime.
 - `appearance` controls the semantic `popup` palette. Inline and popover trays
   share one button glyph: `trayGlyph` defaults to `"layers"` (three dots) and
   also accepts `"circle"`.
+- `appearance.popup.surface.opacity` controls the fill in both color schemes
+  and defaults to `0.90`. Light mode uses its own tint.
 - With `appearance.popup.accent.color` set to `"dynamic"`, `darkTone` and
   `lightTone` select Matugen primary tones for filled controls independently. They default to `30`
   and `70`, respectively. Either accepts a primary tone number or the named

@@ -518,10 +518,10 @@ guard and mapped-window refusal are unchanged.
 ## Feedback and fallbacks
 
 Native OSD is a passive pill with a corner radius of half its height, based on 300×44 logical pixels at 2× display scale,
-using `PopupStyle.osdSurface` with live popup RGB darkened by `1.18`
-(default `#1c1917`, no base lift) and independent 75% alpha matching
-`dmenu/PickerStyle.qml`, with the launcher's 1px, 10%-opacity edge and no shadow,
-or title. Use an icon and a continuous level
+using `PopupStyle.osdFeedbackSurface` at 65% alpha in both modes.
+Dark mode uses live popup RGB darkened by `1.18` (default `#1c1917`, no base
+lift); light mode uses a neutral `#FAFAFA` tint. Both use
+the launcher's 1px edge, with no shadow or title. Use an icon and a continuous level
 track without a numeric reading. Text messages (including lock-key readings)
 fit the icon and label up to the level strip's width, then elide. Only
 replacement text in an already visible pill animates the width. Media command
@@ -909,6 +909,8 @@ the old screen can publish them before the target registry processes an arrival.
 Clock publications, member removal and focus changes alone do not move the stack.
 
 At s=1 the column is 300 wide, floating cards have radius 8 and a 44-high first band.
+Default floating cards and their overflow edge cues share the OSD tint
+at 90% opacity in light mode and 75% in dark mode.
 Attached history uses one square PopupSurface. Its header and footer stay
 outside the scrolling viewport. Embedded rows have no shadow, border or radius.
 The Do not disturb row shares the Controls brightness centreline, 32px from

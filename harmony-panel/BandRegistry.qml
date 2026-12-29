@@ -222,7 +222,7 @@ Item {
                     width: parent.width
                     height: 2 * radius + parent.height
                     radius: cue.edgeCard?.frameRadius ?? 0
-                    color: cue.edgeCard?.frameFill ?? PopupStyle.osdSurface
+                    color: cue.edgeCard?.frameFill ?? PopupStyle.notificationSurface
                     border.width: Style.osdBorderWidth
                     border.color: cue.edgeCard?.frameEdge ?? PopupStyle.osdEdge
                 }

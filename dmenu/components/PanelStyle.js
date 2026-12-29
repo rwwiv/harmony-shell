@@ -55,20 +55,17 @@ var osdSurfacePadding = 24;
 // OSD shares the launcher's fine edge, independently of popup edge opacity.
 var osdBorderWidth = 1;
 var launcherEdgeOpacity = 0.10;
-// Match dmenu/PickerStyle.qml independently of the live popover opacity.
+// Shared OSD material, independent of the live popover opacity.
 var osdSurfaceOpacity = 0.75;
+var osdFeedbackOpacity = 0.65;
 // Remove the default base lift of 1.18, including live palette overrides.
 var osdSurfaceDarkening = 1.18;
 // Light desktop preference: the bar's scrim turns light behind dark ink.
 var barLightSurfaceOpacity = 0.6;
 // Zenbones light background.
 var lightSurface = "#F0EDEC";
-// Light surfaces read heavier than dark ones at equal alpha; let more through.
-var lightPopupSurfaceOpacity = 0.5;
-var lightOsdSurfaceOpacity = 0.4;
-// Hyprland skips blur at or below a layer's ignore_alpha (0.3 for harmony-launcher and
-// harmony-panel-popover), so launcher and popup cards must stay above it.
-var lightLauncherSurfaceOpacity = 0.45;
+var osdLightTint = "#FAFAFA";
+var pickerSurfaceOpacity = 0.75;
 // Light floating surfaces (OSD, notifications, launcher): a faint ink hairline
 // plus a crisp 1px ink lip beneath. No blur: Hyprland blurs the backdrop under
 // any nonzero alpha on those layers (ignore_alpha = 0), so a soft shadow halos.

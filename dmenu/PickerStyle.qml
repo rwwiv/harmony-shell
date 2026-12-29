@@ -71,7 +71,7 @@ QtObject {
     // Harmony's existing critical-battery/dictation red.
     readonly property color error: light ? "#A8334C" : "#de6e7c"
     readonly property color outline: colors.border
-    readonly property color surface: Qt.rgba(base.r, base.g, base.b, light ? SharedStyle.lightLauncherSurfaceOpacity : 0.75)
+    readonly property color surface: Qt.rgba(base.r, base.g, base.b, SharedStyle.pickerSurfaceOpacity)
     // Light: a faint ink hairline; the surface's FloatShadow does the separating.
     readonly property color edge: light ? Qt.rgba(foreground.r, foreground.g, foreground.b, SharedStyle.lightHairlineOpacity) : Qt.rgba(outline.r, outline.g, outline.b, SharedStyle.launcherEdgeOpacity)
     readonly property color separator: Qt.rgba(outline.r, outline.g, outline.b, 0.10)

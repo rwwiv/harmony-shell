@@ -93,7 +93,9 @@ QtObject {
     readonly property color nestedMenuEdge: inkTint(light ? 0.20 : 0.24)
     // OSDs sit a step darker than popups; on light, only a touch.
     readonly property real osdDarkening: light ? 1.03 : Style.osdSurfaceDarkening
-    readonly property color osdSurface: translucent(Qt.darker(palette.surface.color, osdDarkening), light ? Style.lightOsdSurfaceOpacity : Style.osdSurfaceOpacity)
+    readonly property color osdSurface: translucent(Qt.darker(palette.surface.color, osdDarkening), Style.osdSurfaceOpacity)
+    readonly property color osdFeedbackSurface: translucent(light ? Style.osdLightTint : osdSurface, Style.osdFeedbackOpacity)
+    readonly property color notificationSurface: light ? translucent(osdSurface, 0.90) : osdSurface
     readonly property color osdSolid: translucent(Qt.darker(palette.surface.color, osdDarkening), 1)
     readonly property color sessionSurface: translucent(palette.surface.color, Style.sessionSurfaceOpacity)
     readonly property color listFill: translucent(palette.list.color, palette.list.opacity)
