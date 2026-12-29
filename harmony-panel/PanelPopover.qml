@@ -162,7 +162,6 @@ PanelWindow {
         if (!animationsEnabled || !mappingEnabled) {
             presentationOpacity = value;
             retained = opened;
-            openingProbe.finish("animationDisabled");
             return;
         }
         fade.to = value;
@@ -230,6 +229,10 @@ PanelWindow {
             menu.reset(keyboardOpening);
         keyboardOpening = false;
         openingProbe.mark("resetEnd");
+        // A reused, non-animated menu can finish resetting without dirtying
+        // its visuals. Submit a frame so the probe can observe that endpoint.
+        if (openingProbe.sample && mappedFrameSubmitted && presentationOpacity === 1 && switchProgress === 1)
+            frame.Window.window?.update();
     }
 
     // A menu may declare its own frame width (popupWidth); others use the shared 360px.
@@ -340,7 +343,15 @@ PanelWindow {
     Connections {
         target: frame.Window.window
         function onFrameSwapped() {
-            root.openingProbe.frame(frame.height, root.height, root.presentationOpacity * root.switchProgress);
+            if (root.opened && root.visible && root.openingProbe.sample) {
+                const progress = root.presentationOpacity * root.switchProgress;
+                const hasContent = !!root.loadedContent && frame.height > 0;
+                const contentState = hasContent && !root.contentResetPending
+                    ? root.menu?.openingContentState ?? "ready" : "loading";
+                root.openingProbe.frame(frame.height, root.height, progress,
+                    hasContent && progress > 0 && root.visualOpacity > 0,
+                    progress === 1, contentState);
+            }
             // Start only after the newly mapped transparent frame was submitted.
             root.frameSubmitted();
         }
@@ -357,7 +368,6 @@ PanelWindow {
         to: 1
         duration: Style.disclosureMotionDuration
         easing.type: Easing.OutCubic
-        onFinished: root.openingProbe.finish("complete")
     }
     NumberAnimation {
         id: fade
@@ -365,7 +375,6 @@ PanelWindow {
         property: "presentationOpacity"
         easing.type: Easing.OutCubic
         onFinished: {
-            root.openingProbe.finish(root.opened ? "complete" : "closedBeforeFinish");
             if (!root.opened)
                 root.retained = false;
         }

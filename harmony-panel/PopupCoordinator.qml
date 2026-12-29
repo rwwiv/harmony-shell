@@ -33,6 +33,7 @@ QtObject {
             dismiss(host);
             return;
         }
+        host.popup.openingProbe.begin(kind, host.selectedControl === control, host.popup.retained);
         if (owner !== host) {
             const previous = owner;
             dismiss();
@@ -46,7 +47,6 @@ QtObject {
         }
         // Rebind the existing surface rather than closing it between modules.
         const previous = host.popup.switchOrigin();
-        host.popup.openingProbe.begin(kind, host.selectedControl === control, host.popup.retained);
         owner = host;
         current = control;
         activeKind = kind;
