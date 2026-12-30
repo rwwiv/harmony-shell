@@ -58,8 +58,11 @@ class Session:
         self.screensaver = ScreenSaver(self.gio, self.glib, self.screensaver_changed, self.fail)
         self.read_system_inhibition()
 
+    def idle_inhibited(self):
+        return self.sleeping or self.screensaver_inhibited or self.system_inhibited
+
     def publish_inhibition(self):
-        print("inhibited" if self.screensaver_inhibited or self.system_inhibited else "uninhibited", flush=True)
+        print("inhibited" if self.idle_inhibited() else "uninhibited", flush=True)
 
     def screensaver_changed(self, inhibited):
         self.screensaver_inhibited = inhibited
@@ -164,6 +167,9 @@ class Session:
         if sleeping == self.sleeping:
             return
         self.sleeping = sleeping
+        # Disable both Wayland monitors across sleep. An unattended wake has
+        # no input event to reset a notification that already fired.
+        self.publish_inhibition()
         if self.sleeping:
             if self.resume_timer:
                 self.glib.source_remove(self.resume_timer)
@@ -197,7 +203,9 @@ class Session:
         if event == b"wake":
             return
         if event in (b"lock", b"suspend"):
-            if self.sleeping or self.screensaver_inhibited or self.system_inhibited:
+            if self.idle_inhibited():
+                LOG.info("skipping idle %s: sleeping=%s screensaver=%s logind=%s",
+                         event.decode(), self.sleeping, self.screensaver_inhibited, self.system_inhibited)
                 return
             if event == b"lock":
                 self.request_lock()
