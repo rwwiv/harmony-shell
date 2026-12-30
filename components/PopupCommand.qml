@@ -19,6 +19,7 @@ Controls.Control {
     property real minimumTargetHeight: quiet ? Style.popupCommandHeight : Style.popupButtonHeight
     property real paintVerticalInset: -1
     property real paintRadius: quiet ? Style.popupInnerRadius : Style.popupButtonRadius
+    property bool squarePaint: false
     property string secondaryText: ""
     property string tier: flat ? "quiet" : "direct"
     readonly property bool quiet: tier === "quiet"
@@ -167,7 +168,7 @@ Controls.Control {
         height: root.circularHover ? width : Math.max(0, root.height - root.backgroundTopInset - 2 * root.paintInsetY)
         border.width: root.quiet || root.adwaita ? 0 : 1
         border.color: Qt.tint(color, PopupStyle.buttonEdge)
-        radius: root.circularHover ? width / 2 : root.adwaita?.controlRadius ?? (root.paintRadius * root.cornerScale)
+        radius: root.circularHover ? width / 2 : root.squarePaint ? 0 : root.adwaita?.controlRadius ?? (root.paintRadius * root.cornerScale)
         PopupFocusRing {
             active: root.enabled && root.visualFocus
             inset: root.ringInset

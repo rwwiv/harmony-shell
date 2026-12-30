@@ -2132,8 +2132,9 @@ surface opened by the bell or `notifications history`; the unseen dot
 clears on its first mapped frame. Round floating cards only (8px at s=1).
 History uses a single square surface attached to the bar, with Do not disturb
 above the grouped list even when empty. Multi-entry groups show the source,
-count and disclosure above the newest card. The footer pairs the total count
-with Clear all. A message without a default action
+count and disclosure above the newest card. The disclosure has square feedback
+within its own target in both styles, separate from the clear button. The footer
+pairs the total count with Clear all. A message without a default action
 does not dismiss on body click. Keep dismissal explicit. History enters from
 the bar, not the news edge. Switching between history and a nearby module
 moves the frame horizontally rather than replaying the entrance.

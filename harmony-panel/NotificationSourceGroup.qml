@@ -79,6 +79,12 @@ Item {
         text: root.sourceName + " · " + root.slots.length
         horizontalAlignment: Text.AlignLeft
         flat: true
+        // The scroll viewport only reserves clearance for card edges, not quiet paint outsets.
+        paintInsetX: 0
+        squarePaint: true
+        ringInset: true
+        leftPadding: Style.spaceRelated
+        rightPadding: leftPadding
         disclosure: true
         expanded: root.expanded
         font.pixelSize: Style.quietSize
