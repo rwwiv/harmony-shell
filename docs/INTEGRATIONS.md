@@ -104,6 +104,11 @@ power on so no extra input is needed. Generic idle policy does not control
 display power. An on-demand systemd user service owns the locker independently
 of the shell coordinator.
 
+Harmony restores D-Bus screensaver inhibitors across shell restarts only
+for clients still connected to the same session bus. The private registry
+under `$XDG_RUNTIME_DIR/harmony/` stores the bus ID, unique client names
+and cookies, not application names or reasons.
+
 Keep awake appears in Controls only while Harmony idle handling is enabled.
 The idle resident holds the setting in memory: it survives a panel-only
 restart and resets when idle handling or Harmony is restarted. It is not
