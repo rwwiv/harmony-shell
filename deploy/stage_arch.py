@@ -35,8 +35,8 @@ PATH_REPLACEMENTS = {
         '(dataHome || home + "/.local/share").replace(/\\/+$/, "") + "/harmony"': f'"{SHARE}"',
         'home + "/.local/lib/harmony/harmony-panel"': f'"{HELPERS}/harmony-panel"',
     },
-    "harmony-panel/TunnelsState.qml": {
-        'Quickshell.env("HOME") + "/.local/bin/tunnelctl"': '"/usr/bin/tunnelctl"',
+    "systemd/harmony-tunnel@.service": {
+        "%h/.local/lib/harmony": HELPERS,
     },
     "lock/FingerprintAuth.qml": {
         'Quickshell.env("HOME") + "/.local/lib/harmony/lock/fingerprint-auth"': f'"{HELPERS}/lock/fingerprint-auth"',

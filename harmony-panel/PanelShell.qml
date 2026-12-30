@@ -232,7 +232,7 @@ Scope {
     }
     TunnelsState {
         id: tunnelsState
-        active: true
+        helperPath: root.helperDirectory + "/tunnels.py"
     }
     TupleState {
         id: tupleState

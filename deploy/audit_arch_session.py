@@ -13,7 +13,7 @@ from cleanup_arch_wrappers import WRAPPERS
 UNITS = ("harmony-shell.service", "harmony-polkit.service", "harmony-panel.service",
          "harmony-launcher.service", "harmony-notifications.service")
 UNIT_FIELDS = "Id,LoadState,ActiveState,UnitFileState,FragmentPath,DropInPaths"
-HOME_WRAPPERS = (*WRAPPERS, "harmony-launcher", "harmony-menu")
+HOME_WRAPPERS = (*WRAPPERS, "harmony-launcher", "harmony-menu", "tunnelctl")
 
 
 @dataclass(frozen=True)

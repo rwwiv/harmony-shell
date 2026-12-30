@@ -75,7 +75,7 @@ Controls.Control {
     }
     Connections {
         target: root.controller
-        function onCreated(requestId: int) {
+        function onSaved(requestId: int) {
             if (!root.adding || requestId !== addForm.submittedId)
                 return;
             root.showList(false);
@@ -231,7 +231,7 @@ Controls.Control {
                                     local: "",
                                     remote: "",
                                     direction: "local",
-                                    retryAt: null,
+                                    retrying: false,
                                     lastFailure: null
                                 })
                             controller: root.controller
@@ -253,7 +253,7 @@ Controls.Control {
         }
         SelectableLabel {
             width: parent.width
-            visible: !root.adding && !root.tunnels.length && !root.controller?.firstRead && !root.controller?.statusError
+            visible: !root.adding && !root.tunnels.length && !root.controller?.firstRead && !root.controller?.errorText
             text: root.controller?.available ? qsTr("No saved tunnels") : qsTr("Tunnel status unavailable")
             font.pixelSize: Style.secondarySize
             color: root.adwaita?.secondary ?? PopupStyle.secondary

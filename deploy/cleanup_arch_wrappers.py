@@ -10,7 +10,7 @@ import tempfile
 from install import InstallError, check, safe_path
 
 
-WRAPPERS = ("harmony-ipc", "harmony-lock", "tunnelctl")
+WRAPPERS = ("harmony-ipc", "harmony-lock")
 
 
 def check_packaged_wrapper(name):

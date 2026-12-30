@@ -27,8 +27,8 @@ files, even if their contents are identical. For `harmony-shell`, it also
 reports the current user's home wrappers, user unit fragments and drop-ins,
 and running Harmony processes it can identify from their runtime paths.
 Note which units are enabled. The audit doesn't change anything in your home
-or stop processes. For the default `.pkg.tar.zst` archives, use Arch's
-Python 3.14 or newer.
+or stop processes. For `.pkg.tar.zst` archives, use Python 3.14 or newer.
+If you use SSH tunnels, [stop the old units before upgrading](ACTION_HELPERS.md#moving-an-existing-tunnel).
 
 ```bash
 python3 -B deploy/prepare_arch_install.py \
@@ -82,7 +82,7 @@ configuration, and your external helpers.
 
 1. From the checkout, preview the wrapper cleanup, then apply it once you've
    checked the list. The script verifies that `harmony-shell` owns the
-   `/usr/bin` replacements for `harmony-ipc`, `harmony-lock`, and `tunnelctl`,
+   `/usr/bin` replacements for `harmony-ipc` and `harmony-lock`,
    then moves their home copies to a private backup directory under
    `~/.local/bin`. It does not touch units or bindings.
 
@@ -119,7 +119,7 @@ configuration, and your external helpers.
    targets, including screenshots, see [action helpers](ACTION_HELPERS.md).
    For boolean targets, check the `true` reply when you need an
    acknowledgment, not just the exit status. The cleanup script doesn't
-   remove retired `harmony-menu` or `harmony-launcher` wrappers; move them
+   remove retired `harmony-menu`, `harmony-launcher` or `tunnelctl` wrappers; move them
    into your backup only after migrating their callers. Remove stale runtime
    overrides from your bindings, environment, and unit drop-ins.
 
@@ -159,7 +159,7 @@ schema in your config directory and make the editor flag fields such as
 
 ## 5. Activate and verify
 
-Verify `type -a harmony-config harmony-ipc harmony-lock tunnelctl` selects
+Verify `type -a harmony-config harmony-ipc harmony-lock` selects
 `/usr/bin` first, and run `pacman -Qkk` on the packages you installed.
 `daemon-reload` reads the new unit definitions but does not replace running
 processes. Use a fresh login, or start or restart `harmony-shell.service`

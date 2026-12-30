@@ -6,7 +6,7 @@ ModuleButton {
     id: root
     property var controller: null
     property var adwaita: null
-    visible: !!controller && controller.active
+    visible: !!controller
     accessibleName: "Tunnels" + (controller?.attention ? ", needs attention" : "")
     readonly property string summary: controller?.errorText || (controller?.firstRead ? "" : Tunnels.summary(controller?.tunnels || [], controller?.available === true))
     barHint: summary ? "Tunnels · " + summary : "Tunnels"

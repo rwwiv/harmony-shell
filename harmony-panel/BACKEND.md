@@ -20,6 +20,11 @@ moving a resident to compiled code.
   Bluetooth state stay in Quickshell. Python workers handle kernel inventory,
   pairing, Tailscale, calendar, weather, system stats and session requests.
   Captive portal probes and notices run on network events when enabled.
+- `tunnels.py` subscribes to the user systemd manager and handles panel
+  requests over one stdio connection. The manager supervises foreground
+  OpenSSH instances independently of the panel. Only `active/running` is
+  connected: the post-start hook waits for SSH to confirm the forward.
+  A systemd job result and fresh state confirm each action, not admission.
 - Screen brightness writes recheck device identity and range. External
   displays use serial-to-EDID matching, never the internal backlight.
   Keyboard reads skip monitor discovery. Compositor-specific operations

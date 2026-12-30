@@ -92,9 +92,10 @@ Qt substitutes a local font if a family is missing.
   `/usr/lib/geoclue-2.0/demos/agent`; weather uses the network when requested.
 - **Dynamic wallpaper accents:** `matugen` with a wallpaper set in Harmony.
   Without a Harmony wallpaper, `dynamic` uses the default accent.
-- **VPN/tunnels:** Tailscale; the optional `tunnelctl` helper uses OpenSSH and
-  systemd user services. No SSH hosts, keys, tunnel definitions, or VPN state are
-  copied into a release.
+- **VPN/tunnels:** The resident VPN monitor uses the Tailscale CLI. SSH
+  tunnels use OpenSSH and systemd user services (systemd 254 or newer for
+  progressive retry delays). No SSH hosts, keys, tunnel definitions, or VPN
+  state are copied into a release.
 
 Missing optional integrations are not installed behind your back. A successful
 dependency check establishes command/module availability only, not D-Bus
