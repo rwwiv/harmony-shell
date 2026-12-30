@@ -13,14 +13,13 @@ Controls.Control {
     font.family: PopupStyle.fontFamily
     property var adwaita: null
     property real frameFeedbackGutter: 0
-    readonly property real frameBottomPadding: (showApplications || dictationSettings.present) && !streamError
+    readonly property real frameBottomPadding: showApplications && !streamError
         ? Style.popupFooterInset : Style.outerInset
     property bool animationsEnabled: true
     property real cornerScale: PopupStyle.cornerScale
     readonly property real popupRadius: Style.popupOuterRadius * cornerScale
     property string deviceName: "Audio unavailable"
     property bool microphone: false
-    property var dictationController: null
     property var effectsController: null
     readonly property string effectsKind: microphone ? "input" : "output"
     readonly property bool effectsRunning: effectsController?.running ?? false
@@ -53,7 +52,7 @@ Controls.Control {
     property string streamError: ""
     property alias devicesExpanded: deviceVisibility.expanded
     property Item popupHost: Controls.Overlay.overlay
-    readonly property Item dropdownSurface: dictationSettings.dropdownSurface || deviceSelector.dropdownSurface || effectsSelector.dropdownSurface
+    readonly property Item dropdownSurface: deviceSelector.dropdownSurface || effectsSelector.dropdownSurface
     readonly property alias deviceDropdown: deviceSelector.dropdown
     readonly property alias deviceButton: deviceSelector.field
     readonly property alias deviceList: deviceSelector.choiceList
@@ -87,13 +86,9 @@ Controls.Control {
     function closeDropdown() {
         deviceSelector.dropdown.close();
         effectsSelector.closeDropdown();
-        dictationSettings.closeDropdown();
     }
     function closed() {
         closeDropdown();
-    }
-    function handleEscape() {
-        return dictationSettings.handleEscape();
     }
 
     QtObject {
@@ -116,7 +111,6 @@ Controls.Control {
         closeDropdown();
         devicesExpanded = false;
         advancedExpanded = false;
-        dictationSettings.reset();
         root.forceActiveFocus();
     }
 
@@ -184,7 +178,6 @@ Controls.Control {
                     if (root.devicesExpanded !== deviceSelector.dropdown.visible)
                         root.devicesExpanded = deviceSelector.dropdown.visible;
                 }
-                function onOpened() { dictationSettings.closeDropdown(); }
             }
             SelectableLabel {
                 objectName: "deviceErrorMessage"
@@ -353,14 +346,14 @@ Controls.Control {
             objectName: "audioOptionsGroup"
             x: root.frameFeedbackGutter
             width: parent.width - 2 * x
-            visible: root.showApplications || dictationSettings.present || !!root.streamError
+            visible: root.showApplications || !!root.streamError
             spacing: 0
             Rectangle {
                 objectName: "audioOptionsDivider"
                 width: parent.width
                 height: 1
                 color: root.adwaita?.separator ?? PopupStyle.popupEdge
-                visible: root.showDeviceRegion || root.showApplications || dictationSettings.present
+                visible: root.showDeviceRegion || root.showApplications
             }
             Item {
                 width: parent.width
@@ -427,18 +420,6 @@ Controls.Control {
                 font.pixelSize: Style.secondarySize
                 color: root.error
                 wrapMode: Text.Wrap
-            }
-            DictationSettings {
-                id: dictationSettings
-                adwaita: root.adwaita
-                objectName: "dictationSettings"
-                width: parent.width
-                controller: root.microphone ? root.dictationController : null
-                popupHost: root.popupHost
-                animationsEnabled: root.animationsEnabled
-                cornerScale: root.cornerScale
-                onDropdownSurfaceChanged: if (dropdownSurface)
-                    deviceSelector.dropdown.close();
             }
         }
     }

@@ -78,7 +78,7 @@ profiles are tracked by pacman's backup handling; review any `.pacnew` files.
 ## 3. Switch the shell to the packaged runtime
 
 Keep `~/.config/harmony`, `~/.local/state/harmony`, Hyprland and Voxtype
-configuration, and external helpers such as `keylight-ctl`.
+configuration, and your external helpers.
 
 1. From the checkout, preview the wrapper cleanup, then apply it once you've
    checked the list. The script verifies that `harmony-shell` owns the
@@ -114,7 +114,7 @@ configuration, and external helpers such as `keylight-ctl`.
    `harmony-ipc panel launcher toggle`, or use `harmony-ipc panel launcher
    toggleMode emoji` or `toggleMode clipboard` for a picker. Remove the old
    launcher autostart entry; the shell coordinator owns startup. Replace
-   `dictation.sh` with `harmony-ipc panel dictation start` or `stop`. Use
+   `dictation.sh` with `voxtype record start` or `voxtype record stop`. Use
    `harmony-ipc wallpaper wallpaper next` for wallpaper shuffle. For more
    targets, including screenshots, see [action helpers](ACTION_HELPERS.md).
    For boolean targets, check the `true` reply when you need an

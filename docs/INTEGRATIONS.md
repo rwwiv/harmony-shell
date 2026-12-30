@@ -221,10 +221,13 @@ Select `frontend = "quickshell"`, `style = "harmony"`, and `layout = "custom"`
 in Voxtype's existing `[osd]` configuration; preserve your transcription backend, language,
 hotkeys, audio devices, and service configuration. See the installed/source
 [theme README](../integrations/voxtype/osd/harmony/README.md) for the exact keys.
-Enable Harmony's dictation feature in `~/.config/harmony/settings.jsonc` only
-after Voxtype works independently. `voxtype-osd.toml` is a package manifest, not
-a replacement main configuration. The theme alone does not install or start
-the dictation engine, its audio bridge, or a microphone capture process.
+`voxtype-osd.toml` is a package manifest, not a replacement main configuration.
+Voxtype owns recording, settings, and the OSD. Replace any
+`harmony-ipc panel dictation start`, `stop`, or `toggle` bindings with
+`voxtype record start`, `stop`, or `toggle` respectively. The old
+`dictation` and `backend.dictation` settings can be removed from Harmony's
+settings file. Installing the theme does not start Voxtype or change its
+configuration.
 
 ## Authentication
 

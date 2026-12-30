@@ -775,7 +775,6 @@ Scope {
                 anyPopupOpen: root.coordinator.visible
                 controller: root.services.audioInput
                 effectsController: root.services.easyEffects || null
-                dictationController: root.services.dictationState || null
                 streamRows: root.services.audioStreams.recordingRows
                 streamError: root.services.audioStreams.errorText
                 onStreamVolumeRequested: (streamId, volume) => root.services.audioStreams.setVolume(streamId, volume, true)

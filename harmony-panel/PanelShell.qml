@@ -60,7 +60,6 @@ Scope {
     readonly property bool harmonyWallpaper: nativeWallpaper || externalWallpaper
     readonly property alias clock: clock
     readonly property var calendarState: calendarService.active ? calendarService : null
-    readonly property var dictationState: dictationService.active ? dictationService : null
     readonly property alias settings: panelSettings
     readonly property alias compositor: desktop
     readonly property alias moduleOrder: moduleOrder
@@ -135,14 +134,6 @@ Scope {
         helperPath: root.helperDirectory + "/google_calendar_monitor.py"
         now: clock.date
         active: Quickshell.env("HARMONY_CALENDAR_EVENTS") !== "0"
-    }
-    DictationState {
-        id: dictationService
-        workerCommand: ["python3", "-B", root.helperDirectory + "/dictation_worker.py", "--enabled"]
-        active: panelSettings.snapshot.dictation.enabled
-    }
-    DictationRouting {
-        controller: dictationService
     }
     PanelSettings {
         id: panelSettings
@@ -559,10 +550,6 @@ Scope {
         router: osdRouting
         eventSource: desktop
         active: root.primaryPanel
-    }
-    KeylightState {
-        helperPath: root.helperDirectory + "/keylight_listener.py"
-        enabled: root.primaryPanel
     }
     Variants {
         model: Quickshell.screens

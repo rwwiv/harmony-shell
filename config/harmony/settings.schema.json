@@ -145,16 +145,6 @@
         }
       }
     },
-    "dictation": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": {
-          "description": "Enable Harmony's dictation integration after setting up Voxtype.",
-          "type": "boolean", "default": false
-        }
-      }
-    },
     "appearance": {
       "type": "object",
       "additionalProperties": false,

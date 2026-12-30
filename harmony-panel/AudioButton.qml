@@ -16,7 +16,6 @@ Rectangle {
     property var streamRows: []
     property real inputLevel: 0
     property bool inputLevelKnown: false
-    property var dictationController: null
     // EasyEffectsState, or null; its presets show only while EasyEffects runs.
     property var effectsController: null
     property string streamError: ""
@@ -29,7 +28,6 @@ Rectangle {
         microphone: root.microphone
         inputLevel: root.inputLevel
         inputLevelKnown: root.inputLevelKnown
-        dictationController: root.dictationController
         effectsController: root.effectsController
         available: root.available
         hasDefaultDevice: root.node !== null

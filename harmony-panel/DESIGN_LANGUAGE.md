@@ -514,8 +514,6 @@ invent guarantees the API does not give.
   counts from the frame that write settles.
 - *Owner:* the controller says whether a request is in flight, queued, or held
   by its own gate; PopupPending owns the delay.
-- *Example:* Dictation's Output chosen alone shows its three dots at 200ms,
-  though the worker waits 500ms and then for dictation to finish before writing.
 - *Counterexample:* Tailscale's exit node chosen while a DNS write is in flight
   is queued, so it keeps its value and shows no mark until that write settles.
 
@@ -530,8 +528,6 @@ invent guarantees the API does not give.
   and refuses a set that arrives while one is in flight.
 - *Owner:* the controller declares and enforces it; the field owns the Blocked
   paint; the group owns the reason's line.
-- *Example:* Output pressed while a Model change restarts Voxtype is refused,
-  dimmed, with "Restarting dictation…" under the group.
 - *Counterexample:* Tailscale's DNS switch pressed during an exit-node write
   queues: that write restarts nothing.
 
@@ -687,8 +683,7 @@ invent guarantees the API does not give.
   unavailable", unchanged across retries.
 - *Counterexample:* Calendar's reader feeds no controls: its restarting helper
   is Unknown, and it becomes "Events unavailable" only after three consecutive
-  starts with no reply. Dictation's worker follows an optional group's presence
-  instead, because its empty reading cannot say which fields exist.
+  starts with no reply.
 
 **Unavailable** `native`
 
@@ -703,8 +698,7 @@ invent guarantees the API does not give.
 - *Owner:* the domain's view model says which; the header and the list own each
   form; the caller owns the words.
 - *Example:* Bluetooth with no adapter: "No Bluetooth adapter" without a
-  power action; a lost Dictation worker says "Dictation unavailable."
-  under the group's trigger.
+  power action.
 - *Counterexample:* no usable default device does not mean no devices.
   Keep the selector available when it offers a choice.
 
@@ -753,9 +747,8 @@ invent guarantees the API does not give.
   too.
 - *Owner:* the surface owns presence and the line's place; the controller says
   whether its source is lost or not current; the caller owns the words.
-- *Example:* Dictation's worker exits while the microphone popup is open:
-  "Dictation unavailable." replaces the fields under the same trigger. Session's
-  learned "unsupported" Sleep is omitted only from the next opening.
+- *Example:* Session's learned "unsupported" Sleep is omitted only from
+  the next opening.
 - *Counterexample:* Tailscale's routing group leaves on the frame Off is
   confirmed, because your own request decides it, not a capability learned.
 
@@ -1980,19 +1973,12 @@ the named layout. Each subject's failure sits beside it. With no devices
 the body says "No output device"; with devices listed
 and no usable default, the field stays and says "None".
 
-**Microphone and Dictation**
+**Microphone**
 `native`. The same AudioMenu in
 its input variant: "Input device" beside its field when space allows, and the volume
 row a group below. A thin neutral live input
 level sits 2 below the thumb and is 2 tall, inside the row, so nothing moves;
-Harmony's own capture stream is filtered out of Applications. Dictation is the
-popup's last group, a quiet noun
-disclosure whose presence is decided at opening; its body holds recognition
-[Model, Language] and input and output [Input, Output], and one group line
-after it holds at most a settings failure, a wait, or "Dictation unavailable.".
-While a write that restarts Voxtype is in flight, the other fields are Blocked
-with "Restarting dictation…". Voxtype stays a standalone package: the group
-talks to it only through dictation_worker.py and the voxtype CLI.
+Harmony's own capture stream is filtered out of Applications.
 
 **Bluetooth** `native`. One scrolling inventory puts connected devices first,
 then Saved devices and Nearby devices. Connected rows show status, available battery,
@@ -2195,9 +2181,6 @@ Each stays out until its trigger reopens it.
 - **Calendar's Join while the Google sign-in is broken:** Join waits for the
   Google sign-in repair and a read-only check of which property carries the
   link. Reopened when both are done.
-- **A pointer entry for dictation:** the keys are the way in, and push-to-talk
-  cannot be held from a popup. Reopened by an owner decision, with an ADR
-  superseding the dictation worker ADR's "no duplicate popover status".
 - **Pairing started from the other device:** not yet available in Harmony.
 - **A multi-adapter Bluetooth view:** native's adapter list stays. Reopened by a
   second adapter.
@@ -2268,10 +2251,7 @@ approved plan, open to veto. C4.3c restores the old name only on that veto.
 | 43 | Trust on pair | no; Trust stays in the row ⋮ |
 | 44 | Device type on Pair device rows | shown, from a closed allowlist |
 | 45 | A live input level | yes |
-| 46 | Where Dictation sits | last, after Applications |
-| 48 | A pointer way to start dictation | none |
 | 49 | The device field's label | labelled, with the volume row a group below |
-| 50 | Dictation writes in flight | the other fields are Blocked |
 | 51 | Wave 2's rule text | signed |
 | 52 | The tray module's glyph | layers, with `appearance.trayGlyph: "circle"` |
 | 53 | The tray popover's material | the full family material with one opaque well |

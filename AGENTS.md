@@ -27,6 +27,7 @@ Selecting an exit node routes through it immediately. `None` stops routing;
 there is no separate enable switch. Preserve the shared mouse-wheel glide
 with per-surface travel distances. Voxtype processing should match the
 greeter and lock screen's animated dots and show success or failure.
+Harmony packages only the Voxtype theme, not a panel bridge or settings UI.
 
 This checkout is the release source. Installed files under
 `/usr/share/harmony` and `/usr/lib/harmony` are deployment outputs,

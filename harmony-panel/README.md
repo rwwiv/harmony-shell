@@ -157,10 +157,6 @@ enforces cross-field rules at runtime.
 - `network.captivePortalCheck` defaults off and sends no probe traffic when
   off. When enabled, Network can surface a Wi-Fi sign-in prompt; an active
   Tailscale exit node must be cleared first.
-- `dictation.enabled` defaults off. Enable it after configuring
-  [Voxtype](../docs/INTEGRATIONS.md#voxtype). Settings appear in the microphone
-  popup when supported; observation alone never starts recording.
-  Use `harmony-ipc panel dictation` with `start`, `stop`, or `toggle` in bindings.
 
 See [Settings.js](Settings.js) for runtime validation and
 [desktop integrations](../docs/INTEGRATIONS.md) for wallpaper, idle policy,

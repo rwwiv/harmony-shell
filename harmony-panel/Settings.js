@@ -13,7 +13,7 @@ function defaults() {
     return Object.freeze({compositor: "default", panel: Object.freeze({edgeInset: Style.panelEdgeInset, clockPosition: "center", reservedCenterWidths: Object.freeze({}), launcherButton: false, tupleButton: false, trayInline: false, disabledModules: Object.freeze([]), hintDelayMs: 1500}), workspaces: Object.freeze({
         animation: Style.workspaceAnimation,
         durationMs: Style.workspaceAnimationDuration
-    }), power: Object.freeze({acpiProfileOsd: false, lowBattery: Object.freeze({enabled: false, lowPercent: 20, recoverPercent: 25})}), idle: Object.freeze({enabled: false, lockSeconds: 300, suspendSeconds: 600}), wallpaper: Object.freeze(Wallpaper.parse(undefined)), network: Object.freeze({captivePortalCheck: false}), bluetooth: Object.freeze({popupAgent: true}), dictation: Object.freeze({enabled: false}), appearance: Object.freeze({fontFamily: "", monospaceFontFamily: Style.monospaceFontFamily, adwaitaPopups: false, trayGlyph: "layers", popup: Palette.defaults()})});
+    }), power: Object.freeze({acpiProfileOsd: false, lowBattery: Object.freeze({enabled: false, lowPercent: 20, recoverPercent: 25})}), idle: Object.freeze({enabled: false, lockSeconds: 300, suspendSeconds: 600}), wallpaper: Object.freeze(Wallpaper.parse(undefined)), network: Object.freeze({captivePortalCheck: false}), bluetooth: Object.freeze({popupAgent: true}), appearance: Object.freeze({fontFamily: "", monospaceFontFamily: Style.monospaceFontFamily, adwaitaPopups: false, trayGlyph: "layers", popup: Palette.defaults()})});
 }
 
 function objectError(value, field) {
@@ -89,13 +89,6 @@ function validate(value) {
     if (has(network, "captivePortalCheck") && typeof network.captivePortalCheck !== "boolean")
         return {error: "$.network.captivePortalCheck: expected boolean"};
     const captivePortalCheck = has(network, "captivePortalCheck") ? network.captivePortalCheck : fallback.network.captivePortalCheck;
-    const dictation = has(value, "dictation") ? value.dictation : {};
-    error = objectError(dictation, "$.dictation");
-    if (error)
-        return {error: error};
-    if (has(dictation, "enabled") && typeof dictation.enabled !== "boolean")
-        return {error: "$.dictation.enabled: expected boolean"};
-    const dictationEnabled = has(dictation, "enabled") ? dictation.enabled : fallback.dictation.enabled;
     const panel = has(value, "panel") ? value.panel : {};
     error = objectError(panel, "$.panel");
     if (error)
@@ -199,5 +192,5 @@ function validate(value) {
     return {snapshot: Object.freeze({compositor: compositor, panel: Object.freeze({edgeInset: edgeInset, clockPosition: panel.clockPosition ?? fallback.panel.clockPosition, reservedCenterWidths: Object.freeze(reservedCenterWidths), launcherButton: launcherButton, tupleButton: panel.tupleButton ?? fallback.panel.tupleButton, trayInline: trayInline, disabledModules: Object.freeze(disabledModules), hintDelayMs: hintDelayMs}), workspaces: Object.freeze({
         animation: own("animation") ? workspace.animation : fallback.workspaces.animation,
         durationMs: own("durationMs") ? workspace.durationMs : fallback.workspaces.durationMs
-    }), power: Object.freeze({acpiProfileOsd: power.acpiProfileOsd ?? fallback.power.acpiProfileOsd, lowBattery: lowBatteryConfig}), idle: idleConfig, wallpaper: Object.freeze(wallpaper), network: Object.freeze({captivePortalCheck: captivePortalCheck}), bluetooth: Object.freeze({popupAgent: bluetooth.popupAgent ?? fallback.bluetooth.popupAgent}), dictation: Object.freeze({enabled: dictationEnabled}), appearance: Object.freeze({fontFamily: appearance.fontFamily?.trim() ?? fallback.appearance.fontFamily, monospaceFontFamily: appearance.monospaceFontFamily?.trim() ?? fallback.appearance.monospaceFontFamily, adwaitaPopups: appearance.adwaitaPopups ?? fallback.appearance.adwaitaPopups, trayGlyph: trayGlyph, popup: Object.freeze(palette)})})};
+    }), power: Object.freeze({acpiProfileOsd: power.acpiProfileOsd ?? fallback.power.acpiProfileOsd, lowBattery: lowBatteryConfig}), idle: idleConfig, wallpaper: Object.freeze(wallpaper), network: Object.freeze({captivePortalCheck: captivePortalCheck}), bluetooth: Object.freeze({popupAgent: bluetooth.popupAgent ?? fallback.bluetooth.popupAgent}), appearance: Object.freeze({fontFamily: appearance.fontFamily?.trim() ?? fallback.appearance.fontFamily, monospaceFontFamily: appearance.monospaceFontFamily?.trim() ?? fallback.appearance.monospaceFontFamily, adwaitaPopups: appearance.adwaitaPopups ?? fallback.appearance.adwaitaPopups, trayGlyph: trayGlyph, popup: Object.freeze(palette)})})};
 }

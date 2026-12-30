@@ -40,7 +40,7 @@ package_harmony-shell() {
                 'satty>=0.23.1: screenshot annotation'
                 'tailscale: VPN controls'
                 'uwsm: application launch scopes and logout in UWSM sessions'
-                'voxtype: dictation integration'
+                'voxtype: optional Harmony dictation OSD theme'
                 'wireplumber: audio control through wpctl'
                 'wl-clipboard: clipboard and screenshot copying')
     backup=(etc/pam.d/harmony-lock etc/pam.d/harmony-lock-fingerprint)
