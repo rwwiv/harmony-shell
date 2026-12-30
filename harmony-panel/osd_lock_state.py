@@ -1,38 +1,22 @@
 """Resident, read-only lock feedback worker, driven by JSON lines on stdin."""
 
-import functools
 import json
-import os
-from pathlib import Path
 import signal
 import subprocess
 import sys
 
-from audio_mute_led import child_setup
+from audio_mute_led import command
+from compositor_backend import lock_state
 
 
-LABELS = {"caps": "Caps Lock", "num": "Num Lock", "scroll": "Scroll Lock"}
+LABELS = {"caps": "Caps Lock", "num": "Num Lock"}
 MAX_LINE = 4096
 
 
-def read(kind, led_root=Path("/sys/class/leds")):
+def read(kind, *, compositor="hyprland"):
     if kind not in LABELS:
         raise ValueError("unknown lock key")
-    if kind in {"caps", "num"}:
-        result = subprocess.run(["hyprctl", "devices", "-j"], check=True,
-                                capture_output=True, text=True, timeout=2,
-                                preexec_fn=functools.partial(child_setup, os.getpid()))
-        keyboards = json.loads(result.stdout)["keyboards"]
-        main = [keyboard for keyboard in keyboards if keyboard.get("main")]
-        if len(main) != 1 or type(main[0].get(kind + "Lock")) is not bool:
-            raise ValueError("main keyboard lock state unavailable")
-        enabled = main[0][kind + "Lock"]
-    else:
-        # Hyprland exposes Caps/Num but not Scroll Lock in its devices API.
-        readings = [int(path.read_text().strip()) for path in led_root.glob("*::scrolllock/brightness")]
-        if not readings or any(value not in (0, 1) for value in readings):
-            raise ValueError("Scroll Lock LED state unavailable")
-        enabled = any(readings)
+    enabled = lock_state(compositor, kind, command)
     return LABELS[kind] + (" on" if enabled else " off")
 
 
@@ -47,17 +31,21 @@ def reply(line):
         if type(value) is int and 0 < value <= 2147483647:
             request_id = value
         kind = request.get("kind")
+        # Older observers only ran on Hyprland and omitted the compositor.
+        compositor = request.get("compositor", "hyprland")
         if (request_id is None or type(request.get("version")) is not int
                 or request["version"] != 1 or request.get("op") != "read"
-                or not isinstance(kind, str) or kind not in LABELS):
+                or not isinstance(kind, str) or kind not in LABELS
+                or not isinstance(compositor, str)):
             raise ValueError("invalid request")
     except (ValueError, TypeError):
         return {"version": 1, "id": request_id, "ok": False,
                 "error": {"operation": "osd_lock_read", "code": "invalid_request"}}
 
     try:
-        return {"version": 1, "id": request_id, "kind": kind, "ok": True, "text": read(kind)}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+        text = read(kind, compositor=compositor)
+        return {"version": 1, "id": request_id, "kind": kind, "ok": True, "text": text}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, subprocess.SubprocessError) as error:
         code = "timeout" if isinstance(error, subprocess.TimeoutExpired) else "read_failed"
         return {"version": 1, "id": request_id, "kind": kind, "ok": False,
                 "error": {"operation": "osd_lock_read", "code": code}}

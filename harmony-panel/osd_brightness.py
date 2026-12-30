@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from audio_mute_led import child_setup
-from compositor_backend import display_model
+from compositor_backend import display_serial
 from keyboard_backlight import THINKPAD_LED, read_thinkpad
 
 
@@ -28,26 +28,29 @@ def command(argv, timeout=5):
     return result.stdout.strip()
 
 
-def ddc_display(model):
-    if not model:
-        return None
+def ddc_display(serial):
+    if not serial:
+        raise ValueError("output serial unavailable for DDC")
     output = command(["ddcutil-client", "list"])
     matches = []
-    display = None
-    for line in output.splitlines():
-        key, _, value = line.strip().partition(":")
-        value = value.strip()
-        if key == "display":
-            display = value if re.fullmatch(r"\d+", value) else None
-        elif key == "product_name" and display and value and (model in value or value in model):
-            matches.append(display)
+    for display in ("\n" + output).split("\ndisplay: ")[1:]:
+        fields = {}
+        for line in display.splitlines():
+            key, _, value = line.strip().partition(":")
+            fields[key] = value.strip()
+        if fields.get("serial_number") == serial:
+            matches.append(fields.get("edid_base64_encoded"))
     if len(matches) > 1:
-        raise ValueError("ambiguous DDC model; brightness unchanged")
-    return matches[0] if matches else None
+        raise ValueError("ambiguous DDC serial; brightness unchanged")
+    if not matches:
+        raise ValueError("no DDC display matches the output serial")
+    if not matches[0]:
+        raise ValueError("DDC EDID unavailable")
+    return matches[0]
 
 
 def ddc_read(display):
-    output = command(["ddcutil-client", "-d", display, "getvcp", "10"])
+    output = command(["ddcutil-client", "--edid=" + display, "getvcp", "0x10"])
     current = re.search(r"vcp_current_value:\s+(\d+)", output)
     maximum = re.search(r"vcp_max_value:\s+(\d+)", output)
     if not current or not maximum:
@@ -100,13 +103,15 @@ def validate_reading(reading):
 def read(kind, monitor, led_root=Path("/sys/class/leds"), *, compositor="default"):
     if kind not in {"brightness", "keyboard"} or not monitor:
         raise ValueError("invalid brightness request")
-    model = display_model(compositor, monitor, command)
     if kind == "keyboard":
         return validate_reading(keyboard_read(led_root))
-    display = None if monitor.startswith(("eDP", "LVDS")) else ddc_display(model)
-    # Match uni-brightness's fallback for an external display without DDC.
-    if not display:
+    internal_panel = monitor.startswith(("eDP", "LVDS", "DSI"))
+    if not internal_panel and compositor == "default":
+        raise ValueError("no brightness control for the selected output")
+    serial = display_serial(compositor, monitor, command)
+    if internal_panel:
         return validate_reading(backlight_read())
+    display = ddc_display(serial)
     current, maximum = ddc_read(display)
     return validate_reading({"backend": "ddc", "device": display, "current": current,
                              "maximum": maximum, "minimum": 0})
@@ -116,7 +121,7 @@ def write(kind, monitor, expected, target, led_root=Path("/sys/class/leds"), *, 
     validate_reading(expected)
     if type(target) is not int or not expected["minimum"] <= target <= expected["maximum"]:
         raise ValueError("invalid absolute brightness target")
-    # Revalidate identity/range before writing. A changed DDC index, backlight,
+    # Revalidate identity/range before writing. A changed EDID, backlight,
     # range or removed monitor must not receive an old device's absolute target.
     actual = read(kind, monitor, led_root, compositor=compositor)
     identity = ("backend", "device", "minimum", "maximum")
@@ -126,7 +131,7 @@ def write(kind, monitor, expected, target, led_root=Path("/sys/class/leds"), *, 
         return actual
     device = actual["device"]
     if actual["backend"] == "ddc":
-        command(["ddcutil-client", "-d", device, "setvcp", "10", str(target)])
+        command(["ddcutil-client", "--edid=" + device, "setvcp", "0x10", str(target)])
         actual["current"], actual["maximum"] = ddc_read(device)
     else:
         command(["brightnessctl", "--device=" + device, "set", str(target)])

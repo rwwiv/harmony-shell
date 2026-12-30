@@ -7,6 +7,7 @@ Scope {
     required property var controller
     required property var eventSource
     required property string helperPath
+    required property string compositor
     property bool active: false
     property bool ready: false
     property bool failedGeneration: true
@@ -22,7 +23,7 @@ Scope {
     readonly property var listenerPid: worker.processId
 
     function observe(kind) {
-        if (!active || !ready || failedGeneration || !["caps", "num", "scroll"].includes(kind))
+        if (!active || !ready || failedGeneration || !["caps", "num"].includes(kind))
             return;
         const screen = controller.screenFor("");
         if (!screen)
@@ -47,6 +48,7 @@ Scope {
             version: 1,
             id: workerTicket,
             op: "read",
+            compositor: compositor,
             kind: workerKind
         }) + "\n");
     }
@@ -88,8 +90,7 @@ Scope {
             if (value.ok) {
                 const label = {
                     caps: "Caps Lock",
-                    num: "Num Lock",
-                    scroll: "Scroll Lock"
+                    num: "Num Lock"
                 }[workerKind];
                 if (![label + " on", label + " off"].includes(value.text))
                     throw new Error("text");

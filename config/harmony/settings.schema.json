@@ -86,7 +86,7 @@
               "type": "integer", "minimum": 0, "maximum": 99, "default": 20
             },
             "recoverPercent": {
-              "description": "Restore the previous profile at or above this percentage. Must exceed lowPercent, including when lowPercent is omitted.",
+              "description": "Restore the previous profile above this percentage or on AC power. Must exceed lowPercent, including when lowPercent is omitted.",
               "type": "integer", "minimum": 0, "maximum": 99, "default": 25
             }
           }

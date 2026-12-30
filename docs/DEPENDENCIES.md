@@ -26,6 +26,8 @@ distribution.
 - Pillow (`python-pillow`) for the resident screenshot service.
 - PipeWire and WirePlumber (`pipewire`, `wireplumber`, `pipewire-pulse` for
   `pactl`), plus `brightnessctl` for backlights/keyboard LEDs where supported.
+  External monitor brightness uses `ddcutil-client` (`ddcutil-service`)
+  and requires a unique match for the compositor's display serial.
 - NetworkManager (`networkmanager`, including `nmcli`) and BlueZ
   (`bluez`, `bluez-utils`). Harmony Wi-Fi requires NetworkManager to manage the
   adapter.

@@ -59,6 +59,7 @@ CORE_COMMANDS = {
 }
 OPTIONAL_COMMANDS = {
     "brightnessctl": "brightnessctl",
+    "ddcutil-client": "ddcutil-service",
     "busctl": "systemd", "cliphist": "cliphist", "easyeffects": "easyeffects",
     "find": "findutils", "gdbus": "glib2", "gio": "glib2", "gtk-launch": "gtk3",
     "hyprctl": "hyprland", "ip": "iproute2", "matugen": "matugen",

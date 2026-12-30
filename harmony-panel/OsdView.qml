@@ -23,12 +23,11 @@ Rectangle {
     readonly property real contentScale: Style.osdScale * sizeScale
     readonly property bool audio: snapshot.kind === "output" || snapshot.kind === "input"
     readonly property bool keyboard: snapshot.kind === "keyboard"
-    // Only the validated LED observer supplies a key. Generic keyboard text
+    // Only the lock observer supplies a key. Generic keyboard text
     // and brightness stages keep their backlight glyph.
     readonly property string lockPath: !keyboard || hasLevel ? "" : ({
         caps: "M3 11 L11 3 L19 11 H15 V15 H7 V11 Z M7 19 H15",
-        num: "M5 5 h0.1 M11 5 h0.1 M17 5 h0.1 M5 11 h0.1 M11 11 h0.1 M17 11 h0.1 M5 17 h0.1 M11 17 h0.1 M17 17 h0.1",
-        scroll: "M11 3.5 V18.5 M6 8.5 L11 3.5 L16 8.5 M6 13.5 L11 18.5 L16 13.5"
+        num: "M5 5 h0.1 M11 5 h0.1 M17 5 h0.1 M5 11 h0.1 M11 11 h0.1 M17 11 h0.1 M5 17 h0.1 M11 17 h0.1 M17 17 h0.1"
     })[snapshot.lockKey] ?? ""
     readonly property bool keyboardAuto: keyboard && snapshot.current === null
     readonly property bool media: ["media", "media-pause", "media-stop", "media-next", "media-previous"].includes(snapshot.kind)

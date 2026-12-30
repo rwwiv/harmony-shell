@@ -4,7 +4,7 @@ import Quickshell.Io
 
 Scope {
     id: root
-    property string helperPath: Quickshell.shellPath("recording_status.py")
+    property list<string> processCommand: ["timeout", "--kill-after=1s", "2s", "pgrep", "-f", "^gpu-screen-recorder"]
 
     property var active: null
     property bool lastKnownActive: false
@@ -55,35 +55,30 @@ Scope {
 
         id: process
 
-        command: ["timeout", "--kill-after=1s", "4s", "python3", "-B", root.helperPath]
+        command: root.processCommand
         running: true
         onRunningChanged: {
-            if (!running && !root.received) {
-                root.fail();
-                console.error("harmony-panel: recording observer produced no status");
+            if (!running) {
+                Qt.callLater(() => {
+                    if (!process.running && !root.received) {
+                        root.fail();
+                        console.error("harmony-panel: recording observer produced no status");
+                    }
+                });
             }
         }
         // Quickshell's metadata omits QProcess::ExitStatus.
         // qmllint disable signal-handler-parameters
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0 || exitStatus !== 0) {
+            root.received = true;
+            if (exitStatus === 0 && (exitCode === 0 || exitCode === 1)) {
+                root.accept({active: exitCode === 0, error: ""});
+            } else {
                 root.fail();
                 console.error("harmony-panel: recording observer failed", exitCode, exitStatus);
             }
         }
         // qmllint enable signal-handler-parameters
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.accept(JSON.parse(text));
-                    root.received = true;
-                } catch (error) {
-                    root.fail();
-                    console.error("harmony-panel: invalid recording status", String(error));
-                }
-            }
-        }
 
         stderr: SplitParser {
             onRead: (line) => {

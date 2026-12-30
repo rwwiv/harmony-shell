@@ -160,17 +160,9 @@ Scope {
     BrightnessState {
         id: brightness
     }
-    BackendHost {
-        id: shellBackend
-        // Keep the existing worker available during staged rollout.
-        enabled: root.primaryPanel && Quickshell.env("HARMONY_SHELL_BACKEND") === "1"
-        helperPath: root.helperDirectory + "/shell_backend.py"
-        statsActive: systemStats.active
-    }
     SystemStats {
         id: systemStats
         helperPath: root.helperDirectory + "/system_monitor.py"
-        backend: shellBackend.enabled ? shellBackend : null
     }
     EasyEffectsState {
         id: easyEffects
@@ -341,7 +333,6 @@ Scope {
     }
     RecordingState {
         id: recordingService
-        helperPath: root.helperDirectory + "/recording_status.py"
     }
     CommandRunner {
         id: batteryActions
@@ -508,7 +499,7 @@ Scope {
         controller: osd
         players: media.players
     }
-    // Start Python with the shell, never in a key/button handler.
+    // Start the worker with the shell, never in a key/button handler.
     OsdBrightnessObserver {
         id: osdBrightnessObserver
         controller: osd
@@ -526,6 +517,7 @@ Scope {
     OsdLockObserver {
         controller: osd
         eventSource: desktop
+        compositor: desktop.compositor
         helperPath: root.helperDirectory + "/osd_lock_state.py"
         active: root.primaryPanel && desktop.hyprland
     }

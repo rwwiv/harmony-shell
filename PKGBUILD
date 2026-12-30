@@ -29,6 +29,7 @@ package_harmony-shell() {
              ttf-jetbrains-mono-nerd util-linux)
     optdepends=('brightnessctl: display and keyboard backlight controls'
                 'cliphist: clipboard history'
+                'ddcutil-service: external monitor brightness'
                 'fprintd: fingerprint unlock'
                 'gtk3: XDG desktop entry launching'
                 'hyprland: compositor integration'

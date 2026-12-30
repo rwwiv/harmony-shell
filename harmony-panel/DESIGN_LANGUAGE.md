@@ -1463,7 +1463,7 @@ but does not restore it between the animation and removal.
   centered in the mute-sized pill at the mute icon's scale. No media title or
   progress track is displayed. The icon acknowledges the command without
   waiting for a playback or track change. Passive player changes stay quiet.
-  Confirmed Caps Lock, Num Lock and Scroll Lock events use
+  Confirmed Caps Lock and Num Lock events use
   a key-specific glyph and an explicit on/off reading.
   Confirmed power-profile transitions use a centered glyph for a standard
   profile or a generic gauge and the profile name in a fitted text pill.

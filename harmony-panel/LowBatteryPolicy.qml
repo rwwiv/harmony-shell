@@ -9,10 +9,11 @@ Scope {
     required property int recoverPercent
     readonly property string thresholds: lowPercent + ":" + recoverPercent
     property bool initialized: false
+
     Component.onCompleted: initialized = true
     onThresholdsChanged: {
         if (initialized && worker.running)
-            worker.signal(15);
+            worker.running = false;
     }
 
     Process {

@@ -103,7 +103,7 @@ Scope {
         command: ["python3", "-B", root.helperDirectory + "/" + root.helperFile, "--serve"]
         stdinEnabled: true
         onRunningChanged: if (!running) {
-            if (root.phase !== "stopped")
+            if (root.phase !== "stopped" && root.phase !== "failed")
                 root.fail("Keep awake idle lock listener stopped.");
             deadline.stop();
             root.phase = "stopped";

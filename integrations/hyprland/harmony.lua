@@ -12,7 +12,7 @@ M.audio = M.osd
 
 -- Observe release only; the compositor still owns the real lock-state change.
 -- Remapped Caps/Escape therefore never manufactures a Caps Lock toggle.
-for key, kind in pairs({Caps_Lock = "caps", Num_Lock = "num", Scroll_Lock = "scroll"}) do
+for key, kind in pairs({Caps_Lock = "caps", Num_Lock = "num"}) do
   hl.bind(key, function()
     hl.dispatch(hl.dsp.event("harmony-lock-v1|" .. kind))
   end, {
