@@ -12,7 +12,7 @@ import stage
 from install import (
     CORE_MODULES, SYSTEM_PYTHON, InstallError, check, check_xdg, install_home_files,
     install_path, missing_python_modules, preflight,
-    wallpaper_cache_changes,
+    built_helpers,
 )
 
 
@@ -33,8 +33,10 @@ def check_dependencies():
     missing = [command for command in REQUIRED_COMMANDS if not shutil.which(command)]
     if SYSTEM_PYTHON not in missing:
         missing.extend(f"{SYSTEM_PYTHON} module {name}" for name in sorted(missing_python_modules(CORE_MODULES)))
-    if "pkg-config" not in missing and subprocess.run(["pkg-config", "--exists", "Qt6Gui"], timeout=10).returncode:
-        missing.append("Qt6Gui development files")
+    if "pkg-config" not in missing:
+        for module in ("Qt6Gui", "tinysparql-3.0"):
+            if subprocess.run(["pkg-config", "--exists", module], timeout=10).returncode:
+                missing.append(f"{module} development files")
     check(not missing, "missing development dependencies: " + ", ".join(missing))
     print("Core development dependencies available. See docs/DEPENDENCIES.md for optional features.")
 
@@ -69,7 +71,7 @@ def main():
                 check_dependencies()
 
         changes = preflight(home, stage.plan(SOURCE), destination_for=dev_path)
-        changes.extend(wallpaper_cache_changes(home, SOURCE, install=args.install))
+        changes.extend(built_helpers(home, SOURCE, install=args.install))
         if args.install:
             install_home_files(changes)
         else:

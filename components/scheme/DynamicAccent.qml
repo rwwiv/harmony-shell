@@ -13,7 +13,7 @@ QtObject {
     // Named dark/light sets and an optional primary map keyed by tone.
     property var tones: null
     property string image: ""
-    // dynamic_accent.py; set only in the process that should run matugen,
+    // Accent helper; set only in the process that should run matugen,
     // which then regenerates from the current wallpaper.
     property string helper: ""
     property string startupImage: ""
@@ -48,7 +48,7 @@ QtObject {
             refreshPending = true;
             return;
         }
-        generator.command = ["python3", "-B", helper, imagePath, "--out", cachePath];
+        generator.command = [helper, "accent", imagePath, "--out", cachePath];
         generator.running = true;
     }
 

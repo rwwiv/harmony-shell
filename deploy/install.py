@@ -25,6 +25,9 @@ LOCK_PAM_BACKUPS = Path("var/lib/harmony/lock-pam-backups")
 LOCK_PAM_KIND = "harmony-lock-pam-install"
 FINGERPRINT_WORKER = Path(".local/lib/harmony/lock/fingerprint-auth")
 WALLPAPER_CACHE = Path(".local/lib/harmony/harmony-panel/wallpaper-cache")
+LAUNCHER_MEDIA = Path(".local/lib/harmony/dmenu/harmony-launcher-media")
+LAUNCHER_COMMAND = Path(".local/lib/harmony/dmenu/harmony-launcher-command")
+THEME_HELPER = Path(".local/lib/harmony/harmony-panel/harmony-theme")
 FINGERPRINT_SOURCE = Path("integrations/pam/harmony-fingerprint-auth.c")
 LEGACY_LOCK_PASSWORD_PROFILES = (
     (
@@ -68,8 +71,7 @@ OPTIONAL_COMMANDS = {
     "/usr/bin/busctl": "systemd", "/usr/bin/gdbus": "glib2",
     "/usr/bin/wl-copy": "wl-clipboard",
 }
-CORE_MODULES = {"gi": "python-gobject"}
-OPTIONAL_MODULES = {"PIL": "python-pillow", "PySide6": "pyside6"}
+CORE_MODULES = {"gi": "python-gobject", "PIL": "python-pillow"}
 
 
 def check(condition, message):
@@ -223,11 +225,9 @@ def dependencies(*, report=False):
     core = missing_commands(CORE_COMMANDS)
     optional = missing_commands(OPTIONAL_COMMANDS) if report else []
     if shutil.which(SYSTEM_PYTHON):
-        modules = CORE_MODULES | (OPTIONAL_MODULES if report else {})
-        missing = missing_python_modules(modules)
-        for group, probes in ((core, CORE_MODULES), (optional, OPTIONAL_MODULES)):
-            group.extend((f"Python module {name}", package)
-                         for name, package in probes.items() if name in missing)
+        missing = missing_python_modules(CORE_MODULES)
+        core.extend((f"Python module {name}", package)
+                    for name, package in CORE_MODULES.items() if name in missing)
     if report:
         report_dependencies(core, optional)
         return not core
@@ -340,21 +340,36 @@ def preflight(home, entries, *, destination_for=install_path):
     return changes
 
 
-def wallpaper_cache_changes(home, source, *, install):
-    target = home / WALLPAPER_CACHE
+def built_helper_changes(home, source, destination, make_target, output_var, *, install):
+    target = home / destination
     safe_path(target)
     if not install:
-        print(f"build and check {WALLPAPER_CACHE} at install time")
+        print(f"build and check {destination} at install time")
         return []
-    with tempfile.TemporaryDirectory(prefix="harmony-wallpaper-") as workspace:
-        binary = Path(workspace) / "wallpaper-cache"
-        subprocess.run(["make", "wallpaper-cache", f"WALLPAPER_CACHE_OUT={binary}"],
+    with tempfile.TemporaryDirectory(prefix="harmony-build-") as workspace:
+        binary = Path(workspace) / destination.name
+        subprocess.run(["make", make_target, f"{output_var}={binary}"],
                        cwd=source, check=True, timeout=120)
         data = binary.read_bytes()
     if target.exists() and read_file(target) == (data, 0o755):
         return []
-    print(f"build + install {WALLPAPER_CACHE}")
+    print(f"build + install {destination}")
     return [(target, data, 0o755)]
+
+
+BUILT_HELPERS = (
+    (WALLPAPER_CACHE, "wallpaper-cache", "WALLPAPER_CACHE_OUT"),
+    (LAUNCHER_MEDIA, "launcher-media", "LAUNCHER_MEDIA_OUT"),
+    (LAUNCHER_COMMAND, "launcher-command", "LAUNCHER_COMMAND_OUT"),
+    (THEME_HELPER, "theme-helper", "THEME_HELPER_OUT"),
+)
+
+
+def built_helpers(home, source, *, install):
+    changes = []
+    for destination, target, output in BUILT_HELPERS:
+        changes.extend(built_helper_changes(home, source, destination, target, output, install=install))
+    return changes
 
 
 def install_home_files(changes):
@@ -551,7 +566,7 @@ def main():
         if not args.destdir:
             check_xdg(home)
         changes = preflight(home, stage.plan(source))
-        changes.extend(wallpaper_cache_changes(home, source, install=args.install))
+        changes.extend(built_helpers(home, source, install=args.install))
         fingerprint_worker = home / FINGERPRINT_WORKER
         if args.with_lock or fingerprint_worker.exists():
             safe_path(fingerprint_worker)

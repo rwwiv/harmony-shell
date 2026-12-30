@@ -26,6 +26,9 @@ they are not copied into your config by the package. Run `harmony-config hyprlan
 for the [Hyprland setup](../docs/INTEGRATIONS.md#hyprland).
 `harmony-sddm` is standalone: it needs Qt 6 SDDM, not `harmony-shell` or
 Quickshell. It bundles the shared QML it uses, but does not select the theme.
+The Python coordinator starts the launcher through `harmony-launcher-command`.
+Reload the systemd user units before restarting `harmony-shell.service`
+after upgrading from a version that used `launcher_entry.py`.
 
 If you already installed with `setup.sh`, follow the
 [one-time Arch migration guide](../docs/ARCH_MIGRATION.md) to check for

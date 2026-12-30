@@ -20,9 +20,10 @@ distribution.
 - `gdbus` (GLib) reads and watches the desktop portal's optional
   `org.freedesktop.appearance` `reduced-motion` preference. Without portal
   support, `HARMONY_REDUCED_MOTION=1` selects reduced motion.
-- PyGObject (`python-gobject`) for resident D-Bus helpers; Pillow
-  (`python-pillow`) for screenshots; PySide6 (`pyside6`) for icon resolution,
-  live icon refresh, and clipboard image thumbnails.
+- PyGObject (`python-gobject`) for resident D-Bus helpers. A native Qt
+  helper handles launcher icon resolution, live icon refresh, and clipboard
+  image thumbnails.
+- Pillow (`python-pillow`) for the resident screenshot service.
 - PipeWire and WirePlumber (`pipewire`, `wireplumber`, `pipewire-pulse` for
   `pactl`), plus `brightnessctl` for backlights/keyboard LEDs where supported.
 - NetworkManager (`networkmanager`, including `nmcli`) and BlueZ
@@ -58,7 +59,7 @@ Qt substitutes a local font if a family is missing.
 - **Application launching:** `systemd-cat`, `gtk-launch` (`gtk3`), `gio`
   (`glib2`), `xdg-terminal-exec`, and your terminal. The launcher uses
   `uwsm-app` in detected UWSM sessions and a systemd scope otherwise.
-- **Screenshots:** Pillow, `wl-copy` (`wl-clipboard`), and `notify-send`
+- **Screenshots:** `wl-copy` (`wl-clipboard`) and `notify-send`
   (`libnotify`). Satty 0.23.1 or later provides optional annotation. The generic
   Capture strip and its OCR/recording pipeline are not included.
 - **Recording indicator:** procps (`pgrep` and `pkill`) observes an external
@@ -80,8 +81,9 @@ Qt substitutes a local font if a family is missing.
   Online Accounts with a Google account whose Calendar access is enabled. The
   worker reads the Google Calendar API directly. The **Open Online Accounts**
   shortcut requires `gnome-online-accounts-gtk`.
-- **File search:** LocalSearch/Tracker's `Tsparql` 3.0 GI typelib and an indexed
-  file service. Calculator search uses `numbat`.
+- **File search:** LocalSearch/Tracker's indexed service and its TinySPARQL
+  library. The launcher loads the library only for indexed queries.
+  Calculator search uses optional `numbat`.
 - **Clipboard history:** `cliphist`, `wl-clipboard`, and an existing clipboard
   watcher feeding cliphist. The package does not register a watcher or capture history.
 - **Weather/location:** GeoClue and its authorization agent at

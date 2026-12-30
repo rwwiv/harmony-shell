@@ -10,7 +10,6 @@ import "ScreenshotResult.js" as Result
 
 Scope {
     id: root
-    required property string helperPath
     property var screenshotService: null
     property string focusedScreen: ""
     property bool suppressed: false

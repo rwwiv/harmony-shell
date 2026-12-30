@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 
 import audit_arch_session
-from install import InstallError, LEGACY_LOCK_PASSWORD_PROFILES, check, relative
+from install import BUILT_HELPERS, InstallError, LEGACY_LOCK_PASSWORD_PROFILES, check, relative
 import install_login
 import stage
 import stage_arch
@@ -34,7 +34,7 @@ def package_paths():
     shell = {stage_arch.package_path(entry.destination) for entry in stage.plan(SOURCE)}
     shell.update(PAM_FILES)
     shell.add(PurePosixPath("usr/lib/harmony/lock/fingerprint-auth"))
-    shell.add(PurePosixPath("usr/lib/harmony/harmony-panel/wallpaper-cache"))
+    shell.update(stage_arch.package_path(destination.relative_to(".local")) for destination, _, _ in BUILT_HELPERS)
     shell.update(PurePosixPath("usr/share/licenses/harmony-shell", name)
                  for name in ("LICENSE", "NOTICE"))
     return {

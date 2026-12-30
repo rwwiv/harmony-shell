@@ -2,14 +2,20 @@
 
 Use the home install when developing on a Linux system that doesn't use the
 Arch package. It requires a compatible Wayland session, Quickshell 0.3.2,
-systemd user services, and `/usr/bin/python3` with PyGObject. Put Quickshell
+systemd user services, and `/usr/bin/python3` with PyGObject and Pillow. Put Quickshell
 on both the session's and user manager's `PATH`. Hyprland's tools are only
 needed for its optional integration.
 Install any feature dependencies you need separately; see
 [dependencies](DEPENDENCIES.md).
 
-The install builds the wallpaper helper with `c++`, `make`, `pkg-config`,
-and the Qt 6 Gui development files.
+The install builds the launcher, theme and wallpaper helpers with a C++17
+compiler, `make`, `pkg-config`, Qt 6 Core and Gui, and TinySPARQL headers.
+For a source checkout, `make launcher-command launcher-media theme-helper
+wallpaper-cache` builds them under `build/`.
+
+The calculator accepts only the shipped offline Numbat profile. Keep
+`dmenu/calculator/numbat/config.toml` byte-for-byte in sync with the profile
+in `native/launcher-command.cpp`, including whitespace.
 
 From the source checkout, as your desktop user:
 
@@ -33,6 +39,9 @@ the host's PAM policy. The home install refuses to shadow an existing system
 Harmony install. The Hyprland Lua module and Voxtype theme are copied under
 `~/.local/share/harmony/integrations/` for you to review and configure
 [separately](INTEGRATIONS.md).
+
+`make wallpaper-noise` regenerates the bundled noise atlas with Pillow.
+Normal builds use the committed atlas.
 
 To run the home install, put `~/.local/bin` on your session's `PATH`. With the
 graphical environment available to the user manager, run:

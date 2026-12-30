@@ -1061,9 +1061,45 @@ Rectangle {
                         cache: !row.hasThumbnail
                         visible: root.appsMode && !row.modelData.iconGlyph && status === Image.Ready
                         source: root.appsMode ? (row.hasThumbnail ? row.thumbnailSource : row.modelData.iconSource || "") : ""
+                        layer.enabled: fileIconBadge.visible && GraphicsInfo.api !== GraphicsInfo.Software
+                        layer.effect: MultiEffect {
+                            autoPaddingEnabled: false
+                            maskEnabled: true
+                            maskInverted: true
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1
+                            maskSource: fileBadgeCutout
+                        }
                     }
 
-                    Rectangle {
+                    Item {
+                        id: fileBadgeCutout
+                        anchors.fill: appIcon
+                        visible: false
+                        layer.enabled: appIcon.layer.enabled
+                        Repeater {
+                            // Expand the badge's alpha rather than cutting out
+                            // its bounding box. All copies share the badge image.
+                            model: appIcon.layer.enabled
+                                ? [Qt.point(0, 0), Qt.point(-1, 0), Qt.point(1, 0), Qt.point(0, -1), Qt.point(0, 1),
+                                   Qt.point(-0.7, -0.7), Qt.point(0.7, -0.7), Qt.point(-0.7, 0.7), Qt.point(0.7, 0.7)]
+                                : []
+                            Image {
+                                required property point modelData
+                                x: fileIconBadge.x + badgeImage.x - appIcon.x + modelData.x
+                                y: fileIconBadge.y + badgeImage.y - appIcon.y + modelData.y
+                                width: badgeImage.width
+                                height: badgeImage.height
+                                source: badgeImage.source
+                                sourceSize: badgeImage.sourceSize
+                                asynchronous: badgeImage.asynchronous
+                                fillMode: badgeImage.fillMode
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: fileIconBadge
                         objectName: "fileIconBadge"
                         anchors.right: appIcon.right
                         anchors.bottom: appIcon.bottom
@@ -1071,8 +1107,6 @@ Rectangle {
                         anchors.bottomMargin: -2
                         width: pickerStyle.badgeSize
                         height: width
-                        radius: 3
-                        color: pickerStyle.base
                         visible: appIcon.visible && badgeImage.status === Image.Ready
                         Accessible.ignored: true
                         Image {

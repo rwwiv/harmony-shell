@@ -18,7 +18,7 @@ QtObject {
     readonly property bool dark: scheme === "prefer-dark"
     readonly property bool light: known && !dark
     property bool running: true
-    // One process (the panel) sets this to color_scheme_apply.py, which mirrors
+    // One process (the panel) supplies the helper that mirrors
     // every scheme change into GTK and icon settings.
     property string applyHelper: ""
 
@@ -33,7 +33,7 @@ QtObject {
             applyPending = true;
             return;
         }
-        applier.command = ["python3", "-B", applyHelper, light ? "light" : "dark"];
+        applier.command = [applyHelper, "apply", light ? "light" : "dark"];
         applier.running = true;
     }
 

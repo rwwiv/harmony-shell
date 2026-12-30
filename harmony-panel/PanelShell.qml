@@ -83,7 +83,7 @@ Scope {
     Binding {
         target: DynamicAccent
         property: "helper"
-        value: root.helperDirectory + "/dynamic_accent.py"
+        value: Paths.compiledPanelHelper(root.panelDirectory, Quickshell.env("HOME"), Quickshell.env("XDG_DATA_HOME"), "harmony-theme")
         when: root.dynamicAccent && root.accentWallpaper !== ""
     }
     WallpaperSetting {
@@ -109,7 +109,7 @@ Scope {
     Binding {
         target: ColorScheme
         property: "applyHelper"
-        value: root.helperDirectory + "/color_scheme_apply.py"
+        value: Paths.compiledPanelHelper(root.panelDirectory, Quickshell.env("HOME"), Quickshell.env("XDG_DATA_HOME"), "harmony-theme")
     }
     readonly property var trayItems: SystemTray.items.values
     CompositorIntegration {
@@ -416,7 +416,6 @@ Scope {
     ScreenshotPreview {
         id: screenshotPreview
         animationsEnabled: root.animationsEnabled
-        helperPath: root.helperDirectory + "/screenshot.py"
         screenshotService: screenshotWorker
         focusedScreen: desktop.focusedOutput
         suppressed: !screenshotSurface.previewEnabled

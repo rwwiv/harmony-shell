@@ -18,7 +18,16 @@ Scope {
         value: true
     }
     readonly property var initialRequest: JSON.parse(Quickshell.env("QS_LAUNCHER_REQUEST"))
-    readonly property list<string> helperCommand: ["/usr/bin/python3", "-B", Quickshell.env("HARMONY_LAUNCHER_HELPER") || Quickshell.shellPath("launcher_entry.py")]
+    readonly property string privateRoot: {
+        const home = Quickshell.env("HOME");
+        const share = (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share").replace(/\/+$/, "") + "/harmony";
+        return Quickshell.shellPath("Launcher.qml") === share + "/dmenu/Launcher.qml" ? home + "/.local/lib/harmony/dmenu" : "";
+    }
+    readonly property string mediaHelper: compiledHelper("harmony-launcher-media")
+    readonly property string handoffHelper: compiledHelper("harmony-launcher-command")
+    function compiledHelper(name) {
+        return privateRoot ? privateRoot + "/" + name : Quickshell.shellPath("../build/" + name);
+    }
     readonly property var applications: Applications.rows(DesktopEntries.applications.values, icon => providers.icons.resolve(icon), exclusions.ids)
     // DesktopEntries has no ready flag. The initial empty model is ambiguous.
     property bool catalogueChanged: false
@@ -30,7 +39,8 @@ Scope {
     }
     LauncherProviders {
         id: providers
-        helperCommand: root.helperCommand
+        calculatorCommand: [root.handoffHelper, "--calculate", root.privateRoot ? root.privateRoot + "/calculator" : Quickshell.shellPath("calculator")]
+        mediaHelper: root.mediaHelper
         query: surface.card.effectiveQuery
         filesActive: opened && !root.stopping && surface.card.fileSearchEnabled
         contentActive: filesActive && root.contentSearchEnabled
@@ -189,7 +199,8 @@ Scope {
         launch.desktopId = target.value;
         launch.targetKind = target.kind;
         launch.startedSuccessfully = false;
-        launch.command = [...root.helperCommand, target.kind === "clipboard" ? "--copy-clipboard" : target.kind === "file" ? "--open-file" : "--launch-app", target.value];
+        launch.command = [root.handoffHelper, ...(Quickshell.env("HARMONY_UWSM_ACTIVE") === "1" ? ["--uwsm"] : []),
+            target.kind === "clipboard" ? "--copy-clipboard" : target.kind === "file" ? "--open-file" : "--launch-app", target.value];
         launch.running = true;
     }
 
@@ -230,7 +241,7 @@ Scope {
         } finally {
             stopDepth--;
         }
-        // Let the active Python helper finish its bounded handoff and cleanup.
+        // Let the active helper finish its bounded handoff and cleanup.
         maybeQuit();
         return "stopping";
     }
@@ -245,7 +256,7 @@ Scope {
             Qt.quit();
     }
 
-    // Keep the existing bounded UWSM/GTK handoff and ID validation in Python.
+    // The private helper owns the bounded UWSM/GTK handoff and ID validation.
     Process {
         id: launch
         property string desktopId: ""

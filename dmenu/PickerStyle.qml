@@ -68,7 +68,7 @@ QtObject {
         const ink = launcher ? (light ? muted : outline) : foreground;
         return Qt.rgba(ink.r, ink.g, ink.b, launcher ? 0.17 : 0.20);
     }
-    // Harmony's existing critical-battery/dictation red.
+    // Harmony's existing critical-battery red.
     readonly property color error: light ? "#A8334C" : "#de6e7c"
     readonly property color outline: colors.border
     readonly property color surface: Qt.rgba(base.r, base.g, base.b, SharedStyle.pickerSurfaceOpacity)

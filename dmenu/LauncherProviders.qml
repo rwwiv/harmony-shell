@@ -6,7 +6,8 @@ import "Icons.js" as Icons
 
 Scope {
     id: providers
-    required property list<string> helperCommand
+    required property list<string> calculatorCommand
+    required property string mediaHelper
     required property string query
     required property bool filesActive
     required property bool contentActive
@@ -27,14 +28,14 @@ Scope {
 
     FileQuery {
         id: fileQuery
-        command: [...providers.helperCommand, "--search-files"]
+        command: [providers.mediaHelper, "--search-files"]
         active: providers.filesActive
         query: providers.query
     }
 
     FileQuery {
         id: contentQuery
-        command: [...providers.helperCommand, "--search-contents"]
+        command: [providers.mediaHelper, "--search-contents"]
         operationName: "content-search"
         debounceMs: 600
         active: providers.contentActive
@@ -43,11 +44,12 @@ Scope {
 
     QueryWorker {
         id: calculationQuery
-        command: [...providers.helperCommand, "--calculate"]
+        command: providers.calculatorCommand
         operationName: "calculator"
         debounceMs: 60
         minimumLength: 1
         maximumResults: 1
+        timeoutMs: 1000
         acceptedStatuses: ["ok", "invalid", "unavailable", "timeout", "error"]
         rowIsValid: row => row !== null && typeof row.value === "string" && row.value.length > 0 && row.value.length <= 4096 && !/[\r\n\u0000]/.test(row.value)
         active: providers.calculatorActive
@@ -56,15 +58,15 @@ Scope {
 
     ClipboardResults {
         id: clipboardResults
-        previewCommand: [...providers.helperCommand, "--preview-clipboard"]
+        previewCommand: [providers.mediaHelper, "--preview-clipboard"]
         active: providers.clipboardActive
         query: providers.query
     }
 
     IconResults {
         id: iconResults
-        command: [...providers.helperCommand, "--refresh-icons"]
-        watchCommand: [...providers.helperCommand, "--watch-icons"]
+        command: [providers.mediaHelper, "--refresh-icons"]
+        watchCommand: [providers.mediaHelper, "--watch-icons"]
         active: providers.iconsActive
         opened: providers.opened
         names: providers.iconNames
@@ -99,6 +101,7 @@ Scope {
 
     component FileQuery: QueryWorker {
         operationName: "file-search"
+        timeoutMs: 2000
         rowIsValid: row => row !== null && typeof row.name === "string" && typeof row.path === "string" && row.path.startsWith("/") && typeof row.uri === "string" && row.uri.startsWith("file:///")
     }
 

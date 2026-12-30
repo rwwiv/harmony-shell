@@ -10,3 +10,9 @@ function helpers(resourceDirectory, home, dataHome, helperRoot, shareRoot) {
     return resources === share.replace(/\/$/, "") + "/harmony-panel"
         ? home + "/.local/lib/harmony/harmony-panel" : resources;
 }
+
+function compiledPanelHelper(resourceDirectory, home, dataHome, name) {
+    const resources = resourceDirectory.replace(/\/$/, "");
+    const installed = helpers(resources, home, dataHome, "", "");
+    return (installed === resources ? resources + "/../build" : installed) + "/" + name;
+}
