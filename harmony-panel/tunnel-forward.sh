@@ -41,7 +41,7 @@ case "$1" in
             remote) flag=-R ;;
             *) echo 'invalid forwarding direction' >&2; exit 1 ;;
         esac
-        # Bound by TimeoutStartSec. Never retry a possibly accepted request.
+        # Bound by the unit's timeout wrapper. Never retry a possibly accepted request.
         while [ ! -S "$control" ]; do
             kill -0 "${MAINPID:?}" 2>/dev/null || exit 1
             sleep 0.05

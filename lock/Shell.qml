@@ -338,6 +338,18 @@ Scope {
             root.mayRetire = true;
         }
     }
+    // Hold a shared lock per locked display. Closing stdin also releases
+    // the gate if the locker exits without an explicit unlock.
+    Process {
+        command: ["/usr/bin/flock", "--shared", "--no-fork",
+            Quickshell.env("XDG_RUNTIME_DIR") + "/harmony-tunnel-pause", "/usr/bin/cat"]
+        stdinEnabled: true
+        running: root.requested
+        onExited: (code, status) => {
+            if (root.requested)
+                console.warn("harmony-lock: tunnel pause exited while locking", code, status);
+        }
+    }
     WlSessionLock {
         id: sessionLock
 

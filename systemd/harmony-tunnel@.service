@@ -15,16 +15,19 @@ StateDirectoryMode=0700
 EnvironmentFile=%E/harmony/tunnels/%i.env
 Environment=SSH_ASKPASS_REQUIRE=never
 UnsetEnvironment=SSH_ASKPASS TUNNELCTL_ASKPASS_SOCKET TUNNELCTL_ASKPASS_PID
-ExecStartPre=/bin/sh %h/.local/lib/harmony/harmony-panel/tunnel-forward.sh cleanup
+ExecStartPre=/usr/bin/timeout -k 2s 30s /bin/sh %h/.local/lib/harmony/harmony-panel/tunnel-forward.sh cleanup
+# Wait for all Harmony lockers to release their shared locks before starting SSH.
+ExecStartPre=/usr/bin/flock --exclusive --no-fork %t/harmony-tunnel-pause /usr/bin/true
 ExecStart=/usr/bin/ssh -N -T -M -S %t/harmony-tunnel-%i/ctl -E %t/harmony-tunnel-%i/error \
     -o ForkAfterAuthentication=no -o ControlPersist=no -o BatchMode=yes \
     -o ClearAllForwardings=yes -o StreamLocalBindUnlink=no \
     -o PermitLocalCommand=no -o RemoteCommand=none -o LogLevel=ERROR \
     -o ConnectTimeout=10 -o ConnectionAttempts=1 \
     -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -- ${DESTINATION}
-ExecStartPost=/bin/sh %h/.local/lib/harmony/harmony-panel/tunnel-forward.sh forward
+ExecStartPost=/usr/bin/timeout -k 2s 30s /bin/sh %h/.local/lib/harmony/harmony-panel/tunnel-forward.sh forward
 ExecStopPost=/bin/sh %h/.local/lib/harmony/harmony-panel/tunnel-forward.sh stopped
-TimeoutStartSec=30
+# Only the pause is unbounded. The forward hook bounds SSH setup and forwarding.
+TimeoutStartSec=infinity
 TimeoutStopSec=8
 KillMode=control-group
 Restart=always

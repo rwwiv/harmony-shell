@@ -45,6 +45,10 @@ confirmed the forwarding request, not that the destination application is
 healthy. Reverse Unix socket reconnects may require the remote administrator
 to configure `StreamLocalBindUnlink`.
 
+Harmony leaves connected tunnels alone when locking. New starts and
+reconnects wait in `start-pre` until unlock, before SSH can prompt the
+agent. This doesn't cancel an authentication request already in progress.
+
 The package includes `harmony-tunnel@.service`. There is no `tunnelctl
 install` step. Saved definitions stay in `$XDG_CONFIG_HOME/tunnelctl/`
 (normally `~/.config/tunnelctl/`). Enabling or retrying generates a private
