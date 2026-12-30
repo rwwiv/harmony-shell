@@ -145,7 +145,7 @@ requests stay native; shared selector keyboard handling owns the dropdown.
 
 Controls places the optional brightness slider above two labelled 44px switch
 rows. The cup and moon name the modes; the track and accessible checked state
-show their values. Keep awake shows intent; the DND dot uses confirmed state.
+show their values. Keep awake shows intent; the slashed bell uses confirmed DND state.
 
 The former Controls grid used 20px tray art. The tray popover's shared
 `trayArtSize` token is 16px; menu icons keep TrayItemIcon's implicit 12px size.
@@ -1055,25 +1055,14 @@ Keyboard navigation restores keyboard feedback normally. This is local to histor
 
 Status circles use 5px diameter and 2px aligned edge gaps in a 12×12px paint grid
 with 1px padding inside the original fixed 14×14px canvas, retaining its center.
-One is centered; two form a vertical pair; three form an upward triangle
-with recording above DND and Keep awake. The geometry helper supports four in a
-2×2 square, without adding a fourth service. Circles remain round regardless of
+One is vertically centered; two form a vertical pair with recording above
+Keep awake. Circles remain round regardless of
 the corner setting. Confirmed states have opaque fills; unknown after a
 confirmed recording draws a transparent centre with a 1.5px attention border
 inside the same 5px footprint. Each uses the same shadow-only copy as bar
 icons and clock, behind its unlayered paint. Antialiased edges still blend
-with their background. The canvas occupies existing right padding, nominally 7px
-from the default screen edge, preserving the original center at screen width minus
-14px. The single-dot fill ends 11.5px from that edge; the three-dot fill ends 8px away.
-The historical 4px stripe reservation still determines module and workspace
-positions. Historical dot clearance measurements below describe that older stripe;
-the current three-dot cluster has 4px from `100%` ink and 8px to the screen edge.
-Collision handling can shift the canvas right: hiding the battery or placing
-Controls or microphone last puts its center 12px from the edge in the fixture.
-The battery-error fixture retains the 14px center inset. The 2px minimum canvas
-margin permits a 9px center inset if trailing content requires it.
-The recording target still begins 2px after actual percentage ink and spans 38px
-vertically through the right edge. Passive circles have no separate input handlers.
+with their background. If the cluster doesn't fit, recording moves it to
+the edge. Keep awake alone has no separate input handler.
 The unknown ring's name is "Recording status unknown", with "Opens Capture" as
 its description. Activation requests Screenshot on the bar's own screen through
 the existing capture admission gate; busy or launch-pending requests do not open.

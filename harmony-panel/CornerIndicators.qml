@@ -6,7 +6,6 @@ Item {
     id: root
     property bool animationsEnabled: true
     property var controller: null
-    property var dndEnabled: null
     property var inhibited: null
     property bool anyPopupOpen: false
     // Extend the local 28px target leftward, away from the clock text.
@@ -14,7 +13,7 @@ Item {
     readonly property real targetWidth: width + hitPadding
     property real barHeight: 38
     readonly property bool recordingVisible: controller !== null && controller.indicatorVisible === true
-    readonly property int count: Number(recordingVisible) + Number(dndEnabled === true) + Number(inhibited === true)
+    readonly property int count: activeIndicators.length
     readonly property var activeIndicators: [
         {
             name: "panelRecordingIndicator",
@@ -22,13 +21,6 @@ Item {
             ring: root.controller !== null && root.controller.active === null,
             active: recordingVisible,
             label: ""
-        },
-        {
-            name: "panelDndIndicator",
-            // Zenbones light magenta and green hold contrast on the light bar.
-            color: Shared.PopupStyle.light ? "#88507D" : "#B28FE8",
-            active: dndEnabled === true,
-            label: "Do not disturb enabled"
         },
         {
             name: "panelAwakeIndicator",
@@ -40,15 +32,6 @@ Item {
     // State changes alter only the inner paint, never the host's center anchor.
     width: 14
     height: count ? 14 : 0
-    function dotPosition(total, index) {
-        if (total === 1)
-            return Qt.point(8, 4.5);
-        if (total === 2)
-            return Qt.point(8, 1 + index * 7);
-        if (total === 3)
-            return index === 0 ? Qt.point(4.5, 1) : Qt.point(1 + (index - 1) * 7, 8);
-        return Qt.point(1 + (index % 2) * 7, 1 + Math.floor(index / 2) * 7);
-    }
     RecordingButton {
         id: recording
         animationsEnabled: root.animationsEnabled
@@ -73,9 +56,8 @@ Item {
             id: indicator
             required property var modelData
             required property int index
-            readonly property point position: root.dotPosition(root.count, index)
-            x: position.x
-            y: position.y
+            x: 8
+            y: root.count === 1 ? 4.5 : 1 + index * 7
             width: 5
             height: 5
             Shared.BarForegroundShadow {

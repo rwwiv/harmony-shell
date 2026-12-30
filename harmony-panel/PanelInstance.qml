@@ -518,7 +518,6 @@ Scope {
             animationsEnabled: root.animationsEnabled
             objectName: "panelCornerIndicators"
             controller: root.services.recordingState || null
-            dndEnabled: root.services.dndState ? root.services.dndState.enabled : null
             inhibited: root.services.idleState ? root.services.idleState.enabled : null
             // Optical compensation: 5px dots sit 4px closer than 18px Now playing artwork.
             // Exclude the clock slot and trailing dot canvas padding from the gap.

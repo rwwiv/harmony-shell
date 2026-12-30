@@ -276,9 +276,9 @@ normal and Do Not Disturb states. The unread dot is independent of that height.
   notification art are not Harmony's glyphs.
 - *Example:* a Bluetooth device's battery is BatteryIcon, the bar's battery, at
   0.75 on the row's line.
-- *Counterexample:* the corner cluster's purple and green dots are mode marks,
-  not depictions of Do not disturb and Keep awake, so they stay dots while the
-  controls use a bell and a cup. Tailscale's own tray art and Harmony's
+- *Counterexample:* the green Keep awake dot is a mode mark, not a second
+  cup icon. The slashed notification bell alone marks Do not disturb on the bar.
+  Tailscale's own tray art and Harmony's
   shield both stay: the art is the app's and is never redrawn.
 - *Native implementation:* Custom's unknown "?" uses CustomIcon kind
   `"unknown"` in each glyph slot, scaled 0.72 inside the battery body; the power
@@ -931,7 +931,7 @@ invent guarantees the API does not give.
   - **Meaning lives in the role and the form,** never in hue alone. Every mark
     that says something needs you carries its fact in accessible text.
   - **Other hues keep their own jobs** and never stand in for the attention
-    red's facts: the bar's purple Do not disturb and green Keep awake, Battery's
+    red's facts: the bar's green Keep awake dot, Battery's
     level bands, the urgent amber, and app art.
 - *Owner:* the palette owns the attention hue as a named role beside On paint
   and the error ink. A listed hue is owned by the component that draws its one
