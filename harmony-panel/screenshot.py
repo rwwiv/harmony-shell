@@ -191,7 +191,8 @@ def check_editor_result(code, log, target):
     for raw in log:
         line = raw.decode(errors="replace")
         tail = (tail + line)[-4096:]
-        if any(marker in line for marker in ("Error while saving file:", "Error serializing image:", "Error writing image to stdout:")):
+        if any(marker in line for marker in ("Error while saving file:", "Error while saving file '",
+                                             "Error serializing image:", "Error writing image to stdout:")):
             save_error = line.strip()[:2048]
     if code:
         raise RuntimeError(f"Satty exited {code}: {tail.strip()}")
