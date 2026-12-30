@@ -14,8 +14,8 @@ from gi.repository import Gio, GLib
 
 MANAGER = "org.freedesktop.systemd1"
 ROOT = "/org/freedesktop/systemd1"
-PREFIXES = ("harmony-tunnel@", "tunnelctl@", "harmony-trial@")
-UNIT_PATHS = tuple(ROOT + "/unit/" + p.replace("-", "_2d").replace("@", "_40") for p in PREFIXES)
+UNIT_PREFIX = "harmony-tunnel@"
+UNIT_PATH_PREFIX = ROOT + "/unit/" + UNIT_PREFIX.replace("-", "_2d").replace("@", "_40")
 ESCAPES = str.maketrans({"\\": "\\\\", '"': '\\"'})
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -99,24 +99,6 @@ def last_failure(name):
         return None
 
 
-def clear_legacy_listener(item):
-    # A systemctl stop of the old worker could leave its Unix listener behind.
-    # Only use the old record on first migration, after checking unit ownership.
-    if item["direction"] != "local" or not item["local"].startswith("/"):
-        return
-    path = Path(item["local"])
-    record = STATE / "tunnelctl" / (item["name"] + ".json")
-    try:
-        info = path.lstat()
-        previous = json.loads(record.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return
-    identity = dict(path=str(path), device=info.st_dev, inode=info.st_ino, ctimeNs=info.st_ctime_ns)
-    if (stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid()
-            and isinstance(previous, dict) and previous.get("listener") == identity):
-        path.unlink()
-
-
 def emit(**fields):
     print(json.dumps(dict(version=1, **fields), separators=(",", ":")), flush=True)
 
@@ -150,27 +132,15 @@ class Controller:
         return state in ("enabled", "enabled-runtime")
 
     def units(self):
-        rows, = self.call("ListUnitsByPatterns", "(asas)", [], [p + "*.service" for p in PREFIXES])
+        rows, = self.call("ListUnitsByPatterns", "(asas)", [], [UNIT_PREFIX + "*.service"])
         return {row[0]: (row[3], row[4]) for row in rows}
-
-    def conflict(self, name, units):
-        for prefix, label in (("tunnelctl@", "legacy"), ("harmony-trial@", "trial")):
-            unit = f"{prefix}{name}.service"
-            if units.get(unit, ("inactive",))[0] not in ("inactive", "failed"):
-                return label
-            if self.enabled(unit):
-                return label
-        return None
 
     def row(self, item, units):
         name = item["name"]
-        unit = f"harmony-tunnel@{name}.service"
+        unit = f"{UNIT_PREFIX}{name}.service"
         active, sub = units.get(unit, ("inactive", "dead"))
         enabled = self.enabled(unit)
-        state = self.conflict(name, units)
-        if state:
-            enabled = True
-        elif active == "active" and sub == "running":
+        if active == "active" and sub == "running":
             # Type=exec stays activating until the forwarding request succeeds.
             state = "up"
             self.connected.add(name)
@@ -209,11 +179,8 @@ class Controller:
         operation = request.get("operation")
         if operation not in ("up", "down", "create"):
             raise ValueError("unknown tunnel operation")
-        conflict = self.conflict(name, self.units())
-        if conflict:
-            raise ValueError(f"stop the {conflict} tunnel first")
         path = DEFINITIONS / f"{name}.json"
-        unit = f"harmony-tunnel@{name}.service"
+        unit = f"{UNIT_PREFIX}{name}.service"
         if operation == "create":
             item = definition(request)
             publish(path, json.dumps(item) + "\n", create=True)
@@ -223,10 +190,7 @@ class Controller:
             self.call("DisableUnitFiles", "(asb)", [unit], False)
             self.call("Reload")
             return self.call("StopUnit", "(ss)", unit, "replace")[0]
-        env = ENVIRONMENT / f"{name}.env"
-        if not env.exists():
-            clear_legacy_listener(item)
-        publish(env, environment(item))
+        publish(ENVIRONMENT / f"{name}.env", environment(item))
         if not self.enabled(unit):
             self.call("EnableUnitFiles", "(asbb)", [unit], False, False)
             self.call("Reload")
@@ -299,13 +263,13 @@ class Controller:
                     return
                 ok = result == "done"
                 emit(id=ident, ok=ok, error="" if ok else "Tunnel change failed. Check its details.")
-            elif unit.startswith(PREFIXES):
+            elif unit.startswith(UNIT_PREFIX):
                 self.schedule()
         elif member == "UnitFilesChanged" or member == "Reloading":
             self.schedule()
-        elif member in ("UnitNew", "UnitRemoved") and params.unpack()[0].startswith(PREFIXES):
+        elif member in ("UnitNew", "UnitRemoved") and params.unpack()[0].startswith(UNIT_PREFIX):
             self.schedule()
-        elif member == "PropertiesChanged" and path.startswith(UNIT_PATHS):
+        elif member == "PropertiesChanged" and path.startswith(UNIT_PATH_PREFIX):
             self.schedule()
 
     def run(self):

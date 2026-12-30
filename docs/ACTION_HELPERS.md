@@ -49,42 +49,22 @@ Harmony leaves connected tunnels alone when locking. New starts and
 reconnects wait in `start-pre` until unlock, before SSH can prompt the
 agent. This doesn't cancel an authentication request already in progress.
 
-The package includes `harmony-tunnel@.service`. There is no `tunnelctl
-install` step. Saved definitions stay in `$XDG_CONFIG_HOME/tunnelctl/`
+The package includes `harmony-tunnel@.service`. Harmony saves definitions
+in `$XDG_CONFIG_HOME/tunnelctl/`
 (normally `~/.config/tunnelctl/`). Enabling or retrying generates a private
 environment file under `$XDG_CONFIG_HOME/harmony/tunnels/`. Stop the tunnel
 before editing its JSON, then enable it again. Do not edit the generated file.
 
-### Moving an existing tunnel
-
-Before upgrading, note which tunnels are enabled. Turn them off in the old
-panel or run the following for each legacy instance. This interrupts that
-tunnel. Don't do it from a session that depends on it.
+To check an enabled tunnel:
 
 ```bash
 name=YOUR_TUNNEL
-systemctl --user disable --now "tunnelctl@$name.service"
-systemctl --user show "tunnelctl@$name.service" -p ActiveState -p UnitFileState
-```
-
-Expect `ActiveState=inactive` and `UnitFileState=disabled`. If not, check
-`systemctl --user status "tunnelctl@$name.service" --no-pager` before
-continuing. For a prototype trial, run `python3 -B dev/examples/tunnels/trial.py
-stop "$name"` from the checkout instead. Harmony blocks the new controls
-while a legacy or trial instance with that name is active or enabled.
-
-After upgrading, run `systemctl --user daemon-reload` and load the updated
-panel. Turn the previously enabled rows back on, then check:
-
-```bash
 systemctl --user show "harmony-tunnel@$name.service" -p ActiveState -p SubState -p UnitFileState
 ```
 
 Expect `active`, `running` and `enabled`. If it keeps retrying, inspect
 `journalctl --user -u "harmony-tunnel@$name.service" -n 30 --no-pager`
-and the row's details. Correct the cause and choose **Retry**. To roll
-back, turn the new row off before restoring the old package and enabling
-the old unit. Neither the installer nor the panel migrates running connections.
+and the row's details. Correct the cause and choose **Retry**.
 
 ## Screenshots and recording status
 

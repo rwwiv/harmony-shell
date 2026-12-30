@@ -16,7 +16,6 @@ Controls.Control {
     property bool expanded: false
     readonly property bool current: controller?.available === true
     readonly property bool broken: Tunnels.needsAttention(tunnel, current)
-    readonly property bool conflicted: Tunnels.conflicted(tunnel)
     readonly property bool pending: !!controller && controller.pending(tunnel.name)
     objectName: "tunnelRow_" + tunnel.name
     padding: 0
@@ -82,15 +81,6 @@ Controls.Control {
                         : PopupStyle.light ? PopupStyle.secondary : Qt.darker(PopupStyle.secondary, 1.15)
                     elide: Text.ElideRight
                 }
-                Controls.Label {
-                    Layout.fillWidth: true
-                    visible: root.current && root.conflicted
-                    text: root.tunnel.state === "legacy" ? qsTr("Stop and disable the old tunnelctl unit to migrate.")
-                        : qsTr("Stop the trial unit and disable it if enabled.")
-                    font.pixelSize: Style.quietSize
-                    color: root.adwaita?.secondary ?? PopupStyle.secondary
-                    wrapMode: Text.Wrap
-                }
             }
             PopupDetailCommand {
                 adwaita: root.adwaita
@@ -98,7 +88,7 @@ Controls.Control {
                 ringInset: !!root.adwaita
                 objectName: "tunnelRetry_" + root.tunnel.name
                 readonly property var failedRequest: root.controller?.actionFailure?.request
-                visible: root.current && !root.conflicted && (["failed", "dropped"].includes(root.tunnel.state)
+                visible: root.current && (["failed", "dropped"].includes(root.tunnel.state)
                     || (root.tunnel.state === "stopped" && failedRequest?.operation === "up" && failedRequest?.name === root.tunnel.name))
                 enabled: root.controller?.writable === true
                 animationsEnabled: root.animationsEnabled
@@ -113,7 +103,6 @@ Controls.Control {
                 adwaita: root.adwaita
                 objectName: "tunnelSwitch_" + root.tunnel.name
                 size: "inline"
-                visible: !root.conflicted
                 animationsEnabled: root.animationsEnabled
                 value: root.controller ? root.controller.shownValue(root.tunnel.name) : null
                 pending: root.pending
@@ -122,7 +111,6 @@ Controls.Control {
                 onClicked: root.controller.request(root.tunnel.name, !value)
             }
             Item {
-                visible: !root.conflicted
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: Style.popupTrailingActionWidth
                 implicitHeight: Style.popupTrailingActionWidth
@@ -152,7 +140,7 @@ Controls.Control {
             }
         }
         ExpandingSection {
-            expanded: root.expanded && !root.conflicted
+            expanded: root.expanded
             animationsEnabled: root.animationsEnabled
             focusTarget: disclosure
             Layout.fillWidth: true

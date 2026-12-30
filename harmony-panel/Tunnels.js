@@ -1,6 +1,6 @@
 .pragma library
 
-var states = ["stopped", "connecting", "up", "dropped", "failed", "legacy", "trial"];
+var states = ["stopped", "connecting", "up", "dropped", "failed"];
 
 function object(value) {
     return !!value && typeof value === "object" && !Array.isArray(value);
@@ -31,15 +31,11 @@ function validReply(value) {
         && typeof value.ok === "boolean" && typeof value.error === "string";
 }
 
-function conflicted(tunnel) {
-    return tunnel.state === "legacy" || tunnel.state === "trial";
-}
-
 function status(tunnel, current) {
     if (!current)
         return "Unknown";
-    return ({stopped: "Stopped", connecting: "Connecting…", up: "Connected", dropped: "Dropped", failed: "Connection failed",
-            legacy: "Legacy tunnel", trial: "Trial tunnel"})[tunnel.state] || "Unknown";
+    return ({stopped: "Stopped", connecting: "Connecting…", up: "Connected", dropped: "Dropped",
+            failed: "Connection failed"})[tunnel.state] || "Unknown";
 }
 
 function summary(tunnels, available) {
@@ -51,8 +47,7 @@ function summary(tunnels, available) {
 }
 
 function needsAttention(tunnel, current) {
-    return current && (conflicted(tunnel) || (tunnel.enabled &&
-        (["dropped", "failed"].includes(tunnel.state) || tunnel.retrying)));
+    return current && tunnel.enabled && (["dropped", "failed"].includes(tunnel.state) || tunnel.retrying);
 }
 
 function matchesDraft(tunnel, draft) {

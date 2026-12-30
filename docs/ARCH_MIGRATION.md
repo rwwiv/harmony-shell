@@ -28,7 +28,6 @@ reports the current user's home wrappers, user unit fragments and drop-ins,
 and running Harmony processes it can identify from their runtime paths.
 Note which units are enabled. The audit doesn't change anything in your home
 or stop processes. For `.pkg.tar.zst` archives, use Python 3.14 or newer.
-If you use SSH tunnels, [stop the old units before upgrading](ACTION_HELPERS.md#moving-an-existing-tunnel).
 
 ```bash
 python3 -B deploy/prepare_arch_install.py \

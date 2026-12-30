@@ -5,9 +5,6 @@ For local development without Arch packages, see the
 
 ## Arch packages
 
-If you use `tunnelctl`, [move the existing tunnels](../docs/ACTION_HELPERS.md#moving-an-existing-tunnel)
-before replacing the old package. The new template does not take over existing units.
-
 Run `makepkg -fsi` from the checkout as your desktop user. The local recipe
 builds the working tree, including uncommitted changes. `-f` rebuilds even
 when the previous package has the same version. To install only the shell,

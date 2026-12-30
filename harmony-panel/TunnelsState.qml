@@ -33,7 +33,7 @@ Scope {
     }
     function request(name, enabled) {
         const tunnel = tunnels.find(item => item.name === name);
-        if (!writable || typeof enabled !== "boolean" || !tunnel || Tunnels.conflicted(tunnel))
+        if (!writable || typeof enabled !== "boolean" || !tunnel)
             return false;
         dispatch({name: name, operation: enabled ? "up" : "down"});
         return true;
