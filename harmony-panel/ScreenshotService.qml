@@ -4,7 +4,8 @@ import Quickshell.Io
 
 Scope {
     id: root
-    required property string helperPath
+    required property string helperDirectory
+    property string errorText: ""
     property bool active: true
     property string socketPath: ""
     property bool ready: false
@@ -16,11 +17,13 @@ Scope {
             return;
         starting = true;
         ready = false;
-        socketPath = String(Quickshell.env("XDG_RUNTIME_DIR")) + "/harmony-screenshot-" + Date.now() + "-" + Math.floor(Math.random() * 1000000000) + ".sock";
+        socketPath = String(Quickshell.env("XDG_RUNTIME_DIR")) + "/harmony-panel-" + Date.now() + "-" + Math.floor(Math.random() * 1000000000) + ".sock";
         startup.start();
         worker.running = true;
     }
     function stopped() {
+        if (active && !errorText)
+            errorText = "shared screenshot listener unavailable";
         ready = false;
         starting = false;
         startup.stop();
@@ -50,7 +53,8 @@ Scope {
         id: startup
         interval: 5000
         onTriggered: {
-            console.error("harmony screenshot: listener startup timed out");
+            root.errorText = "shared screenshot listener startup timed out";
+            console.error("harmony screenshot:", root.errorText);
             root.ready = false;
             worker.running = false;
             root.stopped();
@@ -67,18 +71,21 @@ Scope {
     }
     Process {
         id: worker
-        command: ["/usr/bin/python3", "-B", root.helperPath, "--serve", root.socketPath]
+        command: ["/usr/bin/python3", "-B", root.helperDirectory + "/backend_server.py", root.socketPath]
         stdinEnabled: true
         onRunningChanged: if (!running)
             root.stopped()
         stdout: SplitParser {
             onRead: line => {
+                if (!root.starting || !worker.running)
+                    return;
                 try {
                     if (line.length > 4096 || JSON.parse(line).ready !== true)
                         throw new Error("Invalid listener readiness response");
                     if (!root.active)
                         return;
                     root.starting = false;
+                    root.errorText = "";
                     root.ready = true;
                     startup.stop();
                     stable.restart();

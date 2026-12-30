@@ -51,6 +51,48 @@ The bar also accepts `show`, `hide` and `visible`. If there is no resident, chec
 To restart just the panel, run
 `systemctl --user kill --kill-whom=main --signal=SIGUSR1 harmony-shell.service`.
 
+## Screenshot backend
+
+The panel starts the shared Python listener (`backend_server.py`) at startup,
+not on capture. Screenshots are the only operations it serves so far.
+
+The handler writes one private PNG. A clipboard failure doesn't
+prevent saving. Dismiss the preview to save the original or select it to
+annotate with Satty. Escape in the selector still cancels before capture.
+If Satty fails or produces no valid output (including Escape or copy only),
+Harmony saves the staged original or leaves an already saved file untouched.
+Editing from a saved screenshot's notification atomically replaces that file
+only after validating the private edit and checking the original is unchanged.
+A detected external change leaves the file alone. That check
+can't exclude an external writer racing the final rename.
+
+For a **source-only check**, run `quickshell --path "$PWD/screenshot-preview.qml"`
+from the checkout. This starts only the screenshot workflow, without
+deploying, changing settings or taking a screenshot.
+In another terminal in the checkout, check readiness:
+
+```sh
+quickshell ipc --path "$PWD/screenshot-preview.qml" call screenshotPreview status
+```
+
+Once `listenerReady` and `workerReady` are true and `error` is empty,
+replace `status` with `capture` or `captureDisplay` for a real screenshot.
+Call `preview false`
+before capture to save directly and notify after the overlay closes, or
+`preview true` to restore the preview.
+These actions use the real desktop, clipboard and screenshot folder. Live
+verification of focus, mixed-scale output, clipboard, notifications and
+Satty is still required. The guardian continues accepted edits and recovery
+after listener failure. If the guardian itself dies, check the screenshot
+folder and private runtime original manually. Nothing replays on restart.
+
+Finish or cancel the selection, dismiss any preview and finish editing first.
+Stop only the trial from the checkout:
+
+```sh
+quickshell kill --path "$PWD/screenshot-preview.qml"
+```
+
 ## Live settings
 
 Edit `${XDG_CONFIG_HOME:-$HOME/.config}/harmony/settings.jsonc`. It accepts

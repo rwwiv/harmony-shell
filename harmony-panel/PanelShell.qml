@@ -387,7 +387,7 @@ Scope {
     }
     ScreenshotService {
         id: screenshotWorker
-        helperPath: root.helperDirectory + "/screenshot.py"
+        helperDirectory: root.helperDirectory
         active: root.primaryPanel && root.nativeScreenshot
     }
     ScreenshotLauncher {
@@ -450,7 +450,7 @@ Scope {
             return true;
         }
         function status(): string {
-            return JSON.stringify({ busy: screenshotSurface.busy, preview: screenshotSurface.previewEnabled, listenerReady: screenshotWorker.ready, workerReady: screenshotSurface.ready, notificationContextSynced: root.notificationState === null || root.notificationState.contextSynced, error: screenshotSurface.errorText });
+            return JSON.stringify({ backend: "shared", busy: screenshotSurface.busy, preview: screenshotSurface.previewEnabled, listenerReady: screenshotWorker.ready, workerReady: screenshotSurface.ready, notificationContextSynced: root.notificationState === null || root.notificationState.contextSynced, error: screenshotSurface.errorText || screenshotWorker.errorText });
         }
     }
     BarVisibility {

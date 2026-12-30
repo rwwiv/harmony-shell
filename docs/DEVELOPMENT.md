@@ -65,3 +65,10 @@ shadowing a system install. It does not activate anything:
 stage_home=$(mktemp -d)
 python3 -B deploy/dev_setup.py --install --destdir "$stage_home"
 ```
+
+## Screenshot readiness
+
+On a running panel, `harmony-ipc panel screenshot status` should report
+`"backend": "shared"`, `listenerReady` and `workerReady` both true, and
+an empty `error`. For the source-only preview, see “Screenshot backend”
+in the checkout's `harmony-panel/README.md`.

@@ -323,12 +323,11 @@ Scope {
 
     function validDirectory(path) {
         const prefix = runtimeDirectory + "/harmony-screenshot-";
-        return runtimeDirectory.startsWith("/") && path.startsWith(prefix) && /^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length));
+        return typeof path === "string" && runtimeDirectory.startsWith("/") && path.startsWith(prefix) && /^[A-Za-z0-9_-]+$/.test(path.slice(prefix.length));
     }
 
     function exportFrames() {
         const token = generation;
-        sources = [];
         const selected = outputs.instances.filter(w => {
             const overlap = Geometry.intersection(selection, w.screen);
             return overlap.width > 0 && overlap.height > 0;
@@ -338,37 +337,36 @@ Scope {
             fail("Selection does not intersect a display");
             return;
         }
+        // Callbacks can arrive in any order. Fix the compositing order first.
+        sources = selected.map((w, index) => ({
+            path: directory + "/" + index + ".bmp",
+            x: w.screen.x,
+            y: w.screen.y,
+            width: w.screen.width,
+            height: w.screen.height,
+            pixelWidth: w.copy.sourceSize.width,
+            pixelHeight: w.copy.sourceSize.height
+        }));
         deadline.restart();
         selected.forEach((w, index) => {
-            // This frame is only transport to the cropper, not the final image.
-            // PNG encoding here blocks QML and compresses a whole output twice.
-            const path = directory + "/" + index + ".bmp";
-            const descriptor = {
-                path: path,
-                x: w.screen.x,
-                y: w.screen.y,
-                width: w.screen.width,
-                height: w.screen.height,
-                pixelWidth: w.copy.sourceSize.width,
-                pixelHeight: w.copy.sourceSize.height
-            };
+            if (token !== root.generation)
+                return;
             const accepted = w.copy.grabToImage(result => {
                 if (token !== root.generation)
                     return;
                 const readbackMs = Date.now() - root.saveStartedAt;
                 const encodeStartedAt = Date.now();
-                if (!result.saveToFile(path)) {
+                if (!result.saveToFile(root.sources[index].path)) {
                     root.fail("Could not save the frozen display frame");
                     return;
                 }
                 console.info("harmony screenshot: frame_export", "output=" + w.screen.name, "readbackMs=" + readbackMs, "encodeMs=" + (Date.now() - encodeStartedAt));
-                root.sources = root.sources.concat([descriptor]);
                 root.pendingFrames--;
                 if (root.pendingFrames === 0) {
                     // All frozen pixels are now independent of the overlay.
                     // File encoding and clipboard ownership do not need input.
                     root.shown = false;
-                    deadline.interval = 30000;
+                    deadline.interval = 35000;
                     deadline.restart();
                     root.exportRequest = client.request("export", {
                         rect: root.selection,

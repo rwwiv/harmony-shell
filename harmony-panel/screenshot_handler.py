@@ -14,15 +14,17 @@ import re
 import select
 import time
 import socket
-import signal
 import ctypes
 import array
 import threading
+import stat
+import zlib
 from datetime import datetime
 
 from PIL import Image
 
 GUARDIAN = None
+SCREENSHOT_NAME = re.compile(r"screenshot-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{6}\.png")
 
 
 def intersect(a, b):
@@ -56,9 +58,9 @@ def export(request):
     size = (max(1, pixel_round(width * scale)), max(1, pixel_round(height * scale)))
     if size[0] * size[1] > 150_000_000:
         raise ValueError("Screenshot exceeds the 150 megapixel limit")
-    output = Image.new("RGB", size)
+    output = None
     for source, overlap in pieces:
-        with Image.open(source["path"]) as image:
+        with Image.open(source["path"], formats=["BMP"]) as image:
             if image.size != (source["pixelWidth"], source["pixelHeight"]):
                 # Qt's integer logical grab size cannot represent every physical
                 # size at fractional DPR. Normalize the at-most-one-logical-pixel
@@ -77,18 +79,31 @@ def export(request):
                       pixel_round((right - x) * scale), pixel_round((bottom - y) * scale))
             target_size = (target[2] - target[0], target[3] - target[1])
             if min(target_size) > 0:
-                if all(value.is_integer() for value in crop) and target_size == (int(crop[2] - crop[0]), int(crop[3] - crop[1])):
-                    tile = image.crop(tuple(int(value) for value in crop)).convert("RGB")
+                if crop == (0, 0, *image.size) and target_size == image.size:
+                    image.load()
+                    tile = image
+                elif all(value.is_integer() for value in crop) and target_size == (int(crop[2] - crop[0]), int(crop[3] - crop[1])):
+                    tile = image.crop(crop)
                 else:
-                    tile = image.resize(target_size, Image.Resampling.LANCZOS, box=crop).convert("RGB")
-                output.paste(tile, target[:2])
+                    tile = image.resize(target_size, Image.Resampling.LANCZOS, box=crop)
+                if tile.mode != "RGB":
+                    tile = tile.convert("RGB")
+                if len(pieces) == 1 and target == (0, 0, *size):
+                    output = tile
+                    output.info.clear()  # Don't export transport metadata.
+                else:
+                    if output is None:
+                        output = Image.new("RGB", size)
+                    output.paste(tile, target[:2])
+    if output is None:
+        raise ValueError("Selection does not cover a pixel")
     composed = time.monotonic()
     directory = Path(tempfile.mkdtemp(prefix="harmony-shot-", dir=runtime_directory()))
     path = directory / (datetime.now().strftime("screenshot-%Y-%m-%d_%H-%M-%S-%f") + ".png")
     try:
         with path.open("xb") as stream:
             os.chmod(path, 0o600)
-            output.save(stream, format="PNG", compress_level=1)
+            output.save(stream, format="PNG", compress_level=1, compress_type=zlib.Z_RLE)
     except BaseException:
         shutil.rmtree(directory)
         raise
@@ -100,6 +115,7 @@ def export(request):
     except (OSError, RuntimeError) as exc:
         recovery = save_staged(str(path))
         raise RuntimeError(f"Screenshot guardian unavailable; original saved at {recovery}") from exc
+    registered = time.monotonic()
     warning = ""
     try:
         with path.open("rb") as stream:
@@ -107,13 +123,16 @@ def export(request):
     except (OSError, subprocess.SubprocessError) as exc:
         warning = "Could not copy the screenshot to clipboard"
         syslog.syslog(syslog.LOG_ERR, f"harmony screenshot clipboard: {exc}")
-    finished = time.monotonic()
+    copied = time.monotonic()
     if not request.get("deferSave", False):
         path = save_staged(str(path))
+    finished = time.monotonic()
     return {"path": str(path), "warning": warning, "timings": {
         "composeMs": round((composed - started) * 1000, 1),
         "pngMs": round((encoded - composed) * 1000, 1),
-        "clipboardMs": round((finished - encoded) * 1000, 1),
+        "guardianMs": round((registered - encoded) * 1000, 1),
+        "clipboardMs": round((copied - registered) * 1000, 1),
+        "saveMs": round((finished - copied) * 1000, 1),
         "totalMs": round((finished - started) * 1000, 1),
     }}
 
@@ -130,7 +149,7 @@ def staged_path(value):
     runtime = runtime_directory()
     if (path.parent.parent != runtime
             or not re.fullmatch(r"harmony-shot-[A-Za-z0-9_-]+", path.parent.name)
-            or not re.fullmatch(r"screenshot-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{6}\.png", path.name)
+            or not SCREENSHOT_NAME.fullmatch(path.name)
             or path.parent.is_symlink() or path.is_symlink()):
         raise ValueError("Invalid staged screenshot path")
     return path
@@ -182,7 +201,24 @@ def report_failure(summary, detail):
         syslog.syslog(syslog.LOG_ERR, f"harmony screenshot error notification: {error}")
 
 
-def check_editor_result(code, log, target):
+def identity(info):
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid():
+        raise RuntimeError("Expected a private screenshot file")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def validate_edit(file):
+    # verify() checks PNG integrity without decoding the pixels.
+    with Image.open(file, formats=["PNG"]) as image:
+        if image.width * image.height > 150_000_000:
+            raise ValueError("Oversized Satty output")
+        image.verify()
+    file.seek(0)
+    with Image.open(file, formats=["PNG"]) as image:
+        image.load()
+
+
+def check_editor_result(code, log):
     # Satty can report a failed Save and still exit successfully on Escape.
     # Do not mistake that for intentional cancellation and delete the original.
     log.seek(0)
@@ -198,15 +234,29 @@ def check_editor_result(code, log, target):
         raise RuntimeError(f"Satty exited {code}: {tail.strip()}")
     if save_error:
         raise RuntimeError(save_error)
-    if target.exists():
+
+
+def publish_edit(candidate, target, original):
+    with os.fdopen(os.open(candidate, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        identity(os.fstat(file.fileno()))
+        os.fchmod(file.fileno(), 0o600)
+        stamp = identity(os.fstat(file.fileno()))
         try:
-            with Image.open(target) as image:
-                image.verify()
-        except (OSError, SyntaxError, ValueError) as error:
+            validate_edit(file)
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError, zlib.error) as error:
             raise RuntimeError("Satty output is incomplete or invalid: " + str(error)) from error
+        os.fsync(file.fileno())
+        if identity(candidate.lstat()) != stamp:
+            raise RuntimeError("Satty output changed during validation")
+        if original is None:
+            os.link(candidate, target)
+        else:
+            if identity(target.lstat()) != original:
+                raise RuntimeError("Saved screenshot changed during editing")
+            os.replace(candidate, target)
 
 
-def run_editor(value, acknowledge=False, ack_fd=None, held_lock=None, accepted=None):
+def run_editor(value, held_lock=None, accepted=None, original=None):
     path = Path(value)
     staged = path.parent.name.startswith("harmony-shot-")
     if staged:
@@ -221,28 +271,27 @@ def run_editor(value, acknowledge=False, ack_fd=None, held_lock=None, accepted=N
                 return
         target = destination(path) if staged else path
         try:
-            if acknowledge:
-                # Confirm ownership before the launcher exits. The supervisor
-                # already holds the stage lock and owns failure recovery.
-                if accepted is not None:
-                    accepted()
-                else:
-                    os.write(sys.stdout.fileno() if ack_fd is None else ack_fd, b"READY\n")
+            if not staged and original is None:
+                original = identity(path.lstat())
+            if accepted is not None:
+                # The guardian now holds the stage lock and owns recovery.
+                accepted()
             satty = shutil.which("satty")
             if not satty:
                 raise RuntimeError("Satty is not installed")
-            if staged and target.exists():
-                raise FileExistsError("Screenshot destination already exists: " + str(target))
             target.parent.mkdir(parents=True, exist_ok=True)
-            command = [satty, "--filename", "-", "--output-filename", str(target),
-                       "--copy-command", "/usr/bin/wl-copy", "--actions-on-escape", "exit"]
-            # An empty config prevents save-on-copy/exit settings from turning
-            # cancellation into a save. Saving/copying remains explicit in Satty.
-            with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", dir=runtime_directory()) as config:
-                config.write("[general]\nsave-after-copy = false\n")
-                config.flush()
-                command.extend(["--config", config.name])
+            # A private sibling keeps Satty away from the original and allows
+            # atomic publication without copying the validated output again.
+            with tempfile.TemporaryDirectory(prefix=".harmony-edit-", dir=target.parent) as work:
+                candidate = Path(work) / "candidate.png"
+                config = Path(work) / "satty.toml"
+                config.write_text("[general]\nsave-after-copy = false\n")
+                command = [satty, "--filename", "-", "--output-filename", str(candidate),
+                           "--copy-command", "/usr/bin/wl-copy", "--actions-on-escape", "exit",
+                           "--config", str(config)]
                 with path.open("rb") as image, tempfile.TemporaryFile() as log:
+                    if not staged and identity(os.fstat(image.fileno())) != original:
+                        raise RuntimeError("Saved screenshot changed before editing")
                     child = subprocess.Popen(command, stdin=image, stdout=log, stderr=log)
                     syslog.syslog(syslog.LOG_INFO, f"harmony screenshot editor started: pid={child.pid}")
                     try:
@@ -251,10 +300,14 @@ def run_editor(value, acknowledge=False, ack_fd=None, held_lock=None, accepted=N
                         child.kill()
                         child.wait(timeout=5)
                         raise
-                    check_editor_result(code, log, target)
+                    check_editor_result(code, log)
+                if candidate.exists():
+                    publish_edit(candidate, target, original)
+                elif staged:
+                    persist_image(path, target)
             if staged:
                 shutil.rmtree(path.parent)
-            syslog.syslog(syslog.LOG_INFO, "harmony screenshot editor closed: " + ("saved" if target.exists() else "discarded unsaved capture"))
+            syslog.syslog(syslog.LOG_INFO, "harmony screenshot editor closed: " + str(target))
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             recovery = str(path)
             if staged and path.exists():
@@ -269,22 +322,13 @@ def run_editor(value, acknowledge=False, ack_fd=None, held_lock=None, accepted=N
             report_failure("Screenshot editor failed", f"{error}\nOriginal preserved at {recovery}")
 
 
-def annotate(path, ownership=None):
-    if not Path(path).is_file():
-        raise FileNotFoundError("Screenshot input is unavailable: " + path)
-    if GUARDIAN is None:
-        return run_editor(path, held_lock=ownership)
-    return GUARDIAN.submit("annotate", {"path": path}, ownership)
-
-
-def detach(keep=-1):
+def detach(keep):
     """Continue accepted image ownership, never inherit a panel/socket pipe."""
     os.setsid()
     ctypes.CDLL(None).prctl(1, 0)
-    keep = (keep,) if isinstance(keep, int) else keep
     for entry in Path("/proc/self/fd").iterdir():
         fd = int(entry.name)
-        if fd > 2 and fd not in keep:
+        if fd > 2 and fd != keep:
             try:
                 os.close(fd)
             except OSError:
@@ -379,7 +423,7 @@ def guardian_loop(channel):
         try:
             args = request["args"]
             if request["operation"] == "annotate":
-                run_editor(args["path"], acknowledge=True, held_lock=ownership, accepted=accepted)
+                run_editor(args["path"], held_lock=ownership, accepted=accepted)
                 if not acknowledged:
                     reply(request["id"], False, "Screenshot editor did not accept ownership")
             else:
@@ -440,6 +484,9 @@ def guardian_loop(channel):
                         reply(request["id"])
                     elif operation == "recover":
                         path = str(staged_path(request["args"]["path"]))
+                        if len(recoveries) >= 64:
+                            # Direct saves can finish long before their grace expires.
+                            recoveries = {p: r for p, r in recoveries.items() if Path(p).exists()}
                         if len(recoveries) >= 64 and path not in recoveries:
                             raise RuntimeError("Screenshot recovery queue is full")
                         recoveries[path] = {"next": time.monotonic() + min(60, max(0, request["args"].get("grace", 60))), "errors": 0}
@@ -483,7 +530,7 @@ def guardian_loop(channel):
     channel.close()
 
 
-def dispatch(request, leases, directories=None):
+def dispatch(request, leases, directories):
     operation = request.get("operation")
     args = request.get("args", {})
     if not isinstance(args, dict):
@@ -494,10 +541,14 @@ def dispatch(request, leases, directories=None):
         # Creation and registration are one guardian operation. A hard kill
         # before this response cannot strand private full-frame pixels.
         directory = GUARDIAN.submit("prepare", {})["directory"]
-        if directories is not None:
-            directories.add(directory)
+        directories.add(directory)
         return {"directory": directory}
     if operation == "export":
+        for index, source in enumerate(args["sources"]):
+            frame = Path(source["path"])
+            if (str(frame.parent) not in directories or frame.name != f"{index}.bmp"
+                    or frame.is_symlink() or not frame.is_file()):
+                raise ValueError("Invalid frozen frame path")
         result = export(args)
         # Hand off the notification before replying so it survives a worker exit.
         if args.get("notify") and not args.get("deferSave"):
@@ -510,24 +561,31 @@ def dispatch(request, leases, directories=None):
         return result
     if operation == "cleanup":
         directory = args["directory"]
-        if directories is not None and directory not in directories:
+        if directory not in directories:
             raise ValueError("Screenshot temporary directory is not owned by this client")
         if GUARDIAN is None:
             raise RuntimeError("The startup screenshot guardian is unavailable")
         GUARDIAN.submit("cleanup", {"directory": directory})
-        if directories is not None:
-            directories.discard(directory)
+        directories.discard(directory)
         return {}
     if operation not in ("save", "annotate", "notify", "adopt"):
-        raise ValueError("Unknown screenshot operation")
+        raise NotImplementedError("Unknown screenshot operation")
     path = args["path"]
     if not isinstance(path, str) or len(path) > 4096:
         raise ValueError("Invalid screenshot path")
+    if operation == "annotate" and Path(path).parent.name.startswith("harmony-shot-"):
+        staged_path(path)
+    elif operation in ("annotate", "notify"):
+        saved = Path(path)
+        if saved != destination(saved) or not SCREENSHOT_NAME.fullmatch(saved.name):
+            raise ValueError("Invalid saved screenshot path")
+        identity(saved.lstat())
     if operation == "adopt":
         stage = staged_path(path)
         lock = (stage.parent / "owner.lock").open("a")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            identity(stage.lstat())
         except BaseException:
             lock.close()
             raise
@@ -539,7 +597,9 @@ def dispatch(request, leases, directories=None):
     lock = leases.pop(path, None)
     if operation == "annotate":
         try:
-            annotate(path, ownership=lock)
+            if not Path(path).is_file():
+                raise FileNotFoundError("Screenshot input is unavailable: " + path)
+            GUARDIAN.submit("annotate", {"path": path}, lock)
         finally:
             if lock is not None:
                 lock.close()
@@ -560,134 +620,28 @@ def dispatch(request, leases, directories=None):
     return {}
 
 
-def connection(client):
-    leases = {}
-    directories = set()
-    previous = 0
-    try:
-        client.settimeout(86410)
-        with client.makefile("rb") as stream:
-            while True:
-                line = stream.readline(MAX_FRAME + 1)
-                if not line:
-                    return
-                if len(line) > MAX_FRAME or not line.endswith(b"\n"):
-                    raise ValueError("Oversized screenshot request")
-                request = json.loads(line)
-                if not isinstance(request, dict):
-                    raise ValueError("Invalid screenshot request")
-                ident = request.get("id")
-                if type(ident) is not int or not previous < ident <= 2147483647:
-                    raise ValueError("Invalid screenshot request ID")
-                previous = ident
-                try:
-                    result = dispatch(request, leases, directories)
-                    reply = {"id": ident, "ok": True, "result": result}
-                except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
-                    print(f"harmony screenshot operation={request.get('operation')} id={ident}: {exc}", file=sys.stderr, flush=True)
-                    reply = {"id": ident, "ok": False, "error": str(exc)[:2048]}
-                client.sendall((json.dumps(reply) + "\n").encode())
-    finally:
-        for lock in leases.values():
+class Session:
+    """Own frozen frames and preview leases for one ordered client."""
+
+    def __init__(self):
+        self.leases = {}
+        self.directories = set()
+
+    def dispatch(self, request):
+        return dispatch(request, self.leases, self.directories)
+
+    def close(self):
+        for lock in self.leases.values():
             lock.close()
-        for directory in directories:
+        for directory in self.directories:
             try:
-                if GUARDIAN is not None:
-                    GUARDIAN.submit("cleanup", {"directory": directory})
-                else:
-                    cleanup(directory)
-            except (OSError, ValueError) as exc:
+                GUARDIAN.submit("cleanup", {"directory": directory})
+            except (OSError, RuntimeError, ValueError) as exc:
                 print(f"harmony screenshot cleanup directory={directory}: {exc}", file=sys.stderr, flush=True)
 
 
-def serve(path):
-    """Private socket, bounded connection threads, startup-only resident guardian."""
-    global GUARDIAN
-    socket_path = Path(path)
-    if socket_path.parent != runtime_directory() or not re.fullmatch(r"harmony-screenshot-[A-Za-z0-9_-]+\.sock", socket_path.name):
-        raise ValueError("Invalid screenshot socket path")
-    clients = set()
-    client_lock = threading.Lock()
-    admission = threading.BoundedSemaphore(16)
-    if os.getpgrp() != os.getpid():
-        os.setsid()
-    owner = os.getpid()
-    def terminate(_signum, _frame):
-        raise SystemExit(0)
-    signal.signal(signal.SIGTERM, terminate)
-    parent = os.getppid()
-    ctypes.CDLL(None).prctl(1, signal.SIGTERM)
-    if os.getppid() != parent:
-        return
-    with socket.socket(socket.AF_UNIX) as server:
-        server.bind(path)  # Never replace a live or unknown existing endpoint.
-        os.chmod(path, 0o600)
-        server.listen(8)
-        server.settimeout(1)
-        reader, writer = os.pipe()
-        if os.fork() == 0:
-            try:
-                detach(reader)
-                while os.read(reader, 1):
-                    pass
-                try:
-                    os.killpg(owner, signal.SIGTERM)
-                    time.sleep(1)
-                    os.killpg(owner, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                socket_path.unlink(missing_ok=True)
-            finally:
-                os._exit(0)
-        os.close(reader)
-        GUARDIAN = Guardian()
-        print(json.dumps({"ready": True}), flush=True)
-        def handle(client):
-            try:
-                connection(client)
-            except (OSError, ValueError, RuntimeError, TypeError) as exc:
-                print(f"harmony screenshot connection: {exc}", file=sys.stderr, flush=True)
-            finally:
-                client.close()
-                with client_lock:
-                    clients.discard(client)
-                admission.release()
-        try:
-            while True:
-                if GUARDIAN.failed or os.waitpid(GUARDIAN.pid, os.WNOHANG)[0]:
-                    raise RuntimeError("Screenshot guardian exited")
-                try:
-                    client, _ = server.accept()
-                except TimeoutError:
-                    continue
-                if not admission.acquire(blocking=False):
-                    client.close()
-                    print("harmony screenshot: client limit reached", file=sys.stderr, flush=True)
-                    continue
-                with client_lock:
-                    clients.add(client)
-                thread = threading.Thread(target=handle, args=(client,), daemon=True)
-                try:
-                    thread.start()
-                except RuntimeError:
-                    with client_lock:
-                        clients.discard(client)
-                    client.close()
-                    admission.release()
-                    raise
-        finally:
-            os.close(writer)
-            socket_path.unlink(missing_ok=True)
-            GUARDIAN.close()
-            with client_lock:
-                for client in clients:
-                    try:
-                        client.shutdown(socket.SHUT_RDWR)
-                    except OSError:
-                        pass
-
-
 def notify(path, warning=""):
+    original = identity(Path(path).lstat())
     result = subprocess.run(
         ["notify-send", "--app-name=Harmony Screenshot", "--icon=camera-photo-symbolic",
          "--hint=string:image-path:" + path, "--expire-time=10000",
@@ -697,7 +651,7 @@ def notify(path, warning=""):
         capture_output=True, text=True, timeout=86400, check=True,
     )
     if result.stdout.strip() in ("default", "annotate"):
-        annotate(path)
+        run_editor(path, original=original)
 
 
 def cleanup(directory):
@@ -707,36 +661,3 @@ def cleanup(directory):
         raise ValueError("Invalid screenshot temporary directory")
     if path.exists():
         shutil.rmtree(path)
-
-
-def main():
-    try:
-        command = sys.argv[1]
-        if command == "--serve":
-            serve(sys.argv[2])
-        elif command == "export":
-            print(json.dumps(export(json.loads(sys.argv[2]))), flush=True)
-        elif command == "annotate":
-            annotate(sys.argv[2])
-        elif command == "editor":
-            run_editor(sys.argv[2], acknowledge=sys.argv[3:] == ["--ack"])
-        elif command == "save":
-            save_staged(sys.argv[2])
-        elif command == "notify":
-            notify(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
-        elif command == "cleanup":
-            cleanup(sys.argv[2])
-        else:
-            raise ValueError("Unknown screenshot operation")
-    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-        message = f"harmony screenshot: {exc}"
-        print(message, file=sys.stderr, flush=True)
-        syslog.syslog(syslog.LOG_ERR, message)
-        if sys.argv[1] in ("notify", "save", "editor"):
-            report_failure("Screenshot action failed", str(exc))
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

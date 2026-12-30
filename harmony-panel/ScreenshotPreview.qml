@@ -11,6 +11,8 @@ import "ScreenshotResult.js" as Result
 Scope {
     id: root
     property var screenshotService: null
+    property int adoption: 0
+    property int annotation: 0
     property string focusedScreen: ""
     property bool suppressed: false
     property bool shown: false
@@ -24,27 +26,19 @@ Scope {
     property bool ownsStagedImage: false
     property var targetScreen: null
     property real remainingMs: 5000
-    property bool actionPending: false
-    property bool actionStarted: false
+    readonly property bool actionPending: actionPath !== ""
     property string actionPath: ""
     property var alerts: []
     property bool alertPending: false
     property bool alertStarted: false
-    Component.onDestruction: {
-        root.saveOriginal();
-        // Until the detached supervisor acknowledges its lock, a reload must
-        // recover the pending input. A locked editor capture is left alone.
-        if (root.actionPending && root.actionPath)
-            root.savePath(root.actionPath);
-    }
+    Component.onDestruction: root.saveOriginal()
 
     function savePath(stagedPath) {
-        client.request("save", {
-            path: stagedPath
-        });
+        client.request("save", {path: stagedPath});
     }
     function saveOriginal() {
-        if (ownsStagedImage && path) {
+        if ((adoption || ownsStagedImage) && path) {
+            adoption = 0;
             ownsStagedImage = false;
             savePath(path);
         }
@@ -68,6 +62,8 @@ Scope {
 
     function present(result) {
         dismiss("immediate");
+        if (result.warning)
+            reportError("Screenshot clipboard failed", result.warning);
         if (suppressed) {
             savePath(result.path);
             return;
@@ -78,21 +74,21 @@ Scope {
             reportError("Screenshot preview unavailable", "No display is available. Saving the screenshot instead.");
             return;
         }
-        path = result.path;
-        if (!client.request("adopt", {
-            path: path
-        })) {
-            savePath(path);
+        adoption = client.request("adopt", {path: result.path});
+        if (!adoption) {
+            savePath(result.path);
             reportError("Screenshot preview unavailable", "Screenshot listener is unavailable. Saving the original instead.");
-            path = "";
+            targetScreen = null;
             return;
         }
+        path = result.path;
+    }
+    function showImage() {
+        adoption = 0;
         ownsStagedImage = true;
         remainingMs = 5000;
         shown = true;
         syncHold();
-        if (result.warning)
-            reportError("Screenshot clipboard failed", result.warning);
     }
     function dismiss(mode = "slide") {
         if (mode === "immediate" || !shown || !contentReady || !animationsEnabled) {
@@ -173,34 +169,30 @@ Scope {
         if (!shown || !contentReady || exiting || !path || actionPending)
             return;
         actionPath = path;
-        actionPending = true;
-        actionStarted = false;
         syncHold();
-        actionDeadline.start();
-        const accepted = client.request("annotate", {
-            path: actionPath
-        });
-        if (!accepted) {
+        annotation = client.request("annotate", {path: actionPath});
+        if (!annotation) {
             annotationFinished(false, "Screenshot listener is unavailable");
             return;
         }
-        // The detached editor supervisor now decides save versus discard.
-        // A helper launch failure below saves the original for recovery.
+        // Never race the guardian with a save if the handoff reply is lost.
         ownsStagedImage = false;
         dismiss("fade");
     }
-    function annotationFinished(success, detail = "") {
+    function annotationFinished(success, detail = "", uncertain = false) {
         if (!actionPending)
             return;
-        actionPending = false;
-        actionDeadline.stop();
-        if (success) {
-            if (path === actionPath && !exiting)
-                dismiss("fade");
-        } else {
-            savePath(actionPath);
-            reportError("Could not open Satty", detail || "Saving the original screenshot instead. Try again.");
+        annotation = 0;
+        if (!success) {
+            if (path === actionPath)
+                ownsStagedImage = false;
+            if (!uncertain)
+                savePath(actionPath);
+            reportError(uncertain ? "Satty handoff unconfirmed" : "Could not open Satty", detail || "Saving the original screenshot instead. Try again.");
         }
+        if (path === actionPath && !exiting)
+            dismiss("fade");
+        actionPath = "";
         syncHold();
     }
     function reportError(summary, detail) {
@@ -278,11 +270,6 @@ Scope {
         onFinished: root.finishDismiss()
     }
     Timer {
-        id: actionDeadline
-        interval: 10000
-        onTriggered: root.annotationFinished(false, "Satty launch timed out. Saving the original instead.")
-    }
-    Timer {
         id: alertDeadline
         interval: 5000
         onTriggered: root.alertFinished(false)
@@ -290,10 +277,27 @@ Scope {
     ScreenshotClient {
         id: client
         socketPath: root.screenshotService ? root.screenshotService.socketPath : ""
-        onFinished: (id, operation, success, result, error) => {
-            if (operation === "annotate")
-                root.annotationFinished(success, error);
-            else if (!success)
+        onReadyChanged: {
+            if (!ready && root.ownsStagedImage) {
+                root.ownsStagedImage = false;
+                root.dismiss("immediate");
+                root.reportError("Screenshot preview disconnected", "Check your screenshot folder for the original.");
+            }
+        }
+        onFinished: (id, operation, success, result, error, uncertain) => {
+            if (id === root.adoption) {
+                if (success)
+                    root.showImage();
+                else {
+                    // A lost reply leaves recovery to the owner, not dismissal.
+                    if (uncertain)
+                        root.adoption = 0;
+                    root.dismiss("immediate");
+                    root.reportError("Screenshot preview unavailable", error);
+                }
+            } else if (id === root.annotation)
+                root.annotationFinished(success, error, uncertain);
+            else if (!success && operation !== "adopt")
                 root.reportError("Screenshot action failed", error);
         }
     }
@@ -340,7 +344,7 @@ Scope {
         ScreenshotThumbnail {
             id: thumbnail
             x: root.slideOffset + swipeOffset
-            source: Result.fileUrl(root.path)
+            source: Result.fileUrl(root.shown ? root.path : "")
             sizeScale: window.sizeScale
             opacity: root.contentReady && imageStatus === Image.Ready ? root.fadeAmount : 0
             animationsEnabled: root.animationsEnabled
