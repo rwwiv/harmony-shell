@@ -602,7 +602,7 @@ def main():
             install_home_files(changes)
             if not args.destdir:
                 restart_updated_locker(home, changes)
-    except (InstallError, stage.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+    except (InstallError, stage.StageError, OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print(f"install: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
