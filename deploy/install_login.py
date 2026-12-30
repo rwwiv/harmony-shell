@@ -18,7 +18,7 @@ THEME = Path("usr/share/sddm/themes/harmony")
 AUTH_FILES = (
     "AuthScene.qml", "AuthStyle.qml", "AuthClock.qml", "PositionShift.qml", "StatusLabel.qml",
     "StartupIndicator.qml", "HarmonyMark.qml", "AuthButton.qml", "AuthIcon.qml",
-    "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml", "PowerMenu.qml",
+    "AuthChoice.qml", "ChoiceRow.qml", "CredentialField.qml", "CredentialMask.qml", "PowerMenu.qml",
 )
 SHARED_FILES = (
     *(f"components/auth/{name}" for name in AUTH_FILES),

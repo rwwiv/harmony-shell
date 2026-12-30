@@ -151,6 +151,9 @@ The production theme uses the compositor's configured keymap.
 During password verification, retain the submitted bullet count in disabled grey
 instead of reverting to the Password placeholder. Clear the actual response and
 editor history immediately; only the count is retained in the credential view.
+The mask paints 7-unit circles on 9-unit centers, independent of the text font.
+Long input scrolls with the native caret and shows only complete dots in its lane.
+The leading dots fade when earlier dots have scrolled out of view.
 Clear that count on retry, request replacement/withdrawal or leaving the surface.
 Submission and verification share a request identity; state changes alone must
 not be mistaken for a new credential request.

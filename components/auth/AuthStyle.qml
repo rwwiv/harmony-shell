@@ -45,6 +45,8 @@ QtObject {
     readonly property real activityDotGap: px(6)
     readonly property real inlineDotSize: px(3)
     readonly property real inlineDotGap: px(4)
+    readonly property real passwordDotSize: px(7)
+    readonly property real passwordDotPitch: px(9)
     readonly property real activityTopInset: px(4)
     // Harmony's existing transcription opacity loop.
     readonly property int activityFadeDuration: 300

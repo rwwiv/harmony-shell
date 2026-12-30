@@ -14,7 +14,9 @@ FocusScope {
     property bool capsLock: false
     property bool echoResponse: false
     property bool usernameEntry: false
-    readonly property string maskGlyph: "●"
+    // A blank native mask keeps password editing and its clipboard protections.
+    // Only the cell advance is font-derived; CredentialMask paints the circles.
+    readonly property string maskCell: " "
     readonly property real promptInset: 4
     property string prompt: "Password"
     property string requestKey: ""
@@ -80,7 +82,7 @@ FocusScope {
         draftState.submittedLength = input.length;
         // Capture the rendered origin before clearing the editor or moving
         // focus. TextInput may have scrolled horizontally.
-        draftState.submittedMaskX = root.revealed ? 0 : input.positionToRectangle(0).x;
+        draftState.submittedMaskX = input.leftPadding + (root.revealed ? 0 : input.positionToRectangle(0).x);
         draftState.submittedOnce = true;
         draftState.revealRequested = false;
         if (visible)
@@ -131,6 +133,13 @@ FocusScope {
         property bool submittedOnce: false
         property int submittedLength: 0
         property real submittedMaskX: 0
+    }
+
+    TextMetrics {
+        id: maskMetrics
+        text: root.maskCell
+        font.family: root.style.fontFamily
+        font.pixelSize: root.style.contentSize
     }
 
     Timer {
@@ -188,7 +197,7 @@ FocusScope {
                 focus: true
                 activeFocusOnTab: true
                 echoMode: root.revealed ? TextInput.Normal : TextInput.Password
-                passwordCharacter: root.maskGlyph
+                passwordCharacter: root.maskCell
                 passwordMaskDelay: 0
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 selectByMouse: false
@@ -197,6 +206,7 @@ FocusScope {
                 onPressAndHold: event => event.accepted = true
                 font.family: root.style.fontFamily
                 font.pixelSize: root.style.contentSize
+                font.letterSpacing: root.revealed ? 0 : root.style.passwordDotPitch - maskMetrics.advanceWidth
                 color: enabled ? root.style.foreground : root.style.disabled
                 selectionColor: root.style.palette.button.focus
                 selectedTextColor: root.style.foreground
@@ -265,32 +275,21 @@ FocusScope {
         Accessible.ignored: true
     }
 
-    Item {
+    CredentialMask {
+        anchors.fill: editor
+        visible: !root.revealed && !root.pending && root.input !== null
+        style: root.style
+        nativeInput: root.input
+        ink: root.accepting ? root.style.foreground : root.style.disabled
+    }
+
+    CredentialMask {
         anchors.fill: editor
         visible: root.pending && !root.echoResponse && draftState.submittedLength > 0
-        clip: true
-        Accessible.ignored: true
-        Controls.TextField {
-            width: parent.width
-            height: parent.height
-            // Restore the original mask origin without retaining the secret.
-            x: draftState.submittedMaskX - positionToRectangle(0).x
-            text: "x".repeat(Math.min(draftState.submittedLength, 128))
-            echoMode: TextInput.Password
-            passwordCharacter: root.maskGlyph
-            passwordMaskDelay: 0
-            autoScroll: false
-            enabled: false
-            readOnly: true
-            font.family: root.style.fontFamily
-            font.pixelSize: root.style.contentSize
-            color: root.style.disabled
-            verticalAlignment: TextInput.AlignVCenter
-            padding: 0
-            leftPadding: root.promptInset
-            background: null
-            Accessible.ignored: true
-        }
+        style: root.style
+        ink: root.style.disabled
+        submittedLength: draftState.submittedLength
+        submittedOrigin: draftState.submittedMaskX
     }
 
     Item {
