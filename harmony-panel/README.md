@@ -25,6 +25,11 @@ space. Stop it before starting the primary panel.
   and the radio is available. Bluetooth releases its own discovery during
   pairing and resumes after success; a failed pair keeps its error visible.
   Closing the popup releases only Harmony's discovery, not another client's.
+  When firewalld is running, expand the connected Wi-Fi network to select a
+  **Firewall zone**. NetworkManager applies the choice immediately and saves it
+  for future joins. **Default** clears the profile override. Zones that accept
+  incoming connections by default (`ACCEPT`), such as the stock `trusted`
+  zone, ask for confirmation first.
 - **Tailscale** shows routing in account context. Selecting an exit node starts
   routing through it; **None** stops exit-node routing. There is no separate
   switch.

@@ -14,6 +14,7 @@ Control {
     property bool animationsEnabled: true
     property bool current: true
     property Component summaryAction: null
+    property Component detailsControl: null
     property string summaryError: ""
     // Overrides the status line under the connection's name.
     property string statusText: ""
@@ -218,6 +219,12 @@ Control {
                 visible: root.wifi && Number.isFinite(root.reading.linkSpeedMbps) && root.reading.linkSpeedMbps > 0
                 label: qsTr("Link rate")
                 value: root.speed(root.reading.linkSpeedMbps)
+            }
+            Loader {
+                width: parent.width
+                active: root.current && root.expanded && root.detailsControl !== null
+                visible: active
+                sourceComponent: root.detailsControl
             }
             Item {
                 width: parent.width

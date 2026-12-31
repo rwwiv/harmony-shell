@@ -78,6 +78,7 @@ Controls.Control {
     }
 
     function highlight(index) {
+        scroll.stop();
         options.currentIndex = index;
         highlightedIdentity = optionIdentity(index);
         if (index >= 0)
@@ -90,6 +91,7 @@ Controls.Control {
         // A ListView reset may change currentIndex; only explicit navigation
         // arms an identity again after it disappears from the current model.
         const retained = highlightedIdentity;
+        scroll.stop();
         options.model = model;
         if (selectorDropdown.visible) {
             const index = indexFor(retained);
@@ -423,6 +425,13 @@ Controls.Control {
             keyNavigationEnabled: false
             keyNavigationWraps: false
             Keys.forwardTo: [root]
+            TouchpadScrollController {
+                id: scroll
+                flickable: options
+                enabled: selectorDropdown.visible && options.contentHeight > options.height
+                wheelStep: Style.popupChoiceRowHeight
+                onScrollInput: options.keyboardMode = false
+            }
             TapHandler {
                 onPressedChanged: if (pressed)
                     options.keyboardMode = false

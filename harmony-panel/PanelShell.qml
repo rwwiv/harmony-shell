@@ -43,6 +43,7 @@ Scope {
     readonly property alias batteryState: batteryState
     readonly property alias networkState: networkState
     readonly property alias portalProbe: portalProbe
+    readonly property alias wifiZones: wifiZones
     readonly property alias bluetoothState: bluetoothState
     readonly property alias bluetoothWireless: bluetoothWirelessService
     readonly property alias wifiWireless: networkManagerController
@@ -214,6 +215,11 @@ Scope {
         vpnState: root.vpnState
         network: networkState
         settings: panelSettings
+    }
+    WifiZoneState {
+        id: wifiZones
+        helperPath: root.helperDirectory + "/wifi_zone.py"
+        enabled: networkState.kernelSnapshot?.firewalld === true
     }
     BluetoothState {
         id: bluetoothState

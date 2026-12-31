@@ -32,6 +32,7 @@ Control {
         })
     property var controller: null
     property var portalProbe: null
+    property var wifiZones: null
     property var vpnState: null
     property bool signInFailed: false
     readonly property bool portalRequired: !!portalProbe && portalProbe.state === "portal" && !!wifiSsid && portalProbe.networkInterface === (networkActions.adapter ? networkActions.adapter.name : monitorWifi ? monitorWifi.interface : "") && portalProbe.associations[portalProbe.networkInterface]?.name === wifiSsid
@@ -46,7 +47,9 @@ Control {
     readonly property alias wifiDetails: wifiDetails
     // Row menus (Forget network) must join the popup's input region to take clicks.
     property PopupOverflow openRowMenu: null
-    readonly property Item dropdownSurface: openRowMenu ? openRowMenu.dropdownSurface : null
+    property WifiZoneEditor openZoneEditor: null
+    readonly property Item dropdownSurface: openZoneEditor?.selector.dropdown.visible
+        ? openZoneEditor.selector.dropdownSurface : openRowMenu?.dropdownSurface ?? null
     readonly property bool picking: networkActions.page === "nearby"
     readonly property var connections: networkState.connections || []
     property bool firstRead: false
@@ -122,6 +125,10 @@ Control {
     property var joinPresentation: null
     readonly property bool retainingJoinPresentation: !!joinPresentation && !!controller && !!networkActions.connectionContext && networkActions.connectionPending && !networkActions.localCredentialPrompt && networkActions.ownsLease && wirelessCurrent && observationsCurrent && !controlsUnavailable && !noAdapter && !confirmedOff && !powerBlocked && networkActions.connectionContext.owner === joinPresentation.owner && networkActions.connectionContext.requestId === joinPresentation.requestId && networkActions.adapterPath === joinPresentation.adapter && !(stationConnected && stationEntry && stationEntry.connected === true && networkActions.adapter.network === networkActions.connectionContext.path)
     readonly property bool canDisconnectDisplayed: networkActions.canDisconnect && stationConnected && !!stationEntry && stationEntry.connected === true && wifiSsid === stationEntry.name
+    readonly property string wifiInterface: wifiConnection?.interface || ""
+    readonly property string zoneTargetKey: networkActions.opened && wifiZones?.enabled
+        && wifiInterface && wifiSsid && stationConnected && stationEntry?.connected && !retainingJoinPresentation
+        && !disconnectPending && !powerOffPending ? JSON.stringify([wifiInterface, wifiSsid, stationEntry.path]) : ""
     function cacheJoinPresentation(context) {
         if (!context || context.outcome || !controller || context.requestId !== controller.requestId) {
             joinPresentation = null;
@@ -640,11 +647,14 @@ Control {
             password.text = "";
     }
     function closeDropdown() {
+        openZoneEditor?.selector.closeDropdown();
         for (const row of nearbyRows())
             row.command.menu.closeDropdown();
     }
     function handleEscape(reason) {
         navigationFocusReason = reason === undefined ? Qt.TabFocusReason : reason;
+        if (openZoneEditor?.handleEscape(navigationFocusReason))
+            return true;
         for (const row of nearbyRows())
             if (row.command.menu.handleEscape())
                 return true;
@@ -995,6 +1005,20 @@ Control {
         animationsEnabled: root.animationsEnabled
         onPressed: root.navigationFocusReason = visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason
         onKeyboardActivated: root.navigationFocusReason = Qt.TabFocusReason
+    }
+    Component {
+        id: zoneControl
+        WifiZoneEditor {
+            id: editor
+            service: root.wifiZones
+            target: root.zoneTargetKey ? {interface: JSON.parse(root.zoneTargetKey)[0], ssid: JSON.parse(root.zoneTargetKey)[1]} : null
+            writable: networkActions.idle
+            adwaita: root.adwaita
+            popupHost: root.popupHost
+            cornerScale: root.cornerScale
+            animationsEnabled: root.animationsEnabled
+            Component.onCompleted: root.openZoneEditor = editor
+        }
     }
     component NearbyRow: ColumnLayout {
         id: row
@@ -1406,6 +1430,7 @@ Control {
                         root.summaryMotion = false
                     statusText: root.retainingJoinPresentation ? root.joinPresentation.record.status : root.wifiSsid ? root.stationJoining ? qsTr("Joining…") : root.portalRequired ? qsTr("Sign-in required") : !root.wifiConnection ? qsTr("Details unknown") : "" : root.summaryRecord.status
                     summaryAction: root.controller ? disconnectLane : null
+                    detailsControl: root.zoneTargetKey ? zoneControl : null
                     summaryError: root.disconnectErrorSsid === root.wifiSsid ? root.disconnectError : ""
                     onSummaryErrorChanged: if (summaryError)
                         root.summaryMotion = false

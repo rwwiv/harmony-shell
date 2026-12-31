@@ -302,6 +302,11 @@ class Monitor:
         self.rfkill_failed = False
         self.bus = None
         self.wifi_failed = False
+        self.firewalld = False
+
+    def firewall_changed(self, bus, name, owner=None):
+        self.firewalld = bool(owner)
+        self.schedule()
 
     def emit(self, status):
         if status == self.last or self.stopped:
@@ -449,7 +454,7 @@ class Monitor:
         if self.stopped:
             return False
         try:
-            self.emit(self.collect())
+            self.emit(dict(self.collect(), firewalld=self.firewalld))
         except Exception as error:
             log_failure("snapshot", error)
             self.rates.previous = None
@@ -468,6 +473,12 @@ class Monitor:
         return True
 
     def run(self):
+        from gi.repository import Gio
+
+        # Observe ownership without starting an optional firewall daemon.
+        watch = Gio.bus_watch_name(
+            Gio.BusType.SYSTEM, "org.fedoraproject.FirewallD1", Gio.BusNameWatcherFlags.NONE,
+            self.firewall_changed, self.firewall_changed)
         try:
             self.sources.extend(self.glib_unix.signal_add(
                 self.glib.PRIORITY_DEFAULT, sig, self.stop)
@@ -478,6 +489,7 @@ class Monitor:
             if not self.stopped:
                 self.loop.run()
         finally:
+            Gio.bus_unwatch_name(watch)
             self.stopped = True
             for source in self.sources + [self.pending, self.netlink_watch]:
                 if source is not None:

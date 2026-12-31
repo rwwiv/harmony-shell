@@ -750,6 +750,7 @@ Scope {
                 centerPitch: systemButtons.centerPitch
                 controller: root.services.wifiWireless || null
                 portalProbe: root.services.portalProbe || null
+                wifiZones: root.services.wifiZones || null
                 vpnState: root.services.vpnState
                 onClosePopupRequested: root.coordinator.dismiss(root)
                 snapshot: root.services.networkState.snapshot

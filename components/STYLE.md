@@ -807,7 +807,9 @@ owner verification. The previous service-free fixture was removed with the old s
 - Popup frames and the launcher share `TouchpadScrollController.qml` for pixel
   gestures and release momentum. Keep mouse-wheel handling separate, stop momentum
   on close/reset, and never add a second tail after platform momentum.
-  `wheelStep` defaults to 48px. The launcher uses 96px, the stdin picker 84px
+  `wheelStep` defaults to 48px. Panel selectors glide one choice row per notch
+  and stop on keyboard navigation, model replacement or close.
+  The launcher uses 96px, the stdin picker 84px
   and notification history 240px. All glide over 220ms with OutCubic easing for unphased notches,
   including TouchPad-labelled wheels. Besides angle-only events, the captured
   120-angle/15-pixel signature counts as a notch (whole 120-unit multiples,

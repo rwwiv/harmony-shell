@@ -10,6 +10,7 @@ ModuleButton {
     property var controller: null
     property var adwaita: null
     property var portalProbe: null
+    property var wifiZones: null
     property var vpnState: null
     signal closePopupRequested
     readonly property var view: Network.view(snapshot)
@@ -38,6 +39,7 @@ ModuleButton {
         animationsEnabled: root.animationsEnabled
         controller: root.controller
         portalProbe: root.portalProbe
+        wifiZones: root.wifiZones
         vpnState: root.vpnState
         onClosePopupRequested: root.closePopupRequested()
         networkState: root.view

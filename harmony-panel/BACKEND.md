@@ -20,6 +20,10 @@ moving a resident to compiled code.
   Bluetooth state stay in Quickshell. Python workers handle kernel inventory,
   pairing, Tailscale, calendar, weather, system stats and session requests.
   Captive portal probes and notices run on network events when enabled.
+- While firewalld owns its bus name, `wifi_zone.py` reads the saved profile of the
+  active Wi-Fi station. Before applying, it checks the active connection,
+  profile UUID, previous zone and live zone list again. NetworkManager owns
+  authorization and persistence; Harmony does not edit firewalld rules.
 - `tunnels.py` subscribes to the user systemd manager and handles panel
   requests over one stdio connection. The manager supervises foreground
   OpenSSH instances independently of the panel. Only `active/running` is
