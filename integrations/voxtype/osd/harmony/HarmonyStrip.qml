@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 
 Rectangle {
     id: root
@@ -12,7 +13,7 @@ Rectangle {
     property color edgeColor: "#b4bdc3"
     property bool animationsEnabled: true
     // Synchronized with Harmony's PanelStyle/PopupStyle; no panel dependency.
-    readonly property real osdSurfaceOpacity: 0.75
+    readonly property real osdFeedbackOpacity: 0.65
     readonly property real osdSurfaceDarkening: 1.18
     readonly property real osdBorderWidth: 1
     readonly property real launcherEdgeOpacity: 0.10
@@ -20,23 +21,23 @@ Rectangle {
     readonly property color darkenedSurface: Qt.color(Qt.darker(surfaceColor, osdSurfaceDarkening))
     readonly property bool capturing: daemonState === "recording" || daemonState === "streaming"
     readonly property bool transcribing: daemonState === "transcribing"
-    readonly property bool showingDots: transcribing || flash !== null
-    readonly property color dotColor: !flash ? "#e0e0e0"
-        : flash.kind === "ok" ? "#4dd973"
-        : flash.kind === "empty" || flash.kind === "no_speech" ? "#f2cc4d" : "#f2594d"
+    readonly property bool compact: transcribing || flash !== null
+    readonly property string result: !flash ? ""
+        : flash.kind === "ok" ? "success"
+        : flash.kind === "empty" || flash.kind === "no_speech" ? "empty" : "error"
     readonly property real waveformFadeWidth: 20 * sizeScale
 
-    visible: capturing || showingDots
-    property real compactness: showingDots ? 1 : 0
+    visible: capturing || compact
+    property real compactness: compact ? 1 : 0
     Behavior on compactness {
         enabled: root.animationsEnabled
-        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
     }
-    readonly property real shift: animationsEnabled ? compactness : showingDots ? 1 : 0
+    readonly property real shift: animationsEnabled ? compactness : compact ? 1 : 0
     width: (300 + (64 - 300) * shift) * sizeScale
     height: (44 + (32 - 44) * shift) * sizeScale
     radius: height / 2
-    color: Qt.rgba(darkenedSurface.r, darkenedSurface.g, darkenedSurface.b, osdSurfaceOpacity)
+    color: Qt.rgba(darkenedSurface.r, darkenedSurface.g, darkenedSurface.b, osdFeedbackOpacity)
     border.width: osdBorderWidth
     border.color: Qt.rgba(edgeColor.r, edgeColor.g, edgeColor.b, launcherEdgeOpacity)
 
@@ -92,26 +93,32 @@ Rectangle {
         }
     }
 
-    property real glow: 0
-    onAnimationsEnabledChanged: if (!animationsEnabled) pulse.complete()
-    onFlashChanged: {
-        if (flash && animationsEnabled)
-            pulse.restart();
-        else
-            pulse.stop();
-    }
-    SequentialAnimation on glow {
-        id: pulse
-        running: false
-        NumberAnimation { from: 0; to: 1; duration: 140 }
-        NumberAnimation { to: 0; duration: 300 }
+    Shape {
+        anchors.centerIn: parent
+        width: 16
+        height: 16
+        scale: root.sizeScale
+        visible: root.result !== ""
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: root.result === "success" ? "#4dd973" : root.result === "empty" ? "#f2cc4d" : "#f2594d"
+            strokeWidth: 1.5
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathSvg {
+                path: root.result === "success" ? "M 3.5 8 L 6.5 11 L 12.5 5"
+                    : root.result === "empty" ? "M 4 8 H 12" : "M 4.5 4.5 L 11.5 11.5 M 11.5 4.5 L 4.5 11.5"
+            }
+        }
     }
 
     // Standalone copy of components/auth/StartupIndicator.qml's activity dots.
     Row {
         anchors.centerIn: parent
         spacing: 6 * root.sizeScale
-        visible: root.showingDots
+        visible: root.transcribing && root.result === ""
         Repeater {
             model: 3
             Rectangle {
@@ -121,18 +128,10 @@ Rectangle {
                 width: 6 * root.sizeScale
                 height: width
                 radius: width / 2
-                color: root.dotColor
-                opacity: root.flash ? 1 : root.animationsEnabled ? phaseOpacity : index === 1 ? 1 : 0.45
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: dot.width * 2
-                    height: width
-                    radius: width / 2
-                    color: dot.color
-                    opacity: root.flash && root.animationsEnabled ? 0.25 * root.glow : 0
-                }
+                color: "#e0e0e0"
+                opacity: root.animationsEnabled ? phaseOpacity : index === 1 ? 1 : 0.45
                 SequentialAnimation on phaseOpacity {
-                    running: dot.visible && root.animationsEnabled && !root.flash
+                    running: dot.visible && root.animationsEnabled
                     onStopped: dot.phaseOpacity = 0.35
                     loops: Animation.Infinite
                     PauseAnimation { duration: dot.index * 120 }

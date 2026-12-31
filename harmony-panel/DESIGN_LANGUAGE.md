@@ -1428,7 +1428,8 @@ but does not restore it between the animation and removal.
   RGB darkened by 1.18 in dark mode, alpha 0.75 in both modes) with a 1px
   `osdEdge` at 0.10 in dark mode.
   Native feedback uses `osdFeedbackSurface` at 0.65 in both modes, with a
-  neutral `#FAFAFA` tint in light mode. Default live notification cards use
+  neutral `#FAFAFA` tint in light mode. Voxtype matches the feedback fill alpha.
+  Default live notification cards use
   the shared OSD tint at 0.90 in light mode and 0.75 in dark mode. Members have
   no shadow, glow, halo or title. Each derives the size boost s from its own device pixel ratio,
   with content at `osdScale` 1.1 × s, a stadium for a single row, and the strip's 22·s end
@@ -1684,7 +1685,7 @@ compositions name the role, never the number (M7).
 | `m.disclosure` | 180ms, InOutCubic: space you opened | `disclosureMotionDuration` | `native` |
 | `m.settle` | 180ms, OutCubic: a released gesture returning | `settleMotionDuration` | `native` |
 | `m.morph` | 240ms, InOutCubic: a member's silhouette morph (protected) | `osdMorphDuration` | `native` |
-| `m.shift` | 140ms, OutCubic (Voxtype's synchronized copy, protected) | voxtype/HarmonyStrip.qml | `native` |
+| `m.shift` | 100ms, OutCubic (Voxtype, protected) | voxtype/HarmonyStrip.qml | `native` |
 | `m.loop` | opacity 0.35 to 1 and back over 300ms each, 120ms stagger, Linear; static form 0.45/1/0.45 (protected) | voxtype/HarmonyStrip.qml | `native` |
 | `m.workspace` | 80ms by default, user setting 0 to 1000; fade, slide or none (protected) | `workspaceAnimation`, `workspaceAnimationDuration` | `native` |
 | `compositor.in`, `compositor.out` | 179ms and 139ms, almostLinear | Hyprland `fadeLayersIn`, `fadeLayersOut` | `native` |

@@ -29,7 +29,8 @@ required. See [Voxtype's configuration guide](https://github.com/peteonrails/vox
 ## Presentation
 
 Material values are synchronized copies of Harmony's `PanelStyle.js` and
-`PopupStyle.qml`: `Qt.darker(surfaceColor, 1.18)`, independent 75% fill alpha,
+`PopupStyle.qml`: `Qt.darker(surfaceColor, 1.18)`, independent 65% fill alpha
+matching the volume and brightness OSDs,
 1px border, and independent 10% edge alpha. The pill has no outer shadow or glow. Future
 panel token edits do not automatically propagate here. Surface and edge RGB
 do update from `appearance.popup.surface.color` and `appearance.popup.edge.color`
@@ -43,9 +44,10 @@ it again.
 Recording/streaming retain the 300×44 pill and 28px waveform envelope, capped
 `2 * sqrt(peak)` gain, and 20px edge fade. Transcription retains its 64×32 pill
 and three pulsing dots matching the login and lock screens. When Voxtype shows
-a result, the dots turn green for success, amber for empty input or no speech,
-and red for failure. With motion enabled the dots glow briefly and size changes
-animate for 140ms. The strip stays pill-shaped. No icon, clock, or label.
+a result, a small vector mark replaces the dots: a green check for success,
+an amber dash for empty input or no speech, and a red cross for failure.
+With motion enabled, size changes animate for 100ms. The strip stays
+pill-shaped, with no clock or label.
 
 The fullscreen custom host horizontally centers the strip at vertical center
 `38 + 8 + (48 + 22) * sizeScale`, clamped to available height. The DPR boost
